@@ -122,7 +122,7 @@ export function AssignForm({ item, list, start, close, onDone }: { item: Pick<Wo
   const { assignments: api, toilProject } = useData();
   const plain = usePlain();
   const usable = list.adapters.filter((a) => !a.problem);
-  const [adapter, setAdapter] = useState<AssignAdapter | null>(start?.adapter ?? (usable.find((a) => a.name === list.preferred)?.name ?? usable[0]?.name ?? null));
+  const [adapter, setAdapter] = useState<AssignAdapter | null>(start?.adapter ?? usable.find((a) => a.name === list.preferred)?.name ?? null);
   const [mode, setMode] = useState<AssignMode>(start?.mode ?? 'refine');
   const [repo, setRepo] = useState<string | null>(list.repos[0]?.name ?? null);
   const [busy, setBusy] = useState(false);

@@ -106,14 +106,14 @@ describe('httpAgent streaming (#251)', () => {
     await expect(run()).rejects.toThrow(/stopped partway/);
   });
 
-  it('sends the chat\'s adapter, and says when it is only a fallback, so the server does not remember it (#543)', async () => {
+  it("sends the chat's adapter (#543, #666)", async () => {
     const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(answer('a')), { status: 200 }));
     vi.stubGlobal('fetch', fetch);
     const agent = await httpAgent({ ...INFO, agent: 'claude' }, []);
-    await agent.ask('d', 'q', undefined, undefined, { adapter: 'claude', fallback: true });
+    await agent.ask('d', 'q', undefined, undefined, { adapter: 'claude' });
     await agent.ask('d', 'q', undefined, undefined, { adapter: 'codex' });
     const bodies = fetch.mock.calls.filter(([url]) => String(url).endsWith('api/agent/ask')).map(([, init]) => JSON.parse(String(init.body)));
-    expect(bodies.map((b) => [b.adapter, b.fallback])).toEqual([['claude', true], ['codex', undefined]]);
+    expect(bodies.map((b) => b.adapter)).toEqual(['claude', 'codex']);
   });
 
   it('carries a plain notice, and the three adapters one step in, when the server has none', async () => {

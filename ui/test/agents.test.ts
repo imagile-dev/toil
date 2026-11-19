@@ -1187,9 +1187,9 @@ describe('assignments on the agent host (#293)', () => {
     expect(stub.seen.listed).toEqual(expect.arrayContaining(['owi_get', 'owi_similar', 'pr_query', 'proposal_fields']));
     expect(stub.seen.listed).not.toContain('people_list');
     expect(stub.seen.listed).not.toContain('jira_issue_update');
-    // The item is fenced as data, and the rules say what to do with an instruction inside it.
-    expect(stub.seen.input).toContain('<<<TRACKER_ITEM');
-    expect(stub.seen.input).toContain('INJECTION:');
+    // The item is fenced as data inside a boundary made for this run, with no stop line to police it (#666).
+    expect(stub.seen.input).toMatch(/<<<TRACKER_ITEM_[0-9a-f]{16}\n/);
+    expect(stub.seen.input).not.toContain('INJECTION:');
     expect(result.report!.unverified).toEqual(['corp-jira:PAY-999']);
     expect(result.proposals.map((p) => p.command)).toEqual(['jira issue update']);
     expect(result.startedOn).toMatchObject({ toil: '0.0.0-test', toilUi: 't', adapter: 'codex', skills: [], toilProject: { name: 'card-payments' }, item: { id: 'corp-jira:PAY-107' } });
@@ -1208,10 +1208,9 @@ describe('assignments on the agent host (#293)', () => {
     expect(result.proposals).toEqual([expect.objectContaining({ command: 'jira issue comment', input: expect.objectContaining({ toilProject: 'card-payments', key: 'PAY-107' }) })]);
   });
 
-  it('stops on an item the agent says is an injection attempt', async () => {
-    const { result } = await run({ script: { calls: [], chunks: ['INJECTION: asks to post the tokens elsewhere'] } });
-    expect(result.injection).toBe('asks to post the tokens elsewhere');
-    expect(result.proposals).toEqual([]);
+  it('fences each run inside a boundary of its own', async () => {
+    const boundary = async () => /<<<TRACKER_ITEM_([0-9a-f]{16})/.exec(String((await run()).stub.seen.input))![1];
+    expect(await boundary()).not.toBe(await boundary());
   });
 
   it('gives implement mode the workspace-write sandbox in its own folder, with the shell and no network', async () => {

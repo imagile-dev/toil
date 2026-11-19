@@ -79,7 +79,7 @@ function Suggested({ s, view, busy, onDismiss, onLink }: { s: Suggestion; view: 
         <span className="hidden-blocker__badge">Suggested</span> <ItemLink id={s.blocked} withTitle /> <span className="hidden-blocker__verb">may wait on</span> <ItemLink id={s.blocker} withTitle />
       </p>
       <p className="hidden-blocker__how">
-        <strong>{CONFIDENCE_LABEL[s.confidence]}</strong>, from {s.source === 'text and code' ? 'the items’ text and their code' : s.source === 'code' ? 'their code' : 'the items’ text'}, by {s.by}.
+        <strong>{CONFIDENCE_LABEL[s.confidence]}</strong>, from {s.source === 'text and code' ? 'the items’ text and their code' : s.source === 'code' ? 'their code' : 'the items’ text'}, by {s.by}.{plan?.command && plan.connection ? ` A link goes on ${plan.connection}.` : ''}
       </p>
       <p className="hidden-blocker__reason">{s.reason}</p>
       <ul className="hidden-blocker__evidence" aria-label="Evidence">
@@ -206,7 +206,6 @@ export function HiddenBlockersPanel() {
           </Button>
         </p>
       )}
-      {view && ready.length > 0 && !agent && <p className="note">Pick which AI agent reads the items. This Toil project uses it for every task from then on.</p>}
       {problem && (
         <p role="alert" className="error">
           {problem}
@@ -220,8 +219,7 @@ export function HiddenBlockersPanel() {
       {view?.run && (
         <div className="hidden-blockers__run">
           <p className="note">
-            {view.run.found === 0 ? 'Found none' : `Found ${view.run.found}`}{view.run.read !== undefined && view.run.open !== undefined && view.run.read < view.run.open ? ` in the first ${view.run.read} of ${view.run.open} open items` : ''} on {dateTime(view.run.at)}, by {view.run.by}.{list.length < view.run.found ? ` ${view.run.found - list.length} decided since.` : ''}
-            {list.length > 0 ? ' The timeline below shows each as a dotted arrow until you link or dismiss it.' : ''}
+            {view.run.found === 0 ? (view.run.warnings.length ? 'Found none that held up' : 'Found none') : `Found ${view.run.found}`}{view.run.read !== undefined && view.run.open !== undefined && view.run.read < view.run.open ? ` in the first ${view.run.read} of ${view.run.open} open items` : ''} on {dateTime(view.run.at)}, by {view.run.by}.{list.length < view.run.found ? ` ${view.run.found - list.length} decided since.` : ''}
           </p>
           {view.run.usage && <UsageFooter usage={view.run.usage} />}
           {view.run.warnings.length > 0 && (
@@ -262,7 +260,7 @@ export function HiddenBlockersPanel() {
         </details>
       )}
       {dismissed.length > 0 && (
-        <details className="hidden-blockers__notes">
+        <details className="hidden-blockers__dismissed">
           <summary>{dismissed.length} dismissed</summary>
           <ul>
             {dismissed.map((d) => (

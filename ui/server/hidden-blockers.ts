@@ -29,7 +29,7 @@ import type { AgentChoice } from '../src/classify-api.ts';
 import { CONFIDENCES, EMPTY_STATE, decidedEither, keyOf, linkedEither, type Confidence, type DecisionRecord, type Evidence, type HiddenState, type HiddenView, type LinkPlan, type Suggestion } from '../src/model/hidden-blockers.ts';
 import type { AnswerUsage } from '../src/model-usage.ts';
 import type { Envelope, Execute, WorkItem } from '../src/toil.ts';
-import { defang } from './assign/prompts.ts';
+import { defang, newBoundary } from './assign/prompts.ts';
 import { jsonIn } from './classify.ts';
 import { AgentError } from './agents/cli.ts';
 import type { AgentHost } from './agents/host.ts';
@@ -57,14 +57,11 @@ const MAX_COMMENTS = 5;
 /** How much of the run's tool results is kept to check the files a suggestion names. */
 const MAX_SEEN = 4_000_000;
 
-/**
- * The fence around the items: a boundary made fresh for each run, so no item's text can know it and close the fence
- * early, and any line that looks like one is taken out besides.
- */
-export const newBoundary = () => randomUUID().replaceAll('-', '').slice(0, 16);
+/** The fence around the items: a boundary made fresh for each run (`newBoundary`), and anything fence-shaped taken out of the text besides. */
+export { newBoundary };
 const open_ = (b: string) => `<<<TRACKER_ITEMS_${b}`;
 const close_ = (b: string) => `TRACKER_ITEMS_${b}>>>`;
-const fenceSafe = (text: string) => defang(text).replace(/<<<\s*TRACKER_ITEMS\w*|TRACKER_ITEMS\w*\s*>>>/g, '[marker removed]');
+const fenceSafe = defang;
 
 /** What runs the agent: the host's adapters with these tools, or the sample's script. */
 export interface HiddenAgents {
@@ -401,7 +398,7 @@ export class HiddenBlockersService {
     return this.busy.has(toilProject) || [...this.linking].some((k) => k.startsWith(`${toilProject} `)) ? `The AI agent is looking for hidden blockers in ${toilProject}, or a link is being written.` : null;
   }
 
-  /** Follows toil's rename of a Toil project: its notes and dismissals go with it. */
+  /** Follows toil's rename of a Toil project: its dismissals and links go with it. */
   rename(from: string, to: string): void {
     const state = this.state(from);
     this.memory.delete(from);

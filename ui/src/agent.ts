@@ -119,8 +119,6 @@ export interface AskExtra {
   context?: ViewContext;
   /** The adapter this chat switched to; absent, the one chosen in Settings answers. */
   adapter?: string;
-  /** The adapter was the chat's fallback (Settings' choice can't run), not anyone's choice, so the toil project doesn't remember it. */
-  fallback?: boolean;
   history?: HistoryTurn[];
 }
 

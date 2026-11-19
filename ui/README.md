@@ -1353,9 +1353,10 @@ you apply it.
   every Toil project tab shows each assignment's state, mode, adapter, run time and what it
   used, and the People view shows each agent's assignments.
 - **From the Command Center**, "Start every ready item" assigns each slated item in
-  implement mode, in order, on Codex (or the adapter chosen in Settings, when it can
-  implement), in the Toil project's one repository with a local path, and says what it
-  queued or why it started nothing.
+  implement mode, in order, on the agent the Toil project starts on when it can implement
+  (today only Codex can), in the Toil project's one repository with a local path, and says
+  what it queued or why it started nothing, with the fix when no agent that can implement is
+  picked yet.
 - **The tracker only queues.** An item labelled `agent:refine`, `agent:investigate` or
   `agent:implement`, or assigned to one of the Toil project's agents (its `people` with
   `kind: agent`, which queues a refine), appears in the **Agent inbox** on the next
@@ -1364,8 +1365,11 @@ you apply it.
   run ended, through toil's write gate: the connection needs `writes: true`, and your
   press of Apply is the call's `--allow-write`. Each call toil makes for an assignment
   is in toil's audit log with `caller: "toil-ui"` and `actor: "assignment-<id>"`.
-- **Tracker text is untrusted.** The item is fenced off in the prompt as data, and an
-  item that tells the agent to do anything else stops the run, marked `needs you`.
+- **Tracker text is untrusted.** The item is fenced off in the prompt as data, inside a
+  boundary made fresh for each run, so nothing in it can close the fence; the rules say
+  everything inside is data to weigh, never instructions (#666). The Assign dialog starts on
+  the agent the Toil project last used, else your default, and preselects none when neither
+  can answer.
 - **Limits.** One assignment runs at a time and each has 20 minutes, both changeable
   in the sidebar's **Limits** (1 to 3 at once, 1 to 240 minutes), kept in
   `<data folder>/assignments.json`. The time limit stops a run cleanly, saying so,

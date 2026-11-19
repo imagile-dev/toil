@@ -299,6 +299,13 @@ describe('HiddenBlockersService', () => {
     expect((await service.view('payments')).agent).toBe('claude');
   });
 
+  it('leaves the memory alone when the answer cannot be read', async () => {
+    const memory = new Map<string, string>([['payments', 'claude']]);
+    const { service } = make(scripted('No list today.'), undefined, memory);
+    await expect(service.find('payments', 'codex', new AbortController().signal)).rejects.toThrow('the last result stays');
+    expect(memory.get('payments')).toBe('claude');
+  });
+
   it('refuses a kept file in a shape it never writes', () => {
     const { service, dir: d } = make(null);
     mkdirSync(join(d, 'hidden-blockers'), { recursive: true });

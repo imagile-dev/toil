@@ -212,8 +212,9 @@ function useChat() {
     const history: HistoryTurn[] = turns
       .flatMap((t) => (t.done && !t.error && t.answer?.parts.length ? [{ prompt: t.prompt, answer: textOf(t.answer).slice(0, MAX_HISTORY_ANSWER + 1), by: t.answer.by }] : []))
       .slice(-MAX_HISTORY_TURNS);
-    // A picked agent goes as it is; an unpicked chat sends the toil project's remembered one (#494), and the Settings default as before: by sending nothing.
-    // With neither able to answer, nothing is sent until the person picks one (#666): no task stands in an agent nobody chose.
+    // A picked agent goes as it is; an unpicked chat sends the toil project's remembered one (#494), and the Settings default by sending
+    // nothing, which the server remembers once it answers (#666). With neither able to answer, nothing is sent until the person picks one:
+    // no task stands in an agent nobody chose.
     const from = defaultAgent(list);
     if (mustPick(adapter !== null, list)) {
       setEntries((es) => [...es, { kind: 'turn', id, prompt: shown, answer: null, error: 'Pick which AI agent answers first, with the switcher beside Answered by. This Toil project starts on it from then on.', done: true, started: Date.now(), ...(prompt === ANALYZE ? { analyze: true } : {}), ...(attached ? { context: attached } : {}) }]);

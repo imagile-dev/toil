@@ -187,7 +187,7 @@ async function main(): Promise<number> {
     const data = (toilProject: string) => cacheData(cache!, toilProject);
     const queue = new AssignmentQueue({
       keeper: fileKeeper(dataDir, problems),
-      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, ...(fingerprints ? { fingerprints } : {}) }),
+      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
       items: (toilProject) => data(toilProject)?.items() ?? null,
       people: async (toilProject) => {
         const e = await execute('projects show', { toilProject }, { readOnly: true, caller: CALLER });

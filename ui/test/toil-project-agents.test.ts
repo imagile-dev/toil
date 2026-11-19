@@ -242,21 +242,17 @@ describe('the server', () => {
     expect(store.get('settlement')).toBe('claude');
   });
 
-  it('refuses a fallback that names no adapter', async () => {
+  it("remembers Settings' default when a question names no agent and is answered (#666)", async () => {
     const store = new ToilProjectAgents(folder());
     const { origin } = await boot(store, () => whole);
-    const res = await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'What is blocked?', fallback: true });
-    expect(res.status).toBe(400);
-    expect(JSON.parse(res.body).error.message).toContain('fallback names no adapter');
+    await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'What is blocked?' });
+    expect(store.get('card-payments')).toBe('claude');
   });
 
-  it('remembers nothing from a question that names no agent, names only a fallback, or fails or comes back empty', async () => {
+  it('remembers nothing from a question that fails or comes back empty', async () => {
     const store = new ToilProjectAgents(folder());
     let next: Answer | Error = whole;
     const { origin } = await boot(store, () => next);
-    await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'What is blocked?' });
-    await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'analyze' });
-    await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'What is blocked?', adapter: 'codex', fallback: true });
     next = new Error('The agent is not signed in.');
     expect((await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'analyze', adapter: 'codex' })).status).toBe(502);
     next = { ...whole, parts: [] };

@@ -8,5 +8,5 @@
 .hidden-blocker__evidence { margin: 0; padding-inline-start: 1.25rem; overflow-wrap: anywhere; }
 .hidden-blocker__actions { flex-wrap: wrap; gap: 0.5rem; }
 .hidden-blockers__run { display: grid; gap: 0.25rem; }
-.hidden-blockers__notes ul { margin: 0.5rem 0 0; padding-inline-start: 1.25rem; display: grid; gap: 0.4rem; }
+.hidden-blockers__dismissed ul { margin: 0.5rem 0 0; padding-inline-start: 1.25rem; display: grid; gap: 0.4rem; }
 .hidden-blockers .control-row, .hidden-blockers .control-row__group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

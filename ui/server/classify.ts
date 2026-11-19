@@ -287,16 +287,19 @@ export class ClassifyService {
 
   private async agent(toilProject: string, prompt: string, adapter: string | undefined, signal: AbortSignal): Promise<{ text: string; by: string }> {
     if (!this.o.agents) throw new ClassifyRefusal('No AI agent is set up yet, so nothing can answer.', 'Choose one under Settings, AI agent, then ask again.', 404);
-    const answered = await this.o.agents.run({ adapter, toilProject, system: SYSTEM, prompt, signal });
-    // The agent the person picked is the one this Toil project starts on next time, for every task.
-    if (adapter) {
-      try {
-        this.o.memory?.set(toilProject, adapter);
-      } catch {
-        // The answer matters more than the memory.
-      }
+    // A run never picks an agent for the person (#666): the page sends the one shown, which they can change.
+    if (!adapter) throw new ClassifyRefusal('No AI agent was picked, so nothing was asked.', 'Pick which AI agent answers, then ask again.', 400);
+    return this.o.agents.run({ adapter, toilProject, system: SYSTEM, prompt, signal });
+  }
+
+  /** The agent a readable answer came from is the one this Toil project starts on next time, for every task (#666). */
+  private remember(toilProject: string, adapter: string | undefined) {
+    if (!adapter) return;
+    try {
+      this.o.memory?.set(toilProject, adapter);
+    } catch {
+      // The answer matters more than the memory.
     }
-    return answered;
   }
 
   async ask(toilProject: string, items: WorkItem[], adapter: string | undefined, signal: AbortSignal): Promise<AgentAnswers> {
@@ -314,6 +317,7 @@ export class ClassifyService {
     } catch (e) {
       throw new ClassifyRefusal(`The AI agent's answer can't be used, so nothing was proposed. ${e instanceof Error ? e.message : String(e)}`, 'Ask again, or sort these by hand.', 502);
     }
+    this.remember(toilProject, adapter);
     return { by: answered.by, answers, omitted: Number(counts.omitted ?? 0), warnings: [] };
   }
 
@@ -491,6 +495,7 @@ export class ClassifyService {
       this.revisions.set(id, { toilProject, file: revised, before: before.revision, expires: this.now() + STAGED_LIFETIME_MS });
       kept = true;
       while (this.revisions.size > MAX_REVISIONS) this.forgetRevision(this.revisions.keys().next().value!);
+      this.remember(toilProject, adapter);
       return { id, by: answered.by, before, after, changes: [...schemeChangeLines(before, after), ...ignored], backtest, warnings };
     } finally {
       // The answers have done their job once scored. The revised scheme stays only while it can still be used.

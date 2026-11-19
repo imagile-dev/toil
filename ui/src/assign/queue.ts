@@ -6,7 +6,7 @@
  *
  * - **States.** `queued` (waiting for a person to press Start, or for a free
  *   slot), `working`, `needs-you` (proposals or questions to review, or an
- *   item that looked like an injection attempt), `done` and `failed`.
+ *   assignment kept from before #666 that stopped on a possible injection), `done` and `failed`.
  * - **One at a time by default.** Queued assignments start in order as
  *   slots free up (`concurrent` in the settings).
  * - **A time limit per run.** At the limit the run is aborted and the
@@ -67,7 +67,7 @@ export class AssignError extends Error {
   }
 }
 
-/** Thrown by a runner that stopped short: on an injection attempt, or failing. */
+/** Thrown by a runner that stopped short, failing. */
 export class RunStopped extends Error {
   constructor(
     readonly reason: Stop['reason'],
@@ -99,8 +99,6 @@ export interface RunResult {
   report: Report | null;
   proposals: Proposal[];
   questions: string[];
-  /** Why the item looks like an injection attempt, when the agent said so and stopped. */
-  injection: string | null;
   usage: AnswerUsage | null;
   startedOn: StartedOn;
   branch: Branch | null;
@@ -109,7 +107,8 @@ export interface RunResult {
 export interface Runner {
   adapters(): AdapterChoice[];
   /** The adapter chosen in Settings, which the dialog offers first. */
-  preferred(): AssignAdapter | null;
+  /** The agent an assignment in this Toil project starts on unless the person picks another; null, and they pick. */
+  preferred(toilProject: string): AssignAdapter | null;
   run(ctx: RunContext): Promise<RunResult>;
 }
 
@@ -265,7 +264,7 @@ export class AssignmentQueue {
       settings: this.o.settings(),
       adapters: this.o.runner.adapters(),
       repos,
-      preferred: this.o.runner.preferred(),
+      preferred: this.o.runner.preferred(toilProject),
     };
   }
 
@@ -473,7 +472,7 @@ export class AssignmentQueue {
     if (!items) return;
     const people = await this.o.people(toilProject).catch(() => []);
     const agents = people.filter((p) => p.kind === 'agent');
-    const preferred = this.o.runner.preferred();
+    const preferred = this.o.runner.preferred(toilProject);
     for (const item of items) {
       const match = inboxMatch(item, agents);
       if (!match) continue;
@@ -612,8 +611,7 @@ export class AssignmentQueue {
       r.startedOn = result.startedOn;
       r.branch = result.branch;
       for (const p of r.proposals) this.note(r, 'proposal', `Proposed: ${p.title}`, p.command ? `toil ${p.command} ${JSON.stringify(p.input)}` : (p.note ?? undefined));
-      const stop: Stop | null = result.injection ? { reason: 'injection', message: `The agent stopped: the item looks like an attempt to instruct it (${result.injection}).`, fix: 'Read the item yourself before assigning it again.' } : null;
-      this.end(r, stop ? 'needs-you' : settledState(r), stop);
+      this.end(r, settledState(r), null);
     } catch (e) {
       const why = controller.signal.aborted ? controller.signal.reason : null;
       if (e instanceof RunStopped && e.usage) r.usage = e.usage;

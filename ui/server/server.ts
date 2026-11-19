@@ -335,11 +335,6 @@ function extraOf(body: Record<string, unknown>): AskExtra {
     if (typeof body.adapter !== 'string' || !ADAPTER_NAMES.includes(body.adapter)) throw new HttpError(400, `There is no adapter ${JSON.stringify(body.adapter)}.`, `Send adapter as one of ${ADAPTER_NAMES.join(', ')}, or leave it out for the one chosen in Settings.`);
     extra.adapter = body.adapter;
   }
-  if (body.fallback !== undefined) {
-    if (typeof body.fallback !== 'boolean') throw new HttpError(400, 'fallback is true or false.', 'Send fallback: true when the adapter stands in for a default that cannot run, or leave it out.');
-    if (body.fallback && extra.adapter === undefined) throw new HttpError(400, 'fallback names no adapter.', 'Send fallback: true with the adapter it stands in with, or leave it out.');
-    if (body.fallback) extra.fallback = true;
-  }
   // What the person is looking at (#567) is checked key by key and never passed on raw: a context that fails is refused with each problem.
   if (body.context !== undefined) {
     const read = readViewContext(body.context);
@@ -800,8 +795,9 @@ export function createUiServer(options: UiServerOptions): UiServer {
         const extra = extraOf(body);
         // Analyze is kept in the history once its answer is whole (#395); the answer's last line names the record.
         const keep = body.prompt === ANALYZE && options.analyses ? kept(options.analyses, body.toilProject, new Date().toISOString()) : null;
-        // The adapter a whole answer was asked of, Analyze or an ordinary question, is the toil project's next default (#494); a fallback was nobody's choice.
-        const remember = extra.adapter && !extra.fallback && options.toilProjectAgents ? rememberer(options.toilProjectAgents, body.toilProject, extra.adapter) : null;
+        // The adapter a whole answer came from, Analyze or an ordinary question, named or Settings' default, is the toil project's next default for every task (#494, #666).
+        const used = extra.adapter ?? agent.adapterOptions?.().chosen ?? null;
+        const remember = used && ADAPTER_NAMES.includes(used) && options.toilProjectAgents ? rememberer(options.toilProjectAgents, body.toilProject, used) : null;
         if (body.stream === true && agent.stream) {
           const answers = agent.stream(ctx, body.toilProject, body.prompt, style, chat, extra);
           const remembered = remember ? remember.stream(answers, ctx.signal) : answers;

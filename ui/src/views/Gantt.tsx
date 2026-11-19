@@ -78,7 +78,7 @@ function rowWords(bar: Bar, g: Gantt, name: (id: string) => string): string {
   for (const s of bar.segments.filter((x) => x.kind === 'progress')) parts.push(`in progress ${timeText(s)}`);
   for (const s of bar.blocked) parts.push(`blocked by ${name(s.by!)} ${timeText(s)}`);
   for (const s of bar.checks) parts.push(`checks failing since ${s.estimated ? 'about ' : ''}${day(s.start)}`);
-  const waits = g.arrows.filter((a) => a.to === bar.id).map((a) => name(a.from));
+  const waits = g.arrows.filter((a) => a.to === bar.id).map((a) => `${name(a.from)}${a.suggested ? ' (suggested by your AI agent, not on the tracker)' : ''}`);
   if (waits.length) parts.push(`waits on ${waits.join(', ')}`);
   if (bar.onChain) parts.push('on the critical chain');
   return parts.join('; ');
@@ -117,7 +117,9 @@ function Drawing({ g }: { g: Gantt }) {
 
   const nowX = x(t(g.now));
   const chain = g.chain;
-  const summary = `Blocker timeline${g.sprint ? ` for ${g.sprint}` : ''}: ${plural(g.bars.length, 'item')} and ${plural(g.arrows.filter((a) => !a.suggested).length, 'waits-on arrow')}${g.arrows.some((a) => a.suggested) ? `, and ${plural(g.arrows.filter((a) => a.suggested).length, 'suggested by your AI agent')}, not on the tracker` : ''}.${
+  const linkedBars = g.bars.filter((b) => g.arrows.some((a) => !a.suggested && (a.from === b.id || a.to === b.id))).length;
+  const previewBars = g.bars.length - linkedBars;
+  const summary = `Blocker timeline${g.sprint ? ` for ${g.sprint}` : ''}: ${plural(linkedBars, 'item')}${previewBars ? ` (and ${plural(previewBars, 'item')} only a suggestion reaches)` : ''} and ${plural(g.arrows.filter((a) => !a.suggested).length, 'waits-on arrow')}${g.arrows.some((a) => a.suggested) ? `, and ${plural(g.arrows.filter((a) => a.suggested).length, 'suggested by your AI agent')}, not on the tracker` : ''}.${
     chain ? ` Critical chain: ${chain.ids.map(key).join(' blocks ')}${chain.byCount ? '' : `, ${plural(chain.points, 'point')}${chain.unestimated ? ` (${unreadItems(chain.unestimated)})` : ''}`}.` : ''
   } The table lists every bar and arrow.`;
   const maxChars = Math.floor((L.label - 24) / 7);
@@ -340,8 +342,11 @@ function ChainLine({ g }: { g: Gantt }) {
 export function BlockerGantt() {
   const g = useGantt();
   if (!g.bars.length) return <p className="note">Nothing in this Toil project blocks anything that is still open.</p>;
+  // A real absence is still said when only the AI agent's suggestions are drawn: they are not on the tracker (principle 12).
+  const none = !g.arrows.some((a) => !a.suggested);
   return (
     <div className="gantt-panel">
+      {none && <p className="note">Nothing in this Toil project blocks anything that is still open on the tracker.</p>}
       <ChainLine g={g} />
       <Legend g={g} />
       <Scroller label="The timeline drawing" hint="Scroll sideways for the whole sprint." className="gantt-scroll">

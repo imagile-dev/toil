@@ -262,7 +262,6 @@ export function scriptedRunner(delay = 600): Runner {
         report,
         proposals,
         questions: a.mode === 'refine' ? ['Is this sample question answered by the item itself?'] : [],
-        injection: null,
         usage: sampleAnswerUsage(a.id, 1, a.toilProject),
         startedOn: startedOn(item.id, a.adapter!, FIXTURE_NOW, READ_TOOLS),
         branch:
