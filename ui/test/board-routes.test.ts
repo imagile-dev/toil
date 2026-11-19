@@ -180,11 +180,41 @@ describe('the Board service, when the item changed since the board read it (#667
     expect(t.writesSent()).toHaveLength(1);
   });
 
-  it('on GitHub, moves nothing when the issue as just read is newer than the board\'s copy', async () => {
-    const t = toil({ 'github issue get': ok('github issue get', { number: 7, state: 'open', updated_at: '2026-11-19T10:00:01Z' }, viaConnection('corp-gh')) });
+  it('on GitHub, leaves the comparison to toil, and comes back changed when toil refuses the close', async () => {
+    const t = toil({
+      'github issue get': ok('github issue get', { number: 7, state: 'open', updated_at: '2026-11-19T10:00:01Z' }, viaConnection('corp-gh')),
+      'github issue close': fail('github issue close', 'CHANGED_SINCE_READ', '#7 in acme/shop changed after it.', 'Read it again.'),
+    });
     const out = await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-gh:acme/shop#7', 'DONE', signal, { basedOn: READ });
     expect(out).toMatchObject({ status: 'changed', now: { status: 'open', updated: '2026-11-19T10:00:01.000Z' } });
+    expect(t.writesSent()).toEqual([{ command: 'github issue close', input: expect.objectContaining({ ifUnchangedSince: READ }), options: expect.anything() }]);
+  });
+
+  it('on a GitHub project board, sends the precondition with project status', async () => {
+    const show = ok('projects show', { name: 'card-payments', toilProject: { github: { connection: 'corp-gh', owner: 'acme', repo: 'shop', projects: ['3'] } }, areas: { github: { connection: { value: 'corp-gh' }, inputs: { owner: 'acme', repo: 'shop' } } } });
+    const t = toil({
+      'projects show': show,
+      'github issue get': ok('github issue get', { number: 7, state: 'open', updated_at: '2026-11-19T09:00:00Z' }, viaConnection('corp-gh')),
+      'github project items': ok('github project items', [{ id: 'PVTI_seven', type: 'ISSUE', content: { number: 7, repository: { nameWithOwner: 'acme/shop' } } }]),
+      'github project fields': ok('github project fields', [{ name: 'Status', options: [{ name: 'Todo' }, { name: 'In Progress' }, { name: 'Done' }] }]),
+    });
+    await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-gh:acme/shop#7', 'IN_PROGRESS', signal, { basedOn: READ });
+    expect(t.writesSent()).toEqual([{ command: 'github project status', input: { toilProject: 'card-payments', item: 'PVTI_seven', to: 'In Progress', ifUnchangedSince: READ, allowWrite: true }, options: expect.anything() }]);
+  });
+
+  it('with no time to base a move on, sends nothing and comes back with what the item holds now, to ask first', async () => {
+    const t = toil({ 'jira issue get': jiraNow });
+    const out = await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-jira:PAY-102', 'DONE', signal);
+    expect(out).toEqual({ status: 'changed', reason: "Toil UI couldn't tell whether PAY-102 changed in Jira since it was read, and is now In Review, so it wasn't moved.", now: { status: 'In Review', updated: '2026-11-19T10:05:00.000Z' }, unbased: true });
     expect(t.writesSent()).toEqual([]);
+  });
+
+  it('moves unchecked only on the press that says so, and a toil without the flag moves as it always did', async () => {
+    const t = toil({ 'jira issue get': jiraNow });
+    await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-jira:PAY-102', 'DONE', signal, { unchecked: true });
+    expect(t.writesSent()[0]!.input).not.toHaveProperty('ifUnchangedSince');
+    const old = toil({ 'jira issue get': jiraNow });
+    expect((await new BoardService({ execute: old.execute, takes: () => false }).move('card-payments', 'corp-jira:PAY-102', 'DONE', signal)).status).toBe('applied');
   });
 
   it('on GitHub, closes an unchanged issue with the precondition', async () => {
@@ -534,7 +564,7 @@ describe('api/board/move', () => {
     for (const extra of [{ command: 'jira issue delete' }, { connection: 'corp-jira' }, { input: { allowWrite: true } }, { allowWrite: true }, { transition: '31' }, { path: 'C:/secrets.json' }]) {
       const r = await post({ ...base, ...extra });
       expect(r.status, JSON.stringify(extra)).toBe(400);
-      expect(r.body.error?.message).toMatch(/A move takes toilProject, item, to, addToBoard and basedOn, not /);
+      expect(r.body.error?.message).toMatch(/A move takes toilProject, item, to, addToBoard, basedOn and unchecked, not /);
     }
     expect(asked).toEqual([]);
   });
@@ -567,6 +597,21 @@ describe('api/board/move', () => {
       const r = await post({ ...body, basedOn: bad });
       expect(r.status, JSON.stringify(bad)).toBe(400);
       expect(r.body.error?.message).toMatch(/basedOn is the item's updated time/);
+    }
+    expect(seen).toHaveLength(1);
+  });
+
+  it('passes unchecked: true, and only true, and never beside basedOn (#667)', async () => {
+    const seen: unknown[] = [];
+    const backend: BoardBackend = { move: async (_p, _i, _t, _s, options) => (seen.push(options), { status: 'applied', transition: null, toStatus: null }) };
+    const { post } = await serve(backend);
+    const body = { toilProject: 'card-payments', item: 'corp-jira:PAY-102', to: 'DONE' };
+    expect((await post({ ...body, unchecked: true })).status).toBe(200);
+    expect(seen).toEqual([{ unchecked: true }]);
+    for (const bad of [{ unchecked: false }, { unchecked: 'yes' }, { unchecked: true, basedOn: '2026-11-19T10:00:00.000Z' }]) {
+      const r = await post({ ...body, ...bad });
+      expect(r.status, JSON.stringify(bad)).toBe(400);
+      expect(r.body.error?.message).toMatch(/unchecked is true, and only without basedOn/);
     }
     expect(seen).toHaveLength(1);
   });

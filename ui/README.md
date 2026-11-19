@@ -399,11 +399,12 @@ issue. Undo after a move to Done is just the reverse move. A closed pull request
 repository and number come from the card's own id, never from the page.
 
 **Someone else's change wins** (#667). The page also sends the card's updated time, the copy it moved (`basedOn`), and the server passes
-it to toil as `--if-unchanged-since` on the transition, close or reopen, so toil refuses the move, sending nothing, if the item changed in
-the tracker after that copy was read. A GitHub project Status has no such flag, so the server compares the issue's updated time from its own
-read instead. A refused move comes back with what the item is now; the card goes back, and the notice offers **Move to … anyway**, based on
-that read. After a move the server reads the item back for its new time, so an Undo isn't refused for the move it undoes. A toil from before
-the flag gets no precondition and moves as it always did.
+it to toil as `--if-unchanged-since` on the transition, close, reopen or project Status, so toil refuses the move, sending nothing, if the
+item changed in the tracker after that copy was read. A refused move comes back with what the item is now; the card goes back, and the
+notice offers **Move to … anyway**, based on that read. A card with no updated time is never moved unchecked on a drop: the server sends
+nothing and comes back the same way, with what the item holds now, and only **Move to … anyway** moves it, on the time that read gave, or
+unchecked (`unchecked: true`) when the tracker gave none. After a move the server reads the item back for its new time, so an Undo isn't
+refused for the move it undoes. A toil from before the flag gets no precondition and moves as it always did.
 
 **When a GitHub card can't move, the screen says which of these it is, and what to do** (it was once one vague line, which left people guessing):
 
@@ -1340,7 +1341,8 @@ you apply it.
   if the item changed in the tracker since. The card then says **Changed in Jira since
   the agent read it** (or Azure DevOps, or GitHub), reads the item again, shows what it
   holds now beside what the proposal sets, and waits for **Apply again**. Nothing is
-  re-applied on its own.
+  re-applied on its own. A proposal with no updated time to send is read again before
+  anything is sent, and waits the same way under **Not checked against Jira yet**.
 - **Tracker text is untrusted.** The item is fenced off in the prompt as data, and an
   item that tells the agent to do anything else stops the run, marked `needs you`.
 - **Limits.** One assignment runs at a time and each has 20 minutes, both changeable

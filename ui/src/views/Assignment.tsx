@@ -309,7 +309,7 @@ function AssignedCard({ p, busy, onApply, onDismiss }: { p: AssignedProposal; bu
   return (
     <ProposalCard
       proposal={p}
-      kind={p.changed && open ? `Changed in ${p.changed.tracker} since the agent read it` : STATUS_WORD[p.status]}
+      kind={p.changed && open ? (p.changed.unbased ? `Not checked against ${p.changed.tracker} yet` : `Changed in ${p.changed.tracker} since the agent read it`) : STATUS_WORD[p.status]}
       actions={
         open ? (
           <>

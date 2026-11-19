@@ -199,6 +199,7 @@ async function main(): Promise<number> {
       // and refused by toil if the item changed after the read the proposal was based on (#667).
       apply: (a, p) => toilExecute(p.command!, { ...withPrecondition(precondition, p.command!, p.input!, p.basedOn), allowWrite: true }, { caller: CALLER, actor: actorOf(a.id) }),
       reread: (toilProject, item) => rereadItem({ execute, mapOwi }, toilProject, item),
+      takes: precondition,
       settings: () => queueSettings(dataDir),
       ...(fingerprints ? { current: (toilProject: string, mode: Parameters<typeof assignmentPrompts>[0]) => fingerprints!.current(toilProject, assignmentPrompts(mode)), restartNeeded: () => fingerprints!.restartNeeded() } : {}),
       now: () => new Date().toISOString(),

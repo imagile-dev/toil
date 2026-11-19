@@ -96,9 +96,6 @@ export function stamp(data: unknown): { status: string | null; updated: string |
   return { status: typeof status === 'string' ? status : null, updated: typeof at === 'string' ? at : null };
 }
 
-/** Whether the tracker's copy is newer than the one a drop was based on: the comparison toil makes, for the one move toil has no precondition on (a project Status). */
-const newer = (now: string | null, basedOn: string | undefined) => basedOn !== undefined && now !== null && Date.parse(now) > Date.parse(instant(basedOn) ?? basedOn);
-
 /** An OWI id is `<connection>:<key>`; connection names are lowercase letters, digits and single hyphens. */
 const ITEM_ID = /^([a-z][a-z0-9]*(?:-[a-z0-9]+)*):([^\s:][^\s]{0,199})$/;
 
@@ -168,6 +165,7 @@ export class BoardService implements BoardBackend {
     // Refused by toil, with nothing sent, if the item changed after the copy the page showed (#667).
     const input = withPrecondition(this.o.takes ?? (() => false), command, plain, options.basedOn);
     const reread = () => (family === 'jira' ? this.call(`${area} issue get`, { toilProject, key }, { signal }) : this.call(`${area} work-item get`, { toilProject, id: Number(key) }, { signal }));
+    if (this.unbased(command, options)) return this.changed(key, family === 'jira' ? 'Jira' : 'Azure DevOps', read, true);
     const done = await this.call(command, input, { write: true, signal });
     if (done.ok) {
       const t = (done.meta as { transition?: { transition?: unknown; toStatus?: unknown } }).transition;
@@ -203,8 +201,6 @@ export class BoardService implements BoardBackend {
     const issue = asRecord(read.data);
     const isPull = issue.pull_request !== undefined && issue.pull_request !== null;
     const closed = issue.state === 'closed';
-    // The issue as just read is newer than the copy the page showed (#667): someone changed it, so nothing is moved on the old copy.
-    if (newer(stamp(issue).updated, options.basedOn)) return this.changed(key, 'GitHub', read);
     const reread = () => this.call('github issue get', { toilProject, owner, repo, number: [n] }, { signal });
     const takes = this.o.takes ?? (() => false);
 
@@ -263,6 +259,7 @@ export class BoardService implements BoardBackend {
     }
 
     if (!writesOn) return this.writesOff(connection);
+    if (this.unbased(plan.reopen ? 'github issue reopen' : plan.command, options)) return this.changed(key, 'GitHub', read, true);
     if (plan.reopen) {
       const reopened = await this.call('github issue reopen', { ...withPrecondition(takes, 'github issue reopen', plan.reopen, options.basedOn), allowWrite: true }, { write: true, signal });
       if (!reopened.ok && reopened.error.code === 'CHANGED_SINCE_READ') return this.changed(key, 'GitHub', await reread());
@@ -286,13 +283,28 @@ export class BoardService implements BoardBackend {
     return { updated: read.ok ? stamp(read.data).updated : null };
   }
 
-  /** The item changed after the copy the page showed: nothing was sent, and the page is told what it holds now. */
-  private changed(key: string, tracker: string, read: Envelope): MoveOutcome {
+  /**
+   * A drop with no updated time to base it on, to a toil that could check one (#667): nothing is sent unchecked
+   * unless the person chose it. A toil from before #667 can't check, and moves as it always did (the decisions file).
+   */
+  private unbased(command: string, options: MoveOptions): boolean {
+    return options.basedOn === undefined && options.unchecked !== true && (this.o.takes ?? (() => false))(command);
+  }
+
+  /**
+   * The item changed after the copy the page showed, or the page had no time to check against (`unbased`): nothing was
+   * sent, and the page is told what it holds now, so it can ask before moving it on that copy.
+   */
+  private changed(key: string, tracker: string, read: Envelope, unbased = false): MoveOutcome {
     const now = read.ok ? stamp(read.data) : { status: null, updated: null };
+    const is = now.status ? `, and is now ${now.status}` : '';
     return {
       status: 'changed',
-      reason: `${key} changed in ${tracker} since Toil UI last read it${now.status ? `, and is now ${now.status}` : ''}, so it wasn't moved.`,
+      reason: unbased
+        ? `Toil UI couldn't tell whether ${key} changed in ${tracker} since it was read${is}, so it wasn't moved.`
+        : `${key} changed in ${tracker} since Toil UI last read it${is}, so it wasn't moved.`,
       now,
+      ...(unbased ? { unbased: true as const } : {}),
     };
   }
 

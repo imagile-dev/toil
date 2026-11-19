@@ -203,6 +203,27 @@ describe('the assignment queue', () => {
       const tried = await h.queue.apply(a.id, 'p1');
       expect(tried.proposals[0]).toMatchObject({ status: 'failed', basedOn: before, changed: { reread: false }, outcome: { message: expect.stringContaining("couldn't read it again. corp-jira is unreachable.") } });
     });
+
+    it('with no time to check against, sends nothing, reads the item and asks first; a toil without the flag applies as it always did', async () => {
+      const fresh = { ...item('corp-jira:PAY-107'), updated: '2026-10-13T09:30:00.000Z' };
+      const unsynced = () => ITEMS.map((i) => (i.id === 'corp-jira:PAY-107' ? { ...i, updated: null } : i));
+      const h = harness({ items: unsynced, takes: () => true, reread: async () => fresh as never });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      h.runs[0]!.resolve(h.result());
+      await h.tick();
+      expect(h.queue.get(a.id).proposals[0]!.basedOn).toBeNull();
+      const asked = await h.queue.apply(a.id, 'p1');
+      expect(h.applied).toEqual([]);
+      expect(asked.proposals[0]).toMatchObject({ status: 'pending', basedOn: fresh.updated, changed: { tracker: 'Jira', reread: true, unbased: true }, outcome: { message: 'Nothing was applied: Toil UI had no time to check it against Jira for newer changes. The table shows what Jira holds now.' } });
+      await h.queue.apply(a.id, 'p1');
+      expect(h.applied[0]!.proposal).toMatchObject({ basedOn: fresh.updated });
+
+      const old = harness({ items: unsynced, takes: () => false });
+      const b = await old.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      old.runs[0]!.resolve(old.result());
+      await old.tick();
+      expect((await old.queue.apply(b.id, 'p1')).proposals[0]!.status).toBe('applied');
+    });
   });
 
   it('fails a run at the time limit, saying so, and a run the runner stopped for its own reason the same way', async () => {

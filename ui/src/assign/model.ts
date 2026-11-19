@@ -146,8 +146,10 @@ export interface AssignedProposal extends Proposal {
    * and toil refused it: when that was found, the tracker's name, and whether
    * the item was read again (its diff then shows what it holds now, and
    * basedOn the time of that read). A person applies again, or dismisses it.
+   * `unbased`: nothing was sent because the proposal had no time to check
+   * against, rather than an older one.
    */
-  changed?: { at: string; tracker: string; reread: boolean };
+  changed?: { at: string; tracker: string; reread: boolean; unbased?: true };
 }
 
 /** The tracker an OWI id's area names, as a sentence says it. */

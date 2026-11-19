@@ -62,7 +62,7 @@ export type MoveOutcome =
    * The item changed in the tracker after the copy the page showed (#667), so nothing was sent: what it holds now, read
    * again, so the page can say what changed and ask before moving it on that copy.
    */
-  | { status: 'changed'; reason: string; now: { status: string | null; updated: string | null } }
+  | { status: 'changed'; reason: string; now: { status: string | null; updated: string | null }; /** True when the drop had no updated time to check against, rather than an older one. */ unbased?: true }
   | { status: 'proposal'; why: ProposalWhy; /** One line: why nothing was changed. */ reason: string; /** The moves the workflow offers, in toil's words, when that is why. */ detail?: string; /** For a card that isn't on its board: the add and the move. */ add?: AddToBoard; /** The project board's name and address, when known. */ board?: { project: number; title: string | null; url: string | null } }
   | { status: 'blocked'; why: BlockedWhy; reason: string; next: NextStep };
 
@@ -74,6 +74,11 @@ export interface MoveOptions {
    * tracker's copy is newer. A drop sends it whenever the item has one.
    */
   basedOn?: string;
+  /**
+   * A press on "Move anyway" when the tracker gives no updated time to check against: the move goes without the check,
+   * because the person chose it having seen what the item holds now. Never sent with basedOn.
+   */
+  unchecked?: true;
 }
 
 /**

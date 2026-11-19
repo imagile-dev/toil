@@ -171,7 +171,7 @@ type Notice =
   /** A move no command can make yet: the reason and the next step, until dismissed. */
   | { kind: 'blocked'; key: string; title: string; reason: string; next: NextStep }
   /** The item changed in the tracker after the copy the board showed (#667): nothing was moved, and the move is offered again on what it holds now. */
-  | { kind: 'changed'; id: string; key: string; to: StatusCategory; reason: string };
+  | { kind: 'changed'; id: string; key: string; to: StatusCategory; reason: string; /** The tracker gave no time to check against, so "Move anyway" goes unchecked. */ unchecked: boolean };
 
 /**
  * The card's face: what it shows, in the column and under the pointer. The
@@ -612,7 +612,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
       // addToBoard is sent only for a press on "Add to the board and move": a plain drop never asks to add anything.
       // basedOn is the copy this move rests on, so toil refuses it if the tracker's is newer (#667).
       const basedOn = how.basedOn ?? basedOnOf(item);
-      const extras: MoveOptions = { ...(how.addToBoard ? { addToBoard: true } : {}), ...(basedOn ? { basedOn } : {}) };
+      const extras: MoveOptions = { ...(how.addToBoard ? { addToBoard: true } : {}), ...(basedOn ? { basedOn } : how.unchecked ? { unchecked: true } : {}) };
       const out = Object.keys(extras).length > 0 ? await classifyApi.moveItem(toilProject.name, item.id, to as MoveColumn, extras) : await classifyApi.moveItem(toilProject.name, item.id, to as MoveColumn);
       if (out.status === 'applied' && out.updated) stamps.current.set(item.id, out.updated);
       if (out.status === 'applied') {
@@ -628,7 +628,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
       if (out.status === 'changed') {
         if (out.now.updated) stamps.current.set(item.id, out.now.updated);
         setMoves((list) => list.filter((x) => x.proposal.item !== item.id));
-        setNotice({ kind: 'changed', id: item.id, key, to, reason: out.reason });
+        setNotice({ kind: 'changed', id: item.id, key, to, reason: out.reason, unchecked: !out.now.updated });
         setSaid(`${out.reason} Move it to ${label(to)} again only if that still makes sense.`);
         return;
       }
@@ -657,10 +657,10 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
     if (!appliesItself(item)) return propose(item, to, "Toil UI can't apply this card's move itself (a draft on a project board has no issue to name), so here is its command.");
     void apply(item, to, byId.get(item.id)?.statusCategory ?? item.statusCategory);
   };
-  /** "Move anyway" on a changed notice: the same move, now based on the copy the refusal read. */
+  /** "Move anyway" on a changed notice: the same move, now based on the copy the refusal read, or unchecked when it gave no time. */
   const moveAgain = (n: Extract<Notice, { kind: 'changed' }>) => {
     const item = byId.get(n.id);
-    if (item) void apply(effective(item), n.to, item.statusCategory);
+    if (item) void apply(effective(item), n.to, item.statusCategory, n.unchecked ? { unchecked: true } : {});
   };
   const undoMove = (n: Extract<Notice, { kind: 'moved' }>) => {
     const item = byId.get(n.id);

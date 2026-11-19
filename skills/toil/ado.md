@@ -493,7 +493,7 @@ toil ado work-item get-many 42 7 --fields System.Title,System.State
 toil ado pipeline run 5 --branch main --wait --allow-write
 toil ado run logs 101 --log-id 3
 # On a Services connection (--connection imagile-ado, or make it the default)
-toil ado --project Imagile work-item update 42 --field state=Active --rev 3 --allow-write --connection imagile-ado
+toil ado --project Imagile work-item update 42 --field state=Active --if-unchanged-since 2026-11-19T10:15:00.000Z --allow-write --connection imagile-ado
 toil ado --project Imagile --repo imagile-api pr merge 42 --strategy squash --delete-source --allow-write --connection imagile-ado
 toil ado --project Imagile sprint list --state current --connection imagile-ado
 toil ado --project Imagile sprint update "Sprint 1" --start 2026-11-16 --end 2026-11-27 --allow-write --connection imagile-ado

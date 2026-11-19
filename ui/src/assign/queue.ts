@@ -142,6 +142,14 @@ export interface QueueOptions {
    * be read. Absent (the sample), a refused proposal stays refused.
    */
   reread?(toilProject: string, item: string): Promise<WorkItem | null>;
+  /**
+   * Whether the toil this server runs takes --if-unchanged-since on a command
+   * (#667). A proposal with no basedOn for such a command is read again
+   * before anything is sent, so nothing goes unchecked without a person seeing
+   * the item as it is. Absent (the sample, or a toil from before #667), it is
+   * sent as it always was.
+   */
+  takes?(command: string): boolean;
   settings(): AssignSettings;
   /**
    * The fingerprint an assignment of this toil project and mode would start on
@@ -395,6 +403,7 @@ export class AssignmentQueue {
     if (p.status === 'applied') throw new AssignError(`That proposal was applied ${p.outcome?.at ?? 'already'}.`, 'Nothing to do: it is in the tracker.', 409);
     if (p.status === 'dismissed') throw new AssignError('That proposal was dismissed.', 'Assign the item again for a fresh proposal.', 409);
     if (!p.command || !p.input) throw new AssignError("toil has no command for this proposal, so there is nothing to apply here.", p.note ?? 'Make the change by hand.');
+    if (!p.basedOn && this.o.takes?.(p.command)) return this.changed(r, p, this.o.now(), true);
     const key = `${id}/${proposalId}`;
     if (this.applying.has(key)) throw new AssignError('That proposal is being applied now.', 'Wait for it to finish; its card says what came of it.', 409);
     this.applying.add(key);
@@ -423,9 +432,11 @@ export class AssignmentQueue {
    * proposal waits for a person again, based on that read: the next Apply is
    * theirs, made knowing what changed. Nothing is applied on its own. When the
    * item can't be read, the proposal keeps its old basedOn, so an Apply is
-   * refused again rather than laid over a copy nobody has seen.
+   * refused again rather than laid over a copy nobody has seen. `unbased`:
+   * nothing was sent at all, because the proposal had no time to check
+   * against, and the same read gives it one.
    */
-  private async changed(r: AssignmentRecord, p: AssignedProposal, at: string): Promise<Assignment> {
+  private async changed(r: AssignmentRecord, p: AssignedProposal, at: string, unbased = false): Promise<Assignment> {
     const tracker = trackerName(this.o.items(r.toilProject)?.find((i) => i.id === p.item)?.source.area ?? p.item.split(':')[0]);
     let fresh: WorkItem | null = null;
     let why = '';
@@ -439,18 +450,19 @@ export class AssignmentQueue {
       fresh = null;
       why = ` It came back with no time it was last changed.`;
     }
-    p.changed = { at, tracker, reread: fresh !== null };
+    p.changed = { at, tracker, reread: fresh !== null, ...(unbased ? { unbased: true as const } : {}) };
+    const first = unbased ? `Nothing was applied: Toil UI had no time to check it against ${tracker} for newer changes.` : 'Nothing was applied.';
     if (fresh) {
       p.status = 'pending';
       p.diff = proposalDiff(p, fresh);
       p.basedOn = fresh.updated;
-      p.outcome = { at, ok: false, message: `Nothing was applied. The table shows what ${tracker} holds now.` };
+      p.outcome = { at, ok: false, message: `${first} The table shows what ${tracker} holds now.` };
     } else {
       p.status = 'failed';
-      p.outcome = { at, ok: false, message: `Nothing was applied, and Toil UI couldn't read it again.${why} Apply again reads it first; nothing is written until it is read.` };
+      p.outcome = { at, ok: false, message: `${first.slice(0, -1)}, and Toil UI couldn't read it again.${why} Apply again reads it first; nothing is written until it is read.` };
     }
-    this.note(r, 'proposal', `Changed since the agent read it: ${p.title}`, p.outcome.message);
-    this.settle(r, `Changed in ${tracker}: ${p.title}`);
+    this.note(r, 'proposal', `${unbased ? 'Not checked yet' : 'Changed since the agent read it'}: ${p.title}`, p.outcome.message);
+    this.settle(r, `${unbased ? `Not checked against ${tracker}` : `Changed in ${tracker}`}: ${p.title}`);
     return this.summary(r);
   }
 
