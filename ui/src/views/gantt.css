@@ -29,6 +29,9 @@
 .gantt-arrow--chain { stroke: var(--ink); stroke-width: 3; }
 .gantt-head { fill: var(--muted); }
 .gantt-head--chain { fill: var(--ink); }
+/* A suggestion (#666): dots, not the dashes of a wait that is over, in the accent, so it reads as proposed by shape first. */
+.gantt-arrow--suggested { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 0.5 4; stroke-linecap: round; }
+.gantt-head--suggested { fill: var(--accent); }
 
 .gantt-today { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 2 3; }
 .gantt-today-label { fill: var(--ink); font-size: 11px; font-weight: 600; }

@@ -15,7 +15,6 @@
  * drawn after the fact, which is when project plans are most accurate.
  */
 
-import { isNotedLink } from './hidden-blockers.ts';
 import { pointsOf } from '../../../src/core/brief/points.ts';
 import type { ChangeRef, WorkItem } from '../toil.ts';
 import { blockerOrder, heldBy } from './blockers.ts';
@@ -68,8 +67,8 @@ export interface Arrow {
   /** False once the blocker is done: the wait is over. */
   live: boolean;
   onChain: boolean;
-  /** A person's note in Toil UI rather than a link on the tracker (#666), so the table can say so. */
-  noted: boolean;
+  /** Proposed by the AI agent and on no tracker yet (#666): drawn apart, and counted in no figure. */
+  suggested: boolean;
 }
 
 export interface Chain {
@@ -101,6 +100,8 @@ export interface GanttInput {
   health: Health | null;
   readiness: ReadinessSettings;
   now: string;
+  /** The AI agent's pending suggestions (#666), previewed as arrows of their own: no bar's time, chain or figure counts them. */
+  suggested?: ReadonlyArray<{ from: string; to: string }>;
 }
 
 type Span = [number, number];
@@ -230,8 +231,12 @@ export function blockerGantt(input: GanttInput): Gantt {
   const onChain = new Set(chain?.ids ?? []);
   const chainLink = new Set((chain?.ids ?? []).slice(1).map((id, i) => `${chain!.ids[i]}->${id}`));
 
+  // A suggestion between two items the toil project holds, one still open, that no tracker link already joins either way round.
+  const linked = new Set(g.edges.filter((e) => e.type === 'blocks').flatMap((e) => [`${e.source}>${e.target}`, `${e.target}>${e.source}`]));
+  const previews = (input.suggested ?? []).filter((s) => s.from !== s.to && p.byId.has(s.from) && p.byId.has(s.to) && (unfinished(s.from) || unfinished(s.to)) && !linked.has(`${s.from}>${s.to}`));
+
   const ids: string[] = [];
-  for (const e of edges) for (const id of [e.source, e.target]) if (!ids.includes(id)) ids.push(id);
+  for (const [a, b] of [...edges.map((e) => [e.source, e.target]), ...previews.map((s) => [s.from, s.to])]) for (const id of [a!, b!]) if (!ids.includes(id)) ids.push(id);
   const order = new Map(p.items.map((i, n) => [i.id, n]));
   ids.sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
 
@@ -273,7 +278,8 @@ export function blockerGantt(input: GanttInput): Gantt {
     };
   });
 
-  const arrows: Arrow[] = edges.map((e) => ({ from: e.source, to: e.target, live: unfinished(e.source) && unfinished(e.target), onChain: chainLink.has(`${e.source}->${e.target}`), noted: isNotedLink(e) }));
+  const arrows: Arrow[] = edges.map((e) => ({ from: e.source, to: e.target, live: unfinished(e.source) && unfinished(e.target), onChain: chainLink.has(`${e.source}->${e.target}`), suggested: false }));
+  for (const s of previews) arrows.push({ from: s.from, to: s.to, live: unfinished(s.from) && unfinished(s.to), onChain: false, suggested: true });
 
   let start: number;
   let end: number;

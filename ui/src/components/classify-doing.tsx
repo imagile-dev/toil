@@ -119,10 +119,11 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
         ))}
         {enough && (
           <div className="doing__improve">
-            <Button className="btn" onPress={() => void improve()} isDisabled={tuning || !ready || !api} data-improve="">
+            <Button className="btn" onPress={() => void improve()} isDisabled={tuning || !ready || !adapter || !api} data-improve="">
               {tuning ? 'Asking your AI agent…' : 'Improve with your AI agent'}
             </Button>
             {!ready && <p className="note">No AI agent is set up yet. Choose one under Settings, AI agent.</p>}
+            {ready && !adapter && <p className="note">Pick which AI agent answers, beside Ask your AI agent.</p>}
             <p className="note">It reads your corrections, proposes a sharper version of the categories, and tries it on answers it has not seen. Nothing changes until you use it.</p>
           </div>
         )}

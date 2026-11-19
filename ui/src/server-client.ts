@@ -471,8 +471,8 @@ export function httpClassify(base = './', { sample = false }: { sample?: boolean
       return (await res.json()) as LedgerView;
     },
     correct: async (toilProject, change) => void (await post('correct', { toilProject, item: slim(change.item, true), context: change.context.map((i) => slim(i, true)), to: change.to, reason: change.reason }, 'Recording the change')),
-    agents: async () => {
-      const res = await call(base, 'api/classify/agents');
+    agents: async (toilProject) => {
+      const res = await call(base, `api/classify/agents?${new URLSearchParams({ toilProject }).toString()}`);
       if (!res.ok) throw await failure(res, 'Reading the AI agents');
       return (await res.json()) as AgentChoice[];
     },
@@ -508,7 +508,7 @@ export function httpHiddenBlockers(base = './'): HiddenBlockersApi {
       if (!res.ok) throw await failure(res, 'Reading the hidden blockers');
       return (await res.json()) as HiddenView;
     },
-    find: (toilProject, adapter) => post('find', { toilProject, ...(adapter ? { adapter } : {}) }, 'Finding hidden blockers'),
+    find: (toilProject, adapter) => post('find', { toilProject, adapter }, 'Finding hidden blockers'),
     decide: (toilProject, key, decision) => post('decide', { toilProject, key, decision }, 'Keeping your decision'),
     link: (toilProject, key) => post('link', { toilProject, key }, 'Linking it on the tracker'),
   };

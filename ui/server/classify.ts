@@ -40,6 +40,7 @@ import { readScheme, schemeContent } from '../../src/core/classify/scheme.ts';
 import { readVerdicts } from '../../src/core/classify/verdicts.ts';
 import type { AgentVerdict, ClassifyArea, Scheme } from '../../src/core/classify/types.ts';
 import type { ClassifyStats } from '../../src/core/classify/ledger-types.ts';
+import { markPreferred } from '../src/classify-api.ts';
 import type { AgentAnswers, AgentChoice, ApplyOutcome, ApplyPlan, ApplyResult, ApplyWork, LedgerView, PlanChange, PlanGroupView, SaveResult, SchemeKept, TuneResult } from '../src/classify-api.ts';
 import { guardRevision, schemeChangeLines } from '../src/model/scheme-edit.ts';
 import type { Say } from '../src/model/classify.ts';
@@ -72,6 +73,8 @@ const OURS = /^(?:verdicts|revised|answers|scheme|plan)-[A-Za-z0-9]+\.json$/;
 /** What runs an AI agent on a prompt, with no tool: the host's adapters, or the sample's script. */
 export interface ClassifyAgents {
   list(): Promise<AgentChoice[]>;
+  /** Settings' default agent, or null. */
+  chosen?(): string | null;
   run(request: { adapter?: string | undefined; toilProject: string; system: string; prompt: string; signal: AbortSignal }): Promise<{ text: string; by: string }>;
 }
 
@@ -80,6 +83,8 @@ export interface ClassifyServiceOptions {
   /** Toil UI's data folder; every file this writes is under `<dataDir>/classify/`. */
   dataDir: string;
   agents: ClassifyAgents | null;
+  /** The agent each Toil project last used, for every task alike (#666): a question starts on it, and an answer sets it. */
+  memory?: { get(toilProject: string): string | null; set(toilProject: string, adapter: string): unknown };
   /** The folder toil looks from for checked-in schemes: the folder Toil UI was started in. */
   cwd?: string | undefined;
   uid?: () => string;
@@ -273,15 +278,25 @@ export class ClassifyService {
     this.must(await this.call('classify correct', input, { write: true }), "toil couldn't record the correction");
   }
 
-  async agents(): Promise<AgentChoice[]> {
-    return this.o.agents ? this.o.agents.list() : [];
+  async agents(toilProject?: string): Promise<AgentChoice[]> {
+    if (!this.o.agents) return [];
+    return markPreferred(await this.o.agents.list(), toilProject ? this.o.memory?.get(toilProject) : null, this.o.agents.chosen?.());
   }
 
   // The AI agent ------------------------------------------------------------
 
   private async agent(toilProject: string, prompt: string, adapter: string | undefined, signal: AbortSignal): Promise<{ text: string; by: string }> {
     if (!this.o.agents) throw new ClassifyRefusal('No AI agent is set up yet, so nothing can answer.', 'Choose one under Settings, AI agent, then ask again.', 404);
-    return this.o.agents.run({ adapter, toilProject, system: SYSTEM, prompt, signal });
+    const answered = await this.o.agents.run({ adapter, toilProject, system: SYSTEM, prompt, signal });
+    // The agent the person picked is the one this Toil project starts on next time, for every task.
+    if (adapter) {
+      try {
+        this.o.memory?.set(toilProject, adapter);
+      } catch {
+        // The answer matters more than the memory.
+      }
+    }
+    return answered;
   }
 
   async ask(toilProject: string, items: WorkItem[], adapter: string | undefined, signal: AbortSignal): Promise<AgentAnswers> {
@@ -539,6 +554,7 @@ export class ClassifyService {
 export function hostAgents(host: Pick<AgentHost, 'adapterChoices' | 'task'> & { readonly chosen: string | null }): ClassifyAgents {
   return {
     list: async () => host.adapterChoices().map((a) => ({ name: a.name, label: a.model ? `${a.label} (${a.model})` : a.label, ready: a.problem === null, problem: a.problem })),
+    chosen: () => host.chosen,
     run: async ({ adapter, toilProject, system, prompt, signal }) => {
       const name = adapter ?? host.chosen;
       const choice = host.adapterChoices().find((a) => a.name === name);
@@ -562,7 +578,7 @@ export function sampleBackend(): ClassifyBackend {
   const api = fixtureClassify();
   return {
     ledger: (toilProject) => api.ledger(toilProject),
-    agents: () => api.agents(),
+    agents: (toilProject) => api.agents(toilProject ?? ''),
     correct: (toilProject, change) => api.correct(toilProject, change),
     ask: (toilProject, items, adapter) => api.ask(toilProject, items, adapter),
     plan: (toilProject, work) => api.plan(toilProject, work),

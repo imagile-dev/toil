@@ -31,7 +31,7 @@ describe('api/hidden-blockers', () => {
   function recording(): { service: Service; asked: unknown[][] } {
     const asked: unknown[][] = [];
     const service: Service = {
-      view: async (...a) => (asked.push(['view', a[0]]), { ...EMPTY_STATE, plans: {}, agents: [] }),
+      view: async (...a) => (asked.push(['view', a[0]]), { ...EMPTY_STATE, plans: {}, agents: [], agent: null }),
       find: async (...a) => (asked.push(['find', a[0], a[1]]), EMPTY_STATE),
       decide: async (...a) => (asked.push(['decide', ...a]), EMPTY_STATE),
       link: async (toilProject, key) => {
@@ -78,11 +78,13 @@ describe('api/hidden-blockers', () => {
   });
 
   it.each([
-    ['find', { toilProject: 'Not A Name' }],
-    ['find', { toilProject: 'payments', command: 'jira issue link' }],
+    ['find', { toilProject: 'Not A Name', adapter: 'codex' }],
+    ['find', { toilProject: 'payments' }],
+    ['find', { toilProject: 'payments', adapter: 'codex', command: 'jira issue link' }],
     ['find', { toilProject: 'payments', adapter: '../bin' }],
     ['decide', { toilProject: 'payments', key: 'a>b', decision: 'link' }],
-    ['decide', { toilProject: 'payments', key: 'x'.repeat(701), decision: 'note' }],
+    ['decide', { toilProject: 'payments', key: 'a>b', decision: 'note' }],
+    ['decide', { toilProject: 'payments', key: 'x'.repeat(701), decision: 'dismiss' }],
     ['link', { toilProject: 'payments', key: 'a>b', connection: 'prod' }],
   ])('refuses a malformed %s body before it reaches the service', async (route, body) => {
     const r = recording();

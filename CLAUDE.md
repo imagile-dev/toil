@@ -77,6 +77,12 @@ gets made again in the next place it applies.
    standing (2026-10-19): the agent turns on auto-merge, so the PR lands once the
    Imagile Bot's review approves its head commit and `CI ok` passes. A human still
    merges triage's PRs, any PR for an issue filed from outside, and the release PR.
+   Tracker text reaches an AI agent in Toil UI fenced as data inside a boundary the text
+   can't know (one made fresh for each run), not policed by a rule asking the agent to stop
+   when text reads like an instruction. A person picks the agent, too: every Toil UI task in
+   a Toil project starts on the agent that Toil project last used, else Settings' default,
+   and with neither able to answer nothing runs until the person picks; no task stands in an
+   agent nobody chose (the maintainer's calls, 2026-11-19, #666).
    → Writes; the `databases`, `mcp`, `automation` and `ship` skills.
 3. **One command does one thing against one source; the caller composes.** No
    aggregate command that decides on the caller's behalf which services to ask. Options
@@ -660,7 +666,10 @@ own config file relaxes a bound (today only `"bounds": { "files": "unbounded" }`
 security-class bounds never, and every envelope says so in `meta.warnings` while
 one is relaxed. The documented exceptions are reading git metadata above the
 workspace, `--output-file`, the shell profile `toil setup alias` edits, and another
-tool's connection file `toil connections import` reads (`docs/bounds.md`).
+tool's connection file `toil connections import` reads (`docs/bounds.md`). Toil UI's
+own state in its data folder (`~/.toil-ui/`: the cache, Classify's files, hidden-blocker
+dismissals, the agent each Toil project remembers) is Toil UI's to write, and is not a
+bound (the maintainer's call, 2026-11-19, #666).
 
 **The file workspace.** Every path a command reads or writes resolves inside one
 folder: `--workspace <dir>`, else `TOIL_WORKSPACE`, else the CLI's working

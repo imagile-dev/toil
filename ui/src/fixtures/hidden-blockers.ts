@@ -33,8 +33,7 @@ const SCRIPT: Array<{ blocker: string; blocked: string; confidence: Suggestion['
 
 const wait = (ms = 600) => new Promise((r) => setTimeout(r, ms));
 
-/** The sample's backend, reading the items the page has: `data` is what the page loaded, before any note is added to it. */
-/** One page's sample state, kept for the visit across every instance, so leaving the dashboard and coming back keeps a note. */
+/** One page's sample state, kept for the visit across every instance, so leaving the dashboard and coming back keeps a dismissal. */
 const states = new Map<string, HiddenState>();
 
 /** Forgets the visit's sample decisions: for tests, which each start a fresh visit. */
@@ -46,7 +45,7 @@ export function fixtureHiddenBlockers(data: () => { items: WorkItem[]; pullReque
     const state = stateOf(p);
     const plans: Record<string, LinkPlan> = {};
     for (const s of state.suggestions) plans[s.key] = { command: 'jira issue link', connection: 'jira', unavailable: null };
-    return { ...state, plans, agents: AGENTS };
+    return { ...state, plans, agents: AGENTS, agent: 'scripted' };
   };
   return {
     view: async (p) => view(p),
@@ -80,9 +79,9 @@ export function fixtureHiddenBlockers(data: () => { items: WorkItem[]; pullReque
       }
       const s = state.suggestions.find((x) => x.key === key);
       if (!s) throw new Error('That suggestion is no longer kept, so nothing changed. Press Find hidden blockers again for a fresh list.');
-      states.set(p, { ...state, decisions: { ...state.decisions, [key]: { decision: decision === 'note' ? 'noted' : 'dismissed', blocker: s.blocker, blocked: s.blocked, at: new Date().toISOString() } } });
+      states.set(p, { ...state, decisions: { ...state.decisions, [key]: { decision: 'dismissed', blocker: s.blocker, blocked: s.blocked, at: new Date().toISOString() } } });
       return view(p);
     },
-    link: async (p) => ({ view: view(p), ok: false, message: SAMPLE_CANNOT_WRITE, fix: 'Keep it as a note to see how it changes the timeline.' }),
+    link: async (p) => ({ view: view(p), ok: false, message: SAMPLE_CANNOT_WRITE, fix: 'Connect your own tracker to link it there.' }),
   };
 }

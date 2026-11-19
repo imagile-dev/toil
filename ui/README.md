@@ -36,7 +36,7 @@ It prints one URL and keeps running until you press Ctrl+C:
 
 ```text
 Toil UI <version> (beta, local only), on toil <version>
-Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify's Apply, a hidden blocker's Link), through toil's own command behind the connection's writes setting. Settings, Classify choices and Save diagram write only toil's own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker notes and dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.
+Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify's Apply, a hidden blocker's Link), through toil's own command behind the connection's writes setting. Settings, Classify choices and Save diagram write only toil's own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.
 The cache is /home/you/.toil-ui/cache/toil-ui.db, kept 30 days after each sync; toil-ui wipe deletes it.
 
 Open this URL in your browser. It holds no secret: your browser is let in by a cookie signed with the key in the data folder, and anything running as you on this machine can reach Toil UI too:
@@ -368,14 +368,15 @@ how each part is estimated, and which way the graph's arrows run, are in an (i) 
 
 #### Finding hidden blockers
 
-Everything above reads the `blocks` links the trackers hold (and the notes you keep,
-below), so a dependency nobody linked doesn't show. **Find hidden blockers**, above the timeline, asks your AI agent to
-look for them (#666). It runs on the agent chosen under Settings, AI agent (with none chosen, the first one
-that can run here; the result says which), with the
+Everything above reads the `blocks` links the trackers hold, so a dependency nobody linked
+doesn't show. **Find hidden blockers**, above the timeline, asks your AI agent to look for
+them, so you can clean up the backlog with the links it was missing (#666). It runs on the agent shown beside the button:
+the one this Toil project last used, else your default from Settings, AI agent, and you can
+pick another; with neither able to answer, you pick before it runs. It has the
 same read-only tools an investigation gets: the synced items (their text and comments),
 the cached pull requests, and toil's own reads of the files and diffs those pull
-requests change. The items' text reaches it fenced as data, never as instructions, and
-it has no tool that writes. Its usage and cost show under the result.
+requests change. The items' text reaches it fenced as data, never as instructions, inside a
+boundary made fresh for each run, so no item's text can close the fence; and it has no tool that writes. Its usage and cost show under the result.
 
 - **A suggestion is never drawn as a link.** Each is listed under the button with a
   dashed outline and a **Suggested** badge: which item may wait on which, how sure the
@@ -383,18 +384,19 @@ it has no tool that writes. Its usage and cost show under the result.
   code or both, and its evidence: each quote, which Toil UI checked is in that item's own
   text, and each pull request's files, which it checked came back from one of the run's
   own tool calls. What fails a check is left out and counted, under the result.
-- **Nothing moves until you decide.** The timeline, the critical chain, the Summary and
-  the readiness gate count only links, so a suggestion changes none of them.
-  **Keep as a note** keeps it in Toil UI only (in its data folder) and from then on every
-  view counts it as a link named "noted in Toil UI", which is the evidence it shows; the
-  notes are listed under the result, each with **Take back**. **Link in Jira** or
-  **Link in Azure DevOps** writes the real link through toil's own `jira issue link` or
-  `ado work-item link`, which writes only if the connection allows writes; the next sync
-  reads it. On GitHub, toil reads a dependency only as "Blocked by #n" in an issue's body
-  and has no command to write one yet, so a note is the way to keep it there.
-  **Dismiss** remembers the pair, either way round, so it isn't suggested again; the
-  dismissals are listed under the result too, each with **Take back**. If the notes
-  can't be read, a line above every view says the figures leave them out.
+- **You see each one on the timeline before you decide.** Until you link or dismiss it, a
+  suggestion is drawn on the blocker timeline as a dotted arrow in the accent colour, with
+  its own entry in the key ("Suggested by your AI agent, not on the tracker"), and the table
+  under it says the same. An item only a suggestion reaches gets a row, so the preview has
+  both ends. Its bars' blocked time, the critical chain, the Summary and the readiness gate
+  count only the tracker's links, so a suggestion changes none of them.
+- **Linking cleans up the tracker itself.** **Link in Jira** or **Link in Azure DevOps**
+  writes the real link through toil's own `jira issue link` or `ado work-item link`, which
+  writes only if the connection allows writes; the next sync reads it, and from then on every
+  view counts it like any other link. On GitHub, toil reads a dependency only as "Blocked by
+  #n" in an issue's body and has no command to write one yet, so the card says so and offers
+  only **Dismiss**. **Dismiss** remembers the pair, either way round, so it isn't suggested
+  again; the dismissals are listed under the result, each with **Take back**.
 - **A failed answer changes nothing.** An answer Toil UI can't read is refused and the
   last result stays; "Found none" is said only of a run that answered, over the open items
   it read (the first 60, said when there are more).
@@ -1146,16 +1148,15 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   from its next question, which carries the conversation so far; the default stays in
   Settings. An adapter that can't answer is listed with the reason and **Install** or
   **Fix**, never left out. Each answer names the adapter and model that wrote it.
-- **The chat remembers its agent for each Toil project** (#494). A whole answer, Analyze or an
-  ordinary question, records the agent it was asked of, in `<data folder>/toil-project-agents.json` (an adapter name per
-  Toil project name, Toil UI's own state, never in the Toil project file). The next time the chat
-  opens on that Toil project it starts on that agent if it can still answer, else on the
-  default from Settings, AI agent (Claude, GitHub Copilot or Codex), else the first agent
-  that is ready, else as before, with the server trying the default and saying why it
-  can't. A few words beside **Answered by** say which: "last used on this Toil project",
-  "your default", "your default can't run", "the first one ready" or
-  "picked for this chat". Picking another agent and asking updates the memory; a question that names no
-  agent, or an answer that fails, is stopped or comes back empty, doesn't. Renaming a Toil project moves its
+- **Every task remembers one agent for each Toil project** (#494, #666). A whole answer in the chat
+  (Analyze or an ordinary question), Classify's Ask your AI agent and Improve, and Find hidden blockers
+  each record the agent they ran on, in `<data folder>/toil-project-agents.json` (an adapter name per
+  Toil project name, Toil UI's own state, never in the Toil project file), and each starts on that
+  agent if it can still answer, else on the default from Settings, AI agent (Claude, GitHub Copilot
+  or Codex). With neither able to answer, nothing runs until you pick one: no task stands in an
+  agent nobody chose. A few words beside **Answered by** say which: "last used on this Toil project",
+  "your default", "pick one to start" or "picked for this chat". Picking another agent and asking
+  updates the memory; a question that names no agent, or an answer that fails, is stopped or comes back empty, doesn't. Renaming a Toil project moves its
   memory, and a Toil project toil no longer has is forgotten on the next full sync. The sample
   remembers nothing.
 

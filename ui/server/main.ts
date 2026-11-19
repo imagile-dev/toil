@@ -220,6 +220,7 @@ async function main(): Promise<number> {
     execute,
     dataDir: settings.dataDir,
     agents: hostHiddenAgents(host),
+    ...(toilProjectAgents ? { memory: toilProjectAgents } : {}),
     source: {
       items: (toilProject) => cacheData(cache!, toilProject)?.items() ?? null,
       changes: (toilProject) => cache!.changes(toilProject).flatMap((r) => (r.kind === 'pull-request' ? [{ id: r.id, items: r.items }] : [])),
@@ -256,8 +257,8 @@ async function main(): Promise<number> {
             };
             step('its cache', () => cache!.rename(from, to));
             step('its assignments', () => assignments.queue.renameToilProject(from, to));
-            step('its Analyze agent', () => toilProjectAgents?.rename(from, to));
-            step('its hidden-blocker notes and dismissals', () => hiddenBlockers?.rename(from, to));
+            step('its AI agent', () => toilProjectAgents?.rename(from, to));
+            step('its hidden-blocker dismissals', () => hiddenBlockers?.rename(from, to));
             // The pages are folded again under the new name, and the old name's folder, which no toil project holds now, goes.
             await worklog!.reconcileAll().catch((e: unknown) => problems.push(`Toil UI couldn't fold the worklog again under ${to}: ${e instanceof Error ? e.message : String(e)}`));
             return problems;
@@ -292,7 +293,7 @@ async function main(): Promise<number> {
     assignments,
     // Sorting work into categories (#566): toil's own classify commands with the chosen agent, or the sample's script, which writes nothing.
     ...(hiddenBlockers ? { hiddenBlockers } : {}),
-    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, cwd: process.cwd() }) : sampleBackend(),
+    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, ...(toilProjectAgents ? { memory: toilProjectAgents } : {}), cwd: process.cwd() }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
     board: cache ? new BoardService({ execute }) : sampleBoard(),
     ...(fingerprints ? { serverStatus: () => fingerprints!.server() } : {}),
@@ -318,7 +319,7 @@ async function main(): Promise<number> {
   process.stdout.write(
     [
       `Toil UI ${__TOIL_UI_VERSION__} (beta, local only), on toil ${toilVersion}`,
-      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply, a hidden blocker\'s Link), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker notes and dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
+      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply, a hidden blocker\'s Link), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
       ...(cache ? [`The cache is ${cache.paths.db}, kept ${settings.retentionDays} days after each sync; toil-ui wipe deletes it.`] : []),
       '',
       'Open this URL in your browser. It holds no secret: your browser is let in by a cookie signed with the key in the data folder, and anything running as you on this machine can reach Toil UI too:',

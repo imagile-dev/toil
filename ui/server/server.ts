@@ -116,7 +116,7 @@ export interface UiServerOptions {
   agentControl?: AgentControl;
   /** The worklog (#308): the cache's pages, or the sample's. Absent, `api/worklog/*` says there is none. */
   worklog?: WorklogApi;
-  /** The agent last used for each toil project's Analyze (#494): `api/agent/adapters?toil project=` says it, a whole Analyze sets it. Absent with sample data. */
+  /** The agent last used for each toil project, by any task (#494, #666): `api/agent/adapters?toil project=` says it, a whole answer sets it. Absent with sample data. */
   toilProjectAgents?: ToilProjectAgents;
   /** The history of analyses (#395): `api/analyses`, and every Analyze kept as it ends. Absent, Analyze keeps nothing. */
   analyses?: AnalysisKeeper;
@@ -640,9 +640,11 @@ export function createUiServer(options: UiServerOptions): UiServer {
         case 'GET classify/ledger':
           json(res, 200, await service.ledger(toilProjectOf(url.searchParams.get('toilProject'))));
           return;
-        case 'GET classify/agents':
-          json(res, 200, await service.agents());
+        case 'GET classify/agents': {
+          const toilProject = url.searchParams.get('toilProject');
+          json(res, 200, await service.agents(toilProject === null ? undefined : toilProjectOf(toilProject)));
           return;
+        }
         default:
       }
       const body = await readJson(req);
@@ -709,14 +711,14 @@ export function createUiServer(options: UiServerOptions): UiServer {
       switch (key) {
         case 'POST hidden-blockers/find': {
           only(body, ['toilProject', 'adapter'], 'Find takes toilProject and adapter', shape);
-          if (body.adapter !== undefined && (typeof body.adapter !== 'string' || !/^[a-z]{2,20}$/.test(body.adapter))) throw new HttpError(400, 'adapter names an AI agent.', 'Send adapter as claude, copilot or codex, or leave it out.');
+          if (typeof body.adapter !== 'string' || !/^[a-z]{2,20}$/.test(body.adapter)) throw new HttpError(400, 'Find needs the AI agent the person picked.', 'Send adapter as claude, copilot or codex.');
           const toilProject = toilProjectOf(body.toilProject);
-          json(res, 200, await service.view(toilProject, await service.find(toilProject, body.adapter as string | undefined, ctx.signal)));
+          json(res, 200, await service.view(toilProject, await service.find(toilProject, body.adapter, ctx.signal)));
           return;
         }
         case 'POST hidden-blockers/decide': {
           only(body, ['toilProject', 'key', 'decision'], 'A decision takes toilProject, key and decision', shape);
-          if (body.decision !== 'note' && body.decision !== 'dismiss' && body.decision !== 'undo') throw new HttpError(400, 'decision is note, dismiss or undo.', shape);
+          if (body.decision !== 'dismiss' && body.decision !== 'undo') throw new HttpError(400, 'decision is dismiss or undo.', shape);
           const toilProject = toilProjectOf(body.toilProject);
           json(res, 200, await service.view(toilProject, await service.decide(toilProject, keyOf(body.key), body.decision)));
           return;

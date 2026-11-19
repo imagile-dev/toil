@@ -1,5 +1,6 @@
 /**
- * The agent last used for each toil project's Analyze (#494). Toil UI's own state,
+ * The agent last used for each toil project, by any task (#494, #666): the chat,
+ * Classify and Find hidden blockers all start on it and all set it. Toil UI's own state,
  * so it lives in its data folder (`~/.toil-ui/toil-project-agents.json`) beside the
  * global default in `agent.json`, never in a toil project file and never in
  * the browser: a second browser, or a restart, sees the same memory. The file

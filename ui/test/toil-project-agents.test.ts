@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mapOwi } from '@imagile-dev/toil/api';
-import { defaultAgent, sourceHint } from '../src/agent-default.ts';
+import { defaultAgent, mustPick, sourceHint } from '../src/agent-default.ts';
 import type { AdapterList, AdapterOption, Answer } from '../src/agent.ts';
 import { ToilProjectAgents, toilProjectAgentsFile } from '../server/agents/toil-project-agents.ts';
 import type { Agent } from '../server/agent.ts';
@@ -45,13 +45,17 @@ const list = (over: Partial<AdapterList> & { ready?: Record<string, boolean> } =
 });
 
 describe('the order the agent is chosen in', () => {
-  it("is the Toil project's remembered agent, then the default from Settings, then the first one ready, then nothing", () => {
+  it("is the Toil project's remembered agent, then the default from Settings, then nothing, so the person picks (#666)", () => {
     expect(defaultAgent(list({ remembered: 'codex' }))).toEqual({ name: 'codex', source: 'toilProject' });
     expect(defaultAgent(list({ remembered: null }))).toEqual({ name: 'claude', source: 'settings' });
     expect(defaultAgent(list())).toEqual({ name: 'claude', source: 'settings' });
-    expect(defaultAgent(list({ remembered: 'codex', ready: { codex: false, claude: false } }))).toEqual({ name: 'copilot', source: 'ready', skippedDefault: true });
-    expect(defaultAgent(list({ chosen: null }))).toEqual({ name: 'claude', source: 'ready' });
-    expect(defaultAgent(list({ chosen: 'copilot', ready: { copilot: false } }))).toEqual({ name: 'claude', source: 'ready', skippedDefault: true });
+    expect(defaultAgent(list({ remembered: 'codex', ready: { codex: false, claude: false } }))).toBeNull();
+    expect(defaultAgent(list({ chosen: null }))).toBeNull();
+    expect(defaultAgent(list({ chosen: 'copilot', ready: { copilot: false } }))).toBeNull();
+    expect(mustPick(false, list({ chosen: null }))).toBe(true);
+    expect(mustPick(true, list({ chosen: null }))).toBe(false);
+    expect(mustPick(false, list())).toBe(false);
+    expect(mustPick(false, list({ chosen: null, ready: { claude: false, codex: false, copilot: false } }))).toBe(false);
     expect(defaultAgent(list({ ready: { claude: false, codex: false, copilot: false } }))).toBeNull();
     expect(defaultAgent(null)).toBeNull();
   });
@@ -66,8 +70,6 @@ describe('the order the agent is chosen in', () => {
     expect(sourceHint(false, { name: 'codex', source: 'toilProject' })).toBe('last used on this Toil project');
     expect(sourceHint(false, { name: 'claude', source: 'settings' })).toBe('your default');
     expect(sourceHint(true, { name: 'claude', source: 'settings' })).toBe('picked for this chat');
-    expect(sourceHint(false, { name: 'claude', source: 'ready', skippedDefault: true })).toBe("your default can't run");
-    expect(sourceHint(false, { name: 'claude', source: 'ready' })).toBe('the first one ready');
     expect(sourceHint(false, null)).toBeNull();
   });
 });

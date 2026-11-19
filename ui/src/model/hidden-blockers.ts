@@ -4,15 +4,12 @@
  * views count as blocked comes from `blocks` links (src/model/insights.ts),
  * and nothing here changes that on its own: a suggestion is drawn as a
  * suggestion, with the text or the files it came from and how sure the agent
- * is, until a person decides it. A person can
+ * is, previewed on the blocker timeline as a dotted arrow that no figure
+ * counts, until a person decides it. A person can
  *
- * - **note** it: kept in Toil UI only, and from then on read by every dashboard
- *   view as a `blocks` link named "noted in Toil UI", so a figure it moves says
- *   where it came from (the agent's own tools and Analyze read the tracker's
- *   links alone);
  * - **link** it: toil's own link command writes the real link to the tracker,
  *   behind the connection's `writes` and the call's `allowWrite`, and the next
- *   sync reads it like any other;
+ *   sync reads it like any other, so the backlog itself is cleaned up;
  * - **dismiss** it: remembered, so it isn't proposed again.
  *
  * The shapes the server, the page and the sample share, and the pure rules
@@ -22,8 +19,7 @@
 
 import type { AgentChoice } from '../classify-api.ts';
 import type { AnswerUsage } from '../model-usage.ts';
-import type { Link, WorkItem } from '../toil.ts';
-import type { ToilProjectData } from '../load.ts';
+import type { WorkItem } from '../toil.ts';
 
 /** How sure the agent says it is: the page shows the word, never a made-up percentage. */
 export type Confidence = 'high' | 'medium' | 'low';
@@ -65,7 +61,7 @@ export interface Suggestion {
   at: string;
 }
 
-export type Decision = 'noted' | 'linked' | 'dismissed';
+export type Decision = 'linked' | 'dismissed';
 
 export interface DecisionRecord {
   decision: Decision;
@@ -99,7 +95,7 @@ export interface HiddenState {
 
 export const EMPTY_STATE: HiddenState = { suggestions: [], decisions: {}, run: null };
 
-/** What a link to the tracker would run, or why it can't, for the item that waits. Null `command` means a note is the only way to keep it. */
+/** What a link to the tracker would run, or why it can't, for the item that waits. Null `command` means it can only be dismissed for now. */
 export interface LinkPlan {
   command: string | null;
   /** The connection the write goes through, when there is one. */
@@ -121,44 +117,11 @@ export function decidedEither(decisions: Record<string, DecisionRecord>, a: stri
   return Boolean(decisions[keyOf(a, b)] ?? decisions[keyOf(b, a)]);
 }
 
-/** The pairs a person noted, in the order they noted them. */
-export function noted(state: HiddenState): DecisionRecord[] {
-  return Object.values(state.decisions)
-    .filter((d) => d.decision === 'noted')
-    .sort((a, b) => a.at.localeCompare(b.at));
-}
-
 /** Whether the tracker already holds a `blocks` link between the two, either way round. */
 export function linkedEither(byId: Map<string, WorkItem>, a: string, b: string): boolean {
   const has = (x: string, y: string) => byId.get(x)?.links.some((l) => l.type === 'blocks' && l.target === y) ?? false;
   return has(a, b) || has(b, a);
 }
-
-/** The name a noted link carries on the item, which every insight quotes as its evidence. */
-export const NOTED_LINK = 'noted in Toil UI';
-
-/**
- * The Toil project with every noted pair added as a `blocks` link on both
- * items, so the views count a note the way they count a tracker link, and
- * say where it came from. A pair the tracker has linked since is left as the
- * tracker has it; a pair whose items aren't both synced is skipped. Returns
- * the same object when there's nothing to add, so what's worked out from it
- * isn't worked out again.
- */
-export function withNotes(data: ToilProjectData, records: readonly DecisionRecord[]): ToilProjectData {
-  const byId = new Map(data.items.map((i) => [i.id, i]));
-  const add = new Map<string, Link[]>();
-  for (const r of records) {
-    if (r.decision !== 'noted' || r.blocker === r.blocked || !byId.has(r.blocker) || !byId.has(r.blocked) || linkedEither(byId, r.blocker, r.blocked)) continue;
-    add.set(r.blocker, [...(add.get(r.blocker) ?? []), { type: 'blocks', direction: 'outward', target: r.blocked, name: NOTED_LINK }]);
-    add.set(r.blocked, [...(add.get(r.blocked) ?? []), { type: 'blocks', direction: 'inward', target: r.blocker, name: NOTED_LINK }]);
-  }
-  if (!add.size) return data;
-  return { ...data, items: data.items.map((i) => (add.has(i.id) ? { ...i, links: [...i.links, ...add.get(i.id)!] } : i)) };
-}
-
-/** A link that came from a person's note in Toil UI rather than the tracker. */
-export const isNotedLink = (l: Pick<Link, 'name'>) => l.name === NOTED_LINK;
 
 /** The one line a suggestion's evidence comes to, for a list row or a tooltip. */
 export function evidenceLine(e: Evidence, name: (id: string) => string): string {
@@ -173,6 +136,11 @@ export const CONFIDENCE_LABEL: Record<Confidence, string> = { high: 'Likely', me
 export interface HiddenView extends HiddenState {
   plans: Record<string, LinkPlan>;
   agents: AgentChoice[];
+  /**
+   * The agent the run starts on unless the person picks another: the one this Toil project last used for any task,
+   * else Settings' default, whichever can run here; null when neither can, and the person must pick.
+   */
+  agent: string | null;
 }
 
 /** A tracker link's outcome, in toil's words, with the view as it now stands. */
@@ -186,7 +154,7 @@ export interface LinkResult {
 /** Find hidden blockers, as the page calls it: the local server, or the sample's script, which writes nothing. */
 export interface HiddenBlockersApi {
   view(toilProject: string): Promise<HiddenView>;
-  find(toilProject: string, adapter?: string): Promise<HiddenView>;
-  decide(toilProject: string, key: string, decision: 'note' | 'dismiss' | 'undo'): Promise<HiddenView>;
+  find(toilProject: string, adapter: string): Promise<HiddenView>;
+  decide(toilProject: string, key: string, decision: 'dismiss' | 'undo'): Promise<HiddenView>;
   link(toilProject: string, key: string): Promise<LinkResult>;
 }
