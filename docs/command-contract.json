@@ -1022,6 +1022,10 @@
         {
           "flags": "--sprint <id>",
           "description": "Sprint ID (from sprint list)"
+        },
+        {
+          "flags": "--if-unchanged-since <instant>",
+          "description": "Refuse the change if the item changed after this instant (its updated time as you read it)"
         }
       ],
       "output": [

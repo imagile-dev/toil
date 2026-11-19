@@ -221,8 +221,9 @@ older copy can quietly undo their edit. Before changing an existing work item:
 1. **Read it, and keep what you read:** its `updated` time and the current value of
    every field you will change.
 2. **Say what it overwrites.** `--description`, `--summary`, `--labels`, `--field` and
-   `--assignee` replace the whole value; `transition` replaces the status. Tell the
-   person what is there now beside what will replace it.
+   `--assignee` replace the whole value; `transition` and `project status` replace the
+   status, and `set-sprint` the sprint. Tell the person what is there now beside what
+   will replace it.
 3. **Confirm before applying** whenever a person is in the loop.
 4. **Write with `--if-unchanged-since <updated>`** (`ifUnchangedSince` over MCP), the
    time from step 1. If the item changed after it, the write is refused with
@@ -237,8 +238,8 @@ older copy can quietly undo their edit. Before changing an existing work item:
 
 A guarded command run without the flag still writes, as it always did, and adds an
 `UNGUARDED_WRITE` warning to `meta.warnings`. The commands are `jira issue update`,
-`transition` and `assign`, `ado work-item update`, `transition` and `assign`, and
-`github issue close` and `reopen`. The error's `details` say when the item last
+`transition`, `assign` and `set-sprint`, `ado work-item update`, `transition` and
+`assign`, and `github issue close`, `reopen` and `github project status`. The error's `details` say when the item last
 changed (null when Azure DevOps refused the revision test, which gives no time).
 Azure DevOps checks on the server: toil reads the item and sends the change with a
 JSON Patch `test` of the revision it read, so nothing can slip in between. Jira and

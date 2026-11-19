@@ -285,6 +285,7 @@
       "[number]",
       "--item <id>",
       "--to <status>",
+      "--if-unchanged-since <instant>",
       "--owner <owner>",
       "--repo <repo>",
       "--allow-write"

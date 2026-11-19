@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { ToilError } from '../../../core/errors.js';
+import { DEPRECATED_FLAG } from '../../../core/deprecation.js';
+import type { Warning } from '../../../core/envelope.js';
 import { ifUnchangedSinceField, ifUnchangedSinceOption } from '../../../core/precondition.js';
 import { allowWriteField } from '../../../core/run.js';
 import { CHANGED_DATE, sendUnchanged, unchangedTest } from '../precondition.js';
@@ -95,21 +97,31 @@ export const workCreateCommand = adoArea.command({
 /** The --if-unchanged-since check and the `test` it puts first in the patch (../precondition.ts). */
 const unchangedOf = (ctx: AdoCloudContext, n: number, since: string | undefined, guarded = false) => unchangedTest(ctx, n, since, () => adoc<WorkItem>(ctx, workItemPath(n), { query: { fields: CHANGED_DATE } }), guarded);
 
+/**
+ * --rev is the revision form of --if-unchanged-since, and two ways to make one
+ * guarded write is one too many (principle 3, #667). It keeps working, with
+ * this warning, for at least one beta before it goes (principle 7).
+ */
+const deprecatedRev = (): Warning => ({
+  code: DEPRECATED_FLAG,
+  message: '--rev (rev over MCP) is folded into --if-unchanged-since (ifUnchangedSince): pass the item\'s updated time as you read it, and toil tests the revision for you. --rev still works for now, so change it before a later release drops it.',
+});
+
 export const workUpdateCommand = adoArea.command({
   path: ['ado', 'work-item', 'update'],
   description: 'Update work item fields',
   toolDescription:
-    'Sets fields on a work item (field as name=value, by reference name or alias: state=Active, Microsoft.VSTS.Scheduling.StoryPoints=5) in one JSON Patch and returns the updated item. With rev, the change is refused if the item has moved past that revision. Needs no project.',
+    'Sets fields on a work item (field as name=value, by reference name or alias: state=Active, Microsoft.VSTS.Scheduling.StoryPoints=5) in one JSON Patch and returns the updated item. With ifUnchangedSince, the change is refused if the item changed after that instant. rev is deprecated in favour of ifUnchangedSince and still works for now. Needs no project.',
   input: z.object({
     id,
     field: z.array(z.string()).min(1).describe('Field to set as name=value (repeatable)'),
-    rev: z.number().int().positive().optional().describe("Refuse the change unless the item's revision is still this one"),
+    rev: z.number().int().positive().optional().describe("Deprecated: use ifUnchangedSince. Refuse the change unless the item's revision is still this one"),
     ...ifUnchangedSinceField,
     ...allowWriteField,
   }),
   writes: true,
   args: [idArg],
-  options: [{ flags: '--field <name=value>', field: 'field', description: 'Field to set as name=value (repeatable)' }, { flags: '--rev <n>', field: 'rev', description: "Refuse the change unless the item's revision is still this one" }, ifUnchangedSinceOption],
+  options: [{ flags: '--field <name=value>', field: 'field', description: 'Field to set as name=value (repeatable)' }, { flags: '--rev <n>', field: 'rev', description: "Deprecated: use --if-unchanged-since. Refuse the change unless the item's revision is still this one" }, ifUnchangedSinceOption],
   examples: [
     { ...W, id: 42, field: ['state=Active', 'storypoints=5'] },
     { ...W, repo: 'imagile-api', id: 42, field: ['System.Title=Login broken on Safari'], rev: 3 },
@@ -117,6 +129,7 @@ export const workUpdateCommand = adoArea.command({
   ],
   run: async (input, ctx) => {
     const fields = fieldPatch(parseFieldArgs(input.field), ctx.connection.fieldAliases);
+    if (input.rev !== undefined) ctx.warn(deprecatedRev());
     const unchanged = await unchangedOf(ctx, input.id, input.ifUnchangedSince, input.rev !== undefined);
     // A `test` operation first: the server rejects the whole patch if the revision moved.
     const patch: JsonPatchOp[] = [...unchanged, ...(input.rev !== undefined ? [{ op: 'test' as const, path: '/rev', value: input.rev }] : []), ...fields];

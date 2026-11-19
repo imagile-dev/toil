@@ -197,6 +197,10 @@ Owner, repo, labels and refs go into request paths as typed; a value that would 
     `updateProjectV2ItemFieldValue`, unless the item already holds that status. `data` is
     `{ item, project: { number, title, owner }, field, from, to, changed }`. It needs
     `writes` on the connection and `--allow-write`, and is served over MCP (it deletes nothing).
+    `--if-unchanged-since <instant>` compares the issue's or pull request's own `updatedAt`
+    from that read, the `updated` every other read returns, and refuses with
+    `CHANGED_SINCE_READ` if it is later. Whether GitHub moves that time when only the Status
+    changes is not documented, so another person's Status move may not be caught.
   - `project add <project> <number>` (a write): puts an issue or pull request on a project, the
     board's way of giving it a Status. `--owner` owns the project and `--repo` holds the issue, so
     a project owned by someone other than the repository's owner can't be added to from here;

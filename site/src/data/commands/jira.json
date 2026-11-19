@@ -274,6 +274,7 @@
     "flags": [
       "<key>",
       "--sprint <id>",
+      "--if-unchanged-since <instant>",
       "--allow-write"
     ]
   },

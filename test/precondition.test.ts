@@ -144,12 +144,12 @@ for (const variant of [
       expect(sent(calls)).toEqual([read]);
     });
 
-    it('without it, warns that the write was not checked; with Services\' own --rev it is checked, and says nothing', async () => {
+    it('without it, warns that the write was not checked; Services\' own --rev is checked, and warns only that --rev is deprecated', async () => {
       const plain = await run('ado work-item update', { ...variant.input, field: ['System.Title=New'] }, routes('2026-11-19T09:00:00Z'), variant.config);
       expect(plain.envelope.meta.warnings?.map((w) => w.code)).toEqual(['UNGUARDED_WRITE']);
       if (variant.label === 'ado on Services') {
         const rev = await run('ado work-item update', { ...variant.input, field: ['System.Title=New'], rev: 7 }, routes('2026-11-19T09:00:00Z'), variant.config);
-        expect(rev.envelope.meta.warnings).toBeUndefined();
+        expect(rev.envelope.meta.warnings).toEqual([{ code: 'DEPRECATED_FLAG', message: expect.stringContaining('--if-unchanged-since') }]);
       }
     });
 
@@ -184,3 +184,75 @@ describe('github --if-unchanged-since', () => {
     expect(calls.map((c) => c.method)).toEqual(['GET']);
   });
 });
+
+describe('github project status --if-unchanged-since', () => {
+  const config = { github: { baseUrl: GITHUB, token: 'test-token', writes: true } };
+  const graphqlPath = new URL(GITHUB).pathname.replace(/\/v3$/, '') + '/graphql';
+  const routes = (updatedAt: string): Route[] => [
+    {
+      method: 'POST',
+      path: graphqlPath,
+      respond: (request) => {
+        const query = (JSON.parse(request.body ?? '{}') as { query: string }).query;
+        if (query.includes('updateProjectV2ItemFieldValue')) return { json: { data: { updateProjectV2ItemFieldValue: { projectV2Item: { id: 'PVTI_abc12345' } } } } };
+        return {
+          json: {
+            data: {
+              node: {
+                __typename: 'ProjectV2Item',
+                id: 'PVTI_abc12345',
+                project: { id: 'PVT_1', number: 3, title: 'Roadmap', owner: { login: 'imagile' }, field: { id: 'F_1', name: 'Status', options: [{ id: 'o1', name: 'Todo' }, { id: 'o2', name: 'Done' }] } },
+                fieldValueByName: { name: 'Todo', optionId: 'o1' },
+                content: { number: 9, updatedAt, repository: { nameWithOwner: 'imagile/toil-probe' } },
+              },
+            },
+          },
+        };
+      },
+    },
+  ];
+  const mutations = (calls: RecordedRequest[]) => calls.filter((c) => c.body?.includes('updateProjectV2ItemFieldValue')).length;
+
+  it('compares the issue\'s updatedAt from the read it already makes, then sets the Status', async () => {
+    const { envelope, calls } = await run('github project status', { item: 'PVTI_abc12345', to: 'Done', ifUnchangedSince: READ_AT }, routes('2026-11-19T09:00:00Z'), config);
+    expect(envelope.ok).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(mutations(calls)).toBe(1);
+  });
+
+  it('sends no mutation when the issue changed after the read, and says how to read it again', async () => {
+    const { envelope, calls } = await run('github project status', { item: 'PVTI_abc12345', to: 'Done', ifUnchangedSince: READ_AT }, routes('2026-11-19T10:00:30Z'), config);
+    expect(envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', fix: expect.stringContaining('toil github issue get 9 --owner imagile --repo toil-probe') });
+    expect(mutations(calls)).toBe(0);
+  });
+
+  it('refuses an instant it can\'t read before reading anything', async () => {
+    const { envelope, calls } = await run('github project status', { item: 'PVTI_abc12345', to: 'Done', ifUnchangedSince: 'soon' }, routes('2026-11-19T09:00:00Z'), config);
+    expect(envelope.error?.code).toBe('INVALID_INPUT');
+    expect(calls).toHaveLength(0);
+  });
+});
+
+for (const variant of [
+  { label: 'jira', base: `${JIRA}/rest/api/2`, agile: `${JIRA}/rest/agile/1.0`, config: jiraConfig },
+  { label: 'jira on Cloud', base: `${SITE}/rest/api/3`, agile: `${SITE}/rest/agile/1.0`, config: jiraCloudConfig },
+] as const) {
+  describe(`${variant.label} issue set-sprint --if-unchanged-since`, () => {
+    const routes = (updated: string): Route[] => [
+      { path: new URL(`${variant.base}/issue/PROJ-1`).pathname, query: { fields: 'updated' }, respond: { json: { key: 'PROJ-1', fields: { updated } } } },
+      { method: 'POST', path: new URL(`${variant.agile}/sprint/42/issue`).pathname, respond: { status: 204 } },
+    ];
+
+    it('reads updated, then moves the issue into the sprint', async () => {
+      const { envelope, calls } = await run('jira issue set-sprint', { key: 'PROJ-1', sprint: 42, ifUnchangedSince: READ_AT }, routes(BEFORE), variant.config);
+      expect(envelope.ok).toBe(true);
+      expect(sent(calls)).toEqual([`GET ${variant.base}/issue/PROJ-1?fields=updated`, `POST ${variant.agile}/sprint/42/issue {"issues":["PROJ-1"]}`]);
+    });
+
+    it('moves nothing when the issue changed after the read', async () => {
+      const { envelope, calls } = await run('jira issue set-sprint', { key: 'PROJ-1', sprint: 42, ifUnchangedSince: READ_AT }, routes(AFTER), variant.config);
+      expect(envelope.error?.code).toBe('CHANGED_SINCE_READ');
+      expect(calls.map((c) => c.method)).toEqual(['GET']);
+    });
+  });
+}

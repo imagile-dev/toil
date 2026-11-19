@@ -157,7 +157,7 @@ listed when writes are on, and `allowWrite: true` stands in for the flag.
 | `issue download` | `<key> <attachment-id> --dir` | `{ saved, filename, size }`; saves to `.toil/` by default |
 | `issue fields` | `--discover --custom-only --project --issue-type` | Registered fields, or Jira's field list with `suggestedType` and `allowedValues` |
 | `field discover` | `--project <key>` (`--per-type 1-3`, `--limit`) or `--issue <key>` (repeatable) | `{ issueTypes, fields, commands }`: per issue type, the custom fields that hold a value on the sample, each with an example, an alias and the OWI field it likely is; see **Finding custom fields** |
-| `issue set-sprint` ✎ | `<key> --sprint <id>` | `{ updated, sprint }` |
+| `issue set-sprint` ✎ | `<key> --sprint <id> --if-unchanged-since` | `{ updated, sprint }` |
 | `project list` (Cloud) | `--query --limit --cursor` | Every visible project, or a page of them |
 | `project get` (Cloud) | `<project>` | The project |
 | `user search` (Cloud) | `--query --limit --cursor` | One page of matching users, with `accountId` |
@@ -173,7 +173,7 @@ listed when writes are on, and `allowWrite: true` stands in for the flag.
 | `api` (Data Center) | `<method> <path> --query key=value (repeatable) --body-file --content-type` | The response body; see **Any endpoint** below. ✎ for `POST`, `PUT`, `PATCH`, `DELETE` |
 | `check-toil-project` | `--toil-project <name\|file>` (or the folder's toil project) | `{ toil project, connection, env, ok, checked, checks, unchecked }`: each project and field id the toil project names, found or not; exit 1 when one is missing |
 
-`issue update`, `transition` and `assign` take `--if-unchanged-since <instant>`: toil reads
+`issue update`, `transition`, `assign` and `set-sprint` take `--if-unchanged-since <instant>`: toil reads
 the issue's `updated` just before the write and refuses with `CHANGED_SINCE_READ` if it is
 later (`core.md`, **Writing over a newer change**).
 

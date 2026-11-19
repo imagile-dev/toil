@@ -47,7 +47,7 @@ export function withDescriptionText(issue: client.JiraCloudIssue): client.JiraCl
  * before the write and the write is sent only if it is no later than the call's instant (#667).
  * Without it, the write goes and the envelope warns that it wasn't checked.
  */
-async function unchanged(ctx: Parameters<typeof client.issueUpdated>[0], key: string, since: string | undefined): Promise<void> {
+export async function unchanged(ctx: Parameters<typeof client.issueUpdated>[0], key: string, since: string | undefined): Promise<void> {
   const item = `Jira issue ${key}`;
   const reread = `toil jira issue get ${key}`;
   if (since === undefined) return warnUnguarded(ctx, item, reread);
