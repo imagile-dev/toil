@@ -22,8 +22,7 @@ If `toil version` doesn't print an envelope, toil isn't installed: `install.md` 
 - **Writes.** Reads are always allowed. A command that changes data needs
   `writes: true` on the connection, set by a person, and `--allow-write` on the call
   (`allowWrite: true` over MCP). Make only writes the user asked for. Four differ:
-  `core.md`, **Writes**. Changing an existing item: read it first, show what you
-  replace, and pass `--if-unchanged-since`: `core.md`, **Writing over a newer change**.
+  `core.md`, **Writes**.
 - **Connections.** Env vars always win over `~/.toil/config.json`. `--connection
   <name>` picks one when an area has several; `toil connections list` names them,
   never a secret. To set toil up for someone, follow `setup.md`: you create
