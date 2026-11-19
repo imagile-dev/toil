@@ -215,20 +215,37 @@ or `false`. A value toil can't read as either (`yes`, `on`) leaves writes off an
 
 ### Writing over a newer change
 
-A write built from something read earlier can undo a change someone made since. The
-commands that change an existing work item take `--if-unchanged-since <instant>`
-(`ifUnchangedSince` over MCP): pass the item's `updated` time as you read it, and the
-write is refused with `CHANGED_SINCE_READ`, and nothing is changed, if the item changed after
-it. The error's `details` say when it last changed (null when Azure DevOps refused the
-revision test, which gives no time); read it again, check the change still fits, and
-write with the new time. They are `jira issue update`, `transition` and
-`assign`, `ado work-item update`, `transition` and `assign`, and `github issue close`
-and `reopen`. Azure DevOps checks it on the server: toil reads the item and sends the
-change with a JSON Patch `test` of the revision it read, so nothing can slip in between.
-Jira and GitHub have no conditional edit, so toil reads the item's updated time just
-before writing, which leaves the length of one request for a change to land unnoticed.
-Commands that add or remove one value (`label`, `unlabel`, `tag`, `untag`, `comment`) never
-overwrite anything, and don't take it.
+Someone else may have changed an item since you read it, and a write built on your
+older copy can quietly undo their edit. Before changing an existing work item:
+
+1. **Read it, and keep what you read:** its `updated` time and the current value of
+   every field you will change.
+2. **Say what it overwrites.** `--description`, `--summary`, `--labels`, `--field` and
+   `--assignee` replace the whole value; `transition` replaces the status. Tell the
+   person what is there now beside what will replace it.
+3. **Confirm before applying** whenever a person is in the loop.
+4. **Write with `--if-unchanged-since <updated>`** (`ifUnchangedSince` over MCP), the
+   time from step 1. If the item changed after it, the write is refused with
+   `CHANGED_SINCE_READ` and nothing is changed.
+5. **On `CHANGED_SINCE_READ`, never retry as you were.** Read the item again and merge
+   three copies: what you read, what is there now, and what you meant to write. Keep
+   their edit and yours where both fit (a new paragraph they added stays in the
+   description you rewrite). Tell the person what changed and show the merged result,
+   then confirm again and write with the new `updated`. When the two edits truly
+   conflict (both rewrote the same sentence, or moved it to different statuses), ask
+   which wins; don't choose.
+
+A guarded command run without the flag still writes, as it always did, and adds an
+`UNGUARDED_WRITE` warning to `meta.warnings`. The commands are `jira issue update`,
+`transition` and `assign`, `ado work-item update`, `transition` and `assign`, and
+`github issue close` and `reopen`. The error's `details` say when the item last
+changed (null when Azure DevOps refused the revision test, which gives no time).
+Azure DevOps checks on the server: toil reads the item and sends the change with a
+JSON Patch `test` of the revision it read, so nothing can slip in between. Jira and
+GitHub have no conditional edit, so toil reads the item's updated time just before
+writing, which leaves the length of one request for a change to land unnoticed.
+Commands that add or remove one value (`label`, `unlabel`, `tag`, `untag`, `comment`)
+never overwrite anything, and don't take it.
 
 ### Exceptions
 

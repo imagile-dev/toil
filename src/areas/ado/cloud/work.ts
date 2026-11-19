@@ -93,7 +93,7 @@ export const workCreateCommand = adoArea.command({
 });
 
 /** The --if-unchanged-since check and the `test` it puts first in the patch (../precondition.ts). */
-const unchangedOf = (ctx: AdoCloudContext, n: number, since: string | undefined) => unchangedTest(n, since, () => adoc<WorkItem>(ctx, workItemPath(n), { query: { fields: CHANGED_DATE } }));
+const unchangedOf = (ctx: AdoCloudContext, n: number, since: string | undefined, guarded = false) => unchangedTest(ctx, n, since, () => adoc<WorkItem>(ctx, workItemPath(n), { query: { fields: CHANGED_DATE } }), guarded);
 
 export const workUpdateCommand = adoArea.command({
   path: ['ado', 'work-item', 'update'],
@@ -117,7 +117,7 @@ export const workUpdateCommand = adoArea.command({
   ],
   run: async (input, ctx) => {
     const fields = fieldPatch(parseFieldArgs(input.field), ctx.connection.fieldAliases);
-    const unchanged = await unchangedOf(ctx, input.id, input.ifUnchangedSince);
+    const unchanged = await unchangedOf(ctx, input.id, input.ifUnchangedSince, input.rev !== undefined);
     // A `test` operation first: the server rejects the whole patch if the revision moved.
     const patch: JsonPatchOp[] = [...unchanged, ...(input.rev !== undefined ? [{ op: 'test' as const, path: '/rev', value: input.rev }] : []), ...fields];
     // A --rev other than the revision just read fails its own test: that refusal is the caller's --rev, not a change since the read.

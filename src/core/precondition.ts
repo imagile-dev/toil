@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Warning } from './envelope.js';
 import { ToilError } from './errors.js';
 import { instant } from './owi/common.js';
 
@@ -79,6 +80,18 @@ export async function checkUnchanged(u: Unchanged): Promise<void> {
     });
   }
   if (Date.parse(current) > expected) throw changedSinceRead(u.item, u.expected, current, u.reread);
+}
+
+/**
+ * A write sent without --if-unchanged-since: it goes, as it always did, and the
+ * envelope says it wasn't checked, so an agent that skipped the skill's
+ * workflow hears about it from the one place it always reads.
+ */
+export function warnUnguarded(ctx: { warn: (w: Warning) => void }, item: string, reread: string): void {
+  ctx.warn({
+    code: 'UNGUARDED_WRITE',
+    message: `This change to ${item} replaced what it holds without checking for edits made since you read it. Next time, read it first (${reread}) and pass its updated time as --if-unchanged-since (ifUnchangedSince over MCP), so a newer edit is refused rather than overwritten.`,
+  });
 }
 
 /** The refusal itself, for an area whose server made the comparison (Azure DevOps's failed `test`). */

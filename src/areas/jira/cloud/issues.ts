@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ToilError } from '../../../core/errors.js';
-import { checkUnchanged, ifUnchangedSinceField, ifUnchangedSinceOption } from '../../../core/precondition.js';
+import { checkUnchanged, ifUnchangedSinceField, ifUnchangedSinceOption, warnUnguarded } from '../../../core/precondition.js';
 import { allowWriteField } from '../../../core/run.js';
 import { intentOf, jiraMoves, oneOfTransition, resolveTransition } from '../../../core/transition-intent.js';
 import { adfToText, textToAdf, type AdfDocument } from './adf.js';
@@ -45,10 +45,13 @@ export function withDescriptionText(issue: client.JiraCloudIssue): client.JiraCl
 /**
  * --if-unchanged-since: Jira has no conditional edit, so the issue's updated time is read just
  * before the write and the write is sent only if it is no later than the call's instant (#667).
+ * Without it, the write goes and the envelope warns that it wasn't checked.
  */
 async function unchanged(ctx: Parameters<typeof client.issueUpdated>[0], key: string, since: string | undefined): Promise<void> {
-  if (since === undefined) return;
-  await checkUnchanged({ expected: since, current: () => client.issueUpdated(ctx, key), item: `Jira issue ${key}`, from: 'updated', reread: `toil jira issue get ${key}` });
+  const item = `Jira issue ${key}`;
+  const reread = `toil jira issue get ${key}`;
+  if (since === undefined) return warnUnguarded(ctx, item, reread);
+  await checkUnchanged({ expected: since, current: () => client.issueUpdated(ctx, key), item, from: 'updated', reread });
 }
 
 /** A comment as Jira returned it, plus its body as plain text. */

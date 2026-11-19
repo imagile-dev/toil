@@ -45,7 +45,7 @@ export function updateWorkItem(ctx: AdoContext, collection: string, id: number, 
  * (../precondition.ts). With no instant it is updateWorkItem.
  */
 async function updateUnchanged(ctx: AdoContext, collection: string, id: number, since: string | undefined, patch: JsonPatchOp[]): Promise<WorkItem> {
-  const unchanged = await unchangedTest(id, since, () => ado<WorkItem>(ctx, `/${enc(collection)}/_apis/wit/workitems/${enc(id)}?api-version=${API}&fields=${CHANGED_DATE}`));
+  const unchanged = await unchangedTest(ctx, id, since, () => ado<WorkItem>(ctx, `/${enc(collection)}/_apis/wit/workitems/${enc(id)}?api-version=${API}&fields=${CHANGED_DATE}`));
   return sendUnchanged(id, since, unchanged, () => updateWorkItem(ctx, collection, id, [...unchanged, ...patch]));
 }
 

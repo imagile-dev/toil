@@ -1,7 +1,7 @@
 import { apiPath } from '../../core/api-path.js';
 import { z } from 'zod';
 import { ToilError } from '../../core/errors.js';
-import { checkUnchanged, ifUnchangedSinceField, ifUnchangedSinceOption } from '../../core/precondition.js';
+import { checkUnchanged, ifUnchangedSinceField, ifUnchangedSinceOption, warnUnguarded } from '../../core/precondition.js';
 import { allowWriteField } from '../../core/run.js';
 import { githubArea } from './area.js';
 import { github, target, type GitHubContext } from './client.js';
@@ -182,13 +182,16 @@ async function setIssueState(ctx: GitHubContext, number: number | string, state:
   const { owner, repo } = target(ctx);
   const n = parseIntText(number);
   // --if-unchanged-since: GitHub has no conditional edit, so updated_at is read just before the PATCH (#667).
-  if (since !== undefined) {
+  const item = `GitHub issue ${owner}/${repo}#${n}`;
+  const reread = `toil github issue get ${n} --owner ${owner} --repo ${repo}`;
+  if (since === undefined) warnUnguarded(ctx, item, reread);
+  else {
     await checkUnchanged({
       expected: since,
       current: async () => (await github<{ updated_at?: unknown }>(ctx, apiPath`/repos/${owner}/${repo}/issues/${n}`)).updated_at ?? null,
-      item: `GitHub issue ${owner}/${repo}#${n}`,
+      item,
       from: 'updated_at',
-      reread: `toil github issue get ${n} --owner ${owner} --repo ${repo}`,
+      reread,
     });
   }
   return github(ctx, apiPath`/repos/${owner}/${repo}/issues/${parseIntText(number)}`, { method: 'PATCH', json: { state, ...(stateReason !== undefined ? { state_reason: stateReason } : {}) } });

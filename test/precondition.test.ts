@@ -112,9 +112,10 @@ for (const variant of [
       expect(sent(refused.calls)).toEqual([resolve, read]);
     });
 
-    it('without it, sends exactly what it always sent', async () => {
-      const { calls } = await run('jira issue update', { key: 'PROJ-1', summary: 'New' }, routes(AFTER), variant.config);
+    it('without it, sends exactly what it always sent, and warns that the write was not checked', async () => {
+      const { envelope, calls } = await run('jira issue update', { key: 'PROJ-1', summary: 'New' }, routes(AFTER), variant.config);
       expect(sent(calls).map((c) => c.split(' {')[0])).toEqual([`PUT ${variant.base}/issue/PROJ-1`]);
+      expect(envelope.meta.warnings).toEqual([{ code: 'UNGUARDED_WRITE', message: expect.stringContaining('toil jira issue get PROJ-1') }]);
     });
   });
 }
@@ -141,6 +142,15 @@ for (const variant of [
       const { envelope, calls } = await run('ado work-item transition', { ...variant.input, state: 'Resolved', ifUnchangedSince: READ_AT }, routes('2026-11-19T10:05:00Z'), variant.config);
       expect(envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', details: { item: 'Azure DevOps work item 42', current: '2026-11-19T10:05:00.000Z' } });
       expect(sent(calls)).toEqual([read]);
+    });
+
+    it('without it, warns that the write was not checked; with Services\' own --rev it is checked, and says nothing', async () => {
+      const plain = await run('ado work-item update', { ...variant.input, field: ['System.Title=New'] }, routes('2026-11-19T09:00:00Z'), variant.config);
+      expect(plain.envelope.meta.warnings?.map((w) => w.code)).toEqual(['UNGUARDED_WRITE']);
+      if (variant.label === 'ado on Services') {
+        const rev = await run('ado work-item update', { ...variant.input, field: ['System.Title=New'], rev: 7 }, routes('2026-11-19T09:00:00Z'), variant.config);
+        expect(rev.envelope.meta.warnings).toBeUndefined();
+      }
     });
 
     it('work-item assign: a change between the read and the write fails the test, and is CHANGED_SINCE_READ too', async () => {

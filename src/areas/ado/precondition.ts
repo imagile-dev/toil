@@ -1,5 +1,6 @@
 import { ToilError } from '../../core/errors.js';
-import { changedSinceRead, checkUnchanged } from '../../core/precondition.js';
+import type { Warning } from '../../core/envelope.js';
+import { changedSinceRead, checkUnchanged, warnUnguarded } from '../../core/precondition.js';
 import { isConflict } from './categorize.js';
 
 /**
@@ -33,11 +34,15 @@ export const CHANGED_DATE = 'System.ChangedDate';
 
 /**
  * Checks the item hasn't changed since `since`, and returns the `test` to put
- * first in the patch; no test when the call passed no instant. `read` fetches
- * the item with at least System.ChangedDate.
+ * first in the patch; no test when the call passed no instant, and then a
+ * warning that the write wasn't checked, unless `guarded` (Services' own
+ * --rev was given). `read` fetches the item with at least System.ChangedDate.
  */
-export async function unchangedTest(n: number, since: string | undefined, read: () => Promise<Dated>): Promise<RevTest[]> {
-  if (since === undefined) return [];
+export async function unchangedTest(ctx: { warn: (w: Warning) => void }, n: number, since: string | undefined, read: () => Promise<Dated>, guarded = false): Promise<RevTest[]> {
+  if (since === undefined) {
+    if (!guarded) warnUnguarded(ctx, where(n).item, where(n).reread);
+    return [];
+  }
   let rev: unknown;
   await checkUnchanged({
     expected: since,
