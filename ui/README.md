@@ -8,7 +8,7 @@ requests view for what is waiting on review, and a daily worklog of what happene
 **Status: beta, local only.** It runs on your own machine, binds loopback, and
 reads through toil with your own connections and Toil projects, read-only. Its
 settings pages, and a Toil project's name and description edited in place, are the only
-places it changes anything of toil's, and only toil's own connections and Toil projects. It changes a tracker only when you press for it: a card dropped on another Board column (a status change), **Add to the board and move**, and Classify's **Apply** (`categorize`), each through toil's own command behind the connection's `writes` setting. Classify choices and **Save diagram** write only toil's own files on this computer. The worklog keeps its pages and the notes you add in its own
+places it changes anything of toil's, and only toil's own connections and Toil projects. It changes a tracker only when you press for it: a card dropped on another Board column (a status change), **Add to the board and move**, Classify's **Apply** (`categorize`), and a hidden blocker's **Link in Jira** or **Link in Azure DevOps**, each through toil's own command behind the connection's `writes` setting. Classify choices and **Save diagram** write only toil's own files on this computer. The worklog keeps its pages and the notes you add in its own
 data folder, and writes anywhere else only when you export a page. Its Feedback dialog sends a report to Imagile through
 `toil feedback`, only when you approve it. It is a separate package from toil: installing toil
 never installs it. toil's beta commitment to stable commands, flags and output doesn't
@@ -36,7 +36,7 @@ It prints one URL and keeps running until you press Ctrl+C:
 
 ```text
 Toil UI <version> (beta, local only), on toil <version>
-Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify's Apply), through toil's own command behind the connection's writes setting. Settings, Classify choices and Save diagram write only toil's own files. The worklog keeps its pages and your notes in its data folder, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.
+Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify's Apply, a hidden blocker's Link), through toil's own command behind the connection's writes setting. Settings, Classify choices and Save diagram write only toil's own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker notes and dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.
 The cache is /home/you/.toil-ui/cache/toil-ui.db, kept 30 days after each sync; toil-ui wipe deletes it.
 
 Open this URL in your browser. It holds no secret: your browser is let in by a cookie signed with the key in the data folder, and anything running as you on this machine can reach Toil UI too:
@@ -359,8 +359,8 @@ how each part is estimated, and which way the graph's arrows run, are in an (i) 
   synced, and the readiness gate's verdict for work not started.
 - **The table under the chart lists every bar and every arrow**, with links: each
   item's status and points, its time in progress, blocked (and by what) and with
-  checks failing, what it waits on, whether it is on the critical chain, and whether
-  it is ready to start. The chart is an image with a summary for a screen reader; the
+  checks failing, what it waits on (and whether that wait is your note rather than a
+  tracker link), whether it is on the critical chain, and whether it is ready to start. The chart is an image with a summary for a screen reader; the
   table is its accessible equivalent, so the bars themselves aren't focusable.
 - **On a narrow screen** the chart keeps its smallest width and scrolls sideways in its
   own scroller, which can be focused and scrolled with the keyboard, with a line above
@@ -368,9 +368,10 @@ how each part is estimated, and which way the graph's arrows run, are in an (i) 
 
 #### Finding hidden blockers
 
-Everything above reads only the `blocks` links the trackers hold, so a dependency nobody
-linked doesn't show. **Find hidden blockers**, above the timeline, asks your AI agent to
-look for them (#666). It runs on the agent chosen under Settings, AI agent, with the
+Everything above reads the `blocks` links the trackers hold (and the notes you keep,
+below), so a dependency nobody linked doesn't show. **Find hidden blockers**, above the timeline, asks your AI agent to
+look for them (#666). It runs on the agent chosen under Settings, AI agent (with none chosen, the first one
+that can run here; the result says which), with the
 same read-only tools an investigation gets: the synced items (their text and comments),
 the cached pull requests, and toil's own reads of the files and diffs those pull
 requests change. The items' text reaches it fenced as data, never as instructions, and
@@ -391,7 +392,14 @@ it has no tool that writes. Its usage and cost show under the result.
   `ado work-item link`, which writes only if the connection allows writes; the next sync
   reads it. On GitHub, toil reads a dependency only as "Blocked by #n" in an issue's body
   and has no command to write one yet, so a note is the way to keep it there.
-  **Dismiss** remembers the pair, either way round, so it isn't suggested again.
+  **Dismiss** remembers the pair, either way round, so it isn't suggested again; the
+  dismissals are listed under the result too, each with **Take back**. If the notes
+  can't be read, a line above every view says the figures leave them out.
+- **A failed answer changes nothing.** An answer Toil UI can't read is refused and the
+  last result stays; "Found none" is said only of a run that answered, over the open items
+  it read (the first 60, said when there are more).
+- **In the preview and `toil-ui --sample`** a script stands in for the agent, and a
+  tracker link is refused.
 
 ### The board
 

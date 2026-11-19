@@ -13,7 +13,7 @@
  * minuted only after someone signs them.
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
 import { DataContext, useData } from '../data.ts';
 import { fixtureHiddenBlockers } from '../fixtures/hidden-blockers.ts';
@@ -40,14 +40,16 @@ export function HiddenBlockersScope({ api, children }: { api: HiddenBlockersApi 
   const data = useData();
   const { toilProject, preview } = data;
   const raw = toilProject;
+  // Read through a ref, so a refresh of the Toil project doesn't make a new API and read the notes again from nothing.
+  const latest = useRef(raw);
+  latest.current = raw;
   // The sample has no server to keep state: its script runs here, on the items as they were loaded.
-  const chosen = useMemo(() => api ?? (preview ? fixtureHiddenBlockers(() => ({ items: raw.items, pullRequests: raw.pullRequests ?? [] })) : null), [api, preview, raw]);
+  const chosen = useMemo(() => api ?? (preview ? fixtureHiddenBlockers(() => ({ items: latest.current.items, pullRequests: latest.current.pullRequests ?? [] })) : null), [api, preview]);
   const [view, setView] = useState<HiddenView | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!chosen) return;
     let live = true;
-    setView(null);
     setError(null);
     chosen.view(toilProject.name).then(
       (v) => live && setView(v),
@@ -61,8 +63,15 @@ export function HiddenBlockersScope({ api, children }: { api: HiddenBlockersApi 
   const merged = useMemo(() => withNotes(raw, notes), [raw, notes]);
   const value = useMemo(() => (merged === raw ? data : { ...data, toilProject: merged, byId: new Map(merged.items.map((i) => [i.id, i])) }), [data, merged, raw]);
   const ctx = useMemo<HiddenContextValue | null>(() => (chosen ? { api: chosen, view, error, set: setView } : null), [chosen, view, error]);
+  // If the notes can't be read, say so above every view rather than draw figures that quietly miss them (principles 4
+  // and 12). The read is a local call, so the moment before it answers is not worth unmounting the page for.
   return (
     <HiddenContext value={ctx}>
+      {error && (
+        <p role="alert" className="error" data-notes-unread="">
+          Your hidden-blocker notes couldn't be read, so the figures here leave them out. {error}
+        </p>
+      )}
       <DataContext value={value}>{children}</DataContext>
     </HiddenContext>
   );
@@ -108,17 +117,11 @@ function Suggested({ s, view, busy, onDecide, onLink }: { s: Suggestion; view: H
             Link in {tracker}
           </Button>
         ) : null}
-        <Button className="btn btn--small" isDisabled={busy} onPress={() => onDecide('dismiss')}>
+        <Button className="btn" isDisabled={busy} onPress={() => onDecide('dismiss')}>
           Dismiss
         </Button>
       </div>
-      {plan?.command ? (
-        <p className="note">
-          Linking writes it to {tracker} through the {plan.connection} connection, and only if that connection allows changes.
-        </p>
-      ) : plan?.unavailable ? (
-        <p className="note">{plan.unavailable}</p>
-      ) : null}
+      {!plan?.command && plan?.unavailable ? <p className="note">{plan.unavailable}</p> : null}
       {!byId.has(s.blocker) || !byId.has(s.blocked) ? <p className="note">One of these items is no longer synced.</p> : null}
     </li>
   );
@@ -131,6 +134,8 @@ export function HiddenBlockersPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
+  // The list opens after a press of Find, and stays folded on a later visit: the timeline is the page's focus.
+  const [shown, setShown] = useState(false);
   const view = ctx?.view ?? null;
   const act = useCallback(
     async (what: string, run: () => Promise<HiddenView | void>) => {
@@ -153,6 +158,7 @@ export function HiddenBlockersPanel() {
   const ready = (view ?? EMPTY_VIEW).agents.some((a) => a.ready);
   const list = view ? pending(view) : [];
   const notes = view ? noted(view) : [];
+  const dismissed = view ? Object.values(view.decisions).filter((d) => d.decision === 'dismissed') : [];
   const name = (id: string) => byId.get(id)?.source.key ?? id;
   return (
     <section className="hidden-blockers" aria-labelledby="hidden-blockers-title" data-hidden-blockers="">
@@ -161,20 +167,22 @@ export function HiddenBlockersPanel() {
       </h3>
       <div className="control-row">
         <span className="control-row__group">
-          <Button className="btn" isDisabled={busy !== null || !ready} onPress={() => void act('find', () => ctx.api.find(toilProject.name))} data-find-hidden="">
+          <Button className="btn" isDisabled={busy !== null || !ready} onPress={() => void act('find', async () => {
+              const v = await ctx.api.find(toilProject.name);
+              setShown(true);
+              return v;
+            })} data-find-hidden="">
             {busy === 'find' ? 'Your AI agent is reading the items…' : 'Find hidden blockers'}
           </Button>
           <Help topic="hidden-blockers" />
         </span>
       </div>
-      {ctx.error && (
-        <p role="alert" className="error">
-          {ctx.error}
-        </p>
-      )}
       {view && !ready && (
         <p className="note">
-          No AI agent is set up yet. <a href={AGENT_SETTINGS_HREF}>Set one up in Settings, AI agent</a>.
+          No AI agent is set up yet.{' '}
+          <Button className="btn btn--small" onPress={() => void (window.location.hash = AGENT_SETTINGS_HREF)}>
+            Set one up
+          </Button>
         </p>
       )}
       {problem && (
@@ -190,13 +198,13 @@ export function HiddenBlockersPanel() {
       {view?.run && (
         <div className="hidden-blockers__run">
           <p className="note">
-            {view.run.found === 0 ? 'Found none' : `Found ${view.run.found}`} on {dateTime(view.run.at)}, by {view.run.by}.{list.length < view.run.found ? ` ${view.run.found - list.length} decided since.` : ''}
+            {view.run.found === 0 ? 'Found none' : `Found ${view.run.found}`}{view.run.read !== undefined && view.run.open !== undefined && view.run.read < view.run.open ? ` in the first ${view.run.read} of ${view.run.open} open items` : ''} on {dateTime(view.run.at)}, by {view.run.by}.{list.length < view.run.found ? ` ${view.run.found - list.length} decided since.` : ''}
           </p>
           {view.run.usage && <UsageFooter usage={view.run.usage} />}
           {view.run.warnings.length > 0 && (
             <details>
               <summary>
-                {view.run.warnings.length} left out because Toil UI couldn't check {view.run.warnings.length === 1 ? 'it' : 'them'}
+                What Toil UI's checks left out ({view.run.warnings.length})
               </summary>
               <ul>
                 {view.run.warnings.map((w) => (
@@ -208,6 +216,10 @@ export function HiddenBlockersPanel() {
         </div>
       )}
       {list.length > 0 && (
+        <details className="hidden-blockers__found" open={shown} onToggle={(e) => setShown(e.currentTarget.open)}>
+          <summary>
+            {list.length} suggested {list.length === 1 ? 'blocker' : 'blockers'} to review
+          </summary>
         <ul className="hidden-blockers__list" aria-label="Suggested blockers">
           {list.map((s) => (
             <Suggested
@@ -226,6 +238,22 @@ export function HiddenBlockersPanel() {
             />
           ))}
         </ul>
+        </details>
+      )}
+      {dismissed.length > 0 && (
+        <details className="hidden-blockers__notes">
+          <summary>{dismissed.length} dismissed</summary>
+          <ul>
+            {dismissed.map((d) => (
+              <li key={`${d.blocker}>${d.blocked}`}>
+                <ItemLink id={d.blocked} /> waits on <ItemLink id={d.blocker} />{' '}
+                <Button className="btn btn--small" isDisabled={busy !== null} onPress={() => void act('undo', () => ctx.api.decide(toilProject.name, `${d.blocker}>${d.blocked}`, 'undo'))} aria-label={`Take back dismissing that ${name(d.blocked)} waits on ${name(d.blocker)}`}>
+                  Take back
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {notes.length > 0 && (
         <details className="hidden-blockers__notes">

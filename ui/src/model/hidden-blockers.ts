@@ -6,9 +6,10 @@
  * suggestion, with the text or the files it came from and how sure the agent
  * is, until a person decides it. A person can
  *
- * - **note** it: kept in Toil UI only, and from then on read by every view as
- *   a `blocks` link named "noted in Toil UI", so a figure it moves says where
- *   it came from;
+ * - **note** it: kept in Toil UI only, and from then on read by every dashboard
+ *   view as a `blocks` link named "noted in Toil UI", so a figure it moves says
+ *   where it came from (the agent's own tools and Analyze read the tracker's
+ *   links alone);
  * - **link** it: toil's own link command writes the real link to the tracker,
  *   behind the connection's `writes` and the call's `allowWrite`, and the next
  *   sync reads it like any other;
@@ -82,7 +83,11 @@ export interface HiddenRun {
   usage: AnswerUsage | null;
   /** How many suggestions survived the checks: a real count, 0 included, since the agent did look. */
   found: number;
+  /** What the checks dropped or trimmed, in words. */
   warnings: string[];
+  /** How many open items the prompt carried, of how many there were: "none found" is a claim over the ones read. Absent on a sample. */
+  read?: number;
+  open?: number;
 }
 
 export interface HiddenState {

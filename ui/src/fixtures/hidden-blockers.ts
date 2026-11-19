@@ -34,8 +34,13 @@ const SCRIPT: Array<{ blocker: string; blocked: string; confidence: Suggestion['
 const wait = (ms = 600) => new Promise((r) => setTimeout(r, ms));
 
 /** The sample's backend, reading the items the page has: `data` is what the page loaded, before any note is added to it. */
+/** One page's sample state, kept for the visit across every instance, so leaving the dashboard and coming back keeps a note. */
+const states = new Map<string, HiddenState>();
+
+/** Forgets the visit's sample decisions: for tests, which each start a fresh visit. */
+export const resetSampleHiddenBlockers = () => states.clear();
+
 export function fixtureHiddenBlockers(data: () => { items: WorkItem[]; pullRequests: Change[] }): HiddenBlockersApi {
-  const states = new Map<string, HiddenState>();
   const stateOf = (p: string) => states.get(p) ?? EMPTY_STATE;
   const view = (p: string): HiddenView => {
     const state = stateOf(p);

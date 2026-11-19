@@ -215,6 +215,23 @@ async function main(): Promise<number> {
     assignments = { queue: sample.queue };
   }
 
+  // Find hidden blockers (#666): the agent with the cache's read-only tools; the sample runs its script in the page instead.
+  const hiddenBlockers = cache && host ? new HiddenBlockersService({
+    execute,
+    dataDir: settings.dataDir,
+    agents: hostHiddenAgents(host),
+    source: {
+      items: (toilProject) => cacheData(cache!, toilProject)?.items() ?? null,
+      changes: (toilProject) => cache!.changes(toilProject).flatMap((r) => (r.kind === 'pull-request' ? [{ id: r.id, items: r.items }] : [])),
+      tools: (toilProject) => {
+        const data = cacheData(cache!, toilProject);
+        if (!data) return [];
+        const ledger = new Ledger();
+        return recorded([...cacheTools(toilProject, data, ledger), ...prTools(toilProject, data, ledger), ...liveTools(toilProject, registry.commands, execute, mapIds, ledger)], ledger);
+      },
+    },
+  }) : undefined;
+
   // A toil project renamed from its card or dashboard (#342): Toil UI's own records of it follow toil's rename.
   const renames: ToilProjectRenames | undefined =
     cache && sync && worklog
@@ -225,7 +242,9 @@ async function main(): Promise<number> {
               ? { message: `A sync is running, so ${toilProject} can't be renamed until it ends.`, fix: 'Wait for the Sync panel to say the sync finished, then rename it.' }
               : assignments.queue.runningIn(toilProject)
                 ? { message: `An assignment of ${toilProject} is running, so it can't be renamed until it ends.`, fix: 'Wait for it to finish, or stop it from its page, then rename the Toil project.' }
-                : null,
+                : hiddenBlockers?.renameBlocked(toilProject)
+                  ? { message: `${hiddenBlockers.renameBlocked(toilProject)} It can't be renamed until that ends.`, fix: 'Wait for it to finish, then rename the Toil project.' }
+                  : null,
           moved: async (from, to) => {
             const problems: string[] = [];
             const step = (what: string, fn: () => unknown) => {
@@ -238,6 +257,7 @@ async function main(): Promise<number> {
             step('its cache', () => cache!.rename(from, to));
             step('its assignments', () => assignments.queue.renameToilProject(from, to));
             step('its Analyze agent', () => toilProjectAgents?.rename(from, to));
+            step('its hidden-blocker notes and dismissals', () => hiddenBlockers?.rename(from, to));
             // The pages are folded again under the new name, and the old name's folder, which no toil project holds now, goes.
             await worklog!.reconcileAll().catch((e: unknown) => problems.push(`Toil UI couldn't fold the worklog again under ${to}: ${e instanceof Error ? e.message : String(e)}`));
             return problems;
@@ -271,26 +291,7 @@ async function main(): Promise<number> {
     usage,
     assignments,
     // Sorting work into categories (#566): toil's own classify commands with the chosen agent, or the sample's script, which writes nothing.
-    // Find hidden blockers (#666): the agent with the cache's read-only tools; the sample runs its script in the page instead.
-    ...(cache && host
-      ? {
-          hiddenBlockers: new HiddenBlockersService({
-            execute,
-            dataDir: settings.dataDir,
-            agents: hostHiddenAgents(host),
-            source: {
-              items: (toilProject) => cacheData(cache!, toilProject)?.items() ?? null,
-              changes: (toilProject) => cache!.changes(toilProject).flatMap((r) => (r.kind === 'pull-request' ? [{ id: r.id, items: r.items }] : [])),
-              tools: (toilProject) => {
-                const data = cacheData(cache!, toilProject);
-                if (!data) return [];
-                const ledger = new Ledger();
-                return recorded([...cacheTools(toilProject, data, ledger), ...prTools(toilProject, data, ledger), ...liveTools(toilProject, registry.commands, execute, mapIds, ledger)], ledger);
-              },
-            },
-          }),
-        }
-      : {}),
+    ...(hiddenBlockers ? { hiddenBlockers } : {}),
     classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, cwd: process.cwd() }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
     board: cache ? new BoardService({ execute }) : sampleBoard(),
@@ -317,7 +318,7 @@ async function main(): Promise<number> {
   process.stdout.write(
     [
       `Toil UI ${__TOIL_UI_VERSION__} (beta, local only), on toil ${toilVersion}`,
-      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
+      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply, a hidden blocker\'s Link), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker notes and dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
       ...(cache ? [`The cache is ${cache.paths.db}, kept ${settings.retentionDays} days after each sync; toil-ui wipe deletes it.`] : []),
       '',
       'Open this URL in your browser. It holds no secret: your browser is let in by a cookie signed with the key in the data folder, and anything running as you on this machine can reach Toil UI too:',

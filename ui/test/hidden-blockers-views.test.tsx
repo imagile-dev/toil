@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { open, resetBrowserState } from './views-kit.tsx';
+import { resetSampleHiddenBlockers } from '../src/fixtures/hidden-blockers.ts';
 
 /**
  * Find hidden blockers on What blocks what (#666), on the sample's script: a
@@ -12,7 +13,10 @@ import { open, resetBrowserState } from './views-kit.tsx';
  * sample is refused in words.
  */
 
-beforeEach(resetBrowserState);
+beforeEach(() => {
+  resetBrowserState();
+  resetSampleHiddenBlockers();
+});
 afterEach(cleanup);
 
 const CDN = 'Move image storage behind the CDN';
@@ -27,6 +31,7 @@ describe('Find hidden blockers', () => {
     expect(timeline()).not.toContain(FASTER);
     await user.click(await screen.findByRole('button', { name: 'Find hidden blockers' }));
     const list = await screen.findByRole('list', { name: 'Suggested blockers' });
+    expect(list.closest('details')?.open).toBe(true);
     const cdn = within(list).getAllByRole('listitem').find((li) => li.textContent?.includes(FASTER) && li.textContent.includes('may wait on'))!;
     expect(cdn.textContent).toContain('Suggested');
     expect(cdn.textContent).toContain('Possible');
