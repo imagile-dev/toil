@@ -129,8 +129,8 @@ for (const variant of [
     });
 
     it('work-item assign: a change between the read and the write fails the test, and is CHANGED_SINCE_READ too', async () => {
-      // Invented from the docs: a failed test op is a 412 with Azure DevOps's own message.
-      const conflict = { status: 412, json: { message: 'TF26071: This work item has been changed by someone else since you opened it.', typeKey: 'WorkItemRevisionMismatchException' } };
+      // Captured from Azure DevOps Services on 19 November 2026 (#667), sanitized: a failed test op is a 412 with this message.
+      const conflict = { status: 412, json: { message: 'VS403351: Test Operation for path /rev failed, value 8 was not equal to test value 7.' } };
       const { envelope, calls } = await run('ado work-item assign', { ...variant.input, assignee: 'you@example.com', ifUnchangedSince: READ_AT }, routes('2026-11-19T09:00:00Z', conflict), variant.config);
       expect(envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', details: { current: null } });
       expect(calls.map((c) => c.method)).toEqual(['GET', 'PATCH']);
