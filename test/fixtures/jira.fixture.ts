@@ -99,6 +99,8 @@ export const routes: Route[] = [
       ],
     }),
   },
+  // Invented from the docs: the read --if-unchanged-since makes, the issue with only its updated time (#667).
+  { path: '/rest/api/2/issue/PROJ-123', query: { fields: 'updated' }, respond: json({ id: '10123', key: 'PROJ-123', fields: { updated: '2026-01-16T11:30:00.000+0000' } }) },
   { url: api('/issue/(PROJ-\\d+)'), respond: (req: RecordedRequest) => json(issue(new URL(req.url).pathname.split('/').pop()!)) },
   // Invented from the docs: POST /rest/api/2/issue answers 201 with id, key and self.
   { method: 'POST', url: api('/issue'), respond: json({ id: '10124', key: 'PROJ-124', self: `${JIRA}/rest/api/2/issue/10124` }, 201) },

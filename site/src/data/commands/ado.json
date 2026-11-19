@@ -113,6 +113,7 @@
       "<id>",
       "--field <name=value>",
       "--input-file <path>",
+      "--if-unchanged-since <instant>",
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
@@ -131,6 +132,7 @@
       "<id>",
       "--state <state>",
       "--to <intent-or-status>",
+      "--if-unchanged-since <instant>",
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
@@ -147,6 +149,7 @@
     "flags": [
       "<id>",
       "--assignee <user>",
+      "--if-unchanged-since <instant>",
       "--collection <name>",
       "--organization <name>",
       "--project <name>",

@@ -10,7 +10,7 @@ import type { FileAccess } from '../../../core/files.js';
  */
 
 export interface JsonPatchOp {
-  op: 'add' | 'replace' | 'remove';
+  op: 'add' | 'replace' | 'remove' | 'test';
   path: string;
   value?: unknown;
 }

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { ToilError } from '../../../core/errors.js';
+import { ifUnchangedSinceField, ifUnchangedSinceOption } from '../../../core/precondition.js';
 import { allowWriteField } from '../../../core/run.js';
+import { CHANGED_DATE, sendUnchanged, unchangedTest } from '../precondition.js';
 import { adoMoves, intentOf, oneOfTransition, resolveTransition, type AdoState, type TransitionReport } from '../../../core/transition-intent.js';
 import { adoArea } from '../area.js';
 import { isConflict } from '../categorize.js';
@@ -90,6 +92,9 @@ export const workCreateCommand = adoArea.command({
   },
 });
 
+/** The --if-unchanged-since check and the `test` it puts first in the patch (../precondition.ts). */
+const unchangedOf = (ctx: AdoCloudContext, n: number, since: string | undefined) => unchangedTest(n, since, () => adoc<WorkItem>(ctx, workItemPath(n), { query: { fields: CHANGED_DATE } }));
+
 export const workUpdateCommand = adoArea.command({
   path: ['ado', 'work-item', 'update'],
   description: 'Update work item fields',
@@ -99,19 +104,23 @@ export const workUpdateCommand = adoArea.command({
     id,
     field: z.array(z.string()).min(1).describe('Field to set as name=value (repeatable)'),
     rev: z.number().int().positive().optional().describe("Refuse the change unless the item's revision is still this one"),
+    ...ifUnchangedSinceField,
     ...allowWriteField,
   }),
   writes: true,
   args: [idArg],
-  options: [{ flags: '--field <name=value>', field: 'field', description: 'Field to set as name=value (repeatable)' }, { flags: '--rev <n>', field: 'rev', description: "Refuse the change unless the item's revision is still this one" }],
+  options: [{ flags: '--field <name=value>', field: 'field', description: 'Field to set as name=value (repeatable)' }, { flags: '--rev <n>', field: 'rev', description: "Refuse the change unless the item's revision is still this one" }, ifUnchangedSinceOption],
   examples: [
     { ...W, id: 42, field: ['state=Active', 'storypoints=5'] },
     { ...W, repo: 'imagile-api', id: 42, field: ['System.Title=Login broken on Safari'], rev: 3 },
+    { ...W, id: 42, field: ['System.Title=Login broken on Safari'], ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
+    const fields = fieldPatch(parseFieldArgs(input.field), ctx.connection.fieldAliases);
+    const unchanged = await unchangedOf(ctx, input.id, input.ifUnchangedSince);
     // A `test` operation first: the server rejects the whole patch if the revision moved.
-    const patch: JsonPatchOp[] = [...(input.rev !== undefined ? [{ op: 'test' as const, path: '/rev', value: input.rev }] : []), ...fieldPatch(parseFieldArgs(input.field), ctx.connection.fieldAliases)];
-    return adoc<WorkItem>(ctx, workItemPath(input.id), { method: 'PATCH', json: patch, headers: PATCH });
+    const patch: JsonPatchOp[] = [...unchanged, ...(input.rev !== undefined ? [{ op: 'test' as const, path: '/rev', value: input.rev }] : []), ...fields];
+    return sendUnchanged(input.id, input.ifUnchangedSince, unchanged, () => adoc<WorkItem>(ctx, workItemPath(input.id), { method: 'PATCH', json: patch, headers: PATCH }));
   },
 });
 
@@ -127,6 +136,7 @@ export const workTransitionCommand = adoArea.command({
     id,
     state: z.string().min(1).optional().describe('New state (e.g. Active, Resolved, Closed)'),
     to: z.string().min(1).optional().describe("Intent (start, review, done, reopen) or state name, resolved against this work item type's states"),
+    ...ifUnchangedSinceField,
     ...allowWriteField,
   }),
   writes: true,
@@ -134,11 +144,13 @@ export const workTransitionCommand = adoArea.command({
   options: [
     { flags: '--state <state>', field: 'state', description: 'New state (e.g. Active, Resolved, Closed)' },
     { flags: '--to <intent-or-status>', field: 'to', description: "start, review, done, reopen or a state name, resolved against this work item type's states" },
+    ifUnchangedSinceOption,
   ],
   examples: [
     { ...W, id: 42, state: 'Resolved' },
     // The fixture's Bug is Scrum's, captured, which has no review state: done resolves.
     { ...all, allowWrite: true, id: 42, to: 'done' },
+    { ...W, id: 42, state: 'Resolved', ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
     if ((input.to === undefined) === (input.state === undefined)) throw oneOfTransition(TRANSITION_HELP, input.to !== undefined);
@@ -155,7 +167,10 @@ export const workTransitionCommand = adoArea.command({
       state = resolved.candidate.id;
       report = resolved.report;
     }
-    const updated = await adoc<WorkItem>(ctx, workItemPath(input.id), { method: 'PATCH', json: [{ op: 'add', path: '/fields/System.State', value: state }], headers: PATCH });
+    const unchanged = await unchangedOf(ctx, input.id, input.ifUnchangedSince);
+    const updated = await sendUnchanged(input.id, input.ifUnchangedSince, unchanged, () =>
+      adoc<WorkItem>(ctx, workItemPath(input.id), { method: 'PATCH', json: [...unchanged, { op: 'add', path: '/fields/System.State', value: state }], headers: PATCH }),
+    );
     if (report) ctx.setTransition(report);
     return updated;
   },
@@ -420,12 +435,20 @@ export const workAssignCommand = adoArea.command({
   path: ['ado', 'work-item', 'assign'],
   description: 'Assign a work item to a user',
   toolDescription: 'Sets System.AssignedTo on a work item (display name or email) and returns it.',
-  input: z.object({ id, assignee: z.string().describe('User display name or email'), ...allowWriteField }),
+  input: z.object({ id, assignee: z.string().describe('User display name or email'), ...ifUnchangedSinceField, ...allowWriteField }),
   writes: true,
   args: [idArg],
-  options: [{ flags: '--assignee <user>', field: 'assignee', description: 'User display name or email' }],
-  examples: [{ ...W, repo: 'imagile-api', id: 42, assignee: 'you@example.com' }],
-  run: (input, ctx) => adoc<WorkItem>(ctx, workItemPath(input.id), { method: 'PATCH', json: fieldPatch({ 'System.AssignedTo': input.assignee }), headers: PATCH }),
+  options: [{ flags: '--assignee <user>', field: 'assignee', description: 'User display name or email' }, ifUnchangedSinceOption],
+  examples: [
+    { ...W, repo: 'imagile-api', id: 42, assignee: 'you@example.com' },
+    { ...W, id: 42, assignee: 'you@example.com', ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
+  ],
+  run: async (input, ctx) => {
+    const unchanged = await unchangedOf(ctx, input.id, input.ifUnchangedSince);
+    return sendUnchanged(input.id, input.ifUnchangedSince, unchanged, () =>
+      adoc<WorkItem>(ctx, workItemPath(input.id), { method: 'PATCH', json: [...unchanged, ...fieldPatch({ 'System.AssignedTo': input.assignee })], headers: PATCH }),
+    );
+  },
 });
 
 /** Link type words to Azure DevOps relation names, as Server's command reads them; anything else is sent as a relation name. */

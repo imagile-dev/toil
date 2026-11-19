@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { commandName, type AnyCommand } from '../src/core/command.js';
+import { checkUnchanged } from '../src/core/precondition.js';
+import { execute } from '../src/core/run.js';
+import { commands } from '../src/registry.js';
+import { config as adoConfig, ADO } from './fixtures/ado.fixture.js';
+import { config as adoCloudConfig, ORG_URL } from './fixtures/ado-cloud-data.js';
+import { config as jiraCloudConfig, SITE } from './fixtures/jira-cloud-data.js';
+import { config as jiraConfig, JIRA } from './fixtures/jira.fixture.js';
+import { API as GITHUB } from './fixtures/github.fixture.js';
+import { testContext } from './harness/context.js';
+import type { RecordedRequest, Route } from './harness/fake-fetch.js';
+
+/**
+ * `--if-unchanged-since` (#667) on every area that has it: the read each one
+ * makes before the write, the write going out only when the item is no newer
+ * than the call's instant, and CHANGED_SINCE_READ with nothing written when it
+ * is. Every case checks the requests sent, so a check that writes first, or
+ * reads what it needn't, fails here. The payloads are invented from the
+ * vendors' docs; the live checks are in the PR.
+ */
+
+const cmd = (name: string): AnyCommand => commands.find((d) => commandName(d) === name)!;
+const write = { allowWrite: true };
+
+async function run(name: string, input: Record<string, unknown>, routes: Route[], config: Record<string, Record<string, unknown>>) {
+  const t = testContext({ config, routes });
+  const envelope = await execute(cmd(name), { ...input, ...write }, t.context);
+  return { envelope, calls: t.http.calls };
+}
+
+const sent = (calls: RecordedRequest[]) => calls.map((c) => `${c.method} ${decodeURIComponent(c.url)}${c.body ? ` ${c.body}` : ''}`);
+
+const READ_AT = '2026-11-19T10:00:00.000Z';
+const BEFORE = '2026-11-19T09:59:59.000+0000';
+const AFTER = '2026-11-19T10:00:01.000+0000';
+
+describe('checkUnchanged', () => {
+  const item = { item: 'Jira issue PROJ-1', from: 'updated', reread: 'toil jira issue get PROJ-1' };
+  it('passes an item last changed at or before the instant, whatever the zone', async () => {
+    await expect(checkUnchanged({ ...item, expected: READ_AT, current: async () => '2026-11-19T10:00:00.000+0000' })).resolves.toBeUndefined();
+    await expect(checkUnchanged({ ...item, expected: '2026-11-19T11:00:00+01:00', current: async () => BEFORE })).resolves.toBeUndefined();
+  });
+
+  it('refuses an item changed after it, with the time it changed and how to re-read it', async () => {
+    await expect(checkUnchanged({ ...item, expected: READ_AT, current: async () => AFTER })).rejects.toMatchObject({
+      code: 'CHANGED_SINCE_READ',
+      message: expect.stringContaining('Jira issue PROJ-1 changed after 2026-11-19T10:00:00.000Z (it was last changed at 2026-11-19T10:00:01.000Z)'),
+      fix: expect.stringContaining('toil jira issue get PROJ-1'),
+      details: { item: 'Jira issue PROJ-1', expected: READ_AT, current: '2026-11-19T10:00:01.000Z' },
+    });
+  });
+
+  it('refuses an instant it can\'t read before reading anything', async () => {
+    let read = false;
+    await expect(checkUnchanged({ ...item, expected: 'yesterday', current: async () => ((read = true), BEFORE) })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect(read).toBe(false);
+  });
+
+  it('refuses when the tracker gives no time, since a check that passes by default is no check', async () => {
+    await expect(checkUnchanged({ ...item, expected: READ_AT, current: async () => null })).rejects.toMatchObject({ code: 'HTTP', message: expect.stringContaining('no updated') });
+  });
+});
+
+for (const variant of [
+  { label: 'jira', base: `${JIRA}/rest/api/2`, config: jiraConfig, assignee: 'jsmith' },
+  { label: 'jira on Cloud', base: `${SITE}/rest/api/3`, config: jiraCloudConfig, assignee: '5b10ac8d82e05b22cc7d4ef5' },
+] as const) {
+  const issuePath = new URL(`${variant.base}/issue/PROJ-1`).pathname;
+  const routes = (updated: string): Route[] => [
+    { path: issuePath, query: { fields: 'updated' }, respond: { json: { id: '10001', key: 'PROJ-1', fields: { updated } } } },
+    { method: 'PUT', path: issuePath, respond: { status: 204 } },
+    { method: 'PUT', path: `${issuePath}/assignee`, respond: { status: 204 } },
+    { method: 'POST', path: `${issuePath}/transitions`, respond: { status: 204 } },
+  ];
+  const read = `GET ${variant.base}/issue/PROJ-1?fields=updated`;
+
+  describe(`${variant.label} --if-unchanged-since`, () => {
+    it('issue update reads updated, then writes, when nothing changed since', async () => {
+      const { envelope, calls } = await run('jira issue update', { key: 'PROJ-1', summary: 'New', ifUnchangedSince: READ_AT }, routes(BEFORE), variant.config);
+      expect(envelope).toMatchObject({ ok: true, data: { updated: 'PROJ-1' } });
+      expect(sent(calls).map((c) => c.split(' {')[0])).toEqual([read, `PUT ${variant.base}/issue/PROJ-1`]);
+    });
+
+    it('issue update writes nothing when the issue changed after the read', async () => {
+      const { envelope, calls } = await run('jira issue update', { key: 'PROJ-1', description: 'Replaces it all', ifUnchangedSince: READ_AT }, routes(AFTER), variant.config);
+      expect(envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', fix: expect.stringContaining('toil jira issue get PROJ-1') });
+      expect(sent(calls)).toEqual([read]);
+    });
+
+    it('issue transition by id and issue assign check the same way', async () => {
+      const moved = await run('jira issue transition', { key: 'PROJ-1', transition: '31', ifUnchangedSince: READ_AT }, routes(AFTER), variant.config);
+      expect(moved.envelope.error?.code).toBe('CHANGED_SINCE_READ');
+      expect(sent(moved.calls)).toEqual([read]);
+      const assigned = await run('jira issue assign', { key: 'PROJ-1', assignee: variant.assignee, ifUnchangedSince: READ_AT }, routes(BEFORE), variant.config);
+      expect(assigned.envelope.ok).toBe(true);
+      expect(sent(assigned.calls).map((c) => c.split(' {')[0])).toEqual([read, `PUT ${variant.base}/issue/PROJ-1/assignee`]);
+    });
+
+    it('without it, sends exactly what it always sent', async () => {
+      const { calls } = await run('jira issue update', { key: 'PROJ-1', summary: 'New' }, routes(AFTER), variant.config);
+      expect(sent(calls).map((c) => c.split(' {')[0])).toEqual([`PUT ${variant.base}/issue/PROJ-1`]);
+    });
+  });
+}
+
+for (const variant of [
+  { label: 'ado', items: `${ADO}/DefaultCollection/_apis/wit/workitems`, input: { collection: 'DefaultCollection', project: 'Imagile', id: '42' }, config: adoConfig },
+  { label: 'ado on Services', items: `${ORG_URL}/_apis/wit/workitems`, input: { id: 42 }, config: adoCloudConfig },
+] as const) {
+  const itemPath = new URL(`${variant.items}/42`).pathname;
+  const routes = (changed: string, patch: Route['respond'] = { json: { id: 42, rev: 8, fields: {} } }): Route[] => [
+    { path: itemPath, query: { 'api-version': '7.1', fields: 'System.ChangedDate' }, respond: { json: { id: 42, rev: 7, fields: { 'System.ChangedDate': changed } } } },
+    { method: 'PATCH', path: itemPath, respond: patch },
+  ];
+  const read = `GET ${variant.items}/42?api-version=7.1&fields=System.ChangedDate`;
+
+  describe(`${variant.label} --if-unchanged-since`, () => {
+    it('work-item update reads the item, then sends its patch after a test of the revision it read', async () => {
+      const { envelope, calls } = await run('ado work-item update', { ...variant.input, field: ['System.Title=New'], ifUnchangedSince: READ_AT }, routes('2026-11-19T09:00:00Z'), variant.config);
+      expect(envelope.ok).toBe(true);
+      expect(sent(calls)).toEqual([read, `PATCH ${variant.items}/42?api-version=7.1 [{"op":"test","path":"/rev","value":7},{"op":"add","path":"/fields/System.Title","value":"New"}]`]);
+    });
+
+    it('work-item transition writes nothing when ChangedDate is later than the read', async () => {
+      const { envelope, calls } = await run('ado work-item transition', { ...variant.input, state: 'Resolved', ifUnchangedSince: READ_AT }, routes('2026-11-19T10:05:00Z'), variant.config);
+      expect(envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', details: { item: 'Azure DevOps work item 42', current: '2026-11-19T10:05:00.000Z' } });
+      expect(sent(calls)).toEqual([read]);
+    });
+
+    it('work-item assign: a change between the read and the write fails the test, and is CHANGED_SINCE_READ too', async () => {
+      // Invented from the docs: a failed test op is a 412 with Azure DevOps's own message.
+      const conflict = { status: 412, json: { message: 'TF26071: This work item has been changed by someone else since you opened it.', typeKey: 'WorkItemRevisionMismatchException' } };
+      const { envelope, calls } = await run('ado work-item assign', { ...variant.input, assignee: 'you@example.com', ifUnchangedSince: READ_AT }, routes('2026-11-19T09:00:00Z', conflict), variant.config);
+      expect(envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', details: { current: null } });
+      expect(calls.map((c) => c.method)).toEqual(['GET', 'PATCH']);
+    });
+  });
+}
+
+describe('github --if-unchanged-since', () => {
+  const issuePath = new URL(`${GITHUB}/repos/imagile/toil-probe/issues/9`).pathname;
+  const routes = (updatedAt: string): Route[] => [
+    { path: issuePath, respond: { json: { number: 9, state: 'open', updated_at: updatedAt } } },
+    { method: 'PATCH', path: issuePath, respond: { json: { number: 9, state: 'closed', updated_at: '2026-11-19T10:10:00Z' } } },
+  ];
+  const at = { owner: 'imagile', repo: 'toil-probe', number: '9' };
+  const config = { github: { baseUrl: GITHUB, token: 'test-token', writes: true } };
+
+  it('issue close reads updated_at, then closes', async () => {
+    const { envelope, calls } = await run('github issue close', { ...at, ifUnchangedSince: READ_AT }, routes('2026-11-19T09:00:00Z'), config);
+    expect(envelope.ok).toBe(true);
+    expect(sent(calls)).toEqual([`GET ${GITHUB}/repos/imagile/toil-probe/issues/9`, `PATCH ${GITHUB}/repos/imagile/toil-probe/issues/9 {"state":"closed"}`]);
+  });
+
+  it('issue reopen writes nothing when the issue changed after the read', async () => {
+    const { envelope, calls } = await run('github issue reopen', { ...at, ifUnchangedSince: READ_AT }, routes('2026-11-19T10:00:30Z'), config);
+    expect(envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', fix: expect.stringContaining('toil github issue get 9 --owner imagile --repo toil-probe') });
+    expect(calls.map((c) => c.method)).toEqual(['GET']);
+  });
+});

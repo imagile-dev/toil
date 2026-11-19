@@ -124,6 +124,7 @@ const FIXES: Record<ErrorCode, string> = {
   UNSUPPORTED_NODE: 'Install Node 24.22.1 or later on 24.x, or 26.12.1 or later (CVE-2026-111497).',
   GIT_NOT_FOUND: 'Install git 2.24 or later and put it on PATH.',
   UNSUPPORTED: "The server's release, or the connection's deployment, doesn't have what the command needs; check the area's supported versions, or use a connection of the deployment that does.",
+  CHANGED_SINCE_READ: 'The item changed after the read the write was based on, so nothing was sent. Read it again, check the change still fits, and write with its new updated time.',
   INTERNAL: 'This is a bug in toil. Report it with toil feedback bug, naming the command.',
 };
 

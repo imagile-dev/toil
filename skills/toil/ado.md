@@ -236,6 +236,10 @@ Work items (`<id>` is the work item id):
   takes `--input-file`; Services also takes `--rev <n>`, which adds a JSON Patch `test`
   of the revision first, so the server refuses the whole change if someone else changed
   the item since you read it.
+- `update`, `transition` and `assign` all take `--if-unchanged-since <instant>` on both
+  deployments: toil reads the item's `System.ChangedDate` and revision, refuses with
+  `CHANGED_SINCE_READ` if it changed after the instant, and otherwise sends the change
+  after a `test` of the revision it read (`core.md`, **Writing over a newer change**).
 - `work-item transition <id>`: Set `--state`, or `--to <intent-or-status>` (`start`,
   `review`, `done`, `reopen` or a state name), resolved against the states the item's
   own type has (`core.md`, **Moving work items by intent**).

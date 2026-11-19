@@ -236,6 +236,8 @@ export const routes: Route[] = [
   { path: `${COLL}/_apis/projects/Imagile`, respond: { json: project('Imagile') } },
 
   // Work items
+  // Invented from the docs: the read --if-unchanged-since makes, id, rev and the one field asked for (#667).
+  { path: /^\/DefaultCollection\/_apis\/wit\/workitems\/\d+$/, query: { 'api-version': '7.1', fields: 'System.ChangedDate' }, respond: { json: { id: 42, rev: 3, fields: { 'System.ChangedDate': '2026-09-03T12:00:00Z' }, url: `${ADO}${COLL}/_apis/wit/workItems/42` } } },
   { path: /^\/DefaultCollection\/_apis\/wit\/workitems\/\d+$/, respond: { json: workItem(42) } },
   { method: 'PATCH', path: /^\/DefaultCollection\/_apis\/wit\/workitems\/\d+$/, respond: { json: workItem(42, { rev: 4 }) } },
   { method: 'POST', path: /^\/DefaultCollection\/Imagile\/_apis\/wit\/workitems\/%24/, respond: { json: workItem(43, { rev: 1 }) } },

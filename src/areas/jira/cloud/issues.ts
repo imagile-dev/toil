@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ToilError } from '../../../core/errors.js';
+import { checkUnchanged, ifUnchangedSinceField, ifUnchangedSinceOption } from '../../../core/precondition.js';
 import { allowWriteField } from '../../../core/run.js';
 import { intentOf, jiraMoves, oneOfTransition, resolveTransition } from '../../../core/transition-intent.js';
 import { adfToText, textToAdf, type AdfDocument } from './adf.js';
@@ -42,6 +43,15 @@ export function withDescriptionText(issue: client.JiraCloudIssue): client.JiraCl
 }
 
 /** A comment as Jira returned it, plus its body as plain text. */
+/**
+ * --if-unchanged-since: Jira has no conditional edit, so the issue's updated time is read just
+ * before the write and the write is sent only if it is no later than the call's instant (#667).
+ */
+async function unchanged(ctx: Parameters<typeof client.issueUpdated>[0], key: string, since: string | undefined): Promise<void> {
+  if (since === undefined) return;
+  await checkUnchanged({ expected: since, current: () => client.issueUpdated(ctx, key), item: `Jira issue ${key}`, from: 'updated', reread: `toil jira issue get ${key}` });
+}
+
 export const withBodyText = (comment: Record<string, unknown>) => ({ ...comment, bodyText: adfToText(comment.body) });
 
 /** The --input-file, parsed and taken at its word; undefined when not given. */
@@ -236,6 +246,7 @@ export const updateIssue = jiraArea.command({
     labels: z.string().optional().describe("Comma-separated labels; replaces the issue's labels"),
     ...fieldInputs,
     inputFile: z.string().optional().describe('JSON file describing fields to update ({ fields }); "-" = stdin on the CLI. Flags override matching keys.'),
+    ...ifUnchangedSinceField,
     ...allowWriteField,
   }),
   writes: true,
@@ -252,10 +263,12 @@ export const updateIssue = jiraArea.command({
       field: 'inputFile',
       description: "JSON file describing fields to update ({ fields: {...} }); '-' = stdin. CLI flags override matching keys. See: toil jira issue schema",
     },
+    ifUnchangedSinceOption,
   ],
   examples: [
     { key: 'PROJ-123', summary: 'Login broken on Safari 17', description: 'Narrowed down to 17.x.', priority: 'Highest', assignee: '5b10ac8d82e05b22cc7d4ef5', labels: 'frontend', allowWrite: true },
     { key: 'PROJ-123', inputFile: 'cloud-update.json', fieldsFile: 'fields.json', field: ['Story Points=8'], allowWrite: true },
+    { key: 'PROJ-123', description: 'Narrowed down to 17.x.', ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
   ],
   run: async (input, ctx) => {
     // A toil project's field aliases join the connection's names, only when the call names a field (src/core/toil-project.ts).
@@ -276,6 +289,7 @@ export const updateIssue = jiraArea.command({
           fix: 'Pass --summary, --description, --priority, --assignee, --labels, --field, --fields-file or --input-file.',
         });
       }
+      await unchanged(ctx, input.key, input.ifUnchangedSince);
       await client.editIssue(ctx, input.key, { fields });
       return { updated: input.key };
     } catch (err) {
@@ -322,6 +336,7 @@ export const transitionIssue = jiraArea.command({
     key,
     transition: z.string().min(1).optional().describe('Transition name or id'),
     to: z.string().min(1).optional().describe("Intent (start, review, done, reopen) or status name, resolved against this issue's own workflow"),
+    ...ifUnchangedSinceField,
     ...allowWriteField,
   }),
   writes: true,
@@ -329,11 +344,13 @@ export const transitionIssue = jiraArea.command({
   options: [
     { flags: '--transition <name-or-id>', field: 'transition', description: 'Transition name or ID' },
     { flags: '--to <intent-or-status>', field: 'to', description: "start, review, done, reopen or a status name, resolved against this issue's own workflow" },
+    ifUnchangedSinceOption,
   ],
   examples: [
     { key: 'PROJ-123', transition: 'In Progress', allowWrite: true },
     { key: 'PROJ-123', transition: '31', allowWrite: true },
     { key: 'PROJ-123', to: 'review', allowWrite: true },
+    { key: 'PROJ-123', to: 'review', ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
   ],
   run: async (input, ctx) => {
     if ((input.to === undefined) === (input.transition === undefined)) throw oneOfTransition(TRANSITION_HELP, input.to !== undefined);
@@ -341,6 +358,7 @@ export const transitionIssue = jiraArea.command({
       const { item, candidates } = jiraMoves(input.key, await client.issueWithTransitions(ctx, input.key));
       const pins = intentOf(input.to) ? ctx.toilProjectTransitions() : {};
       const { candidate, report } = resolveTransition(input.to, item, candidates, pins, TRANSITION_HELP);
+      await unchanged(ctx, input.key, input.ifUnchangedSince);
       await client.transitionIssue(ctx, input.key, candidate.id);
       ctx.setTransition(report);
       return { transitioned: input.key, transition: candidate.name };
@@ -357,6 +375,7 @@ export const transitionIssue = jiraArea.command({
       }
       id = found.id;
     }
+    await unchanged(ctx, input.key, input.ifUnchangedSince);
     await client.transitionIssue(ctx, input.key, id);
     return { transitioned: input.key, transition };
   },
@@ -446,12 +465,16 @@ export const assign = jiraArea.command({
   path: ['jira', 'issue', 'assign'],
   description: 'Assign a Jira issue to a user by accountId',
   toolDescription: 'Assigns a Jira issue to a user by accountId (find one with jira_user_search). Returns { assigned, assignee }.',
-  input: z.object({ key, assignee: accountId('Assignee'), ...allowWriteField }),
+  input: z.object({ key, assignee: accountId('Assignee'), ...ifUnchangedSinceField, ...allowWriteField }),
   writes: true,
   args: [keyArg()],
-  options: [{ flags: '--assignee <account-id>', field: 'assignee', description: 'Assignee accountId (from user search)' }],
-  examples: [{ key: 'PROJ-123', assignee: '5b10ac8d82e05b22cc7d4ef5', allowWrite: true }],
+  options: [{ flags: '--assignee <account-id>', field: 'assignee', description: 'Assignee accountId (from user search)' }, ifUnchangedSinceOption],
+  examples: [
+    { key: 'PROJ-123', assignee: '5b10ac8d82e05b22cc7d4ef5', allowWrite: true },
+    { key: 'PROJ-123', assignee: '5b10ac8d82e05b22cc7d4ef5', ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
+  ],
   run: async (input, ctx) => {
+    await unchanged(ctx, input.key, input.ifUnchangedSince);
     await client.assignIssue(ctx, input.key, input.assignee);
     return { assigned: input.key, assignee: input.assignee };
   },

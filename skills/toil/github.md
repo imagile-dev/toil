@@ -173,6 +173,7 @@ Owner, repo, labels and refs go into request paths as typed; a value that would 
     <number>` and `issue unassign <number>` (repeatable `--assignee`). `pr label`,
     `pr unlabel`, `pr assign` and `pr unassign` are the same commands.
   - `issue close <number>` (`--reason completed|not-planned`, sent as `state_reason`; with none, GitHub's own, completed) and `issue reopen <number>`, both writes: a `PATCH` of the issue's `state`, answering with the issue as `issue get` returns it. Like the label commands they take a pull request's number too, and then close or reopen the pull request, as GitHub does (`pr close` is the same request). Merging is `pr merge`.
+    Both take `--if-unchanged-since <instant>`: toil reads the issue's `updated_at` just before the `PATCH` and refuses with `CHANGED_SINCE_READ` if it is later (`core.md`, **Writing over a newer change**).
   - `issue categorize --input-file <path>` (a write): applies the classification plan that `toil classify run` wrote to the issues and pull requests it names. See **Categorize issues** below.
 - **Projects (v2):** GitHub's boards, over GraphQL (read, except `project status` and `project add`). They belong to an owner, so
   only `--owner` is read; `<project>` is the number in the project's URL.
