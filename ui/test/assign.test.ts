@@ -174,7 +174,7 @@ describe('the assignment queue', () => {
         basedOn: '2026-10-13T09:30:00.000Z',
         changed: { tracker: 'Jira', reread: true },
         diff: [{ field: 'Story Points', before: '8', after: '3' }],
-        outcome: { ok: false, message: expect.stringMatching(/^Changed in Jira since the agent read it, so nothing was applied\./) },
+        outcome: { ok: false, message: 'Nothing was applied. The table shows what Jira holds now.' },
       });
       // The person's next press applies it, on the copy they were shown.
       const applied = await h.queue.apply(a.id, 'p1');

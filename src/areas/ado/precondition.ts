@@ -51,7 +51,7 @@ export async function unchangedTest(n: number, since: string | undefined, read: 
   });
   if (typeof rev !== 'number') {
     throw new ToilError('HTTP', `Azure DevOps returned work item ${n} with no revision, so the change can't be tested against it and wasn't made.`, {
-      fix: `Run ${where(n).reread} and check it yourself, then run the change again without --if-unchanged-since.`,
+      fix: `Run ${where(n).reread} and check it yourself before deciding whether to make the change; toil can't check this item for you.`,
     });
   }
   return [{ op: 'test', path: '/rev', value: rev }];

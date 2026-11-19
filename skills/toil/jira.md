@@ -173,6 +173,10 @@ listed when writes are on, and `allowWrite: true` stands in for the flag.
 | `api` (Data Center) | `<method> <path> --query key=value (repeatable) --body-file --content-type` | The response body; see **Any endpoint** below. ✎ for `POST`, `PUT`, `PATCH`, `DELETE` |
 | `check-toil-project` | `--toil-project <name\|file>` (or the folder's toil project) | `{ toil project, connection, env, ok, checked, checks, unchecked }`: each project and field id the toil project names, found or not; exit 1 when one is missing |
 
+`issue update`, `transition` and `assign` take `--if-unchanged-since <instant>`: toil reads
+the issue's `updated` just before the write and refuses with `CHANGED_SINCE_READ` if it is
+later (`core.md`, **Writing over a newer change**).
+
 Over MCP the same commands are tools named after the path, with spaces and
 hyphens as underscores (`jira_issue_get`, `jira_sprint_list`,
 `jira_issue_log_work`), taking camelCase fields named after the arguments and

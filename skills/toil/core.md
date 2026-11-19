@@ -218,15 +218,16 @@ or `false`. A value toil can't read as either (`yes`, `on`) leaves writes off an
 A write built from something read earlier can undo a change someone made since. The
 commands that change an existing work item take `--if-unchanged-since <instant>`
 (`ifUnchangedSince` over MCP): pass the item's `updated` time as you read it, and the
-write is refused with `CHANGED_SINCE_READ`, with nothing sent, if the item changed after
-it. The error's `details` say when it last changed; read it again, check the change still
-fits, and write with the new time. They are `jira issue update`, `transition` and
+write is refused with `CHANGED_SINCE_READ`, and nothing is changed, if the item changed after
+it. The error's `details` say when it last changed (null when Azure DevOps refused the
+revision test, which gives no time); read it again, check the change still fits, and
+write with the new time. They are `jira issue update`, `transition` and
 `assign`, `ado work-item update`, `transition` and `assign`, and `github issue close`
 and `reopen`. Azure DevOps checks it on the server: toil reads the item and sends the
 change with a JSON Patch `test` of the revision it read, so nothing can slip in between.
 Jira and GitHub have no conditional edit, so toil reads the item's updated time just
 before writing, which leaves the length of one request for a change to land unnoticed.
-Commands that add or remove one value (`label`, `unlabel`, `tag`, `comment`) never
+Commands that add or remove one value (`label`, `unlabel`, `tag`, `untag`, `comment`) never
 overwrite anything, and don't take it.
 
 ### Exceptions

@@ -304,6 +304,8 @@ const STATUS_WORD: Record<AssignedProposal['status'], string> = {
 /** One proposal with its diff, what came of it, and Apply and Dismiss while it waits. */
 function AssignedCard({ p, busy, onApply, onDismiss }: { p: AssignedProposal; busy: boolean; onApply: () => void; onDismiss: () => void }) {
   const open = p.status === 'pending' || p.status === 'failed';
+  // After a refusal the column says which copy it shows: the tracker's as read again, or the agent's, known to be out of date (principle 12).
+  const nowHeader = !p.changed ? 'Now' : p.changed.reread ? `In ${p.changed.tracker} now` : 'When the agent read it';
   return (
     <ProposalCard
       proposal={p}
@@ -327,12 +329,12 @@ function AssignedCard({ p, busy, onApply, onDismiss }: { p: AssignedProposal; bu
       {p.diff.length > 0 && (
         <DataTable
           label={`What ${p.title} changes`}
-          caption={p.changed?.reread ? `What it changes, against ${p.changed.tracker} now` : 'What it changes'}
+          caption="What it changes"
           rows={p.diff}
           rowKey={(r) => r.field}
           columns={[
             { header: 'Field', label: 'Field', rowHeader: true, cell: (r) => <code>{r.field}</code> },
-            { header: 'Now', label: 'Now', cell: (r) => (r.before === null ? <span className="note">not in the synced item</span> : r.before === '' ? <span className="note">empty</span> : <span className="assign-before">{r.before}</span>) },
+            { header: nowHeader, label: nowHeader, cell: (r) => (r.before === null ? <span className="note">not in the synced item</span> : r.before === '' ? <span className="note">empty</span> : <span className="assign-before">{r.before}</span>) },
             { header: 'Proposed', label: 'Proposed', cell: (r) => <span className="assign-after">{r.after}</span> },
           ]}
         />

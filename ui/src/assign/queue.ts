@@ -439,10 +439,10 @@ export class AssignmentQueue {
       p.status = 'pending';
       p.diff = proposalDiff(p, fresh);
       p.basedOn = fresh.updated;
-      p.outcome = { at, ok: false, message: `Changed in ${tracker} since the agent read it, so nothing was applied. Check what it holds now against the proposal, then apply it again or dismiss it.` };
+      p.outcome = { at, ok: false, message: `Nothing was applied. The table shows what ${tracker} holds now.` };
     } else {
       p.status = 'failed';
-      p.outcome = { at, ok: false, message: `Changed in ${tracker} since the agent read it, so nothing was applied, and Toil UI couldn't read it again.${why} Press Apply to try the read again; nothing is written until it is read.` };
+      p.outcome = { at, ok: false, message: `Nothing was applied, and Toil UI couldn't read it again.${why} Apply again reads it first; nothing is written until it is read.` };
     }
     this.note(r, 'proposal', `Changed since the agent read it: ${p.title}`, p.outcome.message);
     this.settle(r, `Changed in ${tracker}: ${p.title}`);

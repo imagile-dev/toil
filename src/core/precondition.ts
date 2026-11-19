@@ -17,7 +17,8 @@ import { instant } from './owi/common.js';
  * area's: Azure DevOps reads the item and sends a JSON Patch `test` of the
  * revision it read, so the server refuses atomically; Jira and GitHub have no
  * conditional edit, so they read just before writing, which leaves a window of
- * one round trip. The command's description says which.
+ * one round trip. The field's description says which, and so does
+ * skills/toil/core.md, **Writing over a newer change**.
  *
  * Optimistic concurrency, as it is called, assumes nobody else touched the
  * spreadsheet of record, and then checks, which is more than the spreadsheet does.
@@ -29,7 +30,7 @@ export const ifUnchangedSinceField = {
     .string()
     .min(1)
     .optional()
-    .describe("Refuse the change, with CHANGED_SINCE_READ, if the item changed after this instant (ISO 8601): pass the item's updated time as you read it"),
+    .describe("Refuse the change, with CHANGED_SINCE_READ, if the item changed after this instant (ISO 8601): pass the item's updated time as you read it. Azure DevOps checks it on the server; Jira and GitHub read the item just before the write, so a change in that instant can still land"),
 };
 
 /** The CLI flag for `ifUnchangedSinceField`, the same in every area. */
@@ -74,7 +75,7 @@ export async function checkUnchanged(u: Unchanged): Promise<void> {
   const current = instant(await u.current());
   if (typeof current !== 'string') {
     throw new ToilError('HTTP', `The tracker returned ${u.item} with no ${u.from}, so toil can't tell whether it changed since ${u.expected}, and didn't make the change.`, {
-      fix: `Run ${u.reread} and check it yourself, then run the change again without --if-unchanged-since.`,
+      fix: `Run ${u.reread} and check it yourself before deciding whether to make the change; toil can't check this item for you.`,
     });
   }
   if (Date.parse(current) > expected) throw changedSinceRead(u.item, u.expected, current, u.reread);

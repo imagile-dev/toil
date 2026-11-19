@@ -240,6 +240,7 @@ Work items (`<id>` is the work item id):
   deployments: toil reads the item's `System.ChangedDate` and revision, refuses with
   `CHANGED_SINCE_READ` if it changed after the instant, and otherwise sends the change
   after a `test` of the revision it read (`core.md`, **Writing over a newer change**).
+  On Services it can be given with `--rev`; both are tested.
 - `work-item transition <id>`: Set `--state`, or `--to <intent-or-status>` (`start`,
   `review`, `done`, `reopen` or a state name), resolved against the states the item's
   own type has (`core.md`, **Moving work items by intent**).
