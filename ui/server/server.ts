@@ -91,6 +91,7 @@ import type { UsageControl } from './usage.ts';
 import { assignmentRoute, type AssignmentControl } from './assign/routes.ts';
 import { ClassifyRefusal, MAX_ITEMS, type ClassifyBackend } from './classify.ts';
 import { BoardRefusal, type BoardBackend } from './board.ts';
+import { HiddenRefusal, type HiddenBlockersService } from './hidden-blockers.ts';
 import { isMoveColumn } from '../src/board-api.ts';
 import { AssignError } from '../src/assign/queue.ts';
 import { CHAT_ID, UsageSettingsError, type AnswerUsage, type ChatTurn } from '../src/model-usage.ts';
@@ -125,6 +126,8 @@ export interface UiServerOptions {
   assignments?: AssignmentControl;
   /** Sorting work into categories (#566): `api/classify/*`, every step through toil's own commands (ui/server/classify.ts). */
   classify?: ClassifyBackend;
+  /** Find hidden blockers (#666): `api/hidden-blockers/*`, an agent's suggestions and a person's decisions (ui/server/hidden-blockers.ts). None with sample data, whose page runs the script itself. */
+  hiddenBlockers?: Pick<HiddenBlockersService, 'view' | 'find' | 'decide' | 'link'>;
   /** The Board's drop (`api/board/move`): the move a person made, applied through toil's own command behind the connection's `writes`, or the sample's refusal of it. */
   board?: BoardBackend;
   /**
@@ -682,6 +685,59 @@ export function createUiServer(options: UiServerOptions): UiServer {
   };
 
   /**
+   * `api/hidden-blockers/*` (#666): the page names a Toil project and, to decide or link, a suggestion's key. Never a command,
+   * a connection or an item's text: the server reads the cache, and a link runs the tracker's own command through toil's gate.
+   */
+  const hiddenCall = async (key: string, req: IncomingMessage, res: ServerResponse, url: URL, ctx: RequestContext) => {
+    const service = options.hiddenBlockers;
+    if (!service) throw new HttpError(404, 'This Toil UI looks for no hidden blockers.', 'Start toil-ui with its cache; the sample runs its script in the page.');
+    const shape = 'Send { "toilProject": "<name>" }, with "key" to decide or link and "decision": "note" | "dismiss" | "undo" to decide.';
+    const toilProjectOf = (v: unknown): string => {
+      if (typeof v !== 'string' || !TOIL_PROJECT_NAME.test(v)) throw new HttpError(400, 'Name the Toil project by its name.', shape);
+      return v;
+    };
+    const keyOf = (v: unknown): string => {
+      if (typeof v !== 'string' || !v || v.length > 700) throw new HttpError(400, "Name the suggestion by its key.", shape);
+      return v;
+    };
+    try {
+      if (key === 'GET hidden-blockers') {
+        json(res, 200, await service.view(toilProjectOf(url.searchParams.get('toilProject'))));
+        return;
+      }
+      const body = await readJson(req);
+      switch (key) {
+        case 'POST hidden-blockers/find': {
+          only(body, ['toilProject', 'adapter'], 'Find takes toilProject and adapter', shape);
+          if (body.adapter !== undefined && (typeof body.adapter !== 'string' || !/^[a-z]{2,20}$/.test(body.adapter))) throw new HttpError(400, 'adapter names an AI agent.', 'Send adapter as claude, copilot or codex, or leave it out.');
+          const toilProject = toilProjectOf(body.toilProject);
+          json(res, 200, await service.view(toilProject, await service.find(toilProject, body.adapter as string | undefined, ctx.signal)));
+          return;
+        }
+        case 'POST hidden-blockers/decide': {
+          only(body, ['toilProject', 'key', 'decision'], 'A decision takes toilProject, key and decision', shape);
+          if (body.decision !== 'note' && body.decision !== 'dismiss' && body.decision !== 'undo') throw new HttpError(400, 'decision is note, dismiss or undo.', shape);
+          const toilProject = toilProjectOf(body.toilProject);
+          json(res, 200, await service.view(toilProject, await service.decide(toilProject, keyOf(body.key), body.decision)));
+          return;
+        }
+        case 'POST hidden-blockers/link': {
+          only(body, ['toilProject', 'key'], 'A link takes toilProject and key', shape);
+          const toilProject = toilProjectOf(body.toilProject);
+          const done = await service.link(toilProject, keyOf(body.key), ctx.signal);
+          json(res, 200, { view: await service.view(toilProject, done.state), ok: done.ok, message: done.message, fix: done.fix });
+          return;
+        }
+        default:
+          throw new HttpError(404, `There is no ${key} in the API.`, 'The hidden-blockers routes are GET hidden-blockers and POST hidden-blockers/find, decide and link.');
+      }
+    } catch (e) {
+      if (e instanceof HiddenRefusal) throw new HttpError(e.status, e.message, e.fix);
+      throw e;
+    }
+  };
+
+  /**
    * `POST api/board/move`: the Board's drop. The body is a Toil project, an item's OWI id and a column, and nothing else but
    * one switch: `addToBoard: true`, which a person's press on "Add to the board and move" sends, so a plain drop never adds
    * anything. No command, connection, path or transition comes from the page. The backend does the rest and says what came of it.
@@ -710,6 +766,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
     if (await assignmentRoute(key, req, res, url, options.assignments, { readJson, json, headers: SECURITY_HEADERS })) return;
     if (/^(GET|POST) classify\//.test(key)) return classifyCall(key, req, res, url, ctx);
     if (key === 'POST board/move') return boardCall(req, res, ctx);
+    if (/^(GET|POST) hidden-blockers(\/|$)/.test(key)) return hiddenCall(key, req, res, url, ctx);
     switch (key) {
       case 'GET info':
         json(res, 200, serverInfo());

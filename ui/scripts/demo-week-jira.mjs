@@ -1,8 +1,10 @@
 // The Jira half of demo-week.mjs: makes the active sprint the current one
 // (renamed to --sprint, running to --ends), gives the three placeholder issues a
 // new Jira site starts with believable payments titles, makes a day of movement,
-// adds one blocker so the vault story holds up the stored-token charge, and keeps
-// one story ready for an agent open. Everything goes through toil with
+// adds one blocker so the vault story holds up the stored-token charge, adds one
+// dependency nobody linked (a refund story whose text says it needs the stored-token
+// charge first) for Find hidden blockers to find (#666), and keeps one story ready
+// for an agent open. Everything goes through toil with
 // --allow-write, so the `jira` connection's writes decide, and the project is
 // always named. An issue is changed only when it carries the `toil-seed` label
 // (the placeholders are the one exception, and only while they still have their
@@ -93,6 +95,15 @@ export function jira({ toil, say, fail, sprint, ends, project, item, note }) {
       toil(['jira', 'issue', 'link', `${project}-14`, '--type', 'Blocks', '--target', `${project}-15`, ...w]);
       say(`  ${project}-14 blocks ${project}-15`);
     }
+  }
+
+  // One dependency nobody linked (#666): its description says it needs the stored-token charge, and no link says so.
+  // Never linked here, so Find hidden blockers has something real to find; a person who links it from Toil UI keeps the link.
+  const hidden = toil(['jira', 'issue', 'search', '--jql', `project = "${project}" AND labels = "seed:hidden-refund"`, '--limit', '1']).data.issues?.[0];
+  if (!hidden && seeded(charge)) {
+    const created = toil(['jira', 'issue', 'create', ...p, '--type', 'Story', '--summary', 'Refund a stored-card charge', '--description', 'A refund goes back through the same vault token the charge used, so it needs the stored-token charge endpoint to be live first. Until then there is no charge to reverse.\n\nDone when: a refund on a stored-card charge reverses it through its token, and the ledger shows both.', '--labels', 'toil-seed,seed:hidden-refund', ...w]).data;
+    toil(['jira', 'issue', 'set-sprint', created.key, '--sprint', String(active.id), ...w]);
+    say(`  ${created.key}: refund story created, with its dependency on ${project}-15 in its text and no link`);
   }
 
   // One story ready for an agent: in the sprint, unassigned, and open even after a recording closed it.

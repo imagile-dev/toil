@@ -15,6 +15,7 @@
  * drawn after the fact, which is when project plans are most accurate.
  */
 
+import { isNotedLink } from './hidden-blockers.ts';
 import { pointsOf } from '../../../src/core/brief/points.ts';
 import type { ChangeRef, WorkItem } from '../toil.ts';
 import { blockerOrder, heldBy } from './blockers.ts';
@@ -67,6 +68,8 @@ export interface Arrow {
   /** False once the blocker is done: the wait is over. */
   live: boolean;
   onChain: boolean;
+  /** A person's note in Toil UI rather than a link on the tracker (#666), so the table can say so. */
+  noted: boolean;
 }
 
 export interface Chain {
@@ -270,7 +273,7 @@ export function blockerGantt(input: GanttInput): Gantt {
     };
   });
 
-  const arrows: Arrow[] = edges.map((e) => ({ from: e.source, to: e.target, live: unfinished(e.source) && unfinished(e.target), onChain: chainLink.has(`${e.source}->${e.target}`) }));
+  const arrows: Arrow[] = edges.map((e) => ({ from: e.source, to: e.target, live: unfinished(e.source) && unfinished(e.target), onChain: chainLink.has(`${e.source}->${e.target}`), noted: isNotedLink(e) }));
 
   let start: number;
   let end: number;

@@ -24,6 +24,7 @@ import type { AnalysisSummary, AnalysisView } from './model/analysis.ts';
 import { SAMPLE_CANNOT_WRITE, type AgentChoice, type ClassifyApi, type LedgerView } from './classify-api.ts';
 import type { MoveOutcome } from './board-api.ts';
 import type { WorkItem } from './toil.ts';
+import type { HiddenBlockersApi, HiddenView } from './model/hidden-blockers.ts';
 import { WORKLOG_SAMPLE_DISABLED, type WorklogApi, type WorklogDay, type WorklogExport, type WorklogMonth, type WorklogRebuilt, type WorklogStandup } from './worklog.ts';
 
 export type { ToilProjectState, SourceState } from '../server/cache.ts';
@@ -488,5 +489,27 @@ export function httpClassify(base = './', { sample = false }: { sample?: boolean
       if (!res.ok) throw await failure(res, 'Moving the card');
       return (await res.json()) as MoveOutcome;
     },
+  };
+}
+
+/**
+ * Find hidden blockers over the server (#666): each call names a Toil project and, to decide or link, a suggestion's key. The
+ * server reads the items from its cache, so nothing of them is sent from here.
+ */
+export function httpHiddenBlockers(base = './'): HiddenBlockersApi {
+  const post = async <T,>(path: string, body: Record<string, unknown>, what: string): Promise<T> => {
+    const res = await call(base, `api/hidden-blockers/${path}`, { body });
+    if (!res.ok) throw await failure(res, what);
+    return (await res.json()) as T;
+  };
+  return {
+    view: async (toilProject) => {
+      const res = await call(base, `api/hidden-blockers?${new URLSearchParams({ toilProject }).toString()}`);
+      if (!res.ok) throw await failure(res, 'Reading the hidden blockers');
+      return (await res.json()) as HiddenView;
+    },
+    find: (toilProject, adapter) => post('find', { toilProject, ...(adapter ? { adapter } : {}) }, 'Finding hidden blockers'),
+    decide: (toilProject, key, decision) => post('decide', { toilProject, key, decision }, 'Keeping your decision'),
+    link: (toilProject, key) => post('link', { toilProject, key }, 'Linking it on the tracker'),
   };
 }

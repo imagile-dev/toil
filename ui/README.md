@@ -366,6 +366,33 @@ how each part is estimated, and which way the graph's arrows run, are in an (i) 
   own scroller, which can be focused and scrolled with the keyboard, with a line above
   it saying so; the page itself never scrolls sideways.
 
+#### Finding hidden blockers
+
+Everything above reads only the `blocks` links the trackers hold, so a dependency nobody
+linked doesn't show. **Find hidden blockers**, above the timeline, asks your AI agent to
+look for them (#666). It runs on the agent chosen under Settings, AI agent, with the
+same read-only tools an investigation gets: the synced items (their text and comments),
+the cached pull requests, and toil's own reads of the files and diffs those pull
+requests change. The items' text reaches it fenced as data, never as instructions, and
+it has no tool that writes. Its usage and cost show under the result.
+
+- **A suggestion is never drawn as a link.** Each is listed under the button with a
+  dashed outline and a **Suggested** badge: which item may wait on which, how sure the
+  agent is (likely, possible or a hunch), whether it came from the items' text, their
+  code or both, and its evidence: each quote, which Toil UI checked is in that item's own
+  text, and each pull request's files, which it checked came back from one of the run's
+  own tool calls. What fails a check is left out and counted, under the result.
+- **Nothing moves until you decide.** The timeline, the critical chain, the Summary and
+  the readiness gate count only links, so a suggestion changes none of them.
+  **Keep as a note** keeps it in Toil UI only (in its data folder) and from then on every
+  view counts it as a link named "noted in Toil UI", which is the evidence it shows; the
+  notes are listed under the result, each with **Take back**. **Link in Jira** or
+  **Link in Azure DevOps** writes the real link through toil's own `jira issue link` or
+  `ado work-item link`, which writes only if the connection allows writes; the next sync
+  reads it. On GitHub, toil reads a dependency only as "Blocked by #n" in an issue's body
+  and has no command to write one yet, so a note is the way to keep it there.
+  **Dismiss** remembers the pair, either way round, so it isn't suggested again.
+
 ### The board
 
 The Board tab flags each card that needs attention, with a flag beside its status and

@@ -17,11 +17,12 @@ import { fileURLToPath } from 'node:url';
 import { FIXTURE_AREAS } from '../src/fixtures/config.ts';
 import { fixtureAgent, noAgent } from './agent.ts';
 import { AgentHost } from './agents/host.ts';
-import { cacheData } from './agents/tools.ts';
+import { cacheData, cacheTools, Ledger, liveTools, prTools, recorded } from './agents/tools.ts';
 import { Cache, CacheError, wipeCacheFiles } from './cache.ts';
 import { areasFrom, settingsFrom } from './config.ts';
 import { createUiServer, type ToilProjectRenames } from './server.ts';
 import { ClassifyService, hostAgents, sampleBackend } from './classify.ts';
+import { HiddenBlockersService, hostHiddenAgents } from './hidden-blockers.ts';
 import { BoardService, sampleBoard } from './board.ts';
 import { loadMachineSecret, MachineSecretError } from './machine-secret.ts';
 import { ToilProjectAgents } from './agents/toil-project-agents.ts';
@@ -270,6 +271,26 @@ async function main(): Promise<number> {
     usage,
     assignments,
     // Sorting work into categories (#566): toil's own classify commands with the chosen agent, or the sample's script, which writes nothing.
+    // Find hidden blockers (#666): the agent with the cache's read-only tools; the sample runs its script in the page instead.
+    ...(cache && host
+      ? {
+          hiddenBlockers: new HiddenBlockersService({
+            execute,
+            dataDir: settings.dataDir,
+            agents: hostHiddenAgents(host),
+            source: {
+              items: (toilProject) => cacheData(cache!, toilProject)?.items() ?? null,
+              changes: (toilProject) => cache!.changes(toilProject).flatMap((r) => (r.kind === 'pull-request' ? [{ id: r.id, items: r.items }] : [])),
+              tools: (toilProject) => {
+                const data = cacheData(cache!, toilProject);
+                if (!data) return [];
+                const ledger = new Ledger();
+                return recorded([...cacheTools(toilProject, data, ledger), ...prTools(toilProject, data, ledger), ...liveTools(toilProject, registry.commands, execute, mapIds, ledger)], ledger);
+              },
+            },
+          }),
+        }
+      : {}),
     classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, cwd: process.cwd() }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
     board: cache ? new BoardService({ execute }) : sampleBoard(),

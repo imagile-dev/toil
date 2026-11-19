@@ -296,6 +296,7 @@ function GanttTable({ g }: { g: Gantt }) {
                 <ItemLink id={a.from} />
                 {a.live ? '' : ', done'}
                 {a.onChain ? ', critical chain' : ''}
+                {a.noted ? ', your note in Toil UI' : ''}
               </li>
             ))}
           </ul>

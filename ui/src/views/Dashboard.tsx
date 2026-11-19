@@ -32,6 +32,7 @@ import { usePlain } from '../plain-words.ts';
 import type { ChangeRef, Deployment } from '../toil.ts';
 import { Board } from './Board.tsx';
 import { BlockerGantt } from './Gantt.tsx';
+import { HiddenBlockersPanel } from '../components/hidden-blockers.tsx';
 import { Overview } from './Overview.tsx';
 import { Loader } from '../moments/Moments.tsx';
 import { CheckIcon } from '../components/icons.tsx';
@@ -274,6 +275,7 @@ function DependenciesTab() {
   return (
     <div className="tab-panels">
       <Panel id="gantt" title="Blocker timeline" calls={[...toilProject.calls.work, ...toilProject.calls.prs, ...toilProject.calls.builds]} alerts={false} info={<Help topic="blocker-timeline" />}>
+        <HiddenBlockersPanel />
         <BlockerGantt />
       </Panel>
       <Panel id="graph" title="Links between items" calls={toilProject.calls.work} alerts={false} info={<InfoTip label="the links between items" tip={words('graph.note')}><p>{words('graph.note')}</p></InfoTip>}>
