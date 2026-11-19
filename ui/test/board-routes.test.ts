@@ -155,6 +155,46 @@ describe('the Board service', () => {
   });
 });
 
+describe('the Board service, when the item changed since the board read it (#667)', () => {
+  const READ = '2026-11-19T10:00:00.000Z';
+  const takes = () => true;
+  const jiraNow = ok('jira issue get', { key: 'PAY-102', fields: { updated: '2026-11-19T10:05:00.000+0000', status: { name: 'In Review' } } }, viaConnection('corp-jira'));
+
+  it('sends the time the move is based on as --if-unchanged-since, and reads the item back for the next move', async () => {
+    const t = toil({ 'jira issue get': jiraNow });
+    const out = await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-jira:PAY-102', 'IN_PROGRESS', signal, { basedOn: READ });
+    expect(t.writesSent()).toEqual([{ command: 'jira issue transition', input: { toilProject: 'card-payments', key: 'PAY-102', to: 'start', ifUnchangedSince: READ, allowWrite: true }, options: expect.objectContaining({ readOnly: false }) }]);
+    expect(out).toEqual({ status: 'applied', transition: 'Start progress', toStatus: 'In Progress', updated: '2026-11-19T10:05:00.000Z' });
+  });
+
+  it('sends no precondition to a toil without one, so an older toil moves as it always did', async () => {
+    const t = toil();
+    await new BoardService({ execute: t.execute, takes: () => false }).move('card-payments', 'corp-ado:2304', 'DONE', signal, { basedOn: READ });
+    expect(t.writesSent()[0]!.input).not.toHaveProperty('ifUnchangedSince');
+  });
+
+  it('comes back changed when toil refuses the move, with what the item holds now, and writes nothing more', async () => {
+    const t = toil({ 'jira issue get': jiraNow, 'jira issue transition': fail('jira issue transition', 'CHANGED_SINCE_READ', 'Jira issue PAY-102 changed after it.', 'Read it again.') });
+    const out = await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-jira:PAY-102', 'DONE', signal, { basedOn: READ });
+    expect(out).toEqual({ status: 'changed', reason: "PAY-102 changed in Jira since Toil UI last read it, and is now In Review, so it wasn't moved.", now: { status: 'In Review', updated: '2026-11-19T10:05:00.000Z' } });
+    expect(t.writesSent()).toHaveLength(1);
+  });
+
+  it('on GitHub, moves nothing when the issue as just read is newer than the board\'s copy', async () => {
+    const t = toil({ 'github issue get': ok('github issue get', { number: 7, state: 'open', updated_at: '2026-11-19T10:00:01Z' }, viaConnection('corp-gh')) });
+    const out = await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-gh:acme/shop#7', 'DONE', signal, { basedOn: READ });
+    expect(out).toMatchObject({ status: 'changed', now: { status: 'open', updated: '2026-11-19T10:00:01.000Z' } });
+    expect(t.writesSent()).toEqual([]);
+  });
+
+  it('on GitHub, closes an unchanged issue with the precondition', async () => {
+    const t = toil({ 'github issue get': ok('github issue get', { number: 7, state: 'open', updated_at: '2026-11-19T09:00:00Z' }, viaConnection('corp-gh')) });
+    const out = await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-gh:acme/shop#7', 'DONE', signal, { basedOn: READ });
+    expect(out).toMatchObject({ status: 'applied', toStatus: 'closed' });
+    expect(t.writesSent()).toEqual([{ command: 'github issue close', input: expect.objectContaining({ number: 7, ifUnchangedSince: READ, allowWrite: true }), options: expect.anything() }]);
+  });
+});
+
 describe('the Board service, GitHub', () => {
   const showWith = (projects: string[]) => ok('projects show', { name: 'card-payments', toilProject: { github: { connection: 'corp-gh', owner: 'acme', repo: 'shop', projects } }, areas: { github: { connection: { value: 'corp-gh' }, inputs: { owner: 'acme', repo: 'shop' } } } });
   const board = (extra: Partial<Record<string, Envelope>> = {}, writes = true) => {
@@ -494,7 +534,7 @@ describe('api/board/move', () => {
     for (const extra of [{ command: 'jira issue delete' }, { connection: 'corp-jira' }, { input: { allowWrite: true } }, { allowWrite: true }, { transition: '31' }, { path: 'C:/secrets.json' }]) {
       const r = await post({ ...base, ...extra });
       expect(r.status, JSON.stringify(extra)).toBe(400);
-      expect(r.body.error?.message).toMatch(/A move takes toilProject, item, to and addToBoard, not /);
+      expect(r.body.error?.message).toMatch(/A move takes toilProject, item, to, addToBoard and basedOn, not /);
     }
     expect(asked).toEqual([]);
   });
@@ -514,6 +554,21 @@ describe('api/board/move', () => {
       expect(r.body.error?.message).toBe('addToBoard is true or false.');
     }
     expect(seen).toHaveLength(3);
+  });
+
+  it('passes basedOn, the updated time of the copy the board showed, and refuses anything but an instant (#667)', async () => {
+    const seen: unknown[] = [];
+    const backend: BoardBackend = { move: async (_p, _i, _t, _s, options) => (seen.push(options), { status: 'applied', transition: null, toStatus: null }) };
+    const { post } = await serve(backend);
+    const body = { toilProject: 'card-payments', item: 'corp-jira:PAY-102', to: 'DONE' };
+    expect((await post({ ...body, basedOn: '2026-11-19T10:00:00.000Z' })).status).toBe(200);
+    expect(seen).toEqual([{ basedOn: '2026-11-19T10:00:00.000Z' }]);
+    for (const bad of ['yesterday', 5, null, '--allow-write']) {
+      const r = await post({ ...body, basedOn: bad });
+      expect(r.status, JSON.stringify(bad)).toBe(400);
+      expect(r.body.error?.message).toMatch(/basedOn is the item's updated time/);
+    }
+    expect(seen).toHaveLength(1);
   });
 
   it('refuses a body that is not a Toil project, an item and one of the three columns, before the backend runs', async () => {

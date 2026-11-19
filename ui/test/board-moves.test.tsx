@@ -31,6 +31,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const PAY = 'corp-jira:PAY-102';
+/** The copy a move rests on (#667): the item's updated time as the board loaded it. */
+const BASED = { basedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) as unknown as string };
 
 /** A ClassifyApi that can apply a move, whatever the sample's script says; `moveItem` is the spy. */
 function api(moveItem: ClassifyApi['moveItem'], movesDisabled: string | null = null): ClassifyApi {
@@ -87,13 +89,13 @@ describe('the setting', () => {
 });
 
 describe('a drop with the setting on', () => {
-  it('moves the card at once, sends only the Toil project, the item and the column, and says so with an Undo that sends the reverse', async () => {
+  it('moves the card at once, sends only the Toil project, the item, the column and the copy it rests on, and says so with an Undo that sends the reverse', async () => {
     let finish!: (o: MoveOutcome) => void;
     const moveItem = vi.fn<NonNullable<ClassifyApi['moveItem']>>().mockImplementationOnce(() => new Promise<MoveOutcome>((r) => (finish = r)));
     const { board, col, grip } = await openBoard(api(moveItem));
     await drop(grip(), 'In progress');
     expect(moveItem).toHaveBeenCalledTimes(1);
-    expect(moveItem).toHaveBeenCalledWith('card-payments', PAY, 'IN_PROGRESS');
+    expect(moveItem).toHaveBeenCalledWith('card-payments', PAY, 'IN_PROGRESS', BASED);
     // In its new column before the tracker has answered, quietly marked as moving; no proposal and no ghost.
     expect(inColumn(col('In progress'))).toBe(true);
     expect(inColumn(col('To do'))).toBe(false);
@@ -113,7 +115,7 @@ describe('a drop with the setting on', () => {
     // The Undo is the reverse move, by the same route.
     moveItem.mockResolvedValueOnce({ status: 'applied', transition: 'Stop progress', toStatus: 'To Do' });
     await userEvent.click(screen.getByRole('button', { name: 'Undo the move of PAY-102' }));
-    await waitFor(() => expect(moveItem).toHaveBeenLastCalledWith('card-payments', PAY, 'TODO'));
+    await waitFor(() => expect(moveItem).toHaveBeenLastCalledWith('card-payments', PAY, 'TODO', BASED));
     await waitFor(() => expect(inColumn(col('To do'))).toBe(true));
     expect(inColumn(col('In progress'))).toBe(false);
     expect(moveItem).toHaveBeenCalledTimes(2);
@@ -152,6 +154,24 @@ describe('a drop with the setting on', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo the move of PAY-102' }));
     await waitFor(() => expect(document.querySelector('[data-board-notice="moved"]')!.textContent).toContain('Reopened and moved PAY-102 to To do.'));
     expect(document.querySelector('[data-board-notice="moved"]')!.textContent).not.toContain('may close');
+  });
+
+  it('sends the card back when the item changed since the board read it, says what it is now, and moves it on a press based on that read (#667)', async () => {
+    const moveItem = vi
+      .fn<NonNullable<ClassifyApi['moveItem']>>()
+      .mockResolvedValueOnce({ status: 'changed', reason: "PAY-102 changed in Jira since Toil UI last read it, and is now In Review, so it wasn't moved.", now: { status: 'In Review', updated: '2099-01-01T00:00:00.000Z' } })
+      .mockResolvedValueOnce({ status: 'applied', transition: 'Done', toStatus: 'Done' });
+    const { col, grip } = await openBoard(api(moveItem));
+    await drop(grip(), 'Done');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('PAY-102 changed in Jira since Toil UI last read it, and is now In Review');
+    expect(inColumn(col('To do'))).toBe(true);
+    expect(inColumn(col('Done'))).toBe(false);
+    expect(moveItem).toHaveBeenCalledTimes(1);
+    // Nothing moves until the person says so, and then on the copy the refusal read.
+    await userEvent.click(within(alert).getByRole('button', { name: 'Move PAY-102 to Done anyway' }));
+    await waitFor(() => expect(moveItem).toHaveBeenLastCalledWith('card-payments', PAY, 'DONE', { basedOn: '2099-01-01T00:00:00.000Z' }));
+    await waitFor(() => expect(inColumn(col('Done'))).toBe(true));
   });
 
   it("sends the card back and says in toil's own words why, when toil refuses; the message stays until dismissed", async () => {
@@ -236,7 +256,7 @@ describe('a drop that stays a proposal', () => {
     expect(within(card).getByRole('button', { name: 'Dismiss' })).toBeTruthy();
     // A press on Apply is the same move, by the same route.
     await userEvent.click(within(card).getByRole('button', { name: 'Apply: Move PAY-102 to In progress' }));
-    await waitFor(() => expect(moveItem).toHaveBeenCalledWith('card-payments', PAY, 'IN_PROGRESS'));
+    await waitFor(() => expect(moveItem).toHaveBeenCalledWith('card-payments', PAY, 'IN_PROGRESS', BASED));
     await waitFor(() => expect(inColumn(col('In progress'))).toBe(true));
     expect(within(board).queryByRole('article', { name: /^Proposal/ })).toBeNull();
   });
@@ -371,7 +391,7 @@ describe('a GitHub card dropped where no project board gives it a place', () => 
     expect(card.querySelector('[data-proposal-why]')!.textContent).toMatch(/isn't on the project board "Roadmap" \(project 7\)\. Add it there, then move it\./);
     expect(within(card).getByRole('link', { name: /Open the project board/ }).getAttribute('href')).toBe('https://ghe.imagile.dev/orgs/imagile/projects/7');
     expect(moveItem).toHaveBeenCalledTimes(1);
-    expect(moveItem).toHaveBeenLastCalledWith('checkout-web', id, 'IN_PROGRESS');
+    expect(moveItem).toHaveBeenLastCalledWith('checkout-web', id, 'IN_PROGRESS', BASED);
     // Under Show the command, the two commands that work, in order: add by number, then the Status by number.
     const shown = card.querySelector('details')!.textContent!;
     expect(shown).toMatch(/toil github project add '7' '\d+' --toil-project 'checkout-web' --owner 'imagile' --repo 'payments-web' --allow-write/);
@@ -380,7 +400,7 @@ describe('a GitHub card dropped where no project board gives it a place', () => 
     // Pressing the button is the same move with the add asked for, and nothing else is sent.
     await userEvent.click(within(card).getByRole('button', { name: /^Add to the board and move: / }));
     await waitFor(() => expect(moveItem).toHaveBeenCalledTimes(2));
-    expect(moveItem).toHaveBeenLastCalledWith('checkout-web', id, 'IN_PROGRESS', { addToBoard: true });
+    expect(moveItem).toHaveBeenLastCalledWith('checkout-web', id, 'IN_PROGRESS', { addToBoard: true, ...BASED });
     const line = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-board-notice="moved"]');
       if (!el) throw new Error('no notice yet');

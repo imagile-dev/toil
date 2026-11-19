@@ -57,13 +57,23 @@ export interface AddToBoard {
 
 /** What came of one drop. A failure is not an outcome: it is thrown, with toil's own message and fix. */
 export type MoveOutcome =
-  | { status: 'applied'; /** The transition toil chose, when it says. */ transition: string | null; toStatus: string | null; /** True when the card was put on the board first. */ added?: true; /** True when a closed issue was reopened first. */ reopened?: true; /** True when a board card was moved to Done: GitHub's project workflow may close the issue. */ mayClose?: true }
+  | { status: 'applied'; /** The transition toil chose, when it says. */ transition: string | null; toStatus: string | null; /** True when the card was put on the board first. */ added?: true; /** True when a closed issue was reopened first. */ reopened?: true; /** True when a board card was moved to Done: GitHub's project workflow may close the issue. */ mayClose?: true; /** The item's updated time after the move, read back when the drop sent basedOn, so the next move (an Undo) is based on it. */ updated?: string | null }
+  /**
+   * The item changed in the tracker after the copy the page showed (#667), so nothing was sent: what it holds now, read
+   * again, so the page can say what changed and ask before moving it on that copy.
+   */
+  | { status: 'changed'; reason: string; now: { status: string | null; updated: string | null } }
   | { status: 'proposal'; why: ProposalWhy; /** One line: why nothing was changed. */ reason: string; /** The moves the workflow offers, in toil's words, when that is why. */ detail?: string; /** For a card that isn't on its board: the add and the move. */ add?: AddToBoard; /** The project board's name and address, when known. */ board?: { project: number; title: string | null; url: string | null } }
   | { status: 'blocked'; why: BlockedWhy; reason: string; next: NextStep };
 
-/** Extras on a drop: pressing "Add to the board and move" asks for the add too. Nothing else is ever added. */
+/** Extras on a drop: pressing "Add to the board and move" asks for the add too, and the copy it was based on. Nothing else is ever added. */
 export interface MoveOptions {
   addToBoard?: boolean;
+  /**
+   * The item's updated time on the copy the page showed (#667): the move is refused, and comes back as `changed`, if the
+   * tracker's copy is newer. A drop sends it whenever the item has one.
+   */
+  basedOn?: string;
 }
 
 /**

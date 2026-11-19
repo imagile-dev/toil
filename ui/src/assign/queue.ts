@@ -36,6 +36,8 @@ import {
   renewRefusal,
   runMs,
   settledState,
+  trackerName,
+  type AssignedProposal,
   type AdapterChoice,
   type AssignAdapter,
   type AssignRequest,
@@ -128,8 +130,18 @@ export interface QueueOptions {
   people(toilProject: string): Promise<PersonEntry[]>;
   /** The toil project's repositories with a local path, for implement mode. */
   repos(toilProject: string): Promise<RepoChoice[]>;
-  /** Runs one proposal's toil command through the write gate, for this assignment. */
-  apply(assignment: Assignment, proposal: Proposal): Promise<Envelope>;
+  /**
+   * Runs one proposal's toil command through the write gate, for this
+   * assignment, with --if-unchanged-since set to its basedOn where the command
+   * takes it (#667).
+   */
+  apply(assignment: Assignment, proposal: AssignedProposal): Promise<Envelope>;
+  /**
+   * Reads one item afresh from its tracker, as Toil UI maps items, after toil
+   * refused a proposal because the item changed (#667); null when it couldn't
+   * be read. Absent (the sample), a refused proposal stays refused.
+   */
+  reread?(toilProject: string, item: string): Promise<WorkItem | null>;
   settings(): AssignSettings;
   /**
    * The fingerprint an assignment of this toil project and mode would start on
@@ -393,12 +405,47 @@ export class AssignmentQueue {
       this.applying.delete(key);
     }
     const at = this.o.now();
+    if (!envelope.ok && envelope.error.code === 'CHANGED_SINCE_READ') return this.changed(r, p, at);
     p.status = envelope.ok ? 'applied' : 'failed';
+    delete p.changed;
     p.outcome = envelope.ok
       ? { at, ok: true, message: `Applied with toil ${p.command}.` }
       : { at, ok: false, message: `${envelope.error.message}${envelope.error.fix ? ` ${envelope.error.fix}` : ''}` };
     this.note(r, 'proposal', `${envelope.ok ? 'Applied' : 'Tried to apply'}: ${p.title}`, p.outcome.message);
     this.settle(r, `${envelope.ok ? 'Applied' : 'Apply failed'}: ${p.title}`);
+    return this.summary(r);
+  }
+
+  /**
+   * toil refused the proposal because the item changed in the tracker after
+   * the agent read it, and wrote nothing (#667). The item is read again, so
+   * the card shows what it holds now beside what the proposal sets, and the
+   * proposal waits for a person again, based on that read: the next Apply is
+   * theirs, made knowing what changed. Nothing is applied on its own. When the
+   * item can't be read, the proposal keeps its old basedOn, so an Apply is
+   * refused again rather than laid over a copy nobody has seen.
+   */
+  private async changed(r: AssignmentRecord, p: AssignedProposal, at: string): Promise<Assignment> {
+    const tracker = trackerName(this.o.items(r.toilProject)?.find((i) => i.id === p.item)?.source.area ?? p.item.split(':')[0]);
+    let fresh: WorkItem | null = null;
+    let why = '';
+    try {
+      fresh = this.o.reread ? await this.o.reread(r.toilProject, p.item) : null;
+    } catch (e) {
+      why = ` ${e instanceof Error ? e.message : String(e)}`;
+    }
+    p.changed = { at, tracker, reread: fresh !== null };
+    if (fresh) {
+      p.status = 'pending';
+      p.diff = proposalDiff(p, fresh);
+      p.basedOn = fresh.updated;
+      p.outcome = { at, ok: false, message: `Changed in ${tracker} since the agent read it, so nothing was applied. Check what it holds now against the proposal, then apply it again or dismiss it.` };
+    } else {
+      p.status = 'failed';
+      p.outcome = { at, ok: false, message: `Changed in ${tracker} since the agent read it, so nothing was applied, and Toil UI couldn't read it again.${why} Press Apply to try the read again; nothing is written until it is read.` };
+    }
+    this.note(r, 'proposal', `Changed since the agent read it: ${p.title}`, p.outcome.message);
+    this.settle(r, `Changed in ${tracker}: ${p.title}`);
     return this.summary(r);
   }
 
@@ -607,7 +654,11 @@ export class AssignmentQueue {
       if (controller.signal.aborted) throw controller.signal.reason;
       r.report = result.report;
       r.questions = result.questions;
-      r.proposals = result.proposals.map((p) => ({ ...p, status: 'pending' as const, diff: proposalDiff(p, item) }));
+      // Each proposal is based on the item as the agent read it: its updated time goes with the Apply (#667).
+      r.proposals = result.proposals.map((p) => {
+        const target = p.item === item.id ? item : this.o.items(r.toilProject)?.find((i) => i.id === p.item);
+        return { ...p, status: 'pending' as const, diff: proposalDiff(p, target), basedOn: target?.updated ?? null };
+      });
       r.usage = result.usage;
       r.startedOn = result.startedOn;
       r.branch = result.branch;

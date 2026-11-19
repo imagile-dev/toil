@@ -85,6 +85,25 @@ describe('the assignment page', () => {
     await within(screen.getByRole('article', { name: /Add acceptance criteria to PAY-102/ })).findByText(/This is sample data/);
   }, 20_000);
 
+  it('shows a proposal the tracker changed under in plain words, against what the item holds now, with Apply again (#667)', async () => {
+    const base = fixtureAssignments({ delay: 1 });
+    const changed: AssignmentsApi = {
+      ...base,
+      get: async (id) => {
+        const r = await base.get(id);
+        if (id !== 'sample-needsyou-0002') return r;
+        const [first, ...rest] = r.proposals;
+        return { ...r, proposals: [{ ...first!, status: 'pending', changed: { at: FIXTURE_NOW, tracker: 'Jira', reread: true }, outcome: { at: FIXTURE_NOW, ok: false, message: 'Changed in Jira since the agent read it, so nothing was applied.' } }, ...rest] };
+      },
+    };
+    await open('#/project/card-payments/assignment/sample-needsyou-0002', changed);
+    await screen.findByRole('heading', { name: 'Proposals' });
+    const card = screen.getAllByRole('article').find((a) => a.textContent?.includes('Changed in Jira since the agent read it'))!;
+    expect(card).toBeTruthy();
+    expect(within(card).getByRole('button', { name: /^Apply again/ })).toBeTruthy();
+    expect(within(card).getByText(/so nothing was applied/)).toBeTruthy();
+  }, 20_000);
+
   it('says why a failed run stopped, and keeps its transcript', async () => {
     await open('#/project/card-payments/assignment/sample-failed-0000004');
     await screen.findByText(/Stopped at the time limit of 20 minutes/, { selector: 'p[role="note"]' });

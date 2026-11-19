@@ -169,7 +169,9 @@ type Notice =
   | { kind: 'moved'; id: string; key: string; from: StatusCategory; to: StatusCategory; transition: string | null; added: boolean; reopened: boolean; mayClose: boolean }
   | { kind: 'failed'; key: string; message: string }
   /** A move no command can make yet: the reason and the next step, until dismissed. */
-  | { kind: 'blocked'; key: string; title: string; reason: string; next: NextStep };
+  | { kind: 'blocked'; key: string; title: string; reason: string; next: NextStep }
+  /** The item changed in the tracker after the copy the board showed (#667): nothing was moved, and the move is offered again on what it holds now. */
+  | { kind: 'changed'; id: string; key: string; to: StatusCategory; reason: string };
 
 /**
  * The card's face: what it shows, in the column and under the pointer. The
@@ -516,6 +518,16 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
   const [moves, setMoves] = useState<Move[]>([]);
   const [shown, setShown] = useState<ReadonlyMap<string, Shown>>(new Map());
   const [notice, setNotice] = useState<Notice | null>(null);
+  /**
+   * Each item's updated time as the tracker last told this board, after a move or a refused one (#667): a move is based on
+   * the later of this and the loaded data's, so an Undo isn't refused for the move it undoes.
+   */
+  const stamps = useRef(new Map<string, string>());
+  const basedOnOf = (item: WorkItem): string | undefined => {
+    const seen = stamps.current.get(item.id);
+    if (!seen) return item.updated ?? undefined;
+    return item.updated && Date.parse(item.updated) > Date.parse(seen) ? item.updated : seen;
+  };
   const [said, setSaid] = useState('');
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [dragging, setDragging] = useState<WorkItem | null>(null);
@@ -597,8 +609,12 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
     setShown((m) => new Map(m).set(item.id, mine));
     setSaid(`Moving ${key} to ${label(to)}.`);
     try {
-      // The extra argument is sent only for a press on "Add to the board and move": a plain drop never asks to add anything.
-      const out = how.addToBoard ? await classifyApi.moveItem(toilProject.name, item.id, to as MoveColumn, { addToBoard: true }) : await classifyApi.moveItem(toilProject.name, item.id, to as MoveColumn);
+      // addToBoard is sent only for a press on "Add to the board and move": a plain drop never asks to add anything.
+      // basedOn is the copy this move rests on, so toil refuses it if the tracker's is newer (#667).
+      const basedOn = how.basedOn ?? basedOnOf(item);
+      const extras: MoveOptions = { ...(how.addToBoard ? { addToBoard: true } : {}), ...(basedOn ? { basedOn } : {}) };
+      const out = Object.keys(extras).length > 0 ? await classifyApi.moveItem(toilProject.name, item.id, to as MoveColumn, extras) : await classifyApi.moveItem(toilProject.name, item.id, to as MoveColumn);
+      if (out.status === 'applied' && out.updated) stamps.current.set(item.id, out.updated);
       if (out.status === 'applied') {
         // Back where the data says it is, the card needs no override; anywhere else it stays where it was put until a sync says.
         if (to === base) unshow(item.id);
@@ -608,6 +624,14 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
         return;
       }
       restore();
+      // Someone changed it since the board read it: the card is back where it was, and the move is asked again, on what it holds now.
+      if (out.status === 'changed') {
+        if (out.now.updated) stamps.current.set(item.id, out.now.updated);
+        setMoves((list) => list.filter((x) => x.proposal.item !== item.id));
+        setNotice({ kind: 'changed', id: item.id, key, to, reason: out.reason });
+        setSaid(`${out.reason} Move it to ${label(to)} again only if that still makes sense.`);
+        return;
+      }
       // Nothing can make this move yet: the card is back where it was, and the notice says what to do first.
       if (out.status === 'blocked') return block(item, to, out);
       // What toil left alone is shown back where it was, with the proposal and the reason.
@@ -632,6 +656,11 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
     if (classifyApi.movesDisabled) return propose(item, to, 'This is sample data, so a move can\'t be applied. Here is what would run with your own work.');
     if (!appliesItself(item)) return propose(item, to, "Toil UI can't apply this card's move itself (a draft on a project board has no issue to name), so here is its command.");
     void apply(item, to, byId.get(item.id)?.statusCategory ?? item.statusCategory);
+  };
+  /** "Move anyway" on a changed notice: the same move, now based on the copy the refusal read. */
+  const moveAgain = (n: Extract<Notice, { kind: 'changed' }>) => {
+    const item = byId.get(n.id);
+    if (item) void apply(effective(item), n.to, item.statusCategory);
   };
   const undoMove = (n: Extract<Notice, { kind: 'moved' }>) => {
     const item = byId.get(n.id);
@@ -727,7 +756,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
     <>
       {notice?.kind === 'blocked' && <BlockedMove toilProject={toilProject.name} title={notice.title} reason={notice.reason} next={notice.next} onDismiss={() => setNotice(null)} />}
       {notice && notice.kind !== 'blocked' && (
-        <div className={`board-notice board-notice--${notice.kind}`} role={notice.kind === 'failed' ? 'alert' : 'status'} data-board-notice={notice.kind}>
+        <div className={`board-notice board-notice--${notice.kind}`} role={notice.kind === 'failed' || notice.kind === 'changed' ? 'alert' : 'status'} data-board-notice={notice.kind}>
           {notice.kind === 'moved' ? (
             <p>
               {notice.added ? 'Added ' : notice.reopened ? 'Reopened and moved ' : 'Moved '}
@@ -736,8 +765,15 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
               {label(notice.to)}
               {notice.transition ? ` with the transition ${notice.transition}` : ''}.{notice.mayClose ? ` ${MAY_CLOSE}` : ''}
             </p>
+          ) : notice.kind === 'changed' ? (
+            <p>{notice.reason}</p>
           ) : (
             <p>{notice.message}</p>
+          )}
+          {notice.kind === 'changed' && (
+            <Button className="btn btn--small" onPress={() => moveAgain(notice)} aria-label={`Move ${notice.key} to ${label(notice.to)} anyway`}>
+              Move to {label(notice.to)} anyway
+            </Button>
           )}
           {notice.kind === 'moved' && notice.from !== 'UNKNOWN' && (
             <Button className="btn btn--small" onPress={() => undoMove(notice)} aria-label={`Undo the move of ${notice.key}`}>

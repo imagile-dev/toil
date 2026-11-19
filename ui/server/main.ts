@@ -23,6 +23,7 @@ import { areasFrom, settingsFrom } from './config.ts';
 import { createUiServer, type ToilProjectRenames } from './server.ts';
 import { ClassifyService, hostAgents, sampleBackend } from './classify.ts';
 import { BoardService, sampleBoard } from './board.ts';
+import { rereadItem, takesPrecondition, withPrecondition } from './reread.ts';
 import { loadMachineSecret, MachineSecretError } from './machine-secret.ts';
 import { ToilProjectAgents } from './agents/toil-project-agents.ts';
 import { parseSettings, SettingsError, themesNotice, USAGE } from './settings.ts';
@@ -184,6 +185,7 @@ async function main(): Promise<number> {
     // Toil UI's own view of execute(), which names the actor: a toil older than the option ignores it.
     const toilExecute: Execute = execute;
     const data = (toilProject: string) => cacheData(cache!, toilProject);
+    const precondition = takesPrecondition(registry.commands);
     const queue = new AssignmentQueue({
       keeper: fileKeeper(dataDir, problems),
       runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, ...(fingerprints ? { fingerprints } : {}) }),
@@ -193,8 +195,10 @@ async function main(): Promise<number> {
         return e.ok ? readPeople((e.data as { toilProject?: unknown } | null)?.toilProject).people : [];
       },
       repos: (toilProject) => reposOf(execute, toilProject),
-      // The one write an assignment makes, and only on a person's Apply: toil's own command, through its own gate, labelled with the assignment.
-      apply: (a, p) => toilExecute(p.command!, { ...p.input, allowWrite: true }, { caller: CALLER, actor: actorOf(a.id) }),
+      // The one write an assignment makes, and only on a person's Apply: toil's own command, through its own gate, labelled with the assignment,
+      // and refused by toil if the item changed after the read the proposal was based on (#667).
+      apply: (a, p) => toilExecute(p.command!, { ...withPrecondition(precondition, p.command!, p.input!, p.basedOn), allowWrite: true }, { caller: CALLER, actor: actorOf(a.id) }),
+      reread: (toilProject, item) => rereadItem({ execute, mapOwi }, toilProject, item),
       settings: () => queueSettings(dataDir),
       ...(fingerprints ? { current: (toilProject: string, mode: Parameters<typeof assignmentPrompts>[0]) => fingerprints!.current(toilProject, assignmentPrompts(mode)), restartNeeded: () => fingerprints!.restartNeeded() } : {}),
       now: () => new Date().toISOString(),
@@ -272,7 +276,7 @@ async function main(): Promise<number> {
     // Sorting work into categories (#566): toil's own classify commands with the chosen agent, or the sample's script, which writes nothing.
     classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, cwd: process.cwd() }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
-    board: cache ? new BoardService({ execute }) : sampleBoard(),
+    board: cache ? new BoardService({ execute, takes: takesPrecondition(registry.commands) }) : sampleBoard(),
     ...(fingerprints ? { serverStatus: () => fingerprints!.server() } : {}),
     appDir: fileURLToPath(new URL('../app/', import.meta.url)),
     version: __TOIL_UI_VERSION__,

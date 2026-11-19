@@ -307,13 +307,14 @@ function AssignedCard({ p, busy, onApply, onDismiss }: { p: AssignedProposal; bu
   return (
     <ProposalCard
       proposal={p}
-      kind={STATUS_WORD[p.status]}
+      kind={p.changed && open ? `Changed in ${p.changed.tracker} since the agent read it` : STATUS_WORD[p.status]}
       actions={
         open ? (
           <>
             {p.command && p.input && (
               <Button className="btn btn--accent" onPress={onApply} isDisabled={busy}>
-                Apply<span className="sr-only"> {p.title}</span>
+                {p.changed ? 'Apply again' : 'Apply'}
+                <span className="sr-only"> {p.title}</span>
               </Button>
             )}
             <Button className="btn btn--quiet" onPress={onDismiss} isDisabled={busy}>
@@ -326,7 +327,7 @@ function AssignedCard({ p, busy, onApply, onDismiss }: { p: AssignedProposal; bu
       {p.diff.length > 0 && (
         <DataTable
           label={`What ${p.title} changes`}
-          caption="What it changes"
+          caption={p.changed?.reread ? `What it changes, against ${p.changed.tracker} now` : 'What it changes'}
           rows={p.diff}
           rowKey={(r) => r.field}
           columns={[
