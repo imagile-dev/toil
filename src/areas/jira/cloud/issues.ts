@@ -42,7 +42,6 @@ export function withDescriptionText(issue: client.JiraCloudIssue): client.JiraCl
   return { ...issue, descriptionText: adfToText(issue.fields?.description) };
 }
 
-/** A comment as Jira returned it, plus its body as plain text. */
 /**
  * --if-unchanged-since: Jira has no conditional edit, so the issue's updated time is read just
  * before the write and the write is sent only if it is no later than the call's instant (#667).
@@ -52,6 +51,7 @@ async function unchanged(ctx: Parameters<typeof client.issueUpdated>[0], key: st
   await checkUnchanged({ expected: since, current: () => client.issueUpdated(ctx, key), item: `Jira issue ${key}`, from: 'updated', reread: `toil jira issue get ${key}` });
 }
 
+/** A comment as Jira returned it, plus its body as plain text. */
 export const withBodyText = (comment: Record<string, unknown>) => ({ ...comment, bodyText: adfToText(comment.body) });
 
 /** The --input-file, parsed and taken at its word; undefined when not given. */

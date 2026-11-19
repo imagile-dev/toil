@@ -182,6 +182,18 @@ describe('the assignment queue', () => {
       expect(applied.proposals[0]!.changed).toBeUndefined();
     });
 
+    it('bases a proposal on another item on that item as synced when the run started, not on a sync during the run', async () => {
+      let items = ITEMS;
+      const other = item('corp-jira:PAY-102');
+      const h = harness({ items: () => items }, { proposals: [{ id: 'p2', from: 'agent', item: other.id, title: 'Tidy PAY-102', reason: 'r', command: 'jira issue update', input: { key: 'PAY-102', summary: 'x' }, note: null }] });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      // A sync lands while the agent works, with someone's newer edit to PAY-102.
+      items = ITEMS.map((i) => (i.id === other.id ? { ...i, updated: '2099-01-01T00:00:00.000Z' } : i));
+      h.runs[0]!.resolve(h.result());
+      await h.tick();
+      expect(h.queue.get(a.id).proposals[0]!.basedOn).toBe(other.updated);
+    });
+
     it('stays refused when the item can\'t be read again, keeping its old basis, so a second Apply is refused too', async () => {
       const h = harness({ apply: async (_a, p) => changed(p), reread: async () => { throw new Error('corp-jira is unreachable.'); } });
       const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });

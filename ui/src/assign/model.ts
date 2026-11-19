@@ -136,7 +136,7 @@ export interface AssignedProposal extends Proposal {
   /** What happened when a person applied it: toil's envelope, in words. */
   outcome?: { at: string; ok: boolean; message: string };
   /**
-   * The item's `updated` time as the agent read it (#667): Apply sends it as
+   * The item's `updated` time as synced when the run started (#667): Apply sends it as
    * --if-unchanged-since, so the tracker's copy wins over a stale proposal.
    * Null when the item had none; absent on a proposal made before #667.
    */

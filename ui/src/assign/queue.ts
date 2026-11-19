@@ -434,6 +434,11 @@ export class AssignmentQueue {
     } catch (e) {
       why = ` ${e instanceof Error ? e.message : String(e)}`;
     }
+    // A copy with no updated time can't be checked against, so it counts as not read: the old basis stays, and Apply stays refused.
+    if (fresh && !fresh.updated) {
+      fresh = null;
+      why = ` It came back with no time it was last changed.`;
+    }
     p.changed = { at, tracker, reread: fresh !== null };
     if (fresh) {
       p.status = 'pending';
@@ -650,13 +655,15 @@ export class AssignmentQueue {
     this.save(r, 'state', previous, 'Working.');
     try {
       const item = this.item(r.toilProject, r.item);
+      // The synced items as the run starts: every proposal is based on these, never on a sync that lands while the agent works.
+      const started = this.o.items(r.toilProject) ?? [];
       const result = await this.o.runner.run({ assignment: this.summary(r), item, signal: controller.signal, record: (e) => this.note(r, e.kind, e.title, e.detail), started: (on) => void ((r.startedOn = on), this.o.keeper.save(r)) });
       if (controller.signal.aborted) throw controller.signal.reason;
       r.report = result.report;
       r.questions = result.questions;
-      // Each proposal is based on the item as the agent read it: its updated time goes with the Apply (#667).
+      // Each proposal is based on its item as synced when the run started: that updated time goes with the Apply (#667).
       r.proposals = result.proposals.map((p) => {
-        const target = p.item === item.id ? item : this.o.items(r.toilProject)?.find((i) => i.id === p.item);
+        const target = p.item === item.id ? item : started.find((i) => i.id === p.item);
         return { ...p, status: 'pending' as const, diff: proposalDiff(p, target), basedOn: target?.updated ?? null };
       });
       r.usage = result.usage;

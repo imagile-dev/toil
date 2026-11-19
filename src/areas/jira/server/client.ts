@@ -285,13 +285,13 @@ export async function listTransitions(ctx: JiraContext, key: string): Promise<Ji
   return result.transitions;
 }
 
-/** The issue's type and status with the transitions it offers, in one read: what `--to` resolves against. */
 /** When the issue last changed (`fields.updated`), and nothing else: the read a write's --if-unchanged-since is checked against. */
 export async function issueUpdated(ctx: JiraContext, key: string): Promise<unknown> {
   const issue = await jira<{ fields?: { updated?: unknown } }>(ctx, apiPath`/rest/api/2/issue/${key}`, { params: { fields: 'updated' } });
   return issue.fields?.updated ?? null;
 }
 
+/** The issue's type and status with the transitions it offers, in one read: what `--to` resolves against. */
 export function issueWithTransitions(ctx: JiraContext, key: string): Promise<JiraIssueWithTransitions> {
   return jira<JiraIssueWithTransitions>(ctx, apiPath`/rest/api/2/issue/${key}`, { params: { fields: 'issuetype,status', expand: 'transitions' } });
 }

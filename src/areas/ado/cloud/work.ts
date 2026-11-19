@@ -120,7 +120,9 @@ export const workUpdateCommand = adoArea.command({
     const unchanged = await unchangedOf(ctx, input.id, input.ifUnchangedSince);
     // A `test` operation first: the server rejects the whole patch if the revision moved.
     const patch: JsonPatchOp[] = [...unchanged, ...(input.rev !== undefined ? [{ op: 'test' as const, path: '/rev', value: input.rev }] : []), ...fields];
-    return sendUnchanged(input.id, input.ifUnchangedSince, unchanged, () => adoc<WorkItem>(ctx, workItemPath(input.id), { method: 'PATCH', json: patch, headers: PATCH }));
+    // A --rev other than the revision just read fails its own test: that refusal is the caller's --rev, not a change since the read.
+    const ours = input.rev === undefined || input.rev === unchanged[0]?.value ? unchanged : [];
+    return sendUnchanged(input.id, input.ifUnchangedSince, ours, () => adoc<WorkItem>(ctx, workItemPath(input.id), { method: 'PATCH', json: patch, headers: PATCH }));
   },
 });
 

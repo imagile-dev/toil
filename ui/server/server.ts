@@ -59,6 +59,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
+import { instant } from '../../src/core/owi/common.ts';
 import { homedir, userInfo } from 'node:os';
 import { checkRegistry, npmrcPath, RegistryError, setRegistry } from './agents/npmrc.ts';
 import { readFile, stat } from 'node:fs/promises';
@@ -694,7 +695,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
     only(body, ['toilProject', 'item', 'to', 'addToBoard', 'basedOn'], 'A move takes toilProject, item, to, addToBoard and basedOn', shape);
     if (body.addToBoard !== undefined && typeof body.addToBoard !== 'boolean') throw new HttpError(400, 'addToBoard is true or false.', shape);
     // An instant, checked here so a page can't hand toil anything else under its name; toil checks it again.
-    if (body.basedOn !== undefined && (typeof body.basedOn !== 'string' || body.basedOn.length > 40 || Number.isNaN(Date.parse(body.basedOn)))) throw new HttpError(400, 'basedOn is the item\'s updated time, an ISO 8601 instant.', shape);
+    if (body.basedOn !== undefined && (typeof body.basedOn !== 'string' || body.basedOn.length > 40 || typeof instant(body.basedOn) !== 'string')) throw new HttpError(400, 'basedOn is the item\'s updated time, an ISO 8601 instant.', shape);
     if (typeof body.toilProject !== 'string' || !TOIL_PROJECT_NAME.test(body.toilProject)) throw new HttpError(400, 'Name the Toil project by its name.', shape);
     if (typeof body.item !== 'string' || !body.item || body.item.length > 300) throw new HttpError(400, 'Name the item by its OWI id.', shape);
     if (!isMoveColumn(body.to)) throw new HttpError(400, 'to is the column the card was dropped on: TODO, IN_PROGRESS or DONE.', shape);

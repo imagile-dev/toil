@@ -72,6 +72,11 @@ for (const variant of [
     { method: 'PUT', path: issuePath, respond: { status: 204 } },
     { method: 'PUT', path: `${issuePath}/assignee`, respond: { status: 204 } },
     { method: 'POST', path: `${issuePath}/transitions`, respond: { status: 204 } },
+    {
+      path: issuePath,
+      query: { fields: 'issuetype,status', expand: 'transitions' },
+      respond: { json: { key: 'PROJ-1', fields: { issuetype: { name: 'Story' }, status: { name: 'To Do', id: '1', statusCategory: { id: 2, key: 'new', name: 'To Do' } } }, transitions: [{ id: '31', name: 'Done', to: { name: 'Done', id: '10001', statusCategory: { id: 3, key: 'done', name: 'Done' } } }] } },
+    },
   ];
   const read = `GET ${variant.base}/issue/PROJ-1?fields=updated`;
 
@@ -95,6 +100,16 @@ for (const variant of [
       const assigned = await run('jira issue assign', { key: 'PROJ-1', assignee: variant.assignee, ifUnchangedSince: READ_AT }, routes(BEFORE), variant.config);
       expect(assigned.envelope.ok).toBe(true);
       expect(sent(assigned.calls).map((c) => c.split(' {')[0])).toEqual([read, `PUT ${variant.base}/issue/PROJ-1/assignee`]);
+    });
+
+    it('issue transition --to resolves first, then reads updated right before the POST, and sends no POST when it changed', async () => {
+      const resolve = `GET ${variant.base}/issue/PROJ-1?fields=issuetype,status&expand=transitions`;
+      const moved = await run('jira issue transition', { key: 'PROJ-1', to: 'done', ifUnchangedSince: READ_AT }, routes(BEFORE), variant.config);
+      expect(moved.envelope.ok).toBe(true);
+      expect(sent(moved.calls)).toEqual([resolve, read, `POST ${variant.base}/issue/PROJ-1/transitions {"transition":{"id":"31"}}`]);
+      const refused = await run('jira issue transition', { key: 'PROJ-1', to: 'done', ifUnchangedSince: READ_AT }, routes(AFTER), variant.config);
+      expect(refused.envelope.error?.code).toBe('CHANGED_SINCE_READ');
+      expect(sent(refused.calls)).toEqual([resolve, read]);
     });
 
     it('without it, sends exactly what it always sent', async () => {
