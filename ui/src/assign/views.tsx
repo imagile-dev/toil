@@ -314,7 +314,9 @@ type FixItem = Pick<WorkItem, 'id' | 'title' | 'source'>;
 function FixRuleForm({ item, rules, list, close }: { item: FixItem; rules: readonly RuleToFix[]; list: AssignmentList; close: () => void }) {
   const { assignments: api, toilProject } = useData();
   const usable = list.adapters.filter((a) => !a.problem);
-  const [adapter, setAdapter] = useState<AssignAdapter | null>(usable.find((a) => a.name === list.preferred)?.name ?? usable[0]?.name ?? null);
+  // The Toil project's own agent, else Settings' default; with neither, the person picks (#666).
+  const preferred = usable.find((a) => a.name === list.preferred)?.name ?? null;
+  const [adapter, setAdapter] = useState<AssignAdapter | null>(preferred);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const canSend = Boolean(api && !api.disabled && adapter && !busy);
@@ -395,7 +397,7 @@ function FixRuleForm({ item, rules, list, close }: { item: FixItem; rules: reado
             </details>
           )}
         </div>
-      ) : usable.length > 1 ? (
+      ) : usable.length > 1 || !preferred ? (
         <RadioGroup className="agent-adapters" value={adapter ?? ''} onChange={(v) => setAdapter(v as AssignAdapter)}>
           <Label>Which AI agent</Label>
           {usable.map((a) => (

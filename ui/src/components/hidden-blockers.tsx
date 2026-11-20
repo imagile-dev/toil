@@ -20,7 +20,9 @@ import { useData } from '../data.ts';
 import { fixtureHiddenBlockers } from '../fixtures/hidden-blockers.ts';
 import { CONFIDENCE_LABEL, EMPTY_STATE, pending, type HiddenBlockersApi, type HiddenView, type Suggestion } from '../model/hidden-blockers.ts';
 import { AGENT_SETTINGS_HREF, dateTime } from '../format.ts';
+import { AgentMark } from './agent-mark.tsx';
 import { Help } from './help.tsx';
+import { NavButton } from './nav-button.tsx';
 import { ItemLink } from './items.tsx';
 import { UsageFooter } from './usage.tsx';
 import './hidden-blockers.css';
@@ -176,6 +178,7 @@ export function HiddenBlockersPanel() {
             }
             data-find-hidden=""
           >
+            <AgentMark />
             {busy === 'find' ? 'Your AI agent is reading the items…' : 'Find hidden blockers'}
           </Button>
           {ready.length > 0 && (
@@ -201,9 +204,9 @@ export function HiddenBlockersPanel() {
       {view && ready.length === 0 && (
         <p className="note">
           No AI agent is set up yet.{' '}
-          <Button className="btn btn--small" onPress={() => void (window.location.hash = AGENT_SETTINGS_HREF)}>
-            Set one up
-          </Button>
+          <NavButton href={AGENT_SETTINGS_HREF} size="sm">
+            Set one up in Settings, AI agent
+          </NavButton>
         </p>
       )}
       {problem && (
