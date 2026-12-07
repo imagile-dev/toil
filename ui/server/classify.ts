@@ -85,6 +85,8 @@ export interface ClassifyServiceOptions {
   uid?: () => string;
   /** The clock, for tests of how long a plan is kept. */
   now?: () => number;
+  /** Items an Apply changed, by OWI id: the sync reads each back by key before anything judges or shows it again (rereads.ts). */
+  written?: (toilProject: string, ids: string[]) => void;
 }
 
 const CATEGORIZE: Record<ClassifyArea, string> = { jira: 'jira issue categorize', github: 'github issue categorize', ado: 'ado work-item categorize' };
@@ -401,6 +403,12 @@ export class ClassifyService {
           refused: null,
         });
       }
+      // What an Apply changed is read back by key at the next sync, rather than trusted to a search that may lag the write.
+      const changed = staged.groups.flatMap((g, n) => {
+        const keys = new Set(outcomes[n]?.changed.map((c) => c.key) ?? []);
+        return g.changes.filter((c) => keys.has(c.key)).map((c) => c.id);
+      });
+      if (changed.length) this.o.written?.(toilProject, changed);
       // The ledger learns what these verdicts are: the same input and flags as the plan, so a person's say still stands over the old label the cached item holds.
       let recorded: ApplyResult['recorded'] = { ok: true };
       if (outcomes.some((o) => o.changed.length > 0 || o.unchanged.length > 0)) {

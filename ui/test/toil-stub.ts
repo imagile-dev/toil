@@ -7,8 +7,9 @@
  * some of the ids, and `meta.page.nextCursor` paging on `jira issue search`. Azure
  * DevOps revisions are kept per item, answering `work-item history` whole and
  * `work-item feed` as the feed does (every item's revisions after `updatedSince`,
- * people as text). A
- * test can change an item, fail an area, or count the calls. Nothing here
+ * people as text), and `jira issue get` by key from the canned searches. A
+ * test can change an item, hold one back from a search as a lagging index
+ * would, fail an area, or count the calls. Nothing here
  * reaches a network.
  */
 
@@ -36,8 +37,15 @@ export interface StubToil {
   failing: Set<string>;
   /** The canned answers, which a test may change between syncs. */
   canned: Canned[];
+  /**
+   * Items a search narrowed by `updatedSince` doesn't list yet, by Jira key or Azure DevOps id, as Jira Cloud's
+   * search index lags a few seconds behind a write. A read by key (`jira issue get`, `get-many`) still has them.
+   */
+  lagging: Set<string>;
   /** Updates one Jira issue: its status and updated time. */
   touchJira(key: string, status: string, at: string): void;
+  /** Rewrites one Jira issue's description, as `jira issue update --description` does, and moves its updated time. */
+  describeJira(key: string, description: string, at: string): void;
   /** Deletes one Jira issue from the tracker, as deleting or moving it out of the project does. */
   removeJira(key: string): void;
   /** Deletes one Azure DevOps work item. */
@@ -77,6 +85,7 @@ export function stubToil(): StubToil {
     return { id: r.id, rev: r.rev, fields: { 'System.Id': r.id, 'System.Rev': r.rev, ...fields, 'System.ChangedBy': asText(fields['System.ChangedBy']) } };
   };
   const failing = new Set<string>();
+  const lagging = new Set<string>();
   // Every link change linkAdo made, as the reporting links feed lists them.
   const linkChanges: Rec[] = [];
   const find = (command: string, input: Rec) => canned.find((c) => c.command === command && inputKey(c.input) === inputKey(input));
@@ -111,7 +120,7 @@ export function stubToil(): StubToil {
       const hit = fields === 'key' ? canned.find((c) => c.command === command && c.input.toilProject === rest.toilProject && c.input.jql === rest.jql) : find(command, { ...rest, ...(fields === undefined ? {} : { fields }) });
       if (!hit) return fail(command, 'INVALID_INPUT', `No canned ${command}.`, 'Add it.');
       // fields: 'key' is the sync's ids-only listing (#493): the key and nothing else.
-      const all = (hit.data as { issues: Array<{ key: string; fields: Rec }> }).issues.filter((i) => since === null || Date.parse(String(i.fields.updated)) >= since).map((i) => (fields === 'key' ? ({ key: i.key } as { key: string; fields: Rec }) : i));
+      const all = (hit.data as { issues: Array<{ key: string; fields: Rec }> }).issues.filter((i) => since === null || (Date.parse(String(i.fields.updated)) >= since && !lagging.has(i.key))).map((i) => (fields === 'key' ? ({ key: i.key } as { key: string; fields: Rec }) : i));
       const start = typeof cursor === 'string' ? Number(cursor) : 0;
       const issues = all.slice(start, start + JIRA_PAGE);
       const next = start + JIRA_PAGE < all.length ? String(start + JIRA_PAGE) : null;
@@ -122,7 +131,30 @@ export function stubToil(): StubToil {
       if (!hit) return fail(command, 'INVALID_INPUT', `No canned ${command}.`, 'Add it.');
       const changed = adoChanged(rest.toilProject);
       const data = hit.data as { workItems: Array<{ id: number }> };
-      return ok(command, { ...data, workItems: data.workItems.filter((w) => since === null || Date.parse(changed.get(w.id) ?? '') >= since) });
+      return ok(command, { ...data, workItems: data.workItems.filter((w) => since === null || (Date.parse(changed.get(w.id) ?? '') >= since && !lagging.has(String(w.id)))) });
+    }
+    if (command === 'jira issue history' && !find(command, rest)) {
+      // An issue the sample carries its history inline for, asked on its own (after a read-back by key): the inline entries, oldest first.
+      const issue = canned.filter((c) => c.command === 'jira issue search' && c.input.toilProject === rest.toilProject).flatMap((c) => (c.data as { issues: Rec[] }).issues).find((i) => i.key === rest.key);
+      const histories = isRec(issue?.changelog) && Array.isArray(issue.changelog.histories) ? (issue.changelog.histories as Rec[]) : null;
+      if (histories) return ok(command, structuredClone(histories).sort((a, b) => Date.parse(String(a.created)) - Date.parse(String(b.created))));
+    }
+    if (command === 'jira issue get') {
+      // By key, from the toil project's canned searches, as Jira's own copy: no changelog, which a get doesn't carry.
+      const issues = canned.filter((c) => c.command === 'jira issue search' && c.input.toilProject === rest.toilProject).flatMap((c) => (c.data as { issues: Rec[] }).issues);
+      const read = (key: string) => {
+        const hit = issues.find((i) => i.key === key);
+        if (!hit) return null;
+        const issue = structuredClone(hit);
+        delete issue.changelog;
+        return issue;
+      };
+      if (!Array.isArray(rest.key)) {
+        const one = read(String(rest.key));
+        return one ? ok(command, one) : fail(command, 'NOT_FOUND', `No issue ${String(rest.key)}.`, 'Ask for a key the sample has.');
+      }
+      const keys = (rest.key as unknown[]).map(String);
+      return ok(command, { issues: keys.flatMap((k) => read(k) ?? []), errors: keys.filter((k) => !read(k)).map((key) => ({ key, code: 'NOT_FOUND', message: `Issue ${key} does not exist.` })) });
     }
     if (command === 'ado work-item history') {
       const list = revisions.get(Number(rest.id));
@@ -175,6 +207,17 @@ export function stubToil(): StubToil {
     calls,
     failing,
     canned,
+    lagging,
+    describeJira(key, description, at) {
+      for (const c of canned) {
+        if (c.command !== 'jira issue search') continue;
+        for (const issue of (c.data as { issues: Array<{ key: string; fields: Rec }> }).issues) {
+          if (issue.key !== key) continue;
+          issue.fields.updated = at;
+          issue.fields.description = description;
+        }
+      }
+    },
     touchJira(key, status, at) {
       for (const c of canned) {
         if (c.command !== 'jira issue search') continue;
