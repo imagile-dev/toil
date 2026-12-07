@@ -569,8 +569,13 @@ export function httpClassify(base = './', { sample = false }: { sample?: boolean
         try {
           got.push(await post<ApplyResult>('apply', { toilProject, plan: part.id }, 'Applying the changes'));
         } catch (e) {
-          // Nothing written yet: the card shows the failure as it always has. Part way through: what was written is still reported, and the rest says why it wasn't.
-          if (n === 0) throw e;
+          // Nothing written yet: the card shows the failure as it always has, and the parts are kept so a second press reaches them (a 409 or a lost
+          // connection leaves them staged; one that was spent answers "no longer kept" on its own). Part way through: what was written is still
+          // reported, and the rest says why it wasn't.
+          if (n === 0) {
+            parts.set(planId, each);
+            throw e;
+          }
           const why = `The rest wasn't applied: ${e instanceof Error ? e.message : String(e)}`;
           got.push({ outcomes: [...new Set(part.connections)].map((connection) => ({ connection, changed: [], unchanged: [], failed: [], refused: why })), recorded: { ok: true } });
         }

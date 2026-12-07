@@ -191,6 +191,17 @@ describe('Apply on a card with many items (#683)', () => {
     await expect(api.apply('demo', plan.id)).rejects.toThrow(/no longer kept/);
   });
 
+  it('keeps the parts when the first is refused without being spent, so a second press applies them all', async () => {
+    const { backend } = trackerBackend();
+    const apply = backend.apply;
+    let busy = true;
+    backend.apply = (t, id, signal) => (busy ? ((busy = false), Promise.reject(new ClassifyRefusal('An Apply for demo is already running.', 'Wait for it to finish.', 409))) : apply(t, id, signal));
+    const { api } = await page(backend);
+    const plan = await api.plan('demo', { items: Array.from({ length: 100 }, (_, n) => jiraItem(n + 1)) });
+    await expect(api.apply('demo', plan.id)).rejects.toThrow(/already running/);
+    expect((await api.apply('demo', plan.id)).outcomes[0]!.changed).toHaveLength(100);
+  });
+
   it('says a set too big for one request is too big, not one item, on the calls that stay one request', async () => {
     const { backend } = trackerBackend();
     const { api } = await page(backend);
