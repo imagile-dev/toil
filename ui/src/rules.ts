@@ -226,9 +226,13 @@ export function quoteIn(quote: string, evidence: Pick<ItemEvidence, 'parts'>): b
   return q.length > 0 && quoteLongEnough(quote) && evidence.parts.some((p) => normaliseQuote(p).includes(q));
 }
 
-/** Whether a quote is exactly the item's type or one of its labels: the evidence a "doesn't apply" may give. */
+/**
+ * Whether a quote is exactly the item's type or one of its labels: the evidence a "doesn't apply" may give. An agent
+ * that copies the line it read ("Type: Story", "Labels: bug") names the type or label too, so the line's own label in
+ * front is set aside; anything more than that is not a name.
+ */
 export const quoteNamesTag = (quote: string, evidence: Pick<ItemEvidence, 'tags'>): boolean => {
-  const q = normaliseQuote(quote);
+  const q = normaliseQuote(quote).replace(/^(?:type|labels?)\s*:\s*/, '');
   return q.length > 0 && evidence.tags.some((t) => normaliseQuote(t) === q);
 };
 
@@ -455,7 +459,7 @@ export function ruleName(reading: Pick<RulesReading, 'standards'>, ref: string):
  * one press in. Null when there is nothing to say.
  */
 export function noteTag(v: Pick<RuleVerdict, 'verdict' | 'quote' | 'note'>): string | null {
-  if (v.verdict === 'na' && !v.quote) return 'Counts as unknown: no evidence';
+  if (v.verdict === 'na' && !v.quote) return "Counts as unknown: the AI agent didn't say why it doesn't apply";
   if (!v.note) return null;
   if (v.note.includes('too little')) return v.verdict === 'unsure' ? 'Kept as unsure: quote too short' : 'Quote too short';
   if (v.note.includes('without quoting')) return 'Kept as unsure: no quote';
