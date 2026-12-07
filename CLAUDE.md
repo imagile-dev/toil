@@ -749,7 +749,8 @@ build, are in `README.md`, Running from a clone.
 
 ## Output Contract
 
-Every command writes exactly one JSON envelope to stdout: `{ ok, data, error, meta }`.
+Every command writes exactly one JSON envelope to stdout: `{ ok, data, error, meta }`
+(the one exception is `--output-format toon` on an interactive terminal, below).
 Errors are a `ToilError` with a code and a fix the user can act on, never a raw
 stack trace. Logs and progress go to stderr. Removing or renaming a field in `data` is
 a breaking change.

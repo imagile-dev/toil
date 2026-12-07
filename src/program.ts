@@ -412,9 +412,9 @@ function emit(envelope: Envelope, globals: GlobalOptions, io: CliIO, writes = fa
   }
   if (!globals.outputFile) {
     // TOON is text meant to be read, and inside a JSON string every line break
-    // reads as `\n`. On an interactive terminal, the only place nothing parses
-    // stdout, the table goes to stdout as text and the rest of the envelope to
-    // stderr as one JSON line, so ok, meta and its warnings are still on screen.
+    // reads as `\n`. On an interactive terminal, where a person reads it, the
+    // table goes to stdout as text and the rest of the envelope to stderr as
+    // JSON, so ok, meta and its warnings are still on screen.
     // A pipe, a file, MCP and the API get the one envelope as always (#654).
     if (io.stdoutIsTerminal && envelope.ok && envelope.meta.format === 'toon' && typeof envelope.data === 'string') {
       const { data, ...rest } = envelope;

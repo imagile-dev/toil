@@ -335,6 +335,14 @@ describe('both front doors', () => {
     expect(rest).toMatchObject({ ok: true, error: null, meta: { format: 'toon', command: 'demo result', warnings: [{ code: 'DEMO_WARNING' }] } });
   });
 
+  it('honours --pretty for the rest of the envelope on stderr (#654)', async () => {
+    const def = returning({ issues: [{ key: 'A-1', points: 3 }] });
+    const run = await runCli(['--pretty', 'demo', 'result', '--output-format', 'toon'], { commands: [def], context: testContext().context, terminal: true });
+    expect(run.stdout).toBe('issues[1]{key,points}:\n  A-1,3\n');
+    expect(run.stderr).toContain('\n  "ok": true,');
+    expect(JSON.parse(run.stderr)).toMatchObject({ ok: true, meta: { format: 'toon' } });
+  });
+
   it('keeps the one JSON envelope on stdout for a pipe, for JSON on a terminal, and for a failure on a terminal (#654)', async () => {
     const def = returning({ issues: [{ key: 'A-1', points: 3 }] });
     const piped = await runCli(['demo', 'result', '--output-format', 'toon'], { commands: [def], context: testContext().context });
