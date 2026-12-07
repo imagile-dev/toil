@@ -21,7 +21,7 @@ import { dateTime, toilProjectEditHref, toilProjectHref, personText } from '../f
 import { Empty, EmptyLink, SyncOr } from '../components/empty.tsx';
 import { Unread } from '../components/unread.tsx';
 import {
-  allFlags, daysText, diffSquares, KIND_LABEL, KINDS, openQueue, parseCodeowners, PR_FLAG_LABEL, PR_FLAG_SHORT, prMetrics, reviewProposal, SIZE_LINES, SIZES, suggestReviewers, WAITING_LABEL,
+  allFlags, daysText, diffSquares, KIND_LABEL, KINDS, openQueue, parseCodeowners, PR_FLAG_LABEL, PR_FLAG_SHORT, prMetrics, reviewProposal, SIZE_LINES, SIZES, suggestReviewers, WAITING_LABEL, waitBreakdown,
   type KindOrAll, type OpenRow, type PrMetrics, type Sample,
 } from '../model/prs.ts';
 import type { Change } from '../toil.ts';
@@ -343,7 +343,8 @@ export function PullRequests() {
           {plain.pw('Pull requests', 'Code reviews')}
         </h2>
         <p className="lede">
-          {queue.length} open across {new Set(prs.map((c) => c.repo)).size} {new Set(prs.map((c) => c.repo)).size === 1 ? 'repository' : 'repositories'}, {prs.length - queue.length} merged or closed. Read {dateTime(now)}.
+          {queue.length} open across {new Set(prs.map((c) => c.repo)).size} {new Set(prs.map((c) => c.repo)).size === 1 ? 'repository' : 'repositories'}
+          {queue.length > 0 ? ` (${waitBreakdown(queue.map((r) => r.wait))})` : ''}, {prs.length - queue.length} merged or closed.
         </p>
         {(toilProject.readTargets ?? []).filter((t) => !t.pullRequests).map((t) => (
           <p key={t.label} className="note">

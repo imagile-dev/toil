@@ -24,16 +24,19 @@ export interface UsageStats {
   groups: UsageGroup[];
 }
 
-/** The three summaries the panel asks for, each with `until` set to when the page opened (the preview answers these inputs whatever the `until`). */
+/** What Toil UI calls itself when it asks toil something: its own background reads are not the person's use of toil. */
+export const TOIL_UI_CALLER = 'toil-ui';
+
+/** The four summaries the panel asks for, each with `until` set to when the page opened (the preview answers these inputs whatever the `until`). */
 export const USAGE_CALLS = {
   // Each cross-tabbed with the caller, so what Toil UI calls for itself can be left out of the figures people read (`ownGroups`).
   days: { by: ['day', 'caller'] },
   commands: { by: ['command', 'caller'] },
   doors: { by: ['via', 'caller'] },
+  // Toil UI's own calls by outcome: a group of one outcome counts its writes, so the writes a person made from Toil UI,
+  // and the ones that failed, are read apart from its background reads (#685).
+  uiWrites: { by: ['outcome'], caller: TOIL_UI_CALLER },
 } as const;
-
-/** What Toil UI calls itself when it asks toil something: its own background reads are not the person's use of toil. */
-export const TOIL_UI_CALLER = 'toil-ui';
 
 /**
  * The groups without Toil UI's own calls, with the rest of each `dim` value
@@ -71,10 +74,18 @@ export function ownGroups(groups: UsageGroup[], dim: 'command' | 'day'): UsageGr
   return [...merged.values()].sort((a, b) => b.calls - a.calls);
 }
 
-/** The figures a person reads first: calls, failures and writes, without Toil UI's own calls. */
-export function ownTotals(doors: UsageGroup[]): { calls: number; failed: number; writes: number } {
+/**
+ * The figures a person reads first: calls, failures and writes, without Toil UI's background reads but with the
+ * writes a person made from it (#685). Toil UI writes only what a person presses (an Apply, a board move, a Settings
+ * change), so each of its writes is a person's, while its reads are mostly its own syncing. `uiByOutcome` is Toil UI's
+ * calls grouped by outcome (`USAGE_CALLS.uiWrites`); `fromUi` is how many of the writes came from Toil UI.
+ */
+export function ownTotals(doors: UsageGroup[], uiByOutcome: UsageGroup[]): { calls: number; failed: number; writes: number; fromUi: number } {
   const own = doors.filter((g) => g.caller !== TOIL_UI_CALLER);
-  return { calls: own.reduce((n, g) => n + g.calls, 0), failed: own.reduce((n, g) => n + g.failed, 0), writes: own.reduce((n, g) => n + g.writes, 0) };
+  const fromUi = uiByOutcome.reduce((n, g) => n + g.writes, 0);
+  const failedUi = uiByOutcome.filter((g) => g.outcome !== 'ok').reduce((n, g) => n + g.writes, 0);
+  const sum = (pick: (g: UsageGroup) => number) => own.reduce((n, g) => n + pick(g), 0);
+  return { calls: sum((g) => g.calls) + fromUi, failed: sum((g) => g.failed) + failedUi, writes: sum((g) => g.writes) + fromUi, fromUi };
 }
 
 /** A failing command's recent lines, newest first. */
@@ -95,7 +106,7 @@ export function fillDays(groups: UsageGroup[], since: string, today: string): Da
 
 /** A front door in a person's words: Toil UI is the API with the `toil-ui` caller. */
 export function doorLabel(via: string | null | undefined, caller: string | null | undefined): string {
-  if (via === 'api') return caller === TOIL_UI_CALLER ? "Toil UI itself (not counted above)" : caller ? `Another program, ${caller}` : 'Another program';
+  if (via === 'api') return caller === TOIL_UI_CALLER ? 'Toil UI' : caller ? `Another program, ${caller}` : 'Another program';
   if (via === 'mcp') return 'An AI assistant';
   if (via === 'cli') return 'A terminal';
   return via ?? 'Unknown';

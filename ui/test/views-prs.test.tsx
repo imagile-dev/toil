@@ -23,7 +23,8 @@ describe('the pull requests view', () => {
   it('ranks the open pull requests by wait, with what each waits on, its author kind, items and flags', async () => {
     await open('#/project/checkout-web/prs');
     expect(document.querySelector('[data-tab-panel] h1')).toBeNull();
-    expect(screen.getByText(/open across/)).toBeTruthy();
+    // The lead counts what each open one waits on, so the card's waiting-on-review figure is findable here (#685).
+    expect(screen.getByText(/open across/).textContent).toMatch(/\(\d+ waiting on a review[^)]*\)/);
     const rows = within(panel('Waiting now')).getAllByRole('row').slice(1);
     expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual([
       expect.stringContaining('payments-web #51 Retry the address lookup once'),
