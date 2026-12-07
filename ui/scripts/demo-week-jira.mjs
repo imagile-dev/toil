@@ -107,6 +107,7 @@ export function jira({ toil, say, fail, sprint, ends, project, item, note }) {
   // One dependency nobody linked (#666): its description says it needs the stored-token charge, and no link says so.
   // Never linked here, so Find hidden blockers has something real to find; a person who links it from Toil UI keeps the link.
   const hidden = toil(['jira', 'issue', 'search', '--jql', `project = "${project}" AND labels = "seed:hidden-refund"`, '--limit', '1']).data.issues?.[0];
+  const charge = get(`${project}-15`);
   if (!hidden && seeded(charge)) {
     const created = toil(['jira', 'issue', 'create', ...p, '--type', 'Story', '--summary', 'Refund a stored-card charge', '--description', 'A refund goes back through the same vault token the charge used, so it needs the stored-token charge endpoint to be live first. Until then there is no charge to reverse.\n\nDone when: a refund on a stored-card charge reverses it through its token, and the ledger shows both.', '--labels', 'toil-seed,seed:hidden-refund', ...w]).data;
     toil(['jira', 'issue', 'set-sprint', created.key, '--sprint', String(active.id), ...w]);
