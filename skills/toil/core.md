@@ -16,7 +16,8 @@ The jira and ado commands, whichever deployment a connection is, are `toil <area
 
 ## The envelope and errors
 
-Every command prints one JSON envelope on stdout: `{ ok, data, error, meta }`.
+Every command prints one JSON envelope on stdout: `{ ok, data, error, meta }` (the
+one exception is `--output-format toon` on an interactive terminal, under **Big results**).
 Check `ok`; on failure, `error.code` says what kind of failure it was and `error.fix`
 says what to do about it. New codes may appear in any release, so treat a code you
 don't know as a generic failure. `meta.warnings` lists anything worth knowing that
@@ -110,7 +111,7 @@ Over MCP, pass the `util_owi_map` envelope to `util_owi_similar` as `text`, with
 While a command runs, toil says what it's doing: each page a listing reads, and each
 rate-limited (429) request it waits to retry. On the command line these go to stderr,
 one plain `[toil] …` line each: a retry and how long toil waits always, piped or not,
-and pages only when stderr is a terminal. stdout still holds only the envelope. Over MCP they're progress notifications, sent when the
+and pages only when stderr is a terminal. stdout still holds only the envelope (or, for TOON on a terminal, its text). Over MCP they're progress notifications, sent when the
 client's call asks for progress. A program using toil's API gets them, and every
 request too, through `onProgress` (**Using toil from a program**). They never change
 the envelope.
@@ -173,6 +174,10 @@ are paid for once rather than on every row. Only `data` changes: `ok`, `error` a
 `meta` stay JSON, and `meta.format` is `"toon"`. It pays off for tables; deeply
 nested data with few repeated rows can come out longer than JSON. `--output-format
 json` is the default, and output without either flag is exactly what it always was.
+On an interactive terminal, where a person reads it, the TOON text prints as is on
+stdout and the rest of the envelope goes to stderr as JSON; piped,
+redirected, written with `--output-file`, over MCP or through the API, it is the one
+envelope with the text in `data`.
 Both flags go together, the summary first:
 
 ```bash
@@ -507,8 +512,9 @@ const envelope = await execute('jira issue search', { jql: 'project = PAY', limi
   `workspace` and `verbose` match `--config`, `--workspace` and `--verbose`.
 - **`person`** is for a program with its own interface for a person, such as Toil
   UI's settings pages. It is `{ ask(question) }`, and with it `execute()` also runs
-  the connections commands a person runs on a terminal: `connections add`, `login`,
-  `remove`, `writes` and `default`, `toil projects onboard`, and `feedback`
+  the commands a person runs on a terminal: `connections add`, `login`,
+  `remove`, `writes` and `default`, `toil projects onboard`, `classify scheme set` and
+  `import`, `standards save` and `remove`, `projects standards set`, and `feedback`
   (`registry.personCommands`). Each question arrives as `{ id, text, secret,
   fallback }`, and `ask` returns what the person typed. The `id` is one of `area`,
   `setting:<key>`, `secret:<key>`, `confirm` (`y` saves what they reviewed),

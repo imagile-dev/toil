@@ -40,6 +40,7 @@ import { plainDates } from './charts/format.ts';
 import '../components/classify.css';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { NavButton } from '../components/nav-button.tsx';
+import { Truncate } from '../components/layout.tsx';
 
 /** The most items one question to the agent holds from this view: more than a person would sort in a sitting. */
 export const ASK_AT_MOST = 100;
@@ -135,9 +136,9 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
   return (
     <li className="sortrow" data-row={row.item.id} data-kind={row.kind} tabIndex={0} onKeyDown={onKeyDown} aria-label={`${row.item.source.key} ${row.item.title}`}>
       <div className="sortrow__what">
-        <p className="sortrow__head" title={row.item.title} data-truncate="">
+        <Truncate as="p" className="sortrow__head" title={row.item.title}>
           <ItemLink id={row.item.id} withTitle />
-        </p>
+        </Truncate>
         {tag && (
           <span className="sortrow__tag note" data-tag="">
             {tag}

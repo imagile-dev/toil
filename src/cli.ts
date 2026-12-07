@@ -69,6 +69,7 @@ export async function main(): Promise<void> {
 
   const io: CliIO = {
     stdout: (text) => process.stdout.write(text),
+    stdoutIsTerminal: process.stdout.isTTY === true,
     stderr: (text) => process.stderr.write(text),
     writeFile: (path, content, globals) => writeOutputFile({ path, content, cwd: process.cwd(), home: homedir(), config: globals.config }),
     checkFile: (path, globals) => checkOutputFile({ path, cwd: process.cwd(), home: homedir(), config: globals.config }),
@@ -102,7 +103,8 @@ export async function main(): Promise<void> {
     let out = '';
     await runProgram(
       program({
-        io: { ...io, stdout: (text) => (out += text) },
+        // stdout here is a string the menu parses, not the terminal, so TOON stays in the envelope (#654).
+        io: { ...io, stdoutIsTerminal: false, stdout: (text) => (out += text) },
         createContext: (globals, def) => createContext(globals, def, signal),
         startMcp: () => Promise.reject(new Error('The menu never starts the MCP server.')),
       }),

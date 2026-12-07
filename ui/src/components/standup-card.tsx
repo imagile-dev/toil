@@ -21,6 +21,7 @@ import { NavButton } from './nav-button.tsx';
 import type { Bucket } from '../model/standup.ts';
 import type { WorklogApi } from '../worklog.ts';
 import '../views/standup.css';
+import { Truncate } from './layout.tsx';
 
 /** How many rows the card shows; the page has the rest. */
 export const CARD_ROWS = 5;
@@ -44,7 +45,7 @@ function CardName({ group }: { group: StandupGroup }) {
     <span className="sum-person" data-kind={group.kind} title={suffix ? full : undefined}>
       <PersonGlyph agent={group.kind === 'agent'} />
       <span className="sum-person__name">{name}</span>
-      {suffix && <span className="sum-person__account" title={suffix} data-truncate="">{suffix}</span>}
+      {suffix && <Truncate className="sum-person__account" title={suffix}>{suffix}</Truncate>}
       {group.kind === 'agent' && <span className="sr-only"> (agent)</span>}
     </span>
   );

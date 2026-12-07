@@ -32,6 +32,7 @@ export const SHORTCUTS = {
   cardCancel: { keys: ['Escape'], where: 'On a board card you picked up', what: 'Put it back where it was' },
   editSave: { keys: ['Enter'], where: "Editing a Toil project's name or description", what: 'Save it' },
   editCancel: { keys: ['Escape'], where: "Editing a Toil project's name or description", what: 'Leave it as it was' },
+  truncateClose: { keys: ['Escape'], where: 'On cut-off text you opened to read in full', what: 'Cut it back to fit' },
   wipeCancel: { keys: ['Escape'], where: 'Asked whether to wipe the cache', what: 'Keep the cache' },
   chartNext: { keys: ['→'], or: [['↓']], where: 'Charts', what: 'Move to the next mark' },
   chartPrev: { keys: ['←'], or: [['↑']], where: 'Charts', what: 'Move to the previous mark' },

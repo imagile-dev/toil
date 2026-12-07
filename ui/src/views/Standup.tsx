@@ -18,7 +18,7 @@ import { Button, Form, Input, Label, TextField } from 'react-aria-components';
 import type { Answer } from '../agent.ts';
 import { PersonGlyph } from '../components/avatar.tsx';
 import { AnswerText } from '../components/items.tsx';
-import { Path } from '../components/layout.tsx';
+import { Path, Truncate } from '../components/layout.tsx';
 import { Help } from '../components/help.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
 import { NavButton } from '../components/nav-button.tsx';
@@ -297,7 +297,7 @@ function ChipView({ report, chip, bucket, cited }: { report: StandupReport; chip
     const url = httpUrl(chip.url);
     const excerpt = `“${shorten(chip.texts[0] ?? '', EXCERPT_CHARS)}”`;
     return (
-      <span className="standup-chip standup-chip--comment" data-truncate="" id={`fact-${chip.key}`} data-cited={isCited || undefined} data-outstanding={c.outstanding || undefined} title={chipTitle(report, chip)}>
+      <Truncate className="standup-chip standup-chip--comment" id={`fact-${chip.key}`} data-cited={isCited || undefined} data-outstanding={c.outstanding || undefined} title={chipTitle(report, chip)}>
         {c.outstanding && (
           <span className="standup-q" role="img" aria-label="Unanswered question" title="A question nobody has answered">
             <HelpIcon size={16} />
@@ -312,11 +312,11 @@ function ChipView({ report, chip, bucket, cited }: { report: StandupReport; chip
             <span className="sr-only">The comment in its tracker</span>
           </ExternalLink>
         )}
-      </span>
+      </Truncate>
     );
   }
   return (
-    <span className="standup-chip" data-truncate="" id={`fact-${chip.key}`} data-cited={isCited || undefined} title={chipTitle(report, chip)}>
+    <Truncate className="standup-chip" id={`fact-${chip.key}`} data-cited={isCited || undefined} title={chipTitle(report, chip)}>
       <SubjectRow chip={chip}>{chip.title && <span className="standup-title">{chip.title}</span>}</SubjectRow>
       {bucket === 'blocked' && chip.texts[0] && (
         <span className="badge standup-why" title={chip.texts[0]}>
@@ -324,7 +324,7 @@ function ChipView({ report, chip, bucket, cited }: { report: StandupReport; chip
         </span>
       )}
       {ids}
-    </span>
+    </Truncate>
   );
 }
 
@@ -409,11 +409,11 @@ function TeamLine({ report, cited }: { report: StandupReport; cited: Set<string>
     <div className="standup-team" id="standup-team" data-standup-team="">
       <span className="standup-team__sprint">{report.sprintLine ?? (report.asOf ? 'No current sprint' : 'Sprint not read yet')}</span>
       {shown.map((c) => (
-        <span key={c.key} className="standup-chip" data-truncate="" id={`fact-${c.key}`} data-cited={c.lines.some((l) => cited.has(l.fact)) || undefined} title={chipTitle(report, c)}>
+        <Truncate key={c.key} className="standup-chip" id={`fact-${c.key}`} data-cited={c.lines.some((l) => cited.has(l.fact)) || undefined} title={chipTitle(report, c)}>
           <SubjectRow chip={c}>
             <span className="standup-title">{c.texts[0] ?? ''}</span>
           </SubjectRow>
-        </span>
+        </Truncate>
       ))}
       {chips.length > ROW_CHIPS && (
         <Button className="standup-fold" aria-expanded={all} onPress={() => setAll(!all)}>
