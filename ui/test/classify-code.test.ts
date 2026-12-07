@@ -1,6 +1,5 @@
 // @vitest-environment node
 // A test, never shipped: it builds a scratch repository with the real git, as the person's own clone would be.
-// eslint-disable-next-line no-restricted-imports
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +21,6 @@ import type { Execute, WorkItem } from '../src/toil.ts';
 
 const execute = toil as unknown as Execute;
 // Only to find git, as toil's own tests do.
-// eslint-disable-next-line no-restricted-properties
 const realGit = findGit({ env: process.env }).found;
 
 let home = '';

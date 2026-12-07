@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import { linkCode, readCommits, type CodeCommit } from '../../src/core/classify/code.ts';
 import type { RepoChoice } from '../src/assign/model.ts';
 import type { Change, Envelope, Execute, WorkItem } from '../src/toil.ts';
-import { headCommit, reposOf } from './assign/runner.ts';
+import { headCommit } from './assign/runner.ts';
 import { CALLER } from './store.ts';
 
 /** One repository's history as Toil UI read it, or why it couldn't be. */
