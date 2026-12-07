@@ -409,6 +409,7 @@ export const repoDiffCommand = adoArea.command({
     // The first page carries the counts and commits; each page says whether it ends the list (allChangesIncluded), and the next one starts past what has come.
     let first: CommitDiff | undefined;
     let seen = 0;
+    let complete = false;
     const query = { baseVersion: target, baseVersionType: 'commit', targetVersion: source, targetVersionType: 'commit', diffCommonCommit: 'true', $top: DIFF_PAGE };
     const changesOf = (body: unknown) => (body as CommitDiff | undefined)?.changes ?? [];
     const { items } = await paginate<NonNullable<CommitDiff['changes']>[number]>(
@@ -419,7 +420,8 @@ export const repoDiffCommand = adoArea.command({
         key: (body) => {
           const page = changesOf(body).length;
           seen += page;
-          return (body as { allChangesIncluded?: boolean } | undefined)?.allChangesIncluded === false && page > 0 ? String(seen) : undefined;
+          complete = (body as { allChangesIncluded?: boolean } | undefined)?.allChangesIncluded !== false;
+          return !complete && page > 0 ? String(seen) : undefined;
         },
       },
       async (params) => {
@@ -429,8 +431,9 @@ export const repoDiffCommand = adoArea.command({
       },
       { what: `Azure DevOps diff of pull request ${input.id}` },
     );
-    // Every page is in, so the first page's allChangesIncluded no longer describes the answer.
-    const data: CommitDiff = { ...first, allChangesIncluded: true, changes: items };
+    // The last page read decides: every page in is complete; an empty page that still says more remain is not.
+    if (!complete) ctx.warn({ code: 'ADO_DIFF_INCOMPLETE', message: `Azure DevOps sent an empty page of pull request ${input.id}'s diff while saying more changes remain, so changes holds only the first ${items.length}.` });
+    const data: CommitDiff = { ...first, allChangesIncluded: complete, changes: items };
     if (input.path) {
       const needle = input.path.startsWith('/') ? input.path : `/${input.path}`;
       data.changes = items.filter((c) => c.item?.path === needle);

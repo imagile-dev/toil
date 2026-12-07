@@ -22,8 +22,9 @@
 - **Services' `pr diff` diffs from the common commit** (`diffCommonCommit=true`) and reads
   every page. The recorded Server behaviour, tip against tip on one page, is a suspected bug
   (#69 item 13) and stays as recorded on Server; Services is new code, so it reads the way a
-  reviewer means "the diff". `allChangesIncluded` is set to `true` on the joined answer, since
-  every page is in it, and paging follows `allChangesIncluded`, not the page's length. Folders
+  reviewer means "the diff". `allChangesIncluded` on the joined answer is the last page's: `true`
+  once every page is in, and `false`, with an `ADO_DIFF_INCOMPLETE` warning, if an empty page
+  still said more remain (paging stops there rather than loop). Paging follows `allChangesIncluded`, not the page's length. Folders
   stay in `changes`, as the API sends them. A pull request with no merge commits yet (its merge
   not computed, or in conflict) returns `{ changes: null }` with an `ADO_PR_NO_MERGE_COMMITS`
   warning, where Server returns an empty diff with zero counts as recorded: unknown is not zero

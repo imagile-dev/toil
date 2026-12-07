@@ -434,6 +434,11 @@ describe('reading a change on Services (#691)', () => {
     const more = await run('pr diff', { ...inRepo, id: 42 }, short);
     expect(more.calls.map((c) => new URL(c.url).searchParams.get('$skip'))).toEqual([null, '0', '1']);
     expect((more.data as { changes: unknown[] }).changes).toEqual([item(1), item(2)]);
+    // An empty page that still says more remain stops the paging, and the answer keeps the server's false.
+    const empty: Route[] = [{ path: `${REPO}/diffs/commits`, respond: (r) => ({ json: new URL(r.url).searchParams.get('$skip') === '0' ? { allChangesIncluded: false, changes: [item(1)] } : { allChangesIncluded: false, changes: [] } }) }];
+    const partial = await run('pr diff', { ...inRepo, id: 42 }, empty);
+    expect(partial.data).toMatchObject({ allChangesIncluded: false, changes: [item(1)] });
+    expect(partial.envelope.meta.warnings).toEqual([expect.objectContaining({ code: 'ADO_DIFF_INCOMPLETE' })]);
   });
 
   it('pr diff on a pull request with no merge commits yet says its changes are unknown, with one request', async () => {
