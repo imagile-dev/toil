@@ -20,7 +20,7 @@ import { letIn } from './let-in.ts';
 
 const template = (SAMPLE_TEAM.owi.items as WorkItem[])[0]!;
 
-/** A Jira item as a search returns it: a description, comments and the custom fields a real issue carries, about 6 KB. */
+/** A Jira item as a search returns it: a description, comments and the custom fields a real issue carries, about 6 KB of record and 4 KB of description. */
 function jiraItem(n: number): WorkItem {
   const key = `SCRUM-${n}`;
   const paragraph = { type: 'paragraph', content: [{ type: 'text', text: `As a person working ${key}, I want the thing it describes, so that the work it stands for is done. `.repeat(6) }] };
@@ -30,24 +30,31 @@ function jiraItem(n: number): WorkItem {
     comment: { comments: Array.from({ length: 4 }, (_, c) => ({ id: `${n}${c}`, author: { displayName: 'Someone', emailAddress: 'you@example.com' }, body: { type: 'doc', version: 1, content: [paragraph] } })) },
     labels: ['ktlo'],
     customfield_10020: [{ id: 1, name: 'Sprint 1', state: 'active' }],
+    customfield_10042: { value: 'KTLO', id: '10' },
   };
-  return { ...template, id: `jira:corp-jira:${key}`, source: { area: 'jira', connection: 'corp-jira', key, command: 'jira issue search' }, title: `Item ${n}`, labels: ['ktlo'], history: null, native: { 'jira issue search': { key, fields } } };
+  return { ...template, id: `jira:corp-jira:${key}`, source: { area: 'jira', connection: 'corp-jira', key, command: 'jira issue search' }, title: `Item ${n}`, body: { format: 'markdown', content: `What ${key} is about. `.repeat(200) }, labels: ['ktlo'], history: null, native: { 'jira issue search': { key, fields } } };
 }
 
 /** A tracker behind the routes: plan says what would change, apply changes it, and a second apply finds it already done. */
 function trackerBackend() {
   const labelled = new Set<string>();
   const plans = new Map<string, string[]>();
+  const planned: WorkItem[] = [];
   const sizes: number[] = [];
+  const corrected: Array<{ item: WorkItem; context: WorkItem[]; to: string | null }> = [];
   let next = 0;
   const no = () => Promise.reject(new ClassifyRefusal('Not in this test.', 'None.'));
   const backend: ClassifyBackend = {
     ledger: no,
     agents: () => Promise.resolve([]),
-    correct: no,
+    correct: (_t, change) => {
+      corrected.push(change);
+      return Promise.resolve();
+    },
     ask: (_t, items) => Promise.resolve({ by: 'test', answers: items.map((i) => ({ id: i.id, category: 'feature', reason: 'test' })), omitted: 0, warnings: [] }),
     plan: (_t, work) => {
       sizes.push(work.items.length);
+      planned.push(...work.items);
       const id = `p${next++}`;
       plans.set(id, work.items.map((i) => i.source.key));
       const changes = work.items.map((i) => ({ id: i.id, key: i.source.key, title: i.title, category: 'feature', labelsFrom: ['ktlo'], labelsAdd: ['feature'], labelsRemove: ['ktlo'], field: null }));
@@ -67,7 +74,7 @@ function trackerBackend() {
     applyRevision: no,
     saveScheme: no,
   };
-  return { backend, sizes, plans };
+  return { backend, sizes, plans, planned, corrected };
 }
 
 let close: (() => Promise<void>) | undefined;
@@ -108,10 +115,11 @@ async function page(backend: ClassifyBackend) {
 
 describe('Apply on a card with many items (#683)', () => {
   it('plans and applies 100 Jira items with their raw records, in parts, as one plan and one result', async () => {
-    const { backend, sizes } = trackerBackend();
+    const { backend, sizes, planned } = trackerBackend();
     const { api, bodies } = await page(backend);
     const items = Array.from({ length: 100 }, (_, n) => jiraItem(n + 1));
     expect(Buffer.byteLength(JSON.stringify(items))).toBeGreaterThan(MAX_BODY);
+    expect(Buffer.byteLength(JSON.stringify(items.map((i) => ({ ...i, native: {} }))))).toBeGreaterThan(MAX_BODY);
 
     const plan = await api.plan('demo', { items });
     expect(sizes.length).toBeGreaterThan(1);
@@ -120,6 +128,8 @@ describe('Apply on a card with many items (#683)', () => {
     expect(plan.groups).toHaveLength(1);
     expect(plan.groups[0]!.changes.map((c) => c.key)).toEqual(items.map((i) => i.source.key));
     expect(plan.notes).toEqual(['One note every part repeats.']);
+    // Each record went with only what classification reads: the category field, not the description or comments.
+    expect(planned[0]!.native).toEqual({ 'jira issue search': { fields: { summary: 'Item 1', labels: ['ktlo'], customfield_10020: [{ id: 1, name: 'Sprint 1', state: 'active' }], customfield_10042: { value: 'KTLO', id: '10' } } } });
 
     const result = await api.apply('demo', plan.id);
     expect(result.outcomes).toHaveLength(1);
@@ -176,9 +186,9 @@ describe('Apply on a card with many items (#683)', () => {
   it('refuses, in words, an item too big for any request, before sending any part', async () => {
     const { backend, sizes } = trackerBackend();
     const { api, bodies } = await page(backend);
-    const huge = { ...jiraItem(2), native: { 'jira issue search': { blob: 'x'.repeat(CLASSIFY_BODY_MAX) } } };
+    const huge: WorkItem = { ...jiraItem(2), body: { format: 'markdown', content: 'x'.repeat(CLASSIFY_BODY_MAX) } };
     await expect(api.plan('demo', { items: [jiraItem(1), huge, jiraItem(3)] })).rejects.toThrow(/^Making the plan: one item here is more than one request carries, so nothing was sent\.$/);
-    await expect(api.ask('demo', [jiraItem(1), { ...huge, body: { format: 'markdown', content: 'x'.repeat(CLASSIFY_BODY_MAX) } }])).rejects.toThrow(/^Asking your AI agent: one item here/);
+    await expect(api.ask('demo', [jiraItem(1), huge])).rejects.toThrow(/^Asking your AI agent: one item here/);
     expect(sizes).toEqual([]);
     expect(bodies).toEqual([]);
   });
@@ -206,6 +216,28 @@ describe('Apply on a card with many items (#683)', () => {
     const { backend } = trackerBackend();
     const { api } = await page(backend);
     await expect(api.tune('demo', Array.from({ length: 100 }, (_, n) => ({ ...jiraItem(n + 1), body: { format: 'markdown' as const, content: 'A long description. '.repeat(400) } })))).rejects.toThrow(/^Improving the categories: that is more than one request carries, so nothing was sent\.$/);
+  });
+});
+
+describe('Accept all on items with large records (#683)', () => {
+  it('records each acceptance with its parents, sending only the record classification reads', async () => {
+    const { backend, corrected } = trackerBackend();
+    const { api, bodies } = await page(backend);
+    // An Azure DevOps item and its parents, each with a record far bigger than one request.
+    const big = (n: number, parent: string | null): WorkItem => ({
+      ...jiraItem(n),
+      id: `ado:corp-ado:${n}`,
+      source: { area: 'ado', connection: 'corp-ado', key: String(n), command: 'ado work-item get' },
+      parent,
+      native: { 'ado work-item get': { id: n, fields: { 'Custom.WorkCategory': 'KTLO', 'System.Description': 'Long. '.repeat(50_000) }, relations: Array.from({ length: 200 }, (_, r) => ({ rel: 'Related', url: `https://ado.imagile.dev/_apis/wit/workItems/${r}` })) } },
+    });
+    const [item, ...context] = [big(3, 'ado:corp-ado:2'), big(2, 'ado:corp-ado:1'), big(1, null)];
+    expect(Buffer.byteLength(JSON.stringify(item))).toBeGreaterThan(MAX_BODY);
+    for (let n = 0; n < 22; n++) await api.correct('demo', { item: item!, context, to: 'feature', reason: 'Accepted the AI agent' });
+    expect(corrected).toHaveLength(22);
+    expect(bodies.every((b) => b <= CLASSIFY_BODY_MAX)).toBe(true);
+    expect(corrected[0]!.item.native).toEqual({ 'ado work-item get': { fields: { 'Custom.WorkCategory': 'KTLO' } } });
+    expect(corrected[0]!.context.map((c) => c.id)).toEqual(['ado:corp-ado:2', 'ado:corp-ado:1']);
   });
 });
 

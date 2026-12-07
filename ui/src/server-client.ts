@@ -25,6 +25,7 @@ import { SAMPLE_CANNOT_WRITE, type AgentAnswers, type AgentChoice, type ApplyOut
 import type { MoveOutcome } from './board-api.ts';
 import type { RulesApi, RulesView } from './rules.ts';
 import type { WorkItem } from './toil.ts';
+import { categoryNative } from '../../src/core/classify/existing.ts';
 import { WORKLOG_SAMPLE_DISABLED, type WorklogApi, type WorklogDay, type WorklogExport, type WorklogMonth, type WorklogRebuilt, type WorklogStandup } from './worklog.ts';
 
 export type { ToilProjectState, SourceState } from '../server/cache.ts';
@@ -510,11 +511,12 @@ export function mergeResults(got: ApplyResult[]): ApplyResult {
  * single item too big for any request is refused here, in words, rather than cut off there.
  */
 export function httpClassify(base = './', { sample = false }: { sample?: boolean } = {}): ClassifyApi {
-  // An item without its history, which no classification reads, and (for the question to an AI agent) without the raw record it keeps beside it.
+  // An item without its history, which no classification reads, and with only the part of its raw record that classification reads (the category
+  // field, #683), or (for the question to an AI agent) none of it.
   const slim = (item: WorkItem, keepNative: boolean): WorkItem => {
     const rest: Record<string, unknown> = { ...item };
     delete rest.history;
-    return (keepNative ? rest : { ...rest, native: {} }) as unknown as WorkItem;
+    return { ...rest, native: keepNative ? categoryNative(item.native) : {} } as unknown as WorkItem;
   };
   const post = async <T,>(path: string, body: Record<string, unknown>, what: string): Promise<T> => {
     if (bytes(JSON.stringify(body)) > CLASSIFY_BODY_MAX) throw new Error(`${what}: that is more than one request carries, so nothing was sent.`);
