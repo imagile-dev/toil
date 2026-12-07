@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { ToilError } from '../../../core/errors.js';
 import { allowWriteField } from '../../../core/run.js';
 import { adoArea } from '../area.js';
-import { IN_REPO, adoc, connectionData, cursorField, enc, exampleCursor, headerPages, limitField, nextSkipPages, pageOf, pageOptions, repoPath, skipPages, type AdoCloudContext } from './client.js';
+import { paginate } from '../../../core/paginate.js';
+import { IN_REPO, adoc, connectionData, cursorField, enc, exampleCursor, headerPages, limitField, nextSkipPages, pageOf, pageOptions, projectPath, raw, repoPath, skipPages, type AdoCloudContext } from './client.js';
 import { wiqlInstant } from './wiql.js';
 
 /**
@@ -20,6 +21,7 @@ export interface PullRequest {
   pullRequestId: number;
   sourceRefName?: string;
   lastMergeSourceCommit?: { commitId?: string };
+  lastMergeTargetCommit?: { commitId?: string };
   [key: string]: unknown;
 }
 
@@ -90,14 +92,19 @@ async function prIncluded(ctx: AdoCloudContext, id: number, name: PrInclude): Pr
       return whole(`${base}/statuses`);
     case 'commits':
       return headerPages(ctx, `${base}/commits`, {}, `Azure DevOps commits of pull request ${id}`);
-    case 'files': {
-      const iterations = await whole<{ id: number }>(`${base}/iterations`);
-      if (iterations.length === 0) return [];
-      const latest = Math.max(...iterations.map((it) => it.id));
-      const entries = (body: unknown) => (body as { changeEntries?: unknown[] } | undefined)?.changeEntries ?? [];
-      return nextSkipPages(ctx, `${base}/iterations/${enc(latest)}/changes`, {}, entries, `Azure DevOps changes of pull request ${id}`);
-    }
+    case 'files':
+      return latestChanges(ctx, id);
   }
+}
+
+/** The changeEntries of a pull request's latest iteration (the one with the highest id), every page of them. */
+async function latestChanges(ctx: AdoCloudContext, id: number): Promise<unknown[]> {
+  const base = prPath(ctx, id);
+  const iterations = (await adoc<{ value?: Array<{ id: number }> }>(ctx, `${base}/iterations`)).value ?? [];
+  if (iterations.length === 0) return [];
+  const latest = Math.max(...iterations.map((it) => it.id));
+  const entries = (body: unknown) => (body as { changeEntries?: unknown[] } | undefined)?.changeEntries ?? [];
+  return nextSkipPages(ctx, `${base}/iterations/${enc(latest)}/changes`, {}, entries, `Azure DevOps changes of pull request ${id}`);
 }
 
 export const repoListPrsCommand = adoArea.command({
@@ -356,6 +363,97 @@ export const repoListReviewersCommand = adoArea.command({
   run: async (input, ctx) => (await adoc<{ value?: unknown[] }>(ctx, `${prPath(ctx, input.id)}/reviewers`)).value ?? [],
 });
 
+export const repoListFilesCommand = adoArea.command({
+  path: ['ado', 'pr', 'files'],
+  description: 'List files changed in a pull request',
+  toolDescription: "Lists the files changed in a pull request's latest iteration (path, change type), every page of them.",
+  input: z.object({ id: prId }),
+  writes: false,
+  context: IN_REPO,
+  args: [prArg],
+  examples: [{ ...inRepo, id: 42 }],
+  run: (input, ctx) => latestChanges(ctx, input.id),
+});
+
+/** Changes per page of a commit diff, the API's own default. */
+const DIFF_PAGE = 100;
+
+interface CommitDiff {
+  changes?: Array<{ item?: { path?: string } }>;
+  [key: string]: unknown;
+}
+
+export const repoDiffCommand = adoArea.command({
+  path: ['ado', 'pr', 'diff'],
+  description: 'Show files changed in a pull request with change types and commit metadata',
+  toolDescription:
+    "Diffs a pull request's last merge source commit against its common commit with the last merge target commit: the changed files with change types (folders included), every page of them, and ahead/behind counts. path keeps only that file (a leading / is added). Lists files, not lines: read a file at either commit with ado_repo_file.",
+  input: z.object({ id: prId, path: z.string().optional().describe('Filter diff to a specific file path') }),
+  writes: false,
+  context: IN_REPO,
+  args: [prArg],
+  options: [{ flags: '--path <p>', field: 'path', description: 'Filter diff to a specific file path' }],
+  examples: [
+    { ...inRepo, id: 42 },
+    { ...inRepo, id: 42, path: 'src/app.ts' },
+  ],
+  run: async (input, ctx) => {
+    const pr = await getPR(ctx, input.id);
+    const source = pr.lastMergeSourceCommit?.commitId;
+    const target = pr.lastMergeTargetCommit?.commitId;
+    if (!source || !target) {
+      // Not computed yet is not "no changes": unknown stays null.
+      ctx.warn({ code: 'ADO_PR_NO_MERGE_COMMITS', message: `Pull request ${input.id} has no merge commits yet, so its changes are unknown. Read it again once Azure DevOps has computed its merge (data.mergeStatus in ado pr get).` });
+      return { changes: null };
+    }
+    // The first page carries the counts and commits; each page says whether it ends the list (allChangesIncluded), and the next one starts past what has come.
+    let first: CommitDiff | undefined;
+    let seen = 0;
+    const query = { baseVersion: target, baseVersionType: 'commit', targetVersion: source, targetVersionType: 'commit', diffCommonCommit: 'true', $top: DIFF_PAGE };
+    const changesOf = (body: unknown) => (body as CommitDiff | undefined)?.changes ?? [];
+    const { items } = await paginate<NonNullable<CommitDiff['changes']>[number]>(
+      {
+        kind: 'nextPageKey',
+        param: '$skip',
+        items: changesOf,
+        key: (body) => {
+          const page = changesOf(body).length;
+          seen += page;
+          return (body as { allChangesIncluded?: boolean } | undefined)?.allChangesIncluded === false && page > 0 ? String(seen) : undefined;
+        },
+      },
+      async (params) => {
+        const page = await raw(ctx, `${repoPath(ctx)}/diffs/commits`, { ...query, $skip: 0, ...params });
+        first ??= page.body as CommitDiff;
+        return page;
+      },
+      { what: `Azure DevOps diff of pull request ${input.id}` },
+    );
+    // Every page is in, so the first page's allChangesIncluded no longer describes the answer.
+    const data: CommitDiff = { ...first, allChangesIncluded: true, changes: items };
+    if (input.path) {
+      const needle = input.path.startsWith('/') ? input.path : `/${input.path}`;
+      data.changes = items.filter((c) => c.item?.path === needle);
+    }
+    return data;
+  },
+});
+
+export const repoListBuildsCommand = adoArea.command({
+  path: ['ado', 'pr', 'builds'],
+  description: 'List builds associated with a pull request',
+  toolDescription:
+    "Lists every build of the pull request's merge ref (refs/pull/<id>/merge), the validation builds its branch policies run, following continuation tokens. With limit, returns at most that many; pass meta.page.nextCursor as cursor for the next page.",
+  input: z.object({ id: prId, limit: limitField('builds'), cursor: cursorField }),
+  writes: false,
+  context: IN_REPO,
+  args: [prArg],
+  options: pageOptions('builds'),
+  examples: [{ ...inRepo, id: 42 }, { ...inRepo, id: 42, limit: 1 }, { ...inRepo, id: 42, limit: 1, cursor: exampleCursor('abc12345') }],
+  run: (input, ctx) =>
+    headerPages(ctx, `${projectPath(ctx)}/_apis/build/builds`, { branchName: `refs/pull/${input.id}/merge` }, `Azure DevOps builds of pull request ${input.id}`, pageOf(input)),
+});
+
 export const pullRequestCommands = [
   repoListPrsCommand,
   repoGetPrCommand,
@@ -367,4 +465,7 @@ export const pullRequestCommands = [
   repoApproveCommand,
   repoUnapproveCommand,
   repoWaitForAuthorCommand,
+  repoListFilesCommand,
+  repoDiffCommand,
+  repoListBuildsCommand,
 ];

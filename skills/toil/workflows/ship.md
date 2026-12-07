@@ -77,7 +77,7 @@ answer the review on #12"), do that flow and its round bookkeeping, nothing else
    |------|-------------|---------|
    | GitHub | `toil github commit checks <head-sha>` | none through toil: take the log from the person, or reproduce with the gate |
    | Bitbucket | `toil bitbucket pr builds <id>` | Cloud: `toil bitbucket pipeline logs <pipeline> <step>` |
-   | Azure DevOps | Server: `toil ado pr builds <id>`, then `toil ado run get <id>` | Server: `toil ado run logs <id> --log-id <n>` |
+   | Azure DevOps | `toil ado pr builds <id>`; on Server then `toil ado run get <id>`, on Services also `toil ado pr get <id> --include checks` | Server: `toil ado run logs <id> --log-id <n>`. Services: none through toil: take the log from the person, or reproduce with the gate |
 
 2. **Condense the log** (save its text to a file in the workspace first):
    `toil util log --input-file <file> --level error --context 3`.

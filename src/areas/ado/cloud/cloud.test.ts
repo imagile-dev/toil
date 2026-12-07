@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { testContext } from '../../../../test/harness/context.js';
 import type { Route } from '../../../../test/harness/fake-fetch.js';
-import { change, iteration, ME, ORG_URL, REPO, SHA, config as fixtureConfig, files as fixtureFiles, pr, prCommit, prStatus, routes as fixtureRoutes, threads, workItem, BOARD, DEFAULT_TEAM, backlogItems, backlogs, board, boards, bugStates, sprintItems, teamIterations } from '../../../../test/fixtures/ado-cloud-data.js';
+import { build, change, iteration, ME, ORG_URL, REPO, SHA, config as fixtureConfig, files as fixtureFiles, pr, prCommit, prStatus, routes as fixtureRoutes, threads, workItem, BOARD, DEFAULT_TEAM, backlogItems, backlogs, board, boards, bugStates, sprintItems, teamIterations } from '../../../../test/fixtures/ado-cloud-data.js';
 import { commandName, type AnyCommand } from '../../../core/command.js';
 import { ToilError } from '../../../core/errors.js';
 import { execute } from '../../../core/run.js';
@@ -376,6 +376,130 @@ describe('pull requests', () => {
     const { envelope, calls } = await run('pr abandon', { ...inRepo, id: 42 });
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('reading a change on Services (#691)', () => {
+  const OTHER = 'def67890abc12345def67890abc12345def67890';
+
+  it('pr files returns every page of the latest iteration\'s changes', async () => {
+    const { calls, data } = await run('pr files', { ...inRepo, id: 42 });
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      `GET ${R}/pullrequests/42/iterations?api-version=7.1`,
+      `GET ${R}/pullrequests/42/iterations/2/changes?api-version=7.1`,
+      `GET ${R}/pullrequests/42/iterations/2/changes?api-version=7.1&%24skip=1`,
+    ]);
+    expect(data).toEqual([change(1, '/src/app.ts'), change(2, '/README.md')]);
+  });
+
+  it('pr diff diffs the source from its common commit with the target, and keeps the counts', async () => {
+    const { calls, data } = await run('pr diff', { ...inRepo, id: 42 });
+    expect(calls).toEqual([
+      { method: 'GET', url: `${R}/pullrequests/42?api-version=7.1`, headers: GET_HEADERS, body: undefined },
+      {
+        method: 'GET',
+        url: `${R}/diffs/commits?api-version=7.1&baseVersion=${OTHER}&baseVersionType=commit&targetVersion=${SHA}&targetVersionType=commit&diffCommonCommit=true&%24top=100&%24skip=0`,
+        headers: GET_HEADERS,
+        body: undefined,
+      },
+    ]);
+    expect(data).toMatchObject({ aheadCount: 1, behindCount: 0, commonCommit: OTHER, allChangesIncluded: true });
+    expect((data as { changes: Array<{ item: { path: string } }> }).changes.map((c) => c.item.path)).toEqual(['/src/app.ts', '/README.md']);
+  });
+
+  it('pr diff reads every page, and --path keeps one file, adding the leading /', async () => {
+    const item = (n: number) => ({ item: { path: `/f${n}.ts` }, changeType: 'add' });
+    const paged: Route[] = [
+      {
+        path: `${REPO}/diffs/commits`,
+        respond: (r) =>
+          new URL(r.url).searchParams.get('$skip') === '0'
+            ? { json: { allChangesIncluded: false, changes: Array.from({ length: 100 }, (_, i) => item(i)), aheadCount: 3, behindCount: 1, commonCommit: OTHER } }
+            : { json: { allChangesIncluded: true, changes: [item(100)] } },
+      },
+    ];
+    const short: Route[] = [
+      {
+        path: `${REPO}/diffs/commits`,
+        respond: (r) =>
+          new URL(r.url).searchParams.get('$skip') === '0'
+            ? { json: { allChangesIncluded: false, changes: [item(1)], aheadCount: 3, behindCount: 1, commonCommit: OTHER } }
+            : { json: { allChangesIncluded: true, changes: [item(2)] } },
+      },
+    ];
+    const { calls, data } = await run('pr diff', { ...inRepo, id: 42, path: 'f100.ts' }, paged);
+    expect(calls.map((c) => new URL(c.url).searchParams.get('$skip'))).toEqual([null, '0', '100']);
+    expect(data).toEqual({ allChangesIncluded: true, changes: [item(100)], aheadCount: 3, behindCount: 1, commonCommit: OTHER });
+    // A short page that says more remain is not the last.
+    const more = await run('pr diff', { ...inRepo, id: 42 }, short);
+    expect(more.calls.map((c) => new URL(c.url).searchParams.get('$skip'))).toEqual([null, '0', '1']);
+    expect((more.data as { changes: unknown[] }).changes).toEqual([item(1), item(2)]);
+  });
+
+  it('pr diff on a pull request with no merge commits yet says its changes are unknown, with one request', async () => {
+    const routes: Route[] = [{ path: `${REPO}/pullrequests/42`, respond: { json: { pullRequestId: 42, status: 'active' } } }];
+    const { calls, data, envelope } = await run('pr diff', { ...inRepo, id: 42 }, routes);
+    expect(calls).toHaveLength(1);
+    expect(data).toEqual({ changes: null });
+    expect(envelope.meta.warnings).toEqual([expect.objectContaining({ code: 'ADO_PR_NO_MERGE_COMMITS' })]);
+  });
+
+  it("pr builds lists the merge ref's builds, every page, and --limit pages with a cursor", async () => {
+    const { calls, data } = await run('pr builds', { ...inRepo, id: 42 });
+    expect(calls.map((c) => c.url)).toEqual([
+      `${P}/_apis/build/builds?api-version=7.1&branchName=refs%2Fpull%2F42%2Fmerge`,
+      `${P}/_apis/build/builds?api-version=7.1&branchName=refs%2Fpull%2F42%2Fmerge&continuationToken=abc12345`,
+    ]);
+    expect(data).toEqual([build(101), build(102)]);
+    const one = await run('pr builds', { ...inRepo, id: 42, limit: 1 });
+    expect(one.data).toEqual([build(101)]);
+    expect(one.envelope.meta.page?.nextCursor).toEqual(expect.any(String));
+  });
+
+  it('repo file reads what the path is, then its text at the commit that answer named', async () => {
+    const { calls, data } = await run('repo file', { ...inRepo, path: 'CLAUDE.md', ref: 'main' });
+    expect(calls.map((c) => c.url)).toEqual([
+      `${R}/items?api-version=7.1&path=%2FCLAUDE.md&includeContentMetadata=true&%24format=json&versionDescriptor.version=main&versionDescriptor.versionType=branch`,
+      `${R}/items?api-version=7.1&path=%2FCLAUDE.md&includeContent=true&%24format=json&versionDescriptor.version=${SHA}&versionDescriptor.versionType=commit`,
+    ]);
+    expect(data).toEqual({ path: '/CLAUDE.md', commitId: SHA, objectId: OTHER, content: 'contents of /CLAUDE.md\n' });
+  });
+
+  it.each([
+    ['refs/heads/release/1.2', 'release%2F1.2', 'branch'],
+    ['refs/tags/v1.0', 'v1.0', 'tag'],
+    [OTHER.toUpperCase(), OTHER.toUpperCase(), 'commit'],
+    ['abc1234', 'abc1234', 'branch'],
+  ])('repo file --ref %s asks for %s as a %s', async (ref, version, type) => {
+    const { calls } = await run('repo file', { ...inRepo, path: 'a.md', ref });
+    expect(calls[0]!.url).toContain(`&versionDescriptor.version=${version}&versionDescriptor.versionType=${type}`);
+  });
+
+  it('repo file without --ref reads the default branch, sending no version', async () => {
+    const { calls } = await run('repo file', { ...inRepo, path: 'README.md' });
+    expect(calls[0]!.url).not.toContain('versionDescriptor');
+  });
+
+  it('repo file on a binary file returns content null with a warning, and reads no content', async () => {
+    const { calls, data, envelope } = await run('repo file', { ...inRepo, path: 'docs/logo.png' });
+    expect(calls).toHaveLength(1);
+    expect(data).toEqual({ path: '/docs/logo.png', commitId: SHA, objectId: OTHER, content: null });
+    expect(envelope.meta.warnings).toEqual([expect.objectContaining({ code: 'ADO_FILE_BINARY' })]);
+  });
+
+  it('repo file on a folder is INVALID_INPUT, and a path with .. is refused before any request', async () => {
+    const folder = await run('repo file', { ...inRepo, path: 'src' });
+    expect(folder.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: '/src in imagile-api is a folder, not a file.' });
+    expect(folder.calls).toHaveLength(1);
+    const escape = await run('repo file', { ...inRepo, path: 'src/../CLAUDE.md' });
+    expect(escape.envelope.error?.code).toBe('INVALID_INPUT');
+    expect(escape.calls).toEqual([]);
+  });
+
+  it('repo file on a Server connection is UNSUPPORTED before any request', async () => {
+    const { envelope, calls } = await run('repo file', { ...inRepo, path: 'README.md', connection: 'ado' }, [], { ...fixtureConfig, ado: { baseUrl: 'https://ado.imagile.dev', pat: 'test-pat' } });
+    expect(envelope.error?.code).toBe('UNSUPPORTED');
+    expect(calls).toEqual([]);
   });
 });
 
