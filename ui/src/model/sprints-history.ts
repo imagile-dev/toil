@@ -7,7 +7,7 @@
  *
  *  - committed  in the sprint when it started (not added after).
  *  - added      joined after the sprint's start, from the item's sprint history.
- *  - done       resolved by the sprint's end.
+ *  - done       resolved by the sprint's end; while it runs, everything done now.
  *  - carried    still not done at its end and in a sprint that starts later.
  *
  * Without an item's history nobody can say whether it was there at the start,
@@ -52,23 +52,32 @@ function joinedLate(item: WorkItem, sprint: { name: string; start: string }): bo
   return item.history.iterations.some((c) => c.to.includes(sprint.name) && !c.from.includes(sprint.name) && Date.parse(c.at) > start);
 }
 
+/** When a sprint ends: one given as midnight exactly is the start of its last day (Azure DevOps' finishDate, a GitHub milestone's due date), so the end of that day. */
+const lastMoment = (end: string) => Date.parse(end) + (/T00:00:00(\.0+)?Z$/.test(end) ? 86_400_000 : 0);
+
 /** Each sprint the items name, in the order they started. */
 export function sprintStories(items: WorkItem[], now: string): SprintStory[] {
   const sprints = new Map<string, { name: string; start: string; end: string }>();
   for (const i of items) {
     for (const s of membership(i)) {
-      if (!s.start || !s.end || sprints.has(s.name)) continue;
-      sprints.set(s.name, { name: s.name, start: s.start, end: s.end });
+      if (!s.start || !s.end) continue;
+      // One sprint across trackers, by name, from the earliest start any copy gives to the latest end (model/sprint.ts).
+      const had = sprints.get(s.name);
+      if (!had) sprints.set(s.name, { name: s.name, start: s.start, end: s.end });
+      else sprints.set(s.name, { name: s.name, start: Date.parse(s.start) < Date.parse(had.start) ? s.start : had.start, end: lastMoment(s.end) > lastMoment(had.end) ? s.end : had.end });
     }
   }
   const ordered = [...sprints.values()].sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
   const unit = estimateUnit(items);
   return ordered.map((s) => {
     const members = items.filter((i) => membership(i).some((m) => m.name === s.name));
-    const closed = Date.parse(s.end) <= Date.parse(now);
+    const end = lastMoment(s.end);
+    const closed = end <= Date.parse(now);
     const late = new Map(members.map((i) => [i.id, joinedLate(i, s)]));
     const known = members.some((i) => late.get(i.id) !== null);
-    const done = members.filter((i) => i.statusCategory === 'DONE' && i.resolved !== null && Date.parse(i.resolved) <= Date.parse(s.end));
+    // Done by the end. While the sprint runs, everything done now is done inside it, dated or not, so the Stand-up's
+    // and the Summary's "done" and this one agree (#685); once it has ended, only a resolved date can say when.
+    const done = members.filter((i) => i.statusCategory === 'DONE' && (i.resolved === null ? !closed : Date.parse(i.resolved) <= end));
     const isDone = new Set(done.map((i) => i.id));
     const later = (i: WorkItem) => membership(i).some((m) => m.start !== null && m.start > s.start && m.name !== s.name);
     const notDone = members.filter((i) => !isDone.has(i.id));

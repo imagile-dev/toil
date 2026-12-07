@@ -687,11 +687,11 @@ person's answers, which belong to those categories, are left out of another set'
 
 One section per release that is not out yet, and the latest one that is: how much is in it, how much is done, what was added
 since it started, what is open past its date, and a burn-up toward its date with the scope line. "Added since it started" needs
-the release's start date from the tracker; without one it is a dash that says so, never 0. The burn-up has "Done" and "Scope" in its legend and a thin rule at the due date.
+the release's start date from the tracker; without one it is a dash that says so, never 0 (a GitHub milestone keeps none, and it says that). Each release says whose it is beside its name ("GitHub milestone", "Jira fix version"): a GitHub milestone named after the sprint is that repository's milestone, not the whole sprint across trackers, so its figures can differ from the sprint's on purpose (#685). The burn-up has "Done" and "Scope" in its legend and a thin rule at the due date.
 
 ### Sprints
 
-Velocity first: "Done per sprint: 18 to 25 items over the last five sprints (median 20)", with points when estimates were read. The chart stacks each sprint's done work as committed (in the sprint when it started) and added (joined after it started), with what was carried over to a later sprint and what was not done. **Split by** switches the columns to category (work mix per sprint), planned or unplanned, or team. One line per sprint beneath says what happened to it, each figure a door. Committed and added need each item's sprint history; without it they are dashes.
+Velocity first: "Done per sprint: 18 to 25 items over the last five sprints (median 20)", with points when estimates were read. The chart stacks each sprint's done work as committed (in the sprint when it started) and added (joined after it started), with what was carried over to a later sprint and what was not done. **Split by** switches the columns to category (work mix per sprint), planned or unplanned, or team. One line per sprint beneath says what happened to it ("9 of 66 items done"), each figure a door. A sprint is one sprint across trackers, by name, as on the Summary; while it runs, done is everything done so far, the same count the Stand-up gives, and once it has ended, only what was resolved by its end (#685). Committed and added need each item's sprint history; without it they are dashes.
 
 ### Where we're working
 
@@ -972,7 +972,7 @@ days you pick (`#/project/<name>/standup/<from>/<to>`, or `/<day>` for one), and
 same days always give the same report.
 
 - **No title, one source line.** The page has no heading of its own; one line says where it came from ("From the worklog, as of the sync at 13 Oct 07:55 UTC") and which trackers' comments were read, and the (i) holds the rest. One row of controls: a menu of days (since the last working day, today, last 7 days, this sprint, or custom dates), which apply at once, and **Copy text**.
-- **The team in one line:** the sprint ("Sprint 26: day 7 of 10, 7 of 25 done"), then scope changes and builds that broke or recovered, each chip one line cut to its box (the full text on hover), folded after three.
+- **The team in one line:** the sprint ("Sprint 26: day 7 of 10, 7 of 25 items done": items, where the card and the Summary count points), then scope changes and builds that broke or recovered, each chip one line cut to its box (the full text on hover), folded after three.
 - **Then each person, agents included,** as a small block: a small person (an agent has its own shape) and the name, then five rows in a fixed order, **Done** (items moved into a done status, pull requests merged or closed), **In progress**, **Blocked** (a new blocker, a failed build of their pull request, a pull request waiting on review for 2 working days or more), **Next** (current-sprint items assigned to them and not started) and **Comments**. Each row is a few chips (key and a short title; the full text on hover), folded after three with "+N". An empty row is a `–` (read aloud as "none", or "not read yet" where nothing was read). A person with nothing at all is one line. People sit in two or three columns on a wide screen.
 - **Comments are the reminder.** A person's comments in the days, and, first and marked with a "?" and "no reply, N d", every question they asked that nobody else has answered since, however old. Jira's comments come with the search (`comment` is one of the fields it asks for, so no extra requests), kept as OWI's optional `comments`; Toil UI does not read pull request or other trackers' comments yet, and the source line says so.
 - **People** come from the Toil project's `people`, so one person's Jira, Azure DevOps and GitHub accounts land under one name. An account the Toil project doesn't map gets its own block, named with its area and id; the People view suggests where it belongs.
@@ -1018,7 +1018,7 @@ running those commands through `@imagile-dev/toil/api`, never by editing a file:
 - **Bounds and time limit:** toil has no command for these, so they are under
   Settings, General, **Advanced**, shown read-only.
 - **Usage:** how toil is used on this machine, from `toil audit stats`, which
-  reads only toil's local audit log. It opens on a one-line summary of calls, failures and changes, without Toil UI's own background calls; behind **More detail** are calls per day, the split between Toil UI, the
+  reads only toil's local audit log. It opens on a one-line summary of calls, failures and changes, without Toil UI's own background calls but with the changes a person made from Toil UI (its writes, read from the audit log's `caller: toil-ui` lines, #685); behind **More detail** are calls per day, the split between Toil UI, the
   CLI and MCP, the commands used most, the ones that fail most with their top
   error code and its usual fix (and, on request, their recent failures from
   `toil audit list`), and the commands nothing called. It needs a toil with

@@ -115,7 +115,7 @@ export function SprintsView() {
           <ul className="sprint-lines" aria-label="Each sprint, in a line">
             {[...shown].reverse().map((s) => (
               <li key={s.name} data-sprint={s.name}>
-                <b>{s.name}</b>: <Door drill={open(s, 'done')}>{s.done.length} done</Door>
+                <b>{s.name}</b>: <Door drill={open(s, 'done')}>{s.done.length} of {s.all.length === 1 ? '1 item' : `${s.all.length} items`} done</Door>
                 {', '}
                 {s.added === null ? (
                   <>

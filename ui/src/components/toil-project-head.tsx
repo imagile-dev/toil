@@ -102,7 +102,7 @@ export function MiniBurnup({ sprint }: { sprint: PreviewSprint }) {
 
 /**
  * A week of something, one point a day, as a small line with its total beside
- * it and the figures in words for a screen reader. Null counts are unknown, so
+ * it and the figures in words for a screen reader. The label says the window ("past 7 days"). Null counts are unknown, so
  * they draw a dash and no line (principle 12), never a flat zero.
  */
 export function Trend({ label, days }: { label: string; days: number[] | null }) {
@@ -122,7 +122,7 @@ export function Trend({ label, days }: { label: string; days: number[] | null })
     <li className="trend">
       <span className="trend__label">{label}</span>
       <span className="trend__total">{total}</span>
-      <svg className="trend__line" viewBox="0 0 100 20" preserveAspectRatio="none" role="img" aria-label={`${label}, past ${days.length} days, oldest first: ${days.join(', ')}. ${total} in all.`}>
+      <svg className="trend__line" viewBox="0 0 100 20" preserveAspectRatio="none" role="img" aria-label={`${label}, a day at a time, oldest first: ${days.join(', ')}. ${total} in all.`}>
         <polyline points={days.map((d, i) => `${x(i).toFixed(1)},${y(d).toFixed(1)}`).join(' ')} vectorEffect="non-scaling-stroke" />
       </svg>
     </li>

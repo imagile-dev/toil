@@ -40,7 +40,7 @@ export interface PreviewPerson {
 /** How many days the card's small trends cover. */
 export const TREND_DAYS = 7;
 
-/** Items closed and pull requests merged each day, oldest first, today last. A series is null where nothing it counts was read (principle 12): no work items, or no pull requests, is unknown, not zero. */
+/** Items done and pull requests merged each day, oldest first, today last. A series is null where nothing it counts was read (principle 12): no work items, or no pull requests, or none of them dated, is unknown, not zero. */
 export interface PreviewTrend {
   closed: number[] | null;
   merged: number[] | null;
@@ -110,7 +110,12 @@ export function previewOf(d: ToilProjectData, now: string, since: string | null)
   const view = people({ toilProject: d.name, entries: d.people ?? [], wipLimit: d.wipLimit ?? null, items: d.items, changes: prs, now });
   const who = [...view.people, ...view.unmapped].map((c) => ({ key: c.who.key, name: c.who.name, kind: c.who.kind }));
   const changedSince = since === null ? null : d.items.filter((i) => i.updated !== null && i.updated > since).length + prs.filter((c) => c.updated !== null && c.updated > since).length;
-  const closed = d.items.length > 0 ? perDay(d.items.filter(isDone).map((i) => doneAt(i) ?? i.resolved), now) : null;
-  const merged = prs.length > 0 ? perDay(prs.filter((c) => c.state === 'MERGED').map((c) => c.mergedAt), now) : null;
+  // A finished item or a merged pull request with no date says nothing about which day it fell on: when every one is
+  // undated the series is unknown, never a flat line of zeros (#685).
+  const doneDates = d.items.filter(isDone).map((i) => doneAt(i) ?? i.resolved);
+  const mergeDates = prs.filter((c) => c.state === 'MERGED').map((c) => c.mergedAt);
+  const dated = (stamps: Array<string | null | undefined>) => stamps.length === 0 || stamps.some((s) => s);
+  const closed = d.items.length > 0 && dated(doneDates) ? perDay(doneDates, now) : null;
+  const merged = prs.length > 0 && dated(mergeDates) ? perDay(mergeDates, now) : null;
   return { sprint, trend: { closed, merged }, inProgress, blocked, awaitingReview, people: who, changedSince, motion: inProgress + blocked + awaitingReview };
 }

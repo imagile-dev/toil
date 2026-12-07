@@ -57,6 +57,19 @@ export interface Release {
   date: string | null;
   start: string | null;
   released: boolean;
+  /** The areas of the items that hold it, sorted: which tracker's release this is (a GitHub milestone, a Jira fix version). */
+  areas: string[];
+}
+
+/**
+ * What a release is, in its tracker's own word, so a screen says what its figures count (#685): a GitHub milestone
+ * that is also the sprint is that one repository's milestone, not the whole sprint across trackers.
+ */
+export function releaseKind(release: Pick<Release, 'areas'>): string {
+  const families = [...new Set(release.areas.map((a) => a.split('-')[0]!))];
+  if (families.length === 1 && families[0] === 'github') return 'GitHub milestone';
+  if (families.length === 1 && families[0] === 'jira') return 'Jira fix version';
+  return families.length ? `release in ${families.map((f) => sourceLabel(f)).join(' and ')}` : 'release';
 }
 
 export interface WorkInsights {
@@ -166,7 +179,7 @@ function makeInsights(items: WorkItem[], people: InsightsPerson[], now: string, 
   for (const i of items) {
     for (const r of i.releases ?? []) {
       const prior = seen.get(r.name);
-      seen.set(r.name, { name: r.name, date: dayOf(r.date) ?? prior?.date ?? null, start: r.start ?? prior?.start ?? null, released: r.released === true || prior?.released === true });
+      seen.set(r.name, { name: r.name, date: dayOf(r.date) ?? prior?.date ?? null, start: r.start ?? prior?.start ?? null, released: r.released === true || prior?.released === true, areas: [...new Set([...(prior?.areas ?? []), i.source.area])].sort() });
     }
   }
   const releases = [...seen.values()];
@@ -445,10 +458,15 @@ export function nextRelease(ins: WorkInsights): ReleaseLine | null {
   return { release, scope, doneShare: scope.total === 0 ? null : scope.done / scope.total, daysLeft: release.date === null ? null : daysUntil(ins.today, release.date) };
 }
 
-/** "2.4 due 21 Nov: 76% done, 8 added since it started". The added clause is a floor that needs a start date, so without one it says so rather than saying 0. */
+/** "2.4 (Jira fix version) due 21 Nov: 76% done, 8 added since it started". The added clause is a floor that needs a start date, so without one it says so rather than saying 0; a GitHub milestone keeps none, and it says that. */
 export function releaseSentence(r: ReleaseLine): string {
   const due = r.release.date === null ? 'has no date' : `due ${dayWords(r.release.date)}`;
   const done = r.doneShare === null ? 'nothing in it yet' : `${percentText(r.doneShare)} done`;
-  const added = r.scope.added === null ? 'no start date, so what was added since is not known' : `${r.scope.added} added since it started`;
-  return `${r.release.name} ${due}: ${done}, ${added}`;
+  const added = r.scope.added === null ? `${noStartWhy(r.release)}, so what was added since is not known` : `${r.scope.added} added since it started`;
+  return `${r.release.name} (${releaseKind(r.release)}) ${due}: ${done}, ${added}`;
+}
+
+/** Why a release has no start date, in a few words: GitHub milestones keep none; any other tracker's release simply wasn't given one. */
+export function noStartWhy(release: Pick<Release, 'areas'>): string {
+  return releaseKind(release) === 'GitHub milestone' ? 'GitHub milestones keep no start date' : 'no start date';
 }
