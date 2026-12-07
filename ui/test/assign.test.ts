@@ -330,6 +330,10 @@ describe('placeholders in a rewrite (#657)', () => {
     const row = (after: string) => ({ diff: [{ field: 'description', before: '', after }] });
     expect(proposalGaps(row('1. Open [GAP: which page].\n2. Set up [gap - which card].\n3. [TODO] then [ TBD ] and [FILL IN: the amount]'))).toEqual(['which page', 'which card', 'TODO', 'TBD', 'the amount']);
     expect(proposalGaps(row('Given [a saved card] When it is charged Then [x] is shown'))).toEqual([]);
+    // A Markdown link's text is not a placeholder, and one the item already had isn't the agent's to answer for.
+    expect(proposalGaps(row('See the [Todo list](https://example.com/todo) first.'))).toEqual([]);
+    expect(proposalGaps({ diff: [{ field: 'description', before: 'Owner: [TBD]', after: 'Owner: [TBD]\nGiven a card When it is charged Then a receipt shows' }] })).toEqual([]);
+    expect(proposalGaps({ diff: [{ field: 'description', before: 'Owner: [TBD]', after: 'Owner: [TBD]\nOpen [GAP: which page]' }] })).toEqual(['which page']);
     expect(gapsText(['which page'], 'Jira')).toBe('This rewrite still has one gap to fill: which page. Applying it would write that placeholder into the item as it is, so Apply stays off. Answer the questions in Jira and ask for a new rewrite, or dismiss this one.');
   });
 });

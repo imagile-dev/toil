@@ -183,3 +183,19 @@ describe('Sync and judge again after a write (#657)', () => {
     expect(again.view.verdicts[id]?.length).toBeGreaterThan(0);
   });
 });
+
+describe('a write that lands while a sync is running (#657)', () => {
+  it('stays owed: a sync settles only the marks made before it started', () => {
+    let clock = '2026-12-07T18:00:00.000Z';
+    const rereads = new Rereads(() => clock);
+    rereads.mark('p', ['jira:A']);
+    clock = '2026-12-07T18:00:05.000Z';
+    rereads.mark('p', ['jira:B']);
+    // A sync that started at 18:00:02 read both back, but B's write came after it began.
+    rereads.done('p', 'jira:A', '2026-12-07T18:00:02.000Z');
+    rereads.done('p', 'jira:B', '2026-12-07T18:00:02.000Z');
+    expect(rereads.owedBy('p')).toEqual(['jira:B']);
+    rereads.done('p', 'jira:B', '2026-12-07T18:00:06.000Z');
+    expect(rereads.owedBy('p')).toEqual([]);
+  });
+});

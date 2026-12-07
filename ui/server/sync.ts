@@ -607,7 +607,7 @@ export class SyncService {
       }
       const failedSource = sources.find((s) => s.area === item.source.area && !s.ok);
       const failed = run.readBackFailed.get(id) ?? (failedSource ? failedSource.error ?? `${failedSource.area} failed` : run.readBack.has(id) ? null : "this sync didn't list it, so it wasn't read again");
-      if (failed === null) rereads.done(run.toilProject, id);
+      if (failed === null) rereads.done(run.toilProject, id, run.startedAt);
       else rereads.failed(run.toilProject, id, failed);
     }
   }

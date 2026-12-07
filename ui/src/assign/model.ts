@@ -502,9 +502,14 @@ export function applyResultText(a: Pick<Assignment, 'proposals'>, proposalId: st
  * apply it (src/assign/queue.ts). A placeholder is filed in the text for someone to fill, which is how most forms
  * ended up with a field labelled "Other (please specify)" that nobody has ever specified.
  */
-const PLACEHOLDER = /\[\s*(GAP|TODO|TBD|FIXME|PLACEHOLDER|FILL(?:[ _-]?IN)?)\b\s*[:\-–]?\s*([^\]]*)\]/gi;
+// Not a Markdown link's text (`[Todo list](…)`), and not a placeholder the item already had: a rewrite keeps the item's
+// own words, so a "[TBD]" written by a person before the agent came along would otherwise switch Apply off for good.
+const PLACEHOLDER = /\[\s*(GAP|TODO|TBD|FIXME|PLACEHOLDER|FILL(?:[ _-]?IN)?)\b\s*[:\-–]?\s*([^\]]*)\](?!\()/gi;
 export function proposalGaps(p: Pick<AssignedProposal, 'diff'>): string[] {
-  return p.diff.flatMap((r) => [...r.after.matchAll(PLACEHOLDER)].map((m) => m[2]!.replace(/\s+/g, ' ').trim() || m[1]!.toUpperCase()));
+  return p.diff.flatMap((r) => {
+    const had = new Set([...(r.before ?? '').matchAll(PLACEHOLDER)].map((m) => m[0].toLowerCase()));
+    return [...r.after.matchAll(PLACEHOLDER)].filter((m) => !had.has(m[0].toLowerCase())).map((m) => m[2]!.replace(/\s+/g, ' ').trim() || m[1]!.toUpperCase());
+  });
 }
 
 /** The card's line for a proposal with gaps: how many, and what each asks for. */

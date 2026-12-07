@@ -47,9 +47,14 @@ export class Rereads {
     return [...(this.owed.get(toilProject)?.keys() ?? [])];
   }
 
-  /** The item was read back: its cached copy is the tracker's own again. */
-  done(toilProject: string, id: string) {
+  /**
+   * The item was read back: its cached copy is the tracker's own again. With `readSince`, only a mark made before
+   * then is settled: a write that landed while the sync was already running may postdate the copy it read.
+   */
+  done(toilProject: string, id: string, readSince?: string) {
     const of = this.owed.get(toilProject);
+    const entry = of?.get(id);
+    if (entry && readSince !== undefined && entry.at > readSince) return;
     of?.delete(id);
     if (of && !of.size) this.owed.delete(toilProject);
   }
