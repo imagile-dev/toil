@@ -96,3 +96,19 @@
 /* Stacked cards on a page: one section gap between neighbours, in every view and theme. Cards inside a grid, list or
    stack already get their gap from it, so this only covers cards that sit directly in the page, which had none. */
 main > .l-card + .l-card, main > * + .l-card { margin-top: var(--section-gap, 1.5rem); }
+
+/* A declared truncation, opened (#649): by a tap or click (data-open), by its own keyboard focus, or by the keyboard
+   focus of the control around or inside it. It wraps to its full length in place. !important because it undoes every
+   view's own cut, each written at its own specificity, and this is the one rule meant to win over all of them. */
+:is([data-truncate][data-open], [data-truncate]:focus-visible, [data-truncate]:has(:focus-visible, [data-focus-visible]), :is(a[href], button, [role="button"], [role="link"]):is(:focus-visible, [data-focus-visible]) [data-truncate]),
+:is([data-truncate][data-open], [data-truncate]:focus-visible, [data-truncate]:has(:focus-visible, [data-focus-visible]), :is(a[href], button, [role="button"], [role="link"]):is(:focus-visible, [data-focus-visible]) [data-truncate]) *:not(.sr-only) {
+  white-space: normal !important;
+  text-overflow: clip !important;
+  overflow: visible !important;
+  /* A text clamped to a few lines (a stand-up comment on a phone) unclamps, or its later lines would spill past its box. */
+  -webkit-line-clamp: none !important;
+  line-clamp: none !important;
+  overflow-wrap: anywhere;
+}
+:is([data-truncate][data-open], [data-truncate]:focus-visible, [data-truncate]:has(:focus-visible, [data-focus-visible])).l-path__text { display: inline; }
+[data-truncate][tabindex]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 0.2rem; }
