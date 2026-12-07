@@ -206,28 +206,40 @@ function prParts(change: string): { repo: string; number: string } {
   return { repo: change.slice(change.indexOf(':') + 1, hash), number: change.slice(hash + 1) };
 }
 
-/** Every string value in a tool result, never its keys: a file has to be one of these, not a fragment of the envelope. */
-function valuesIn(text: string): string[] {
-  const out: string[] = [];
-  const walk = (v: unknown): void => {
-    if (typeof v === 'string') out.push(v);
-    else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+/** The keys a files read holds a path under: GitHub's \`filename\` and \`previous_filename\`, Azure DevOps' \`path\` and \`originalPath\`. */
+const PATH_KEYS = new Set(['filename', 'previous_filename', 'path', 'originalPath']);
+
+/**
+ * What a tool result offers as paths and as diff text: a string under one of
+ * the path keys is a path, and any string at all (a raw diff included) is text
+ * a diff's \`a/\` or \`b/\` path may be found in. Keys and other values
+ * (\`status: "modified"\`, a sha) are never a path.
+ */
+function readOf(text: string): { paths: string[]; texts: string[] } {
+  const paths: string[] = [];
+  const texts: string[] = [];
+  const walk = (v: unknown, key: string | null): void => {
+    if (typeof v === 'string') {
+      texts.push(v);
+      if (key !== null && PATH_KEYS.has(key)) paths.push(v);
+    } else if (Array.isArray(v)) v.forEach((x) => walk(x, null));
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k);
   };
   try {
-    walk(JSON.parse(text));
+    walk(JSON.parse(text), null);
   } catch {
-    out.push(text);
+    texts.push(text);
   }
-  return out;
+  return { paths, texts };
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Whether one value of a files or diff read names the file: the whole value (with or without a leading slash), or a diff's `a/` or `b/` path at a boundary. */
-function names(value: string, file: string, diff: boolean): boolean {
-  if (value === file || value === `/${file}`) return true;
-  return diff && new RegExp(`(^|\\s)[ab]/${escapeRe(file)}(\\s|$)`, 'm').test(value);
+/** Whether a read names the file: a path it holds (with or without a leading slash), or, in a diff, an \`a/\` or \`b/\` path at a boundary. */
+function names(read: { paths: string[]; texts: string[] }, file: string, diff: boolean): boolean {
+  if (read.paths.some((v) => v === file || v === `/${file}`)) return true;
+  const at = new RegExp(`(^|\\s)[ab]/${escapeRe(file)}(\\s|$)`, 'm');
+  return diff && read.texts.some((v) => at.test(v));
 }
 
 /**
@@ -246,7 +258,7 @@ function fileOf(seen: readonly SeenCall[], change: string, file: string, repos: 
       const named = owner ? `${owner}/${repo}` : repo;
       if (pr.repo !== named && !pr.repo.endsWith(`/${named}`)) return false;
     } else if (repos.size > 1) return false;
-    return valuesIn(c.text).some((v) => names(v, file, kind === 'diff'));
+    return names(readOf(c.text), file, kind === 'diff');
   });
 }
 

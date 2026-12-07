@@ -92,6 +92,11 @@ describe('checkAnswer', () => {
     const filesOf = (r: ReturnType<typeof checkAnswer>) => r.suggestions.flatMap((s) => s.evidence.flatMap((e) => (e.kind === 'code' ? e.files : [])));
     // The reviewer's case: a key and pieces of the one real path.
     expect(checkAnswer(answer([code(['export', 'filename', 'src', 'settlement'])]), opts()).suggestions).toEqual([]);
+    // Only a value under a path key is a path: GitHub's status and sha are not, and Azure DevOps' item.path is.
+    const github = { tool: 'github_pr_files', input: { number: 7 }, text: '[{"filename":"src/settlements/export.ts","status":"modified","sha":"abc12345"}]' };
+    expect(checkAnswer(answer([code(['modified', 'abc12345'])]), opts({ seen: [github] })).suggestions).toEqual([]);
+    const ado = { tool: 'ado_pr_files', input: { id: 7 }, text: '[{"changeType":"edit","item":{"path":"/src/settlements/export.ts"}}]' };
+    expect(filesOf(checkAnswer(answer([code(['src/settlements/export.ts', 'edit'])]), opts({ seen: [ado] })))).toEqual(['src/settlements/export.ts']);
     const diff = { tool: 'github_pr_diff', input: { number: 7 }, text: JSON.stringify('diff --git a/src/settlements/export.ts b/src/settlements/export.ts\n+const rows = settle(batch);') };
     expect(filesOf(checkAnswer(answer([code(['src/settlements/export.ts', 'settle', 'rows'])]), opts({ seen: [diff] })))).toEqual(['src/settlements/export.ts']);
     // A repository is matched at a slash, and a read that names none counts only when the pull requests span one repository.
