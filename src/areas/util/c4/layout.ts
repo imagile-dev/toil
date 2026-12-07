@@ -659,7 +659,40 @@ function along(points: Point[], t: number): Point {
 }
 
 /** Whether any segment of `points` passes through `rect`. */
-const lineCrosses = (rect: Rect, points: readonly Point[]) => points.slice(1).some((p, k) => segmentCrosses(rect, points[k]!, p));
+export const lineCrosses = (rect: Rect, points: readonly Point[]) => points.slice(1).some((p, k) => segmentCrosses(rect, points[k]!, p));
+
+/** The side of a cell in `segmentIndex`'s grid, in pixels: about one label across. */
+const CELL = 80;
+
+/**
+ * Every arrow's segments filed by the grid cells their bounding box covers, so
+ * a label spot is tested only against the segments near it. Without it, the
+ * largest view a render may draw tried every spot against every segment and
+ * ran past the worker's deadline.
+ */
+function segmentIndex(edges: readonly EdgeRoute[]): (rect: Rect, except: EdgeRoute) => boolean {
+  const cells = new Map<string, Array<{ edge: EdgeRoute; a: Point; b: Point }>>();
+  const span = (lo: number, hi: number) => [Math.floor(lo / CELL), Math.floor(hi / CELL)] as const;
+  for (const edge of edges)
+    edge.points.slice(1).forEach((b, k) => {
+      const a = edge.points[k]!;
+      const [x0, x1] = span(Math.min(a.x, b.x), Math.max(a.x, b.x));
+      const [y0, y1] = span(Math.min(a.y, b.y), Math.max(a.y, b.y));
+      for (let x = x0; x <= x1; x++)
+        for (let y = y0; y <= y1; y++) {
+          const key = `${x},${y}`;
+          if (!cells.has(key)) cells.set(key, []);
+          cells.get(key)!.push({ edge, a, b });
+        }
+    });
+  return (rect, except) => {
+    const [x0, x1] = span(rect.x, rect.x + rect.width);
+    const [y0, y1] = span(rect.y, rect.y + rect.height);
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++) for (const s of cells.get(`${x},${y}`) ?? []) if (s.edge !== except && segmentCrosses(rect, s.a, s.b)) return true;
+    return false;
+  };
+}
 
 /** Where along an edge a label is tried first: the middle, then outwards. */
 const NEAR_MIDDLE = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
@@ -676,6 +709,7 @@ const WHOLE_EDGE = Array.from({ length: 19 }, (_, i) => (i + 1) / 20).sort((a, b
  */
 export function placeLabels(edges: EdgeRoute[], boxes: readonly Rect[]): void {
   const placed: Rect[] = [];
+  const onAnotherArrow = segmentIndex(edges);
   for (const e of edges) {
     const lines: TextLine[] = [
       ...(e.description ? wrapText(e.description, LABEL_WIDTH, EDGE_LABEL).map((text) => ({ text, size: EDGE_LABEL, bold: false })) : []),
@@ -690,8 +724,7 @@ export function placeLabels(edges: EdgeRoute[], boxes: readonly Rect[]): void {
         return [0, w / 2 + 8, -(w / 2 + 8)].map((shift) => ({ x: p.x + shift - w / 2, y: p.y - h / 2, width: w, height: h }));
       });
     const cost = (rect: Rect) => [...boxes, ...placed].reduce((sum, b) => sum + overlapArea(rect, { x: b.x - 4, y: b.y - 4, width: b.width + 8, height: b.height + 8 }), 0);
-    const others = edges.filter((o) => o !== e);
-    let rect = spots(WHOLE_EDGE).find((r) => cost(r) === 0 && !others.some((o) => lineCrosses(r, o.points)));
+    let rect = spots(WHOLE_EDGE).find((r) => cost(r) === 0 && !onAnotherArrow(r, e));
     if (!rect) {
       let best: { rect: Rect; cost: number } | undefined;
       for (const r of spots(NEAR_MIDDLE)) {

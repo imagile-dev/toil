@@ -1,5 +1,5 @@
 import { parseXml, XmlSyntaxError } from '../kit/xml.js';
-import { intersects, segmentCrosses, TOLERANCE, type Layout, type Point, type Rect } from './layout.js';
+import { intersects, lineCrosses, TOLERANCE, type Layout, type Point, type Rect } from './layout.js';
 import { XML_FORBIDDEN } from './svg.js';
 
 /**
@@ -8,8 +8,8 @@ import { XML_FORBIDDEN } from './svg.js';
  * every arrow starts and ends on the right boxes, no arrow passes behind a
  * box it doesn't join, no label covers a box, and no label sits on another
  * arrow's line. This runs beside the layout in the bounded worker, so it
- * returns plain counts, and the command turns them into `data.verified` and a C4_LAYOUT_CHECK warning per failed
- * check (kit/verify.ts). Quality assurance, in the traditional sense, would
+ * returns plain counts, and the command turns them into `data.verified` and
+ * a C4_LAYOUT_CHECK warning per failed check (kit/verify.ts). Quality assurance, in the traditional sense, would
  * have been a meeting about this.
  */
 
@@ -74,7 +74,7 @@ export function verifyLayout(layout: Layout): CheckRun[] {
     // Every box but the two the arrow joins, against every segment of the arrow.
     for (const n of nodes) {
       if (n.id === e.from || n.id === e.to) continue;
-      const crossed = e.points.slice(1).some((p, k) => segmentCrosses(n, e.points[k]!, p));
+      const crossed = lineCrosses(n, e.points);
       record('edges.clearOfBoxes', !crossed, `${arrow}, ${n.id}`, () => `the arrow ${arrow} passes behind "${n.id}"`);
     }
   }
@@ -90,8 +90,7 @@ export function verifyLayout(layout: Layout): CheckRun[] {
     const rect = e.label.rect;
     for (const o of layout.edges) {
       if (o === e) continue;
-      const crossed = o.points.slice(1).some((p, k) => segmentCrosses(rect, o.points[k]!, p));
-      record('labels.clearOfArrows', !crossed, `${e.from} -> ${e.to}, ${o.from} -> ${o.to}`, () => `the label of ${e.from} -> ${e.to} sits on the arrow ${o.from} -> ${o.to}`);
+      record('labels.clearOfArrows', !lineCrosses(rect, o.points), `${e.from} -> ${e.to}, ${o.from} -> ${o.to}`, () => `the label of ${e.from} -> ${e.to} sits on the arrow ${o.from} -> ${o.to}`);
     }
   }
   return [...runs.values()];

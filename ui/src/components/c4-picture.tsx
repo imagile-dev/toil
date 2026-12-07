@@ -87,8 +87,6 @@ function Lines({ lines, cx, top, fill, className, anchor = 'middle' }: { lines: 
   return <>{out}</>;
 }
 
-export { pathData };
-
 /** What a box or label shows, as one line: an accessible name has to hold the words on screen, in order (WCAG 2.5.3). */
 const visibleText = (lines: TextLine[]) => lines.map((l) => l.text).filter(Boolean).join(' ');
 
