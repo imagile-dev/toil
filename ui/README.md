@@ -155,8 +155,10 @@ filled, plus `projects list` and `projects show` for the Toil projects themselve
 - **What each card shows:** the current sprint with its working days left, points
   done and a small burn-up; how many items are in progress and blocked, and how many
   pull requests wait on a review; the people with work in it, as avatars; its sources
-  as badges; when it was last synced; and how many work items and pull requests
-  changed since this browser last opened its dashboard.
+  as badges; when it was last synced; how many work items and pull requests
+  changed since this browser last opened its dashboard; and two small trends for the
+  past 7 days, items done and code reviews merged, a dash rather than 0 when nothing
+  they count has a date (#685).
 - **Unknown is not zero (principle 12):** a Toil project that has never synced has
   read nothing, so its counts show a dash (`–`, spoken as "not read yet") instead of
   `0`, points nobody read say "no points read" instead of 0 of 0 (#652), and the sprint and "since you last looked" lines stay off until a sync has
@@ -565,7 +567,9 @@ A label with its control is one row, and rows stacked in a card line up (the Set
 ## Pull requests
 
 Each Toil project has a **Code reviews** page (`#/project/<name>/prs`), a step in from the Summary's waiting-review card
-and the command palette, built from OWI 0.2 changes:
+and the command palette, built from OWI 0.2 changes. Its first line counts the open ones by what each waits on
+("4 open across 2 repositories (2 waiting on a review, 1 waiting on its checks, 1 draft)"), so the card's
+waiting-on-review figure can be found here (#685).
 
 - **Waiting now:** the open pull requests, longest wait first, each with what it
   waits on (review, changes, checks, merge, or a draft its author holds), since when
