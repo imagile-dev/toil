@@ -29,7 +29,7 @@ import { AskBar } from '../components/ask.tsx';
 import { ItemDrawer } from '../components/briefing.tsx';
 import { Editable, SourceBadges } from '../components/toil-project-head.tsx';
 import { jobHref } from '../components/jobs.tsx';
-import { Scroller, useMediaQuery } from '../components/layout.tsx';
+import { Scroller, Truncate, useMediaQuery } from '../components/layout.tsx';
 import { Hint } from '../components/term.tsx';
 import { MoreIcon } from '../components/icons.tsx';
 import { NavButton } from '../components/nav-button.tsx';
@@ -148,9 +148,9 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
               <p className="toil-project-bar__desc">
                 <Editable bare field="description" toilProject={toilProject.name} value={toilProject.description} config={config ?? null} onSaved={described ?? (() => undefined)}>
                   {toilProject.description ? (
-                    <span className="toil-project-bar__desc-text" title={toilProject.description} data-truncate="">
+                    <Truncate className="toil-project-bar__desc-text" title={toilProject.description}>
                       {toilProject.description}
-                    </span>
+                    </Truncate>
                   ) : (
                     <span className="note">No description</span>
                   )}

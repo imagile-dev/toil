@@ -16,6 +16,8 @@
  *   row as label and value pairs.
  * - `Path` and `Url` show a long value cut in the middle, keeping its end,
  *   with the whole of it in a tooltip, to screen readers and on a copy button.
+ * - `Truncate` is every other text cut to fit (`data-truncate`): the whole of
+ *   it on hover, and on a tap, a click or keyboard focus too (#649).
  *
  * Unstyled beyond layout: colours come from the theme's tokens, and the CSS
  * is a static file (layout.css), so nothing writes a style at run time and the
@@ -24,9 +26,10 @@
  * delivered as `gap`.
  */
 
-import { useCallback, useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type ElementType, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ElementType, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import './layout.css';
 import { homeShort } from '../home-path.ts';
+import { matches } from '../shortcuts.ts';
 
 type Space = 'xs' | 'sm' | 'md' | 'lg';
 const cx = (...names: Array<string | false | undefined | null>) => names.filter(Boolean).join(' ');
@@ -204,6 +207,77 @@ export function Copy({ value, what }: { value: string; what: string }) {
   );
 }
 
+/** What already acts on a press. A cut text inside or around one leaves the press to it, and opens on that control's keyboard focus. */
+const CONTROL = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"]';
+
+/** True when the element, or anything in it, is cut: its content wider than its box. */
+function isCut(el: HTMLElement): boolean {
+  return [el, ...el.querySelectorAll<HTMLElement>('*')].some((n) => n.scrollWidth > n.clientWidth + 1);
+}
+
+/**
+ * Text cut to fit its box, a declared truncation (`data-truncate`, #649). The whole text is in its `title` for a
+ * mouse, and, because a touch screen never shows a tooltip and a keyboard never raises one, it is reachable without
+ * hover too, with no button added beside it (principle 11):
+ *
+ * - On its own, once it is actually cut, it takes keyboard focus, and focus opens it; a tap or a click opens it in
+ *   place too, wrapped to its full length, and a second press, Escape or moving away closes it.
+ * - On a control (a link or button around it or inside it), a press is the control's, whose destination shows
+ *   the whole text, one press in; that control's keyboard focus opens it in place (layout.css).
+ *
+ * Its `title` must say no more than a press can reach: the text itself, or what the control's destination shows.
+ * Hover-only detail was filed under "self-service" and left at a desk nobody on a phone can find.
+ */
+export function Truncate<E extends ElementType = 'span'>({ as, onClick, onKeyDown, onBlur, ...rest }: Polymorphic<E, object>) {
+  const As: ElementType = as ?? 'span';
+  const ref = useRef<HTMLElement>(null);
+  const [cut, setCut] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [onControl, setOnControl] = useState(false);
+  // Measured after every render and every resize while closed: an open text is wrapped, so never cut, and stays reachable until it closes.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setOnControl(el.matches(CONTROL) || Boolean(el.parentElement?.closest(CONTROL)) || Boolean(el.querySelector(CONTROL)));
+    if (!open) setCut(isCut(el));
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => setCut((was) => (el.hasAttribute('data-open') ? was : isCut(el))));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const reachable = cut || open;
+  const self = reachable && !onControl;
+  return (
+    <As
+      ref={ref}
+      data-truncate=""
+      data-open={open || undefined}
+      tabIndex={self ? 0 : undefined}
+      {...rest}
+      onClick={(e: MouseEvent<HTMLElement>) => {
+        onClick?.(e);
+        // A press on a control is the control's; a drag that selects text is a selection, not a press.
+        if (e.defaultPrevented || (e.target as Element).closest(CONTROL) || String(window.getSelection?.() ?? '') !== '') return;
+        if (reachable) setOpen(!open);
+      }}
+      onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
+        onKeyDown?.(e);
+        if (open && matches('truncateClose', e)) {
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+      onBlur={(e: FocusEvent<HTMLElement>) => {
+        onBlur?.(e);
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+    />
+  );
+}
+
 /**
  * A file path, middle-truncated to fit: the start gives way to an ellipsis
  * and the end (the file's name) always shows. A path under the home folder is
@@ -216,10 +290,10 @@ export function Path({ value, what = 'path', copy = true }: { value: string; wha
   const [head, tail] = splitTail(shown);
   return (
     <span className="l-path">
-      <code className="l-path__text" title={shown} data-truncate="">
+      <Truncate as="code" className="l-path__text" title={shown}>
         <span className="l-path__head">{head}</span>
         <span className="l-path__tail">{tail}</span>
-      </code>
+      </Truncate>
       {copy && <Copy value={value} what={what} />}
     </span>
   );

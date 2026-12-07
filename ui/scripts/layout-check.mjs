@@ -7,8 +7,13 @@
 //   - any element whose content is wider than its box (scrollWidth more than
 //     clientWidth + 1), unless it is a declared scroller (`data-scroller`,
 //     which DataTable and the other scrollers carry with their cue and focus)
-//     or a declared truncation (`data-truncate`, Path and Url, which keep the
-//     whole value in a tooltip and a copy button);
+//     or a declared truncation (`data-truncate`, which Truncate, Path and Url
+//     carry);
+//   - a declared truncation that is cut with no way in but hover (#649): a
+//     touch screen never shows its tooltip, so a cut one must take keyboard
+//     focus and open on a press itself (Truncate gives it tabindex), or sit
+//     on a link or button, around or inside it, whose destination shows the
+//     whole text and whose focus opens it in place;
 //   - a child box reaching past the edge of its card (`data-card`);
 //   - something fixed to the bottom of the screen covering the end of the
 //     page once it is scrolled all the way down;
@@ -242,6 +247,14 @@ function inspect(cards, headerFits) {
     // Visually hidden (React Aria's hidden inputs): a 1px box, clipped on purpose.
     if (el.clientWidth <= 1 && el.clientHeight <= 1) continue;
     if (el.scrollWidth > el.clientWidth + 1) add('overflow', el, `content ${el.scrollWidth}px wide in a ${el.clientWidth}px box (overflow-x: ${style.overflowX})`);
+  }
+
+  // A cut declared truncation needs a way in that isn't hover (#649): its own focus stop, or a control around or inside it.
+  const control = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"]';
+  for (const el of document.querySelectorAll('[data-truncate]')) {
+    if (!shown(el) || el.closest('svg, .sr-only, [aria-hidden="true"]') || hiddenBox(el)) continue;
+    const cut = [el, ...el.querySelectorAll('*')].some((n) => n.scrollWidth > n.clientWidth + 1);
+    if (cut && !(el.tabIndex >= 0 && el.hasAttribute('tabindex')) && !el.matches(control) && !el.closest(control) && !el.querySelector(control)) add('truncate-reach', el, 'cut, with its whole text only in a tooltip: no focus stop and no control a tap can reach');
   }
 
   for (const card of document.querySelectorAll(cards)) {
@@ -650,6 +663,8 @@ function states(route, width, sample = true) {
   // The worklog (#308): a day rebuilt, which says how it compared, and an earlier month in the calendar.
   if (/\/worklog\/\d{4}-\d{2}-\d{2}$/.test(route)) out.push({ name: 'rebuilt', setup: clickUntil(clickAll('[data-worklog-rebuild]'), "!document.querySelector('[data-worklog-rebuild]')?.disabled", 'the rebuild') });
   // The stand-up (#345): the agent's write-up shown, with the fact lines it names marked in the report.
+  // Every cut text opened in place, as a tap or a keyboard focus opens it (#649): wrapped to its full length, it must still fit its row. At 375px, where the sample's stand-up is sure to cut some.
+  if (route === '#/project/sample-team/standup' && width === 375) out.push({ name: 'truncations-open', setup: `(() => { const cut = [...document.querySelectorAll('[data-truncate]')].filter((el) => el.getClientRects().length && [el, ...el.querySelectorAll('*')].some((n) => n.scrollWidth > n.clientWidth + 1)); for (const el of cut) el.setAttribute('data-open', ''); return cut.length || 'no text on the stand-up was cut, so opening one checks nothing'; })()`, undoJs: `document.querySelectorAll('[data-truncate][data-open]').forEach((el) => el.removeAttribute('data-open'))` });
   if (/\/worklog\/standup/.test(route)) out.push({ name: 'written-up', setup: clickUntil(clickAll('[data-standup-writeup]'), "!document.querySelector('[data-standup-writeup]')?.disabled", 'the write-up') });
   // Changing the month reads the calendar again, so its buttons are gone until the read is back: each click waits for the
   // calendar, or the next width's state looks for a button on a "Reading the calendar" placeholder (slow on real data).

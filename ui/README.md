@@ -553,6 +553,16 @@ The pattern every table follows (`DataTable` in `src/components/layout.tsx`; the
 - **Numbers as small visuals where they have a shape:** a diff-style bar of five squares for additions and deletions, never colour alone (a stripe pattern and the numbers beside it), as one `role="img"` whose `aria-label` carries every figure. An unknown figure is a dash, not zero (principle 12).
 - **Gutters:** every cell has room on its right (`1.5rem` in the queue), the actions column none, and stacked rows (under about 28rem) drop to label and value pairs. Check at 375, 768 and 1440px in Plain, Crate and Harvest.
 
+## Text cut to fit
+
+A text cut with an ellipsis to keep a row on one line is a declared truncation, and it is always `Truncate` (`src/components/layout.tsx`; `Path` and `Url` use it too), never a hand-written `data-truncate`. Its whole text is in its tooltip for a mouse, and, since a touch screen never shows a tooltip and a keyboard never raises one, it keeps the whole text reachable without hover, with no button added to the row (principle 11, #649):
+
+- **On its own** (an account name, a description, a title in a table), once it is actually cut it takes keyboard focus, and focus opens it; a tap or a click opens it in place too, wrapped to its full length, and a second press, Escape or moving away closes it.
+- **On a control** (a ticket chip that is a link, a stand-up row that is a button, a sort row's item link), a press is the control's, and its destination shows the whole text, one press in; that control's keyboard focus opens the text in place.
+- **The tooltip says no more than a press reaches:** the text itself, or what the control's destination shows. Detail that only a tooltip holds belongs on the item's page or one step in.
+
+The layout check (`scripts/layout-check.mjs`) fails a cut `data-truncate` with neither its own focus stop nor a control around or inside it.
+
 ## Forms and rows of controls
 
 A label with its control is one row, and rows stacked in a card line up (the Settings, Theme card is the model, `.panel > .choice` in `src/views.css`):
