@@ -38,6 +38,8 @@ describe('matching', () => {
     expect(matches(s, [parseWhere('sprint = "sprint 42"')], ctx())).toBe(true);
     expect(matches(s, [parseWhere('sprint = 101')], ctx())).toBe(true);
     expect(matches(s, [parseWhere('sprint = 102')], ctx())).toBe(false);
+    const two = item('T', { sprints: [{ id: '101', name: 'Sprint 1', path: null, start: null, end: null, state: null }, { id: '201', name: 'Sprint 1', path: null, start: null, end: null, state: null }] });
+    expect(matches(two, [parseWhere('sprint = 201')], ctx())).toBe(true);
   });
   it('lets an item whose dimension was never read fail "=" and pass "!=", and counts it', () => {
     const r = applyFilters([a, b], [parseWhere('release = 1.4')], ctx());

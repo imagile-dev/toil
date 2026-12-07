@@ -62,7 +62,7 @@ function holds(item: WorkItem, f: Filter, ctx: ValuesContext): boolean | null {
   if (v.unread) return null;
   const tokens = v.values.length === 0
     ? (d.noneLabel === null ? [] : ['none', lower(d.noneLabel)])
-    : v.values.flatMap((x) => [lower(x.label), lower(x.key), lower(x.key.replace(/^v:/, '')), ...(x.alias ? [lower(x.alias)] : [])]);
+    : v.values.flatMap((x) => [lower(x.label), lower(x.key), lower(x.key.replace(/^v:/, '')), ...(x.aliases ?? []).map(lower)]);
   return f.values.some((w) => tokens.includes(lower(w)));
 }
 

@@ -77,7 +77,7 @@ export const OTHER_KEY = '(other)';
  * - `unread`: the read never fetched it (the OWI field is absent, the item has no history, no scheme was given). The item goes in no bucket.
  * - `values: []`: it was read and the item has none; the item goes in the "none" bucket.
  */
-export type DimensionValues = { unread: true } | { unread: false; values: Array<{ key: string; label: string; /** For a category: its short form. */ short?: string; /** Sort position for a time bucket or an ordered one (ISO date of the bucket's start, or a rank). */ order?: string; /** Another word a filter accepts for it: a sprint's id, since a sprint's key is its name. */ alias?: string }> };
+export type DimensionValues = { unread: true } | { unread: false; values: Array<{ key: string; label: string; /** For a category: its short form. */ short?: string; /** Sort position for a time bucket or an ordered one (ISO date of the bucket's start, or a rank). */ order?: string; /** Other words a filter accepts for it: a sprint's ids, since a sprint's key is its name. */ aliases?: string[] }> };
 
 // Measures -----------------------------------------------------------------
 
