@@ -79,8 +79,9 @@ gets made again in the next place it applies.
    closes only what directly violates these principles, quoting the one. It never edits the
    rules that constrain it: `.github/`, `scripts/`, CLAUDE.md, `.claude/`, `dist/`, the
    decisions files, and anything at the repository root but `README.md`. Edits to a safety
-   layer (toil's write gate, secrets, files, network, bounds, audit and config code, the MCP server, and Toil UI's gates, allowlists and
-   launchers) are allowed and are listed at the top of the draft PR (`automation` skill).
+   layer (toil's write gate, secrets, files, network, bounds, audit and config code, the
+   MCP server, the parity suite with the harness and fixtures it runs on (the
+   maintainer's call, #580), and Toil UI's gates, allowlists and launchers) are allowed and are listed at the top of the draft PR (`automation` skill).
    On a PR the maintainer is driving through Claude Code, the maintainer's decision is
    standing (2026-10-19): the agent turns on auto-merge, so the PR lands once the
    Imagile Bot's review approves its head commit and `CI ok` passes. A human still
@@ -749,7 +750,8 @@ build, are in `README.md`, Running from a clone.
 
 ## Output Contract
 
-Every command writes exactly one JSON envelope to stdout: `{ ok, data, error, meta }`.
+Every command writes exactly one JSON envelope to stdout: `{ ok, data, error, meta }`
+(the one exception is `--output-format toon` on an interactive terminal, below).
 Errors are a `ToilError` with a code and a fix the user can act on, never a raw
 stack trace. Logs and progress go to stderr. Removing or renaming a field in `data` is
 a breaking change.
@@ -824,7 +826,8 @@ a breaking change.
   off the input and shapes the envelope after `--select`, so `toil wait` and all
   three front doors get them with no per-area code. `toon` encodes only `data` (built
   in, TOON 4.4, held to the spec's fixtures in `test/fixtures/toon/`) and sets
-  `meta.format`; `summaryFile` writes the whole of `data` as JSON through `ctx.files`
+  `meta.format` (on an interactive terminal the CLI prints that text on stdout and the
+  rest of the envelope on stderr, #654); `summaryFile` writes the whole of `data` as JSON through `ctx.files`
   and puts a summary chosen by fixed rules in `data`, said in `meta.summary`
   (`skills/toil/core.md`, **Big results**). Without them the output is byte for byte
   what it was. No command may declare either field.

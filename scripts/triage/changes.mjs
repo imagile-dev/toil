@@ -111,8 +111,10 @@ export const SAFETY_CORE_FOLDERS = [
   'src/core/classify/', 'src/classify/',
   // Ticket rules (standards): the catalog's reads, and the reader's caps on the patterns a checked-in file runs.
   'src/core/standards/', 'src/standards/',
-  // The CLI-to-MCP parity suite and its shards: what keeps the two front doors 1:1.
-  'test/parity/',
+  // The CLI-to-MCP parity suite and its shards, and what it runs on (#580): the shared fakes and every
+  // area's fixture. A dropped example or a looser fake weakens the proof as surely as an edit to the suite.
+  // An area's fixture is still that area's own file, open to a fix; it is only flagged.
+  'test/parity/', 'test/harness/', 'test/fixtures/',
   // The shipped skill: every page ships to users' agents as instructions, and most say how a write gate works.
   'skills/toil/',
 ];
