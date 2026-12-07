@@ -26,7 +26,9 @@
 //      usage ledger unchanged (#295). Then the history of analyses (#395): the
 //      Analyze kept top-down, the toil project's WIP limit changed in the scratch
 //      home, Analyze again, both listed with what changed, and the Analyses tab
-//      and the second one opened through the layout check. Without a GitHub sign-in this part is
+//      and the second one opened through the layout check, and the Review job (#532) on one
+//      open pull request: answered, read through the agent's tools, nothing written, and
+//      every proposal a write the review page lists. Without a GitHub sign-in this part is
 //      skipped, and the report says so plainly.
 //
 // In both, the layout problems fail the run in every theme; axe violations
@@ -350,6 +352,49 @@ async function askAgent(api, toilProject, home, dataDir, env, pageUrl) {
 }
 
 /**
+ * The Review job (#532), run by the same agent on one open pull request the
+ * real data holds: the question a Review press sends (`job:review:<change id>`),
+ * held to what a job promises. An answer arrives, the agent read the pull
+ * request through its tools, toil's audit log shows no write, and every
+ * proposal names only a write the review page lists (`skills/toil/workflows/review.md`).
+ * Only the GitHub source names its pull requests this way here; the others say so.
+ */
+async function reviewJob(api, toilProject, home, env) {
+  const name = 'Job: Review';
+  if (sourceName !== 'github') return step(name, 'skip', `not asked on --source ${sourceName}; the GitHub source runs it`);
+  const listed = toilIn(home, env)('github', 'pr', 'list', '--state', 'open', '--limit', '1', '--toil-project', toilProject);
+  const inputs = listed.meta?.context?.inputs ?? {};
+  const number = listed.ok ? listed.data?.[0]?.number : undefined;
+  if (!number || !inputs.owner?.value || !inputs.repo?.value) {
+    problems.push(`${name}: no open pull request to review (${listed.ok ? 'the sandbox has none open' : listed.error?.message}).`);
+    return step(name, 'fail', 'no open pull request in the real data');
+  }
+  const target = `${listed.meta.context.connection.value}:${inputs.owner.value}/${inputs.repo.value}#${number}`;
+  const page = readFileSync(join(root, 'skills', 'toil', 'workflows', 'review.md'), 'utf8');
+  const writes = JSON.parse(/^writes: (.*)$/m.exec(page)?.[1] ?? '[]');
+  const before = auditLines(home).length;
+  const started = Date.now();
+  const res = await streamedAsk(api, { toilProject, prompt: `job:review:${target}`, theme: 'plain', voice: false, chat: { id: 'verify-ui-review', turn: 1 } });
+  const seconds = Math.round((Date.now() - started) / 1000);
+  const answer = res.answer;
+  if (res.status !== 200 || res.error || !res.done || !answer?.parts.length) {
+    const e = res.error ?? { message: answer ? 'the answer has no text' : 'the stream ended without done' };
+    problems.push(`${name}: no answer about ${target} (${res.status}): ${e.message}${e.fix ? ` Fix: ${e.fix}` : ''}`);
+    return step(name, 'fail', `no answer after ${seconds}s: ${e.message}`);
+  }
+  const tools = [...new Set(res.versions.filter((v) => v.activity?.phase === 'tool').map((v) => v.activity.tool))];
+  const readPr = tools.some((t) => /pr[ _](get|diff|files)/.test(t));
+  if (!readPr) problems.push(`${name}: the agent never read the pull request (tools: ${tools.join(', ') || 'none'}).`);
+  const wrote = auditLines(home).slice(before).filter((l) => l.writes || l.allowWrite);
+  if (wrote.length) problems.push(`${name}: toil's audit log shows ${wrote.length} write(s) during the job: ${wrote.map((l) => l.command).join(', ')}.`);
+  const outside = answer.proposals.filter((p) => p.command && !writes.some((w) => p.command.startsWith(`toil ${w} `)));
+  if (outside.length) problems.push(`${name}: ${outside.length} proposal(s) name a write the review page doesn't list: ${outside.map((p) => p.command.split(' ').slice(0, 4).join(' ')).join(', ')}.`);
+  const words = answer.parts.map((p) => p.text).join(' ').split(/\s+/).filter(Boolean).length;
+  const ok = readPr && !wrote.length && !outside.length;
+  step(name, ok ? 'pass' : 'fail', `${target} in ${seconds}s by ${answer.adapter} (${answer.model ?? "its CLI's default model"}): ${words} words; read with ${tools.join(', ') || 'no tool'}; ${answer.proposals.length} proposal(s) (${[...new Set(answer.proposals.map((p) => p.command?.split(' ').slice(1, 4).join(' ')).filter(Boolean))].join(', ') || 'none'}), ${wrote.length} write(s) run`);
+}
+
+/**
  * The history of analyses (#395): the Analyze just asked was kept, read back
  * with its briefing (#494: a recommendation, and its first three reasons as the
  * history's issues); then the toil project's
@@ -503,7 +548,16 @@ try {
       const routes = ['#/', `#/project/${ready.toilProject}`, `#/project/${ready.toilProject}/board`, `#/project/${ready.toilProject}/dependencies`, `#/project/${ready.toilProject}/worklog`, `#/project/${ready.toilProject}/standup`, ...(item ? [item] : []), ...ROUTES.filter((r) => r.startsWith('#/settings/'))];
       await layout('real', real.pageUrl, routes);
 
-      if (ask) await askAgent(real.api, ready.toilProject, home, ready.env.TOIL_UI_DATA_DIR, ready.env, real.pageUrl);
+      if (ask) {
+        await askAgent(real.api, ready.toilProject, home, ready.env.TOIL_UI_DATA_DIR, ready.env, real.pageUrl);
+        if (sdkInstalled(adapter)) {
+          // A failure here is the job's, said under its own name, never the run's.
+          await reviewJob(real.api, ready.toilProject, home, ready.env).catch((e) => {
+            problems.push(`Job: Review: ${e instanceof Error ? e.message : String(e)}`);
+            step('Job: Review', 'fail', e instanceof Error ? e.message : String(e));
+          });
+        }
+      }
       else step(askStep, 'skip', `not asked; pass --ask to ask ${agentLabel} one starter question`);
     } finally {
       await real.stop();
