@@ -35,6 +35,11 @@
     silent for 5 minutes now stops at 5. Its adapter counts message starts, text and usage
     as signs of life; the pinned SDK isn't installed here to confirm the names of its
     reasoning or turn events, so none are guessed.
+  - A command Codex runs itself, outside toil's tools, doesn't hold the count: Codex
+    reports it only when it starts and when it ends, so one silent for over 5 minutes
+    trips the limit. A question in Ask runs read-only and rarely runs one at all, so this
+    is left as it is (raised in review). Holding the count would need a hold-and-release
+    hook in every adapter.
   - This adds one bound, for questions only, to the list in
     `docs/decisions/561-remove-usage-caps.md` ("What still bounds an agent run").
 - **The Diagram prompt no longer sends drawing to a terminal.** The page's render, map
