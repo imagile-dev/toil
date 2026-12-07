@@ -324,6 +324,36 @@ describe('both front doors', () => {
     }
   });
 
+  it('on an interactive terminal, toon prints as text on stdout and the rest of the envelope as JSON on stderr (#654)', async () => {
+    const def = returning({ issues: [{ key: 'A-1', points: 3 }, { key: 'A-2', points: 5 }] }, { run: async (_i, ctx) => { ctx.warn({ code: 'DEMO_WARNING', message: 'still on screen' }); return { issues: [{ key: 'A-1', points: 3 }, { key: 'A-2', points: 5 }] }; } } as Partial<AnyCommand>);
+    const { context } = testContext();
+    const run = await runCli(['demo', 'result', '--output-format', 'toon'], { commands: [def], context, terminal: true });
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout).toBe('issues[2]{key,points}:\n  A-1,3\n  A-2,5\n');
+    const rest = JSON.parse(run.stderr) as Record<string, unknown>;
+    expect(rest).not.toHaveProperty('data');
+    expect(rest).toMatchObject({ ok: true, error: null, meta: { format: 'toon', command: 'demo result', warnings: [{ code: 'DEMO_WARNING' }] } });
+  });
+
+  it('keeps the one JSON envelope on stdout for a pipe, for JSON on a terminal, and for a failure on a terminal (#654)', async () => {
+    const def = returning({ issues: [{ key: 'A-1', points: 3 }] });
+    const piped = await runCli(['demo', 'result', '--output-format', 'toon'], { commands: [def], context: testContext().context });
+    expect(piped.envelope).toMatchObject({ ok: true, data: 'issues[1]{key,points}:\n  A-1,3', meta: { format: 'toon' } });
+    expect(piped.stderr).toBe('');
+    const json = await runCli(['demo', 'result'], { commands: [def], context: testContext().context, terminal: true });
+    expect(json.envelope).toMatchObject({ ok: true, data: { issues: [{ key: 'A-1', points: 3 }] } });
+    const failing = returning(undefined, { run: async () => { throw new Error('boom'); } } as Partial<AnyCommand>);
+    const failed = await runCli(['demo', 'result', '--output-format', 'toon'], { commands: [failing], context: testContext().context, terminal: true });
+    expect(failed.envelope).toMatchObject({ ok: false, error: { code: 'INTERNAL' } });
+  });
+
+  it('writes the one envelope to --output-file even on a terminal (#654)', async () => {
+    const def = returning({ issues: [{ key: 'A-1', points: 3 }] });
+    const run = await runCli(['demo', 'result', '--output-format', 'toon', '--output-file', 'out.json'], { commands: [def], context: testContext().context, terminal: true });
+    expect(JSON.parse(run.files['out.json'] ?? '')).toMatchObject({ ok: true, data: 'issues[1]{key,points}:\n  A-1,3', meta: { format: 'toon' } });
+    expect(run.stdout).toBe('');
+  });
+
   it('refuses the output flags inside toil wait --, where they belong before wait', async () => {
     const def = returning({ id: 1 });
     const { context } = testContext();

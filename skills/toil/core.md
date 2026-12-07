@@ -173,6 +173,10 @@ are paid for once rather than on every row. Only `data` changes: `ok`, `error` a
 `meta` stay JSON, and `meta.format` is `"toon"`. It pays off for tables; deeply
 nested data with few repeated rows can come out longer than JSON. `--output-format
 json` is the default, and output without either flag is exactly what it always was.
+On an interactive terminal, where a person reads it, the TOON text prints as is on
+stdout and the rest of the envelope goes to stderr as one JSON line; piped,
+redirected, written with `--output-file`, over MCP or through the API, it is the one
+envelope with the text in `data`.
 Both flags go together, the summary first:
 
 ```bash

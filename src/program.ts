@@ -32,6 +32,11 @@ export interface CliIO {
   stdout: (text: string) => void;
   stderr: (text: string) => void;
   /**
+   * True when stdout is an interactive terminal (a person reading, not a pipe,
+   * a file or a program). Only `--output-format toon` looks at it (#654).
+   */
+  stdoutIsTerminal?: boolean;
+  /**
    * Writes --output-file. The real one refuses toil's own files, /proc and /sys
    * and an existing file (docs/bounds.md); a refusal is a ToilError, and the
    * envelope then goes to stdout instead.
@@ -95,7 +100,7 @@ export function buildProgram(options: ProgramOptions): { program: Command; resul
       .option('--output-file <path>', 'Write JSON output to file instead of stdout')
       .option('--workspace <dir>', 'The folder commands may read and write files in (default: the working directory; env TOIL_WORKSPACE)')
       .option('--select <expression>', 'Keep only part of data: a JMESPath expression applied to it (meta is left as it is)')
-      .option('--output-format <format>', 'How data is written: json (the default) or toon, a compact table text that costs fewer tokens; the rest of the envelope stays JSON')
+      .option('--output-format <format>', 'How data is written: json (the default) or toon, a compact table text that costs fewer tokens; the rest of the envelope stays JSON (on an interactive terminal, the text prints as is and the rest of the envelope goes to stderr)')
       .option('--summary-file <path>', 'Write the full data as JSON to this new file in the workspace, and print a summary of it in its place (meta.summary says which rule applied)')
       .showHelpAfterError(),
   );
@@ -406,6 +411,17 @@ function emit(envelope: Envelope, globals: GlobalOptions, io: CliIO, writes = fa
     return false;
   }
   if (!globals.outputFile) {
+    // TOON is text meant to be read, and inside a JSON string every line break
+    // reads as `\n`. On an interactive terminal, the only place nothing parses
+    // stdout, the table goes to stdout as text and the rest of the envelope to
+    // stderr as one JSON line, so ok, meta and its warnings are still on screen.
+    // A pipe, a file, MCP and the API get the one envelope as always (#654).
+    if (io.stdoutIsTerminal && envelope.ok && envelope.meta.format === 'toon' && typeof envelope.data === 'string') {
+      const { data, ...rest } = envelope;
+      io.stdout(data.endsWith('\n') ? data : `${data}\n`);
+      io.stderr(json(rest as Envelope));
+      return true;
+    }
     io.stdout(text);
     return true;
   }

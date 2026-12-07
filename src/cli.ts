@@ -69,6 +69,7 @@ export async function main(): Promise<void> {
 
   const io: CliIO = {
     stdout: (text) => process.stdout.write(text),
+    stdoutIsTerminal: process.stdout.isTTY === true,
     stderr: (text) => process.stderr.write(text),
     writeFile: (path, content, globals) => writeOutputFile({ path, content, cwd: process.cwd(), home: homedir(), config: globals.config }),
     checkFile: (path, globals) => checkOutputFile({ path, cwd: process.cwd(), home: homedir(), config: globals.config }),
