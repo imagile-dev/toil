@@ -35,7 +35,7 @@ describe('the views on a dashboard (#252, #253)', () => {
     cleanup();
     await open('#/project/card-payments/command-center', { rules: fixtureStandards() });
     const tab = await waitFor(() => within(tabs('card-payments')).getByRole('link', { name: /^Tickets, \d+ blocked$/ }));
-    const n = /(\d+) blocked/.exec(tab.textContent ?? '')![1];
+    const n = /(\d+) blocked/.exec(tab.getAttribute('aria-label') ?? '')![1];
     expect(tab.querySelector('.tab-count')!.getAttribute('title')).toBe(`${n} blocked: waiting on another item, done already, outside the Toil project, or failing a ticket rule.`);
     const tally = screen.getByRole('list', { name: 'Open items by verdict' });
     const blocked = within(tally).getAllByRole('listitem').find((li) => li.textContent?.includes('Blocked'))!;

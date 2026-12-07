@@ -33,6 +33,12 @@ describe('matching', () => {
     expect(matches(a, [parseWhere('component = "No component"')], ctx())).toBe(true);
     expect(matches(b, [parseWhere('assignee = pat example')], ctx())).toBe(true);
   });
+  it('takes a sprint by its name or by its id', () => {
+    const s = item('S', { sprints: [{ id: '101', name: 'Sprint 42', path: null, start: null, end: null, state: null }] });
+    expect(matches(s, [parseWhere('sprint = "sprint 42"')], ctx())).toBe(true);
+    expect(matches(s, [parseWhere('sprint = 101')], ctx())).toBe(true);
+    expect(matches(s, [parseWhere('sprint = 102')], ctx())).toBe(false);
+  });
   it('lets an item whose dimension was never read fail "=" and pass "!=", and counts it', () => {
     const r = applyFilters([a, b], [parseWhere('release = 1.4')], ctx());
     expect(r.kept).toEqual([a]);

@@ -90,8 +90,8 @@ export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: 
               <Shape tone={answer.status} />
               <span>{answer.word}</span>
             </span>
-            <span aria-hidden="true">: </span>
-            <span className="sr-only">. </span>
+            {/* One separator for eyes and ears alike, so the headline's name is "Behind: 111 of 146…", never "Behind : . 111". */}
+            {': '}
             {answer.sentence}
           </>
         )}

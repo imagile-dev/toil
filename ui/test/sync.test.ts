@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Cache } from '../server/cache.ts';
 import type { RequestContext } from '../server/context.ts';
 import { sqliteStore } from '../server/store.ts';
-import { SKEW_MS, SyncBusy, SyncService, joinPages } from '../server/sync.ts';
+import { SKEW_MS, SyncBusy, SyncService, joinPages, readsOf } from '../server/sync.ts';
 import { TOIL_PROJECTS } from '../src/fixtures/toil-projects.ts';
 import { JIRA_CUT_SHORT } from '../src/fixtures/work.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
@@ -237,7 +237,7 @@ describe('deleted and moved items (#493)', () => {
     expect(searches.map((c) => c.input.changelog)).toEqual([true, undefined]);
     expect(keys(cache.items('card-payments'))).not.toContain('PAY-104');
     expect(named(toil, 'jira issue history').map((c) => c.input.key)).not.toContain('PAY-104');
-    expect(job.messages.some((m) => m.includes('listed whole: 1 no longer there'))).toBe(true);
+    expect(job.messages.some((m) => m.includes('Jira issues checked in full: 1 no longer there'))).toBe(true);
     const card = await loadToilProject(viaStore, 'card-payments', { mapOwi });
     expect(keys(card.items)).not.toContain('PAY-104');
     expect(card.items).toHaveLength(cache.items('card-payments').length);
@@ -295,7 +295,7 @@ describe('a whole listing that fails (#493)', () => {
     advance(25 * 3_600_000);
     const job = await sync.run(ctx);
     const jira = cache.source('card-payments', 'jira')!;
-    expect(job.messages.some((m) => m.includes('listed whole failed') && m.includes('Jira is having a moment'))).toBe(true);
+    expect(job.messages.some((m) => m.includes("Jira issues couldn't be checked in full") && m.includes('Jira is having a moment'))).toBe(true);
     expect(jira.status).toBe('ok');
     expect(jira.watermark).not.toBe(null);
     expect(Date.parse(jira.watermark!)).toBeGreaterThan(Date.parse(FIXTURE_NOW) + 24 * 3_600_000);
@@ -477,5 +477,17 @@ describe('the facts for the theme moments (#419)', () => {
     const again = await sync.run(ctx);
     expect(again.news ?? []).toEqual([]);
     expect(sync.status().job.news ?? []).toEqual([]);
+  });
+});
+
+describe('what the sync panel says a command reads', () => {
+  it('names the product and the thing in plain words, never the command', () => {
+    expect(readsOf('ado pr list')).toBe('Azure DevOps code reviews');
+    expect(readsOf('github pr get')).toBe('GitHub code reviews');
+    expect(readsOf('ado work-item get-many')).toBe('Azure DevOps work items');
+    expect(readsOf('jira issue history')).toBe('Jira issue history');
+    expect(readsOf('jenkins pipeline runs')).toBe('Jenkins pipeline runs');
+    expect(readsOf('openshift deployment list')).toBe('OpenShift deployments');
+    expect(readsOf('github repo file')).toBe('GitHub code owners file');
   });
 });
