@@ -234,17 +234,18 @@ export function Truncate<E extends ElementType = 'span'>({ as, onClick, onKeyDow
   const [cut, setCut] = useState(false);
   const [open, setOpen] = useState(false);
   const [onControl, setOnControl] = useState(false);
-  // Measured after every render and every resize while closed: an open text is wrapped, so never cut, and stays reachable until it closes.
+  // Measured after every render and every resize while closed and unfocused: an open text (pressed open, or opened by its
+  // own focus) is wrapped, so never cut, and keeps its focus stop until it closes; the resize as it closes measures it again.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     setOnControl(el.matches(CONTROL) || Boolean(el.parentElement?.closest(CONTROL)) || Boolean(el.querySelector(CONTROL)));
-    if (!open) setCut(isCut(el));
+    if (!open && !el.matches(':focus')) setCut(isCut(el));
   });
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(() => setCut((was) => (el.hasAttribute('data-open') ? was : isCut(el))));
+    const watch = new ResizeObserver(() => setCut((was) => (el.hasAttribute('data-open') || el.matches(':focus') ? was : isCut(el))));
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
@@ -259,9 +260,10 @@ export function Truncate<E extends ElementType = 'span'>({ as, onClick, onKeyDow
       {...rest}
       onClick={(e: MouseEvent<HTMLElement>) => {
         onClick?.(e);
-        // A press on a control is the control's; a drag that selects text is a selection, not a press.
+        // A press on a control is the control's, and so is a press anywhere on a text that holds or sits on one (its
+        // destination has the whole text); a drag that selects text is a selection, not a press.
         if (e.defaultPrevented || (e.target as Element).closest(CONTROL) || String(window.getSelection?.() ?? '') !== '') return;
-        if (reachable) setOpen(!open);
+        if (reachable && !onControl) setOpen(!open);
       }}
       onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
         onKeyDown?.(e);

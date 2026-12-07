@@ -73,6 +73,46 @@ describe('Truncate (#649)', () => {
     expect(el.hasAttribute('tabindex')).toBe(false);
     fireEvent.click(link);
     expect(el.hasAttribute('data-open')).toBe(false);
+    // Nor does a press beside the link open it: with no focus stop of its own, nothing would close it but another press.
+    fireEvent.click(el);
+    expect(el.hasAttribute('data-open')).toBe(false);
+  });
+
+  it('keeps its focus stop while its own keyboard focus has opened it, and measures again once it leaves', () => {
+    // jsdom has no ResizeObserver; this one hands the test its callback, standing in for the wrap that focus causes.
+    let resized = () => {};
+    const real = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(cb: () => void) {
+        resized = cb;
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      render(
+        <>
+          <Truncate className="cut">A long description</Truncate>
+          <button type="button">Elsewhere</button>
+        </>,
+      );
+      const el = screen.getByText('A long description');
+      expect(el.getAttribute('tabindex')).toBe('0');
+      act(() => el.focus());
+      // Focus opens it in CSS, so it wraps and is no longer cut: it must not lose the focus stop it is standing on.
+      el.classList.remove('cut');
+      act(() => resized());
+      expect(el.getAttribute('tabindex')).toBe('0');
+      expect(document.activeElement).toBe(el);
+      // Once focus leaves, it closes and is cut again; the next resize measures it, and the stop stays.
+      act(() => screen.getByRole('button', { name: 'Elsewhere' }).focus());
+      el.classList.add('cut');
+      act(() => resized());
+      expect(el.getAttribute('tabindex')).toBe('0');
+    } finally {
+      globalThis.ResizeObserver = real;
+    }
   });
 
   it('is never a focus stop nested in a control, nor when it is the control itself', () => {
