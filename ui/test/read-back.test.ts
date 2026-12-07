@@ -76,8 +76,8 @@ describe('an item Toil UI changed is read back by key at the next sync (#657)', 
     rereads.mark('card-payments', [id]);
     const job = await sync.run(ctx);
     expect(job.error).toBeNull();
-    const search = named(toil, 'jira issue search').find((c) => c.input.updatedSince !== undefined)!;
-    expect(job.messages).toContain(`card-payments: jira issue search since ${String(search.input.updatedSince)}: 0 changed`);
+    expect(named(toil, 'jira issue search').some((c) => c.input.updatedSince !== undefined)).toBe(true);
+    expect(job.messages).toContain('card-payments: Jira issues since the last sync: 0 changed');
     // By key, on the search's own Toil project, read-only like every sync call.
     expect(named(toil, 'jira issue get').map((c) => c.input)).toEqual([{ toilProject: 'card-payments', key: ['PAY-104'] }]);
     expect(job.messages).toContain('card-payments: Jira issues read back: 1 changed from Toil UI');
