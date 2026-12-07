@@ -5,6 +5,10 @@ A local web app for seeing work across Jira, Azure DevOps and GitHub, read throu
 with its stories, pull requests, builds and deployments side by side, a pull
 requests view for what is waiting on review, and a daily worklog of what happened.
 
+**Where it's heading:** agent orchestration for people who manage the work rather than write the code: see tasks on the
+board, assign your AI agents, and let each work its task in its own git worktree, while Jira, Azure DevOps and GitHub stay
+the source of truth and every change to them goes through toil's write gate on your press.
+
 **Status: beta, local only.** It runs on your own machine, binds loopback, and
 reads through toil with your own connections and Toil projects, read-only. Its
 settings pages, and a Toil project's name and description edited in place, are the only
