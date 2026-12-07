@@ -494,6 +494,25 @@ export function applyResultText(a: Pick<Assignment, 'proposals'>, proposalId: st
   return `Not applied: ${title}. The assignment no longer lists it as applied; reload to see where it stands.`;
 }
 
+/**
+ * The placeholders a proposal's new text still holds (#657): "[GAP: which page]", "[TODO …]", "[TBD]" and the like,
+ * each by what it asks for ("which page"), in the order they appear. An agent told to ask about what the item doesn't
+ * say may still write the gap into the text, and writing that to a tracker as it is would leave the ticket worse than
+ * the agent found it, so the card says so and Apply stays off (src/views/Assignment.tsx), and the server refuses to
+ * apply it (src/assign/queue.ts). A placeholder is filed in the text for someone to fill, which is how most forms
+ * ended up with a field labelled "Other (please specify)" that nobody has ever specified.
+ */
+const PLACEHOLDER = /\[\s*(GAP|TODO|TBD|FIXME|PLACEHOLDER|FILL(?:[ _-]?IN)?)\b\s*[:\-–]?\s*([^\]]*)\]/gi;
+export function proposalGaps(p: Pick<AssignedProposal, 'diff'>): string[] {
+  return p.diff.flatMap((r) => [...r.after.matchAll(PLACEHOLDER)].map((m) => m[2]!.replace(/\s+/g, ' ').trim() || m[1]!.toUpperCase()));
+}
+
+/** The card's line for a proposal with gaps: how many, and what each asks for. */
+export function gapsText(gaps: readonly string[], tracker: string): string {
+  const n = gaps.length === 1 ? 'one gap' : `${gaps.length} gaps`;
+  return `This rewrite still has ${n} to fill: ${gaps.join('; ')}. Applying it would write ${gaps.length === 1 ? 'that placeholder' : 'those placeholders'} into the item as ${gaps.length === 1 ? 'it is' : 'they are'}, so Apply stays off. Answer the questions in ${tracker} and ask for a new rewrite, or dismiss this one.`;
+}
+
 /** Whether a proposal still waits on a person: not yet applied, or refused by toil and not yet dismissed. */
 export const pending = (p: Pick<AssignedProposal, 'status'>) => p.status === 'pending' || p.status === 'failed';
 

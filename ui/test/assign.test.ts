@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { request } from 'node:http';
 import { cookieHeader, letInto } from './let-in.ts';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { actorOf, applyResultText, branchName, inboxMatch, liveLine, proposalDiff, richText, settledState, writesOffText, type AdapterChoice, type AssignmentEvent } from '../src/assign/model.ts';
+import { actorOf, applyResultText, branchName, gapsText, proposalGaps, inboxMatch, liveLine, proposalDiff, richText, settledState, writesOffText, type AdapterChoice, type AssignmentEvent } from '../src/assign/model.ts';
 import { AssignError, AssignmentQueue, RunStopped, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { sampleQueue, SAMPLE_INBOX } from '../src/fixtures/assignments.ts';
 import { loadToilProject } from '../src/load.ts';
@@ -111,6 +111,18 @@ describe('the assignment queue', () => {
     expect(after.state).toBe('done');
     expect(after.proposals[0]).toMatchObject({ status: 'applied', outcome: { ok: true } });
     await expect(h.queue.apply(a.id, 'p1')).rejects.toThrow(/applied/);
+  });
+
+  it('refuses to apply a rewrite that still holds a placeholder, and applies nothing (#657)', async () => {
+    const gappy: Proposal = { id: 'p1', from: 'agent', item: 'corp-jira:PAY-107', title: 'Rewrite PAY-107', reason: 'r', command: 'jira issue update', input: { toilProject: 'card-payments', key: 'PAY-107', description: 'Open [GAP: which page], then pay.' }, note: null };
+    const h = harness({}, { proposals: [gappy] });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    h.runs[0]!.resolve(h.result());
+    await h.tick();
+    expect(proposalGaps(h.queue.get(a.id).proposals[0]!)).toEqual(['which page']);
+    await expect(h.queue.apply(a.id, 'p1')).rejects.toMatchObject({ status: 409, message: expect.stringContaining('which page') });
+    expect(h.applied).toEqual([]);
+    expect(h.queue.get(a.id).proposals[0]!.status).toBe('pending');
   });
 
   it('applies a proposal once when two Applies arrive together', async () => {
@@ -310,6 +322,15 @@ describe('a diff of rich text (#657)', () => {
     expect(richText('Plain <text> stays\n\n\nas typed', 'markdown')).toBe('Plain <text> stays\n\n\nas typed');
     expect(richText('3')).toBe('3');
     expect(richText({ a: 1 })).toBe('{"a":1}');
+  });
+});
+
+describe('placeholders in a rewrite (#657)', () => {
+  it('finds each placeholder by what it asks for, in order, and nothing in finished text', () => {
+    const row = (after: string) => ({ diff: [{ field: 'description', before: '', after }] });
+    expect(proposalGaps(row('1. Open [GAP: which page].\n2. Set up [gap - which card].\n3. [TODO] then [ TBD ] and [FILL IN: the amount]'))).toEqual(['which page', 'which card', 'TODO', 'TBD', 'the amount']);
+    expect(proposalGaps(row('Given [a saved card] When it is charged Then [x] is shown'))).toEqual([]);
+    expect(gapsText(['which page'], 'Jira')).toBe('This rewrite still has one gap to fill: which page. Applying it would write that placeholder into the item as it is, so Apply stays off. Answer the questions in Jira and ask for a new rewrite, or dismiss this one.');
   });
 });
 

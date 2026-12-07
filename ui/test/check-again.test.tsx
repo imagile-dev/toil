@@ -227,3 +227,27 @@ describe('Sync and judge again (#657, round 4)', () => {
     expect(document.body.textContent).not.toContain('ask for a new rewrite');
   });
 });
+
+describe('a rewrite that still has gaps (#657)', () => {
+  it('says how many gaps and what each asks for, and keeps Apply off', async () => {
+    const real = fixtureAssignments({ delay: 0 });
+    const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'refine', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
+    let r: AssignmentRecord | null = null;
+    await waitFor(async () => {
+      r = structuredClone(await real.get(a.id));
+      if (r.state !== 'needs-you') throw new Error('not yet');
+    });
+    const held = r!;
+    const row = held.proposals[0]!.diff[0]!;
+    row.after = 'Steps to reproduce\n1. Open [GAP: which page].\n2. Pay with [GAP: which payment or card].\n3. Double-click [TODO].';
+    const api: AssignmentsApi = { ...real, get: async (id) => (id === a.id ? structuredClone(held) : real.get(id)) };
+    window.location.hash = `#/project/card-payments/assignment/${a.id}`;
+    render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} preview now={FIXTURE_NOW} assignments={api} rules={fixtureStandards()} />);
+    const card = await screen.findByRole('article', { name: /Proposal:/ }, { timeout: 4000 });
+    expect(card.querySelector('[data-proposal-gaps]')?.textContent).toBe('This rewrite still has 3 gaps to fill: which page; which payment or card; TODO. Applying it would write those placeholders into the item as they are, so Apply stays off. Answer the questions in Jira and ask for a new rewrite, or dismiss this one.');
+    const apply = [...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Apply'))!;
+    expect(apply.hasAttribute('disabled')).toBe(true);
+    // Dismiss stays: the person decides what happens to it.
+    expect([...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Dismiss'))!.hasAttribute('disabled')).toBe(false);
+  });
+});

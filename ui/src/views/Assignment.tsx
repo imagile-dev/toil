@@ -13,7 +13,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { Button } from 'react-aria-components';
 import { usePlain } from '../plain-words.ts';
 import { AssignModal, StateChip, assignmentHref, usageText, POLL_MS } from '../assign/views.tsx';
-import { ADAPTER_NAME, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, richText, renewRefusal, runMs, runText, writesOffText, type AssignedProposal, type Assignment, type AssignmentRecord, type DiffRow } from '../assign/model.ts';
+import { ADAPTER_NAME, applyResultText, gapsText, proposalGaps, liveLine, modeInfo, noteRepeatsQuestion, richText, renewRefusal, runMs, runText, writesOffText, type AssignedProposal, type Assignment, type AssignmentRecord, type DiffRow } from '../assign/model.ts';
 import { lineDiff, sideOf } from '../assign/line-diff.ts';
 import { againText, askRecheck, askedAt, firstShowing, judgeAgain, notJudgedText, passedText, pressedAt, rulesAgain, useJudgeAgain } from '../assign/recheck.ts';
 import { readingOf } from '../rules.ts';
@@ -421,6 +421,8 @@ function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: 
   // Once applied, the table is a record of what it was and what it became, not a choice still to make.
   const applied = p.status === 'applied';
   const writesOff = writesOffText(p.outcome, area ? sourceLabel(area) : tracker);
+  // Placeholders the agent left in the new text: said on the card, and Apply stays off, so a person fills them before anything is written.
+  const gaps = open ? proposalGaps(p) : [];
   return (
     <ProposalCard
       // The agent's note was advice for the person about to apply it; once applied, it no longer is.
@@ -448,7 +450,7 @@ function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: 
         open ? (
           <>
             {p.command && p.input && (
-              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy}>
+              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy || gaps.length > 0}>
                 Apply<span className="sr-only"> {p.title}</span>
               </Button>
             )}
@@ -459,6 +461,11 @@ function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: 
         ) : null
       }
     >
+      {gaps.length > 0 && (
+        <p className="failure" role="note" data-proposal-gaps="">
+          {gapsText(gaps, area ? sourceLabel(area) : tracker)}
+        </p>
+      )}
       {p.outcome && writesOff ? (
         <>
           <p className="failure" role="status" data-writes-off="">

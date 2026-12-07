@@ -33,6 +33,7 @@ import {
   inboxMatch,
   pending,
   proposalDiff,
+  proposalGaps,
   renewRefusal,
   runMs,
   settledState,
@@ -421,6 +422,9 @@ export class AssignmentQueue {
     if (p.status === 'applied') throw new AssignError(`That proposal was applied ${p.outcome?.at ?? 'already'}.`, 'Nothing to do: it is in the tracker.', 409);
     if (p.status === 'dismissed') throw new AssignError('That proposal was dismissed.', 'Assign the item again for a fresh proposal.', 409);
     if (!p.command || !p.input) throw new AssignError("toil has no command for this proposal, so there is nothing to apply here.", p.note ?? 'Make the change by hand.');
+    // A rewrite that still holds a placeholder would write it into the item; the card says so, and this holds to it.
+    const gaps = proposalGaps(p);
+    if (gaps.length) throw new AssignError(`That rewrite still has ${gaps.length === 1 ? 'a gap' : `${gaps.length} gaps`} to fill (${gaps.join('; ')}), so it isn't applied.`, 'Answer the questions in the tracker and ask for a new rewrite, or dismiss this one.', 409);
     const key = `${id}/${proposalId}`;
     if (this.applying.has(key)) throw new AssignError('That proposal is being applied now.', 'Wait for it to finish; its card says what came of it.', 409);
     this.applying.add(key);

@@ -591,6 +591,9 @@ describe('the prompts (#657)', () => {
     expect(modePromptText('refine')).toContain('name: <rule name 1>');
     expect(modePromptText('refine')).toContain('name: <rule name 2>');
     expect(modePromptText('refine')).toContain('Invent nothing');
+    // A gap is asked about on a QUESTION: line, never left in the text as a placeholder (#657).
+    expect(modePromptText('refine')).toContain('Never put a placeholder in the proposed text');
+    expect(modePromptText('refine')).not.toContain('leave a clear gap in the text');
     expect(modePromptText('refine')).toMatch(/citing the item as \[\[[^\]]+\]\] there too/);
     expect(modePromptText('investigate')).not.toContain('<rule name');
   });
