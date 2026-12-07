@@ -105,6 +105,9 @@ main > .l-card + .l-card, main > * + .l-card { margin-top: var(--section-gap, 1.
   white-space: normal !important;
   text-overflow: clip !important;
   overflow: visible !important;
+  /* A text clamped to a few lines (a stand-up comment on a phone) unclamps, or its later lines would spill past its box. */
+  -webkit-line-clamp: none !important;
+  line-clamp: none !important;
   overflow-wrap: anywhere;
 }
 :is([data-truncate][data-open], [data-truncate]:focus-visible, [data-truncate]:has(:focus-visible, [data-focus-visible])).l-path__text { display: inline; }
