@@ -10,7 +10,7 @@ import { BOUNDED_TIMEOUT_MS } from '../kit/bounded.js';
 import { Verifier, type Verified } from '../kit/verify.js';
 import { checkModel, computeView, loadModel, type C4Model } from './model.js';
 import { layoutView } from './layout.js';
-import { toSvg, XML_FORBIDDEN } from './svg.js';
+import { pathData, toSvg, XML_FORBIDDEN } from './svg.js';
 import { toD2, toMermaid } from './text.js';
 import { checkSvg } from './verify.js';
 import { parseXml } from '../kit/xml.js';
@@ -271,8 +271,10 @@ describe('bounds', () => {
   /** A view of systems in a chain plus long edges across it, the layout's worst shape: every long edge passes every row. */
   const chain = (boxes: number, arrows: number): C4Model => {
     const systems = many(boxes);
-    const relationships = systems.slice(1).map((s, i) => ({ source: `s${i}`, destination: s.id }));
-    for (let i = 0; relationships.length < arrows; i++) relationships.push({ source: `s${i % 30}`, destination: `s${boxes - 1 - Math.floor(i / 30)}` });
+    // Every arrow is labelled, so the label search's cost (#584) is in the measure too.
+    const relationships = systems.slice(1).map((s, i) => ({ source: `s${i}`, destination: s.id, description: 'Sends orders to', technology: 'HTTPS' }));
+    for (let i = 0; relationships.length < arrows; i++)
+      relationships.push({ source: `s${i % 30}`, destination: `s${boxes - 1 - Math.floor(i / 30)}`, description: 'Reads the numbers from', technology: 'JSON/HTTPS' });
     return { systems, relationships, views: [{ key: 'v', type: 'systemContext', scope: 's0', include: systems.map((s) => s.id) }] };
   };
 
@@ -286,9 +288,10 @@ describe('bounds', () => {
 
   it('draws the worst view the limits allow in the bounded worker, and every check holds', async () => {
     const model = chain(100, 250);
-    // About 0.9 s under a loaded full run, against the 2 s deadline: what this asserts is the drawing, so its deadline has generous room, well under this test's 30 s.
+    // About 0.9 s of CPU with every arrow labelled (0.6 s before the label search of #584), and more under a loaded full run, against the 2 s deadline: what this asserts is the drawing, so its deadline has generous room, well under this test's 30 s.
     const drawing = await draw(computeView(model, model.views[0]!), undefined, BOUNDED_TIMEOUT_MS + 8_000);
-    expect(drawing.runs.filter((r) => r.failed)).toEqual([]);
+    // Its every arrow crosses every row, so a few labels find no spot clear of the others: that check says so, and nothing else fails.
+    expect(drawing.runs.filter((r) => r.failed).map((r) => r.check)).toEqual(['labels.clearOfArrows']);
     expect(drawing.svg.startsWith('<svg')).toBe(true);
   }, 30_000);
 
@@ -303,6 +306,31 @@ describe('bounds', () => {
 });
 
 describe('util c4 commands', () => {
+  it('rounds arrow corners over 12px at most, so a curve never swings off the checked line into a box (#584)', () => {
+    expect(pathData([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 300, y: 500 }])).toBe('M0,0 L0,88 Q0,100 7.2,109.6 L300,500');
+    // A short segment is rounded over half its length at most.
+    expect(pathData([{ x: 0, y: 0 }, { x: 0, y: 10 }, { x: 50, y: 10 }])).toBe('M0,0 L0,5 Q0,10 12,10 L50,10');
+    // Every drawn curve in the map's containers view, followed along its length, stays clear of every box but the
+    // two its arrow joins. Rounding over half of each segment carried one into a box there.
+    const map = JSON.parse(readFileSync(new URL('../../../../docs/map/model.json', import.meta.url), 'utf8')) as C4Model;
+    const layout = layoutView(view(map, 'containers'));
+    const num = '(-?\\d+(?:\\.\\d+)?)';
+    const curve = new RegExp(`L${num},${num} Q${num},${num} ${num},${num}`, 'g');
+    let curves = 0;
+    for (const e of layout.edges)
+      for (const m of pathData(e.points).matchAll(curve)) {
+        const [fx, fy, px, py, tx, ty] = m.slice(1).map(Number) as [number, number, number, number, number, number];
+        curves++;
+        for (let k = 1; k < 20; k++) {
+          const u = k / 20;
+          const [x, y] = [(1 - u) ** 2 * fx + 2 * u * (1 - u) * px + u * u * tx, (1 - u) ** 2 * fy + 2 * u * (1 - u) * py + u * u * ty];
+          for (const b of layout.nodes)
+            if (b.id !== e.from && b.id !== e.to) expect(x > b.x + 1 && x < b.x + b.width - 1 && y > b.y + 1 && y < b.y + b.height - 1, `${e.from}->${e.to} curves into ${b.id}`).toBe(false);
+        }
+      }
+    expect(curves).toBeGreaterThan(20);
+  });
+
   it('render returns the SVG, laid out by toil, with what it drew and what it checked', async () => {
     const envelope = await execute(c4RenderCommand, { inputFile: 'bookshop.c4.json', view: 'context' }, testContext({ files }).context);
     expect(envelope.ok).toBe(true);
@@ -315,6 +343,7 @@ describe('util c4 commands', () => {
       ['edges.touchBoxes', 'passed'],
       ['edges.clearOfBoxes', 'passed'],
       ['labels.clearOfBoxes', 'passed'],
+      ['labels.clearOfArrows', 'passed'],
       ['svg.wellFormed', 'passed'],
       ['text.width', 'approximated'],
     ]);

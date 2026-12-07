@@ -23,7 +23,7 @@ import type { AnalysesApi } from './analyses.ts';
 import type { AnalysisSummary, AnalysisView } from './model/analysis.ts';
 import { SAMPLE_CANNOT_WRITE, type AgentAnswers, type AgentChoice, type ApplyOutcome, type ApplyPlan, type ApplyResult, type ClassifyApi, type LedgerView } from './classify-api.ts';
 import type { MoveOutcome } from './board-api.ts';
-import type { RulesApi, RulesView } from './rules.ts';
+import type { JudgeResult, RulesApi, RulesView } from './rules.ts';
 import type { WorkItem } from './toil.ts';
 import type { HiddenBlockersApi, HiddenView } from './model/hidden-blockers.ts';
 import { categoryNative } from '../../src/core/classify/existing.ts';
@@ -620,13 +620,18 @@ export function httpHiddenBlockers(base = './'): HiddenBlockersApi {
   };
 }
 
-/** Ticket rules over the server (#657): toil's check of a Toil project's synced items, read-only. */
+/** Ticket rules over the server (#657): the rules a Toil project names and the AI agent's verdicts, and a press that asks it to judge. */
 export function httpRules(base = './'): RulesApi {
   return {
-    check: async (toilProject) => {
+    read: async (toilProject) => {
       const res = await call(base, `api/standards?${new URLSearchParams({ toilProject }).toString()}`);
-      if (!res.ok) throw await failure(res, 'Checking the ticket rules');
+      if (!res.ok) throw await failure(res, 'Reading the ticket rules');
       return (await res.json()) as RulesView;
+    },
+    judge: async (toilProject, request) => {
+      const res = await call(base, 'api/standards/judge', { body: { toilProject, items: request.items } });
+      if (!res.ok) throw await failure(res, 'Checking with your AI agent');
+      return (await res.json()) as JudgeResult;
     },
   };
 }

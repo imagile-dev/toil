@@ -27,6 +27,8 @@ export async function runCli(
     routed?: readonly ResolvedRoutedAlias[];
     /** Replaces context creation, e.g. to make it fail. */
     createContext?: (def: AnyCommand) => Context;
+    /** Runs as if stdout were an interactive terminal. */
+    terminal?: boolean;
   },
 ): Promise<CliRun> {
   let stdout = '';
@@ -40,6 +42,7 @@ export async function runCli(
       io: {
         stdout: (t) => (stdout += t),
         stderr: (t) => (stderr += t),
+        ...(options.terminal ? { stdoutIsTerminal: true } : {}),
         writeFile: (p, c) => (files[p] = c),
       },
       createContext: (globals, def) =>
