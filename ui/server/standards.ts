@@ -79,6 +79,11 @@ export interface StandardsOptions {
   now?: () => string;
   /** The folder toil looks from, for a repository's checked-in rules; process.cwd() by default. */
   cwd?: string;
+  /**
+   * Why an item's synced text is known to be out of date (Toil UI changed it and hasn't read it back, rereads.ts),
+   * or null when it isn't: such an item holds no verdict and isn't judged, and the press says why (principle 12).
+   */
+  unread?(toilProject: string, id: string): string | null;
 }
 
 /** A refusal in the words the page shows: what happened, and what to do. */
@@ -138,6 +143,8 @@ export class StandardsService implements RulesBackend {
     for (const v of this.o.keeper.load(toilProject)) {
       const named = rules.get(`${v.standard}/${v.rule}`);
       if (!named || named.rev !== v.ruleRev || texts.get(v.item)?.rev !== v.itemRev) continue;
+      // A verdict on text the tracker no longer has says nothing about the item now.
+      if (this.o.unread?.(toilProject, v.item)) continue;
       const { item, standard, rule, name, verdict: said, reason, quote, note, by, at } = v;
       const verdict: RuleVerdict = { standard, rule, name, verdict: said, reason, quote, note, by, at };
       (out[item] ??= []).push({ ...verdict, name: named.name });
@@ -195,13 +202,20 @@ export class StandardsService implements RulesBackend {
     const byId = new Map(ctx.items.map((i) => [i.id, i]));
     const unknown = ids.filter((id) => !byId.has(id));
     if (unknown.length) throw new StandardsRefusal(`${toilProject} has no item ${unknown[0]} in Toil UI's last sync.`, 'Sync the Toil project, or judge items its pages list.', 404);
-    const wanted = [...new Set(ids)].map((id) => byId.get(id)!);
+    const notes: string[] = [];
+    // An item Toil UI changed and hasn't read back is judged on nothing: its synced text is the old one.
+    const stale = [...new Set(ids)].flatMap((id) => {
+      const why = this.o.unread?.(toilProject, id) ?? null;
+      return why === null ? [] : [{ id, why }];
+    });
+    notes.push(...stale.map((s) => s.why));
+    const wanted = [...new Set(ids)].filter((id) => !stale.some((s) => s.id === id)).map((id) => byId.get(id)!);
     const held = this.current(toilProject, ctx);
     const todo = wanted.filter((i) => rules.some((r) => !held[i.id]?.some((v) => v.standard === r.standard && v.rule === r.rule)));
     const take = todo.slice(0, MAX_JUDGE_ITEMS);
     let left = todo.length - take.length;
-    const notes: string[] = [];
     if (left > 0) notes.push(`One press judges ${MAX_JUDGE_ITEMS} items; ${left} more ${left === 1 ? 'is' : 'are'} left for the next.`);
+    left += stale.length;
     let judged = 0;
     if (take.length) {
       const texts = this.texts(ctx, take);

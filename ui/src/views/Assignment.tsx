@@ -531,8 +531,8 @@ function DiffSide({ row, side, applied }: { row: DiffRow; side: 'before' | 'afte
 
 /**
  * Sync and judge again (#657, round 4), on a rule fix's applied card: syncs
- * the Toil project, since nothing reads one item into the cache on its own,
- * then asks the AI agent to judge the item on what that sync read, once, since
+ * the Toil project, which reads the applied item back by its key, then asks
+ * the AI agent to judge the item on what that sync read, once, since
  * the person's press asked for it. The verdicts shown are the ones that press
  * answered with, kept outside the page (the sync remounts it), and nothing is
  * said about a rule until one is on screen (principle 12). Every way it can

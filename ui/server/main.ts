@@ -48,6 +48,7 @@ import { checkAssignSettings, fileKeeper, queueSettings, saveAssignSettings } fr
 import { hostRunner, reposOf } from './assign/runner.ts';
 import type { AssignmentControl } from './assign/routes.ts';
 import { CALLER } from './store.ts';
+import { Rereads } from './rereads.ts';
 import type { Execute } from '../src/toil.ts';
 import { Fingerprints, restartCommand } from './fingerprint.ts';
 import { assignmentPrompts } from './assign/runner.ts';
@@ -106,6 +107,8 @@ async function main(): Promise<number> {
   let cache: Cache | undefined;
   let sync: SyncService | undefined;
   let worklog: WorklogService | undefined;
+  // The items Toil UI changed, which the next sync reads back by key before anything judges or shows them (#657).
+  const rereads = new Rereads();
   // The agent last used for each toil project's Analyze (#494), in the data folder beside agent.json; the sample remembers nothing.
   const toilProjectAgents = settings.sample ? undefined : new ToilProjectAgents(settings.dataDir);
   if (!settings.sample) {
@@ -120,7 +123,7 @@ async function main(): Promise<number> {
     }
     worklog = new WorklogService({ cache: () => cache!, execute });
     const pages = worklog;
-    sync = new SyncService({ cache, execute, mapOwi, onFinished: () => pages.reconcileAll(), onForget: (toilProject) => toilProjectAgents?.forget(toilProject) });
+    sync = new SyncService({ cache, execute, mapOwi, onFinished: () => pages.reconcileAll(), onForget: (toilProject) => toilProjectAgents?.forget(toilProject), rereads });
     // The cache pruned what outlived its retention as it opened; the pages follow it.
     await worklog.reconcileAll().catch((e: unknown) => process.stderr.write(`toil-ui: couldn't fold the worklog pages again: ${e instanceof Error ? e.message : String(e)}\n`));
   }
@@ -200,7 +203,7 @@ async function main(): Promise<number> {
       }
     : null;
   standards = cache
-    ? new StandardsService({ execute, items: (toilProject) => cacheData(cache!, toilProject)?.items() ?? null, keeper: cacheVerdicts(() => cache!), agents: judgeAgents, timeLimitMs: () => queueSettings(settings.dataDir).timeLimitMinutes * 60_000 })
+    ? new StandardsService({ execute, items: (toilProject) => cacheData(cache!, toilProject)?.items() ?? null, keeper: cacheVerdicts(() => cache!), agents: judgeAgents, timeLimitMs: () => queueSettings(settings.dataDir).timeLimitMinutes * 60_000, unread: (toilProject, id) => rereads.why(toilProject, id) })
     : fixtureStandards();
   // Assigning items to an agent (#293): the queue on the cache and the agent host, or the sample's, scripted.
   let assignments: AssignmentControl;
@@ -220,7 +223,12 @@ async function main(): Promise<number> {
       },
       repos: (toilProject) => reposOf(execute, toilProject),
       // The one write an assignment makes, and only on a person's Apply: toil's own command, through its own gate, labelled with the assignment.
-      apply: (a, p) => toilExecute(p.command!, { ...p.input, allowWrite: true }, { caller: CALLER, actor: actorOf(a.id) }),
+      // A write that may have landed (it worked, or toil stopped waiting) is read back by key at the next sync, before the rules judge the item again.
+      apply: async (a, p) => {
+        const done = await toilExecute(p.command!, { ...p.input, allowWrite: true }, { caller: CALLER, actor: actorOf(a.id) });
+        if (done.ok || done.error.code === 'TIMEOUT' || done.error.code === 'CANCELLED') rereads.mark(a.toilProject, [a.item]);
+        return done;
+      },
       // "Fix with AI agent" (#657) is held to the rule as the AI agent judged it on the item's current text.
       ruleFor: (toilProject, item, standard, rule) => standards.ruleFor(toilProject, item, standard, rule),
       settings: () => queueSettings(dataDir),
@@ -298,9 +306,9 @@ async function main(): Promise<number> {
     usage,
     assignments,
     // Sorting work into categories (#566): toil's own classify commands with the chosen agent, or the sample's script, which writes nothing.
-    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, cwd: process.cwd() }) : sampleBackend(),
+    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids) }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
-    board: cache ? new BoardService({ execute }) : sampleBoard(),
+    board: cache ? new BoardService({ execute, written: (toilProject, item) => rereads.mark(toilProject, [item]) }) : sampleBoard(),
     standards,
     ...(fingerprints ? { serverStatus: () => fingerprints!.server() } : {}),
     appDir: fileURLToPath(new URL('../app/', import.meta.url)),

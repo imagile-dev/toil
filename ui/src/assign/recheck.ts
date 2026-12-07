@@ -2,10 +2,12 @@
  * "Sync and judge again" (#657, round 4): after a fix's proposal is applied,
  * whether the item now meets the rules the fix was for, as a fresh AI agent
  * judgement of the item's new text, never assumed from the Apply having worked
- * (principle 12). Toil UI has no read of one item that refreshes the cache, so
- * the press syncs the Toil project (incremental, so only what changed is read
- * again), and the agent judges the rules on what that sync read, since the
- * person's press asked for exactly that.
+ * (principle 12). The press syncs the Toil project (incremental, so only what
+ * changed is read again), and the agent judges the rules on what that sync
+ * read, since the person's press asked for exactly that. The applied item is
+ * read back by its key in that sync, not left to a search that may lag the
+ * write (server/rereads.ts); until it is, the server judges nothing on it and
+ * says why.
  * The App remounts after a sync, so the press is remembered here, outside
  * React, by assignment and by the moment the data on screen was read. A
  * second inspection, booked for after the first one's paperwork clears.
