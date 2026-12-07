@@ -173,7 +173,7 @@ describe('the stand-up on the Summary', () => {
     expect(within(card).getByRole('heading', { name: 'Stand-up' })).toBeTruthy();
     expect(card.querySelector('[data-standup-range]')!.textContent).toBe('Yesterday');
     // A team line, then at most five person rows, each one bucket: no F1 to F5 list, no Show more.
-    expect(card.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 42: day \d+ of \d+, \d+ of \d+ done$/);
+    expect(card.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 42: day \d+ of \d+, \d+ of \d+ items done$/);
     expect(card.querySelectorAll('.sum-standup__row').length).toBeLessThanOrEqual(5);
     // Each person is one line of counts; the items themselves are on the full stand-up (#657).
     for (const c of card.querySelectorAll('[data-standup-counts]')) expect(c.textContent).toMatch(/^\d+ (done|in progress|blocked|questions? waiting)( · \d+ (done|in progress|blocked|questions? waiting))*$/);

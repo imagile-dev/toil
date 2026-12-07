@@ -51,7 +51,7 @@ describe('the page', () => {
     const source = page.querySelector('[data-standup-source]')!;
     expect(source.textContent).toMatch(/^From the worklog, as of the sync at \d+ \w+ \d\d:\d\d UTC · Comments read for Jira, not for pull requests/);
     expect(within(source as HTMLElement).getByRole('button', { name: 'About the stand-up' })).toBeTruthy();
-    expect(page.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ done/);
+    expect(page.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ items done/);
   });
 
   it('has one Copy text button, and no Markdown or plain text blocks or per-format buttons', async () => {
@@ -64,7 +64,7 @@ describe('the page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copy text' }));
     const sample = await fixtureWorklog().standup('sample-team', '2026-10-12', '2026-10-13');
     expect(writes).toEqual([sample.text]);
-    expect(writes[0]!.split('\n')[0]).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ done · 12 Oct 2026 to 13 Oct 2026/);
+    expect(writes[0]!.split('\n')[0]).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ items done · 12 Oct 2026 to 13 Oct 2026/);
     expect(await screen.findByText('Copied the stand-up as text.')).toBeTruthy();
   });
 

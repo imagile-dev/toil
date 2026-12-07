@@ -304,7 +304,7 @@ describe('settings', () => {
     expect(screen.queryByRole('button', { name: /^Save|Change/ })).toBeNull();
   });
 
-  it("has a Usage page: a short plain summary first, everything else behind one More detail, and Toil UI's own calls left out", async () => {
+  it("has a Usage page: a short plain summary first, everything else behind one More detail, and Toil UI's background calls left out", async () => {
     const config = fixtureConfig();
     await open('#/settings/usage', { config });
     await screen.findByRole('heading', { name: 'How Toil is used' });
@@ -322,11 +322,14 @@ describe('settings', () => {
       ['audit stats', { by: ['day', 'caller'], until }],
       ['audit stats', { by: ['command', 'caller'], until }],
       ['audit stats', { by: ['via', 'caller'], until }],
+      ['audit stats', { by: ['outcome'], caller: 'toil-ui', until }],
     ]);
+    // A person's changes from Toil UI count in the first line, and it says how many (#685).
+    expect(document.body.textContent).toMatch(/\d+ tried to change something, \d+ of them from Toil UI\./);
     expect(screen.getByRole('img', { name: /^Calls per day: \d+ calls in 30 days/ })).toBeTruthy();
     const doors = panel('Who made the calls');
-    for (const door of ['Toil UI itself', 'An AI assistant', 'A terminal']) expect(doors.textContent).toContain(door);
-    // Toil UI's own calls are in this table, labelled, and in no total above it.
+    for (const door of ['Toil UI', 'An AI assistant', 'A terminal']) expect(doors.textContent).toContain(door);
+    // Toil UI's own calls are in this table, labelled; only its changes are in the total above it.
     const top = within(panel('Used most')).getAllByRole('rowheader').map((h) => h.textContent);
     expect(top[0]).toBe('Whatjira issue get');
     const failing = panel('Failed most');
