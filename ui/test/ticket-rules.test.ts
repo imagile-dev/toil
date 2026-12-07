@@ -404,6 +404,13 @@ describe('the server (#657)', () => {
     expect((await service.judge('card-payments', { items: ['corp-jira:PAY-107'] })).judged).toBe(1);
   });
 
+  it('answers a press with a view that no longer says it is judging', async () => {
+    const service = new StandardsService({ execute: toil(() => ['gherkin']), items: () => cards.items, keeper: memoryVerdicts(), timeLimitMs: () => 60_000, agents: agent() });
+    expect((await service.judge('card-payments', { items: ['corp-jira:PAY-103'] })).view.judging).toBeNull();
+    // Nothing new to judge answers the same way, at once.
+    expect((await service.judge('card-payments', { items: ['corp-jira:PAY-103'] })).view.judging).toBeNull();
+  });
+
   it('sends batches to the agent at the same time, never more than JUDGE_PARALLEL at once', async () => {
     const ids = cards.items.map((i) => i.id);
     let inFlight = 0;

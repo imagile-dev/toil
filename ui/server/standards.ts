@@ -170,11 +170,15 @@ export class StandardsService implements RulesBackend {
     if (this.busy.has(toilProject)) throw new StandardsRefusal(`Your AI agent is already judging ${toilProject}'s ticket rules.`, 'Wait for it to finish; the page says when it has.', 409);
     // The slot is claimed before the first await, so two presses arriving together can't both pass the check above.
     this.busy.set(toilProject, { items: ids.length, by: 'Your AI agent', startedAt: this.now() });
+    let result: JudgeResult;
     try {
-      return await this.judgeClaimed(toilProject, ids, signal);
+      result = await this.judgeClaimed(toilProject, ids, signal);
     } finally {
       this.busy.delete(toilProject);
     }
+    // The view is read again once the slot is free: read inside the press it still says "judging", and the page
+    // would show the press running long after it ended.
+    return { ...result, view: await this.read(toilProject) };
   }
 
   /** The press itself, once judge() holds the toil project's slot. */
