@@ -188,7 +188,7 @@ describe('github --if-unchanged-since', () => {
 describe('github project status --if-unchanged-since', () => {
   const config = { github: { baseUrl: GITHUB, token: 'test-token', writes: true } };
   const graphqlPath = new URL(GITHUB).pathname.replace(/\/v3$/, '') + '/graphql';
-  const routes = (updatedAt: string): Route[] => [
+  const routes = (updatedAt: string, draft = false): Route[] => [
     {
       method: 'POST',
       path: graphqlPath,
@@ -203,7 +203,8 @@ describe('github project status --if-unchanged-since', () => {
                 id: 'PVTI_abc12345',
                 project: { id: 'PVT_1', number: 3, title: 'Roadmap', owner: { login: 'imagile' }, field: { id: 'F_1', name: 'Status', options: [{ id: 'o1', name: 'Todo' }, { id: 'o2', name: 'Done' }] } },
                 fieldValueByName: { name: 'Todo', optionId: 'o1' },
-                content: { number: 9, updatedAt, repository: { nameWithOwner: 'imagile/toil-probe' } },
+                // A draft issue has a time but no number or repository, and only the DraftIssue fragment brings the time.
+                content: draft ? (query.includes('... on DraftIssue { updatedAt }') ? { updatedAt } : {}) : { number: 9, updatedAt, repository: { nameWithOwner: 'imagile/toil-probe' } },
               },
             },
           },
@@ -224,6 +225,15 @@ describe('github project status --if-unchanged-since', () => {
     const { envelope, calls } = await run('github project status', { item: 'PVTI_abc12345', to: 'Done', ifUnchangedSince: READ_AT }, routes('2026-11-19T10:00:30Z'), config);
     expect(envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', fix: expect.stringContaining('toil github issue get 9 --owner imagile --repo toil-probe') });
     expect(mutations(calls)).toBe(0);
+  });
+
+  it('checks a draft issue card by its own updatedAt, and names the project items to read it again', async () => {
+    const passed = await run('github project status', { item: 'PVTI_abc12345', to: 'Done', ifUnchangedSince: READ_AT }, routes('2026-11-19T09:00:00Z', true), config);
+    expect(passed.envelope.ok).toBe(true);
+    expect(mutations(passed.calls)).toBe(1);
+    const refused = await run('github project status', { item: 'PVTI_abc12345', to: 'Done', ifUnchangedSince: READ_AT }, routes('2026-11-19T10:00:30Z', true), config);
+    expect(refused.envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', fix: expect.stringContaining('toil github project items') });
+    expect(mutations(refused.calls)).toBe(0);
   });
 
   it('refuses an instant it can\'t read before reading anything', async () => {

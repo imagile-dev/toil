@@ -225,7 +225,7 @@ const itemFields = (fieldName: string) => `
     field(name: ${JSON.stringify(fieldName)}) { ... on ProjectV2SingleSelectField { id name options { id name } } }
   }
   fieldValueByName(name: ${JSON.stringify(fieldName)}) { ... on ProjectV2ItemFieldSingleSelectValue { name optionId } }
-  content { ... on Issue { number updatedAt repository { nameWithOwner } } ... on PullRequest { number updatedAt repository { nameWithOwner } } }
+  content { ... on Issue { number updatedAt repository { nameWithOwner } } ... on PullRequest { number updatedAt repository { nameWithOwner } } ... on DraftIssue { updatedAt } }
 `;
 
 const itemsOfIssue = (fieldName: string) => `
