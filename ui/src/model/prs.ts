@@ -68,6 +68,26 @@ export function waitOf(c: Change, now: string): Wait {
   return wait('merge', c.approvedAt, c.mergeable === false ? 'approved, but it has a merge conflict' : 'approved and ready');
 }
 
+/**
+ * What the open pull requests wait on, counted, in the order the queue is worked: "2 waiting on a review, 1 waiting on
+ * its checks, 1 draft". The card's and Team's "waiting on a review" is the first of these, so the page that lists them
+ * says how that figure sits among the rest (#685): one with no review yet whose checks fail waits on its checks first.
+ */
+export function waitBreakdown(waits: readonly Pick<Wait, 'on'>[]): string {
+  const n = (on: WaitingOn) => waits.filter((w) => w.on === on).length;
+  const its = (k: number) => (k === 1 ? 'its' : 'their');
+  return [
+    [n('review'), (k: number) => `${k} waiting on a review`],
+    [n('merge'), (k: number) => `${k} waiting to be merged`],
+    [n('checks'), (k: number) => `${k} waiting on ${its(k)} checks`],
+    [n('changes'), (k: number) => `${k} waiting on changes from ${its(k)} author`],
+    [n('draft'), (k: number) => `${k} ${k === 1 ? 'draft' : 'drafts'}`],
+  ]
+    .filter(([k]) => (k as number) > 0)
+    .map(([k, text]) => (text as (k: number) => string)(k as number))
+    .join(', ');
+}
+
 // Size ---------------------------------------------------------------------------------
 
 export type SizeBucket = 'XS' | 'S' | 'M' | 'L' | 'XL';

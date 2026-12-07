@@ -115,7 +115,7 @@ export function SprintsView() {
           <ul className="sprint-lines" aria-label="Each sprint, in a line">
             {[...shown].reverse().map((s) => (
               <li key={s.name} data-sprint={s.name}>
-                <b>{s.name}</b>: <Door drill={open(s, 'done')}>{s.done.length} done</Door>
+                <b>{s.name}</b>: <Door drill={open(s, 'done')}>{s.done.length} of {s.all.length === 1 ? '1 item' : `${s.all.length} items`} done</Door>
                 {', '}
                 {s.added === null ? (
                   <>
@@ -126,6 +126,16 @@ export function SprintsView() {
                 )}
                 {', '}
                 {s.closed ? <Door drill={open(s, 'carried')}>{s.carried.length} carried over</Door> : <span className="note">still running</span>}
+                {s.undatedDone.length > 0 && (
+                  // Undated done items count while the sprint runs and drop out once it ends: said here, not left to surprise (#685).
+                  <span className="sprint-lines__undated" data-undated="">
+                    {'. '}
+                    <Door drill={open(s, 'undatedDone')}>
+                      {s.undatedDone.length === 1 ? '1 is marked done with no resolved date' : `${s.undatedDone.length} are marked done with no resolved date`}
+                    </Door>
+                    {s.closed ? `, so ${s.undatedDone.length === 1 ? 'it isn’t' : 'they aren’t'} counted as done by the end` : ', counted as done while the sprint runs'}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

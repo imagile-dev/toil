@@ -3,7 +3,8 @@
  * local audit log, and what the AI agent's models used (ModelUsage). What a
  * person reads first is one short sentence: calls, failures and changes made,
  * with Toil UI's own background calls left out, since they aren't the person's
- * use and a failing one would otherwise count against them. Everything else
+ * use and a failing one would otherwise count against them. The changes a
+ * person makes from Toil UI are theirs, so they count (#685). Everything else
  * (the chart, who called, the calls that failed most, the helper's tables) sits
  * behind one "More detail" (principle 11). Both reads are local files only.
  * Nothing here is sent anywhere, and nothing is counted that the log doesn't
@@ -41,20 +42,20 @@ async function load<T>(config: ConfigApi, command: string, input: Record<string,
   }
 }
 
-type Stats = { days: UsageStats; commands: UsageStats; doors: UsageStats };
+type Stats = { days: UsageStats; commands: UsageStats; doors: UsageStats; uiWrites: UsageStats };
 
 export function Usage({ config, modelUsage = null, landOn = null, today = new Date().toISOString().slice(0, 10) }: { config: ConfigApi | null; modelUsage?: ModelUsageApi | null; landOn?: string | null; today?: string }) {
   const [stats, setStats] = useState<Loaded<Stats> | null>(null);
   useEffect(() => {
     if (!config) return;
     let live = true;
-    // One end for all three, so the figures agree: each call adds its own line to the log as it runs.
+    // One end for all four, so the figures agree: each call adds its own line to the log as it runs.
     const until = new Date().toISOString();
     const read = (input: Record<string, unknown>) => load<UsageStats>(config, 'audit stats', { ...input, until });
-    Promise.all([read(USAGE_CALLS.days), read(USAGE_CALLS.commands), read(USAGE_CALLS.doors)]).then(([days, commands, doors]) => {
+    Promise.all([read(USAGE_CALLS.days), read(USAGE_CALLS.commands), read(USAGE_CALLS.doors), read(USAGE_CALLS.uiWrites)]).then(([days, commands, doors, uiWrites]) => {
       if (!live) return;
-      const bad = [days, commands, doors].find((s) => !s.ok);
-      setStats(bad && !bad.ok ? bad : days.ok && commands.ok && doors.ok ? { ok: true, data: { days: days.data, commands: commands.data, doors: doors.data } } : { ok: false, message: 'Nothing was read.' });
+      const bad = [days, commands, doors, uiWrites].find((s) => !s.ok);
+      setStats(bad && !bad.ok ? bad : days.ok && commands.ok && doors.ok && uiWrites.ok ? { ok: true, data: { days: days.data, commands: commands.data, doors: doors.data, uiWrites: uiWrites.data } } : { ok: false, message: 'Nothing was read.' });
     });
     return () => {
       live = false;
@@ -83,16 +84,15 @@ export function Usage({ config, modelUsage = null, landOn = null, today = new Da
 }
 
 function Summary({ stats }: { stats: Stats }) {
-  const t = ownTotals(stats.doors.groups);
+  const t = ownTotals(stats.doors.groups, stats.uiWrites.groups);
   return (
     <>
       <p className="lede">
         {t.calls === 0
           ? `Nothing has run since ${day(stats.commands.window.since)}.`
-          : `Since ${day(stats.commands.window.since)}: ${plural(t.calls, 'call')}, ${t.failed} failed (${percent(t.failed, t.calls)}), ${t.writes} changed something.`}{' '}
+          : `Since ${day(stats.commands.window.since)}: ${plural(t.calls, 'call')}, ${t.failed} failed (${percent(t.failed, t.calls)}), ${t.writes} tried to change something${t.fromUi ? `, ${t.fromUi} of them from Toil UI` : ''}.`}{' '}
         <Help topic="audit" />
       </p>
-      <p className="note">What Toil UI asks for in the background isn't counted here.</p>
     </>
   );
 }
@@ -121,6 +121,7 @@ function Detail({ stats, config, today }: { stats: Stats; config: ConfigApi; tod
             { header: 'From', label: 'From', rowHeader: true, cell: (g) => doorLabel(g.via, g.caller) },
             { header: 'Calls', label: 'Calls', cell: (g) => `${g.calls} (${percent(g.calls, doors.totals.calls)})` },
             { header: 'Failed', label: 'Failed', cell: (g) => g.failed },
+            { header: 'Tried to change something', label: 'Tried to change something', cell: (g) => g.writes },
             { header: 'Typical time', label: 'Typical time', cell: (g) => ms(g.durationMs.median) },
             { header: 'Slowest 5%', label: 'Slowest 5%', cell: (g) => ms(g.durationMs.p95) },
           ]}

@@ -15,7 +15,7 @@ describe('the Usage page model', () => {
   });
 
   it('names each front door in plain words, Toil UI by its caller label', () => {
-    expect([doorLabel('api', 'toil-ui'), doorLabel('api', 'nightly'), doorLabel('api', null), doorLabel('mcp', null), doorLabel('cli', null)]).toEqual(['Toil UI itself (not counted above)', 'Another program, nightly', 'Another program', 'An AI assistant', 'A terminal']);
+    expect([doorLabel('api', 'toil-ui'), doorLabel('api', 'nightly'), doorLabel('api', null), doorLabel('mcp', null), doorLabel('cli', null)]).toEqual(['Toil UI', 'Another program, nightly', 'Another program', 'An AI assistant', 'A terminal']);
   });
 
   it("leaves Toil UI's own calls out and adds the rest of a command up across callers", () => {
@@ -26,7 +26,14 @@ describe('the Usage page model', () => {
     ];
     const [a] = ownGroups(groups, 'command');
     expect([a!.calls, a!.failed, a!.errors]).toEqual([5, 2, [{ code: 'AUTH', count: 2, fix: 'x' }]]);
-    expect(ownTotals([group({ via: 'api', caller: 'toil-ui', calls: 9, failed: 9 }), group({ via: 'cli', calls: 4, failed: 1, writes: 2 })])).toEqual({ calls: 4, failed: 1, writes: 2 });
+    expect(ownTotals([group({ via: 'api', caller: 'toil-ui', calls: 9, failed: 9 }), group({ via: 'cli', calls: 4, failed: 1, writes: 2 })], [])).toEqual({ calls: 4, failed: 1, writes: 2, fromUi: 0 });
+  });
+
+  it("counts the writes a person made from Toil UI, failed ones too, and none of its background reads (#685)", () => {
+    // Toil UI made 40 calls: 35 background reads, and 5 writes from a person's presses, one of which was refused.
+    const doors = [group({ via: 'api', caller: 'toil-ui', calls: 40, ok: 36, failed: 4, writes: 5 }), group({ via: 'cli', calls: 4, ok: 3, failed: 1, writes: 2 })];
+    const uiByOutcome = [group({ outcome: 'ok', calls: 36, ok: 36, writes: 4 }), group({ outcome: 'WRITE_DISABLED', calls: 1, ok: 0, failed: 1, writes: 1 }), group({ outcome: 'NETWORK', calls: 3, ok: 0, failed: 3, writes: 0 })];
+    expect(ownTotals(doors, uiByOutcome)).toEqual({ calls: 9, failed: 2, writes: 7, fromUi: 5 });
   });
 
   it('puts the most failures first and leaves out commands that never failed', () => {

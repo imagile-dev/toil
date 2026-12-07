@@ -40,6 +40,8 @@ async function open(hash: string, theme: string, scheme: string) {
   const view = render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview />);
   await waitFor(() => expect(document.querySelector('h1, [data-tab-panel]')).toBeTruthy(), { timeout: 3000 });
   // The dashboard's graph loads on its own; wait for it, so every target is on the page.
+  // The Toil projects cards read their work on their own; wait for every card, so its trends (and any caution mark) are on the page.
+  if (hash === '#/') await waitFor(() => expect(document.querySelector('.toil-project-card__sprint[role="status"]')).toBeNull(), { timeout: 3000 });
   if (hash.startsWith('#/project/') && !hash.includes('/item/')) await waitFor(() => expect(screen.queryByText('Drawing the graph…')).toBeNull(), { timeout: 3000 });
   return view;
 }
