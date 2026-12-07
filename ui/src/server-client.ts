@@ -21,9 +21,11 @@ import type { Envelope, Execute } from './toil.ts';
 import type { ChatSession, ServerStatus } from './fingerprint.ts';
 import type { AnalysesApi } from './analyses.ts';
 import type { AnalysisSummary, AnalysisView } from './model/analysis.ts';
-import { SAMPLE_CANNOT_WRITE, type AgentChoice, type ClassifyApi, type LedgerView } from './classify-api.ts';
+import { SAMPLE_CANNOT_WRITE, type AgentAnswers, type AgentChoice, type ApplyOutcome, type ApplyPlan, type ApplyResult, type ClassifyApi, type LedgerView } from './classify-api.ts';
 import type { MoveOutcome } from './board-api.ts';
+import type { RulesApi, RulesView } from './rules.ts';
 import type { WorkItem } from './toil.ts';
+import { categoryNative } from '../../src/core/classify/existing.ts';
 import { WORKLOG_SAMPLE_DISABLED, type WorklogApi, type WorklogDay, type WorklogExport, type WorklogMonth, type WorklogRebuilt, type WorklogStandup } from './worklog.ts';
 
 export type { ToilProjectState, SourceState } from '../server/cache.ts';
@@ -444,24 +446,92 @@ export function httpAnalyses(base = './'): AnalysesApi {
 }
 
 /**
+ * The most one classify request carries, in bytes: under the server's body limit (256 KiB), with room to spare. The
+ * transmittal form has a page limit; we attach continuation sheets rather than send the applicant away.
+ */
+export const CLASSIFY_BODY_MAX = 240_000;
+
+const bytes = (text: string) => new TextEncoder().encode(text).length;
+
+/** Items in runs that each fit one request beside `rest`, in order; an item too big alone gets a run of its own, which the caller refuses before sending any. */
+export function batches<T>(items: readonly T[], rest: Record<string, unknown>): T[][] {
+  // The body is `rest` plus `"items":[...]`: what each item adds is its own JSON and a comma.
+  const room = CLASSIFY_BODY_MAX - bytes(JSON.stringify({ ...rest, items: [] }));
+  const out: T[][] = [];
+  let run: T[] = [];
+  let used = 0;
+  for (const item of items) {
+    const size = bytes(JSON.stringify(item)) + 1;
+    if (run.length > 0 && used + size > room) {
+      out.push(run);
+      run = [];
+      used = 0;
+    }
+    run.push(item);
+    used += size;
+  }
+  if (run.length > 0 || out.length === 0) out.push(run);
+  return out;
+}
+
+const unique = (lines: string[]) => [...new Set(lines)];
+
+/** One answer from the AI agent's answers to each run of items. */
+export function mergeAnswers(got: AgentAnswers[]): AgentAnswers {
+  return { by: got.find((g) => g.by)?.by ?? '', answers: got.flatMap((g) => g.answers), omitted: got.reduce((n, g) => n + g.omitted, 0), warnings: unique(got.flatMap((g) => g.warnings)) };
+}
+
+/** One plan from the plans for each run of items: a connection's changes together, under one id that names every part. */
+export function mergePlans(got: ApplyPlan[]): ApplyPlan {
+  const groups = new Map<string, ApplyPlan['groups'][number]>();
+  for (const g of got.flatMap((p) => p.groups)) {
+    const key = `${g.area}:${g.connection}`;
+    const had = groups.get(key);
+    groups.set(key, had ? { ...had, changes: [...had.changes, ...g.changes], writes: had.writes === g.writes ? had.writes : had.writes === false || g.writes === false ? false : null } : g);
+  }
+  return { id: got.map((p) => p.id).join('+'), groups: [...groups.values()], notes: unique(got.flatMap((p) => p.notes)) };
+}
+
+/** One result from each part's Apply: a connection's items together, and the record told unless a part says it wasn't. */
+export function mergeResults(got: ApplyResult[]): ApplyResult {
+  const outcomes = new Map<string, ApplyOutcome>();
+  for (const o of got.flatMap((r) => r.outcomes)) {
+    const had = outcomes.get(o.connection);
+    const refused = unique([had?.refused ?? null, o.refused].filter((r): r is string => r !== null)).join(' ') || null;
+    outcomes.set(o.connection, had ? { connection: o.connection, changed: [...had.changed, ...o.changed], unchanged: [...had.unchanged, ...o.unchanged], failed: [...had.failed, ...o.failed], refused } : o);
+  }
+  const notRecorded = unique(got.flatMap((r) => (r.recorded.ok ? [] : [r.recorded.message])));
+  return { outcomes: [...outcomes.values()], recorded: notRecorded.length ? { ok: false, message: notRecorded.join(' ') } : { ok: true } };
+}
+
+/**
  * Sorting work into categories over the server (#566): each call names a Toil project and sends the items it is about, never a
- * command or a path, and each throws with the server's own message and fix. A body is one request, so a call that would carry
- * more than the server takes is refused here, in words, rather than cut off there.
+ * command or a path, and each throws with the server's own message and fix. A body is one request, so the calls that carry many
+ * items (Ask, and the plan behind Apply) send them in as many requests as they need and hand back one answer (#683); only a
+ * single item too big for any request is refused here, in words, rather than cut off there.
  */
 export function httpClassify(base = './', { sample = false }: { sample?: boolean } = {}): ClassifyApi {
-  // An item without its history, which no classification reads, and (for the question to an AI agent) without the raw record it keeps beside it.
+  // An item without its history, which no classification reads, and with only the part of its raw record that classification reads (the category
+  // field, #683), or (for the question to an AI agent) none of it.
   const slim = (item: WorkItem, keepNative: boolean): WorkItem => {
     const rest: Record<string, unknown> = { ...item };
     delete rest.history;
-    return (keepNative ? rest : { ...rest, native: {} }) as unknown as WorkItem;
+    return { ...rest, native: keepNative ? categoryNative(item.native) : {} } as unknown as WorkItem;
   };
   const post = async <T,>(path: string, body: Record<string, unknown>, what: string): Promise<T> => {
-    const text = JSON.stringify(body);
-    if (text.length > 240_000) throw new Error(`${what}: that is more at once than one request carries. Do some now, and the rest after.`);
+    if (bytes(JSON.stringify(body)) > CLASSIFY_BODY_MAX) throw new Error(`${what}: that is more than one request carries, so nothing was sent.`);
     const res = await call(base, `api/classify/${path}`, { body });
     if (!res.ok) throw await failure(res, what);
     return (await res.json()) as T;
   };
+  // The runs for a call sent in parts, every one checked before any is sent, so an item too big alone stops the call before the first run reaches the server.
+  const runsOf = (items: WorkItem[], rest: Record<string, unknown>, what: string): WorkItem[][] => {
+    const runs = batches(items, rest);
+    if (runs.some((run) => bytes(JSON.stringify({ ...rest, items: run })) > CLASSIFY_BODY_MAX)) throw new Error(`${what}: one item here is more than one request carries, so nothing was sent.`);
+    return runs;
+  };
+  // The parts of a combined plan, by the id the card holds, so Apply can say which connections a part it couldn't reach was for.
+  const parts = new Map<string, Array<{ id: string; connections: string[] }>>();
   return {
     disabled: null,
     ledger: async (toilProject) => {
@@ -475,9 +545,45 @@ export function httpClassify(base = './', { sample = false }: { sample?: boolean
       if (!res.ok) throw await failure(res, 'Reading the AI agents');
       return (await res.json()) as AgentChoice[];
     },
-    ask: (toilProject, items, adapter) => post('ask', { toilProject, items: items.map((i) => slim(i, false)), ...(adapter ? { adapter } : {}) }, 'Asking your AI agent'),
-    plan: (toilProject, work) => post('plan', { toilProject, items: work.items.map((i) => slim(i, true)) }, 'Making the plan'),
-    apply: (toilProject, planId) => post('apply', { toilProject, plan: planId }, 'Applying the changes'),
+    ask: async (toilProject, items, adapter) => {
+      const rest = { toilProject, ...(adapter ? { adapter } : {}) };
+      const got: AgentAnswers[] = [];
+      for (const batch of runsOf(items.map((i) => slim(i, false)), rest, 'Asking your AI agent')) got.push(await post<AgentAnswers>('ask', { ...rest, items: batch }, 'Asking your AI agent'));
+      return mergeAnswers(got);
+    },
+    plan: async (toilProject, work) => {
+      const got: ApplyPlan[] = [];
+      for (const batch of runsOf(work.items.map((i) => slim(i, true)), { toilProject }, 'Making the plan')) got.push(await post<ApplyPlan>('plan', { toilProject, items: batch }, 'Making the plan'));
+      if (got.length === 1) return got[0]!;
+      const merged = mergePlans(got);
+      parts.set(merged.id, got.map((p) => ({ id: p.id, connections: p.groups.map((g) => g.connection) })));
+      // A card closed without Apply leaves its parts here; the server forgets plans after a while too, so keep only the latest few.
+      while (parts.size > 20) parts.delete(parts.keys().next().value!);
+      return merged;
+    },
+    apply: async (toilProject, planId) => {
+      const each = parts.get(planId);
+      if (!each) return post<ApplyResult>('apply', { toilProject, plan: planId }, 'Applying the changes');
+      // A plan is good for one Apply, whatever came of it, as the server spends each part.
+      parts.delete(planId);
+      const got: ApplyResult[] = [];
+      for (const [n, part] of each.entries()) {
+        try {
+          got.push(await post<ApplyResult>('apply', { toilProject, plan: part.id }, 'Applying the changes'));
+        } catch (e) {
+          // Nothing written yet: the card shows the failure as it always has, and the parts are kept so a second press reaches them (a 409 or a lost
+          // connection leaves them staged; one that was spent answers "no longer kept" on its own). Part way through: what was written is still
+          // reported, and the rest says why it wasn't.
+          if (n === 0) {
+            parts.set(planId, each);
+            throw e;
+          }
+          const why = `The rest wasn't applied: ${e instanceof Error ? e.message : String(e)}`;
+          got.push({ outcomes: [...new Set(part.connections)].map((connection) => ({ connection, changed: [], unchanged: [], failed: [], refused: why })), recorded: { ok: true } });
+        }
+      }
+      return mergeResults(got);
+    },
     tune: (toilProject, items, adapter) => post('tune', { toilProject, items: items.map((i) => slim(i, false)), ...(adapter ? { adapter } : {}) }, 'Improving the categories'),
     applyRevision: (id) => post('revision/apply', { id }, 'Saving the revision'),
     saveScheme: (toilProject, scheme) => post('scheme/save', { toilProject, scheme }, 'Saving the categories'),
@@ -487,6 +593,17 @@ export function httpClassify(base = './', { sample = false }: { sample?: boolean
       const res = await call(base, 'api/board/move', { body: { toilProject, item, to, ...(how?.addToBoard ? { addToBoard: true } : {}), ...(how?.basedOn ? { basedOn: how.basedOn } : {}), ...(how?.unchecked ? { unchecked: true } : {}) } });
       if (!res.ok) throw await failure(res, 'Moving the card');
       return (await res.json()) as MoveOutcome;
+    },
+  };
+}
+
+/** Ticket rules over the server (#657): toil's check of a Toil project's synced items, read-only. */
+export function httpRules(base = './'): RulesApi {
+  return {
+    check: async (toilProject) => {
+      const res = await call(base, `api/standards?${new URLSearchParams({ toilProject }).toString()}`);
+      if (!res.ok) throw await failure(res, 'Checking the ticket rules');
+      return (await res.json()) as RulesView;
     },
   };
 }

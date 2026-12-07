@@ -13,6 +13,7 @@
  * and then signed.
  */
 
+import { noteApplied } from '../applied.ts';
 import { useEffect, useState } from 'react';
 import { Button } from 'react-aria-components';
 import type { ApplyOutcome, ApplyPlan, ApplyResult, ApplyWork, PlanGroupView } from '../classify-api.ts';
@@ -24,6 +25,7 @@ import { useShell } from './proposal.tsx';
 import { sourceLabel } from '../format.ts';
 import { useWords } from '../skins.tsx';
 import type { WorkItem } from '../toil.ts';
+import { NavButton } from './nav-button.tsx';
 
 /** Why a connection's changes can't be applied yet, in words, with where to put it right. */
 export const WRITES_OFF = (connection: string) => `Changes to ${connection} are switched off, so nothing can be written there yet. Turn them on for ${connection} under Settings, Connections, then come back and apply.`;
@@ -88,36 +90,39 @@ function Changes({ g, ins }: { g: PlanGroupView; ins: ReturnType<typeof useWorkI
 }
 
 function Outcome({ o }: { o: ApplyOutcome }) {
-  if (o.refused) {
-    return (
-      <p className="failure" role="alert" data-outcome="refused">
-        {o.connection}: {o.refused}
-      </p>
-    );
-  }
+  const refusal = o.refused ? (
+    <p className="failure" role="alert" data-outcome="refused">
+      {o.connection}: {o.refused}
+    </p>
+  ) : null;
+  // A plan sent in parts can be refused for one part after another was written (#683): what was written still shows beside it.
+  if (refusal && o.changed.length + o.unchanged.length + o.failed.length === 0) return refusal;
   return (
-    <div role="status" data-outcome="done" className="apply__outcome">
-      <p>
-        {o.changed.length} changed, {o.unchanged.length} already as wanted{o.failed.length ? `, ${o.failed.length} failed` : ''}.
-      </p>
-      <ul className="plain">
-        {o.changed.map((c) => (
-          <li key={c.key}>
-            {c.key}: {c.text}.
-          </li>
-        ))}
-        {o.unchanged.map((k) => (
-          <li key={k} className="note">
-            {k}: already as wanted.
-          </li>
-        ))}
-        {o.failed.map((f) => (
-          <li key={f.key} className="failure">
-            {f.key} failed: {f.reason}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      {refusal}
+      <div role="status" data-outcome="done" className="apply__outcome">
+        <p>
+          {o.changed.length} changed, {o.unchanged.length} already as wanted{o.failed.length ? `, ${o.failed.length} failed` : ''}.
+        </p>
+        <ul className="plain">
+          {o.changed.map((c) => (
+            <li key={c.key}>
+              {c.key}: {c.text}.
+            </li>
+          ))}
+          {o.unchanged.map((k) => (
+            <li key={k} className="note">
+              {k}: already as wanted.
+            </li>
+          ))}
+          {o.failed.map((f) => (
+            <li key={f.key} className="failure">
+              {f.key} failed: {f.reason}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
 }
 
@@ -168,6 +173,9 @@ export function ApplyCard({ connection, work, onClose }: { connection: string; w
         return item && category ? [{ id: item.id, category }] : [];
       });
       if (done.length) applied(done);
+      // Each changed item is a change in the tracker the data on screen doesn't show yet (#657, round 4).
+      const at = new Date().toISOString();
+      for (const o of r.outcomes) for (const c of o.changed) noteApplied(`classify:${c.key}:${at}`, at);
     } catch (e) {
       setResult({ error: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -209,7 +217,10 @@ export function ApplyCard({ connection, work, onClose }: { connection: string; w
       {plan && 'notes' in plan && plan.notes.map((n) => <p key={n} className="note">{n}</p>)}
       {writesOff && !disabled && (
         <p className="failure" role="note" data-writes-off="">
-          {WRITES_OFF(connection)} <a href="#/settings/connections">Open Settings</a>
+          {WRITES_OFF(connection)}{' '}
+          <NavButton href="#/settings/connections" size="sm">
+            Open Settings
+          </NavButton>
         </p>
       )}
       {disabled && (
