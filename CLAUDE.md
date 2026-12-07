@@ -750,7 +750,8 @@ build, are in `README.md`, Running from a clone.
 
 ## Output Contract
 
-Every command writes exactly one JSON envelope to stdout: `{ ok, data, error, meta }`.
+Every command writes exactly one JSON envelope to stdout: `{ ok, data, error, meta }`
+(the one exception is `--output-format toon` on an interactive terminal, below).
 Errors are a `ToilError` with a code and a fix the user can act on, never a raw
 stack trace. Logs and progress go to stderr. Removing or renaming a field in `data` is
 a breaking change.
@@ -825,7 +826,8 @@ a breaking change.
   off the input and shapes the envelope after `--select`, so `toil wait` and all
   three front doors get them with no per-area code. `toon` encodes only `data` (built
   in, TOON 4.4, held to the spec's fixtures in `test/fixtures/toon/`) and sets
-  `meta.format`; `summaryFile` writes the whole of `data` as JSON through `ctx.files`
+  `meta.format` (on an interactive terminal the CLI prints that text on stdout and the
+  rest of the envelope on stderr, #654); `summaryFile` writes the whole of `data` as JSON through `ctx.files`
   and puts a summary chosen by fixed rules in `data`, said in `meta.summary`
   (`skills/toil/core.md`, **Big results**). Without them the output is byte for byte
   what it was. No command may declare either field.
