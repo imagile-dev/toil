@@ -66,6 +66,9 @@ describe('one sprint across three trackers (#685)', () => {
     const ended = sprintStories(items, later).find((s) => s.name === 'Sprint 45')!;
     expect(ended.closed).toBe(true);
     expect(ended.done).toEqual(['ado:176', 'jira:SCRUM-1']);
+    // The page names them either way, so the count changing at the end is visible.
+    expect(ended.undatedDone).toEqual(['github:o/r#5']);
+    expect(sprintStories(items, NOW).find((s) => s.name === 'Sprint 45')!.undatedDone).toEqual(['github:o/r#5']);
   });
 });
 
@@ -74,12 +77,14 @@ describe("the card's past week (#685)", () => {
     const undated = items.map((i) => ({ ...i, resolved: null }));
     const merged = { id: 'github:o/r#29', kind: 'pr', repo: 'o/r', state: 'MERGED', mergedAt: null, created: '2026-11-20T09:00:00.000Z', updated: null, author: { id: 'sam', name: 'Sam Rivera', email: null }, reviewers: [], reviews: [], workItems: [], source: { area: 'github', connection: 'github', key: 'o/r#29', command: 'github pr get' } };
     const p = previewOf(data({ items: undated, pullRequests: [merged] as never }), NOW, null);
-    expect(p.trend).toEqual({ closed: null, merged: null });
+    expect(p.trend).toEqual({ closed: null, merged: null, undated: { closed: 0, merged: 0 } });
   });
 
   it('counts the dated done items by day, and leaves an undated one out of a dated week', () => {
     const p = previewOf(data(), NOW, null);
     expect(p.trend.closed).toEqual([0, 1, 0, 1, 0, 0, 0]);
+    // The undated one is counted as left out, so the card marks the figure as not complete.
+    expect(p.trend.undated).toEqual({ closed: 1, merged: 0 });
     expect(p.trend.merged).toBeNull();
   });
 });

@@ -44,6 +44,8 @@ export const TREND_DAYS = 7;
 export interface PreviewTrend {
   closed: number[] | null;
   merged: number[] | null;
+  /** How many done items, and merged pull requests, had no date and so are left out of a series that is drawn (#685). */
+  undated: { closed: number; merged: number };
 }
 
 export interface ToilProjectPreview {
@@ -117,5 +119,6 @@ export function previewOf(d: ToilProjectData, now: string, since: string | null)
   const dated = (stamps: Array<string | null | undefined>) => stamps.length === 0 || stamps.some((s) => s);
   const closed = d.items.length > 0 && dated(doneDates) ? perDay(doneDates, now) : null;
   const merged = prs.length > 0 && dated(mergeDates) ? perDay(mergeDates, now) : null;
-  return { sprint, trend: { closed, merged }, inProgress, blocked, awaitingReview, people: who, changedSince, motion: inProgress + blocked + awaitingReview };
+  const undatedIn = (series: number[] | null, stamps: Array<string | null | undefined>) => (series === null ? 0 : stamps.filter((s) => !s).length);
+  return { sprint, trend: { closed, merged, undated: { closed: undatedIn(closed, doneDates), merged: undatedIn(merged, mergeDates) } }, inProgress, blocked, awaitingReview, people: who, changedSince, motion: inProgress + blocked + awaitingReview };
 }

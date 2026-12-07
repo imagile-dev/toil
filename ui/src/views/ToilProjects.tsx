@@ -218,8 +218,8 @@ function ToilProjectCard({
             <CountStrip preview={preview} sprint={false} read={read} />
             {read && (
               <ul className="trends" aria-label="The past 7 days">
-                <Trend label="Items done, past 7 days" days={preview.trend.closed} />
-                <Trend label={`${plain.pw('Pull requests', 'Code reviews')} merged, past 7 days`} days={preview.trend.merged} />
+                <Trend label="Items done, past 7 days" days={preview.trend.closed} undated={preview.trend.undated.closed} noun="done items" />
+                <Trend label={`${plain.pw('Pull requests', 'Code reviews')} merged, past 7 days`} days={preview.trend.merged} undated={preview.trend.undated.merged} noun={`merged ${plain.pw('pull requests', 'code reviews')}`} />
               </ul>
             )}
             {shown.length > 0 && (

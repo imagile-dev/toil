@@ -158,7 +158,8 @@ filled, plus `projects list` and `projects show` for the Toil projects themselve
   as badges; when it was last synced; how many work items and pull requests
   changed since this browser last opened its dashboard; and two small trends for the
   past 7 days, items done and code reviews merged, a dash rather than 0 when nothing
-  they count has a date (#685).
+  they count has a date, and a caution mark (a warning icon whose tooltip says how many had no date) when some
+  are left out, so a partial figure never reads as complete (#685).
 - **Unknown is not zero (principle 12):** a Toil project that has never synced has
   read nothing, so its counts show a dash (`–`, spoken as "not read yet") instead of
   `0`, points nobody read say "no points read" instead of 0 of 0 (#652), and the sprint and "since you last looked" lines stay off until a sync has
@@ -695,7 +696,7 @@ the release's start date from the tracker; without one it is a dash that says so
 
 ### Sprints
 
-Velocity first: "Done per sprint: 18 to 25 items over the last five sprints (median 20)", with points when estimates were read. The chart stacks each sprint's done work as committed (in the sprint when it started) and added (joined after it started), with what was carried over to a later sprint and what was not done. **Split by** switches the columns to category (work mix per sprint), planned or unplanned, or team. One line per sprint beneath says what happened to it ("9 of 66 items done"), each figure a door. A sprint is one sprint across trackers, by name, as on the Summary; while it runs, done is everything done so far, the same count the Stand-up gives, and once it has ended, only what was resolved by its end (#685). Committed and added need each item's sprint history; without it they are dashes.
+Velocity first: "Done per sprint: 18 to 25 items over the last five sprints (median 20)", with points when estimates were read. The chart stacks each sprint's done work as committed (in the sprint when it started) and added (joined after it started), with what was carried over to a later sprint and what was not done. **Split by** switches the columns to category (work mix per sprint), planned or unplanned, or team. One line per sprint beneath says what happened to it ("9 of 66 items done"), each figure a door. A sprint is one sprint across trackers, by name, as on the Summary; while it runs, done is everything done so far, the same count the Stand-up gives, and once it has ended, only what was resolved by its end. Items marked done with no resolved date are named on the sprint's line ("1 is marked done with no resolved date, counted as done while the sprint runs"), a door to the list, so the count changing when the sprint ends is never a surprise (#685). Committed and added need each item's sprint history; without it they are dashes.
 
 ### Where we're working
 

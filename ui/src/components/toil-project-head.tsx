@@ -11,7 +11,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { ConfigApi } from '../config.ts';
 import { toilProjectEditHref, sourceLabel as label } from '../format.ts';
-import { EditLink } from './help.tsx';
+import { Caution, EditLink } from './help.tsx';
 import { matches } from '../shortcuts.ts';
 import type { ToilProjectPreview, PreviewSprint } from '../model/preview.ts';
 import { usePlain } from '../plain-words.ts';
@@ -105,7 +105,7 @@ export function MiniBurnup({ sprint }: { sprint: PreviewSprint }) {
  * it and the figures in words for a screen reader. The label says the window ("past 7 days"). Null counts are unknown, so
  * they draw a dash and no line (principle 12), never a flat zero.
  */
-export function Trend({ label, days }: { label: string; days: number[] | null }) {
+export function Trend({ label, days, undated = 0, noun = 'items' }: { label: string; days: number[] | null; undated?: number; noun?: string }) {
   if (days === null) {
     return (
       <li className="trend trend--unknown">
@@ -120,7 +120,10 @@ export function Trend({ label, days }: { label: string; days: number[] | null })
   const y = (v: number) => 18 - (16 * v) / top;
   return (
     <li className="trend">
-      <span className="trend__label">{label}</span>
+      <span className="trend__label">
+        {label}
+        {undated > 0 && <Caution tip={`${undated} more ${undated === 1 ? noun.replace(/s$/, '') : noun} had no date, so ${undated === 1 ? 'it isn’t' : 'they aren’t'} on any day here.`} />}
+      </span>
       <span className="trend__total">{total}</span>
       <svg className="trend__line" viewBox="0 0 100 20" preserveAspectRatio="none" role="img" aria-label={`${label}, a day at a time, oldest first: ${days.join(', ')}. ${total} in all.`}>
         <polyline points={days.map((d, i) => `${x(i).toFixed(1)},${y(d).toFixed(1)}`).join(' ')} vectorEffect="non-scaling-stroke" />

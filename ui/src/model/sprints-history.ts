@@ -39,6 +39,8 @@ export interface SprintStory {
   carried: string[];
   /** In the sprint and not done, whether or not it moved on. */
   notDone: string[];
+  /** Items marked done with no resolved date: counted as done while the sprint runs, left out once it has ended (#685). */
+  undatedDone: string[];
   /** Story points of the done items; null when none of them has a point estimate. */
   donePoints: number | null;
 }
@@ -87,13 +89,14 @@ export function sprintStories(items: WorkItem[], now: string): SprintStory[] {
       doneAdded: known ? done.filter((i) => late.get(i.id) === true).map(id).sort() : null,
       carried: closed ? notDone.filter(later).map(id).sort() : [],
       notDone: notDone.map(id).sort(),
+      undatedDone: members.filter((i) => i.statusCategory === 'DONE' && i.resolved === null).map(id).sort(),
       donePoints: pointed.length === 0 ? null : pointed.reduce((n, i) => n + i.estimate!.value, 0),
     };
   });
 }
 
 /** Which of a sprint's lists a door opens. */
-export const SPRINT_SETS = ['all', 'committed', 'added', 'done', 'committedDone', 'addedDone', 'carried', 'notDone', 'stayed'] as const;
+export const SPRINT_SETS = ['all', 'committed', 'added', 'done', 'committedDone', 'addedDone', 'carried', 'notDone', 'stayed', 'undatedDone'] as const;
 export type SprintSet = (typeof SPRINT_SETS)[number];
 
 /** The ids a sprint's set names, or null when the set could not be worked out (no history for committed or added). */
@@ -108,6 +111,7 @@ export function sprintSet(story: SprintStory, set: SprintSet): string[] | null {
     case 'stayed': return story.closed ? story.notDone.filter((id) => !story.carried.includes(id)) : story.notDone;
     case 'carried': return story.carried;
     case 'notDone': return story.notDone;
+    case 'undatedDone': return story.undatedDone;
   }
 }
 
