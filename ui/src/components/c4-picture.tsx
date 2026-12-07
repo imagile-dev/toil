@@ -4,11 +4,9 @@
  * zod-free layout the CLI's own `util c4 render` uses, imported from source
  * as the briefing imports its own) places every box and bends every arrow,
  * and this file draws what it returns as React elements: rectangles, paths
- * and text, never injected markup. The shapes follow `util/c4/svg.ts`, with two
- * differences: the view's title is not drawn (the page's heading is it), and an
- * arrow's corners are rounded over a short run (RADIUS), so the curve stays
- * within a few pixels of the line toil's layout checked, where the file's own
- * corners cut across half of each segment and can clip a box.
+ * and text, never injected markup. The shapes follow `util/c4/svg.ts`, arrows'
+ * rounded corners included (`pathData`), with one difference: the view's title
+ * is not drawn (the page's heading is it).
  *
  * How each thing is known is on the drawing (principle 4): an inferred box has
  * a dashed outline and an inferred arrow a dotted line, and one that says
@@ -25,8 +23,9 @@
  */
 
 import { useId, useMemo, type KeyboardEvent, type ReactNode } from 'react';
+import { pathData } from '../../../src/areas/util/c4/svg.ts';
 import { verifyLayout } from '../../../src/areas/util/c4/verify.ts';
-import { DB_CAP, FONT_FAMILY, layoutView, lineHeight, linesHeight, type Layout, type NodeBox, type Point, type TextLine } from '../../../src/areas/util/c4/layout.ts';
+import { DB_CAP, FONT_FAMILY, layoutView, lineHeight, linesHeight, type Layout, type NodeBox, type TextLine } from '../../../src/areas/util/c4/layout.ts';
 import { edgeName, elementsOf, howWord, pickedKey, type ComputedView, type Picked } from '../model/diagram.ts';
 import './c4-picture.css';
 
@@ -88,27 +87,7 @@ function Lines({ lines, cx, top, fill, className, anchor = 'middle' }: { lines: 
   return <>{out}</>;
 }
 
-/** How far from a corner an arrow starts to turn: short, so the drawn curve stays beside the line the layout checked. */
-const RADIUS = 12;
-
-/** A polyline with its corners rounded over at most `RADIUS`, or half the shorter segment. Exported so a test can follow what is drawn. */
-export function pathData(points: Point[]): string {
-  if (points.length < 3) return `M${points.map((p) => `${n(p.x)},${n(p.y)}`).join(' L')}`;
-  const toward = (p: Point, q: Point, by: number): Point => {
-    const length = Math.hypot(q.x - p.x, q.y - p.y);
-    return length === 0 ? p : { x: p.x + ((q.x - p.x) / length) * by, y: p.y + ((q.y - p.y) / length) * by };
-  };
-  const dist = (p: Point, q: Point) => Math.hypot(q.x - p.x, q.y - p.y);
-  let d = `M${n(points[0]!.x)},${n(points[0]!.y)}`;
-  for (let i = 1; i < points.length - 1; i++) {
-    const [a, p, b] = [points[i - 1]!, points[i]!, points[i + 1]!];
-    const from = toward(p, a, Math.min(RADIUS, dist(a, p) / 2));
-    const to = toward(p, b, Math.min(RADIUS, dist(p, b) / 2));
-    d += ` L${n(from.x)},${n(from.y)} Q${n(p.x)},${n(p.y)} ${n(to.x)},${n(to.y)}`;
-  }
-  const last = points.at(-1)!;
-  return `${d} L${n(last.x)},${n(last.y)}`;
-}
+export { pathData };
 
 /** What a box or label shows, as one line: an accessible name has to hold the words on screen, in order (WCAG 2.5.3). */
 const visibleText = (lines: TextLine[]) => lines.map((l) => l.text).filter(Boolean).join(' ');
@@ -172,17 +151,18 @@ export function layoutOf(view: ComputedView): Layout {
 
 /**
  * toil's own checks of a drawing (`verifyLayout`, the ones `util c4 render` runs), as one short line when any failed,
- * and null when none did (principle 4: a picture that is wrong says so). It does not look for a label sitting on another
- * arrow's line, which those checks don't either.
+ * and null when none did (principle 4: a picture that is wrong says so).
  */
 export function layoutNotice(layout: Layout): string | null {
   const failed = (...checks: string[]) => verifyLayout(layout).filter((r) => checks.includes(r.check)).reduce((sum, r) => sum + r.failed, 0);
   const arrows = failed('edges.clearOfBoxes');
   const labels = failed('labels.clearOfBoxes');
+  const onLines = failed('labels.clearOfArrows');
   const boxes = failed('boxes.apart', 'children.inBoundary', 'edges.touchBoxes');
   const found = [
     arrows ? `${arrows} ${arrows === 1 ? 'arrow passes' : 'arrows pass'} behind a box` : '',
     labels ? `${labels} ${labels === 1 ? 'label covers' : 'labels cover'} a box` : '',
+    onLines ? `${onLines} ${onLines === 1 ? 'label sits' : 'labels sit'} on another arrow` : '',
     boxes ? `${boxes} ${boxes === 1 ? 'box or arrow is' : 'boxes or arrows are'} out of place` : '',
   ].filter(Boolean);
   return found.length ? `${found.join(', ')}: toil's layout couldn't draw this view cleanly.` : null;

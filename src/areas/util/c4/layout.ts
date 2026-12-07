@@ -606,6 +606,42 @@ export function intersects(a: Rect, b: Rect, margin = 0): boolean {
   return a.x < b.x + b.width + margin && b.x < a.x + a.width + margin && a.y < b.y + b.height + margin && b.y < a.y + a.height + margin;
 }
 
+/** How far off a border an arrow's end may be, in pixels, for rounding. */
+export const TOLERANCE = 1;
+
+/**
+ * Whether the segment from `a` to `b` passes through the inside of `r`, more
+ * than the tolerance in from its border (Liang-Barsky clipping). Touching the
+ * border, or running along it, doesn't count.
+ */
+export function segmentCrosses(r: Rect, a: Point, b: Point): boolean {
+  const x0 = r.x + TOLERANCE;
+  const y0 = r.y + TOLERANCE;
+  const x1 = r.x + r.width - TOLERANCE;
+  const y1 = r.y + r.height - TOLERANCE;
+  if (x1 <= x0 || y1 <= y0) return false;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [
+    [-dx, a.x - x0],
+    [dx, x1 - a.x],
+    [-dy, a.y - y0],
+    [dy, y1 - a.y],
+  ] as const) {
+    if (p === 0) {
+      if (q <= 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 >= t1) return false;
+  }
+  return t1 - t0 > 1e-9;
+}
+
 const overlapArea = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 
 /** The point `t` of the way along a polyline, by length. */
@@ -622,11 +658,21 @@ function along(points: Point[], t: number): Point {
   return points[0]!;
 }
 
+/** Whether any segment of `points` passes through `rect`. */
+const lineCrosses = (rect: Rect, points: readonly Point[]) => points.slice(1).some((p, k) => segmentCrosses(rect, points[k]!, p));
+
+/** Where along an edge a label is tried first: the middle, then outwards. */
+const NEAR_MIDDLE = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
+/** Every twentieth of the edge, middle first, for a spot clear of other arrows too. */
+const WHOLE_EDGE = Array.from({ length: 19 }, (_, i) => (i + 1) / 20).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5) || a - b);
+
 /**
  * A spot for each edge's label: tried at points along the edge, centred on it
- * and then beside it, taking the first that touches no box and no label
- * already placed. With none clear, the least-overlapping spot is used, and
- * the layout check reports it.
+ * and then beside it. The first choice touches no box, no label already
+ * placed and no other arrow's line, searched along the whole edge. With none,
+ * the first spot near the middle that touches no box and no label; with none
+ * of those either, the least-overlapping spot. The layout check reports
+ * whatever is left (labels.clearOfBoxes, labels.clearOfArrows).
  */
 export function placeLabels(edges: EdgeRoute[], boxes: readonly Rect[]): void {
   const placed: Rect[] = [];
@@ -638,17 +684,24 @@ export function placeLabels(edges: EdgeRoute[], boxes: readonly Rect[]): void {
     if (lines.length === 0) continue;
     const w = linesWidth(lines) + 6;
     const h = linesHeight(lines) + 4;
-    let best: { rect: Rect; cost: number } | undefined;
-    search: for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
-      const p = along(e.points, t);
-      for (const shift of [0, w / 2 + 8, -(w / 2 + 8)]) {
-        const rect = { x: p.x + shift - w / 2, y: p.y - h / 2, width: w, height: h };
-        const cost = [...boxes, ...placed].reduce((sum, b) => sum + overlapArea(rect, { x: b.x - 4, y: b.y - 4, width: b.width + 8, height: b.height + 8 }), 0);
-        if (!best || cost < best.cost) best = { rect, cost };
-        if (cost === 0) break search;
+    const spots = (ts: number[]) =>
+      ts.flatMap((t) => {
+        const p = along(e.points, t);
+        return [0, w / 2 + 8, -(w / 2 + 8)].map((shift) => ({ x: p.x + shift - w / 2, y: p.y - h / 2, width: w, height: h }));
+      });
+    const cost = (rect: Rect) => [...boxes, ...placed].reduce((sum, b) => sum + overlapArea(rect, { x: b.x - 4, y: b.y - 4, width: b.width + 8, height: b.height + 8 }), 0);
+    const others = edges.filter((o) => o !== e);
+    let rect = spots(WHOLE_EDGE).find((r) => cost(r) === 0 && !others.some((o) => lineCrosses(r, o.points)));
+    if (!rect) {
+      let best: { rect: Rect; cost: number } | undefined;
+      for (const r of spots(NEAR_MIDDLE)) {
+        const c = cost(r);
+        if (!best || c < best.cost) best = { rect: r, cost: c };
+        if (c === 0) break;
       }
+      rect = best!.rect;
     }
-    e.label = { lines, rect: best!.rect };
-    placed.push(best!.rect);
+    e.label = { lines, rect };
+    placed.push(rect);
   }
 }

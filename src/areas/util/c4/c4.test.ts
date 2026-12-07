@@ -10,7 +10,7 @@ import { BOUNDED_TIMEOUT_MS } from '../kit/bounded.js';
 import { Verifier, type Verified } from '../kit/verify.js';
 import { checkModel, computeView, loadModel, type C4Model } from './model.js';
 import { layoutView } from './layout.js';
-import { toSvg, XML_FORBIDDEN } from './svg.js';
+import { pathData, toSvg, XML_FORBIDDEN } from './svg.js';
 import { toD2, toMermaid } from './text.js';
 import { checkSvg } from './verify.js';
 import { parseXml } from '../kit/xml.js';
@@ -303,6 +303,25 @@ describe('bounds', () => {
 });
 
 describe('util c4 commands', () => {
+  it('rounds arrow corners over 12px at most, so a curve never swings off the checked line into a box (#584)', () => {
+    expect(pathData([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 300, y: 500 }])).toBe('M0,0 L0,88 Q0,100 7.2,109.6 L300,500');
+    // A short segment is rounded over half its length at most.
+    expect(pathData([{ x: 0, y: 0 }, { x: 0, y: 10 }, { x: 50, y: 10 }])).toBe('M0,0 L0,5 Q0,10 12,10 L50,10');
+    // Every point the drawn path names, in every view of the busy sample, is clear of every box but the two its arrow joins.
+    const busy = JSON.parse(readFileSync(new URL('../../../../docs/c4/busy.c4.json', import.meta.url), 'utf8')) as C4Model;
+    const layout = layoutView(view(busy, 'containers'));
+    for (const e of layout.edges) {
+      const nums = pathData(e.points).match(/-?\d+(\.\d+)?/g)!.map(Number);
+      for (const b of layout.nodes) {
+        if (b.id === e.from || b.id === e.to) continue;
+        for (let i = 0; i < nums.length; i += 2) {
+          const [x, y] = [nums[i]!, nums[i + 1]!];
+          expect(x > b.x + 1 && x < b.x + b.width - 1 && y > b.y + 1 && y < b.y + b.height - 1, `${e.from}->${e.to} drawn inside ${b.id}`).toBe(false);
+        }
+      }
+    }
+  });
+
   it('render returns the SVG, laid out by toil, with what it drew and what it checked', async () => {
     const envelope = await execute(c4RenderCommand, { inputFile: 'bookshop.c4.json', view: 'context' }, testContext({ files }).context);
     expect(envelope.ok).toBe(true);
@@ -315,6 +334,7 @@ describe('util c4 commands', () => {
       ['edges.touchBoxes', 'passed'],
       ['edges.clearOfBoxes', 'passed'],
       ['labels.clearOfBoxes', 'passed'],
+      ['labels.clearOfArrows', 'passed'],
       ['svg.wellFormed', 'passed'],
       ['text.width', 'approximated'],
     ]);

@@ -173,6 +173,14 @@ describe('the picture, fitted', () => {
     const notice = layoutNotice(broken)!;
     expect(notice).toMatch(/passes behind a box.*couldn't draw this view cleanly\.$/);
     expect(notice.length).toBeLessThan(160);
+    // A label dragged onto another arrow's line is named too.
+    const labelled = layout.edges.find((e) => e.label)!;
+    const other = layout.edges.find((e) => e !== labelled)!;
+    const [a, b] = [other.points[0]!, other.points[1]!];
+    const rect = labelled.label!.rect;
+    const moved = { ...rect, x: (a.x + b.x) / 2 - rect.width / 2, y: (a.y + b.y) / 2 - rect.height / 2 };
+    const onLine = { ...layout, edges: layout.edges.map((e) => (e === labelled ? { ...e, label: { ...e.label!, rect: moved } } : e)) };
+    expect(layoutNotice(onLine)).toMatch(/1 label sits on another arrow/);
     await open('#/project/card-payments/summary/diagram/containers');
     await waitFor(() => expect(document.querySelector('[data-diagram-legend]')).not.toBeNull());
     expect(document.querySelector('[data-diagram-notice]')).toBeNull();
