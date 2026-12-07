@@ -86,7 +86,7 @@ const TASK: Record<Exclude<AssignMode, 'implement'>, (id: string) => string> = {
  * the agent's verdict said, for a fix).
  */
 function fence(rules: ReadonlyArray<{ standard: string; rule: string; name: string; text: string }>, extra: (i: number) => string[] = () => []): string {
-  const lines = rules.flatMap((r, i) => [`rule ${i + 1}: ${r.standard}/${r.rule}`, `name: ${r.name}`, 'instructions:', ...r.text.split('\n').map((l) => `  ${l}`), ...extra(i), '']);
+  const lines = rules.flatMap((r, i) => [`rule ${i + 1}: standard ${r.standard}, rule id ${r.rule}`, `name: ${r.name}`, 'instructions:', ...r.text.split('\n').map((l) => `  ${l}`), ...extra(i), '']);
   return [RULES_OPEN, defang(lines.join('\n').trimEnd()), RULES_CLOSE].join('\n');
 }
 

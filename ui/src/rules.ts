@@ -291,7 +291,10 @@ export function readJudgement(answer: unknown, batch: ReadonlyArray<{ id: string
       continue;
     }
     const item = typeof raw.item === 'string' ? raw.item : '';
-    const key = `${typeof raw.standard === 'string' ? raw.standard : ''}/${typeof raw.rule === 'string' ? raw.rule : ''}`;
+    // An agent may echo the rule's label from the prompt ("gherkin/scenarios") as its id; both forms name the same rule.
+    const std = typeof raw.standard === 'string' ? raw.standard : '';
+    const id = typeof raw.rule === 'string' ? raw.rule : '';
+    const key = id.includes('/') ? id : `${std}/${id}`;
     const rule = named.get(key);
     const verdict = typeof raw.verdict === 'string' ? (raw.verdict.toLowerCase().replace(/[^a-z]/g, '') as string) : '';
     const said: Judgement | null = verdict === 'met' ? 'met' : verdict === 'missed' ? 'missed' : verdict === 'unsure' ? 'unsure' : verdict === 'na' || verdict === 'doesntapply' || verdict === 'notapplicable' ? 'na' : null;

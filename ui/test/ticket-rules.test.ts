@@ -102,6 +102,10 @@ describe("reading an AI agent's verdicts (#657)", () => {
   const judgeRules = [{ standard: 'gherkin', rule: 'scenarios', name: 'Given/When/Then' }, { standard: 'bug-repro', rule: 'steps', name: 'Steps' }];
   const one = (entry: Record<string, unknown>, b: ReadonlyArray<{ id: string; evidence: typeof evidence }> = batch) => readJudgement([{ item: 'i1', standard: 'gherkin', rule: 'scenarios', reason: 'Because.', ...entry }], b, judgeRules, 'Codex', 'now').verdicts[0]!;
 
+  it('takes a rule named by its whole label, "standard/rule", as Claude answers it', () => {
+    expect(one({ rule: 'gherkin/scenarios', verdict: 'met', quote: 'Given a card\nWhen it is charged' })).toMatchObject({ standard: 'gherkin', rule: 'scenarios', verdict: 'met' });
+  });
+
   it('keeps a bulleted quote copied exactly, a list mark on every line', () => {
     const bullets = { parts: ['Pay by card', '- Given a signed-out user\n- When they log in\n- Then the basket is kept'], tags: ['Story'] };
     const b = [{ id: 'i1', evidence: bullets }];
@@ -290,7 +294,7 @@ describe('the server (#657)', () => {
     run: async ({ prompt }) => {
       calls.push(prompt);
       const ids = [...prompt.matchAll(/^id: (.+)$/gm)].map((m) => m[1]!);
-      const rulesIn = [...prompt.matchAll(/^rule \d+: ([^/\n]+)\/(.+)$/gm)].map((m) => ({ standard: m[1]!, rule: m[2]! }));
+      const rulesIn = [...prompt.matchAll(/^rule \d+: standard (\S+), rule id (.+)$/gm)].map((m) => ({ standard: m[1]!, rule: m[2]! }));
       return { text: '```json\n' + JSON.stringify(ids.flatMap((item) => rulesIn.map((r) => ({ item, ...r, verdict: 'missed', reason: 'No scenarios.', quote: null })))) + '\n```', by: 'Codex (gpt-5)' };
     },
     ...over,
