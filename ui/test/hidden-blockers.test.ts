@@ -87,6 +87,22 @@ describe('checkAnswer', () => {
     expect(r.warnings[0]).toContain('names neither item');
   });
 
+  it("holds a file to a whole value of the read, never a fragment of the envelope, a word of a diff or another repository's pull request of that number", () => {
+    const code = (files: string[], change = 'github:imagile/payments#7') => ({ ...GOOD, evidence: [{ kind: 'code', change, files }] });
+    const filesOf = (r: ReturnType<typeof checkAnswer>) => r.suggestions.flatMap((s) => s.evidence.flatMap((e) => (e.kind === 'code' ? e.files : [])));
+    // The reviewer's case: a key and pieces of the one real path.
+    expect(checkAnswer(answer([code(['export', 'filename', 'src', 'settlement'])]), opts()).suggestions).toEqual([]);
+    const diff = { tool: 'github_pr_diff', input: { number: 7 }, text: JSON.stringify('diff --git a/src/settlements/export.ts b/src/settlements/export.ts\n+const rows = settle(batch);') };
+    expect(filesOf(checkAnswer(answer([code(['src/settlements/export.ts', 'settle', 'rows'])]), opts({ seen: [diff] })))).toEqual(['src/settlements/export.ts']);
+    // A repository is matched at a slash, and a read that names none counts only when the pull requests span one repository.
+    const ments = { tool: 'github_pr_files', input: { repo: 'ments', number: 7 }, text: '[{"filename":"src/settlements/export.ts"}]' };
+    expect(checkAnswer(answer([code(['src/settlements/export.ts'])]), opts({ seen: [ments] })).suggestions).toEqual([]);
+    const two = new Map([['github:imagile/payments#7', ['jira:PAY-1']], ['github:imagile/ledger#7', ['jira:PAY-1']]]);
+    expect(checkAnswer(answer([code(['src/settlements/export.ts'])]), opts({ changes: two })).suggestions).toEqual([]);
+    const named = { tool: 'github_pr_files', input: { owner: 'imagile', repo: 'payments', number: 7 }, text: '[{"filename":"src/settlements/export.ts"}]' };
+    expect(filesOf(checkAnswer(answer([code(['src/settlements/export.ts'])]), opts({ changes: two, seen: [named] })))).toEqual(['src/settlements/export.ts']);
+  });
+
   it('drops unknown, done, self, already-linked and decided pairs, and an answer with no confidence', () => {
     const r = checkAnswer(
       answer([

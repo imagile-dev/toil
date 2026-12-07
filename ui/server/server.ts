@@ -692,7 +692,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
   const hiddenCall = async (key: string, req: IncomingMessage, res: ServerResponse, url: URL, ctx: RequestContext) => {
     const service = options.hiddenBlockers;
     if (!service) throw new HttpError(404, 'This Toil UI looks for no hidden blockers.', 'Start toil-ui with its cache; the sample runs its script in the page.');
-    const shape = 'Send { "toilProject": "<name>" }, with "key" to decide or link and "decision": "note" | "dismiss" | "undo" to decide.';
+    const shape = 'Send { "toilProject": "<name>" }, with "key" to decide or link and "decision": "dismiss" | "undo" to decide.';
     const toilProjectOf = (v: unknown): string => {
       if (typeof v !== 'string' || !TOIL_PROJECT_NAME.test(v)) throw new HttpError(400, 'Name the Toil project by its name.', shape);
       return v;

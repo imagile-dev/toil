@@ -206,16 +206,47 @@ function prParts(change: string): { repo: string; number: string } {
   return { repo: change.slice(change.indexOf(':') + 1, hash), number: change.slice(hash + 1) };
 }
 
-/** Whether a file came back from that very pull request's own files or diff, read by the run: its number, and its repository where the call named one. */
-function fileOf(seen: readonly SeenCall[], change: string, file: string): boolean {
+/** Every string value in a tool result, never its keys: a file has to be one of these, not a fragment of the envelope. */
+function valuesIn(text: string): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') out.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  try {
+    walk(JSON.parse(text));
+  } catch {
+    out.push(text);
+  }
+  return out;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Whether one value of a files or diff read names the file: the whole value (with or without a leading slash), or a diff's `a/` or `b/` path at a boundary. */
+function names(value: string, file: string, diff: boolean): boolean {
+  if (value === file || value === `/${file}`) return true;
+  return diff && new RegExp(`(^|\\s)[ab]/${escapeRe(file)}(\\s|$)`, 'm').test(value);
+}
+
+/**
+ * Whether a file came back from that very pull request's own files or diff,
+ * read by the run: its number, and its repository, which the call has to name
+ * whenever the Toil project's pull requests span more than one.
+ */
+function fileOf(seen: readonly SeenCall[], change: string, file: string, repos: ReadonlySet<string>): boolean {
   const pr = prParts(change);
-  const needle = JSON.stringify(file).slice(1, -1);
   return seen.some((c) => {
-    if (!/_pr_(files|diff)$/.test(c.tool) || String(c.input.number ?? c.input.id ?? c.input.pr ?? '') !== pr.number) return false;
+    const kind = /_pr_(files|diff)$/.exec(c.tool)?.[1];
+    if (!kind || String(c.input.number ?? c.input.id ?? c.input.pr ?? '') !== pr.number) return false;
     const repo = typeof c.input.repo === 'string' ? c.input.repo : null;
     const owner = typeof c.input.owner === 'string' ? c.input.owner : null;
-    if (repo && !pr.repo.endsWith(owner ? `${owner}/${repo}` : repo)) return false;
-    return c.text.includes(needle);
+    if (repo) {
+      const named = owner ? `${owner}/${repo}` : repo;
+      if (pr.repo !== named && !pr.repo.endsWith(`/${named}`)) return false;
+    } else if (repos.size > 1) return false;
+    return valuesIn(c.text).some((v) => names(v, file, kind === 'diff'));
   });
 }
 
@@ -238,6 +269,7 @@ export function checkAnswer(text: string, o: { items: WorkItem[]; changes: Reado
     return { suggestions: [], warnings: [], unreadable: true };
   }
   const byId = new Map(o.items.map((i) => [i.id, i]));
+  const repos = new Set([...o.changes.keys()].map((k) => prParts(k).repo));
   const texts = new Map<string, string>();
   const textOf = (id: string) => texts.get(id) ?? texts.set(id, plainText(itemText(byId.get(id)!))).get(id)!;
   const out: Suggestion[] = [];
@@ -292,7 +324,7 @@ export function checkAnswer(text: string, o: { items: WorkItem[]; changes: Reado
           continue;
         }
         const named = (Array.isArray(p.files) ? p.files : []).map(str).filter(Boolean);
-        const files = named.filter((f) => fileOf(o.seen, change, f)).slice(0, 10);
+        const files = named.filter((f) => fileOf(o.seen, change, f, repos)).slice(0, 10);
         if (named.length > files.length) warnings.push(`Left out ${named.length - files.length} file${named.length - files.length === 1 ? '' : 's'} on ${pair} that the run didn't read from that pull request's own files.`);
         if (files.length) evidence.push({ kind: 'code', change, files });
       }
