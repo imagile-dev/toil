@@ -76,6 +76,16 @@ describe('terminal capabilities', () => {
     expect(detectCaps(out(24), { WT_SESSION: 'x' }, 'win32')).toMatchObject({ animate: true, unicode: true });
     expect(detectCaps(out(24), { TERM_PROGRAM: 'vscode' }, 'win32').animate).toBe(true);
   });
+
+  it('falls back to 80 by 24 on a terminal that reports no size, so the menu still draws its labels (#687)', () => {
+    for (const size of [{ columns: 0, rows: 0 }, { columns: undefined, rows: undefined }, { columns: Number.NaN, rows: -1 }]) {
+      const caps = detectCaps(out(24, size), {}, 'linux');
+      expect(caps).toMatchObject({ columns: 80, rows: 24 });
+      expect(render(initialState, caps, data()).join('\n')).toContain('Needs attention');
+    }
+    // What a 0-column terminal drew before: colour codes and no words.
+    expect(render(initialState, { ...detectCaps(out(24), {}, 'linux'), columns: 0 }, data()).join('\n')).not.toContain('Needs attention');
+  });
 });
 
 describe('the logo', () => {

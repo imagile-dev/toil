@@ -80,11 +80,18 @@ export function detectCaps(out: TermLike, env: NodeJS.ProcessEnv, platform: Node
   const colorDepth = raw >= 24 ? 24 : raw >= 8 ? 8 : raw >= 4 ? 4 : 1;
   const modernHost = isModernHost(env, platform);
   const unicode = envSwitch(env.TOIL_ASCII) ? false : modernHost;
-  const columns = out.columns ?? 80;
-  const rows = out.rows ?? 24;
+  // A terminal with no size set (`script` without one, some CI pseudo-terminals)
+  // reports 0 columns; drawn at that width every label is cut away (#687).
+  const columns = sized(out.columns, 80);
+  const rows = sized(out.rows, 24);
   const animate =
     out.isTTY === true && modernHost && !noColor && !reducedMotion(env) && !env.CI && env.TERM !== 'dumb' && columns >= 40 && rows >= 12;
   return { colorDepth, unicode, animate, columns, rows, hyperlinks: out.isTTY === true && drawsHyperlinks(env) };
+}
+
+/** A reported size, or the fallback when the terminal reports none, zero, or nonsense. */
+function sized(reported: number | undefined, fallback: number): number {
+  return reported !== undefined && Number.isFinite(reported) && reported > 0 ? Math.floor(reported) : fallback;
 }
 
 /**
