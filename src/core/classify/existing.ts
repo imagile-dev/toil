@@ -67,3 +67,26 @@ export function readCategoryField(item: WorkItem, target: ResolvedTarget | undef
       return undefined;
   }
 }
+
+/** The longest a field value may be, as JSON, and still be kept by `categoryNative`: a category is a word or two, never a description. */
+const KEPT_FIELD_MAX = 1000;
+
+/**
+ * Only the part of an item's `native` records that `readCategoryField` reads: each record's short `fields` and GitHub's
+ * `fieldValues`, and nothing else. A page that sends items to be classified sends this rather than whole records, whose
+ * descriptions and comments can run past what one request carries (#683). A field longer than a category would be is left
+ * out, which reads as unknown, so the plan sets it. The original is filed; this is the carbon copy that fits the tray.
+ */
+export function categoryNative(native: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [command, value] of Object.entries(native)) {
+    const rec = record(value);
+    if (!rec) continue;
+    const kept: Record<string, unknown> = {};
+    const fields = record(rec.fields);
+    if (fields) kept.fields = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined && JSON.stringify(v).length <= KEPT_FIELD_MAX));
+    if (Array.isArray(rec.fieldValues)) kept.fieldValues = rec.fieldValues;
+    out[command] = kept;
+  }
+  return out;
+}

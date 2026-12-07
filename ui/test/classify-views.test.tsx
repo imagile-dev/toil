@@ -566,6 +566,30 @@ describe('Apply', () => {
     expect(apply).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[data-outcome]')).toBeNull();
   });
+
+  it('shows what was written beside the refusal when a later part of a big plan was refused (#683)', async () => {
+    const api = fixtureClassify();
+    let planned: WorkItem[] = [];
+    const apply = vi.fn(async () => ({
+      outcomes: [{ connection: 'sample-jira', changed: planned.slice(0, 1).map((i) => ({ key: i.source.key, text: 'added feature' })), unchanged: [], failed: [], refused: "The rest wasn't applied: That plan is no longer kept, so nothing was written." }],
+      recorded: { ok: true as const },
+    }));
+    await accepted({
+      ...api,
+      disabled: null,
+      apply: apply as unknown as ClassifyApi['apply'],
+      plan: async (p, w) => {
+        planned = w.items;
+        return { id: 'plan-1', groups: (await api.plan(p, w)).groups.map((g) => ({ ...g, writes: true })), notes: [] };
+      },
+    });
+    const card = await until<HTMLElement>('[data-apply]');
+    await waitFor(() => expect(card.querySelectorAll('[data-change]').length).toBeGreaterThan(3));
+    await act(async () => void fireEvent.click(within(card).getByRole('button', { name: /^Apply \d+ changes$/ })));
+    const refused = await until<HTMLElement>('[data-outcome="refused"]');
+    expect(refused.textContent).toMatch(/sample-jira: The rest wasn't applied: That plan is no longer kept/);
+    expect((await until<HTMLElement>('[data-outcome="done"]')).textContent).toMatch(/^1 changed, 0 already as wanted\./);
+  });
 });
 
 describe("How it's doing", () => {

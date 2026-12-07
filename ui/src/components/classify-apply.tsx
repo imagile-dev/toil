@@ -90,36 +90,39 @@ function Changes({ g, ins }: { g: PlanGroupView; ins: ReturnType<typeof useWorkI
 }
 
 function Outcome({ o }: { o: ApplyOutcome }) {
-  if (o.refused) {
-    return (
-      <p className="failure" role="alert" data-outcome="refused">
-        {o.connection}: {o.refused}
-      </p>
-    );
-  }
+  const refusal = o.refused ? (
+    <p className="failure" role="alert" data-outcome="refused">
+      {o.connection}: {o.refused}
+    </p>
+  ) : null;
+  // A plan sent in parts can be refused for one part after another was written (#683): what was written still shows beside it.
+  if (refusal && o.changed.length + o.unchanged.length + o.failed.length === 0) return refusal;
   return (
-    <div role="status" data-outcome="done" className="apply__outcome">
-      <p>
-        {o.changed.length} changed, {o.unchanged.length} already as wanted{o.failed.length ? `, ${o.failed.length} failed` : ''}.
-      </p>
-      <ul className="plain">
-        {o.changed.map((c) => (
-          <li key={c.key}>
-            {c.key}: {c.text}.
-          </li>
-        ))}
-        {o.unchanged.map((k) => (
-          <li key={k} className="note">
-            {k}: already as wanted.
-          </li>
-        ))}
-        {o.failed.map((f) => (
-          <li key={f.key} className="failure">
-            {f.key} failed: {f.reason}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      {refusal}
+      <div role="status" data-outcome="done" className="apply__outcome">
+        <p>
+          {o.changed.length} changed, {o.unchanged.length} already as wanted{o.failed.length ? `, ${o.failed.length} failed` : ''}.
+        </p>
+        <ul className="plain">
+          {o.changed.map((c) => (
+            <li key={c.key}>
+              {c.key}: {c.text}.
+            </li>
+          ))}
+          {o.unchanged.map((k) => (
+            <li key={k} className="note">
+              {k}: already as wanted.
+            </li>
+          ))}
+          {o.failed.map((f) => (
+            <li key={f.key} className="failure">
+              {f.key} failed: {f.reason}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
 }
 
