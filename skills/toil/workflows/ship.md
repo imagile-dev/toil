@@ -112,9 +112,9 @@ comments` carry no thread status, so on Server there is no wait on threads yet: 
 `toil ado pr comments <id> --inline-only` after each round instead. Put `--select` before
 `wait`: one after the `--` shapes the read before `--until` sees it.
 
-For `bitbucket`, and `ado` on Server, read `pr builds` once to see which field holds a
-build's state, then wait on it. Azure DevOps Services has no build read through toil,
-so on Services the checks are unchecked. After three rounds, label the PR `needs-human` and stop, saying
+For `bitbucket` and `ado`, read `pr builds` once to see which field holds a build's
+state, then wait on it. On Azure DevOps Services `pr builds` lists the merge ref's
+validation builds; statuses other CI posts are in `toil ado pr get <id> --include checks`. After three rounds, label the PR `needs-human` and stop, saying
 what is left: `toil github issue label <id> --label needs-human --allow-write`. The other
 two hosts have no label command: post `needs-human` and what is left with
 `toil <host> pr comment <id> --body "<what is left>" --allow-write`.
