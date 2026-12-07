@@ -43,7 +43,7 @@ answer the review on #12"), do that flow and its round bookkeeping, nothing else
    The description says what changed, links the ticket (`core.md`, **Ticket the
    work**, if there is none), and says what was verified: the gate's result lines, real
    runs, what was not verified and why. Commit and push with your own git first. On
-   Azure DevOps, toil can push workspace files with no git at all:
+   Azure DevOps Services, toil can push workspace files with no git at all:
    `toil ado commit create --branch <branch> --message "<text>" --input-file <path> --allow-write`.
 
 ## Flow 2: answer the review
@@ -105,12 +105,16 @@ toil wait --until "<expression over what the read returns>" -- bitbucket pr buil
 toil --select "length(@)" wait --until "length([?status=='active' && threadContext]) < to_number('1')" -- ado pr threads <id>
 ```
 
-On Azure DevOps a general comment (your `Round` comment) is a thread of its own that
-stays `active`, so wait on the inline threads, the ones with a `threadContext`. Put
-`--select` before `wait`: one after the `--` shapes the read before `--until` sees it.
+The `ado pr threads` wait is for Azure DevOps Services. There a general comment (your
+`Round` comment) is a thread of its own that stays `active`, so wait on the inline
+threads, the ones with a `threadContext`. Server has no `pr threads`, and its `pr
+comments` carry no thread status, so on Server there is no wait on threads yet: read
+`toil ado pr comments <id> --inline-only` after each round instead. Put `--select` before
+`wait`: one after the `--` shapes the read before `--until` sees it.
 
-For `bitbucket` and `ado`, read `pr builds` once to see which field holds a build's
-state, then wait on it. After three rounds, label the PR `needs-human` and stop, saying
+For `bitbucket`, and `ado` on Server, read `pr builds` once to see which field holds a
+build's state, then wait on it. Azure DevOps Services has no build read through toil,
+so on Services the checks are unchecked. After three rounds, label the PR `needs-human` and stop, saying
 what is left: `toil github issue label <id> --label needs-human --allow-write`. The other
 two hosts have no label command: post `needs-human` and what is left with
 `toil <host> pr comment <id> --body "<what is left>" --allow-write`.
