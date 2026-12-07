@@ -17,7 +17,7 @@ import { FilterBar } from '../../components/filter-bar.tsx';
 import { Unread } from '../../components/unread.tsx';
 import { toWhere } from '../../filters.ts';
 import { useAddress, useWorkInsights } from '../../insights-data.ts';
-import { burnupOf, dayWords, daysUntil, labelOfDimension, nextRelease, noStartWhy, percentText, releaseKind, releaseSentence, releasesToShow, SPLIT_MENU, type Release, type WorkInsights } from '../../model/work-insights.ts';
+import { burnupOf, dayWords, daysUntil, labelOfDimension, nextRelease, noStartWhy, percentText, releaseKindShown, releaseSentence, releasesToShow, SPLIT_MENU, type Release, type WorkInsights } from '../../model/work-insights.ts';
 import { useWords } from '../../theme-context.ts';
 import type { ReleaseSet } from '../../model/drill.ts';
 import type { Filter } from '../../../../src/core/insights/index.ts';
@@ -61,7 +61,8 @@ function Section({ ins, release, initiallyOpen, where, split, onSplit }: { ins: 
     <details className="release" open={initiallyOpen || undefined} data-release={release.name}>
       <summary>
         <SummaryChevron />
-        <span className="release__name">{release.name}</span> <span className="note release__kind">{releaseKind(release)}</span>
+        <span className="release__name">{release.name}</span>
+        {releaseKindShown(release) && <span className="note release__kind">{releaseKindShown(release)}</span>}
         <span className="release__when">
           {release.released ? (release.date ? `went out ${dayWords(release.date)}` : 'is out') : release.date ? `due ${dayWords(release.date)}, ${daysText(left!)}` : 'no date'}
         </span>
@@ -87,7 +88,7 @@ function Section({ ins, release, initiallyOpen, where, split, onSplit }: { ins: 
           <li data-figure="added">
             {scope.added === null ? (
               <>
-                <Unread /> added since it started <span className="note">{noStartWhy(release) === 'no start date' ? 'this release has no start date' : noStartWhy(release)}</span>
+                <Unread /> added since it started <span className="note">{releaseKindShown(release) === 'GitHub milestone' ? noStartWhy(release) : 'this release has no start date'}</span>
               </>
             ) : (
               <Door drill={open('added')}>

@@ -90,10 +90,9 @@ function Summary({ stats }: { stats: Stats }) {
       <p className="lede">
         {t.calls === 0
           ? `Nothing has run since ${day(stats.commands.window.since)}.`
-          : `Since ${day(stats.commands.window.since)}: ${plural(t.calls, 'call')}, ${t.failed} failed (${percent(t.failed, t.calls)}), ${t.writes} changed something${t.fromUi ? `, ${t.fromUi} of them from Toil UI` : ''}.`}{' '}
+          : `Since ${day(stats.commands.window.since)}: ${plural(t.calls, 'call')}, ${t.failed} failed (${percent(t.failed, t.calls)}), ${t.writes} tried to change something${t.fromUi ? `, ${t.fromUi} of them from Toil UI` : ''}.`}{' '}
         <Help topic="audit" />
       </p>
-      <p className="note">The changes you make in Toil UI are counted here. What it reads in the background isn't.</p>
     </>
   );
 }
@@ -122,6 +121,7 @@ function Detail({ stats, config, today }: { stats: Stats; config: ConfigApi; tod
             { header: 'From', label: 'From', rowHeader: true, cell: (g) => doorLabel(g.via, g.caller) },
             { header: 'Calls', label: 'Calls', cell: (g) => `${g.calls} (${percent(g.calls, doors.totals.calls)})` },
             { header: 'Failed', label: 'Failed', cell: (g) => g.failed },
+            { header: 'Tried to change something', label: 'Tried to change something', cell: (g) => g.writes },
             { header: 'Typical time', label: 'Typical time', cell: (g) => ms(g.durationMs.median) },
             { header: 'Slowest 5%', label: 'Slowest 5%', cell: (g) => ms(g.durationMs.p95) },
           ]}

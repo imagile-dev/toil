@@ -691,7 +691,7 @@ person's answers, which belong to those categories, are left out of another set'
 
 One section per release that is not out yet, and the latest one that is: how much is in it, how much is done, what was added
 since it started, what is open past its date, and a burn-up toward its date with the scope line. "Added since it started" needs
-the release's start date from the tracker; without one it is a dash that says so, never 0 (a GitHub milestone keeps none, and it says that). Each release says whose it is beside its name ("GitHub milestone", "Jira fix version"): a GitHub milestone named after the sprint is that repository's milestone, not the whole sprint across trackers, so its figures can differ from the sprint's on purpose (#685). The burn-up has "Done" and "Scope" in its legend and a thin rule at the due date.
+the release's start date from the tracker; without one it is a dash that says so, never 0 (a GitHub milestone keeps none, and it says that). A release that is a GitHub milestone, or that is held in more than one tracker, says so beside its name and in the lead sentence: a GitHub milestone named after the sprint is that repository's milestone, not the whole sprint across trackers, so its figures can differ from the sprint's on purpose (#685). A plain Jira fix version adds nothing, since the source line already says Jira. The burn-up has "Done" and "Scope" in its legend and a thin rule at the due date.
 
 ### Sprints
 

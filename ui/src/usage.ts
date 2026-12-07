@@ -106,7 +106,7 @@ export function fillDays(groups: UsageGroup[], since: string, today: string): Da
 
 /** A front door in a person's words: Toil UI is the API with the `toil-ui` caller. */
 export function doorLabel(via: string | null | undefined, caller: string | null | undefined): string {
-  if (via === 'api') return caller === TOIL_UI_CALLER ? 'Toil UI (only its changes are counted above)' : caller ? `Another program, ${caller}` : 'Another program';
+  if (via === 'api') return caller === TOIL_UI_CALLER ? 'Toil UI' : caller ? `Another program, ${caller}` : 'Another program';
   if (via === 'mcp') return 'An AI assistant';
   if (via === 'cli') return 'A terminal';
   return via ?? 'Unknown';

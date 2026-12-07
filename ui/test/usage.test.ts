@@ -15,7 +15,7 @@ describe('the Usage page model', () => {
   });
 
   it('names each front door in plain words, Toil UI by its caller label', () => {
-    expect([doorLabel('api', 'toil-ui'), doorLabel('api', 'nightly'), doorLabel('api', null), doorLabel('mcp', null), doorLabel('cli', null)]).toEqual(['Toil UI (only its changes are counted above)', 'Another program, nightly', 'Another program', 'An AI assistant', 'A terminal']);
+    expect([doorLabel('api', 'toil-ui'), doorLabel('api', 'nightly'), doorLabel('api', null), doorLabel('mcp', null), doorLabel('cli', null)]).toEqual(['Toil UI', 'Another program, nightly', 'Another program', 'An AI assistant', 'A terminal']);
   });
 
   it("leaves Toil UI's own calls out and adds the rest of a command up across callers", () => {

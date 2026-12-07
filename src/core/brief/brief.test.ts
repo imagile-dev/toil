@@ -62,8 +62,8 @@ describe('the briefing on Sprint 42', () => {
   });
 
   it("weighs the sprint's pace against what is left", () => {
-    expect(b.sprint).toMatchObject({ name: 'Sprint 42', points: { total: 48, done: 5, left: 43 }, pace: 0.7, projected: 1.8 });
-    expect(b.reasons[3]!.text).toBe('Sprint 42 has done 5 points of 48 in 7.3 working days, 0.7 a day. At that pace about 1.8 of the 43 points left land by 2026-10-17. 4 items with no points read are left out.');
+    expect(b.sprint).toMatchObject({ name: 'Sprint 42', points: { total: 48, done: 5, left: 43 }, pace: 0.7, projected: 1.7 });
+    expect(b.reasons[3]!.text).toBe('Sprint 42 has done 5 points of 48 in 7 working days, 0.7 a day. At that pace about 1.7 of the 43 points left land by 2026-10-16. 4 items with no points read are left out.');
   });
 
   it("doesn't judge the pace until a quarter of the sprint has gone", () => {
@@ -130,17 +130,17 @@ describe('each lens', () => {
     expect(b.reasons[0]!.items.map((i) => [i.key, i.holds.items])).toEqual([['A-1', 1], ['A-2', 1]]);
   });
 
-  it('counts every tracker\'s "Sprint 42" as one sprint, from the earliest start to the latest end, as Toil UI does (#685)', () => {
+  it('counts every tracker\'s "Sprint 42" as one sprint, with the dates most of its items carry, as Toil UI does (#685)', () => {
     const at = (id: string, start: string, end: string, points: number) => item(id, { iteration: sprint('Sprint 42', start, end), estimate: { value: points, unit: 'points', field: 'Story Points' } });
     const b = run([
       at('corp-jira:A-1', '2026-10-05T09:00:00Z', '2026-10-16T17:00:00Z', 5),
       at('corp-jira:A-2', '2026-10-05T09:00:00Z', '2026-10-16T17:00:00Z', 5),
-      // Azure DevOps ends a sprint at midnight of its last day, so its end covers all of 16 Oct and is the latest.
+      // Azure DevOps and a GitHub milestone give their own dates; the Jira copy, which most items carry, gives the sprint's.
       at('corp-ado:7', '2026-10-05T00:00:00Z', '2026-10-16T00:00:00Z', 8),
       at('github:o/r#3', '2026-10-02T00:00:00Z', '2026-10-15T00:00:00Z', 3),
       item('corp-jira:A-9', { iteration: sprint('Sprint 43', '2026-10-19T09:00:00Z', '2026-10-30T17:00:00Z'), estimate: { value: 13, unit: 'points', field: 'Story Points' } }),
     ]);
-    expect(b.sprint).toMatchObject({ name: 'Sprint 42', start: '2026-10-02T00:00:00Z', end: '2026-10-16T00:00:00Z', points: { total: 21 } });
+    expect(b.sprint).toMatchObject({ name: 'Sprint 42', start: '2026-10-05T09:00:00Z', end: '2026-10-16T17:00:00Z', points: { total: 21 } });
   });
 
   it("counts an Azure DevOps sprint's last day, which it ends at midnight", () => {

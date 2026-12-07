@@ -72,6 +72,16 @@ export function releaseKind(release: Pick<Release, 'areas'>): string {
   return families.length ? `release in ${families.map((f) => sourceLabel(f)).join(' and ')}` : 'release';
 }
 
+/**
+ * The kind, said on screen only where it changes what the figures count: a GitHub milestone (often named after the
+ * sprint, but one repository's alone) or a release held in more than one tracker. A plain Jira fix version is what
+ * the page's source line already says, so it shows nothing more (principle 11).
+ */
+export function releaseKindShown(release: Pick<Release, 'areas'>): string | null {
+  const kind = releaseKind(release);
+  return kind === 'Jira fix version' || (release.areas.length === 1 && !kind.startsWith('GitHub')) ? null : kind;
+}
+
 export interface WorkInsights {
   /** The moment figures are counted to, and its day. */
   asOf: string;
@@ -458,12 +468,13 @@ export function nextRelease(ins: WorkInsights): ReleaseLine | null {
   return { release, scope, doneShare: scope.total === 0 ? null : scope.done / scope.total, daysLeft: release.date === null ? null : daysUntil(ins.today, release.date) };
 }
 
-/** "2.4 (Jira fix version) due 21 Nov: 76% done, 8 added since it started". The added clause is a floor that needs a start date, so without one it says so rather than saying 0; a GitHub milestone keeps none, and it says that. */
+/** "2.4 due 21 Nov: 76% done, 8 added since it started", with the kind after the name where it matters ("Sprint 45 (GitHub milestone)"). The added clause is a floor that needs a start date, so without one it says so rather than saying 0; a GitHub milestone keeps none, and it says that. */
 export function releaseSentence(r: ReleaseLine): string {
   const due = r.release.date === null ? 'has no date' : `due ${dayWords(r.release.date)}`;
   const done = r.doneShare === null ? 'nothing in it yet' : `${percentText(r.doneShare)} done`;
   const added = r.scope.added === null ? `${noStartWhy(r.release)}, so what was added since is not known` : `${r.scope.added} added since it started`;
-  return `${r.release.name} (${releaseKind(r.release)}) ${due}: ${done}, ${added}`;
+  const kind = releaseKindShown(r.release);
+  return `${r.release.name}${kind ? ` (${kind})` : ''} ${due}: ${done}, ${added}`;
 }
 
 /** Why a release has no start date, in a few words: GitHub milestones keep none; any other tracker's release simply wasn't given one. */

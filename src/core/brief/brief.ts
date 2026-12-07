@@ -179,34 +179,31 @@ function heldBy(id: string, byId: ReadonlyMap<string, WorkItem>): WorkItem[] {
 const endOf = (end: string) => (/T00:00:00(\.0+)?Z$/.test(end) ? new Date(Date.parse(end) + DAY).toISOString() : end);
 
 /**
- * The sprint the most open items are in, by its dates, or the tracker's word that it's current. One sprint across
- * sources is matched by name (#685), as Toil UI's sprint model does: each tracker keeps its own copy of "Sprint 45" and
- * its own dates, and they are one sprint, so the card, the Summary and this briefing count the same items.
+ * The sprint the most items running now are in, by its dates or the tracker's word that it's current: the copy (a
+ * name and its dates) most of them carry. Its items are matched by name alone (#685), as Toil UI's sprint model
+ * does: each tracker keeps its own copy of "Sprint 45", and they are one sprint, so the card, the Summary and this
+ * briefing count the same items. The dates stay the most-carried copy's, so a date one tracker made up (a GitHub
+ * milestone's start) or gives in another form never moves the sprint's days.
  */
-function currentSprint(items: readonly WorkItem[], asOf: string): string | null {
+function currentSprint(items: readonly WorkItem[], asOf: string): WorkItem['iteration'] {
   const t = Date.parse(asOf);
-  const counts = new Map<string, number>();
+  const counts = new Map<string, { it: NonNullable<WorkItem['iteration']>; n: number }>();
   for (const i of items) {
     const it = i.iteration;
     if (!it?.start || !it.end) continue;
     const now = it.state === 'current' || (Date.parse(it.start) <= t && t <= Date.parse(endOf(it.end)));
     if (!now) continue;
-    counts.set(it.name, (counts.get(it.name) ?? 0) + 1);
+    const key = `${it.name}|${it.start}|${it.end}`;
+    counts.set(key, { it, n: (counts.get(key)?.n ?? 0) + 1 });
   }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  return [...counts.values()].sort((a, b) => b.n - a.n)[0]?.it ?? null;
 }
 
 function sprintFacts(items: readonly WorkItem[], asOf: string): SprintFacts | null {
-  const name = currentSprint(items, asOf);
-  if (name === null) return null;
-  // Every tracker's copy of the sprint is in it; it runs from the earliest start any copy gives to the latest end.
-  const inIt = items.filter((i) => i.iteration?.name === name);
-  const dated = inIt.flatMap((i) => (i.iteration?.start && i.iteration.end ? [{ start: i.iteration.start, end: i.iteration.end }] : []));
-  const it = {
-    name,
-    start: dated.reduce((a, d) => (Date.parse(d.start) < Date.parse(a) ? d.start : a), dated[0]!.start),
-    end: dated.reduce((a, d) => (Date.parse(endOf(d.end)) > Date.parse(endOf(a)) ? d.end : a), dated[0]!.end),
-  };
+  const it = currentSprint(items, asOf);
+  if (!it?.start || !it.end) return null;
+  // Every tracker's copy of the sprint is in it, by name.
+  const inIt = items.filter((i) => i.iteration?.name === it.name);
   // Points read only (#652): with none read every figure is null; once any are, done takes the read points of what's done,
   // a real 0 when none of those has points, since every point read is either done or left.
   const all_ = sumPoints(inIt);

@@ -344,7 +344,7 @@ export function PullRequests() {
         </h2>
         <p className="lede">
           {queue.length} open across {new Set(prs.map((c) => c.repo)).size} {new Set(prs.map((c) => c.repo)).size === 1 ? 'repository' : 'repositories'}
-          {queue.length > 0 ? ` (${waitBreakdown(queue.map((r) => r.wait))})` : ''}, {prs.length - queue.length} merged or closed. Read {dateTime(now)}.
+          {queue.length > 0 ? ` (${waitBreakdown(queue.map((r) => r.wait))})` : ''}, {prs.length - queue.length} merged or closed.
         </p>
         {(toilProject.readTargets ?? []).filter((t) => !t.pullRequests).map((t) => (
           <p key={t.label} className="note">
