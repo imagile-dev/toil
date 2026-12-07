@@ -83,7 +83,7 @@ const pageOptionsFor = (ctx: AdoCloudContext, what: string, page: PageRequest) =
 });
 
 /** One page of a list, with the response headers a continuation token arrives in. */
-async function raw(ctx: AdoCloudContext, path: string, query: Record<string, string | number>): Promise<{ body: unknown; headers: Headers }> {
+export async function raw(ctx: AdoCloudContext, path: string, query: Record<string, string | number>): Promise<{ body: unknown; headers: Headers }> {
   const response = await apiResponse<unknown>(adoArea, ctx, path, { query: { 'api-version': API, ...query }, headers: { Accept: 'application/json' } });
   return { body: response.data, headers: response.headers };
 }
