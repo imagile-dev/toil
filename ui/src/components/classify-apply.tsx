@@ -26,6 +26,7 @@ import { sourceLabel } from '../format.ts';
 import { useWords } from '../skins.tsx';
 import type { WorkItem } from '../toil.ts';
 import { NavButton } from './nav-button.tsx';
+import { Truncate } from './layout.tsx';
 
 /** Why a connection's changes can't be applied yet, in words, with where to put it right. */
 export const WRITES_OFF = (connection: string) => `Changes to ${connection} are switched off, so nothing can be written there yet. Turn them on for ${connection} under Settings, Connections, then come back and apply.`;
@@ -69,9 +70,9 @@ function Changes({ g, ins }: { g: PlanGroupView; ins: ReturnType<typeof useWorkI
               <th scope="row" className="apply__key">
                 {c.key}
               </th>
-              <td className="apply__title" title={c.title} data-truncate="">
+              <Truncate as="td" className="apply__title" title={c.title}>
                 {c.title}
-              </td>
+              </Truncate>
               <td className="apply__category">{nameOf(ins, c.category)}</td>
               <td className="apply__what">{changeText(c)}</td>
             </tr>

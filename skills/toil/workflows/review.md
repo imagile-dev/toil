@@ -6,7 +6,7 @@ needs: {"any": ["github", "bitbucket", "ado"], "optional": ["sonar"]}
 inputs: [{"name": "pr", "toilProject": false}, {"name": "repository", "toilProject": true}, {"name": "connection", "toilProject": true}]
 writes: ["github pr comment-inline", "github pr comment", "github pr request-changes", "github pr reply", "github pr resolve", "bitbucket pr comment-inline", "bitbucket pr comment", "bitbucket pr needs-work", "bitbucket pr reply", "bitbucket pr resolve", "ado pr comment-inline", "ado pr comment", "ado pr wait-for-author", "ado pr reply", "ado pr resolve"]
 loop: none
-verification: unit
+verification: live
 ---
 
 # Review a pull request
@@ -26,7 +26,10 @@ whichever connection the PR is on; `<id>` is the PR's number or id.
    ```
 
    Read a big diff a file at a time where the host allows it (`pr diff <id> --path
-   <path>` on Bitbucket, `--path` on Azure DevOps Server), or add `--summary-file`.
+   <path>` on Bitbucket and Azure DevOps), or add `--summary-file`. Azure DevOps's
+   `pr diff` lists the changed files, not their lines: on Services, read each one at the
+   PR's source commit (`lastMergeSourceCommit.commitId` from `pr get`) with
+   `toil ado repo file <path> --ref <commit>`, and at the target commit to compare.
 
 2. **Read its checks.** The checks on the PR's head commit:
 
@@ -34,7 +37,7 @@ whichever connection the PR is on; `<id>` is the PR's number or id.
    |------|--------|------------------|
    | GitHub | `toil github commit checks <head-sha>` (`head.sha` from `pr get`); read the verdict in `toil github pr status <id>`, not its check counts | none: report the check's name and conclusion |
    | Bitbucket | `toil bitbucket pr builds <id>` | Cloud: `toil bitbucket pipeline logs <pipeline> <step>` |
-   | Azure DevOps | Server: `toil ado pr builds <id>`. Services: `toil ado pr get <id> --include checks` | Server: `toil ado run logs <id>` |
+   | Azure DevOps | `toil ado pr builds <id>`, and the statuses other CI posted in `toil ado pr get <id> --include checks` | Server: `toil ado run logs <id>` |
 
 3. **Run what toil can check on the branch.** Each is a finding only if it found
    something, and "unchecked" if it couldn't run.
@@ -56,8 +59,9 @@ whichever connection the PR is on; `<id>` is the PR's number or id.
 4. **Read the repository's own rules,** as they are on the PR's **base**, so a PR
    can't loosen the rules it is judged by: CLAUDE.md, AGENTS.md, CONTRIBUTING.md.
    From a local checkout, or `toil github repo file CLAUDE.md --ref <base-branch>`,
-   or `toil bitbucket file get CLAUDE.md --ref <base-branch>`. Azure DevOps has no
-   file read: use a checkout, or report the rules as unread. A PR that edits those
+   or `toil bitbucket file get CLAUDE.md --ref <base-branch>`, or on Azure DevOps
+   Services `toil ado repo file CLAUDE.md --ref <base-branch>`. Azure DevOps Server has
+   no file read: use a checkout, or report the rules as unread. A PR that edits those
    files is a finding in itself.
 
 5. **Check the principles.** Where the rules state principles (a Principles section

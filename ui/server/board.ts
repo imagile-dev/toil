@@ -80,6 +80,8 @@ export interface BoardBackend {
 
 export interface BoardServiceOptions {
   execute: Execute;
+  /** A move was applied: the sync reads the item back by key before anything judges or shows it again (rereads.ts). */
+  written?: (toilProject: string, item: string) => void;
 }
 
 /** An OWI id is `<connection>:<key>`; connection names are lowercase letters, digits and single hyphens. */
@@ -110,7 +112,9 @@ export class BoardService implements BoardBackend {
     if (this.busy.has(item)) throw new BoardRefusal(`${key} is already being moved.`, 'Wait for that move to finish; the board shows what came of it.', 409);
     this.busy.add(item);
     try {
-      return await this.run(toilProject, item, connection, key, to, options, signal);
+      const outcome = await this.run(toilProject, item, connection, key, to, options, signal);
+      if (outcome.status === 'applied') this.o.written?.(toilProject, item);
+      return outcome;
     } finally {
       this.busy.delete(item);
     }

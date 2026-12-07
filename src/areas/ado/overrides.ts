@@ -119,6 +119,18 @@ export const overrides: Record<string, DeploymentOverride> = {
       'Asks the server to complete a pull request with a merge strategy (noFastForward by default), optionally deleting the source branch, and returns the pull request. Services reads the pull request first, to send the source commit the completion is for. Completion is asynchronous: check data.status (and, on Services, data.mergeStatus), which stay active and queued while policies or conflicts hold it.',
     describe: { strategy: 'Merge strategy: noFastForward|squash|rebase|rebaseMerge (default: noFastForward)' },
   },
+  'ado pr files': {
+    toolDescription:
+      "Lists the files changed in a pull request's latest iteration (path, change type): on Server the server's first page of changes (100), on Services every page.",
+  },
+  'ado pr diff': {
+    toolDescription:
+      "Diffs a pull request's merge commits: the changed files with change types (folders included), and ahead/behind counts. Server diffs the last merge target commit against the last merge source commit, tip against tip, at most the server's first 100 changes; Services diffs the source from their common commit, every page. path keeps only that file (a leading / is added). Lists files, not lines: on Services, read a file at either commit with ado_repo_file.",
+  },
+  'ado pr builds': {
+    toolDescription:
+      "Lists every build of the pull request, following continuation tokens: on Server the builds of its source branch (refs/heads/<source>; builds of the merge ref aren't included), on Services the builds of its merge ref (refs/pull/<id>/merge), the validation builds its branch policies run. With limit, returns at most that many; pass meta.page.nextCursor as cursor for the next page.",
+  },
   'ado pr unapprove': {
     description: 'Remove your vote from a pull request',
   },

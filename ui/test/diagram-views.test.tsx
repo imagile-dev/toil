@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App, parseRoute, tabOf } from '../src/App.tsx';
-import { C4Picture, FIT, frameOf, layoutNotice, layoutOf, pathData } from '../src/components/c4-picture.tsx';
+import { C4Picture, FIT, frameOf, layoutNotice, layoutOf } from '../src/components/c4-picture.tsx';
+import { pathData } from '../../src/areas/util/c4/svg.ts';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { fixtureConfig } from '../src/fixtures/config.ts';
 import { diagramShow } from '../src/fixtures/diagrams.ts';
@@ -147,17 +148,19 @@ describe('the picture, fitted', () => {
     expect(pathData([{ x: 0, y: 0 }, { x: 0, y: 10 }, { x: 50, y: 10 }])).toBe('M0,0 L0,5 Q0,10 12,10 L50,10');
     for (const [project, key] of [['card-payments', 'containers'], ['settlement', 'containers'], ['checkout-web', 'containers']] as const) {
       const layout = layoutOf(view(project, key));
-      for (const e of layout.edges) {
-        const nums = pathData(e.points).match(/-?\d+(\.\d+)?/g)!.map(Number);
-        // Every drawn point (the curve's ends and its control) is clear of every box but the two the arrow joins.
-        for (const b of layout.nodes) {
-          if (b.id === e.from || b.id === e.to) continue;
-          for (let i = 0; i < nums.length; i += 2) {
-            const [x, y] = [nums[i]!, nums[i + 1]!];
-            expect(x > b.x + 1 && x < b.x + b.width - 1 && y > b.y + 1 && y < b.y + b.height - 1, `${project} ${e.from}->${e.to} point in ${b.id}`).toBe(false);
+      const num = '(-?\\d+(?:\\.\\d+)?)';
+      const curve = new RegExp(`L${num},${num} Q${num},${num} ${num},${num}`, 'g');
+      for (const e of layout.edges)
+        for (const m of pathData(e.points).matchAll(curve)) {
+          // The curve, followed along its length, is clear of every box but the two the arrow joins.
+          const [fx, fy, px, py, tx, ty] = m.slice(1).map(Number) as [number, number, number, number, number, number];
+          for (let k = 1; k < 20; k++) {
+            const u = k / 20;
+            const [x, y] = [(1 - u) ** 2 * fx + 2 * u * (1 - u) * px + u * u * tx, (1 - u) ** 2 * fy + 2 * u * (1 - u) * py + u * u * ty];
+            for (const b of layout.nodes)
+              if (b.id !== e.from && b.id !== e.to) expect(x > b.x + 1 && x < b.x + b.width - 1 && y > b.y + 1 && y < b.y + b.height - 1, `${project} ${e.from}->${e.to} curves into ${b.id}`).toBe(false);
           }
         }
-      }
     }
   });
 
@@ -173,6 +176,14 @@ describe('the picture, fitted', () => {
     const notice = layoutNotice(broken)!;
     expect(notice).toMatch(/passes behind a box.*couldn't draw this view cleanly\.$/);
     expect(notice.length).toBeLessThan(160);
+    // A label dragged onto another arrow's line is named too.
+    const labelled = layout.edges.find((e) => e.label)!;
+    const other = layout.edges.find((e) => e !== labelled)!;
+    const [a, b] = [other.points[0]!, other.points[1]!];
+    const rect = labelled.label!.rect;
+    const moved = { ...rect, x: (a.x + b.x) / 2 - rect.width / 2, y: (a.y + b.y) / 2 - rect.height / 2 };
+    const onLine = { ...layout, edges: layout.edges.map((e) => (e === labelled ? { ...e, label: { ...e.label!, rect: moved } } : e)) };
+    expect(layoutNotice(onLine)).toMatch(/1 label sits on another arrow/);
     await open('#/project/card-payments/summary/diagram/containers');
     await waitFor(() => expect(document.querySelector('[data-diagram-legend]')).not.toBeNull());
     expect(document.querySelector('[data-diagram-notice]')).toBeNull();
