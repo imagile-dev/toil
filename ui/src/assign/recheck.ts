@@ -11,25 +11,56 @@
  * second inspection, booked for after the first one's paperwork clears.
  */
 
+import { useSyncExternalStore } from 'react';
 import type { Readiness, RulesReading } from '../model/readiness.ts';
+import type { JudgeResult } from '../rules.ts';
 import type { AssignedRule } from './model.ts';
 
-const asked = new Map<string, string>();
+/** A press: when the data on screen was read as the person pressed, and when, by this browser's clock, they pressed. */
+interface Press {
+  at: string;
+  pressed: string;
+}
+const asked = new Map<string, Press>();
 
 /** Remembers that a person asked to check an assignment's rules again, on data read at `at`. */
-export const askRecheck = (id: string, at: string) => void asked.set(id, at);
+export const askRecheck = (id: string, at: string, pressed = new Date().toISOString()) => void asked.set(id, { at, pressed });
 /** When the data on screen was read as the person asked, or undefined when they haven't. */
-export const askedAt = (id: string): string | undefined => asked.get(id);
+export const askedAt = (id: string): string | undefined => asked.get(id)?.at;
+/** When, by this browser's clock, the person pressed, or undefined when they haven't. */
+export const pressedAt = (id: string): string | undefined => asked.get(id)?.pressed;
 /** Forgets every press: for the tests. */
-export const resetRechecks = () => (asked.clear(), shown.clear(), judged.clear());
+export const resetRechecks = () => (asked.clear(), shown.clear(), runs.clear(), emit());
 
-const judged = new Set<string>();
-/** True the first time a press asks the agent to judge on the new reading, false after, so one press asks once. */
-export function firstJudging(id: string, at: string): boolean {
+/**
+ * The agent's judging for one press, kept here rather than in the page: the sync remounts the App, and a judgement that
+ * finishes after that must still reach the page that is on screen, as must one that fails (principle 4). The verdicts
+ * shown are the ones the judge press answered with, never a reading made before it finished.
+ */
+export type JudgeAgain = { state: 'judging' } | { state: 'done'; result: JudgeResult } | { state: 'failed'; message: string };
+const runs = new Map<string, JudgeAgain>();
+const listeners = new Set<() => void>();
+function emit() {
+  for (const l of listeners) l();
+}
+const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
+
+/** Asks the agent to judge, once per press: a second call for the same press is ignored. */
+export function judgeAgain(id: string, at: string, judge: () => Promise<JudgeResult>): void {
   const key = `${id}@${at}`;
-  if (judged.has(key)) return false;
-  judged.add(key);
-  return true;
+  if (runs.has(key)) return;
+  runs.set(key, { state: 'judging' });
+  emit();
+  judge().then(
+    (result) => (runs.set(key, { state: 'done', result }), emit()),
+    (e: unknown) => (runs.set(key, { state: 'failed', message: e instanceof Error ? e.message : String(e) }), emit()),
+  );
+}
+
+/** Where the agent's judging for this press stands, or undefined before it was asked. */
+export function useJudgeAgain(id: string, at: string | undefined): JudgeAgain | undefined {
+  const read = () => (at === undefined ? undefined : runs.get(`${id}@${at}`));
+  return useSyncExternalStore(subscribe, read, read);
 }
 
 const shown = new Set<string>();
@@ -83,6 +114,18 @@ export function againText(r: RuleAgain): string {
   if (r.state === 'na') return `${r.name}: doesn't apply to this item${why ? `: ${why}` : ''}`;
   if (r.state === 'unjudged') return `${r.name}: not judged yet`;
   return `${r.name}: no longer one of this Toil project's rules`;
+}
+
+/**
+ * What to say when the agent's press came back and a rule the fix was for is still not judged on the new reading: which
+ * rules, and why, in the server's words (the time limit, an answer it couldn't read), never a wait that never ends.
+ */
+export function notJudgedText(again: readonly RuleAgain[], notes: readonly string[]): string | null {
+  const names = again.filter((r) => r.state === 'unjudged').map((r) => r.name);
+  if (!names.length) return null;
+  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const why = notes.length ? ` ${notes.join(' ')}` : '';
+  return `Your AI agent didn't judge ${list} on the new reading.${why} Press Sync and judge again to ask once more.`;
 }
 
 /**

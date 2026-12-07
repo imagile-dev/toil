@@ -73,6 +73,8 @@ export interface Data {
   startReady?: StartReady;
   /** Starts a sync, where the local app keeps a cache: the action an empty panel that a sync fills offers (#417). Absent in the preview. */
   sync?: () => void;
+  /** When the last sync finished, whatever it read (#657): Sync and judge again tells a sync that read nothing newer from one still running. Absent where nothing syncs. */
+  syncedAt?: string | null;
   /** The classification ledger (#566), where the app can read one; absent in a view rendered on its own. */
   classification?: ClassificationState;
   /** The ticket rules (#657) for the toil project on screen and the AI agent's verdicts, with the press that asks for more; absent in a view rendered on its own, where a toil project that names rules shows them as not read yet. */

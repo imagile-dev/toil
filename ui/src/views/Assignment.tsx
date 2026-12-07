@@ -15,7 +15,8 @@ import { usePlain } from '../plain-words.ts';
 import { AssignModal, StateChip, assignmentHref, usageText, POLL_MS } from '../assign/views.tsx';
 import { ADAPTER_NAME, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, richText, renewRefusal, runMs, runText, writesOffText, type AssignedProposal, type Assignment, type AssignmentRecord, type DiffRow } from '../assign/model.ts';
 import { lineDiff, sideOf } from '../assign/line-diff.ts';
-import { againText, askRecheck, askedAt, firstJudging, firstShowing, passedText, rulesAgain } from '../assign/recheck.ts';
+import { againText, askRecheck, askedAt, firstShowing, judgeAgain, notJudgedText, passedText, pressedAt, rulesAgain, useJudgeAgain } from '../assign/recheck.ts';
+import { readingOf } from '../rules.ts';
 import { noteApplied } from '../applied.ts';
 import { StaleNote } from '../components/stale.tsx';
 import { AnswerText, ItemLink } from '../components/items.tsx';
@@ -524,53 +525,62 @@ function DiffSide({ row, side, applied }: { row: DiffRow; side: 'before' | 'afte
 /**
  * Sync and judge again (#657, round 4), on a rule fix's applied card: syncs
  * the Toil project, since nothing reads one item into the cache on its own,
- * then asks the AI agent to judge each rule on what that sync read, once, since
- * the person's press asked for it. Nothing is said about a rule until a verdict
- * on the new reading is on screen (principle 12), and each says it is the
- * agent's reading.
+ * then asks the AI agent to judge the item on what that sync read, once, since
+ * the person's press asked for it. The verdicts shown are the ones that press
+ * answered with, kept outside the page (the sync remounts it), and nothing is
+ * said about a rule until one is on screen (principle 12). Every way it can
+ * end says so: a verdict, a rule the agent still didn't judge and why, a sync
+ * that read nothing newer, or the agent's failure, never a wait with no end.
  */
 function CheckAgain({ a }: { a: Assignment }) {
-  const { sync, rules, now, toilProject, byId } = useData();
+  const { sync, syncedAt, rules, now, toilProject, byId } = useData();
   const [, setPressed] = useState(0);
-  const [failed, setFailed] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const at = a.rules?.length ? askedAt(a.id) : undefined;
   const fresh = at !== undefined && Date.parse(now) > Date.parse(at);
-  const again = fresh && a.rules?.length ? rulesAgain(a.rules, rules?.reading, a.item) : null;
-  const waiting = Boolean(again?.some((r) => r.state === 'unjudged'));
-  // The press asked for a fresh judgement: once the new reading is here, the agent judges the item, once per press.
+  const run = useJudgeAgain(a.id, at);
+  // A sync that finished after the press without a newer reading (it failed, or read nothing) leaves nothing new to judge.
+  const pressed = pressedAt(a.id);
+  const staleSync = at !== undefined && !fresh && Boolean(syncedAt && pressed && Date.parse(syncedAt) >= Date.parse(pressed));
+  // Once the new reading is here, the agent judges the item, once per press; the server leaves alone any verdict that still holds.
+  const judge = rules?.judge;
   useEffect(() => {
-    if (!waiting || at === undefined || !rules?.judge || !firstJudging(a.id, at)) return;
-    rules.judge([a.item]).catch((e: unknown) => setFailed(e instanceof Error ? e.message : String(e)));
-  }, [waiting, at, rules, a.id, a.item]);
+    if (!fresh || at === undefined || !judge || rules?.reading.state !== 'read') return;
+    judgeAgain(a.id, at, () => judge([a.item]));
+  }, [fresh, at, judge, rules?.reading.state, a.id, a.item]);
+  const reading = run?.state === 'done' ? readingOf(run.result.view) : undefined;
+  const again = reading && a.rules?.length ? rulesAgain(a.rules, reading, a.item) : null;
+  const unjudged = again && run?.state === 'done' ? notJudgedText(again, run.result.notes) : null;
   // The sync remounts the page at its top, so the result is brought to the button once, where the press was made (round 5).
+  const settled = run?.state === 'done' || run?.state === 'failed' || staleSync;
   useEffect(() => {
-    if (again && !waiting && at !== undefined && firstShowing(a.id, at)) box.current?.scrollIntoView?.({ block: 'center' });
-  }, [again, waiting, at, a.id]);
+    if (settled && at !== undefined && firstShowing(a.id, at)) box.current?.scrollIntoView?.({ block: 'center' });
+  }, [settled, at, a.id]);
   if (!sync || !a.rules?.length) return null;
   const item = byId.get(a.item);
   // The verdict on the same reading, so "ready to start" is said only when it is (principle 12).
-  const after = again && !waiting && item ? readiness({ item, settings: withRules(toilProject.readiness, rules?.reading), byId }) : null;
-  const passed = again && !waiting ? passedText(again, item ? shortKey(item) : a.item, after) : null;
+  const after = again && reading && !unjudged && item ? readiness({ item, settings: withRules(toilProject.readiness, reading), byId }) : null;
+  const passed = again && !unjudged ? passedText(again, item ? shortKey(item) : a.item, after) : null;
   const press = () => {
     askRecheck(a.id, now);
-    setFailed(null);
     setPressed((n) => n + 1);
     sync();
   };
+  const failure = fresh && rules?.reading.state === 'failed' ? `Toil UI couldn't read the ticket rules: ${rules.reading.message}` : run?.state === 'failed' ? `Your AI agent couldn't judge the rule again: ${run.message}` : staleSync ? "The sync finished without a newer reading of the Toil project, so there is nothing new to judge. The Sync panel says what happened." : unjudged;
+  const busy = (at !== undefined && !fresh && !staleSync) || run?.state === 'judging' || Boolean(rules?.judging);
   return (
     <div className="check-again" data-check-again="" ref={box}>
       <Cluster>
-        <Button className="btn" onPress={press} isDisabled={(at !== undefined && !fresh) || Boolean(rules?.judging)}>
+        <Button className="btn" onPress={press} isDisabled={busy}>
           <AgentMark />
           Sync and judge again
         </Button>
-        <span className={passed ? 'check-again--pass' : 'note'} role="status" data-again-result={passed ? 'pass' : undefined}>
-          {at !== undefined && !fresh
-            ? 'Syncing, then your AI agent judges the rule again. The Sync panel says how it is going.'
-            : fresh && (rules?.reading.state === 'failed' || failed)
-              ? null
-              : fresh && (!again || waiting)
+        <span className={passed ? 'check-again--pass' : 'note'} role="status" data-again-result={passed ? 'pass' : failure ? 'failed' : undefined}>
+          {failure
+            ? null
+            : at !== undefined && !fresh
+              ? 'Syncing, then your AI agent judges the rule again. The Sync panel says how it is going.'
+              : fresh && !again
                 ? 'Your AI agent is judging the rule on the new reading…'
                 : passed
                   ? passed
@@ -579,9 +589,12 @@ function CheckAgain({ a }: { a: Assignment }) {
                     : 'Reads the Toil project again, then asks your AI agent to judge the rule on what it read.'}
         </span>
       </Cluster>
-      {fresh && rules?.reading.state === 'failed' && <p className="failure">Toil UI couldn't read the ticket rules: {rules.reading.message}</p>}
-      {fresh && failed && <p className="failure">Your AI agent couldn't judge the rule again: {failed}</p>}
-      {again && !waiting && !passed && (
+      {failure && (
+        <p className="failure" role="alert" data-again-failure="">
+          {failure}
+        </p>
+      )}
+      {again && !passed && (
         <ul className="rows check-again__rules">
           {again.map((r) => (
             <li key={r.name} className={r.state === 'pass' ? 'check-again--pass' : r.state === 'missing' ? 'check-again--missing' : undefined} data-again={r.state}>

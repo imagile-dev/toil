@@ -132,6 +132,82 @@ describe('Sync and judge again (#657, round 4)', () => {
     expect(line.textContent).toBe("Acceptance criteria as Given/When/Then: still missed: Still no Then line (The sample's scripted agent's reading)");
   });
 
+  it('shows the verdict the judge press answered with, even when the sync remounted the page while the agent was judging', async () => {
+    const { api, id } = await appliedFix();
+    const rules = rulesAfterSync('met');
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const slow: RulesApi = { read: rules.api.read, judge: async (p, request) => (await gate, rules.api.judge(p, request)) };
+    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: slow, onSync: () => undefined };
+    const view = render(<App key="a" {...props} now={FIXTURE_NOW} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
+    rules.synced();
+    const later = new Date(Date.parse(FIXTURE_NOW) + 3_600_000).toISOString();
+    // The sync finishing remounts the App, as the local app does.
+    await act(async () => view.rerender(<App key="b" {...props} now={later} />));
+    await waitFor(() => expect(document.querySelector('[data-check-again]')?.textContent).toContain('Your AI agent is judging the rule on the new reading…'));
+    // Another remount while the agent is still judging: the press isn't asked twice, and its answer still arrives.
+    await act(async () => view.rerender(<App key="c" {...props} now={later} />));
+    await act(async () => release());
+    await waitFor(() => expect(document.querySelector('[data-check-again] [data-again-result="pass"]')).not.toBeNull());
+    expect(rules.judged()).toBe(1);
+  });
+
+  it("says plainly when the agent couldn't judge, never a blank", async () => {
+    const { api, id } = await appliedFix();
+    const rules = rulesAfterSync('met');
+    const failing: RulesApi = { read: rules.api.read, judge: async () => Promise.reject(new Error('Claude is not signed in.')) };
+    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: failing, onSync: () => undefined };
+    const view = render(<App {...props} now={FIXTURE_NOW} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
+    rules.synced();
+    await act(async () => view.rerender(<App key="b" {...props} now={new Date(Date.parse(FIXTURE_NOW) + 3_600_000).toISOString()} />));
+    const failure = await waitFor(() => {
+      const el = document.querySelector('[data-check-again] [data-again-failure]');
+      if (!el) throw new Error('not yet');
+      return el;
+    });
+    expect(failure.textContent).toBe("Your AI agent couldn't judge the rule again: Claude is not signed in.");
+    expect(screen.getByRole('button', { name: 'Sync and judge again' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('says which rule the agent left unjudged, and why, rather than waiting for ever', async () => {
+    const { api, id } = await appliedFix();
+    const rules = rulesAfterSync('met');
+    const partial: RulesApi = { read: rules.api.read, judge: async (p) => ({ view: await rules.api.read(p), judged: 0, current: 0, left: 1, by: SAMPLE_JUDGE, notes: ['It stopped at the time limit of 30 minutes. 1 item is not judged yet.'] }) };
+    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: partial, onSync: () => undefined };
+    const view = render(<App {...props} now={FIXTURE_NOW} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
+    rules.synced();
+    await act(async () => view.rerender(<App key="b" {...props} now={new Date(Date.parse(FIXTURE_NOW) + 3_600_000).toISOString()} />));
+    const failure = await waitFor(() => {
+      const el = document.querySelector('[data-check-again] [data-again-failure]');
+      if (!el) throw new Error('not yet');
+      return el;
+    });
+    expect(failure.textContent).toBe("Your AI agent didn't judge Acceptance criteria as Given/When/Then on the new reading. It stopped at the time limit of 30 minutes. 1 item is not judged yet. Press Sync and judge again to ask once more.");
+  });
+
+  it('says so when the sync finished without a newer reading, rather than syncing for ever', async () => {
+    const { api, id } = await appliedFix();
+    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: rulesAfterSync('met').api, onSync: () => undefined, now: FIXTURE_NOW };
+    const view = render(<App key="a" {...props} syncedAt={null} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
+    // The sync stopped: its finish is recorded, and the reading on screen is no newer than the one pressed on.
+    await act(async () => view.rerender(<App key="b" {...props} syncedAt={new Date(Date.now() + 1000).toISOString()} />));
+    const failure = await waitFor(() => {
+      const el = document.querySelector('[data-check-again] [data-again-failure]');
+      if (!el) throw new Error('not yet');
+      return el;
+    });
+    expect(failure.textContent).toContain('The sync finished without a newer reading of the Toil project');
+    expect(screen.getByRole('button', { name: 'Sync and judge again' }).hasAttribute('disabled')).toBe(false);
+  });
+
   it("isn't offered where nothing can sync", async () => {
     const { api, id } = await appliedFix();
     window.location.hash = `#/project/card-payments/assignment/${id}`;
