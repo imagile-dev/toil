@@ -488,7 +488,7 @@ same split to Explore. A split by team is in name order, never sorted by speed.
 
 How sure the diagram is stays on the screen: an inferred box has a dashed outline and an inferred arrow is dotted, a legend counts what is observed and inferred (and not said, when anything is), with its explanation in an (i), and a line under the picture says when it was saved and its revision; where it is kept (the file, with Copy) and what was left out on purpose are one step in. The picture does not repeat the page's heading, fits the width it has (up to one and a half times its size, centred, and scrolling inside its own region on a narrow screen), and when toil's own layout check finds an arrow behind a box or a label over one, a line says so. What a box or an arrow was read from (or why it is believed) is one press in: boxes and arrows take the keyboard (Enter or Space), and the detail opens beside the picture, or below it on a narrow screen, as plain text, since a diagram holds no address. **List** says the same in text for a screen reader. A view past 100 boxes or 250 arrows (toil's own drawing limits) is not drawn, and the page says so. With no diagram the page offers **Draw its architecture**; a toil too old to have the command is told to update.
 
-The **Diagram** job (`#/project/<name>/job/diagram`) ends in a **Save diagram** press, never in Mermaid pasted into the answer. The agent builds the model from what its tools return, marking each element and relationship observed (with its source) or inferred (with its reason), and checks it with `projects diagram check` until it passes. Toil UI keeps the model from the last check that passed, exactly as toil checked it, and the answer ends in a card with its counts and **Save diagram** (**Replace the saved diagram** when one is kept), which runs `toil projects diagram save` on the settings pages' path: a local write to your own folder, with no `--allow-write`, pressed by you. An answer whose run never passed a check says so and has nothing to save. With `--sample` nothing is saved: the card says so and links the sample's own diagram.
+The **Diagram** job (`#/project/<name>/job/diagram`) ends in a **Save diagram** press, never in Mermaid pasted into the answer. The agent builds the model from what its tools return, marking each element and relationship observed (with its source) or inferred (with its reason), and checks it with `projects diagram check` until it passes. Toil UI keeps the model from the last check that passed, exactly as toil checked it, and the answer ends in a card with its counts and **Save diagram** (**Replace the saved diagram** when one is kept), which runs `toil projects diagram save` on the settings pages' path: a local write to your own folder, with no `--allow-write`, pressed by you. When a check passed, the answer ends by pointing at **Save diagram**; it never says drawing is left for a terminal, since Toil UI draws the saved model itself. An answer whose run never passed a check says so and has nothing to save. With `--sample` nothing is saved: the card says so and links the sample's own diagram.
 
 ## Insights
 
@@ -1249,7 +1249,12 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   `github issue list`, writing, and at the end how long it took. **Stop** cancels the
   question on the server and keeps what had arrived. Claude and Copilot stream as they
   write; Codex's SDK hands over its text a message at a time, so with Codex the status
-  line is what moves between messages.
+  line is what moves between messages. A question never spins on silence (#688): the server says
+  it is alive every 15 seconds, and if nothing at all arrives for 90 seconds the page stops
+  waiting, keeps what arrived and says "The answer stopped arriving", with what to do. An
+  agent that sends nothing for 5 minutes (no text, no event, no tool call; a tool call
+  holds the count) is stopped with an error saying so, and to ask again or choose another
+  agent.
 - **The wording follows the theme only where nothing depends on it**: with themed wording on, the bar's welcome and note are in each game
   theme's voice and Plain stays neutral. The placeholder and the status line's source words read the same plain text in every theme, and so
   do the starter questions.

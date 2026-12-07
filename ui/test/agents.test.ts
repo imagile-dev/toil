@@ -580,6 +580,29 @@ describe('the Copilot adapter, on a stubbed SDK', () => {
 });
 
 describe('the Codex adapter, on a stubbed SDK', () => {
+  it('reports every event as a sign of life, so a Codex run that keeps working past the quiet limit is not stopped (#688)', async () => {
+    class Codex {
+      startThread() {
+        return {
+          runStreamed: async () => ({
+            events: (async function* () {
+              for (let i = 0; i < 6; i++) {
+                await new Promise((r) => setTimeout(r, 60));
+                yield { type: 'item.started', item: { type: 'reasoning' } };
+              }
+              yield { type: 'item.completed', item: { type: 'agent_message', text: 'Still here.' } };
+              yield { type: 'turn.completed', usage: {} };
+            })(),
+          }),
+        };
+      }
+    }
+    const { host } = hostFor('codex', { Codex }, { quietMs: 150 });
+    let final;
+    for await (const a of host.stream(ctx(), 'card-payments', 'q')) final = a;
+    expect(final!.parts.map((p) => p.text).join('')).toContain('Still here.');
+  });
+
   it('serves the read tools over MCP for the run only, with the token in its env, and switches the rest of Codex off', async () => {
     const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
     const stub = codexStub(SCRIPT, holder);

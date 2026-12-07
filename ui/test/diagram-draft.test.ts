@@ -251,6 +251,38 @@ describe('a Diagram run end to end, on a stubbed Claude', () => {
     expect(refused).toMatchObject({ message: 'Claude sent nothing for 2 seconds, so Toil UI stopped waiting for it.', fix: expect.stringContaining('Ask again') });
   }, 15_000);
 
+  it('counts any SDK event as a sign of life, so a long run that keeps talking is never cut short', async () => {
+    const live = claudeStub([{ name: 'projects_diagram_check', input: { text: model } }], ['Four containers.']);
+    const chatty = {
+      ...live,
+      query: (p: { options: Record<string, unknown> }) => {
+        const rest = live.query(p) as AsyncGenerator<Record<string, unknown>>;
+        return (async function* () {
+          // Events with no text, each well inside the limit, for far longer than the limit in all.
+          for (let i = 0; i < 6; i++) {
+            await new Promise((r) => setTimeout(r, 60));
+            yield { type: 'system', subtype: 'status' };
+          }
+          yield* rest;
+        })();
+      },
+    };
+    const final = await last(host(chatty, { quietMs: 150 }));
+    expect(final.diagram?.text).toBe(model);
+  });
+
+  it("says a person's Stop was a Stop, never a quiet agent, though the quiet limit is armed too", async () => {
+    const stop = new AbortController();
+    const h = host(stalled([]), { quietMs: 400 });
+    const run = (async () => {
+      for await (const _ of h.stream({ ...ctx(), signal: stop.signal }, 'card-payments', jobPrompt('map-codebase', ''))) void _;
+    })();
+    await new Promise((r) => setTimeout(r, 150));
+    stop.abort();
+    const refused = await run.catch((e: unknown) => e as { message: string });
+    expect(refused).toMatchObject({ message: 'Claude was stopped before it finished.' });
+  });
+
   it('holds the count while a tool runs, so a slow toil read is not taken for silence', async () => {
     const run = real().run;
     const slow: Execute = async (command, input, options) => {

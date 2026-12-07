@@ -72,6 +72,12 @@ export interface TaskRequest {
 interface RunSpec extends Omit<TaskRequest, 'adapter' | 'chat'> {
   runtime: Runtime;
   turn: ChatTurn;
+  /**
+   * Stop the run after AGENT_QUIET_MS of silence (#688). Ask and the setup guide set it: a person is watching a spinner.
+   * An assignment doesn't: it has the time limit the person chose, and in implement mode one long command of the agent's
+   * own (a test suite) can rightly say nothing for longer than this.
+   */
+  quiet?: boolean;
 }
 
 export interface AgentHostOptions {
@@ -339,6 +345,7 @@ export class AgentHost implements Agent {
         tools: watched,
         workspace: null,
         signal: ctx.signal,
+        quiet: true,
         onText: (t) => {
           sofar = t;
           doing({ phase: 'writing' });
@@ -427,6 +434,7 @@ export class AgentHost implements Agent {
         tools,
         workspace: null,
         signal: ctx.signal,
+        quiet: true,
         onText: (t) => {
           sofar = t;
           doing({ phase: 'writing' });
@@ -647,13 +655,13 @@ export class AgentHost implements Agent {
     // The quiet limit (#688): every sign of life restarts the count, a tool call holds it, and a run that goes silent is
     // stopped with an error the page shows, rather than a spinner over an SDK that will never answer. Silence, in this
     // building, is usually read as consent; here it is read as a stalled run.
-    const quietMs = this.o.quietMs ?? AGENT_QUIET_MS;
+    const quietMs = s.quiet ? (this.o.quietMs ?? AGENT_QUIET_MS) : Infinity;
     const quiet = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let calling = 0;
     const alive = () => {
       clearTimeout(timer);
-      if (calling === 0 && !quiet.signal.aborted) timer = setTimeout(() => quiet.abort(), quietMs);
+      if (calling === 0 && !quiet.signal.aborted && Number.isFinite(quietMs)) timer = setTimeout(() => quiet.abort(), quietMs);
     };
     const tools = s.tools.map(
       (t): ToolSpec => ({
@@ -707,13 +715,14 @@ export class AgentHost implements Agent {
         usage,
         runId: randomUUID(),
       });
-      // Whatever the SDK does once it is stopped, the answer no longer waits on it: the quiet limit ends the wait here.
+      // The quiet limit ends the wait here even when the SDK ignores the abort; its CLI may linger until it notices, but the answer is no longer held by it.
       running.catch(() => undefined);
       final = await Promise.race([running, silenced]);
     } catch (e) {
       // The error carries what the run used, so the chat counts it as the ledger just did.
       const used = settle();
-      const span = quietMs >= 60_000 ? `${Math.round(quietMs / 60_000)} minutes` : `${Math.round(quietMs / 1000)} seconds`;
+      const secs = Math.max(1, Math.round(quietMs / 1000));
+      const span = quietMs >= 120_000 ? `${Math.round(quietMs / 60_000)} minutes` : `${secs} second${secs === 1 ? '' : 's'}`;
       const failure =
         e instanceof AgentError
           ? e
@@ -728,7 +737,7 @@ export class AgentHost implements Agent {
       throw failure;
     } finally {
       clearTimeout(timer);
-      // Stops the SDK too when the quiet limit ended the wait; a run that finished has nothing left to stop.
+      // When the quiet limit ended the wait this stops the SDK too; after a finished run, anything still listening to the run's signal sees it end.
       quiet.abort();
     }
     const used = settle();

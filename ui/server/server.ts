@@ -208,7 +208,7 @@ export const MAX_CONFIG_BODY = 4 * 1024 * 1024 + 64 * 1024;
 /** The longest question the agent takes, in characters. */
 export const MAX_PROMPT = 8000;
 /**
- * How often a streamed answer with nothing new says it is still alive (#688). The page gives up after
+ * How often a streamed answer says it is still alive (#688), for as long as it is open. The page gives up after
  * ANSWER_STALL_MS of silence (src/server-client.ts), several beats, so one slow write is never mistaken for a dead line.
  */
 export const ANSWER_HEARTBEAT_MS = 15_000;
@@ -454,7 +454,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
    * the whole of it so far, ending with `{ "done": true }`, or with
    * `{ "error": … }` when the agent fails partway. NDJSON over fetch, not SSE,
    * because a POST body carries the question and EventSource can't send one (#250).
-   * While nothing else is said, `{ "alive": true }` goes every ANSWER_HEARTBEAT_MS (#688),
+   * For as long as it is open, `{ "alive": true }` goes every ANSWER_HEARTBEAT_MS (#688),
    * so the page can tell a long tool call from a connection that has gone
    * quiet, and say so instead of spinning on.
    */
