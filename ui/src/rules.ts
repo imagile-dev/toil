@@ -124,6 +124,8 @@ export const RULE_REF = /^[a-z][a-z0-9-]{0,62}$/;
 export const MAX_JUDGE_ITEMS = 60;
 /** How many items one agent call reads: few enough that every rule on every item gets a careful look. */
 export const JUDGE_BATCH = 8;
+/** How many of those batches go to the agent at once: enough to cut a long press to a third, few enough not to trip a plan's rate limit. */
+export const JUDGE_PARALLEL = 3;
 /** The most of one item's text the agent reads. */
 export const MAX_ITEM_TEXT = 8000;
 /** The longest reason and quote kept from an answer. */

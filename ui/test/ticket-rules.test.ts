@@ -26,7 +26,7 @@ import { fixtureExecute } from '../src/fixtures/execute.ts';
 import { fixtureStandards, SAMPLE_JUDGE } from '../src/fixtures/standards.ts';
 import { loadToilProject } from '../src/load.ts';
 import { blockedBesidesRules, blockedOpen, fieldName, readiness, readReadiness, RULES_UNREAD, type RulesReading } from '../src/model/readiness.ts';
-import { firstToFix, itemEvidence, itemText, lineWhat, MAX_QUOTE, missing, noteTag, quoteIn, readingOf, readJudgement, ruleIn, ruleLines, ruleName, textHash, type RuleFound, type RuleVerdict } from '../src/rules.ts';
+import { firstToFix, itemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, itemText, lineWhat, MAX_QUOTE, missing, noteTag, quoteIn, readingOf, readJudgement, ruleIn, ruleLines, ruleName, textHash, type RuleFound, type RuleVerdict } from '../src/rules.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { letIn } from './let-in.ts';
 
@@ -378,6 +378,19 @@ describe('the server (#657)', () => {
     expect((await a).judged).toBe(1);
     // The slot is given back, refused press or not.
     expect((await service.judge('card-payments', { items: ['corp-jira:PAY-107'] })).judged).toBe(1);
+  });
+
+  it('sends batches to the agent at the same time, never more than JUDGE_PARALLEL at once', async () => {
+    const ids = cards.items.map((i) => i.id);
+    let inFlight = 0;
+    let most = 0;
+    const base = agent();
+    const service = new StandardsService({ execute: toil(() => ['gherkin']), items: () => cards.items, keeper: memoryVerdicts(), timeLimitMs: () => 60_000, agents: { ...base, run: async (r) => { inFlight++; most = Math.max(most, inFlight); await new Promise((res) => setTimeout(res, 20)); inFlight--; return base.run(r); } } });
+    const r = await service.judge('card-payments', { items: ids });
+    const batches = Math.ceil(ids.length / JUDGE_BATCH);
+    expect(batches).toBeGreaterThan(1);
+    expect(most).toBe(Math.min(batches, JUDGE_PARALLEL));
+    expect(r.judged).toBe(ids.length);
   });
 
   it('stops between batches on a cancel, and judges nothing for a press cancelled before it began', async () => {

@@ -22,7 +22,7 @@
  */
 
 import { readReadiness, type ReadinessSettings, type RulesReading } from '../src/model/readiness.ts';
-import { itemEvidence, itemRevision, itemText, type ItemEvidence, JUDGE_BATCH, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, ruleRevision, type JudgeAgent, type JudgeRequest, type JudgeResult, type JudgingNow, type RuleFound, type RulesBackend, type RuleVerdict, type RulesView, type StandardSummary } from '../src/rules.ts';
+import { itemEvidence, itemRevision, itemText, type ItemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, ruleRevision, type JudgeAgent, type JudgeRequest, type JudgeResult, type JudgingNow, type RuleFound, type RulesBackend, type RuleVerdict, type RulesView, type StandardSummary } from '../src/rules.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { JUDGE_SYSTEM, judgePrompt } from './assign/prompts.ts';
 import { jsonIn } from './classify.ts';
@@ -209,40 +209,51 @@ export class StandardsService implements RulesBackend {
       if (signal?.aborted) stop();
       else signal?.addEventListener('abort', stop, { once: true });
       this.busy.set(toilProject, { items: take.length, by: agent.label, startedAt: this.now() });
-      const why = () => (controller.signal.reason === 'time' ? `It stopped at the time limit of ${Math.round(limit / 60_000)} minutes.` : 'It was stopped.');
+      const why = (): string => (controller.signal.reason === 'time' ? `It stopped at the time limit of ${Math.round(limit / 60_000)} minutes.` : 'It was stopped.');
       try {
-        for (let at = 0; at < take.length; at += JUDGE_BATCH) {
-          const rest = take.length - at;
-          if (controller.signal.aborted) {
-            notes.push(`${why()} ${rest} item${rest === 1 ? ' is' : 's are'} not judged yet.`);
-            left += rest;
-            break;
+        // Batches go to the agent JUDGE_PARALLEL at a time: one after another, 60 items took a quarter of an hour live,
+        // which is long enough to hold a whole stand-up about whether the stand-up has started.
+        const batches: Array<typeof take> = [];
+        for (let at = 0; at < take.length; at += JUDGE_BATCH) batches.push(take.slice(at, at + JUDGE_BATCH));
+        let next = 0;
+        let failure: string | null = null;
+        let unjudged = 0;
+        const revOf = new Map(rules.map((r) => [`${r.standard}/${r.rule}`, ruleRevision(r)]));
+        const worker = async () => {
+          while (next < batches.length && !controller.signal.aborted && failure === null) {
+            const items = batches[next++]!;
+            const batch = items.map((i) => ({ id: i.id, text: texts.get(i.id)!.text, evidence: texts.get(i.id)!.evidence }));
+            let answer: { text: string; by: string };
+            try {
+              answer = await agents.run({ toilProject, system: JUDGE_SYSTEM, prompt: judgePrompt(rules, batch), signal: controller.signal });
+            } catch (e) {
+              unjudged += items.length;
+              if (!controller.signal.aborted && failure === null) failure = e instanceof Error ? e.message : String(e);
+              return;
+            }
+            let parsed: unknown;
+            const json = jsonIn(answer.text, '[');
+            try {
+              parsed = json === null ? null : JSON.parse(json);
+            } catch {
+              parsed = null;
+            }
+            const read = readJudgement(parsed, batch, rules, answer.by, this.now());
+            notes.push(...read.notes);
+            this.o.keeper.save(
+              toilProject,
+              read.verdicts.map((v) => ({ ...v, itemRev: texts.get(v.item)!.rev, ruleRev: revOf.get(`${v.standard}/${v.rule}`)! })),
+            );
+            judged += new Set(read.verdicts.map((v) => v.item)).size;
           }
-          const batch = take.slice(at, at + JUDGE_BATCH).map((i) => ({ id: i.id, text: texts.get(i.id)!.text, evidence: texts.get(i.id)!.evidence }));
-          let answer: { text: string; by: string };
-          try {
-            answer = await agents.run({ toilProject, system: JUDGE_SYSTEM, prompt: judgePrompt(rules, batch), signal: controller.signal });
-          } catch (e) {
-            if (judged === 0 && !controller.signal.aborted) throw new StandardsRefusal(`Your AI agent couldn't judge the ticket rules. It failed: ${e instanceof Error ? e.message : String(e)}`, 'Check it under Settings, AI agent, then press Check with AI agent again.', 502);
-            notes.push(`${controller.signal.aborted ? why() : `It failed: ${e instanceof Error ? e.message : String(e)}`} ${rest} item${rest === 1 ? ' is' : 's are'} not judged yet.`);
-            left += rest;
-            break;
-          }
-          let parsed: unknown = null;
-          const json = jsonIn(answer.text, '[');
-          try {
-            parsed = json === null ? null : JSON.parse(json);
-          } catch {
-            parsed = null;
-          }
-          const read = readJudgement(parsed, batch, rules, answer.by, this.now());
-          notes.push(...read.notes);
-          const revOf = new Map(rules.map((r) => [`${r.standard}/${r.rule}`, ruleRevision(r)]));
-          this.o.keeper.save(
-            toilProject,
-            read.verdicts.map((v) => ({ ...v, itemRev: texts.get(v.item)!.rev, ruleRev: revOf.get(`${v.standard}/${v.rule}`)! })),
-          );
-          judged += new Set(read.verdicts.map((v) => v.item)).size;
+        };
+        await Promise.all(Array.from({ length: Math.min(JUDGE_PARALLEL, batches.length) }, worker));
+        // What no worker took, after a cancel, the time limit or a failure, is still to judge.
+        unjudged += batches.slice(next).reduce((n, b) => n + b.length, 0);
+        if (failure !== null && judged === 0 && !controller.signal.aborted) throw new StandardsRefusal(`Your AI agent couldn't judge the ticket rules. It failed: ${failure}`, 'Check it under Settings, AI agent, then press Check with AI agent again.', 502);
+        if (unjudged > 0) {
+          notes.push(`${controller.signal.aborted ? why() : `It failed: ${failure}`} ${unjudged} item${unjudged === 1 ? ' is' : 's are'} not judged yet.`);
+          left += unjudged;
         }
       } finally {
         clearTimeout(timer);
