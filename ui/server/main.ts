@@ -17,11 +17,12 @@ import { fileURLToPath } from 'node:url';
 import { FIXTURE_AREAS } from '../src/fixtures/config.ts';
 import { fixtureAgent, noAgent } from './agent.ts';
 import { AgentHost } from './agents/host.ts';
-import { cacheData } from './agents/tools.ts';
+import { cacheData, pullRequestsOf } from './agents/tools.ts';
 import { Cache, CacheError, wipeCacheFiles } from './cache.ts';
 import { areasFrom, settingsFrom } from './config.ts';
 import { createUiServer, type ToilProjectRenames } from './server.ts';
 import { ClassifyService, hostAgents, sampleBackend } from './classify.ts';
+import { CodeService } from './code.ts';
 import { StandardsService } from './standards.ts';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import type { RulesBackend } from '../src/rules.ts';
@@ -281,7 +282,7 @@ async function main(): Promise<number> {
     usage,
     assignments,
     // Sorting work into categories (#566): toil's own classify commands with the chosen agent, or the sample's script, which writes nothing.
-    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, cwd: process.cwd() }) : sampleBackend(),
+    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, cwd: process.cwd(), code: new CodeService({ execute, dataDir: settings.dataDir }), synced: (toilProject) => (cache!.states().some((s) => s.name === toilProject) ? { items: cache!.items(toilProject), changes: pullRequestsOf(cache!.changes(toilProject)) } : null) }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
     board: cache ? new BoardService({ execute }) : sampleBoard(),
     standards,

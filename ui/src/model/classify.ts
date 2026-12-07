@@ -20,6 +20,7 @@
 
 import { classify } from '../../../src/core/classify/engine.ts';
 import type { ClassifyArea, PersonSay, ResolvedTarget, Scheme, Verdict } from '../../../src/core/classify/types.ts';
+import type { CodeCommit } from '../../../src/core/classify/code.ts';
 import { CLASSIFY_AREAS } from '../../../src/core/classify/types.ts';
 import type { WorkItem } from '../toil.ts';
 
@@ -66,9 +67,10 @@ export interface NeedsRow {
  * The items waiting for a person, in the order given. An item with a standing say, a category or a taking-back, has
  * been answered and is not here (unless Undo took that answer back, `TOOK_BACK`). `targets` lets a field already holding a category count as one the item carries.
  */
-export function needsAPerson(items: WorkItem[], scheme: Scheme, standing: Readonly<Record<string, Say>>, targets: Partial<Record<ClassifyArea, ResolvedTarget>> = {}): NeedsRow[] {
+export function needsAPerson(items: WorkItem[], scheme: Scheme, standing: Readonly<Record<string, Say>>, targets: Partial<Record<ClassifyArea, ResolvedTarget>> = {}, code?: Record<string, CodeCommit[]>): NeedsRow[] {
   const person = personOf(standing);
-  const as = (recheck: boolean) => new Map(classify({ scheme, items, targets, planFields: false, person, ...(recheck ? { recheck } : {}) }).result.verdicts.map((v) => [v.id, v]));
+  // With the code read (#692), an item its commits settle needs no one, the same as one a rule settles.
+  const as = (recheck: boolean) => new Map(classify({ scheme, items, targets, planFields: false, person, ...(code ? { code } : {}), ...(recheck ? { recheck } : {}) }).result.verdicts.map((v) => [v.id, v]));
   const asIs = as(false);
   const ignoringLabels = as(true);
   const rows: NeedsRow[] = [];

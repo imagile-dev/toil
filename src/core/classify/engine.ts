@@ -10,6 +10,7 @@
  */
 import type { Warning } from '../envelope.js';
 import type { Change, WorkItem } from '../owi/types.js';
+import { detectCode, type CodeCommit } from './code.js';
 import { readCategoryField } from './existing.js';
 import { detectSignal } from './signals.js';
 import { matchWhen } from './when.js';
@@ -57,7 +58,15 @@ export interface ClassifyInput {
    */
   person?: Record<string, PersonSay>;
   toilProject?: string | null;
+  /**
+   * The commits behind each item, by id, as `linkCode` ties them (#692). Given, every verdict says which commits it had
+   * (`code`, null for none), and toil's code signals run after its ticket signals; absent, the code wasn't read.
+   */
+  code?: Record<string, CodeCommit[]>;
 }
+
+/** The most paths a verdict lists. */
+const MAX_VERDICT_FILES = 50;
 
 const lower = (s: string) => s.toLowerCase();
 const isClassifyArea = (area: string): area is ClassifyArea => (CLASSIFY_AREAS as readonly string[]).includes(area);
@@ -165,6 +174,12 @@ export function classify(input: ClassifyInput): { result: ClassifyResult; warnin
       const hit = detectSignal(item, byId);
       if (hit) return settle(item, ktlo.id, `signal:${hit.name}`, hit.reason);
     }
+    // 4b. What the item's commits changed (#692), mapped to this scheme's own category, or nothing.
+    const commits = input.code && Object.hasOwn(input.code, item.id) ? input.code[item.id]! : [];
+    if (scheme.signals && commits.length > 0) {
+      const hit = detectCode(commits, scheme);
+      if (hit && category.has(hit.category)) return settle(item, hit.category, `signal:${hit.name}`, hit.reason);
+    }
     return base(item);
   };
 
@@ -228,6 +243,16 @@ export function classify(input: ClassifyInput): { result: ClassifyResult; warnin
   }
   if (brokenRules.size > 0) {
     warnings.push({ code: 'CLASSIFY_RULE_UNKNOWN_CATEGORY', message: `Rules skipped because they name a category the scheme "${scheme.name}" doesn't have: ${[...brokenRules].join(', ')}.` });
+  }
+
+  // Which commits each verdict had to go on: null where the code was read and names nothing for the item (principle 12).
+  if (input.code) {
+    for (const item of items) {
+      const commits = Object.hasOwn(input.code, item.id) ? input.code[item.id]! : [];
+      const files = [...new Set(commits.flatMap((c) => c.files.map((f) => f.path)))];
+      const v = verdicts.get(item.id)!;
+      verdicts.set(item.id, { ...v, code: commits.length === 0 ? null : { commits: commits.map((c) => ({ hash: c.hash.slice(0, 12), message: oneLine(c.message, 200), repo: c.repo })), files: files.slice(0, MAX_VERDICT_FILES), filesTotal: files.length } });
+    }
   }
 
   const ordered = items.map((item) => verdicts.get(item.id)!);

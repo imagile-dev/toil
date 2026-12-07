@@ -17,6 +17,7 @@
 
 import type { AgentVerdict, ClassifyArea, Scheme } from '../../src/core/classify/types.ts';
 import type { ClassifyStats } from '../../src/core/classify/ledger-types.ts';
+import type { CodeCommit } from '../../src/core/classify/code.ts';
 import type { WorkItem } from './toil.ts';
 import type { Say } from './model/classify.ts';
 import type { MoveColumn, MoveOptions, MoveOutcome } from './board-api.ts';
@@ -35,6 +36,18 @@ export interface LedgerView {
   standing: Record<string, Say>;
   /** Plain-words notes: what could not be read, and why. */
   notes: string[];
+  /**
+   * The code behind the items (#692), from the toil project's repositories on this machine: the commits tied to each item
+   * by id (an item with none is absent), and each repository's reading. Absent or null where the code wasn't read
+   * (no repository with a clone, no git): not read, never "no code".
+   */
+  code?: CodeView | null;
+}
+
+/** The code as a page reads it: the commits behind each item, and how each repository's reading went. */
+export interface CodeView {
+  links: Record<string, CodeCommit[]>;
+  repos: Array<{ repo: string; commits: number | null; problem: string | null }>;
 }
 
 /** The AI agents that can be asked, as the page lists them; none when no agent is set up. */
@@ -49,6 +62,11 @@ export interface AgentChoice {
 export interface AgentAnswers {
   by: string;
   answers: AgentVerdict[];
+  /**
+   * The asked items that had code tied to them, by id (#692): the agent was given their commits and could read the clones.
+   * An answered item not in it was decided from the ticket alone. Absent where the code wasn't read at all.
+   */
+  withCode?: string[];
   /** Items the answer was cut short on: more were unsure than one prompt holds. */
   omitted: number;
   /** What the checks found, in words. */

@@ -673,7 +673,7 @@ lists what it left out; "Show the figures" shows it as a table.
 
 Of the work that was finished in the period, how much was each category, as a trend by month. Split it by any dimension (it
 becomes the category shares for each value), and count items, estimates or days in progress. Beside the chart it says how the
-categories were decided (rules, labels on the items, your AI agent, people) and how much is not sorted yet, which links to the Board.
+categories were decided (rules, from the code, labels on the items, your AI agent, people) and how much is not sorted yet, which links to the Board.
 A category reads as its plain name, "Keep the lights on"; its short form and definition are on hover. The Summary's **Work
 mix** tile, in the numbers, shows the same mix for the last 90 days and opens this page. **Categories**, the first menu
 above the chart and set apart from Split by and Measured in, views the same work by another built-in set of categories, each
@@ -720,7 +720,18 @@ a small form with an optional reason; a board card's ☰ menu has **Change its c
 - **A choice is saved in your own record on this computer** (`toil classify correct`), at once, and never touches the tracker. Choosing the
   category an item already has is saved too, as agreement. A line under the tabs says what changed ("SHOP-6 is Feature. Undo") and **Undo** records the item
   back where it stood ("Changed back") and puts an unanswered item back in the list: the record only ever adds.
-- **Ask your AI agent** gives the agent toil's own question for the unsure items, with no tool to change anything. Its answers come
+- **From the code.** Where the Toil project's repositories have a clone on this computer (`toil projects add-repo <project> <folder>`),
+  Toil UI reads their history with toil's `git log --files`, never their working files, and ties commits to items by the item's key in a
+  commit's subject or a merged branch's name, and by the merge commit of a linked pull request. Toil's code signals then settle what they
+  can: a change that touches only lockfiles, CI and config is Keep the lights on, agreeing conventional commit prefixes (`fix:`, `feat:`,
+  `chore(deps):`) say which kind, and new source files point to feature work. Each says which commits it read, and How it was decided
+  counts them as **From the code** (a dash when no repository was read). A repository with only a remote is yours to clone; the notes say
+  how. Without git, nothing is read from the code and everything else works.
+- **Ask your AI agent** gives the agent toil's own question for the unsure items, with no tool to change anything. Where the code was read,
+  each item comes with its commits and changed files, and the agent may read Toil UI's own clone of the repository (made from yours with your
+  own git under its data folder, never your working copy) with read-only tools: list files, read one, search them, read the commits. It is
+  asked to cite the commit or file it relied on, and a suggestion for an item with no code tied to it says it was decided from the ticket
+  alone. Its answers come
   back as marks on the choices, each with an AI badge and its reason in the row's (i) (with **Not this** to dismiss it), and you accept them one at a time
   or all at once. Every answer is checked against
   the scheme before it is shown. Accepting one is your word, saved in your own record exactly as a choice is (with "Accepted the AI agent's

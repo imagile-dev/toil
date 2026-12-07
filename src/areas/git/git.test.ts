@@ -1,12 +1,13 @@
 // A test, never shipped: it builds a scratch repository with the real git to check the parsers against it.
 // eslint-disable-next-line no-restricted-imports
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { execute } from '../../core/run.js';
 import { ToilError } from '../../core/errors.js';
+import { nodeFiles } from '../../core/files.js';
 import { createGitRunner, findGit, gitArgv, type GitCall, type GitResult, type GitRunner } from '../../core/git.js';
 import type { GitContext } from '../../core/git-repo.js';
 import type { AnyCommand } from '../../core/command.js';
@@ -46,11 +47,12 @@ const notFound = () => {
 };
 
 describe('every git command', () => {
-  it('needs no connection or config, and reads only', () => {
-    expect(commands.map((c) => c.path.join(' '))).toEqual(['git status', 'git diff', 'git log', 'git branch', 'git report']);
+  it('needs no connection or config, and writes nothing remote; only clone writes, a new folder in the workspace', () => {
+    expect(commands.map((c) => c.path.join(' '))).toEqual(['git status', 'git diff', 'git log', 'git branch', 'git report', 'git clone']);
     for (const c of commands) {
       expect(c.kind).toBe('area-local');
       expect(c.writes).toBe(false);
+      expect(c.writesLocal === true).toBe(c.path[1] === 'clone');
     }
   });
 
@@ -165,6 +167,35 @@ describe('git diff', () => {
   it("returns an empty diff when git fails, as specified (#74 item 3's swallow)", async () => {
     const { envelope } = await run('diff', { path: 'nope' }, fakeGit(() => failed('fatal: bad revision')));
     expect(envelope).toEqual(expect.objectContaining({ ok: true, data: { files: [], truncated: false } }));
+  });
+});
+
+describe('git clone', () => {
+  it.each(['https://github.com/imagile-dev/toil.git', 'git@github.com:imagile-dev/toil.git', 'ssh://git@git.imagile.dev/pay/api.git'])('refuses a remote (%s) before git runs', async (source) => {
+    const git = fakeGit(() => ok(''));
+    const t = testContext({});
+    t.context.git = git;
+    const e = await execute(cmd('clone'), { source, folder: 'copy' }, t.context);
+    expect(e.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('only from a folder on this machine') });
+    expect(e.error?.fix).toContain('toil projects add-repo');
+    expect(git.calls).toEqual([]);
+  });
+
+  it("refuses a source in toil's own folder, though the source is read outside the workspace", async () => {
+    const git = fakeGit(() => ok(''));
+    const t = testContext({});
+    t.context.git = git;
+    t.context.ownFiles = ['/home/test/.toil', '/home/test/custom-config.json'];
+    expect((await execute(cmd('clone'), { source: '/home/test/.toil/skills/market', folder: 'copy' }, t.context)).error?.message).toMatch(/toil's own configuration/);
+    expect(git.calls).toEqual([]);
+  });
+
+  it('refuses a relative source', async () => {
+    const git = fakeGit(() => ok(''));
+    const t = testContext({});
+    t.context.git = git;
+    expect((await execute(cmd('clone'), { source: 'src/payments', folder: 'copy' }, t.context)).error?.message).toMatch(/isn't an absolute path/);
+    expect(git.calls).toEqual([]);
   });
 });
 
@@ -375,5 +406,45 @@ describe.skipIf(!realGit)('against the real git (skipped where git is not instal
     expect((await real('branch')).data).toEqual({ current: 'main', local: ['main'], remote: [] });
     expect((await real('report', { since: '2026-09-01' })).data).toMatchObject({ branch: 'main', summary: { commitCount: 1, totalInsertions: 3, totalFilesChanged: 2 }, weeks: [{ week: '2026-W40' }] });
     expect((await real('report', { branch: 'nope' })).data).toMatchObject({ branch: 'nope', commits: [] });
+  }, REAL_GIT_TIMEOUT_MS);
+
+  it('lists the paths each commit changed with --files, and what a merge brought in against its first parent', async () => {
+    git('commit', '-q', '-m', 'chore: second');
+    git('checkout', '-q', '-b', 'SCRUM-12-feature');
+    writeFileSync(join(work, 'src', 'feature.ts'), 'export const f = 1;\n');
+    git('add', 'src/feature.ts');
+    git('commit', '-q', '-m', 'feat: a feature');
+    git('checkout', '-q', 'main');
+    git('merge', '-q', '--no-ff', '-m', "Merge branch 'SCRUM-12-feature'", 'SCRUM-12-feature');
+    const log = (await real('log', { count: '0', files: true })).data as Array<{ message: string; files: Array<{ status: string; path: string }> }>;
+    // Every commit here has the same date, so git's order among them isn't fixed: read each by its subject.
+    const by = new Map(log.map((c) => [c.message, c.files]));
+    expect([...by.keys()].sort()).toEqual(['First, with a comma', "Merge branch 'SCRUM-12-feature'", 'chore: second', 'feat: a feature']);
+    expect(by.get("Merge branch 'SCRUM-12-feature'")).toEqual([{ status: 'A', path: 'src/feature.ts' }]);
+    expect(by.get('feat: a feature')).toEqual([{ status: 'A', path: 'src/feature.ts' }]);
+    expect(by.get('chore: second')).toEqual([{ status: 'M', path: 'src/my file.txt' }]);
+    expect(by.get('First, with a comma')!.map((f) => f.path).sort()).toEqual(['a.txt', 'src/my file.txt']);
+  }, REAL_GIT_TIMEOUT_MS);
+
+  it('clones the repository into a new folder in the workspace: committed files only, no hooks and none of its config', async () => {
+    writeFileSync(join(work, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\ntouch "$HOME/hook-ran"\n', { mode: 0o755 });
+    git('config', 'toil.secret', 'never-copied');
+    writeFileSync(join(work, 'uncommitted.txt'), 'not in history\n');
+    const into = join(root, 'clones');
+    mkdirSync(into);
+    const t = testContext({});
+    t.context.files = nodeFiles({ cwd: into, stdin: false });
+    t.context.git = createGitRunner({ command: 'git clone', env, workspace: () => into, exclude: [into], home });
+    const done = await execute(cmd('clone'), { source: work, folder: 'copy' }, t.context);
+    expect(done.ok, JSON.stringify(done.error)).toBe(true);
+    const data = done.data as { folder: string; head: string };
+    expect(data.folder).toBe(join(into, 'copy').replace(/\\/g, '/'));
+    expect(data.head).toMatch(/^[0-9a-f]{40}$/);
+    expect(existsSync(join(into, 'copy', 'src', 'feature.ts'))).toBe(true);
+    expect(existsSync(join(into, 'copy', 'uncommitted.txt'))).toBe(false);
+    expect(existsSync(join(home, 'hook-ran'))).toBe(false);
+    expect(readFileSync(join(into, 'copy', '.git', 'config'), 'utf8')).not.toContain('never-copied');
+    const again = await execute(cmd('clone'), { source: work, folder: 'copy' }, t.context);
+    expect(again.error?.message).toMatch(/already exists/);
   }, REAL_GIT_TIMEOUT_MS);
 });

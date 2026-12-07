@@ -26,7 +26,8 @@
     "connection": false,
     "flags": [
       "--count <n>",
-      "--since <date>"
+      "--since <date>",
+      "--files"
     ]
   },
   {
@@ -50,6 +51,17 @@
       "--until <date>",
       "--csv",
       "--out <file>"
+    ]
+  },
+  {
+    "name": "clone",
+    "tool": "git_clone",
+    "description": "Clone a repository on this machine into a new folder in the workspace",
+    "writes": false,
+    "connection": false,
+    "flags": [
+      "<source>",
+      "<folder>"
     ]
   }
 ]

@@ -19,7 +19,7 @@ describe('the insights data layer on sample-team', () => {
     expect(lines!.map((l) => l.name)).toContain('Not sorted yet');
     expect(lines!.at(-1)!.name).toBe('Not sorted yet');
     const s = mixSources(ins.verdicts.values());
-    expect(s.rules + s.labels + s.agent + s.people + s.unsure).toBe(ins.items.length);
+    expect(s.rules + s.code + s.labels + s.agent + s.people + s.unsure).toBe(ins.items.length);
     expect(s.total).toBe(146);
     expect(s.unsure).toBe(SAMPLE_TEAM.facts.classification.unsure);
   });

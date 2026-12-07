@@ -27,6 +27,9 @@ import { needsAPerson, pendingChanges, TOOK_BACK, type NeedsRow, type PendingRow
 import type { WorkItem } from './toil.ts';
 
 /** How a ledger line for an accepted suggestion begins; the agent's reason follows. */
+/** An AI agent's suggestion, with what it was decided from where the code was read (#692): its commits, or the ticket alone. */
+export type Proposed = AgentVerdict & { basis?: 'code' | 'ticket' };
+
 export const ACCEPTED_REASON = "Accepted the AI agent's suggestion: ";
 
 /** What the line under the tabs says about the last change. */
@@ -47,8 +50,9 @@ export interface ClassifyContext {
   /** Decided items the tracker does not yet say so for. */
   pending: PendingRow[];
   /** The AI agent's answers, not yet accepted, by item id. */
-  proposals: ReadonlyMap<string, AgentVerdict>;
-  setProposals(answers: AgentAnswers['answers']): void;
+  proposals: ReadonlyMap<string, Proposed>;
+  /** The agent's answers as suggestions; `withCode` (#692) says which items it had code for, so each suggestion says whether it read the code or only the ticket. */
+  setProposals(answers: AgentAnswers['answers'], withCode?: AgentAnswers['withCode']): void;
   /** Records the person's yes to these suggestions, one correction each (the same route a pick takes), stopping at the first that fails; a failure is the notice and the rest stay suggestions. */
   accept(ids: string[]): Promise<void>;
   dismiss(ids: string[]): void;
@@ -105,12 +109,13 @@ export function ClassifyProvider({ children }: { children: ReactNode }) {
   const api = classification?.api;
   const standing = useMemo(() => classification?.view?.standing ?? {}, [classification]);
   const scheme = classification?.view?.scheme ?? null;
-  const [proposed, setProposed] = useState<ReadonlyMap<string, AgentVerdict>>(new Map());
+  const [proposed, setProposed] = useState<ReadonlyMap<string, Proposed>>(new Map());
   const [notice, setNotice] = useState<ClassifyNotice | null>(null);
   // What an Apply wrote this session, by item: stands for the tracker until a sync reads it back.
   const [writtenNow, setWrittenNow] = useState<ReadonlyMap<string, string>>(new Map());
 
-  const needs = useMemo(() => (scheme ? needsAPerson(ins.items, scheme, standing) : []), [ins.items, scheme, standing]);
+  const code = classification?.view?.code?.links;
+  const needs = useMemo(() => (scheme ? needsAPerson(ins.items, scheme, standing, {}, code) : []), [ins.items, scheme, standing, code]);
   const pending = useMemo(() => (scheme ? pendingChanges(ins.items, scheme, standing, {}, writtenNow) : []), [ins.items, scheme, standing, writtenNow]);
 
   const reload = classification?.reload;
@@ -178,7 +183,10 @@ export function ClassifyProvider({ children }: { children: ReactNode }) {
       needs,
       pending,
       proposals: proposed,
-      setProposals: (answers) => setProposed(new Map(answers.filter((a) => a.category !== 'unsure').map((a) => [a.id, a]))),
+      setProposals: (answers, withCode) => {
+        const coded = withCode ? new Set(withCode) : null;
+        setProposed(new Map(answers.filter((a) => a.category !== 'unsure').map((a) => [a.id, coded ? { ...a, basis: coded.has(a.id) ? ('code' as const) : ('ticket' as const) } : a])));
+      },
       accept,
       dismiss: (ids) => setProposed((cur) => new Map([...cur].filter(([id]) => !ids.includes(id)))),
       reclassify,

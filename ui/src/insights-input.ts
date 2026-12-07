@@ -14,6 +14,7 @@
 import { builtinScheme, defaultScheme } from '../../src/core/classify/builtin.ts';
 import { classify } from '../../src/core/classify/engine.ts';
 import type { Scheme, Verdict } from '../../src/core/classify/types.ts';
+import type { CodeCommit } from '../../src/core/classify/code.ts';
 import { addDays, dayOf, type InsightsCategory, type InsightsPerson, type PivotInput, type ValuesContext } from '../../src/core/insights/index.ts';
 import { DEFAULT_PERIOD_DAYS } from '../../src/core/insights/pivot.ts';
 import type { WorkItem } from './toil.ts';
@@ -43,6 +44,8 @@ export interface Classification {
   person?: Record<string, { category: string; reason: string | null }> | undefined;
   /** Said when the scheme or the ledger could not be read, so a figure built without them says so rather than passing for the person's own. */
   note?: string | undefined;
+  /** The commits behind each item (#692), from the toil project's repositories, for the engine's code signals; absent, the code wasn't read. */
+  code?: Record<string, CodeCommit[]> | undefined;
 }
 
 /** The scheme a toil project's page uses: the one toil resolved when it was read, else the built-in one it names, else the standard one. */
@@ -67,7 +70,8 @@ export const schemeSummary = (scheme: Scheme): NonNullable<PivotInput['scheme']>
 export function classifyItems(items: WorkItem[], schemeName?: string | null, extra: Classification = {}): { scheme: Scheme; note: string | null; verdicts: Map<string, Verdict> } {
   const { scheme, note } = schemeFor(schemeName, extra.scheme);
   const person = extra.person && Object.keys(extra.person).length > 0 ? { person: extra.person } : {};
-  return { scheme, note: [note, extra.note].filter(Boolean).join(' ') || null, verdicts: new Map(classify({ scheme, items, ...person }).result.verdicts.map((v) => [v.id, v])) };
+  const code = extra.code ? { code: extra.code } : {};
+  return { scheme, note: [note, extra.note].filter(Boolean).join(' ') || null, verdicts: new Map(classify({ scheme, items, ...person, ...code }).result.verdicts.map((v) => [v.id, v])) };
 }
 
 /** Each item's category id, null where the engine stayed unsure, from verdicts that may cover more items than these. */

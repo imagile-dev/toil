@@ -158,6 +158,19 @@ export interface Verdict {
   reason: string;
   scheme: string;
   revision: number;
+  /**
+   * The commits behind the item that the run was given (#692): absent when no commits were given (the code wasn't read),
+   * null when they were and none names this item (decided from the ticket alone), else up to 20, newest first.
+   */
+  code?: VerdictCode | null;
+}
+
+/** The code behind an item, as a verdict reports it: each commit's short hash, subject and repository, and the paths they changed. */
+export interface VerdictCode {
+  commits: Array<{ hash: string; message: string; repo: string | null }>;
+  /** Every path the commits changed, up to 50; `filesTotal` says how many there were. */
+  files: string[];
+  filesTotal: number;
 }
 
 /** A verdict an agent sends back through `classify run --verdicts`: `category` is a category id or `unsure`. */

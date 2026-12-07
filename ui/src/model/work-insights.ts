@@ -12,6 +12,7 @@
  */
 
 import type { Verdict } from '../../../src/core/classify/types.ts';
+import { fromCode } from '../../../src/core/classify/code.ts';
 import {
   addDays, applyFilters, computeMeasure, dayOf, DIMENSION_MENU, NONE_KEY, parseDimension, pivot, releaseScope, valuesOf,
   type Filter, type InsightsCategory, type InsightsPerson, type PivotAxisValue, type PivotCell, type PivotResult, type PivotSpec, type ReleaseScope, type ValuesContext,
@@ -28,8 +29,12 @@ export const DEFAULT_PERIOD_DAYS = 90;
 /** How the page says a verdict was reached, grouped the way a person thinks about it. */
 export interface MixSources {
   total: number;
-  /** Rules the team wrote, toil's built-in signals, and the parent's category. */
+  /** Rules the team wrote, toil's built-in ticket signals, and the parent's category. */
   rules: number;
+  /** What the item's commits changed (#692): toil's code signals. */
+  code: number;
+  /** Whether the code was read for these verdicts at all; false, `code` is not zero but not read (principle 12). */
+  codeRead: boolean;
   /** A label or a field the item already carried. */
   labels: number;
   agent: number;
@@ -38,11 +43,14 @@ export interface MixSources {
 }
 
 /** Counts verdicts by how they were decided; `unsure` is anything with no category, whoever looked. */
-export function mixSources(verdicts: Iterable<Pick<Verdict, 'source' | 'category'>>): MixSources {
-  const out: MixSources = { total: 0, rules: 0, labels: 0, agent: 0, people: 0, unsure: 0 };
+export function mixSources(verdicts: Iterable<Pick<Verdict, 'source' | 'category' | 'code'>>): MixSources {
+  const out: MixSources = { total: 0, rules: 0, code: 0, codeRead: false, labels: 0, agent: 0, people: 0, unsure: 0 };
   for (const v of verdicts) {
     out.total++;
+    // A verdict made with the code read carries `code` (null for an item with none tied to it); one made without it has none.
+    if (v.code !== undefined) out.codeRead = true;
     if (v.category === null) out.unsure++;
+    else if (fromCode(v.source)) out.code++;
     else if (v.source === 'label' || v.source === 'field') out.labels++;
     else if (v.source === 'agent') out.agent++;
     else if (v.source === 'person') out.people++;

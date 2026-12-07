@@ -50,7 +50,7 @@ describe('gitArgv: the safeguards are always there', () => {
       const diffs = ['diff', 'log', 'show'].includes(subcommand);
       expect(argv.slice(at + 1, at + 1 + GIT_SAFE_DIFF.length), subcommand).toEqual(diffs ? [...GIT_SAFE_DIFF] : []);
     }
-    expect(GIT_SAFE_NETWORK).toEqual(['-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'protocol.file.allow=always', '-c', 'core.hooksPath=/dev/null', '-c', 'submodule.recurse=false']);
+    expect(GIT_SAFE_NETWORK).toEqual(['-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'protocol.file.allow=always', '-c', 'core.hooksPath=/dev/null', '-c', 'submodule.recurse=false', '-c', 'filter.lfs.smudge=', '-c', 'filter.lfs.process=', '-c', 'filter.lfs.required=false']);
     expect(GIT_SAFE_GLOBALS).toEqual(['--no-pager', '-c', 'core.fsmonitor=', '-c', 'log.showSignature=false']);
     expect(GIT_SAFE_DIFF).toEqual(['--no-ext-diff', '--no-textconv']);
   });
