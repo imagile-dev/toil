@@ -33,18 +33,18 @@
 <text x="421.3" y="216" font-size="11" text-anchor="middle" fill="#444444">Browses and buys books</text><text x="421.3" y="230" font-size="11" text-anchor="middle" fill="#444444">using</text><text x="421.3" y="243.2" font-size="10" text-anchor="middle" fill="#444444">[HTTPS]</text>
 <rect x="688.8" y="210.5" width="125.8" height="31" fill="#ffffff" fill-opacity="0.85"/>
 <text x="751.7" y="223.4" font-size="11" text-anchor="middle" fill="#444444">Manages the shop using</text><text x="751.7" y="236.6" font-size="10" text-anchor="middle" fill="#444444">[HTTPS]</text>
-<rect x="470.7" y="423" width="96.5" height="31" fill="#ffffff" fill-opacity="0.85"/>
-<text x="518.9" y="435.9" font-size="11" text-anchor="middle" fill="#444444">Makes API calls to</text><text x="518.9" y="449.1" font-size="10" text-anchor="middle" fill="#444444">[JSON/HTTPS]</text>
-<rect x="610.7" y="470" width="96.5" height="31" fill="#ffffff" fill-opacity="0.85"/>
-<text x="658.9" y="482.9" font-size="11" text-anchor="middle" fill="#444444">Makes API calls to</text><text x="658.9" y="496.1" font-size="10" text-anchor="middle" fill="#444444">[JSON/HTTPS]</text>
+<rect x="407.8" y="440.5" width="96.5" height="31" fill="#ffffff" fill-opacity="0.85"/>
+<text x="456.1" y="453.4" font-size="11" text-anchor="middle" fill="#444444">Makes API calls to</text><text x="456.1" y="466.6" font-size="10" text-anchor="middle" fill="#444444">[JSON/HTTPS]</text>
+<rect x="659.5" y="452.5" width="96.5" height="31" fill="#ffffff" fill-opacity="0.85"/>
+<text x="707.7" y="465.4" font-size="11" text-anchor="middle" fill="#444444">Makes API calls to</text><text x="707.7" y="478.6" font-size="10" text-anchor="middle" fill="#444444">[JSON/HTTPS]</text>
 <rect x="635.8" y="668.5" width="128.3" height="31" fill="#ffffff" fill-opacity="0.85"/>
 <text x="700" y="681.4" font-size="11" text-anchor="middle" fill="#444444">Reads from and writes to</text><text x="700" y="694.6" font-size="10" text-anchor="middle" fill="#444444">[SQL]</text>
 <rect x="309.5" y="669.9" width="100.1" height="31" fill="#ffffff" fill-opacity="0.85"/>
 <text x="359.6" y="682.9" font-size="11" text-anchor="middle" fill="#444444">Charges cards with</text><text x="359.6" y="696.1" font-size="10" text-anchor="middle" fill="#444444">[JSON/HTTPS]</text>
 <rect x="895.2" y="581.8" width="115.4" height="31" fill="#ffffff" fill-opacity="0.85"/>
 <text x="952.9" y="594.7" font-size="11" text-anchor="middle" fill="#444444">Polls for paid orders in</text><text x="952.9" y="607.9" font-size="10" text-anchor="middle" fill="#444444">[SQL]</text>
-<rect x="337.6" y="458.6" width="146" height="31" fill="#ffffff" fill-opacity="0.85"/>
-<text x="410.6" y="471.5" font-size="11" text-anchor="middle" fill="#444444">Sends confirmations through</text><text x="410.6" y="484.7" font-size="10" text-anchor="middle" fill="#444444">[SMTP]</text>
+<rect x="250.7" y="470.6" width="146" height="31" fill="#ffffff" fill-opacity="0.85"/>
+<text x="323.7" y="483.5" font-size="11" text-anchor="middle" fill="#444444">Sends confirmations through</text><text x="323.7" y="496.7" font-size="10" text-anchor="middle" fill="#444444">[SMTP]</text>
 <rect x="1126.7" y="446.7" width="119.1" height="31" fill="#ffffff" fill-opacity="0.85"/>
 <text x="1186.2" y="459.6" font-size="11" text-anchor="middle" fill="#444444">Sends orders to ship to</text><text x="1186.2" y="472.8" font-size="10" text-anchor="middle" fill="#444444">[AMQP]</text>
 <rect x="177.8" y="321.2" width="148.4" height="18" fill="#ffffff" fill-opacity="0.85"/>
