@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BOOKSHOP_C4 } from '../../../../test/fixtures/util.fixture.js';
-import { assignLayers, BLOCK, breakCycles, countCrossings, layoutView, orderLayers, placeRow, textWidth, wrapText, type Layout, type Ordering } from './layout.js';
+import { assignLayers, BLOCK, breakCycles, countCrossings, layoutView, orderLayers, placeRow, segmentCrosses, textWidth, wrapText, type Layout, type Ordering } from './layout.js';
 import { computeView, loadModel, type C4Model } from './model.js';
-import { LAYOUT_CHECKS, onBorder, segmentCrosses, verifyLayout, type CheckRun } from './verify.js';
+import { LAYOUT_CHECKS, onBorder, verifyLayout, type CheckRun } from './verify.js';
 
 /**
  * The layout one step at a time, then whole, then its self-check fed layouts
@@ -137,11 +137,28 @@ describe('the whole layout', () => {
   ])('passes its own checks: %s', (_name, view) => {
     const layout = layoutView(view);
     const runs = verifyLayout(layout);
-    expect(problems(runs)).toEqual([]);
+    // A label on another arrow's line is judged on its own below: a dense view may have no clear spot left.
+    expect(problems(runs.filter((r) => r.check !== 'labels.clearOfArrows'))).toEqual([]);
     expect(runs.map((r) => r.check)).toEqual([...LAYOUT_CHECKS]);
     expect(runs.find((r) => r.check === 'edges.clearOfBoxes')!.checked).toBe(view.edges.length * (layout.nodes.length - 2));
     expect(layout.nodes).toHaveLength(view.inside.length + view.outside.length);
     expect(layout.edges).toHaveLength(view.edges.length);
+  });
+
+  // Golden counts of labels left on another arrow's line (#584): before the search looked for a spot
+  // clear of arrows, these were 0, 2, 4 and 10. A rise is a regression; a fall is welcome, so update the pin.
+  it.each([
+    ['bookshop', BOOKSHOP_C4, 'context', 0],
+    ['bookshop', BOOKSHOP_C4, 'containers', 0],
+    ['bookshop', BOOKSHOP_C4, 'components', 0],
+    ['busy', BUSY_C4, 'containers', 2],
+  ] as const)('keeps labels off other arrows where it can: %s %s', (_name, raw, key, left) => {
+    const view = views(raw).find((v) => v.key === key)!;
+    const layout = layoutView(view);
+    const run = verifyLayout(layout).find((r) => r.check === 'labels.clearOfArrows')!;
+    expect(run.failed).toBe(left);
+    const labelled = layout.edges.filter((e) => e.label).length;
+    expect(run.checked).toBe(labelled * (layout.edges.length - 1));
   });
 
   it('puts people on the top row and the boundary around the children', () => {
@@ -219,6 +236,20 @@ describe('the self-check catches a broken layout', () => {
     const runs = verifyLayout(layout);
     expect(failed(runs)).toEqual(['labels.clearOfBoxes']);
     expect(problems(runs)).toEqual([`the label of ${edge.from} -> ${edge.to} covers "${box.id}"`]);
+  });
+
+  it("a label on another arrow's line", () => {
+    const layout = good();
+    const edge = layout.edges.find((x) => x.label)!;
+    const other = layout.edges.find((x) => x !== edge)!;
+    // Centre the label on the middle of the other arrow's first segment.
+    const [a, b] = [other.points[0]!, other.points[1]!];
+    const rect = edge.label!.rect;
+    rect.x = (a.x + b.x) / 2 - rect.width / 2;
+    rect.y = (a.y + b.y) / 2 - rect.height / 2;
+    const runs = verifyLayout(layout);
+    expect(failed(runs)).toContain('labels.clearOfArrows');
+    expect(problems(runs)).toContain(`the label of ${edge.from} -> ${edge.to} sits on the arrow ${other.from} -> ${other.to}`);
   });
 
   it('an arrow routed behind a box it does not join', () => {

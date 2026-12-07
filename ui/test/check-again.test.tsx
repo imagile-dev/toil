@@ -11,14 +11,14 @@ import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { fixtureConfig } from '../src/fixtures/config.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
-import { fixtureStandards } from '../src/fixtures/standards.ts';
-import type { RulesApi } from '../src/rules.ts';
+import { fixtureStandards, SAMPLE_JUDGE } from '../src/fixtures/standards.ts';
+import type { RuleVerdict, RulesApi, RulesView } from '../src/rules.ts';
 import { resetBrowserState } from './views-kit.tsx';
 
 /**
- * Sync and check again (#657, round 4): an applied fix's card syncs the Toil
- * project and checks the rule on what that sync read, and says nothing about
- * the rule until a reading newer than the press is on screen.
+ * Sync and judge again (#657, round 4): an applied fix's card syncs the Toil
+ * project, then asks the AI agent to judge the rule on what that sync read,
+ * once, and says nothing about the rule until that verdict is on screen.
  */
 
 beforeEach(() => {
@@ -44,41 +44,57 @@ async function appliedFix(): Promise<{ api: AssignmentsApi; id: string }> {
   return { api: { ...real, get: async (id) => (id === a.id ? structuredClone(done) : real.get(id)) }, id: a.id };
 }
 
-/** The sample's rule check, with PAY-103's Given/When/Then rule passing once `passes` is set. */
-function rulesThatPass(): { api: RulesApi; pass: () => void } {
+/**
+ * The sample's rules, where the sync after an Apply changes PAY-103 (so its verdicts no longer hold) and the agent then
+ * judges it met, or still missed: what a real Sync and judge again sees.
+ */
+function rulesAfterSync(outcome: 'met' | 'missed'): { api: RulesApi; synced: () => void; judged: () => number } {
   const base = fixtureStandards();
-  let passes = false;
+  let changed = false;
+  let again: RuleVerdict[] | null = null;
+  let presses = 0;
+  const read = async (p: string): Promise<RulesView> => {
+    const v = structuredClone(await base.read(p));
+    if (changed) v.verdicts[ITEM] = again ?? [];
+    if (changed && !again) delete v.verdicts[ITEM];
+    return v;
+  };
   return {
-    pass: () => void (passes = true),
+    synced: () => void (changed = true),
+    judged: () => presses,
     api: {
-      check: async (p) => {
-        const v = structuredClone(await base.check(p));
-        if (passes && v.result) for (const i of v.result.items) if (i.id === ITEM) for (const r of i.results) if (r.standard === 'gherkin') Object.assign(r, { state: 'pass', reason: 'Every scenario has Given, When and Then.' });
-        return v;
+      read,
+      judge: async (p, request) => {
+        presses++;
+        if (changed && request.items.includes(ITEM)) {
+          const was = (await base.read(p)).verdicts[ITEM]!;
+          again = was.map((v) => (v.standard === 'gherkin' ? { ...v, verdict: outcome, reason: outcome === 'met' ? 'Every scenario has Given, When and Then.' : 'Still no Then line.', quote: outcome === 'met' ? 'Given a customer with a saved card token' : null, at: '2026-10-13T10:00:00.000Z' } : v));
+        }
+        return { view: await read(p), judged: 1, current: 0, left: 0, by: SAMPLE_JUDGE, notes: [] };
       },
     },
   };
 }
 
-describe('Sync and check again (#657, round 4)', () => {
-  it('syncs, then says the rule now passes from the new reading, and nothing before it', async () => {
+describe('Sync and judge again (#657, round 4)', () => {
+  it("syncs, then asks the agent to judge the item's new text once, and says the rule is now met, as its reading", async () => {
     const { api, id } = await appliedFix();
-    const rules = rulesThatPass();
+    const rules = rulesAfterSync('met');
     let syncs = 0;
     window.location.hash = `#/project/card-payments/assignment/${id}`;
     const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: rules.api, onSync: () => void syncs++ };
     const view = render(<App {...props} now={FIXTURE_NOW} />);
-    const button = await screen.findByRole('button', { name: 'Sync and check again' }, { timeout: 4000 });
+    const button = await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 });
     const box = button.closest<HTMLElement>('[data-check-again]')!;
     expect(box.querySelector('[data-again]')).toBeNull();
     await userEvent.click(button);
     expect(syncs).toBe(1);
     // Until a newer reading is on screen, it says only that it is syncing.
-    expect(box.textContent).toContain('Syncing, then checking the rule again.');
+    expect(box.textContent).toContain('Syncing, then your AI agent judges the rule again.');
     expect(box.querySelector('[data-again]')).toBeNull();
 
-    // The sync finishes: the app is given a later reading, on which the rule passes.
-    rules.pass();
+    // The sync finishes: the app is given a later reading, on which the item changed and its verdict no longer holds.
+    rules.synced();
     const later = new Date(Date.parse(FIXTURE_NOW) + 3_600_000).toISOString();
     await act(async () => view.rerender(<App {...props} now={later} />));
     // The result is beside the button, in the status line, with the readiness verdict on the same reading (round 5).
@@ -90,7 +106,9 @@ describe('Sync and check again (#657, round 4)', () => {
     expect(line.getAttribute('role')).toBe('status');
     expect(line.closest('.cluster, [class*="cluster"]')?.contains(document.querySelector('[data-check-again] button'))).toBe(true);
     // The sample's PAY-103 still waits on a blocker, so the verdict says that rather than "ready to start".
-    expect(line.textContent).toBe("\u2713 Acceptance criteria as Given/When/Then now passes. PAY-103 is blocked, so it isn't ready to start: Blockers, Acceptance criteria, Description.");
+    expect(line.textContent).toBe("\u2713 The sample's scripted agent judges Acceptance criteria as Given/When/Then now met. PAY-103 is blocked, so it isn't ready to start: Blockers, Acceptance criteria, Description.");
+    // One press, one judgement.
+    expect(rules.judged()).toBe(1);
     expect(document.querySelector('[data-check-again] [data-again]')).toBeNull();
     expect(document.querySelector('[data-check-again]')!.textContent).toMatch(/Read /);
   });
@@ -98,9 +116,11 @@ describe('Sync and check again (#657, round 4)', () => {
   it('says what is still missing when the new reading still misses the rule', async () => {
     const { api, id } = await appliedFix();
     window.location.hash = `#/project/card-payments/assignment/${id}`;
-    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: fixtureStandards(), onSync: () => undefined };
+    const rules = rulesAfterSync('missed');
+    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: rules.api, onSync: () => undefined };
     const view = render(<App {...props} now={FIXTURE_NOW} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Sync and check again' }, { timeout: 4000 }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
+    rules.synced();
     const later = new Date(Date.parse(FIXTURE_NOW) + 3_600_000).toISOString();
     await act(async () => view.rerender(<App {...props} now={later} />));
     const line = await waitFor(() => {
@@ -109,7 +129,83 @@ describe('Sync and check again (#657, round 4)', () => {
       return el;
     });
     expect(line.getAttribute('data-again')).toBe('missing');
-    expect(line.textContent).toMatch(/^Acceptance criteria as Given\/When\/Then: still missing: /);
+    expect(line.textContent).toBe("Acceptance criteria as Given/When/Then: still missed: Still no Then line (The sample's scripted agent's reading)");
+  });
+
+  it('shows the verdict the judge press answered with, even when the sync remounted the page while the agent was judging', async () => {
+    const { api, id } = await appliedFix();
+    const rules = rulesAfterSync('met');
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const slow: RulesApi = { read: rules.api.read, judge: async (p, request) => (await gate, rules.api.judge(p, request)) };
+    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: slow, onSync: () => undefined };
+    const view = render(<App key="a" {...props} now={FIXTURE_NOW} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
+    rules.synced();
+    const later = new Date(Date.parse(FIXTURE_NOW) + 3_600_000).toISOString();
+    // The sync finishing remounts the App, as the local app does.
+    await act(async () => view.rerender(<App key="b" {...props} now={later} />));
+    await waitFor(() => expect(document.querySelector('[data-check-again]')?.textContent).toContain('Your AI agent is judging the rule on the new reading…'));
+    // Another remount while the agent is still judging: the press isn't asked twice, and its answer still arrives.
+    await act(async () => view.rerender(<App key="c" {...props} now={later} />));
+    await act(async () => release());
+    await waitFor(() => expect(document.querySelector('[data-check-again] [data-again-result="pass"]')).not.toBeNull());
+    expect(rules.judged()).toBe(1);
+  });
+
+  it("says plainly when the agent couldn't judge, never a blank", async () => {
+    const { api, id } = await appliedFix();
+    const rules = rulesAfterSync('met');
+    const failing: RulesApi = { read: rules.api.read, judge: async () => Promise.reject(new Error('Claude is not signed in.')) };
+    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: failing, onSync: () => undefined };
+    const view = render(<App {...props} now={FIXTURE_NOW} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
+    rules.synced();
+    await act(async () => view.rerender(<App key="b" {...props} now={new Date(Date.parse(FIXTURE_NOW) + 3_600_000).toISOString()} />));
+    const failure = await waitFor(() => {
+      const el = document.querySelector('[data-check-again] [data-again-failure]');
+      if (!el) throw new Error('not yet');
+      return el;
+    });
+    expect(failure.textContent).toBe("Your AI agent couldn't judge the rule again: Claude is not signed in.");
+    expect(screen.getByRole('button', { name: 'Sync and judge again' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('says which rule the agent left unjudged, and why, rather than waiting for ever', async () => {
+    const { api, id } = await appliedFix();
+    const rules = rulesAfterSync('met');
+    const partial: RulesApi = { read: rules.api.read, judge: async (p) => ({ view: await rules.api.read(p), judged: 0, current: 0, left: 1, by: SAMPLE_JUDGE, notes: ['It stopped at the time limit of 30 minutes. 1 item is not judged yet.'] }) };
+    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: partial, onSync: () => undefined };
+    const view = render(<App {...props} now={FIXTURE_NOW} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
+    rules.synced();
+    await act(async () => view.rerender(<App key="b" {...props} now={new Date(Date.parse(FIXTURE_NOW) + 3_600_000).toISOString()} />));
+    const failure = await waitFor(() => {
+      const el = document.querySelector('[data-check-again] [data-again-failure]');
+      if (!el) throw new Error('not yet');
+      return el;
+    });
+    expect(failure.textContent).toBe("Your AI agent didn't judge Acceptance criteria as Given/When/Then on the new reading. It stopped at the time limit of 30 minutes. 1 item is not judged yet. Press Sync and judge again to ask once more.");
+  });
+
+  it('says so when the sync finished without a newer reading, rather than syncing for ever', async () => {
+    const { api, id } = await appliedFix();
+    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: rulesAfterSync('met').api, onSync: () => undefined, now: FIXTURE_NOW };
+    const view = render(<App key="a" {...props} syncedAt={null} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
+    // The sync stopped: its finish is recorded, and the reading on screen is no newer than the one pressed on.
+    await act(async () => view.rerender(<App key="b" {...props} syncedAt={new Date(Date.now() + 1000).toISOString()} />));
+    const failure = await waitFor(() => {
+      const el = document.querySelector('[data-check-again] [data-again-failure]');
+      if (!el) throw new Error('not yet');
+      return el;
+    });
+    expect(failure.textContent).toContain('The sync finished without a newer reading of the Toil project');
+    expect(screen.getByRole('button', { name: 'Sync and judge again' }).hasAttribute('disabled')).toBe(false);
   });
 
   it("isn't offered where nothing can sync", async () => {
@@ -117,7 +213,7 @@ describe('Sync and check again (#657, round 4)', () => {
     window.location.hash = `#/project/card-payments/assignment/${id}`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} preview now={FIXTURE_NOW} assignments={api} rules={fixtureStandards()} />);
     await screen.findByRole('article', { name: /Proposal:/ }, { timeout: 4000 });
-    expect(screen.queryByRole('button', { name: 'Sync and check again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sync and judge again' })).toBeNull();
   });
 
   it('turns the questions into a quiet line once every change is applied, with nothing to ask for (round 5)', async () => {
@@ -129,5 +225,29 @@ describe('Sync and check again (#657, round 4)', () => {
     const lines = [...document.querySelectorAll('[data-still-to-confirm] li')].map((l) => l.textContent);
     expect(lines).toEqual(['Still to confirm with the team: What should the customer see when the stored token is declined?']);
     expect(document.body.textContent).not.toContain('ask for a new rewrite');
+  });
+});
+
+describe('a rewrite that still has gaps (#657)', () => {
+  it('says how many gaps and what each asks for, and keeps Apply off', async () => {
+    const real = fixtureAssignments({ delay: 0 });
+    const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'refine', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
+    let r: AssignmentRecord | null = null;
+    await waitFor(async () => {
+      r = structuredClone(await real.get(a.id));
+      if (r.state !== 'needs-you') throw new Error('not yet');
+    });
+    const held = r!;
+    const row = held.proposals[0]!.diff[0]!;
+    row.after = 'Steps to reproduce\n1. Open [GAP: which page].\n2. Pay with [GAP: which payment or card].\n3. Double-click [TODO].';
+    const api: AssignmentsApi = { ...real, get: async (id) => (id === a.id ? structuredClone(held) : real.get(id)) };
+    window.location.hash = `#/project/card-payments/assignment/${a.id}`;
+    render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} preview now={FIXTURE_NOW} assignments={api} rules={fixtureStandards()} />);
+    const card = await screen.findByRole('article', { name: /Proposal:/ }, { timeout: 4000 });
+    expect(card.querySelector('[data-proposal-gaps]')?.textContent).toBe('This rewrite still has 3 gaps to fill: which page; which payment or card; TODO. Applying it would write those placeholders into the item as they are, so Apply stays off. Answer the questions in Jira and ask for a new rewrite, or dismiss this one.');
+    const apply = [...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Apply'))!;
+    expect(apply.hasAttribute('disabled')).toBe(true);
+    // Dismiss stays: the person decides what happens to it.
+    expect([...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Dismiss'))!.hasAttribute('disabled')).toBe(false);
   });
 });
