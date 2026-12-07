@@ -221,6 +221,7 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
         let threadId: string | null = null;
         const turns: UsageReport[] = [];
         for await (const e of events) {
+          r.onAlive?.();
           if (e.type === 'thread.started' && typeof e.thread_id === 'string') threadId = e.thread_id;
           else if (e.type === 'turn.completed') {
             // One report per turn, each its own call: the run starts a thread for one question, so this is one.

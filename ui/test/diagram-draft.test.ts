@@ -156,6 +156,13 @@ describe('the prompt for the Diagram job', () => {
     expect(q.text).toMatch(/Save diagram button/);
     expect(q.text).not.toMatch(/putting the Mermaid text in your answer|draw it with util_c4_mermaid/);
   });
+
+  it('never sends the drawing to a terminal, and ends by pointing at Save diagram (#688)', () => {
+    // Toil UI draws a saved model itself, so an answer that left drawing "for your terminal" read as a job half done.
+    expect(q.text).toMatch(/never say they are left for a terminal/);
+    expect(q.text).toMatch(/press Save diagram under the answer/);
+    expect(q.text).not.toMatch(/are for the person's terminal/);
+  });
 });
 
 describe('a Diagram run end to end, on a stubbed Claude', () => {
@@ -216,6 +223,43 @@ describe('a Diagram run end to end, on a stubbed Claude', () => {
     const h = host(claudeStub([], ['never said']), { registry: older });
     const refused = await last(h).catch((e: unknown) => e as { message: string; fix: string });
     expect(refused).toMatchObject({ message: expect.stringContaining('has no projects diagram check command'), fix: expect.stringContaining('needs a newer toil') });
+  });
+
+  /** A Claude that checks the model, says a little, and then never sends another thing, not even its result. */
+  function stalled(calls: Array<{ name: string; input: Record<string, unknown> }>) {
+    const live = claudeStub(calls, []);
+    return {
+      ...live,
+      query: (p: { options: Record<string, unknown> }) => {
+        const first = live.query(p) as AsyncGenerator<Record<string, unknown>>;
+        return (async function* () {
+          for await (const m of first) {
+            if (m.type === 'result') break;
+            yield m;
+          }
+          yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Drawing it now.' } } };
+          // Deaf to the abort too: the limit has to end the wait however the SDK behaves.
+          await new Promise(() => undefined);
+        })();
+      },
+    };
+  }
+
+  it('stops a run that goes quiet, with a plain error and what to do, instead of an answer that never ends (#688)', async () => {
+    const h = host(stalled([{ name: 'projects_diagram_check', input: { text: model } }]), { quietMs: 2000 });
+    const refused = await last(h).catch((e: unknown) => e as { message: string; fix: string });
+    expect(refused).toMatchObject({ message: 'Claude sent nothing for 2 seconds, so Toil UI stopped waiting for it.', fix: expect.stringContaining('Ask again') });
+  }, 15_000);
+
+  it('holds the count while a tool runs, so a slow toil read is not taken for silence', async () => {
+    const run = real().run;
+    const slow: Execute = async (command, input, options) => {
+      if (command === 'projects diagram check') await new Promise((r) => setTimeout(r, 400));
+      return run(command, input, options);
+    };
+    const stub = claudeStub([{ name: 'projects_diagram_check', input: { text: model } }], ['Four containers.']);
+    const final = await last(host(stub, { quietMs: 150, execute: slow }));
+    expect(final.diagram?.text).toBe(model);
   });
 
   it('says there is nothing to save when the run passed no check', async () => {
