@@ -6,7 +6,7 @@ needs: {"any": ["github", "bitbucket", "ado"], "optional": ["sonar"]}
 inputs: [{"name": "pr", "toilProject": false}, {"name": "repository", "toilProject": true}, {"name": "connection", "toilProject": true}]
 writes: ["github pr comment-inline", "github pr comment", "github pr request-changes", "github pr reply", "github pr resolve", "bitbucket pr comment-inline", "bitbucket pr comment", "bitbucket pr needs-work", "bitbucket pr reply", "bitbucket pr resolve", "ado pr comment-inline", "ado pr comment", "ado pr wait-for-author", "ado pr reply", "ado pr resolve"]
 loop: none
-verification: unit
+verification: live
 ---
 
 # Review a pull request
