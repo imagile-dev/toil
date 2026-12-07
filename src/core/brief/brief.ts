@@ -179,24 +179,29 @@ function heldBy(id: string, byId: ReadonlyMap<string, WorkItem>): WorkItem[] {
 const endOf = (end: string) => (/T00:00:00(\.0+)?Z$/.test(end) ? new Date(Date.parse(end) + DAY).toISOString() : end);
 
 /**
- * The sprint the most items running now are in, by its dates or the tracker's word that it's current: the copy (a
- * name and its dates) most of them carry. Its items are matched by name alone (#685), as Toil UI's sprint model
- * does: each tracker keeps its own copy of "Sprint 45", and they are one sprint, so the card, the Summary and this
- * briefing count the same items. The dates stay the most-carried copy's, so a date one tracker made up (a GitHub
- * milestone's start) or gives in another form never moves the sprint's days.
+ * The sprint running now: the name most items running now carry, by their dates or the tracker's word that it's
+ * current. Its items are matched by name alone (#685), as Toil UI's sprint model does: each tracker keeps its own
+ * copy of "Sprint 45", and they are one sprint, so the card, the Summary and this briefing count the same items.
+ * Its dates are one copy's: the one most of its items carry, from a tracker other than GitHub where there is one,
+ * since a GitHub milestone's start is worked out from the milestone before it, not read. So a made-up date, or one
+ * given in another form, never moves the sprint's days.
  */
 function currentSprint(items: readonly WorkItem[], asOf: string): WorkItem['iteration'] {
   const t = Date.parse(asOf);
-  const counts = new Map<string, { it: NonNullable<WorkItem['iteration']>; n: number }>();
+  const copies = new Map<string, { it: NonNullable<WorkItem['iteration']>; n: number; github: boolean }>();
+  const byName = new Map<string, number>();
   for (const i of items) {
     const it = i.iteration;
     if (!it?.start || !it.end) continue;
     const now = it.state === 'current' || (Date.parse(it.start) <= t && t <= Date.parse(endOf(it.end)));
     if (!now) continue;
     const key = `${it.name}|${it.start}|${it.end}`;
-    counts.set(key, { it, n: (counts.get(key)?.n ?? 0) + 1 });
+    copies.set(key, { it, n: (copies.get(key)?.n ?? 0) + 1, github: i.source.area.startsWith('github') });
+    byName.set(it.name, (byName.get(it.name) ?? 0) + 1);
   }
-  return [...counts.values()].sort((a, b) => b.n - a.n)[0]?.it ?? null;
+  const name = [...byName.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (name === undefined) return null;
+  return [...copies.values()].filter((c) => c.it.name === name).sort((a, b) => Number(a.github) - Number(b.github) || b.n - a.n)[0]!.it;
 }
 
 function sprintFacts(items: readonly WorkItem[], asOf: string): SprintFacts | null {

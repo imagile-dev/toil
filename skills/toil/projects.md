@@ -381,10 +381,11 @@ same way: `total`, `done` and `left` are `null` when no item in the sprint has p
 read, and `unestimated` counts the items left out. Sentences name what they left out, as in
 "(5 points, and 2 items with no points read)".
 
-`sprint` is one sprint across trackers, matched by name, as Toil UI counts it: the name most
-items running now carry, every item whose sprint has that name (Jira's, Azure DevOps' and a
-GitHub milestone's "Sprint 45" alike), and `start` and `end` from the earliest start and the
-latest end any of them gives.
+`sprint` is one sprint across trackers, matched by name, as Toil UI counts it: every item
+whose sprint has the name of the one most items running now carry (Jira's, Azure DevOps' and
+a GitHub milestone's "Sprint 45" alike). `start` and `end` are one copy's: the one most of those
+items carry, from a tracker other than GitHub where there is one, since a GitHub milestone's
+start is worked out, not read.
 
 The menu a bare `toil` opens does all of this for you: **Toil projects**, a toil project,
 **Brief this toil project** runs each read (an Azure DevOps project's work items as a WIQL

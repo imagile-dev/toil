@@ -143,6 +143,13 @@ describe('each lens', () => {
     expect(b.sprint).toMatchObject({ name: 'Sprint 42', start: '2026-10-05T09:00:00Z', end: '2026-10-16T17:00:00Z', points: { total: 21 } });
   });
 
+  it("never takes a GitHub milestone's worked-out dates when another tracker has the sprint, even with more items (#685)", () => {
+    const gh = (n: number) => item(`github:o/r#${n}`, { source: { area: 'github', connection: 'github', key: `o/r#${n}`, command: 'github issue list' }, iteration: sprint('Sprint 45', '2026-11-27T00:00:00Z', '2026-12-10T00:00:00Z') } as Partial<WorkItem>);
+    const jira = item('corp-jira:S-1', { iteration: sprint('Sprint 45', '2026-11-30T09:00:00Z', '2026-12-11T17:00:00Z') });
+    const b = run([gh(1), gh(2), gh(3), jira], [], null, '2026-12-07T12:00:00Z');
+    expect(b.sprint).toMatchObject({ name: 'Sprint 45', start: '2026-11-30T09:00:00Z', end: '2026-12-11T17:00:00Z' });
+  });
+
   it("counts an Azure DevOps sprint's last day, which it ends at midnight", () => {
     const ado = item('corp-ado:7', { iteration: sprint('Sprint 42', '2026-10-05T00:00:00Z', '2026-10-16T00:00:00Z') });
     // The tracker's own end goes out; its last day still counts.
