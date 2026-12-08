@@ -191,9 +191,6 @@
   box-shadow: 0 0 18px rgba(var(--starship-cyan), 0.12), inset 0 0 24px rgba(var(--starship-cyan), 0.05);
 }
 
-[data-theme="starship"] .ask {
-  border-top: 2px solid var(--accent);
-}
 
 [data-theme="starship"] .hud-corners {
   position: absolute;

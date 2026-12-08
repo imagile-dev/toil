@@ -43,6 +43,36 @@ export const day = (iso: string) => DATE.format(new Date(iso));
 /** A date and time in UTC; an empty or unparsable one reads as unknown rather than breaking the view. */
 export const dateTime = (iso: string) => (Number.isNaN(Date.parse(iso)) ? 'at an unknown time' : `${DATE_TIME.format(new Date(iso))} UTC`);
 
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' });
+const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const utcDay = (ms: number) => Math.floor(ms / 86_400_000);
+
+/**
+ * When something happened, the way a person says it, from `now` (#714): "a few moments ago", "35 minutes ago",
+ * "3 hours ago" the same day, "yesterday", a weekday within the week ("Tuesday"), then "13 Oct", with the year once it
+ * isn't this one. Days are UTC days, as every other date here is. An unreadable time reads as unknown, never as now;
+ * a time ahead of `now` by more than a minute is given as its date rather than guessed at.
+ */
+export function relativeTime(iso: string, now: string): string {
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return 'at an unknown time';
+  const ref = Date.parse(now);
+  if (Number.isNaN(ref)) return dateTime(iso);
+  const seconds = (ref - at) / 1000;
+  if (seconds < -60) return dateTime(iso);
+  if (seconds < 90) return 'a few moments ago';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} minutes ago`;
+  const days = utcDay(ref) - utcDay(at);
+  if (days === 0) {
+    const hours = Math.round(minutes / 60);
+    return hours === 1 ? 'an hour ago' : `${hours} hours ago`;
+  }
+  if (days === 1) return 'yesterday';
+  if (days < 7) return WEEKDAY.format(new Date(at));
+  return new Date(at).getUTCFullYear() === new Date(ref).getUTCFullYear() ? DAY_MONTH.format(new Date(at)) : day(iso);
+}
+
 const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
 /** A time as "22:39 UTC" when it falls on the same UTC day as `today`, else the whole date and time; unknown reads as unknown. */
 export const timeOnDay = (iso: string, today: string) => (Number.isNaN(Date.parse(iso)) ? 'at an unknown time' : day(iso) === (Number.isNaN(Date.parse(today)) ? '' : day(today)) ? `${CLOCK.format(new Date(iso))} UTC` : dateTime(iso));

@@ -310,8 +310,9 @@
   box-shadow: 0 3px 6px rgba(34, 23, 13, 0.4);
 }
 
+/* An epic's whole edge in the case's brass, never a stripe along one side (#714). */
 [data-theme="frontier"] .gnode--epic {
-  border-top: 4px solid #b08d3c;
+  border: 2px solid var(--frontier-case);
 }
 
 [data-theme="frontier"] .gnode--blocking {

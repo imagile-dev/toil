@@ -67,12 +67,12 @@ export function Shape({ tone }: { tone: Status | Card['tone'] }) {
  * ("Worked out by code") right on the headline, with the whole sentence in its tooltip, so the source never leaves the screen
  * (principle 4) and costs one word, not a line.
  */
-export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: string; title: string } }) {
+export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: string; title: string; by?: 'code' | 'analyze' } }) {
   return (
     <div className="sum-hero" data-status={answer.status}>
       {badge && (
         <p className="sum-badge-row">
-          <span className="sum-badge" title={badge.title} data-briefing-by="code">
+          <span className="sum-badge" title={badge.title} data-briefing-by={badge.by ?? 'code'}>
             <span aria-hidden="true">{badge.text}</span>
             <span className="sr-only">{badge.title}</span>
           </span>

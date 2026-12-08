@@ -197,9 +197,6 @@
   box-shadow: 0 0 16px rgba(var(--sprawl-cyan), calc(0.08 * var(--sprawl-glow))), inset 0 0 22px rgba(var(--sprawl-cyan), calc(0.04 * var(--sprawl-glow)));
 }
 
-[data-theme="sprawl"] .ask {
-  border-top: 2px solid var(--accent);
-}
 
 [data-theme="sprawl"] .sprawl-notch {
   position: absolute;

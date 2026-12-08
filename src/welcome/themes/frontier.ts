@@ -12,7 +12,7 @@ export const frontier: TerminalTheme = {
       accent: '#8a3812',
       link: '#1f4859',
       ok: '#2e5a1c',
-      danger: '#8c1c10',
+      danger: '#8a1538',
     },
     dark: {
       bg: '#15181f',
