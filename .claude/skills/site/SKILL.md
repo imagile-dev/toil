@@ -129,7 +129,8 @@ from `main`).
     `theme.json` (and its terminal version) in the same PR.
     `test/brand-sync.test.ts` fails when the site's tokens or the emails' colours
     differ from Plain's `theme.json`, when a colour in Crate's `theme.json` isn't
-    the site's token for its role, when Crate's art strays from the blue palette, or when the terminal's tile, page placement or
+    the site's token for its role (`line` and `danger` are Crate's own: a quieter
+    hairline, and orange for a failure, #710), when Crate's art strays from the blue palette, or when the terminal's tile, page placement or
     orbit, or any static copy of the badge, differs from the site's. It can't see
     the motion, so a change to it is mirrored by hand.
   - *Toil UI wears the badge in every theme.* A theme that brings none (one from
