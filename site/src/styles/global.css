@@ -244,8 +244,10 @@ button { font: inherit; color: inherit; }
     border-color var(--duration-fast) var(--ease-out);
 }
 
-/* A button gives under a press rather than floating on hover, as Toil UI's Crate does (#717). */
-.btn:active { transform: translateY(1px) scale(0.985); }
+/* A button gives under a press rather than floating on hover, as Toil UI's Crate does (#717), and only where motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .btn:active { transform: translateY(1px) scale(0.985); }
+}
 /* The main button is solid blue, the screen's one filled control: no gradient, no glow. The
    gradient stays on the wordmark and the one phrase per view that wears it. */
 .btn--primary {
@@ -253,6 +255,7 @@ button { font: inherit; color: inherit; }
   color: var(--color-accent-ink);
   font-weight: 600;
 }
+/* Brightens a step toward ink on hover, as Crate's dark scheme does. */
 .btn--primary:hover { background: color-mix(in srgb, var(--color-accent) 86%, var(--color-ink)); }
 
 /* Gradient text for the one phrase per view that should glow. */
