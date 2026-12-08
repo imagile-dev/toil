@@ -12,3 +12,4 @@
 - **Theme radius 6px, cards 10px, cards inside cards 8px.** The corners current tools use for controls and surfaces, one step rounder for Crate's cards.
 - **Not taken:** a backdrop blur on the header (an AI-product tell, and the maintainer ruled blur out); an accent glow on the main button (same); Summary button-stack spacing beyond the 32px section gap, since those rows are the base layout's, not the theme's.
 - **Not fixed here:** `src/areas/util/openapi.test.ts`'s backtracking-deadline test fails on this machine (macOS, Node 26.13.1) on `origin/main` too, so it is not this change; it is a follow-up of its own.
+- **Table cells keep the sizes the app sets.** Crate set every `td` to 0.9375rem, which is already the base table size; all it changed was to enlarge the tables the app makes smaller on purpose (the figures under a card, the drill-in drawer's narrow columns, Classify's plan). It is gone, so those keep their 0.875rem and 0.8125rem.
