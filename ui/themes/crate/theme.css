@@ -431,8 +431,9 @@
     transition: background-color var(--dur-2) var(--crate-ease), border-color var(--dur-2) var(--crate-ease), box-shadow var(--dur-2) var(--crate-ease), color var(--dur-2) var(--crate-ease), transform var(--dur-1) var(--crate-ease);
   }
 
-  /* A card you can open lifts under the pointer, and its arrow leans the way it goes. */
-  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card:hover {
+  /* A card you can open lifts while its link is under the pointer, and its arrow leans the way it goes;
+     a card with no link, or a press on its own button, leaves it still (the base scopes its hover the same way). */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card:has(.sum-card__hit:hover) {
     transform: translateY(-2px);
     border-color: var(--crate-edge-strong);
     box-shadow: var(--crate-float);
@@ -442,7 +443,7 @@
     transition: transform var(--dur-2) var(--crate-ease), color var(--dur-2) var(--crate-ease);
   }
 
-  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card:hover .sum-card__chevron {
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card__hit:hover .sum-card__chevron {
     transform: translateX(3px);
     color: var(--ink);
   }
