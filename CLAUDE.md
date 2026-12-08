@@ -153,7 +153,9 @@ gets made again in the next place it applies.
    with the command contract (the `integrations` skill) is a separate requirement
    and still applies.
 8. **Same behavior on Windows, macOS and Linux.** None is second-class; a feature
-   that works on one and not the others is not done. Every OS gates every merge. A
+   that works on one and not the others is not done. Every OS gates every merge, but for
+   a macOS job GitHub never gave a runner, which says nothing about the code (the
+   maintainer's call, 2026-12-08, #715). A
    check too costly to run on every OS for every PR runs per PR on one and daily on
    all, and a release waits while the daily run is failing (the maintainer's call,
    2026-11-17, #605). → Cross-Platform; the site is mobile responsive for the same
@@ -744,7 +746,10 @@ smoke under `--include-tests none`: its layout check runs per PR on Linux only, 
 cost for a day's delay, and on every OS in the daily run. Every job has a time limit. Its `CI ok`
 job passes only when all of them passed, along with the database integration job and the
 `dist/` guard (below), and it's the one check `main`'s ruleset requires, so nothing
-merges on a red gate on any OS (the maintainer's call, 2026-11-17). A PR against `main` that changes only docs and config (the list in
+merges on a red gate on any OS (the maintainer's call, 2026-11-17). The one exception is a
+macOS job GitHub never gave a runner (none named, no step run): `CI ok` waives it with a
+warning, using `main`'s copy of `scripts/ci-unstarted.mjs`, and anything else that didn't
+succeed still fails it (the maintainer's call, 2026-12-08, #715). A PR against `main` that changes only docs and config (the list in
 `scripts/ci-scope.mjs`, read from `main`) skips Toil UI's gate and the database job,
 and `CI ok` accepts that skip only when the scope check passed and said so; toil's
 gate still runs (the maintainer's call, 2026-11-16). `platforms.yml` runs the
