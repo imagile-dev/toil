@@ -42,7 +42,8 @@ import { useStoredDiagram } from '../diagram-saved.ts';
 import { ItemsDrawer } from '../components/items-drawer.tsx';
 import { ClassifyNoticeLine } from '../components/reclassify.tsx';
 import { useAppliedSince } from '../applied.ts';
-import { commandCenterHref, dateTime, diagramHref, toilProjectEditHref, toilProjectHref, peopleHref, standupHref, timeOnDay, worklogHref } from '../format.ts';
+import { commandCenterHref, dateTime, diagramHref, toilProjectEditHref, toilProjectHref, peopleHref, relativeTime, standupHref, worklogHref } from '../format.ts';
+import { RelativeTime, useViewedAt } from '../components/relative-time.tsx';
 import { blockedOpen, BLOCKED_WHY } from '../model/readiness.ts';
 import { inSentence } from '../rules.ts';
 import { useTerm, useTheme } from '../skins.tsx';
@@ -238,7 +239,9 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
 function ReadBadge() {
   const { now, preview } = useData();
   const plain = usePlain();
-  const at = timeOnDay(now, new Date().toISOString());
+  // When the data was read, said the way a person says it ("a few moments ago", "yesterday"), the exact time in the tooltip (#714).
+  const viewedAt = useViewedAt();
+  const at = relativeTime(now, viewedAt);
   // A change applied since the read (#657) means the read no longer stands alone, so the badge drops "without changing anything"
   // rather than contradict the "N changes applied since" line beside it.
   const applied = useAppliedSince(now);
@@ -246,7 +249,9 @@ function ReadBadge() {
   if (preview) {
     return (
       <span className="read-badge" title={full} data-read-badge="">
-        <span aria-hidden="true">Read {at}</span>
+        <span aria-hidden="true">
+          Read <RelativeTime at={now} now={viewedAt} />
+        </span>
         <span className="sr-only">{full}</span>
       </span>
     );
@@ -263,7 +268,9 @@ function ReadBadge() {
       }}
       data-read-badge=""
     >
-      <span title={full}>Read {at}</span>
+      <span title={full}>
+        Read <RelativeTime at={now} now={viewedAt} />
+      </span>
     </Button>
   );
 }

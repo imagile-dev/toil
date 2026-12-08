@@ -168,9 +168,11 @@
   box-shadow: 2px 2px 0 var(--line);
 }
 
-[data-theme="harvest"] .chip,
-[data-theme="harvest"] .insight {
-  border-radius: 0;
+/* The shared chip grammar (src/views.css, #714) in pixels: a tag square, a status with
+   its corners just eased, so a neutral status and a tag still differ by shape. */
+[data-theme="harvest"]:root {
+  --chip-status-radius: 3px;
+  --chip-tag-radius: 0;
 }
 
 /* The board as a farm plot: each column a field of furrows, its state in a tinted header rather than a strip along one edge (#657). */
@@ -324,7 +326,7 @@
 /* Motion, only where it is welcome: the watering can tips while a view loads. */
 /* The local app's sync panel (#257). */
 [data-theme="harvest"] .sync-panel {
-  border-top: 6px solid var(--harvest-plank);
+  border: 2px solid var(--harvest-plank);
 }
 
 @media (prefers-reduced-motion: no-preference) {

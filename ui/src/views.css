@@ -243,7 +243,7 @@
 
 /* The chat (#343): the Ask bar under the header on every toil project page, and the
    focused view it opens, which takes the screen while the page steps back. */
-.ask-bar { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: var(--radius); padding: 0.6rem 0.75rem; margin-bottom: 1.25rem; display: grid; gap: 0.4rem; }
+.ask-bar { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.75rem; margin-bottom: 1.25rem; display: grid; gap: 0.4rem; }
 .ask-bar__form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .ask-bar__field { flex: 1 1 14rem; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .ask-bar__field input { min-width: 0; width: 100%; box-sizing: border-box; }
@@ -251,7 +251,7 @@
 .ask-bar__resume { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .ask-overlay { position: fixed; inset: 0; z-index: 30; display: grid; place-items: stretch center; padding: 1rem 16px; background: rgb(0 0 0 / 0.6); }
 .ask-modal { width: 100%; max-width: 64rem; min-width: 0; height: calc(100svh - 2rem); display: grid; }
-.ask { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: var(--radius); padding: 1rem; outline: none; box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
+.ask { background: var(--surface); color: var(--ink); border: 1px solid var(--edge-accent); border-radius: var(--radius); padding: 1rem; outline: none; box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
 .ask-focus { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.75rem; min-height: 0; min-width: 0; }
 .ask-strip { display: flex; align-items: flex-start; gap: 0.5rem; border-bottom: 1px solid var(--line); padding-bottom: 0.6rem; min-width: 0; }
 .ask-strip__text { flex: 1 1 auto; min-width: 0; display: grid; gap: 0.25rem; }
@@ -518,3 +518,140 @@
 .board-more[open] > summary { margin-bottom: 0.75rem; }
 /* A drill-in's own heading, named as the palette and the Summary name the page. */
 .view-head .drill-title, .tab-panels > .drill-title, h2.drill-title { margin: 0 0 0.25rem; font-size: 1.35rem; }
+
+/* Statuses, tags and buttons (#714): one shape for each job, in every theme, so
+   nobody has to learn which small box does what.
+   - A button is a bordered rectangle: it acts.
+   - A status is a pill in a tint of its tone, with no border: the state of a thing.
+   - A tag is a flat grey label with small corners, with no border: an attribute.
+   - A tag you can press keeps a border, as a button does, so a border always
+     means it can be pressed.
+   Pills and tags share one size, 20px tall with 12px text at 500; the colour says
+   the tone and the shape says the kind. A theme sets only the corners
+   (--chip-status-radius, --chip-tag-radius: a pixel theme squares both), the
+   tint (--chip-tint) and the pressable edge (--chip-press-edge), never the kind.
+   The [data-theme] prefix lets these win over a theme's own element-level button
+   skin, which is what dressed a tag up as a button before. */
+:root {
+  --chip-status-radius: 999px;
+  --chip-tag-radius: 4px;
+  --chip-tint: 13%;
+  --chip-press-edge: var(--muted);
+}
+
+[data-theme] .chip,
+[data-theme] .verdict,
+[data-theme] .assign-state,
+[data-theme] .stale-chip,
+[data-theme] .sprint-chip,
+[data-theme] .insight,
+[data-theme] .badge,
+[data-theme] .badge--agent,
+[data-theme] .rule-badge,
+[data-theme] .tag,
+[data-theme] .person-tag,
+[data-theme] .cat-chip,
+[data-theme] .sum-badge,
+[data-theme] .source-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 20px;
+  padding: 0 0.5rem;
+  border: 1px solid transparent;
+  box-shadow: none;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
+/* Statuses: a pill in a tint of its tone. */
+[data-theme] .chip,
+[data-theme] .verdict,
+[data-theme] .assign-state,
+[data-theme] .stale-chip,
+[data-theme] .sprint-chip,
+[data-theme] .insight,
+[data-theme] .readiness-rule-badge--missed,
+[data-theme] .tag--warn,
+[data-theme] .tag--accent,
+[data-theme] .person-tag--warn,
+[data-theme] .standup-wait {
+  border-radius: var(--chip-status-radius);
+  border-color: transparent;
+  background: color-mix(in srgb, currentColor var(--chip-tint), var(--raised));
+}
+
+/* A neutral status mixes its tint into whatever it sits on, not into raised, so it still reads as a chip on a light page,
+   where raised is the page's own colour. Toned ones keep raised under them, which their text's contrast was measured on. */
+[data-theme] .sprint-chip,
+[data-theme] .chip--todo,
+[data-theme] .verdict--unread,
+[data-theme] .insight--w1,
+[data-theme] .insight--more {
+  background: color-mix(in srgb, currentColor var(--chip-tint), transparent);
+}
+
+/* A tag inside a heading takes the heading's ink, so it reads on a theme's dark nameplate as on the page. */
+[data-theme] h2 .rule-badge:not(.readiness-rule-badge--missed),
+[data-theme] h2 .badge--agent {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+/* A status's tone, where the base used to give it only an outline. */
+[data-theme] .sprint-chip { color: var(--ink); }
+/* Muted text a step toward ink: a chip's tint lifts what it sits on, and on a lighter card (Harvest's board, where a card that
+   needs attention is tinted amber) plain muted fell under 4.5:1. This keeps a neutral chip at 4.5:1 there and only adds margin elsewhere. */
+[data-theme] .chip--todo,
+[data-theme] .verdict--unread,
+[data-theme] .insight--w1,
+[data-theme] .insight--more { color: color-mix(in srgb, var(--muted) 65%, var(--ink)); }
+[data-theme] .readiness-rule-badge--missed { color: var(--warn); }
+[data-theme] .tag--accent { color: var(--link); }
+/* The Standup's "no reply, N d": a state with a warning tone, so a status, though its markup also says badge. */
+[data-theme] .standup-wait { color: var(--warn); }
+
+/* Tags: a flat grey label in muted text. */
+[data-theme] .badge:not(.standup-wait),
+[data-theme] .badge--agent,
+[data-theme] .rule-badge:not(.readiness-rule-badge--missed),
+[data-theme] .tag:not(.tag--warn):not(.tag--accent),
+[data-theme] .person-tag:not(.person-tag--warn),
+[data-theme] .cat-chip,
+[data-theme] .sum-badge,
+[data-theme] .source-tip {
+  border-radius: var(--chip-tag-radius);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink));
+}
+
+/* A tag you can press keeps a border, and darkens it under the pointer. */
+[data-theme] .cat-chip--button,
+[data-theme] .source-tip {
+  position: relative;
+  border-color: var(--chip-press-edge);
+  cursor: pointer;
+}
+
+[data-theme] .cat-chip--button:hover,
+[data-theme] .source-tip[data-hovered],
+[data-theme] .source-tip[data-focus-visible] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* Their reach stays 44px tall for the category (classify.css draws it) and 24px for the source, at tag height. */
+[data-theme] .cat-chip--button::after { inset: -12px 0; }
+[data-theme] .source-tip::after { content: ""; position: absolute; inset: -2px 0; }
+
+/* A count on a tab or a button: a small pill in a tint of amber, never a solid blob. The tint mixes into what it sits on and
+   the figure is amber deepened toward ink, so it holds 4.5:1 in the light schemes, where plain amber on its tint did not. */
+[data-theme] .tab-count {
+  border-radius: var(--chip-status-radius);
+  background: color-mix(in srgb, var(--warn) 24%, transparent);
+  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
+  font-weight: 600;
+}

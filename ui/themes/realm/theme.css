@@ -392,10 +392,10 @@
   box-shadow: inset 0 0 0 1px rgba(156, 122, 60, 0.55), 0 3px 6px rgba(20, 17, 14, 0.55);
 }
 
-/* An epic flies a banner: an oxblood pennant hung from its top edge. */
+/* An epic flies a banner: its whole edge in oxblood, never a stripe along one side (#714). */
 [data-theme="realm"] .gnode--epic {
   position: relative;
-  border-top: 4px solid var(--accent);
+  border: 2px solid var(--accent);
 }
 
 [data-theme="realm"] .gnode--epic::after {
@@ -767,4 +767,16 @@
 
 [data-theme="realm"] .moment--build-failed .moment__label strong {
   color: var(--danger);
+}
+
+/* On the light parchment a status's 13% tint all but vanishes into the page, so Realm's light scheme tints at 20% (#714);
+   every tone's text still keeps at least 5.3:1 on it. */
+[data-theme="realm"][data-scheme="light"] {
+  --chip-tint: 20%;
+}
+
+@media (prefers-color-scheme: light) {
+  [data-theme="realm"][data-scheme="system"] {
+    --chip-tint: 20%;
+  }
 }
