@@ -410,9 +410,11 @@
   font-weight: 600;
 }
 
-/* A callout that blocks: the danger tint, a card's inner corners. */
+/* A callout that blocks, in the pill's recipe with a card's inner corners. */
 [data-theme="crate"] .item-blocked {
   border-radius: var(--crate-radius-inner);
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
 }
 
 /* Spacing: 32px between sections, 16px between cards in a grid. */
@@ -513,11 +515,10 @@
   font-size: 0.9375rem;
 }
 
-/* A column's state is a dot before its name, not a tinted bar. */
+/* A column's state is a dot before its name, not a tinted bar: the head above already clears the bar. */
 [data-theme="crate"] .column--in_progress > h3,
 [data-theme="crate"] .column--done > h3 {
-  background: transparent;
-  border-color: transparent;
+  justify-content: flex-start;
 }
 
 [data-theme="crate"] .column--in_progress > h3::before,
@@ -533,11 +534,6 @@
 
 [data-theme="crate"] .column--done > h3::before {
   background: var(--ok);
-}
-
-[data-theme="crate"] .column--in_progress > h3,
-[data-theme="crate"] .column--done > h3 {
-  justify-content: flex-start;
 }
 
 [data-theme="crate"] .column > h3 > .count {
@@ -664,7 +660,7 @@
   box-shadow: var(--crate-float);
 }
 
-/* ── Round two: hierarchy inside cards ───────────────────────────────── */
+/* ── Inside cards ─────────────────────────────────────────────────────── */
 
 /* A card's reason reads a step under its title. */
 [data-theme="crate"] .sum-card__why {
@@ -696,10 +692,6 @@
   border-radius: var(--crate-radius-inner);
 }
 
-[data-theme="crate"] td {
-  font-size: 0.9375rem;
-}
-
 /* A connection's actions are the small button: 32px to the eye, 44px to the hand, as .btn--sm draws it. */
 [data-theme="crate"] .conn-card .conn-actions .btn {
   position: relative;
@@ -719,7 +711,7 @@
   row-gap: 12px;
 }
 
-/* ── Round three: the last loud edges ────────────────────────────────── */
+/* ── Labels and small controls ────────────────────────────────────────── */
 
 /* The neutral labels: a quiet fill of ink, no outline. */
 [data-theme="crate"] .rule-badge,
@@ -752,12 +744,6 @@
 /* The Summary's cards stand at their own height, not the tallest one's. */
 [data-theme="crate"] .sum-cards {
   align-items: start;
-}
-
-/* A blocking callout in the pill's recipe. */
-[data-theme="crate"] .item-blocked {
-  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
-  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
 }
 
 /* The header's controls are 36px to the eye in a 60px bar and 44px to the hand, as .btn--sm draws it. */
