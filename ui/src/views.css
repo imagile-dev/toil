@@ -601,7 +601,12 @@
 
 /* A status's tone, where the base used to give it only an outline. */
 [data-theme] .sprint-chip { color: var(--ink); }
-[data-theme] .insight--w1, [data-theme] .insight--more { color: var(--muted); }
+/* Muted text a step toward ink: a chip's tint lifts what it sits on, and on a lighter card (Harvest's board, where a card that
+   needs attention is tinted amber) plain muted fell under 4.5:1. This keeps a neutral chip at 4.5:1 there and only adds margin elsewhere. */
+[data-theme] .chip--todo,
+[data-theme] .verdict--unread,
+[data-theme] .insight--w1,
+[data-theme] .insight--more { color: color-mix(in srgb, var(--muted) 65%, var(--ink)); }
 [data-theme] .readiness-rule-badge--missed { color: var(--warn); }
 [data-theme] .tag--accent { color: var(--link); }
 
@@ -617,7 +622,7 @@
   border-radius: var(--chip-tag-radius);
   border-color: transparent;
   background: color-mix(in srgb, var(--ink) 8%, transparent);
-  color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink));
 }
 
 /* A tag you can press keeps a border, and darkens it under the pointer. */
