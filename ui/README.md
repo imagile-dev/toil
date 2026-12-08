@@ -2042,6 +2042,56 @@ machine is already more than 15% busy, and puts both readings, before and during
 its table. For the same reason neither command runs in CI, and neither is part of
 `npm run verify:ui`. Put the table and the sheets in the PR, with the load the run saw.
 
+## Limits
+
+Every limit Toil UI holds itself to, in one list. toil's own bounds (the file workspace,
+each command's time limit, credentials only to their host) are in `docs/bounds.md`; each
+toil command Toil UI runs is held to them as well. Each limit below is a constant in the
+file named, which is where to change it.
+
+**Questions to the agent**
+
+| Limit | Value | Where |
+|---|---|---|
+| Questions running at once (each starts an agent CLI) | 2 | `MAX_RUNS`, `server/agents/host.ts` |
+| An agent that sends nothing (no text, no event, no tool call; a tool call holds the count) is stopped, on every agent | 5 minutes | `AGENT_QUIET_MS`, `server/agents/host.ts` |
+| One Copilot question, start to finish | 10 minutes | `COPILOT_TIMEOUT_MS`, `server/agents/copilot.ts` |
+| A streamed answer says it is alive | every 15 seconds | `ANSWER_HEARTBEAT_MS`, `server/server.ts` |
+| The page stops waiting for an answer that sends nothing at all | 90 seconds | `ANSWER_STALL_MS`, `src/server-client.ts` |
+| The longest question | 8,000 characters | `MAX_PROMPT`, `server/server.ts` |
+| What of a chat a question carries | the last 8 turns, each answer cut to 1,500 characters | `MAX_HISTORY_TURNS`, `MAX_HISTORY_ANSWER`, `src/agent.ts` |
+| Your instructions or custom voice | 4,000 characters each | `MAX_INSTRUCTIONS`, `server/agents/prompts.ts` |
+| Proposals kept from one answer (the rest are listed as dropped) | 10, or 5 from the setup guide | `MAX_PROPOSALS`, `server/agents/answer.ts`; `MAX_GUIDE_PROPOSALS`, `server/agents/guide.ts` |
+| Rows one cache read returns | 50 by default, 200 at most | `DEFAULT_QUERY`, `MAX_QUERY`, `server/agents/tools.ts` |
+| A live read through toil, cut to fit and saying so | 60,000 characters | `MAX_LIVE_CHARS`, `server/agents/tools.ts` |
+| A docs page the guide reads | 24,000 characters | `MAX_DOC_CHARS`, `server/agents/guide.ts` |
+| Installing an agent's SDK | 10 minutes | `INSTALL_TIMEOUT_MS`, `server/agents/install.ts` |
+
+**Assignments**
+
+| Limit | Value | Where |
+|---|---|---|
+| Assignments running at once | 3 | `MAX_CONCURRENT`, `server/assign/files.ts` |
+| The longest time limit an assignment may have | 240 minutes | `MAX_TIME_LIMIT_MINUTES`, `server/assign/files.ts` |
+| The staged diff an assignment keeps | 200,000 characters | `MAX_DIFF`, `server/assign/runner.ts` |
+
+**Sorting work and ticket rules**
+
+| Limit | Value | Where |
+|---|---|---|
+| Items one Classify call carries (more go in parts, as one plan) | 500 | `MAX_ITEMS`, `server/classify.ts` |
+| How long a staged plan or proposed revision waits to be applied | 30 minutes | `STAGED_LIFETIME_MS`, `server/classify.ts` |
+| Items one ticket-rules press judges (the rest are left for another press) | 60 | `MAX_JUDGE_ITEMS`, `src/rules.ts` |
+
+**Sync, the cache and the server**
+
+| Limit | Value | Where |
+|---|---|---|
+| Pages one sync call follows before it stops and says so | 200 | `MAX_PAGES`, `server/sync.ts` |
+| How long the cache keeps data | 30 days by default, up to 3,650 | `DEFAULT_RETENTION_DAYS`, `MAX_RETENTION_DAYS`, `server/settings.ts` |
+| A request body the API reads | 256 KiB; 4 MiB and 64 KiB for a configuration change (a saved diagram) | `MAX_BODY`, `MAX_CONFIG_BODY`, `server/server.ts` |
+| The page's cookie for this machine's secret | 30 days | `COOKIE_MAX_AGE_SECONDS`, `server/machine-secret.ts` |
+
 ## Settings
 
 | Setting | Flag | Env var | Default |

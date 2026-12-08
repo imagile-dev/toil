@@ -32,9 +32,10 @@
     limit the person chose, and in implement mode one long command of Codex's own (a test
     suite) can rightly say nothing for longer than 5 minutes.
   - Copilot's own `COPILOT_TIMEOUT_MS` (10 minutes) stays, but a Copilot question that is
-    silent for 5 minutes now stops at 5. Its adapter counts message starts, text and usage
-    as signs of life; the pinned SDK isn't installed here to confirm the names of its
-    reasoning or turn events, so none are guessed.
+    silent for 5 minutes now stops at 5. The maintainer accepted 5 minutes of silence as
+    the limit for every agent (on #706). Its adapter counts message starts, text and usage
+    as signs of life. The pinned SDK isn't installed here to confirm the names of its
+    reasoning or turn events, so none are guessed; checking them live is #708.
   - A command Codex runs itself, outside toil's tools, doesn't hold the count: Codex
     reports it only when it starts and when it ends, so one silent for over 5 minutes
     trips the limit. A question in Ask runs read-only and rarely runs one at all, so this
@@ -48,11 +49,12 @@
   end by pointing at Save diagram when a check passed. The general rule that steps
   needing a shell are named as left for the terminal (`util size`, the gate) is
   unchanged.
-- **Toil UI's own limits are written in `ui/README.md`,** beside the behaviour they bound
-  (the page stall and the quiet limit under "Answers stream in"), not in
-  `docs/bounds.md`, which lists toil's bounds only. Whether Toil UI should keep one list
-  of its limits (two questions at once, the quiet limit, the page stall, Copilot's 10
-  minutes) is left to the maintainer; today `MAX_RUNS` is listed nowhere either.
+- **Toil UI's limits are listed in one place, `ui/README.md`, Limits** (the maintainer's
+  call on #706): the three this PR adds, `MAX_RUNS`, Copilot's 10 minutes, and the others
+  found by reading the constants that bound a question, an assignment, Classify, ticket
+  rules, sync, the cache and the API, each with the constant and file to change it. Left
+  out: timings that shape the screen rather than bound work (animation delays, polling,
+  toasts) and internal clock-skew allowances. toil's own bounds stay in `docs/bounds.md`.
 - **Not changed:** pressing a job while the first sync is still running answers "hasn't
   synced yet", seen while testing. It says plainly what to do, so it is noted here, not
   fixed.
