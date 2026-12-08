@@ -54,7 +54,7 @@ describe('blockerGantt', () => {
     ]);
     expect(a2!.blocked).toEqual([{ kind: 'blocked', start: at('08'), end: NOW, estimated: true, by: 'jira:A-1' }]);
     expect(a2!.evidence.join(' ')).toContain('links carry no date');
-    expect(g.arrows).toEqual([{ from: 'jira:A-1', to: 'jira:A-2', live: true, onChain: true }]);
+    expect(g.arrows).toEqual([{ from: 'jira:A-1', to: 'jira:A-2', live: true, onChain: true, suggested: false }]);
   });
 
   it('ends the wait when the blocker finished, and dashes the arrow as over', () => {
@@ -113,7 +113,7 @@ describe('blockerGantt', () => {
       item('B-2', { estimate: pts(5), links: [blockedBy('B-1')] }),
     ]);
     expect(g.chain).toEqual({ ids: ['jira:B-1', 'jira:B-2'], points: 13, unestimated: 0, byCount: false });
-    expect(g.arrows.filter((a) => a.onChain)).toEqual([{ from: 'jira:B-1', to: 'jira:B-2', live: true, onChain: true }]);
+    expect(g.arrows.filter((a) => a.onChain)).toEqual([{ from: 'jira:B-1', to: 'jira:B-2', live: true, onChain: true, suggested: false }]);
   });
 
   it('takes the longest chain when nothing on it has points, and says so', () => {

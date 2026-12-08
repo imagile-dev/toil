@@ -1,7 +1,9 @@
 // The Jira half of demo-week.mjs: makes the active sprint the current one
 // (renamed to --sprint, running to --ends), gives the three placeholder issues a
 // new Jira site starts with believable payments titles, makes a day of movement,
-// adds one blocker so the vault story holds up the stored-token charge, and keeps
+// adds one blocker so the vault story holds up the stored-token charge, adds one
+// dependency nobody linked (a refund story whose text says it needs the stored-token
+// charge first) for Find hidden blockers to find (#666), and keeps
 // one story ready for an agent open, gives the chains' issues due dates across the
 // sprint (demo-week-data.mjs, JIRA_DUE_DAYS) for the blocker timeline to draw, and
 // gives each seeded story the text the
@@ -102,6 +104,15 @@ export function jira({ toil, say, fail, sprint, ends, project, item, note }) {
     say(`  ${from} blocks ${to}`);
   }
 
+  // One dependency nobody linked (#666): its description says it needs the stored-token charge, and no link says so.
+  // Never linked here, so Find hidden blockers has something real to find; a person who links it from Toil UI keeps the link.
+  const hidden = toil(['jira', 'issue', 'search', '--jql', `project = "${project}" AND labels = "seed:hidden-refund"`, '--limit', '1']).data.issues?.[0];
+  const charge = get(`${project}-15`);
+  if (!hidden && seeded(charge)) {
+    const created = toil(['jira', 'issue', 'create', ...p, '--type', 'Story', '--summary', 'Refund a stored-card charge', '--description', 'A refund goes back through the same vault token the charge used, so it needs the stored-token charge endpoint to be live first. Until then there is no charge to reverse.\n\nDone when: a refund on a stored-card charge reverses it through its token, and the ledger shows both.', '--labels', 'toil-seed,seed:hidden-refund', ...w]).data;
+    toil(['jira', 'issue', 'set-sprint', created.key, '--sprint', String(active.id), ...w]);
+    say(`  ${created.key}: refund story created, with its dependency on ${project}-15 in its text and no link`);
+  }
   // The sprint plan: each chain's issues due one after another, read first and written only where the date differs.
   let dueWritten = 0;
   for (const [seedKey, n] of Object.entries(JIRA_DUE_DAYS)) {

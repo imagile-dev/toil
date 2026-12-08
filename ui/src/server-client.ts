@@ -25,6 +25,7 @@ import { SAMPLE_CANNOT_WRITE, type AgentAnswers, type AgentChoice, type ApplyOut
 import type { MoveOutcome } from './board-api.ts';
 import type { JudgeResult, RulesApi, RulesView } from './rules.ts';
 import type { WorkItem } from './toil.ts';
+import type { HiddenBlockersApi, HiddenView } from './model/hidden-blockers.ts';
 import { categoryNative } from '../../src/core/classify/existing.ts';
 import { WORKLOG_SAMPLE_DISABLED, type WorklogApi, type WorklogDay, type WorklogExport, type WorklogMonth, type WorklogRebuilt, type WorklogStandup } from './worklog.ts';
 
@@ -275,7 +276,7 @@ export async function httpServerStatus(base = './'): Promise<ServerStatus | null
 }
 
 /** A question's extra fields (#344), only those set, so a question with none sends what it always did. */
-const extraBody = (extra: AskExtra | undefined) => ({ ...(extra?.adapter ? { adapter: extra.adapter } : {}), ...(extra?.fallback ? { fallback: true } : {}), ...(extra?.history?.length ? { history: extra.history } : {}), ...(extra?.context ? { context: extra.context } : {}) });
+const extraBody = (extra: AskExtra | undefined) => ({ ...(extra?.adapter ? { adapter: extra.adapter } : {}), ...(extra?.history?.length ? { history: extra.history } : {}), ...(extra?.context ? { context: extra.context } : {}) });
 
 /**
  * How long a streamed answer may say nothing at all, not even the server's heartbeat (server.ts, ANSWER_HEARTBEAT_MS), before the
@@ -565,8 +566,8 @@ export function httpClassify(base = './', { sample = false }: { sample?: boolean
       return (await res.json()) as LedgerView;
     },
     correct: async (toilProject, change) => void (await post('correct', { toilProject, item: slim(change.item, true), context: change.context.map((i) => slim(i, true)), to: change.to, reason: change.reason }, 'Recording the change')),
-    agents: async () => {
-      const res = await call(base, 'api/classify/agents');
+    agents: async (toilProject) => {
+      const res = await call(base, `api/classify/agents?${new URLSearchParams({ toilProject }).toString()}`);
       if (!res.ok) throw await failure(res, 'Reading the AI agents');
       return (await res.json()) as AgentChoice[];
     },
@@ -619,6 +620,28 @@ export function httpClassify(base = './', { sample = false }: { sample?: boolean
       if (!res.ok) throw await failure(res, 'Moving the card');
       return (await res.json()) as MoveOutcome;
     },
+  };
+}
+
+/**
+ * Find hidden blockers over the server (#666): each call names a Toil project and, to decide or link, a suggestion's key. The
+ * server reads the items from its cache, so nothing of them is sent from here.
+ */
+export function httpHiddenBlockers(base = './'): HiddenBlockersApi {
+  const post = async <T,>(path: string, body: Record<string, unknown>, what: string): Promise<T> => {
+    const res = await call(base, `api/hidden-blockers/${path}`, { body });
+    if (!res.ok) throw await failure(res, what);
+    return (await res.json()) as T;
+  };
+  return {
+    view: async (toilProject) => {
+      const res = await call(base, `api/hidden-blockers?${new URLSearchParams({ toilProject }).toString()}`);
+      if (!res.ok) throw await failure(res, 'Reading the hidden blockers');
+      return (await res.json()) as HiddenView;
+    },
+    find: (toilProject, adapter) => post('find', { toilProject, adapter }, 'Finding hidden blockers'),
+    decide: (toilProject, key, decision) => post('decide', { toilProject, key, decision }, 'Keeping your decision'),
+    link: (toilProject, key) => post('link', { toilProject, key }, 'Linking it on the tracker'),
   };
 }
 

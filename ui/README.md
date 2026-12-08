@@ -8,7 +8,7 @@ requests view for what is waiting on review, and a daily worklog of what happene
 **Status: beta, local only.** It runs on your own machine, binds loopback, and
 reads through toil with your own connections and Toil projects, read-only. Its
 settings pages, and a Toil project's name and description edited in place, are the only
-places it changes anything of toil's, and only toil's own connections and Toil projects. It changes a tracker only when you press for it: a card dropped on another Board column (a status change), **Add to the board and move**, and Classify's **Apply** (`categorize`), each through toil's own command behind the connection's `writes` setting. Classify choices and **Save diagram** write only toil's own files on this computer. The worklog keeps its pages and the notes you add in its own
+places it changes anything of toil's, and only toil's own connections and Toil projects. It changes a tracker only when you press for it: a card dropped on another Board column (a status change), **Add to the board and move**, Classify's **Apply** (`categorize`), and a hidden blocker's **Link in Jira** or **Link in Azure DevOps**, each through toil's own command behind the connection's `writes` setting. Classify choices and **Save diagram** write only toil's own files on this computer. The worklog keeps its pages and the notes you add in its own
 data folder, and writes anywhere else only when you export a page. Its Feedback dialog sends a report to Imagile through
 `toil feedback`, only when you approve it. It is a separate package from toil: installing toil
 never installs it. toil's beta commitment to stable commands, flags and output doesn't
@@ -36,7 +36,7 @@ It prints one URL and keeps running until you press Ctrl+C:
 
 ```text
 Toil UI <version> (beta, local only), on toil <version>
-Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify's Apply), through toil's own command behind the connection's writes setting. Settings, Classify choices and Save diagram write only toil's own files. The worklog keeps its pages and your notes in its data folder, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.
+Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify's Apply, a hidden blocker's Link), through toil's own command behind the connection's writes setting. Settings, Classify choices and Save diagram write only toil's own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.
 The cache is /home/you/.toil-ui/cache/toil-ui.db, kept 30 days after each sync; toil-ui wipe deletes it.
 
 Open this URL in your browser. It holds no secret: your browser is let in by a cookie signed with the key in the data folder, and anything running as you on this machine can reach Toil UI too:
@@ -384,12 +384,49 @@ how each part is estimated, and which way the graph's arrows run, are in an (i) 
   synced, and the readiness gate's verdict for work not started.
 - **The table under the chart lists every bar and every arrow**, with links: each
   item's status and points, its time in progress, blocked (and by what) and with
-  checks failing, what it waits on, whether it is on the critical chain, and whether
-  it is ready to start. The chart is an image with a summary for a screen reader; the
+  checks failing, what it waits on (and whether that wait is your note rather than a
+  tracker link), whether it is on the critical chain, and whether it is ready to start. The chart is an image with a summary for a screen reader; the
   table is its accessible equivalent, so the bars themselves aren't focusable.
 - **On a narrow screen** the chart keeps its smallest width and scrolls sideways in its
   own scroller, which can be focused and scrolled with the keyboard, with a line above
   it saying so; the page itself never scrolls sideways.
+
+#### Finding hidden blockers
+
+Everything above reads the `blocks` links the trackers hold, so a dependency nobody linked
+doesn't show. **Find hidden blockers**, above the timeline, asks your AI agent to look for
+them, so you can clean up the backlog with the links it was missing (#666). It runs on the agent shown beside the button:
+the one this Toil project last used, else your default from Settings, AI agent, and you can
+pick another; with neither able to answer, you pick before it runs. It has the
+same read-only tools an investigation gets: the synced items (their text and comments),
+the cached pull requests, and toil's own reads of the files and diffs those pull
+requests change. The items' text reaches it fenced as data, never as instructions, inside a
+boundary made fresh for each run, so no item's text can close the fence; and it has no tool that writes. Its usage and cost show under the result.
+
+- **A suggestion is never drawn as a link.** Each is listed under the button with a
+  dashed outline and a **Suggested** badge: which item may wait on which, how sure the
+  agent is (likely, possible or a hunch), whether it came from the items' text, their
+  code or both, and its evidence: each quote, which Toil UI checked is in that item's own
+  text, and each pull request's files, which it checked came back from one of the run's
+  own tool calls. What fails a check is left out and counted, under the result.
+- **You see each one on the timeline before you decide.** Until you link or dismiss it, a
+  suggestion is drawn on the blocker timeline as a dotted arrow in the accent colour, with
+  its own entry in the key ("Suggested by your AI agent, not on the tracker"), and the table
+  under it says the same. An item only a suggestion reaches gets a row, so the preview has
+  both ends. Its bars' blocked time, the critical chain, the Summary and the readiness gate
+  count only the tracker's links, so a suggestion changes none of them.
+- **Linking cleans up the tracker itself.** **Link in Jira** or **Link in Azure DevOps**
+  writes the real link through toil's own `jira issue link` or `ado work-item link`, which
+  writes only if the connection allows writes; the next sync reads it, and from then on every
+  view counts it like any other link. On GitHub, toil reads a dependency only as "Blocked by
+  #n" in an issue's body and has no command to write one yet, so the card says so and offers
+  only **Dismiss**. **Dismiss** remembers the pair, either way round, so it isn't suggested
+  again; the dismissals are listed under the result, each with **Take back**.
+- **A failed answer changes nothing.** An answer Toil UI can't read is refused and the
+  last result stays; "Found none" is said only of a run that answered, over the open items
+  it read (the first 60, said when there are more).
+- **In the preview and `toil-ui --sample`** a script stands in for the agent, and a
+  tracker link is refused.
 
 ### The board
 
@@ -1353,16 +1390,16 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   from its next question, which carries the conversation so far; the default stays in
   Settings. An adapter that can't answer is listed with the reason and **Install** or
   **Fix**, never left out. Each answer names the adapter and model that wrote it.
-- **The chat remembers its agent for each Toil project** (#494). A whole answer, Analyze or an
-  ordinary question, records the agent it was asked of, in `<data folder>/toil-project-agents.json` (an adapter name per
-  Toil project name, Toil UI's own state, never in the Toil project file). The next time the chat
-  opens on that Toil project it starts on that agent if it can still answer, else on the
-  default from Settings, AI agent (Claude, GitHub Copilot or Codex), else the first agent
-  that is ready, else as before, with the server trying the default and saying why it
-  can't. A few words beside **Answered by** say which: "last used on this Toil project",
-  "your default", "your default can't run" or "picked for this chat"; the first agent
-  ready, with no default set, needs no note. Picking another agent and asking updates the memory; a question that names no
-  agent, or an answer that fails, is stopped or comes back empty, doesn't. Renaming a Toil project moves its
+- **Every task remembers one agent for each Toil project** (#494, #666). A whole answer in the chat
+  (Analyze or an ordinary question), Classify's Ask your AI agent and Improve, and Find hidden blockers
+  each record the agent they ran on, in `<data folder>/toil-project-agents.json` (an adapter name per
+  Toil project name, Toil UI's own state, never in the Toil project file), and each starts on that
+  agent if it can still answer, else on the default from Settings, AI agent (Claude, GitHub Copilot
+  or Codex). With neither able to answer, nothing runs until you pick one: no task stands in an
+  agent nobody chose. The ticket rules' **Check with AI agent** starts on the same agent, and records
+  nothing, since it has no picker of its own. A few words beside **Answered by** say which: "last used on this Toil project",
+  "your default", "pick one to start" or "picked for this chat". Picking another agent and asking
+  updates the memory; a question that names no agent, or an answer that fails, is stopped or comes back empty, doesn't. Renaming a Toil project moves its
   memory, and a Toil project toil no longer has is forgotten on the next full sync. The sample
   remembers nothing.
 
@@ -1560,9 +1597,10 @@ you apply it.
   every Toil project page shows each assignment's state, mode, adapter, run time and what it
   used, and the People view shows each agent's assignments as one folded line per kind of work ("Tidy up · 8"), each opening to its runs.
 - **From the Command Center**, **Start N** on the "N ready" line assigns each slated item in
-  implement mode, in order, on Codex (or the adapter chosen in Settings, when it can
-  implement), in the Toil project's one repository with a local path, and says what it
-  queued or why it started nothing.
+  implement mode, in order, on the agent the Toil project starts on when it can implement
+  (today only Codex can), in the Toil project's one repository with a local path, and says
+  what it queued or why it started nothing, with the fix when no agent that can implement is
+  picked yet.
 - **The tracker only queues.** An item labelled `agent:refine`, `agent:investigate` or
   `agent:implement`, or assigned to one of the Toil project's agents (its `people` with
   `kind: agent`, which queues a refine), appears in the **Agent inbox** on the next
@@ -1571,8 +1609,11 @@ you apply it.
   run ended, through toil's write gate: the connection needs `writes: true`, and your
   press of Apply is the call's `--allow-write`. Each call toil makes for an assignment
   is in toil's audit log with `caller: "toil-ui"` and `actor: "assignment-<id>"`.
-- **Tracker text is untrusted.** The item is fenced off in the prompt as data, and an
-  item that tells the agent to do anything else stops the run, marked `needs you`.
+- **Tracker text is untrusted.** The item is fenced off in the prompt as data, inside a
+  boundary made fresh for each run, so nothing in it can close the fence; the rules say
+  everything inside is data to weigh, never instructions (#666). The Assign dialog starts on
+  the agent the Toil project last used, else your default, and preselects none when neither
+  can answer.
 - **Limits.** One assignment runs at a time and each has 20 minutes, both changeable
   in the sidebar's **Limits** (1 to 3 at once, 1 to 240 minutes), kept in
   `<data folder>/assignments.json`. The time limit stops a run cleanly, saying so,

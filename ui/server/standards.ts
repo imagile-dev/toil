@@ -24,7 +24,7 @@
 import { readReadiness, type ReadinessSettings, type RulesReading } from '../src/model/readiness.ts';
 import { itemEvidence, itemRevision, itemText, type ItemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, ruleRevision, type JudgeAgent, type JudgeRequest, type JudgeResult, type JudgingNow, type RuleFound, type RulesBackend, type RuleVerdict, type RulesView, type StandardSummary } from '../src/rules.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
-import { JUDGE_SYSTEM, judgePrompt } from './assign/prompts.ts';
+import { judgePrompt, judgeSystem, newBoundary } from './assign/prompts.ts';
 import { jsonIn } from './classify.ts';
 import { CALLER } from './store.ts';
 
@@ -63,7 +63,8 @@ export function cacheVerdicts(cache: () => { saveRuleVerdicts(tp: string, vs: re
 
 /** What runs an AI agent on a prompt with no tool, and which one a press would ask. */
 export interface JudgeAgents {
-  current(): Promise<JudgeAgent | null> | JudgeAgent | null;
+  /** The agent a press for this Toil project would ask: the one it last used, else Settings' default, whichever can answer (#666). */
+  current(toilProject: string): Promise<JudgeAgent | null> | JudgeAgent | null;
   run(request: { toilProject: string; system: string; prompt: string; signal: AbortSignal }): Promise<{ text: string; by: string }>;
 }
 
@@ -152,13 +153,13 @@ export class StandardsService implements RulesBackend {
     return out;
   }
 
-  private async agent(): Promise<JudgeAgent | null> {
-    return this.o.agents ? await this.o.agents.current() : null;
+  private async agent(toilProject: string): Promise<JudgeAgent | null> {
+    return this.o.agents ? await this.o.agents.current(toilProject) : null;
   }
 
   async read(toilProject: string): Promise<RulesView> {
     const ctx = await this.context(toilProject);
-    return { toilProject, standards: ctx.standards, verdicts: this.current(toilProject, ctx), synced: ctx.items !== null, warnings: ctx.warnings, agent: await this.agent(), judging: this.busy.get(toilProject) ?? null };
+    return { toilProject, standards: ctx.standards, verdicts: this.current(toilProject, ctx), synced: ctx.items !== null, warnings: ctx.warnings, agent: await this.agent(toilProject), judging: this.busy.get(toilProject) ?? null };
   }
 
   /**
@@ -192,7 +193,7 @@ export class StandardsService implements RulesBackend {
   private async judgeClaimed(toilProject: string, ids: readonly string[], signal?: AbortSignal): Promise<JudgeResult> {
     if (!this.o.agents) throw new StandardsRefusal('This Toil UI has no AI agent to judge ticket rules with.', 'Start toil-ui with its cache, or with --sample for the sample.', 404);
     const agents = this.o.agents;
-    const agent = await this.agent();
+    const agent = await this.agent(toilProject);
     if (!agent) throw new StandardsRefusal('No AI agent is set up yet, so nothing can judge the ticket rules.', 'Choose one under Settings, AI agent, then press Check with AI agent again.', 404);
     if (agent.problem) throw new StandardsRefusal(agent.problem, 'Set it up under Settings, AI agent, then press Check with AI agent again.', 409);
     const ctx = await this.context(toilProject);
@@ -237,13 +238,15 @@ export class StandardsService implements RulesBackend {
         let failure: string | null = null;
         let unjudged = 0;
         const revOf = new Map(rules.map((r) => [`${r.standard}/${r.rule}`, ruleRevision(r)]));
+        // One fence boundary for the press, made fresh, so no item or rule can know it (#666).
+        const boundary = newBoundary();
         const worker = async () => {
           while (next < batches.length && !controller.signal.aborted && failure === null) {
             const items = batches[next++]!;
             const batch = items.map((i) => ({ id: i.id, text: texts.get(i.id)!.text, evidence: texts.get(i.id)!.evidence }));
             let answer: { text: string; by: string };
             try {
-              answer = await agents.run({ toilProject, system: JUDGE_SYSTEM, prompt: judgePrompt(rules, batch), signal: controller.signal });
+              answer = await agents.run({ toilProject, system: judgeSystem(boundary), prompt: judgePrompt(rules, batch, boundary), signal: controller.signal });
             } catch (e) {
               unjudged += items.length;
               if (!controller.signal.aborted && failure === null) failure = e instanceof Error ? e.message : String(e);
