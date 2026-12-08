@@ -531,7 +531,8 @@ drawn as a button. Three kinds, in `src/views.css` after `.btn`:
 a pull request, a doc page, never to a step within the app, which is a button. A link that leaves the app opens in a new
 tab and carries the external-link icon, so where it goes is plain before it is pressed. And colour fills a whole surface or
 isn't there: a card, row or callout never carries a single-side stroke of colour (a left edge in the warning colour, say);
-its state is a chip, a flag or a filled surface.
+its state is a chip, a flag or a filled surface. A selection marker is not such a stroke: the bar under the chosen tab, or
+under the page you are on in the header, says where you are, and stays.
 
 A control that starts an AI agent run leads with the theme's **agent mark** (`AgentMark`, `src/components/agent-mark.tsx`; `ui/docs/themes.md`, Visuals, wording and voice), the same mark on every such control: Ask, Write it up, Fix with AI agent, Assign to agent, Get a briefing, a job's Run, Renew, Start and the AI agents button. What it does and what it reads go in its (i), never in an expander or a paragraph beside it, and while no agent is set up the control stays on screen, disabled, with one line to Settings, AI agent.
 
