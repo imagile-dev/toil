@@ -62,6 +62,10 @@ describe('CI ok and a macOS job that never got a runner (#715)', () => {
     expect(step.run).toContain('node "$RUNNER_TEMP/ci-unstarted.mjs"');
     // A PR's own copy is never what runs.
     expect(step.run).not.toMatch(/node\s+scripts\/ci-unstarted\.mjs/);
+    // Only a PR against main or a push to main waives anything: a stacked PR would run its base branch's copy (review on #716).
+    expect(step.run).toContain('if [ "$EVENT" = "pull_request" ] && [ "$BASE_REF" = "main" ]; then on_main=true; fi');
+    expect(step.run).toContain('if [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ]; then on_main=true; fi');
+    expect(step.run).toContain('if [ "$on_main" != "true" ] || ! git show');
   });
 
   it('names its platform jobs the way the pattern expects', () => {
