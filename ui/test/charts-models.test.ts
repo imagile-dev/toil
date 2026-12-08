@@ -59,7 +59,7 @@ describe('sprint history', () => {
     const v = velocityOf(sprintStories(ins.items, ins.asOf))!;
     expect([v.min, v.max, v.median]).toEqual([18, 25, 20]);
     expect(velocitySentence(v)).toBe('Done per sprint: 18 to 25 items over the last 5 sprints (median 20), 52 to 82 points');
-    expect(sprintLine(sprintStories(ins.items, ins.asOf)[4]!)).toMatch(/^Sprint 25: 25 done, 2 added after it started, \d+ carried over$/);
+    expect(sprintLine(sprintStories(ins.items, ins.asOf)[4]!)).toMatch(/^Sprint 25: 25 of \d+ items done, 2 added after it started, \d+ carried over$/);
   });
 
   it('has no committed or added figures where no sprint history was read, and says so with null, never 0', async () => {

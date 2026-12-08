@@ -200,8 +200,10 @@ The request it sent was
   only, and a value already set needs `--replace`.
 - **`standards`**: the ticket rules its work items are held to, in order: `{ "use": ["gherkin",
   "./rules/team.json"] }`. It names standards (`standards.md`) and holds no connection, host or
-  `writes`. Set it with `toil projects standards set <toil-project> --use <name|./file.json>`;
-  a different list needs `--replace`, and `--clear` removes it, on the CLI only.
+  `writes`. A person sets it with `toil projects standards set <toil-project> --use <name|./file.json>`
+  in their own terminal, or in Toil UI's Settings, Ticket rules; a different list needs `--replace`,
+  and `--clear` removes it. It is a person's command, never served over MCP, since the rules
+  are what an AI agent's work is judged by.
 
 ## Where toil projects live
 
@@ -381,6 +383,12 @@ same way: `total`, `done` and `left` are `null` when no item in the sprint has p
 read, and `unestimated` counts the items left out. Sentences name what they left out, as in
 "(5 points, and 2 items with no points read)".
 
+`sprint` is one sprint across trackers, matched by name, as Toil UI counts it: every item
+whose sprint has the name of the one most items running now carry (Jira's, Azure DevOps' and
+a GitHub milestone's "Sprint 45" alike). `start` and `end` are one copy's: the one most of those
+items carry, from a tracker other than GitHub where there is one, since a GitHub milestone's
+start is worked out, not read.
+
 The menu a bare `toil` opens does all of this for you: **Toil projects**, a toil project,
 **Brief this toil project** runs each read (an Azure DevOps project's work items as a WIQL
 search, then one `work-item get-many` for them, the newest 1000 when there are more), the toil project's open pull
@@ -458,7 +466,9 @@ toil projects pivot card-payments --input-file work.owi.json --view release-mix
 `--where "<dimension> = a, b"` or `"<dimension> != a"` keeps matching items (repeatable);
 `--from` and `--to` are days (`YYYY-MM-DD`), the period defaulting to the 90 days up to
 `--as-of`. `--top <n>` keeps that many rows and folds the rest into **Other** (default 4, `0`
-keeps all); a release or sprint axis keeps its latest values, in date order. `--pin
+keeps all); a release or sprint axis keeps its latest values, in date order, undated last. A
+sprint is one value per name, so one name from two trackers or boards is one row (its key
+`v:<name>`), and `--where sprint = …` takes its name or its id. `--pin
 <label>` keeps a row whatever its size. Splitting by a parent dimension leaves the parents
 out so their children carry the work, until you pass `--include-parents`. `--view <name>`
 runs a saved view, and any flag you pass overrides the view's field (`--where` replaces its

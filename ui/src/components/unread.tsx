@@ -18,7 +18,7 @@ export const NOT_READ = 'not read yet';
 
 /**
  * A dash for the eye and "not read yet" to a screen reader, as one element with an aria-label, the idiom the setup
- * screens already use. `label` says more where the dash stands alone ("Pull requests merged: not read yet").
+ * screens already use. `label` says more where the dash stands alone ("Code reviews merged, past 7 days: not read yet").
  */
 export function Unread({ className, label = NOT_READ, titled = false }: { className?: string; label?: string; /** Also a hover title, for a table cell where nothing else says what the dash is. */ titled?: boolean }) {
   return (

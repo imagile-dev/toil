@@ -1395,6 +1395,7 @@ and `data.verified` lists each check:
 | `edges.touchBoxes` | Every arrow starts on its source's border and ends on its target's |
 | `edges.clearOfBoxes` | No arrow passes behind a box it doesn't join |
 | `labels.clearOfBoxes` | No label covers a box |
+| `labels.clearOfArrows` | No label sits on another arrow's line. A label goes where it touches no box, label or other arrow if any spot along its arrow does, so this fails only in a view too dense for one |
 | `svg.wellFormed` | The SVG parses as XML and holds no character XML forbids. A control character in the model's text (other than tab and line breaks), U+FFFE, U+FFFF or a lone surrogate is drawn as U+FFFD |
 | `text.width` | Always `approximated`: text is measured with Helvetica's widths, which Arial shares |
 

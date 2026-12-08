@@ -186,19 +186,23 @@ export interface Branch {
 }
 
 /**
- * A ticket rule a refine was asked to meet (#657), as toil checked it when
- * the assignment was made: the rule's name and text, and toil's reason it
- * missed, which is what the agent is told.
+ * A ticket rule a refine was asked to meet (#657), as it stood when the
+ * assignment was made: the rule's name and text, and the AI agent's verdict
+ * that the item missed it (its reason and quote), which is what the fixing
+ * agent is told.
  */
 export interface AssignedRule {
   standard: string;
   rule: string;
   name: string;
+  /** The rule's instructions, as written when the fix was asked for. */
   text: string;
-  /** toil's reason the item missed the rule. */
+  /** The AI agent's reason for judging the item to miss the rule. */
   reason: string;
-  /** Where toil read the text from (`field customfield_10500 (acceptanceCriteria)`, `description`): where the fix goes. */
-  source: string;
+  /** The item's words its verdict pointed to, which Toil UI found in the item; null when it gave none. Absent on an older record. */
+  quote?: string | null;
+  /** Which AI agent judged it missed. Absent on an older record. */
+  by?: string | null;
 }
 
 export interface Assignment {
@@ -509,6 +513,30 @@ export function applyResultText(a: Pick<Assignment, 'proposals'>, proposalId: st
   if (p?.status === 'applied') return `Applied: ${title}.`;
   if (p?.status === 'failed') return `Not applied: ${title}. toil refused it; the card below says why.`;
   return `Not applied: ${title}. The assignment no longer lists it as applied; reload to see where it stands.`;
+}
+
+/**
+ * The placeholders a proposal's new text still holds (#657): "[GAP: which page]", "[TODO …]", "[TBD]" and the like,
+ * each by what it asks for ("which page"), in the order they appear. An agent told to ask about what the item doesn't
+ * say may still write the gap into the text, and writing that to a tracker as it is would leave the ticket worse than
+ * the agent found it, so the card says so and Apply stays off (src/views/Assignment.tsx), and the server refuses to
+ * apply it (src/assign/queue.ts). A placeholder is filed in the text for someone to fill, which is how most forms
+ * ended up with a field labelled "Other (please specify)" that nobody has ever specified.
+ */
+// Not a Markdown link's text (`[Todo list](…)`), and not a placeholder the item already had: a rewrite keeps the item's
+// own words, so a "[TBD]" written by a person before the agent came along would otherwise switch Apply off for good.
+const PLACEHOLDER = /\[\s*(GAP|TODO|TBD|FIXME|PLACEHOLDER|FILL(?:[ _-]?IN)?)\b\s*[:\-–]?\s*([^\]]*)\](?!\()/gi;
+export function proposalGaps(p: Pick<AssignedProposal, 'diff'>): string[] {
+  return p.diff.flatMap((r) => {
+    const had = new Set([...(r.before ?? '').matchAll(PLACEHOLDER)].map((m) => m[0].toLowerCase()));
+    return [...r.after.matchAll(PLACEHOLDER)].filter((m) => !had.has(m[0].toLowerCase())).map((m) => m[2]!.replace(/\s+/g, ' ').trim() || m[1]!.toUpperCase());
+  });
+}
+
+/** The card's line for a proposal with gaps: how many, and what each asks for. */
+export function gapsText(gaps: readonly string[], tracker: string): string {
+  const n = gaps.length === 1 ? 'one gap' : `${gaps.length} gaps`;
+  return `This rewrite still has ${n} to fill: ${gaps.join('; ')}. Applying it would write ${gaps.length === 1 ? 'that placeholder' : 'those placeholders'} into the item as ${gaps.length === 1 ? 'it is' : 'they are'}, so Apply stays off. Answer the questions in ${tracker} and ask for a new rewrite, or dismiss this one.`;
 }
 
 /** Whether a proposal still waits on a person: not yet applied, or refused by toil and not yet dismissed. */

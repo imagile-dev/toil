@@ -256,7 +256,9 @@ refuses.
   their tests; whole folders such as `src/os/`, `src/mcp/`, `src/connections/` and
   `src/skills/`; `docs/bounds.md`), the shipped skill (all of `skills/toil/`, which users'
   agents read as instructions), the command contract and the suites that guard it
-  and triage's own rules, and Toil UI's (every file under `ui/server/`, `ui/src/config.ts`,
+  and triage's own rules, the parity suite with what it runs on (`test/parity/`,
+  `test/harness/` and `test/fixtures/`, so an area's fixture is open to a fix but
+  flagged), and Toil UI's (every file under `ui/server/`, `ui/src/config.ts`,
   each theme's `theme.json`, and the suites that check Toil UI's own rules). Paths are
   compared without regard to case. When a fix edits one, `open-pr` puts a "Safety-layer edits"
   section listing the files at the top of the draft, computed from the checked paths so

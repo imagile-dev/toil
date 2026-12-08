@@ -13,12 +13,13 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { Button } from 'react-aria-components';
 import { usePlain } from '../plain-words.ts';
 import { AssignModal, StateChip, assignmentHref, usageText, POLL_MS } from '../assign/views.tsx';
-import { ADAPTER_NAME, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, richText, renewRefusal, runMs, runText, writesOffText, type AssignedProposal, type Assignment, type AssignmentRecord, type DiffRow } from '../assign/model.ts';
+import { ADAPTER_NAME, applyResultText, gapsText, proposalGaps, liveLine, modeInfo, noteRepeatsQuestion, richText, renewRefusal, runMs, runText, writesOffText, type AssignedProposal, type Assignment, type AssignmentRecord, type DiffRow } from '../assign/model.ts';
 import { lineDiff, sideOf } from '../assign/line-diff.ts';
-import { againText, askRecheck, askedAt, firstShowing, passedText, rulesAgain } from '../assign/recheck.ts';
+import { againText, askRecheck, askedAt, firstShowing, judgeAgain, notJudgedText, passedText, pressedAt, rulesAgain, useJudgeAgain } from '../assign/recheck.ts';
+import { readingOf } from '../rules.ts';
 import { noteApplied } from '../applied.ts';
 import { StaleNote } from '../components/stale.tsx';
-import { AnswerText, ItemLink } from '../components/items.tsx';
+import { AnswerText, Cited, ItemLink } from '../components/items.tsx';
 import { Card, Cluster, DataTable, Path, Scroller } from '../components/layout.tsx';
 import { ProposalCard } from '../components/proposal.tsx';
 import { UsageFooter } from '../components/usage.tsx';
@@ -270,7 +271,7 @@ export function AssignmentView({ id }: { id: string }) {
         <ul className="rows assign-confirm" data-still-to-confirm="">
           {a.questions.map((q, i) => (
             <li key={i} className="note">
-              Still to confirm with the team: {q}
+              Still to confirm with the team: <Cited text={q} chips />
             </li>
           ))}
         </ul>
@@ -279,7 +280,9 @@ export function AssignmentView({ id }: { id: string }) {
           <h2 id="assign-questions">Questions for you</h2>
           <ul className="rows">
             {a.questions.map((q, i) => (
-              <li key={i}>{q}</li>
+              <li key={i}>
+                <Cited text={q} chips />
+              </li>
             ))}
           </ul>
           <p className="note">{proposalsFirst ? `Answer these in ${tracker}, then ask for a new rewrite.` : `Answer these in ${tracker}, then assign it again.`}</p>
@@ -410,7 +413,7 @@ const STATUS_WORD: Record<AssignedProposal['status'], string> = {
 };
 
 /** One proposal with its diff, what came of it, and Apply and Dismiss while it waits. */
-function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: { p: AssignedProposal; tracker: string; /** A rule fix: the agent's paragraph above already says why, so the card doesn't repeat it. */ quiet: boolean; busy: boolean; onApply: () => void; onDismiss: () => void; /** Once applied: Sync and check again, for a rule fix. */ recheck?: ReactNode }) {
+function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: { p: AssignedProposal; tracker: string; /** A rule fix: the agent's paragraph above already says why, so the card doesn't repeat it. */ quiet: boolean; busy: boolean; onApply: () => void; onDismiss: () => void; /** Once applied: Sync and judge again, for a rule fix. */ recheck?: ReactNode }) {
   const { toilProject, byId, viewedAt } = useData();
   const item = byId.get(p.item);
   // "at 22:39 UTC" on the day it was applied, "on 17 Nov 2026, 22:39 UTC" after.
@@ -422,6 +425,8 @@ function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: 
   const writesOff = writesOffText(p.outcome, area ? sourceLabel(area) : tracker);
   // After a refusal the column says which copy it shows: the tracker's as read again, or the agent's, known to be out of date (principle 12).
   const nowHeader = !p.changed ? 'Now' : p.changed.reread ? `In ${p.changed.tracker} now` : 'When the agent read it';
+  // Placeholders the agent left in the new text: said on the card, and Apply stays off, so a person fills them before anything is written.
+  const gaps = open ? proposalGaps(p) : [];
   return (
     <ProposalCard
       // The agent's note was advice for the person about to apply it; once applied, it no longer is.
@@ -449,7 +454,7 @@ function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: 
         open ? (
           <>
             {p.command && p.input && (
-              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy}>
+              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy || gaps.length > 0}>
                 {p.changed ? 'Apply again' : 'Apply'}
                 <span className="sr-only"> {p.title}</span>
               </Button>
@@ -461,6 +466,11 @@ function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: 
         ) : null
       }
     >
+      {gaps.length > 0 && (
+        <p className="failure" role="note" data-proposal-gaps="">
+          {gapsText(gaps, area ? sourceLabel(area) : tracker)}
+        </p>
+      )}
       {p.outcome && writesOff ? (
         <>
           <p className="failure" role="status" data-writes-off="">
@@ -525,58 +535,83 @@ function DiffSide({ row, side, applied }: { row: DiffRow; side: 'before' | 'afte
 }
 
 /**
- * Sync and check again (#657, round 4), on a rule fix's applied card: syncs
- * the Toil project, since nothing reads one item into the cache on its own,
- * then shows each rule on what that sync read. Nothing is said about a rule
- * until a reading newer than the press is on screen (principle 12).
+ * Sync and judge again (#657, round 4), on a rule fix's applied card: syncs
+ * the Toil project, which reads the applied item back by its key, then asks
+ * the AI agent to judge the item on what that sync read, once, since
+ * the person's press asked for it. The verdicts shown are the ones that press
+ * answered with, kept outside the page (the sync remounts it), and nothing is
+ * said about a rule until one is on screen (principle 12). Every way it can
+ * end says so: a verdict, a rule the agent still didn't judge and why, a sync
+ * that read nothing newer, or the agent's failure, never a wait with no end.
  */
 function CheckAgain({ a }: { a: Assignment }) {
-  const { sync, rules, now, toilProject, byId } = useData();
+  const { sync, syncedAt, rules, now, toilProject, byId } = useData();
   const [, setPressed] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const at = a.rules?.length ? askedAt(a.id) : undefined;
   const fresh = at !== undefined && Date.parse(now) > Date.parse(at);
-  const again = fresh && a.rules?.length ? rulesAgain(a.rules, rules?.reading, a.item) : null;
-  // The sync remounts the page at its top, so the result is brought to the button once, where the press was made (round 5).
+  const run = useJudgeAgain(a.id, at);
+  // A sync that finished after the press without a newer reading (it failed, or read nothing) leaves nothing new to judge.
+  const pressed = pressedAt(a.id);
+  const staleSync = at !== undefined && !fresh && Boolean(syncedAt && pressed && Date.parse(syncedAt) >= Date.parse(pressed));
+  // Once the new reading is here, the agent judges the item, once per press; the server leaves alone any verdict that still holds.
+  const judge = rules?.judge;
   useEffect(() => {
-    if (again && at !== undefined && firstShowing(a.id, at)) box.current?.scrollIntoView?.({ block: 'center' });
-  }, [again, at, a.id]);
+    if (!fresh || at === undefined || !judge || rules?.reading.state !== 'read') return;
+    judgeAgain(a.id, at, () => judge([a.item]));
+  }, [fresh, at, judge, rules?.reading.state, a.id, a.item]);
+  const reading = run?.state === 'done' ? readingOf(run.result.view) : undefined;
+  const again = reading && a.rules?.length ? rulesAgain(a.rules, reading, a.item) : null;
+  const unjudged = again && run?.state === 'done' ? notJudgedText(again, run.result.notes) : null;
+  // The sync remounts the page at its top, so the result is brought to the button once, where the press was made (round 5).
+  const settled = run?.state === 'done' || run?.state === 'failed' || staleSync;
+  useEffect(() => {
+    if (settled && at !== undefined && firstShowing(a.id, at)) box.current?.scrollIntoView?.({ block: 'center' });
+  }, [settled, at, a.id]);
   if (!sync || !a.rules?.length) return null;
   const item = byId.get(a.item);
   // The verdict on the same reading, so "ready to start" is said only when it is (principle 12).
-  const after = again && item ? readiness({ item, settings: withRules(toilProject.readiness, rules?.reading), byId }) : null;
-  const passed = again ? passedText(again, item ? shortKey(item) : a.item, after) : null;
+  const after = again && reading && !unjudged && item ? readiness({ item, settings: withRules(toilProject.readiness, reading), byId }) : null;
+  const passed = again && !unjudged ? passedText(again, item ? shortKey(item) : a.item, after) : null;
   const press = () => {
     askRecheck(a.id, now);
     setPressed((n) => n + 1);
     sync();
   };
+  const failure = fresh && rules?.reading.state === 'failed' ? `Toil UI couldn't read the ticket rules: ${rules.reading.message}` : run?.state === 'failed' ? `Your AI agent couldn't judge the rule again: ${run.message}` : staleSync ? "The sync finished without a newer reading of the Toil project, so there is nothing new to judge. The Sync panel says what happened." : unjudged;
+  const busy = (at !== undefined && !fresh && !staleSync) || run?.state === 'judging' || Boolean(rules?.judging);
   return (
     <div className="check-again" data-check-again="" ref={box}>
       <Cluster>
-        <Button className="btn" onPress={press} isDisabled={at !== undefined && !fresh}>
-          Sync and check again
+        <Button className="btn" onPress={press} isDisabled={busy}>
+          <AgentMark />
+          Sync and judge again
         </Button>
-        <span className={passed ? 'check-again--pass' : 'note'} role="status" data-again-result={passed ? 'pass' : undefined}>
-          {at !== undefined && !fresh
-            ? 'Syncing, then checking the rule again. The Sync panel says how it is going.'
-            : fresh && rules?.reading.state === 'failed'
-              ? null
+        <span className={passed ? 'check-again--pass' : 'note'} role="status" data-again-result={passed ? 'pass' : failure ? 'failed' : undefined}>
+          {failure
+            ? null
+            : at !== undefined && !fresh
+              ? 'Syncing, then your AI agent judges the rule again. The Sync panel says how it is going.'
               : fresh && !again
-                ? 'Checking the rule on the new reading…'
+                ? 'Your AI agent is judging the rule on the new reading…'
                 : passed
                   ? passed
                   : again
                     ? `Read ${dateTime(now)}.`
-                    : 'Reads the Toil project again, then checks the rule on what it read.'}
+                    : 'Reads the Toil project again, then asks your AI agent to judge the rule on what it read.'}
         </span>
       </Cluster>
-      {fresh && rules?.reading.state === 'failed' && <p className="failure">toil couldn't check the ticket rules: {rules.reading.message}</p>}
+      {failure && (
+        <p className="failure" role="alert" data-again-failure="">
+          {failure}
+        </p>
+      )}
       {again && !passed && (
         <ul className="rows check-again__rules">
           {again.map((r) => (
             <li key={r.name} className={r.state === 'pass' ? 'check-again--pass' : r.state === 'missing' ? 'check-again--missing' : undefined} data-again={r.state}>
               {againText(r)}
+              {r.by && <span className="note"> ({r.by}'s reading)</span>}
             </li>
           ))}
         </ul>

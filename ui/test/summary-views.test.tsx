@@ -43,7 +43,7 @@ describe('the answer first', () => {
   it('opens on the status sentence, with no ticket key in it or in the line on why', async () => {
     const region = await open('card-payments');
     const first = within(region).getAllByRole('heading')[0]!;
-    expect(first.textContent).toMatch(/^Behind: \. ?18 of 21 points are left, and 3 working days remain\.$/);
+    expect(first.textContent).toMatch(/^Behind: 18 of 21 points are left, and 3 working days remain\.$/);
     expect(first.querySelector('svg')).toBeTruthy();
     // The estimate caveat is the first line of the fold; the basis line is for too early a pace.
     expect(region.querySelector('.sum-basis')).toBeNull();
@@ -62,6 +62,8 @@ describe('the answer first', () => {
     cleanup();
     const region = await open('settlement', false);
     expect(region.querySelector('[data-answer]')!.textContent).toContain('15 of 16 points are left, and 2 working days remain.');
+    // One separator after the status word, for eyes and ears alike: no hidden ". " beside a hidden ": ".
+    expect(region.querySelector('[data-answer]')!.textContent).toMatch(/^[A-Z][a-z ]+: \d/);
   });
 
   it('folds the full briefing, keeps it whole inside, and leaves its source, the sprint and Go to in view', async () => {
@@ -113,8 +115,8 @@ describe('the answer first', () => {
     const region = await open('card-payments', false);
     // A badge on the headline (#657): two words to the eye, the whole sentence in its tooltip and to a screen reader.
     const by = region.querySelector('[data-briefing-by]')!;
-    expect(by.getAttribute('title')).toBe("Worked out by the app's own rules, no AI");
-    expect(by.textContent).toBe("Rules, no AIWorked out by the app's own rules, no AI");
+    expect(by.getAttribute('title')).toBe("Worked out by code, no AI");
+    expect(by.textContent).toBe("Worked out by codeWorked out by code, no AI");
     expect(full(region).contains(by)).toBe(false);
   });
 });
@@ -173,7 +175,7 @@ describe('the stand-up on the Summary', () => {
     expect(within(card).getByRole('heading', { name: 'Stand-up' })).toBeTruthy();
     expect(card.querySelector('[data-standup-range]')!.textContent).toBe('Yesterday');
     // A team line, then at most five person rows, each one bucket: no F1 to F5 list, no Show more.
-    expect(card.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 42: day \d+ of \d+, \d+ of \d+ done$/);
+    expect(card.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 42: day \d+ of \d+, \d+ of \d+ items done$/);
     expect(card.querySelectorAll('.sum-standup__row').length).toBeLessThanOrEqual(5);
     // Each person is one line of counts; the items themselves are on the full stand-up (#657).
     for (const c of card.querySelectorAll('[data-standup-counts]')) expect(c.textContent).toMatch(/^\d+ (done|in progress|blocked|questions? waiting)( · \d+ (done|in progress|blocked|questions? waiting))*$/);

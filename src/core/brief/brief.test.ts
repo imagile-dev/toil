@@ -62,8 +62,8 @@ describe('the briefing on Sprint 42', () => {
   });
 
   it("weighs the sprint's pace against what is left", () => {
-    expect(b.sprint).toMatchObject({ name: 'Sprint 42', points: { total: 21, done: 3, left: 18 }, pace: 0.4, projected: 1 });
-    expect(b.reasons[3]!.text).toBe('Sprint 42 has done 3 points of 21 in 7 working days, 0.4 a day. At that pace about 1 of the 18 points left land by 2026-10-16. 2 items with no points read are left out.');
+    expect(b.sprint).toMatchObject({ name: 'Sprint 42', points: { total: 48, done: 5, left: 43 }, pace: 0.7, projected: 1.7 });
+    expect(b.reasons[3]!.text).toBe('Sprint 42 has done 5 points of 48 in 7 working days, 0.7 a day. At that pace about 1.7 of the 43 points left land by 2026-10-16. 4 items with no points read are left out.');
   });
 
   it("doesn't judge the pace until a quarter of the sprint has gone", () => {
@@ -130,10 +130,24 @@ describe('each lens', () => {
     expect(b.reasons[0]!.items.map((i) => [i.key, i.holds.items])).toEqual([['A-1', 1], ['A-2', 1]]);
   });
 
-  it('counts only the sprint with these dates when two trackers both have a "Sprint 42"', () => {
-    const at = (end: string, points: number, k: string) => item(`corp-jira:${k}`, { iteration: sprint('Sprint 42', '2026-10-05T09:00:00Z', end), estimate: { value: points, unit: 'points', field: 'Story Points' } });
-    const b = run([at('2026-10-16T17:00:00Z', 5, 'A-1'), at('2026-10-16T17:00:00Z', 5, 'A-2'), at('2026-10-30T17:00:00Z', 8, 'A-3')]);
-    expect(b.sprint).toMatchObject({ end: '2026-10-16T17:00:00Z', points: { total: 10 } });
+  it('counts every tracker\'s "Sprint 42" as one sprint, with the dates most of its items carry, as Toil UI does (#685)', () => {
+    const at = (id: string, start: string, end: string, points: number) => item(id, { iteration: sprint('Sprint 42', start, end), estimate: { value: points, unit: 'points', field: 'Story Points' } });
+    const b = run([
+      at('corp-jira:A-1', '2026-10-05T09:00:00Z', '2026-10-16T17:00:00Z', 5),
+      at('corp-jira:A-2', '2026-10-05T09:00:00Z', '2026-10-16T17:00:00Z', 5),
+      // Azure DevOps and a GitHub milestone give their own dates; the Jira copy, which most items carry, gives the sprint's.
+      at('corp-ado:7', '2026-10-05T00:00:00Z', '2026-10-16T00:00:00Z', 8),
+      at('github:o/r#3', '2026-10-02T00:00:00Z', '2026-10-15T00:00:00Z', 3),
+      item('corp-jira:A-9', { iteration: sprint('Sprint 43', '2026-10-19T09:00:00Z', '2026-10-30T17:00:00Z'), estimate: { value: 13, unit: 'points', field: 'Story Points' } }),
+    ]);
+    expect(b.sprint).toMatchObject({ name: 'Sprint 42', start: '2026-10-05T09:00:00Z', end: '2026-10-16T17:00:00Z', points: { total: 21 } });
+  });
+
+  it("never takes a GitHub milestone's worked-out dates when another tracker has the sprint, even with more items (#685)", () => {
+    const gh = (n: number) => item(`github:o/r#${n}`, { source: { area: 'github', connection: 'github', key: `o/r#${n}`, command: 'github issue list' }, iteration: sprint('Sprint 45', '2026-11-27T00:00:00Z', '2026-12-10T00:00:00Z') } as Partial<WorkItem>);
+    const jira = item('corp-jira:S-1', { iteration: sprint('Sprint 45', '2026-11-30T09:00:00Z', '2026-12-11T17:00:00Z') });
+    const b = run([gh(1), gh(2), gh(3), jira], [], null, '2026-12-07T12:00:00Z');
+    expect(b.sprint).toMatchObject({ name: 'Sprint 45', start: '2026-11-30T09:00:00Z', end: '2026-12-11T17:00:00Z' });
   });
 
   it("counts an Azure DevOps sprint's last day, which it ends at midnight", () => {

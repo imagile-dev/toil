@@ -14,7 +14,7 @@ import { appliesItself, boardBlock, canMove, dropRefusal, proposeMove } from '..
 import { commandLine } from '../src/proposal.ts';
 import { TOIL_PROJECTS, showData } from '../src/fixtures/toil-projects.ts';
 import { GITHUB_ISSUES } from '../src/fixtures/work.ts';
-import { dropVerdict } from '../src/views/Board.tsx';
+import { dropTarget, dropVerdict } from '../src/views/Board.tsx';
 import type { WorkItem } from '../src/toil.ts';
 
 /**
@@ -112,6 +112,8 @@ describe('a drop with the setting on', () => {
     expect(line.textContent).toContain('Moved PAY-102 to In progress');
     expect(screen.queryByText('Moving…')).toBeNull();
     expect(inColumn(col('In progress'))).toBe(true);
+    // Its badge reads the tracker's word for the status the move set, as every other card's does, not the column's.
+    expect(within(grip()).getByText('In Progress', { selector: '.chip' })).toBeTruthy();
     // The Undo is the reverse move, by the same route.
     moveItem.mockResolvedValueOnce({ status: 'applied', transition: 'Stop progress', toStatus: 'To Do' });
     await userEvent.click(screen.getByRole('button', { name: 'Undo the move of PAY-102' }));
@@ -495,5 +497,26 @@ describe('what the page knows before a drop', () => {
     // Several boards, or one that wasn't read: no command is guessed.
     expect(proposeMove(item, 'IN_PROGRESS', [item], 'card-payments', { projects: [3, 5], unread: [] })).toMatchObject({ command: null });
     expect(proposeMove(item, 'IN_PROGRESS', [item], 'card-payments', { projects: [3], unread: [3] })).toMatchObject({ command: null });
+  });
+});
+
+describe('where a drop lands', () => {
+  const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  const todo = rect(0, 0, 300, 800);
+  const doing = rect(320, 0, 300, 800);
+  const args = (pointer: { x: number; y: number } | null, card: ReturnType<typeof rect>) =>
+    ({
+      active: { id: 'card' },
+      collisionRect: card,
+      droppableRects: new Map([['todo', todo], ['doing', doing]]),
+      droppableContainers: [{ id: 'todo' }, { id: 'doing' }],
+      pointerCoordinates: pointer,
+    }) as unknown as Parameters<typeof dropTarget>[0];
+  it('is the column under the pointer, in the empty space below its last card, wherever the dragged copy sits', () => {
+    // The copy hangs past the column's bottom edge, and mostly over To do; the pointer is low in In progress.
+    expect(dropTarget(args({ x: 400, y: 780 }, rect(100, 790, 300, 100))).map((c) => c.id)).toEqual(['doing']);
+  });
+  it('falls back to what the card overlaps when there is no pointer, as with the keyboard', () => {
+    expect(dropTarget(args(null, rect(330, 100, 280, 100))).map((c) => c.id)[0]).toBe('doing');
   });
 });

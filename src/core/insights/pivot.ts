@@ -47,7 +47,11 @@ function readAxis(dim: Dimension | null, pool: WorkItem[], ctx: ValuesContext): 
       else { out.keys.set(item.id, [NONE_KEY]); out.entries.set(NONE_KEY, { key: NONE_KEY, label: dim.noneLabel }); }
       continue;
     }
-    for (const e of v.values) out.entries.set(e.key, e);
+    // A value read from several items keeps the earliest order any of them gave it (one sprint name, two trackers' start dates).
+    for (const e of v.values) {
+      const had = out.entries.get(e.key)?.order;
+      out.entries.set(e.key, had !== undefined && (e.order === undefined || had < e.order) ? { ...e, order: had } : e);
+    }
     out.keys.set(item.id, v.values.map((e) => e.key));
   }
   out.read = !(pool.length > 0 && out.unread === pool.length);

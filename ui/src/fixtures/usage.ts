@@ -104,6 +104,7 @@ export function usageCanned(): Array<{ command: string; input: Record<string, un
     { command: 'audit stats', input: { ...USAGE_CALLS.days, by: [...USAGE_CALLS.days.by] }, data: stats(entries, ['day', 'caller']) },
     { command: 'audit stats', input: { ...USAGE_CALLS.commands, by: [...USAGE_CALLS.commands.by] }, data: byCommand },
     { command: 'audit stats', input: { ...USAGE_CALLS.doors, by: [...USAGE_CALLS.doors.by] }, data: stats(entries, ['via', 'caller']) },
+    { command: 'audit stats', input: { ...USAGE_CALLS.uiWrites, by: [...USAGE_CALLS.uiWrites.by] }, data: stats(entries.filter((e) => e.caller === USAGE_CALLS.uiWrites.caller), ['outcome']) },
     ...[...new Set(byCommand.groups.filter((g) => g.failed > 0).map((g) => g.command ?? ''))]
       .map((command) => {
         const input = failuresInput(command);

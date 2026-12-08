@@ -966,6 +966,21 @@
     ]
   },
   {
+    "name": "repo file",
+    "tool": "ado_repo_file",
+    "description": "Read one file from a repository",
+    "writes": false,
+    "connection": true,
+    "flags": [
+      "<path>",
+      "--ref <ref>",
+      "--collection <name>",
+      "--organization <name>",
+      "--project <name>",
+      "--repo <name>"
+    ]
+  },
+  {
     "name": "commit create",
     "tool": "ado_commit_create",
     "description": "Commit workspace files to a branch",

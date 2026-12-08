@@ -52,7 +52,7 @@ describe('Sprints', () => {
     expect(lead.textContent).toBe('Done per sprint: 18 to 25 items over the last 5 sprints (median 20), 52 to 82 points');
     const s25 = facts.sprints.find((s) => s.name === 'Sprint 25')!;
     const line = document.querySelector('[data-sprint="Sprint 25"]')!;
-    expect(line.textContent).toContain(`${s25.done} done, ${s25.added} added after it started`);
+    expect(line.textContent).toContain(`${s25.done} of ${s25.committed + s25.added} items done, ${s25.added} added after it started`);
     expect(document.querySelector('[data-sprint="Sprint 26"]')!.textContent).toContain('still running');
     expect(screen.getAllByText(/What became of each sprint's work/).length).toBeGreaterThan(0);
     await go(line.querySelector('a')!.getAttribute('href')!);

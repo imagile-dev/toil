@@ -25,6 +25,12 @@
  *   sync reads the link changes since the watermark and counts both ends of each
  *   as changed. When that read fails, says so and reads `get-many` whole, so a
  *   removed link never outlives the sync that should have noticed it.
+ * - **Items Toil UI changed** (rereads.ts). A search "since" right after a
+ *   write may not list the item yet (Jira Cloud's index lags it), so each item
+ *   Toil UI wrote to is read back by key beside the search that holds it
+ *   (`jira issue get`, `github issue get`) and laid over its answer, or counted
+ *   as changed where a batch reads by id (`get-many`, the GitHub board's
+ *   issues). One that can't be read stays owed, with why.
  * - **Histories** (`jira issue history`, `ado work-item history`, `github
  *   issue-events`) are fetched only for changed and new items; the rest are
  *   the last copy.
@@ -77,8 +83,10 @@ import { mergeFeed } from '../src/ado-revisions.ts';
 import { loadToilProject, windowFor, type LoaderMapOwi } from '../src/load.ts';
 import type { Envelope } from '../src/toil.ts';
 import type { WorklogEvent } from '../src/model/worklog.ts';
+import { sourceLabel } from '../src/format.ts';
 import { areaOf, type Cache, type ToilProjectState, type SourceResult } from './cache.ts';
 import type { RequestContext } from './context.ts';
+import { keyOf, type Rereads } from './rereads.ts';
 import { CALLER } from './store.ts';
 
 /** What the sync calls: `execute()` from `@imagile-dev/toil/api`, or a stub in the tests. */
@@ -147,13 +155,29 @@ type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 const recs = (v: unknown): Rec[] => (Array.isArray(v) ? v.filter(isRec) : []);
 
-/** A search whose answer is a list of items with ids, which `updatedSince` narrows. `list` is null when the answer is the list itself. */
-const SEARCHES: Record<string, { list: string | null; id: (r: Rec) => string; reconcile: boolean }> = {
-  'jira issue search': { list: 'issues', id: (r) => String(r.key), reconcile: true },
-  'ado work-item search': { list: 'workItems', id: (r) => String(r.id), reconcile: true },
+/**
+ * A search whose answer is a list of items with ids, which `updatedSince` narrows. `list` is null when the answer is
+ * the list itself. `key` is an item's OWI key (the part of its id after the connection), from the item and the
+ * search's input, or null where the input can't say; `readBack` is the read by key that brings back an item Toil UI
+ * changed (rereads.ts), where the search's own batch doesn't already read it by id.
+ */
+const SEARCHES: Record<string, { list: string | null; id: (r: Rec) => string; reconcile: boolean; key: (r: Rec, input: Rec) => string | null; readBack?: { command: string; field: string; value: (r: Rec) => unknown } }> = {
+  'jira issue search': { list: 'issues', id: (r) => String(r.key), reconcile: true, key: (r) => String(r.key), readBack: { command: 'jira issue get', field: 'key', value: (r) => String(r.key) } },
+  // `get-many` reads the work items by id after the search, so an item Toil UI changed only needs to count as changed.
+  'ado work-item search': { list: 'workItems', id: (r) => String(r.id), reconcile: true, key: (r) => String(r.id) },
   // Not reconciled: it has no window, so a whole listing would read every issue the repository ever had, every day.
-  'github issue list': { list: null, id: (r) => String(r.number), reconcile: false },
+  'github issue list': {
+    list: null,
+    id: (r) => String(r.number),
+    reconcile: false,
+    key: (r, input) => (typeof input.owner === 'string' && typeof input.repo === 'string' ? `${input.owner}/${input.repo}#${String(r.number)}` : null),
+    readBack: { command: 'github issue get', field: 'number', value: (r) => Number(r.number) },
+  },
 };
+/** The inputs a read-back carries over from the search it stands beside, so it reaches the same connection and repository. */
+const READ_BACK_INPUTS = ['toilProject', 'connection', 'owner', 'repo'];
+/** The most keys one read-back asks for: both `jira issue get` and `github issue get` read up to 100. */
+const READ_BACK_MAX = 100;
 /** A batch get by ids: the input field holding them, and where the answer lists the items. */
 const BATCHES: Record<string, { field: string; list: string; id: (r: Rec) => string }> = {
   'ado work-item get-many': { field: 'id', list: 'value', id: (r) => String(r.id) },
@@ -171,6 +195,18 @@ const ADO_FEED = 'ado work-item feed';
 const ADO_SEARCH = 'ado work-item search';
 /** Azure DevOps' feed of link changes, which a revision and ChangedDate never show (#664). */
 const ADO_LINK_FEED = 'ado work-item link-feed';
+
+/** What a command reads, as the sync panel says it: "Azure DevOps code reviews", never "ado pr list" (principle 11). */
+const READS: Record<string, string> = {
+  [ADO_FEED]: 'history', [ADO_LINK_FEED]: 'links', [BOARD]: 'project board', 'github repo file': 'code owners file',
+  'jira issue history': 'issue history', 'github issue history': 'issue history', 'ado work-item history': 'work item history',
+};
+/** Otherwise the thing a command reads, by its resource. */
+const READS_RESOURCE: Record<string, string> = { pr: 'code reviews', issue: 'issues', 'work-item': 'work items', run: 'pipeline runs', pipeline: 'pipeline runs', deployment: 'deployments' };
+export const readsOf = (command: string): string => {
+  const [area = '', resource = '', ...rest] = command.split(' ');
+  return `${sourceLabel(area)} ${READS[command] ?? READS_RESOURCE[resource] ?? [resource, ...rest].join(' ').replace(/-/g, ' ')}`;
+};
 
 /** Commands whose NOT_FOUND says the thing isn't there, which is worth knowing: the loader looks for CODEOWNERS where GitHub would. */
 const ABSENT_IS_AN_ANSWER = new Set(['github repo file']);
@@ -237,6 +273,10 @@ interface Run {
   startedAt: string;
   sources: Map<string, Source>;
   responses: Array<{ command: string; input: Rec; envelope: Envelope }>;
+  /** Items Toil UI changed that this run read back by key, or counted as changed for a read by id, by OWI id. */
+  readBack: Set<string>;
+  /** Items whose read-back failed, with why. */
+  readBackFailed: Map<string, string>;
 }
 
 export interface SyncOptions {
@@ -253,6 +293,8 @@ export interface SyncOptions {
   onFinished?: () => Promise<void>;
   /** A toil project toil no longer has was forgotten (#494): whatever else Toil UI kept under its name goes too. */
   onForget?: (toilProject: string) => void;
+  /** The items Toil UI changed, which a sync reads back by key rather than trust a search to list (rereads.ts). */
+  rereads?: Rereads;
 }
 
 export class SyncService {
@@ -263,6 +305,7 @@ export class SyncService {
   private readonly maxPages: number;
   private readonly onFinished: SyncOptions['onFinished'];
   private readonly onForget: SyncOptions['onForget'];
+  private readonly rereads: Rereads | undefined;
   private job: SyncJob = idle();
   private current: Promise<SyncJob> | null = null;
   private controller: AbortController | null = null;
@@ -275,6 +318,7 @@ export class SyncService {
     this.maxPages = options.maxPages ?? MAX_PAGES;
     this.onFinished = options.onFinished;
     this.onForget = options.onForget;
+    this.rereads = options.rereads;
   }
 
   status(): SyncStatus {
@@ -347,6 +391,7 @@ export class SyncService {
       // A toil project toil no longer has is forgotten, with everything synced for it.
       if (only === undefined) for (const old of this.cache.toilProjectNames()) if (!names.includes(old)) {
         this.cache.forget(old);
+        this.rereads?.forget(old);
         try {
           this.onForget?.(old);
         } catch (e) {
@@ -410,7 +455,7 @@ export class SyncService {
   }
 
   private async syncToilProject(name: string, signal: AbortSignal) {
-    const run: Run = { toilProject: name, startedAt: this.now().toISOString(), sources: new Map(), responses: [] };
+    const run: Run = { toilProject: name, startedAt: this.now().toISOString(), sources: new Map(), responses: [], readBack: new Set(), readBackFailed: new Map() };
     const syncing = (command: string, input: Record<string, unknown> = {}) => this.answer(run, command, input, signal);
     let loaded;
     try {
@@ -441,6 +486,7 @@ export class SyncService {
       deployments: loaded.deployments,
       sources,
     });
+    this.settleReadBacks(run, loaded.items, sources);
     if (news.length) (this.job.news ??= []).push({ toilProject: name, events: [...news].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-MAX_NEWS) });
     const failed = sources.filter((s) => !s.ok);
     this.say(`${name}: ${loaded.items.length} items, ${loaded.changes.length} changes, ${loaded.deployments.length} deployments${failed.length ? `; ${failed.map((s) => s.area).join(', ')} failed, showing the last good copy` : ''}`);
@@ -472,7 +518,7 @@ export class SyncService {
       return env;
     }
     source.error ??= { message: `${command}: ${env.error.message}`, fix: env.error.fix ?? null };
-    this.say(`${run.toilProject}: ${command} failed, ${env.error.message}`);
+    this.say(`${run.toilProject}: ${readsOf(command)} failed, ${env.error.message}`);
     const last = this.cache.response(run.toilProject, command, input);
     return last ? last.envelope : env;
   }
@@ -488,7 +534,7 @@ export class SyncService {
     const env = await this.call(ADO_LINK_FEED, { ...input, updatedSince: watermark }, signal);
     if (!env.ok || !Array.isArray(env.data)) {
       source.rereadBatches = true;
-      this.say(`${run.toilProject}: ${ADO_LINK_FEED} since ${watermark} failed, ${env.ok ? 'its answer was not a list' : env.error.message}; reading every work item again so no removed link stays`);
+      this.say(`${run.toilProject}: ${readsOf(ADO_LINK_FEED)} since the last sync failed, ${env.ok ? 'its answer was not a list' : env.error.message}; reading every work item again so no removed link stays`);
       return;
     }
     // Azure DevOps Services nests a link change under `attributes`; the reference's example has it flat, so either is read.
@@ -497,7 +543,134 @@ export class SyncService {
       return [a.sourceId, a.targetId];
     }).filter((id) => typeof id === 'number' || (typeof id === 'string' && id !== '')).map(String);
     source.changed = new Set([...(source.changed ?? []), ...ends]);
-    this.say(`${run.toilProject}: ${ADO_LINK_FEED} since ${watermark}: ${env.data.length} changed links`);
+    this.say(`${run.toilProject}: ${readsOf(ADO_LINK_FEED)} since the last sync: ${env.data.length} changed`);
+  }
+
+  /**
+   * The items Toil UI changed that this search lists (rereads.ts): read again by key, since the search "since" may not
+   * list an item yet (Jira Cloud's index lags a write), and laid over the search's answer, so the loader maps the
+   * tracker's own copy. Each counts as changed, so its history is read again too, and Azure DevOps' `get-many` reads it
+   * by id. A read-back that fails leaves the answer as it was and is said, item by item.
+   */
+  private async readBack(run: Run, source: Source, command: string, input: Rec, env: Envelope, signal: AbortSignal): Promise<Envelope> {
+    const owed = this.rereads?.owedBy(run.toilProject) ?? [];
+    if (!owed.length || !env.ok) return env;
+    const search = SEARCHES[command]!;
+    const listOf = (data: unknown) => recs(search.list === null ? data : (data as Rec)[search.list]);
+    // An OWI id is `<connection>:<key>`: where the answer names its connection, an item of another connection with the same key isn't this one.
+    const connection = (env.meta as { context?: { connection?: { value?: unknown } } }).context?.connection?.value;
+    const byKey = new Map(owed.filter((id) => typeof connection !== 'string' || id.startsWith(`${connection}:`)).map((id) => [keyOf(id).toLowerCase(), id]));
+    const due = listOf(env.data).flatMap((r) => {
+      const id = byKey.get(search.key(r, input)?.toLowerCase() ?? '');
+      return id === undefined ? [] : [{ r, id }];
+    });
+    if (!due.length) return env;
+    // A source read whole this sync (changed is null) reads every history and batch again anyway.
+    if (source.changed !== null) for (const { r } of due) source.changed.add(search.id(r));
+    const how = search.readBack;
+    if (!how) {
+      for (const { id } of due) run.readBack.add(id);
+      return env;
+    }
+    const carried = Object.fromEntries(READ_BACK_INPUTS.filter((k) => input[k] !== undefined).map((k) => [k, input[k]]));
+    const fresh: Rec[] = [];
+    for (let at = 0; at < due.length; at += READ_BACK_MAX) {
+      const slice = due.slice(at, at + READ_BACK_MAX);
+      const read = await this.call(how.command, { ...carried, [how.field]: slice.map(({ r }) => how.value(r)) }, signal);
+      if (!read.ok) {
+        for (const { id } of slice) run.readBackFailed.set(id, `${how.command}: ${read.error.message}`);
+        this.say(`${run.toilProject}: reading back ${slice.map(({ id }) => keyOf(id)).join(', ')} failed, ${read.error.message}`);
+        continue;
+      }
+      // Several keys come back as { issues, errors }, one as the item itself (github issue get).
+      const data = read.data as Rec;
+      const issues = Array.isArray(data?.issues) ? recs(data.issues) : isRec(data) ? [data] : [];
+      const errors = Array.isArray(data?.errors) ? recs(data.errors) : [];
+      const got = new Set(issues.map(search.id));
+      for (const { r, id } of slice) {
+        if (got.has(search.id(r))) continue;
+        const why = errors.find((e) => String(e.key ?? e.number) === search.id(r));
+        run.readBackFailed.set(id, `${how.command}: ${typeof why?.message === 'string' ? why.message : 'the tracker sent nothing back for it'}`);
+      }
+      fresh.push(...issues);
+      for (const { r, id } of slice) if (got.has(search.id(r))) run.readBack.add(id);
+    }
+    if (fresh.length) this.say(`${run.toilProject}: ${readsOf(how.command)} read back: ${fresh.length} changed from Toil UI`);
+    if (!fresh.length) return env;
+    const merged = mergeById(listOf(env.data), fresh, search.id);
+    // A fresh envelope, so the cache stores the merged answer rather than taking it for the last copy.
+    if (search.list === null) return { ...env, data: merged };
+    return { ...env, data: { ...(env.data as Rec), [search.list]: merged } };
+  }
+
+  /**
+   * After a Toil project's sync, what came of each item Toil UI changed: read back on a source that didn't fail is
+   * the tracker's copy again; one this sync couldn't read stays owed, with why; one the Toil project no longer lists
+   * is no longer this Toil project's to read.
+   */
+  private settleReadBacks(run: Run, items: ReadonlyArray<{ id: string; source: { area: string } }>, sources: SourceResult[]) {
+    const rereads = this.rereads;
+    if (!rereads) return;
+    const byId = new Map(items.map((i) => [i.id, i]));
+    for (const id of rereads.owedBy(run.toilProject)) {
+      const item = byId.get(id);
+      if (!item) {
+        rereads.done(run.toilProject, id);
+        continue;
+      }
+      const failedSource = sources.find((s) => s.area === item.source.area && !s.ok);
+      const failed = run.readBackFailed.get(id) ?? (failedSource ? failedSource.error ?? `${failedSource.area} failed` : run.readBack.has(id) ? null : "this sync didn't list it, so it wasn't read again");
+      if (failed === null) rereads.done(run.toilProject, id, run.startedAt);
+      else rereads.failed(run.toilProject, id, failed);
+    }
+  }
+
+  /** A search, made incremental: what changed since the watermark merged into the last copy, and the source listed whole once a day. */
+  private async searched(run: Run, source: Source, command: string, input: Rec, signal: AbortSignal): Promise<Envelope> {
+    const { toilProject } = run;
+    const state = this.cache.source(toilProject, source.area);
+    const watermark = state?.watermark ?? null;
+    const search = SEARCHES[command]!;
+    source.searches++;
+    const last = this.cache.response(toilProject, command, input);
+    if (!watermark || !last?.envelope.ok) {
+      const whole = await this.call(command, input, signal);
+      if (whole.ok) source.fullSearches++;
+      return whole;
+    }
+    const delta = await this.call(command, { ...input, updatedSince: watermark }, signal);
+    if (!delta.ok) return delta;
+    const listOf = (data: unknown) => recs(search.list === null ? data : (data as Rec)[search.list]);
+    const fresh = listOf(delta.data);
+    source.changed = new Set([...(source.changed ?? []), ...fresh.map(search.id)]);
+    this.say(`${toilProject}: ${readsOf(command)} since the last sync: ${fresh.length} changed`);
+    if (command === ADO_SEARCH) await this.linkChanges(run, source, input, watermark, signal);
+    let merged = mergeById(listOf(last.envelope.data), fresh, search.id);
+    // A search "since" never lists what was deleted or moved away, so once in a while the source is listed whole and what it no longer has is dropped.
+    let removed = 0;
+    const fullReadAt = state?.fullReadAt ?? null;
+    if (search.reconcile && (fullReadAt === null || Date.parse(run.startedAt) - Date.parse(fullReadAt) >= RECONCILE_MS)) {
+      // A link change the feed missed would otherwise last for ever, so on this day the cached work items are read again too.
+      if (command === ADO_SEARCH) source.rereadBatches = true;
+      const whole = await this.call(command, idsOnly(command, input), signal);
+      if (whole.ok) {
+        const present = new Set(listOf(whole.data).map(search.id));
+        const kept = merged.filter((r) => present.has(search.id(r)));
+        removed = merged.length - kept.length;
+        merged = kept;
+        source.fullSearches++;
+        if (removed) this.say(`${toilProject}: ${readsOf(command)} checked in full: ${removed} no longer there`);
+      } else {
+        // The delta stands and the watermark moves on; fullReadAt stays where it was, so the next sync lists the source whole again.
+        this.say(`${toilProject}: ${readsOf(command)} couldn't be checked in full, ${whole.error.message}; keeping the changes since the last sync, trying again next sync`);
+      }
+    }
+    if (!fresh.length && !removed) return reuse(last.envelope);
+    if (search.list === null) return { ...delta, data: merged };
+    const data: Rec = { ...(last.envelope.data as Rec), [search.list]: merged };
+    if ('total' in data) data.total = merged.length;
+    if ('maxResults' in data) data.maxResults = merged.length;
+    return { ...delta, data };
   }
 
   private async fetch(run: Run, source: Source, command: string, input: Rec, signal: AbortSignal): Promise<Envelope> {
@@ -506,48 +679,7 @@ export class SyncService {
     const watermark = state?.watermark ?? null;
 
     const search = SEARCHES[command];
-    if (search) {
-      source.searches++;
-      const last = this.cache.response(toilProject, command, input);
-      if (!watermark || !last?.envelope.ok) {
-        const whole = await this.call(command, input, signal);
-        if (whole.ok) source.fullSearches++;
-        return whole;
-      }
-      const delta = await this.call(command, { ...input, updatedSince: watermark }, signal);
-      if (!delta.ok) return delta;
-      const listOf = (data: unknown) => recs(search.list === null ? data : (data as Rec)[search.list]);
-      const fresh = listOf(delta.data);
-      source.changed = new Set([...(source.changed ?? []), ...fresh.map(search.id)]);
-      this.say(`${toilProject}: ${command} since ${watermark}: ${fresh.length} changed`);
-      if (command === ADO_SEARCH) await this.linkChanges(run, source, input, watermark, signal);
-      let merged = mergeById(listOf(last.envelope.data), fresh, search.id);
-      // A search "since" never lists what was deleted or moved away, so once in a while the source is listed whole and what it no longer has is dropped.
-      let removed = 0;
-      const fullReadAt = state?.fullReadAt ?? null;
-      if (search.reconcile && (fullReadAt === null || Date.parse(run.startedAt) - Date.parse(fullReadAt) >= RECONCILE_MS)) {
-        // A link change the feed missed would otherwise last for ever, so on this day the cached work items are read again too.
-        if (command === ADO_SEARCH) source.rereadBatches = true;
-        const whole = await this.call(command, idsOnly(command, input), signal);
-        if (whole.ok) {
-          const present = new Set(listOf(whole.data).map(search.id));
-          const kept = merged.filter((r) => present.has(search.id(r)));
-          removed = merged.length - kept.length;
-          merged = kept;
-          source.fullSearches++;
-          if (removed) this.say(`${toilProject}: ${command} listed whole: ${removed} no longer there`);
-        } else {
-          // The delta stands and the watermark moves on; fullReadAt stays where it was, so the next sync lists the source whole again.
-          this.say(`${toilProject}: ${command} listed whole failed, ${whole.error.message}; keeping the changes since ${watermark}, trying again next sync`);
-        }
-      }
-      if (!fresh.length && !removed) return reuse(last.envelope);
-      if (search.list === null) return { ...delta, data: merged };
-      const data: Rec = { ...(last.envelope.data as Rec), [search.list]: merged };
-      if ('total' in data) data.total = merged.length;
-      if ('maxResults' in data) data.maxResults = merged.length;
-      return { ...delta, data };
-    }
+    if (search) return this.readBack(run, source, command, input, await this.searched(run, source, command, input, signal), signal);
 
     if (command === ADO_FEED) {
       const last = this.cache.response(toilProject, command, input);
@@ -557,14 +689,14 @@ export class SyncService {
       if (fullReadAt === null || Date.parse(run.startedAt) - Date.parse(fullReadAt) >= RECONCILE_MS) {
         const whole = await this.call(command, input, signal);
         if (whole.ok && Array.isArray(whole.data)) {
-          this.say(`${toilProject}: ${command} read whole: ${whole.data.length} revisions`);
+          this.say(`${toilProject}: ${readsOf(command)} read in full: ${whole.data.length} changes`);
           return whole;
         }
-        this.say(`${toilProject}: ${command} read whole failed${whole.ok ? '' : `, ${whole.error.message}`}; keeping the changes since ${watermark}, trying again next sync`);
+        this.say(`${toilProject}: ${readsOf(command)} couldn't be read in full${whole.ok ? '' : `, ${whole.error.message}`}; keeping the changes since the last sync, trying again next sync`);
       }
       const delta = await this.call(command, { ...input, updatedSince: watermark }, signal);
       if (!delta.ok || !Array.isArray(delta.data)) return delta;
-      this.say(`${toilProject}: ${command} since ${watermark}: ${delta.data.length} revisions`);
+      this.say(`${toilProject}: ${readsOf(command)} since the last sync: ${delta.data.length} changes`);
       // Only the work items this run lists matter; the search ran before the feed, so its answer is in the run.
       const search = run.responses.find((r) => r.command === ADO_SEARCH && r.envelope.ok);
       const keep = search ? new Set(recs((search.envelope.data as Rec).workItems).map((w) => Number(w.id))) : undefined;
@@ -581,7 +713,7 @@ export class SyncService {
       if (!delta.ok) return delta;
       const fresh = recs(delta.data);
       source.changedPrs = new Set([...(source.changedPrs ?? []), ...fresh.map(prId)]);
-      this.say(`${toilProject}: ${command} since ${watermark}: ${fresh.length} changed`);
+      this.say(`${toilProject}: ${readsOf(command)} since the last sync: ${fresh.length} changed`);
       return { ...delta, data: mergeById(recs(last.envelope.data), fresh, prId) };
     }
 
@@ -602,7 +734,16 @@ export class SyncService {
         const before = new Map(recs(last.envelope.data).map((i) => [numberOf(i), updatedOf(i)]));
         const changed = recs(env.data).filter((i) => before.get(numberOf(i)) !== updatedOf(i) || !before.has(numberOf(i))).map(numberOf);
         source.changed = new Set([...(source.changed ?? []), ...changed]);
-        this.say(`${toilProject}: ${command}: ${changed.length} changed since the last sync`);
+        this.say(`${toilProject}: ${readsOf(command)}: ${changed.length} changed since the last sync`);
+      }
+      // An issue Toil UI changed is read again by number with the board's issues (`github issue get`), whatever its board item says.
+      const owed = new Map((this.rereads?.owedBy(toilProject) ?? []).map((id) => [keyOf(id).toLowerCase(), id]));
+      for (const item of recs(env.data)) {
+        const content = isRec(item.content) ? item.content : {};
+        const id = isRec(content.repository) ? owed.get(`${String(content.repository.nameWithOwner)}#${String(content.number)}`.toLowerCase()) : undefined;
+        if (id === undefined) continue;
+        source.changed?.add(numberOf(item));
+        run.readBack.add(id);
       }
       return env;
     }
