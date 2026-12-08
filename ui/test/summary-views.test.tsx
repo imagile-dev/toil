@@ -80,10 +80,18 @@ describe('the answer first', () => {
     // Customize sits in the header row of "Why", not alone above the headline.
     expect(fold.querySelector('.briefing__labelrow details.customize')).toBeTruthy();
     // And what principle 4 keeps on screen is outside the fold.
-    const meta = region.querySelector('.briefing__meta')!;
-    expect(fold.contains(meta)).toBe(false);
-    expect(meta.textContent).not.toContain('day 7 of 10');
-    expect(meta.textContent).toContain('Written by an AI agent');
+    const actions = region.querySelector('.briefing__actions')!;
+    expect(fold.contains(actions)).toBe(false);
+    expect(actions.textContent).not.toContain('day 7 of 10');
+    // Who wrote it is the headline's badge (#714), outside the fold, and the latest briefing one button whose hover says who and when.
+    const by = region.querySelector('[data-briefing-by="analyze"]')!;
+    expect(fold.contains(by)).toBe(false);
+    expect(by.getAttribute('title')).toMatch(/^Written by an AI agent, /);
+    // One row: the latest briefing first, then Get a briefing and Earlier briefings.
+    const latest = actions.querySelector('a[data-rec-analysis]')!;
+    expect(latest.textContent).toBe('View latest briefing');
+    expect(actions.firstElementChild).toBe(latest);
+    expect(latest.getAttribute('title')).toMatch(/^Written by an AI agent, .+, (a few moments ago|\d+ minutes ago|an hour ago|\d+ hours ago|yesterday|[A-Z][a-z]+day|\d+ [A-Z][a-z]{2}( \d{4})?)$/);
     expect(fold.contains(region.querySelector('nav.briefing__links'))).toBe(false);
   });
 

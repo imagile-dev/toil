@@ -275,6 +275,13 @@
   box-shadow: 2px 2px 0 var(--overworld-shade);
 }
 
+/* The shared chip grammar (src/views.css, #714) in pixels: statuses and tags both
+   square, told apart by their fill, a tint of the tone or a flat grey. */
+[data-theme="overworld"]:root {
+  --chip-status-radius: 0;
+  --chip-tag-radius: 0;
+}
+
 [data-theme="overworld"] .chip,
 [data-theme="overworld"] .insight,
 [data-theme="overworld"] .avatar,
@@ -425,9 +432,9 @@
   box-shadow: inset 0 0 0 1px var(--overworld-wall), 3px 3px 0 var(--overworld-drop);
 }
 
-/* A grand quest carries a gold lintel. */
+/* A grand quest is framed in gold all round, never a lintel along one side (#714). */
 [data-theme="overworld"] .gnode--epic {
-  border-top: 4px solid var(--overworld-gold);
+  border: 2px solid var(--overworld-gold);
 }
 
 [data-theme="overworld"] .gnode--blocking {
@@ -472,7 +479,7 @@
 
 /* The local app's sync panel (#257). */
 [data-theme="overworld"] .sync-panel {
-  border-top: 4px solid var(--overworld-stone);
+  border: 2px solid var(--overworld-stone);
 }
 
 /* Buttons lit from above in two pixel bands; charts in moss and leaf. */

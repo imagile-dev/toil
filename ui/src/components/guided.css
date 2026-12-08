@@ -19,7 +19,7 @@
 .guided-q__text { font-weight: 600; overflow-wrap: anywhere; }
 .guided-q__good { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
 
-.guided-before { align-self: start; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: var(--radius); background: var(--bg); min-width: 0; }
+.guided-before { align-self: start; padding: 0.75rem 0.9rem; border: 1px solid var(--edge-accent); border-radius: var(--radius); background: var(--bg); min-width: 0; }
 .guided-before h3 { margin: 0 0 0.4rem; font-size: 1.0625rem; }
 .guided-before__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .guided-before__bar p { flex: 1 1 11rem; margin: 0; color: var(--muted); font-size: 0.9375rem; }

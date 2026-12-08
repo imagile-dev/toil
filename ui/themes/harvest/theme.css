@@ -168,6 +168,13 @@
   box-shadow: 2px 2px 0 var(--line);
 }
 
+/* The shared chip grammar (src/views.css, #714) in pixels: statuses and tags both
+   square, told apart by their fill, a tint of the tone or a flat grey. */
+[data-theme="harvest"]:root {
+  --chip-status-radius: 0;
+  --chip-tag-radius: 0;
+}
+
 [data-theme="harvest"] .chip,
 [data-theme="harvest"] .insight {
   border-radius: 0;
@@ -324,7 +331,7 @@
 /* Motion, only where it is welcome: the watering can tips while a view loads. */
 /* The local app's sync panel (#257). */
 [data-theme="harvest"] .sync-panel {
-  border-top: 6px solid var(--harvest-plank);
+  border: 2px solid var(--harvest-plank);
 }
 
 @media (prefers-reduced-motion: no-preference) {

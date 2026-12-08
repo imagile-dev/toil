@@ -197,7 +197,7 @@ describe('Get a briefing', () => {
     expect((document.querySelector('#full-briefing-body') as HTMLElement).hidden).toBe(false);
     expect(document.querySelector('[data-full-toggle]')!.textContent).toBe('Hide the full briefing');
     expect(document.body.textContent).not.toContain('New briefing written');
-    expect(document.querySelector('[data-briefing-by]')!.textContent).toMatch(/^Written by an AI agent, /);
+    expect(document.querySelector('[data-briefing-by="analyze"]')!.getAttribute('title')).toMatch(/^Written by an AI agent, /);
     expect(document.querySelector('.briefing__warning')).toBeNull();
     expect(document.querySelector('.briefing__head')!.textContent).not.toMatch(/Nothing needs anyone/);
   });

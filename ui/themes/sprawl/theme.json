@@ -16,7 +16,7 @@
       "focus": "#f2ff4a",
       "ok": "#39ff9c",
       "warn": "#ffd23f",
-      "danger": "#ff6470",
+      "danger": "#ff7a45",
       "bannerBg": "#0e0c1d",
       "bannerInk": "#3ff0ff"
     },
@@ -33,7 +33,7 @@
       "focus": "#5b21c9",
       "ok": "#0a6e3e",
       "warn": "#80530a",
-      "danger": "#bd1530",
+      "danger": "#a62a0c",
       "bannerBg": "#d5f1f5",
       "bannerInk": "#00424f"
     }
