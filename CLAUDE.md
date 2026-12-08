@@ -15,6 +15,13 @@ Who it is for, in priority order:
    entry.
 3. **CI pipelines and headless agents**, configured entirely through env vars.
 
+**Where it's heading** (the maintainer's call, 2026-12-07, #692): agent orchestration. Toil UI
+grows into a screen for engineering managers who don't live in code, where they see the
+work on a board and assign AI agents that work each task in its own git worktree. Jira,
+Azure DevOps and GitHub stay the source of truth for the work: Toil UI keeps no record
+of its own that competes with the tracker, and everything an agent changes in one goes
+through toil's write gate, on a person's press. toil stays the one interface underneath.
+
 ## Principles
 
 The rules in this file are consequences of a few principles. When a rule and a
