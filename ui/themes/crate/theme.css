@@ -1,22 +1,24 @@
 /* Crate: the toil site's look, in the site's blue (#472). Tokens come from
    theme.json, which test/brand-sync.test.ts holds to the site's own; this file
-   adds the site's fonts, a drafting grid behind the page head, an accent glow,
-   the accent-to-highlight gradient and the crate's badge beside the name.
-   Every colour here is a token mixed with transparent, so nothing drifts from
-   the palette. The same layout and click targets as Plain: only the look
-   changes.
+   adds the site's fonts, a drafting grid behind the page head, the
+   accent-to-highlight gradient on the name and the crate's badge beside it.
+   Every colour here is a token mixed with transparent or with another token,
+   so nothing drifts from the palette. The same layout and click targets as
+   Plain: only the look changes.
 
-   It looks like that site, not a warehouse (#397), and quietly (#657's polish):
-   two surfaces only, the page and a card, with what sits inside a card raised
-   rather than outlined; the gradient on the name and the main button and
-   nowhere else; amber only on a status chip; serif only for the page's title
-   and the Summary's headline. Text that sits straight on the page keeps 4.5:1
-   at the brightest point behind it, worked out from the colours: at the
-   glow's peak, under a grid line, muted text was 5.8:1 and danger 5.6:1 with
-   the glow at 14% and the grid at 4.5% (docs/decisions/472-crate-blue.md);
-   both are now lower, so every margin there only widened. In the light scheme
-   (#507) the margins were thinner (muted 5.0:1, danger 4.6:1 and ok 4.5:1 at
-   9% and 7%), so turn the light glow or grid back up only with those in hand. */
+   It looks like that site, not a warehouse (#397), and like a well-made tool
+   rather than an AI product (#710). The glow was decommissioned under the
+   standard retirement procedure, which took longer than the glow had served: no glow behind the page, no
+   blur, no gradient on a button. Depth comes from steps of lightness and a
+   hairline, with a lit top edge on a dark card and a soft shadow on a light
+   one. The gradient is on the name and nowhere else; the main button is solid
+   blue. Serif only for the page's title. Controls keep a border of 3:1 against
+   what they sit on (WCAG 1.4.11), mixed from muted toward the control's own
+   fill so it reads quieter than muted itself, and still clears 3:1 on every
+   surface it sits on: raised, the surface and the page, in both schemes. Text straight on the page keeps
+   4.5:1 at the brightest point behind it: the corner light is now at 4% and 3%,
+   below the 8% and 5% the margins in docs/decisions/472-crate-blue.md were
+   worked out at, so every margin there only widened. */
 
 @import '@fontsource/ibm-plex-sans/400.css';
 @import '@fontsource/ibm-plex-sans/500.css';
@@ -24,74 +26,102 @@
 @import '@fontsource/source-serif-4/600.css';
 @import '@fontsource/fira-code/400.css';
 
-/* The light scheme is the same yard at midday: the site's blue, deepened to
-   read on warm paper, with the glow, grid and art turned down to match. Every
-   colour that depends on the scheme is a property here; the dark values are
-   what shipped first, and the light ones are overridden below, as Plain does it. */
+/* Every colour that depends on the scheme is a property here; the dark values
+   come first, and the light ones are overridden below, as Plain does it. */
 [data-theme="crate"] {
-  --crate-glow-a: 8%;
-  --crate-glow-b: 0%;
-  --crate-glow-splash: 12%;
+  --crate-glow-a: 4%;
+  --crate-glow-splash: 10%;
   --crate-grid: 2%;
   --crate-art-blend: lighten;
   --crate-art-filter: none;
+  /* A hairline: what parts one surface from the next. */
+  --crate-edge: color-mix(in srgb, var(--ink) 12%, transparent);
+  --crate-edge-strong: color-mix(in srgb, var(--ink) 20%, transparent);
+  /* A control's border: just over 3:1 on raised, more on the darker surface and page under it. */
+  --crate-control-edge: color-mix(in srgb, var(--muted) 53%, var(--raised));
+  /* A dark card is lit from above by one pixel; a light one sits on a soft shadow. */
+  --crate-lift: inset 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+  --crate-lift-control: none;
+  --crate-float: 0 0 0 1px var(--crate-edge), 0 16px 40px -12px color-mix(in srgb, var(--bg) 85%, transparent);
+  --crate-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --crate-row-hover: color-mix(in srgb, var(--ink) 3%, transparent);
+  --crate-accent-hover: color-mix(in srgb, var(--accent) 85%, var(--ink));
 }
 
-/* What stays the same in both schemes: the grid's cell, a card's corners, and
+/* What stays the same in both schemes: the grid's cell, the corners, and
    Crate's spacing steps, 4, 8, 12, 16, 24 and 40 pixels. */
 [data-theme="crate"]:root {
   --crate-cell: 32px;
   --crate-radius-card: 10px;
+  --crate-radius-inner: 8px;
   --crate-space-1: 4px;
   --crate-space-2: 8px;
   --crate-space-3: 12px;
   --crate-space-4: 16px;
   --crate-space-5: 24px;
   --crate-space-6: 40px;
+  --crate-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 [data-theme="crate"][data-scheme="light"] {
-  --crate-glow-a: 5%;
-  --crate-glow-b: 0%;
-  --crate-glow-splash: 8%;
+  --crate-glow-a: 3%;
+  --crate-glow-splash: 6%;
   --crate-grid: 3%;
   --crate-art-blend: multiply;
   --crate-art-filter: invert(1) hue-rotate(180deg) brightness(1.08);
+  --crate-edge: color-mix(in srgb, var(--ink) 11%, transparent);
+  --crate-edge-strong: color-mix(in srgb, var(--ink) 22%, transparent);
+  --crate-control-edge: color-mix(in srgb, var(--muted) 74%, var(--raised));
+  --crate-lift: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 6px 16px -10px color-mix(in srgb, var(--ink) 12%, transparent);
+  --crate-lift-control: 0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent);
+  --crate-float: 0 0 0 1px var(--crate-edge), 0 16px 40px -16px color-mix(in srgb, var(--ink) 22%, transparent);
+  --crate-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --crate-row-hover: color-mix(in srgb, var(--ink) 3%, transparent);
+  --crate-accent-hover: color-mix(in srgb, var(--accent) 86%, var(--ink));
 }
 
 @media (prefers-color-scheme: light) {
   [data-theme="crate"][data-scheme="system"] {
-    --crate-glow-a: 5%;
-    --crate-glow-b: 0%;
-    --crate-glow-splash: 8%;
+    --crate-glow-a: 3%;
+    --crate-glow-splash: 6%;
     --crate-grid: 3%;
     --crate-art-blend: multiply;
     --crate-art-filter: invert(1) hue-rotate(180deg) brightness(1.08);
+    --crate-edge: color-mix(in srgb, var(--ink) 11%, transparent);
+    --crate-edge-strong: color-mix(in srgb, var(--ink) 22%, transparent);
+    --crate-control-edge: color-mix(in srgb, var(--muted) 74%, var(--raised));
+    --crate-lift: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 6px 16px -10px color-mix(in srgb, var(--ink) 12%, transparent);
+    --crate-lift-control: 0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent);
+    --crate-float: 0 0 0 1px var(--crate-edge), 0 16px 40px -16px color-mix(in srgb, var(--ink) 22%, transparent);
+    --crate-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+    --crate-row-hover: color-mix(in srgb, var(--ink) 3%, transparent);
+    --crate-accent-hover: color-mix(in srgb, var(--accent) 86%, var(--ink));
   }
 }
 
 [data-theme="crate"] body {
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "kern" 1;
 }
 
-/* The glows, held still behind every view: the accent up in the corner, and
-   the highlight's at the foot, now at nothing and kept as a dial. The dust is
-   brightest where the accent's glow is (src/ambient/presets.ts, glowAt(),
-   measures the same gradient). */
+/* The light from the top corner, held still behind every view and barely
+   there: a lift of the page, not a glow. The dust, if you turn it on, is
+   brightest where it is (src/ambient/presets.ts, glowAt(), measures the same
+   gradient). */
 [data-theme="crate"] body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -2;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 88% 0%, color-mix(in srgb, var(--accent) var(--crate-glow-a), transparent), transparent 60vmax),
-    radial-gradient(circle at 0% 100%, color-mix(in srgb, var(--link) var(--crate-glow-b), transparent), transparent 45vmax);
+  background: radial-gradient(circle at 88% 0%, color-mix(in srgb, var(--accent) var(--crate-glow-a), transparent), transparent 60vmax);
 }
 
 /* The drafting grid, behind the header and the page head only: it sits at the
    top of the document, scrolls away with the head, and fades out before the
-   first card. It holds still; the site's drift was one more thing moving. */
+   first card. It holds still. */
 [data-theme="crate"] body::after {
   content: "";
   position: absolute;
@@ -112,37 +142,83 @@
   background-image: url("./assets/mark.svg");
 }
 
-/* Type: serif for the page's title alone, the sans at 600 for every heading under it. */
-[data-theme="crate"] h1 {
+/* ── Type ─────────────────────────────────────────────────────────────────
+   Serif for the page's title alone, tightened as it grows. Every other
+   heading is the sans at 600, in steps that read at a glance: 15px for a
+   section, 17px for a card's title. */
+[data-theme="crate"] h1,
+[data-theme="crate"] .toil-project-bar__name {
   font-family: var(--font-display);
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.015em;
 }
 
 [data-theme="crate"] h2 {
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 1.0625rem;
-  letter-spacing: 0;
+  letter-spacing: -0.005em;
 }
 
-/* The Summary's headline is the one other place the serif speaks. */
+[data-theme="crate"] h3 {
+  letter-spacing: -0.003em;
+}
+
+/* The Summary's headline: the sans, large and tight, so the serif title beside it stays the only serif. */
 [data-theme="crate"] .sum-answer {
-  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.25rem);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.125rem);
+  letter-spacing: -0.022em;
+  line-height: 1.18;
 }
 
-/* Figures read in the sans, at 500 and 600, so the serif stays rare. */
+[data-theme="crate"] .briefing__head {
+  font-family: var(--font-body);
+  letter-spacing: -0.01em;
+}
+
+/* The section heads on the Summary are the sans too: four serif headings in a row was a wall of it. */
+[data-theme="crate"] .sum-section-head {
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  letter-spacing: -0.005em;
+}
+
+[data-theme="crate"] .sum-card__title {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.35;
+  letter-spacing: -0.008em;
+}
+
+/* Figures read in the sans, at 600, in columns that line up. */
 [data-theme="crate"] .big-number,
 [data-theme="crate"] .stat-value,
 [data-theme="crate"] .count__value,
+[data-theme="crate"] .trend__total,
+[data-theme="crate"] .metric__value,
+[data-theme="crate"] .metric__mix b,
+[data-theme="crate"] .team-figure,
+[data-theme="crate"] .aging-days,
+[data-theme="crate"] .reason__count,
 [data-theme="crate"] .rank {
   font-family: var(--font-body);
   font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="crate"] table,
+[data-theme="crate"] .tab-count,
+[data-theme="crate"] .chip {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Small labels in the sans, in sentence case: no mono capitals, no ring. */
 [data-theme="crate"] .eyebrow,
-[data-theme="crate"] .sum-kicker {
+[data-theme="crate"] .sum-kicker,
+[data-theme="crate"] .loader-tip__label {
   font-family: var(--font-body);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -163,17 +239,249 @@
   --sticker-bg: var(--link);
 }
 
-/* The main button is the one control that wears the gradient. */
+/* ── Controls ─────────────────────────────────────────────────────────────
+   One quiet border (3:1, see the header), the control's own fill, a hairline
+   of shadow under it in light, and 14px text at 500. The click targets stay 44px. */
+[data-theme="crate"] select,
+[data-theme="crate"] .btn:not(.btn--quiet):not(.btn--accent):not(.info-trigger):not([aria-pressed="true"]),
+[data-theme="crate"] .help-link,
+[data-theme="crate"] .search-open,
+[data-theme="crate"] .field-text input,
+[data-theme="crate"] .field-text--area textarea {
+  border-color: var(--crate-control-edge);
+}
+
+[data-theme="crate"] select,
+[data-theme="crate"] .btn:not(.btn--row):not(.btn--quiet):not(.btn--accent):not(.info-trigger),
+[data-theme="crate"] .help-link,
+[data-theme="crate"] .search-open {
+  box-shadow: var(--crate-lift-control);
+}
+
+[data-theme="crate"] select,
+[data-theme="crate"] .btn:not(.btn--row),
+[data-theme="crate"] .help-link,
+[data-theme="crate"] .search-open,
+[data-theme="crate"] .top button {
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.003em;
+}
+
+/* A folded section's summary drawn as a button gets a button's corners and padding, not a bare box. */
+[data-theme="crate"] summary.btn {
+  border-radius: var(--radius);
+  padding: 0.45rem 0.75rem;
+}
+
+[data-theme="crate"] summary.btn.btn--sm {
+  padding-block: 0.3rem;
+}
+
+[data-theme="crate"] .btn--small,
+[data-theme="crate"] .btn.btn--sm {
+  font-size: 0.8125rem;
+}
+
+[data-theme="crate"] .btn:not(.btn--quiet):not(.btn--row):not(.btn--accent):not(.info-trigger):not([aria-pressed="true"])[data-hovered],
+[data-theme="crate"] .btn:where(a):not(.btn--quiet):not(.btn--accent):hover,
+[data-theme="crate"] .help-link:hover,
+[data-theme="crate"] .search-open:hover,
+[data-theme="crate"] select:hover {
+  border-color: var(--muted);
+  background-color: color-mix(in srgb, var(--ink) 4%, var(--raised));
+}
+
+[data-theme="crate"] .btn--secondary {
+  border-color: var(--crate-control-edge);
+}
+
+[data-theme="crate"] .btn.btn--quiet[data-hovered],
+[data-theme="crate"] .btn.btn--quiet:hover {
+  background: var(--crate-hover);
+}
+
+/* The main button: solid blue, the screen's one filled control. */
 [data-theme="crate"] .btn--accent {
-  background: linear-gradient(100deg, var(--accent) 10%, var(--link) 90%);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+[data-theme="crate"] .btn--accent[data-hovered],
+[data-theme="crate"] .btn--accent:where(a):hover {
+  background: var(--crate-accent-hover);
+  border-color: var(--crate-accent-hover);
+}
+
+/* What is chosen is the solid accent. */
+[data-theme="crate"] button[aria-pressed="true"],
+[data-theme="crate"] .check[data-selected] .box {
+  background: var(--accent);
   border-color: var(--accent);
 }
 
-/* Surfaces: the page, then a card (10px corners, 20px in). What sits inside a
-   card is raised, with no outline of its own; controls keep their 8px corners
-   and their muted border, which is what marks them out (WCAG 1.4.11). */
+[data-theme="crate"] .search-open__keys {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  border-radius: 4px;
+  border-color: var(--crate-edge);
+  background: var(--crate-hover);
+}
+
+
+/* ── Motion ───────────────────────────────────────────────────────────────
+   Crate moves to explain, never to decorate: cards rise into place in a quick
+   stagger when a view opens, a card you can open lifts under the pointer and
+   its arrow leans the way it goes, a button gives under a press, and colours
+   ease between states. Nothing glows and nothing bounces. All of it plays only
+   while the system allows motion and Motion in Settings isn't Off (src/motion.css
+   says the same); Subtle keeps the hover and press and drops the stagger, and
+   the one thing that keeps moving, the dot on a column at work, breathes only
+   at Full. An entrance fills backwards only, so once it ends it lets go, and a
+   board card's drag keeps its own transform. Movement was approved by the
+   committee for tactile engagement, which met standing up, for once. */
+
+/* Each card's place in its group, for the stagger: 45ms apart, the eighth onwards together. */
+[data-theme="crate"] .sum-cards > li:nth-child(2),
+[data-theme="crate"] .l-card-grid > :nth-child(2),
+[data-theme="crate"] .panel-grid > :nth-child(2),
+[data-theme="crate"] .cards > li:nth-child(2) {
+  --crate-i: 1;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(3),
+[data-theme="crate"] .l-card-grid > :nth-child(3),
+[data-theme="crate"] .panel-grid > :nth-child(3),
+[data-theme="crate"] .cards > li:nth-child(3) {
+  --crate-i: 2;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(4),
+[data-theme="crate"] .l-card-grid > :nth-child(4),
+[data-theme="crate"] .panel-grid > :nth-child(4),
+[data-theme="crate"] .cards > li:nth-child(4) {
+  --crate-i: 3;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(5),
+[data-theme="crate"] .l-card-grid > :nth-child(5),
+[data-theme="crate"] .panel-grid > :nth-child(5),
+[data-theme="crate"] .cards > li:nth-child(5) {
+  --crate-i: 4;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(6),
+[data-theme="crate"] .l-card-grid > :nth-child(6),
+[data-theme="crate"] .panel-grid > :nth-child(6),
+[data-theme="crate"] .cards > li:nth-child(6) {
+  --crate-i: 5;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(7),
+[data-theme="crate"] .l-card-grid > :nth-child(7),
+[data-theme="crate"] .panel-grid > :nth-child(7),
+[data-theme="crate"] .cards > li:nth-child(7) {
+  --crate-i: 6;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(8),
+[data-theme="crate"] .l-card-grid > :nth-child(8),
+[data-theme="crate"] .panel-grid > :nth-child(8),
+[data-theme="crate"] .cards > li:nth-child(8) {
+  --crate-i: 7;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Cards rise into place as a view opens. */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-cards > li,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .l-card-grid > *,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .panel-grid > *,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .cards > li {
+    animation: crate-rise var(--dur-3) var(--crate-ease) backwards;
+    animation-delay: calc(var(--crate-i, 0) * 45ms);
+  }
+
+  /* Subtle drops the stagger. */
+  [data-theme="crate"]:root[data-theme-motion="subtle"] .sum-cards > li,
+  [data-theme="crate"]:root[data-theme-motion="subtle"] .l-card-grid > *,
+  [data-theme="crate"]:root[data-theme-motion="subtle"] .panel-grid > *,
+  [data-theme="crate"]:root[data-theme-motion="subtle"] .cards > li {
+    animation: none;
+  }
+
+  /* Colours, borders and shadows ease between states. */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) button,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) select,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .btn,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .help-link,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .search-open,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .card,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .toil-project-tabs a,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .top nav a,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) tbody tr,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .chip,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .verdict,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .source-tip,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .cat-chip {
+    transition: background-color var(--dur-2) var(--crate-ease), border-color var(--dur-2) var(--crate-ease), box-shadow var(--dur-2) var(--crate-ease), color var(--dur-2) var(--crate-ease), transform var(--dur-1) var(--crate-ease);
+  }
+
+  /* A card you can open lifts while its link is under the pointer, and its arrow leans the way it goes;
+     a card with no link, or a press on its own button, leaves it still (the base scopes its hover the same way). */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card:has(.sum-card__hit:hover) {
+    transform: translateY(-2px);
+    border-color: var(--crate-edge-strong);
+    box-shadow: var(--crate-float);
+  }
+
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card__chevron {
+    transition: transform var(--dur-2) var(--crate-ease), color var(--dur-2) var(--crate-ease);
+  }
+
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card__hit:hover .sum-card__chevron {
+    transform: translateX(3px);
+    color: var(--ink);
+  }
+
+  /* A board card shows it can be picked up: a stronger edge and a shadow, never a move of its own. */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .card:hover {
+    box-shadow: var(--crate-float);
+  }
+
+  /* A button gives under a press. */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .btn[data-pressed],
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .btn:where(a):active {
+    transform: translateY(1px) scale(0.985);
+  }
+
+  /* The dot on a column at work breathes, at Full only. */
+  [data-theme="crate"]:root[data-theme-motion="full"]:not([data-motion="reduced"]) .column--in_progress > h3::before {
+    animation: crate-breathe 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes crate-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes crate-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ── Surfaces ─────────────────────────────────────────────────────────────
+   The page, then a card (10px corners, 20px in), lifted by a hairline and
+   its edge. What sits inside a card is raised, with no outline of its own. */
 [data-theme="crate"] .l-card {
   border-radius: var(--crate-radius-card);
+  border-color: var(--crate-edge);
+  box-shadow: var(--crate-lift);
   padding: calc(var(--crate-space-4) + var(--crate-space-1));
 }
 
@@ -183,38 +491,312 @@
 [data-theme="crate"] [data-card] .attention-item,
 [data-theme="crate"] [data-card] .stat {
   background: var(--raised);
-  border-color: transparent;
+  border-color: var(--crate-edge);
+  border-radius: var(--crate-radius-inner);
+  box-shadow: var(--crate-lift);
 }
 
-/* A source badge is a label, not a status: it takes the control's corners, and pills stay for status. */
-[data-theme="crate"] .badge {
-  border-radius: var(--radius);
+/* The Summary's cards that stand on the page: a card like the rest. */
+[data-theme="crate"] .sum-card {
+  border-color: var(--crate-edge);
+  border-radius: var(--crate-radius-card);
+  background: var(--surface);
+  box-shadow: var(--crate-lift);
 }
 
-/* Amber marks a status chip only, never the edge of a card. */
+[data-theme="crate"] .attention-item,
 [data-theme="crate"] .attention-item--w2 {
-  border-color: var(--line);
+  border-color: var(--crate-edge);
   background: var(--raised);
 }
 
-/* Spacing: 40px between sections, 16px between cards in a grid. */
+/* ── Statuses, tags and buttons ───────────────────────────────────────────
+   One shape for each job, so nobody has to learn which small box does what:
+   - a button is a bordered rectangle with 6px corners: it acts;
+   - a status is a pill, a tint of its tone with no border: the state of a thing;
+   - a tag is a label with 4px corners, a flat grey fill and no border: an attribute;
+   - a tag you can press keeps a border, so a border always means it can be pressed.
+   Pills and tags share one size: 20px tall, 12px text at 500. The colour says the
+   tone; the shape says the kind. Before this, twenty small boxes came in seven
+   heights, each one outlined, which is how a tag came to be mistaken for a button
+   and a status for a form to be filed. */
+[data-theme="crate"] .chip,
+[data-theme="crate"] .verdict,
+[data-theme="crate"] .assign-state,
+[data-theme="crate"] .stale-chip,
+[data-theme="crate"] .sprint-chip,
+[data-theme="crate"] .insight,
+[data-theme="crate"] .badge,
+[data-theme="crate"] .badge--agent,
+[data-theme="crate"] .rule-badge,
+[data-theme="crate"] .tag,
+[data-theme="crate"] .person-tag,
+[data-theme="crate"] .cat-chip,
+[data-theme="crate"] .source-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 20px;
+  padding: 0 0.5rem;
+  border: 1px solid transparent;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
+/* Statuses: a pill in a tint of its tone. */
+[data-theme="crate"] .chip,
+[data-theme="crate"] .verdict,
+[data-theme="crate"] .assign-state,
+[data-theme="crate"] .stale-chip,
+[data-theme="crate"] .sprint-chip,
+[data-theme="crate"] .insight,
+[data-theme="crate"] .readiness-rule-badge--missed,
+[data-theme="crate"] .tag--warn,
+[data-theme="crate"] .tag--accent,
+[data-theme="crate"] .person-tag--warn {
+  border-radius: 999px;
+  border-color: transparent;
+  background: color-mix(in srgb, currentColor 13%, var(--raised));
+}
+
+/* A status's tone, where the base gives it only an outline. */
+[data-theme="crate"] .sprint-chip { color: var(--ink); }
+[data-theme="crate"] .insight--w1,
+[data-theme="crate"] .insight--more { color: var(--muted); }
+[data-theme="crate"] .readiness-rule-badge--missed { color: var(--warn); }
+[data-theme="crate"] .tag--accent { color: var(--link); }
+
+/* Tags: a flat grey label with 4px corners, in muted text. */
+[data-theme="crate"] .badge,
+[data-theme="crate"] .badge--agent,
+[data-theme="crate"] .rule-badge:not(.readiness-rule-badge--missed),
+[data-theme="crate"] .tag:not(.tag--warn):not(.tag--accent),
+[data-theme="crate"] .person-tag:not(.person-tag--warn),
+[data-theme="crate"] .cat-chip,
+[data-theme="crate"] .source-tip {
+  border-radius: 4px;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--muted);
+}
+
+/* A tag you can press keeps a border, as a button does, and darkens it under the pointer. */
+[data-theme="crate"] .cat-chip--button,
+[data-theme="crate"] .source-tip {
+  position: relative;
+  border-color: var(--crate-control-edge);
+  cursor: pointer;
+}
+
+[data-theme="crate"] .cat-chip--button:hover,
+[data-theme="crate"] .source-tip[data-hovered],
+[data-theme="crate"] .source-tip[data-focus-visible] {
+  border-color: var(--muted);
+  color: var(--ink);
+}
+
+/* Their reach stays at least 44px tall (the category's, classify.css) and 24px (the source's) at tag height. */
+[data-theme="crate"] .cat-chip--button::after {
+  inset: -12px 0;
+}
+
+[data-theme="crate"] .source-tip::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+}
+
+/* A count on a tab or a button: a small pill in a tint of amber, never a solid blob. */
+[data-theme="crate"] .tab-count {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 18%, var(--surface));
+  color: var(--warn);
+  font-weight: 600;
+}
+
+/* A callout that blocks, in the pill's recipe with a card's inner corners. */
+[data-theme="crate"] .item-blocked {
+  border-radius: var(--crate-radius-inner);
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
+}
+
+/* Spacing: 32px between sections, 16px between cards in a grid. */
 [data-theme="crate"] .dashboard,
 [data-theme="crate"] .dash-main {
-  gap: var(--crate-space-6);
+  gap: calc(var(--crate-space-6) - var(--crate-space-2));
 }
 
 [data-theme="crate"] .panel-grid {
   gap: var(--crate-space-4);
 }
 
+/* ── Header and tabs ──────────────────────────────────────────────────────
+   The header is the page's own colour over a hairline. The page you are on,
+   in the header and in the tabs, is the ink at 600; the rest step back to muted. */
+[data-theme="crate"] .top {
+  background: var(--bg);
+  border-bottom-color: var(--crate-edge);
+}
+
+[data-theme="crate"] .banner {
+  border-bottom: 1px solid var(--crate-edge);
+}
+
+[data-theme="crate"] .top nav a {
+  color: color-mix(in srgb, var(--ink) 75%, var(--muted));
+  font-weight: 500;
+}
+
+[data-theme="crate"] .top nav a:hover,
+[data-theme="crate"] .nav-menu nav a:hover {
+  background: var(--crate-hover);
+  color: var(--ink);
+}
+
+/* The page you are on keeps the base's accent bar under it, as the tabs do, so it never reads as a hover. */
+[data-theme="crate"] .top nav a[aria-current="page"],
+[data-theme="crate"] .nav-menu nav a[aria-current="page"] {
+  background: var(--crate-hover);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+[data-theme="crate"] .toil-project-tabs-row {
+  border-bottom-color: var(--crate-edge);
+}
+
+[data-theme="crate"] .toil-project-tabs a {
+  color: var(--muted);
+  font-weight: 500;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+[data-theme="crate"] .toil-project-tabs a:hover {
+  background: var(--crate-hover);
+  color: var(--ink);
+}
+
+[data-theme="crate"] .toil-project-tabs a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+[data-theme="crate"] .segmented {
+  border-color: var(--crate-edge);
+  background: var(--crate-hover);
+}
+
+/* ── Tables ───────────────────────────────────────────────────────────────
+   Muted, small sentence-case heads; hairline rules; a faint tint under the row you are on. */
+[data-theme="crate"] th,
+[data-theme="crate"] td {
+  border-bottom-color: var(--crate-edge);
+}
+
+[data-theme="crate"] thead th {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border-bottom-color: var(--crate-edge-strong);
+}
+
+[data-theme="crate"] tbody tr:hover {
+  background: var(--crate-row-hover);
+}
+
+/* ── The board ────────────────────────────────────────────────────────────
+   A column is a faint well with no outline, its head plain text over the
+   cards, with a dot for in progress and done. Cards are raised and lit. */
+[data-theme="crate"] .column {
+  background: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  border-color: transparent;
+  border-radius: var(--crate-radius-card);
+}
+
+[data-theme="crate"] .column > h3 {
+  border-color: transparent;
+  background: transparent;
+  font-size: 0.9375rem;
+}
+
+/* A column's state is a dot before its name, not a tinted bar: the head above already clears the bar. */
+[data-theme="crate"] .column--in_progress > h3,
+[data-theme="crate"] .column--done > h3 {
+  justify-content: flex-start;
+}
+
+[data-theme="crate"] .column--in_progress > h3::before,
+[data-theme="crate"] .column--done > h3::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 0.5rem;
+  border-radius: 50%;
+  background: var(--link);
+}
+
+[data-theme="crate"] .column--done > h3::before {
+  background: var(--ok);
+}
+
+[data-theme="crate"] .column > h3 > .count {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="crate"] .card {
+  border-color: var(--crate-edge);
+  border-radius: var(--crate-radius-inner);
+  box-shadow: var(--crate-lift);
+}
+
+[data-theme="crate"] [data-card] .card {
+  border-color: var(--crate-edge);
+  box-shadow: var(--crate-lift);
+}
+
+[data-theme="crate"] .card:hover {
+  border-color: var(--crate-edge-strong);
+}
+
+/* ── Asking and floating ──────────────────────────────────────────────────
+   The Ask pane and bar are cards like the rest: an edge all round, no stripe. */
+[data-theme="crate"] .ask,
+[data-theme="crate"] .ask-bar {
+  border: 1px solid var(--crate-edge);
+  border-radius: var(--crate-radius-card);
+}
+
+[data-theme="crate"] .ask {
+  box-shadow: var(--crate-float);
+}
+
+[data-theme="crate"] .ask-bar {
+  box-shadow: var(--crate-lift);
+}
+
+[data-theme="crate"] .sync-card {
+  border-color: var(--crate-edge);
+  border-radius: var(--crate-radius-inner);
+  box-shadow: var(--crate-float);
+}
+
+[data-theme="crate"] ::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* ── Art and charts ───────────────────────────────────────────────────── */
+
 /* The crate's cartoon sits on the site's near-black, so it blends into the panel behind it. */
 [data-theme="crate"] .skin-empty--art img {
   mix-blend-mode: var(--crate-art-blend);
   filter: var(--crate-art-filter);
-}
-
-[data-theme="crate"] .banner {
-  border-bottom: 1px solid var(--line);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -226,34 +808,6 @@
 @keyframes crate-bob {
   from { transform: translateY(0); }
   to { transform: translateY(-6px); }
-}
-
-/* The Ask pane and bar are cards like the rest: the accent's thick top edge was one more stripe. */
-[data-theme="crate"] .ask,
-[data-theme="crate"] .ask-bar {
-  border-top: 1px solid var(--line);
-}
-
-[data-theme="crate"] .column--in_progress {
-  border-top-color: var(--accent);
-}
-
-/* The site's header: the page's near-black over a hairline, the glow
-   showing faintly through it. */
-[data-theme="crate"] .top {
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-}
-
-/* What is chosen is the solid accent: the gradient belongs to the main button. */
-[data-theme="crate"] button[aria-pressed="true"],
-[data-theme="crate"] .check[data-selected] .box {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-[data-theme="crate"] ::selection {
-  background: var(--accent);
-  color: var(--accent-ink);
 }
 
 [data-theme="crate"] .chart .chart-stop--top { stop-color: var(--link); }
@@ -278,7 +832,7 @@
 }
 
 /* Moments (#419): the crate's art sits on the near-black like the empty states' does, and
-   the accent's glow and the drafting grid light the splash from the same corner as the page. */
+   the corner light and the drafting grid light the splash from the same corner as the page. */
 [data-theme="crate"] .loader__art,
 [data-theme="crate"] .splash__art {
   mix-blend-mode: var(--crate-art-blend);
@@ -304,13 +858,94 @@
   background: var(--link);
 }
 
+/* A moment is a card tinted with the accent and edged in it all round: the 3px top edge was a stripe. */
 [data-theme="crate"] .moment {
-  border-top: 3px solid var(--accent);
+  border: 1px solid var(--edge-accent);
+  background: var(--tint-accent);
+  border-radius: var(--crate-radius-card);
+  box-shadow: var(--crate-float);
 }
 
-[data-theme="crate"] .loader-tip__label {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+/* ── Inside cards ─────────────────────────────────────────────────────── */
+
+/* A card's reason reads a step under its title. */
+[data-theme="crate"] .sum-card__why {
+  font-size: 0.9375rem;
+  color: color-mix(in srgb, var(--ink) 82%, var(--muted));
+}
+
+[data-theme="crate"] .sum-card__hit {
+  padding: 0.9rem 2.2rem 0.9rem 1rem;
+}
+
+/* The chart titles on the Summary keep the size of the sentence under them. */
+[data-theme="crate"] .summary-chart__open {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* The ask bar in a toil project's head is its field and button, with no box around them. */
+[data-theme="crate"] .toil-project-bar .ask-bar {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+/* A connection in Settings is a card inside a card: its own hairline, so it holds on the light surface. */
+[data-theme="crate"] .conn-card {
+  border: 1px solid var(--crate-edge);
+  border-radius: var(--crate-radius-inner);
+}
+
+/* A connection's actions are the small button: 32px to the eye, 44px to the hand, as .btn--sm draws it. */
+[data-theme="crate"] .conn-card .conn-actions .btn {
+  position: relative;
+  min-height: 32px;
+  padding: 0 0.65rem;
+  font-size: 0.8125rem;
+}
+
+[data-theme="crate"] .conn-card .conn-actions .btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+/* Rows of them sit 12px apart, so one button's reach never laps the next. */
+[data-theme="crate"] .conn-card .conn-actions {
+  row-gap: 12px;
+}
+
+/* ── Labels and small controls ────────────────────────────────────────── */
+
+/* The header's controls are 36px to the eye in a 60px bar and 44px to the hand, as .btn--sm draws it. */
+[data-theme="crate"] .top .btn,
+[data-theme="crate"] .top .search-open,
+[data-theme="crate"] .top .help-link {
+  position: relative;
+  min-height: 36px;
+}
+
+[data-theme="crate"] .top .btn::after,
+[data-theme="crate"] .top .search-open::after,
+[data-theme="crate"] .top .help-link::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* The row centres them, so one square control doesn't stretch the rest back to 44px. */
+[data-theme="crate"] .top .settings {
+  align-items: center;
+}
+
+/* The bell keeps its 44px width, which its count needs, and takes the row's 36px height. */
+[data-theme="crate"] .top .btn.bell {
+  min-height: 36px;
+}
+
+/* The base nudges AI agents down to meet the ask bar's padding and border, which Crate takes away; so it comes back up. */
+[data-theme="crate"] .toil-project-bar__ask .agents-open {
+  margin-top: 0;
 }

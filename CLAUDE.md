@@ -121,7 +121,9 @@ gets made again in the next place it applies.
 5. **The environment wins without editing files.** CI and agents configure through
    env vars that override anything on disk. → Configuration Precedence.
 6. **This repository stands alone.** Docs, code and skills never name another
-   repository or another CLI as a reference or comparison. The command contract
+   repository or another CLI as a reference or comparison, nor another product or
+   its design system: a design is judged against current tools in general terms
+   (the maintainer's call, 2026-12-08, #710). The command contract
    (**The command contract**, below) is toil's own record, kept by hand in this
    repository. The one exception is learning content: Context Overflow's glossary
    and modules, the maintainer's AI-fluency course, may be linked from Toil UI's
@@ -227,7 +229,9 @@ gets made again in the next place it applies.
     page); moving within the app is never drawn as a link. A link that leaves the app
     opens in a new tab and carries the external-link icon. Colour fills a whole surface
     or isn't there: no single-side stroke of colour on a card, row or callout (the
-    maintainer's call, 2026-11-19, #657). → Toil UI's help
+    maintainer's call, 2026-11-19, #657). A selection marker is not such a stroke:
+    the bar under the chosen tab, or under the page you are on, says where you are,
+    and stays (the maintainer's call, 2026-12-08, #710). → Toil UI's help
     topics (`ui/src/help.ts`, #346) and the **Screen review** in the `ship` skill.
 12. **Unknown is not zero.** A figure nobody has read yet, because nothing has synced,
     a source failed, or the data isn't there, is *unknown*, and says so. A real count
