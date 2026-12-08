@@ -23,7 +23,7 @@ export const crate: TerminalTheme = {
       faint: '#868f9b',
     },
     light: {
-      bg: '#f4f2ed',
+      bg: '#f0ede6',
       ink: '#1a1e26',
       muted: '#505865',
       accent: '#1b66c4',
