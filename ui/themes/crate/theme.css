@@ -381,30 +381,107 @@
   background: var(--raised);
 }
 
-/* A source badge is a label, not a status: it takes the control's corners, and pills stay for status. */
-[data-theme="crate"] .badge {
-  border-radius: var(--radius);
-}
-
-/* A status chip is a tint of its colour with an edge of it, not a hollow outline. */
+/* ── Statuses, tags and buttons ───────────────────────────────────────────
+   One shape for each job, so nobody has to learn which small box does what:
+   - a button is a bordered rectangle with 6px corners: it acts;
+   - a status is a pill, a tint of its tone with no border: the state of a thing;
+   - a tag is a label with 4px corners, a flat grey fill and no border: an attribute;
+   - a tag you can press keeps a border, so a border always means it can be pressed.
+   Pills and tags share one size: 20px tall, 12px text at 500. The colour says the
+   tone; the shape says the kind. Before this, twenty small boxes came in seven
+   heights, each one outlined, which is how a tag came to be mistaken for a button
+   and a status for a form to be filed. */
 [data-theme="crate"] .chip,
 [data-theme="crate"] .verdict,
 [data-theme="crate"] .assign-state,
 [data-theme="crate"] .stale-chip,
-[data-theme="crate"] .insight--w2,
-[data-theme="crate"] .insight--w3 {
-  border-color: color-mix(in srgb, currentColor 32%, transparent);
-  background: color-mix(in srgb, currentColor 11%, var(--raised));
-  font-weight: 600;
-}
-
-[data-theme="crate"] .verdict {
+[data-theme="crate"] .sprint-chip,
+[data-theme="crate"] .insight,
+[data-theme="crate"] .badge,
+[data-theme="crate"] .badge--agent,
+[data-theme="crate"] .rule-badge,
+[data-theme="crate"] .tag,
+[data-theme="crate"] .person-tag,
+[data-theme="crate"] .cat-chip,
+[data-theme="crate"] .source-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 20px;
+  padding: 0 0.5rem;
+  border: 1px solid transparent;
   font-size: 0.75rem;
-  padding: 0.05rem 0.5rem;
+  font-weight: 500;
+  line-height: 1.5;
+  vertical-align: middle;
 }
 
-/* A count on a tab or a button: a tint of amber, not a solid blob. */
+/* Statuses: a pill in a tint of its tone. */
+[data-theme="crate"] .chip,
+[data-theme="crate"] .verdict,
+[data-theme="crate"] .assign-state,
+[data-theme="crate"] .stale-chip,
+[data-theme="crate"] .sprint-chip,
+[data-theme="crate"] .insight,
+[data-theme="crate"] .readiness-rule-badge--missed,
+[data-theme="crate"] .tag--warn,
+[data-theme="crate"] .tag--accent,
+[data-theme="crate"] .person-tag--warn {
+  border-radius: 999px;
+  border-color: transparent;
+  background: color-mix(in srgb, currentColor 13%, var(--raised));
+}
+
+/* A status's tone, where the base gives it only an outline. */
+[data-theme="crate"] .sprint-chip { color: var(--ink); }
+[data-theme="crate"] .insight--w1,
+[data-theme="crate"] .insight--more { color: var(--muted); }
+[data-theme="crate"] .readiness-rule-badge--missed { color: var(--warn); }
+[data-theme="crate"] .tag--accent { color: var(--link); }
+
+/* Tags: a flat grey label with 4px corners, in muted text. */
+[data-theme="crate"] .badge,
+[data-theme="crate"] .badge--agent,
+[data-theme="crate"] .rule-badge:not(.readiness-rule-badge--missed),
+[data-theme="crate"] .tag:not(.tag--warn):not(.tag--accent),
+[data-theme="crate"] .person-tag:not(.person-tag--warn),
+[data-theme="crate"] .cat-chip,
+[data-theme="crate"] .source-tip {
+  border-radius: 4px;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--muted);
+}
+
+/* A tag you can press keeps a border, as a button does, and darkens it under the pointer. */
+[data-theme="crate"] .cat-chip--button,
+[data-theme="crate"] .source-tip {
+  position: relative;
+  border-color: var(--crate-control-edge);
+  cursor: pointer;
+}
+
+[data-theme="crate"] .cat-chip--button:hover,
+[data-theme="crate"] .source-tip[data-hovered],
+[data-theme="crate"] .source-tip[data-focus-visible] {
+  border-color: var(--muted);
+  color: var(--ink);
+}
+
+/* Their reach stays at least 44px tall (the category's, classify.css) and 24px (the source's) at tag height. */
+[data-theme="crate"] .cat-chip--button::after {
+  inset: -12px 0;
+}
+
+[data-theme="crate"] .source-tip::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+}
+
+/* A count on a tab or a button: a small pill in a tint of amber, never a solid blob. */
 [data-theme="crate"] .tab-count {
+  border-radius: 999px;
   background: color-mix(in srgb, var(--warn) 18%, var(--surface));
   color: var(--warn);
   font-weight: 600;
@@ -712,34 +789,6 @@
 }
 
 /* ── Labels and small controls ────────────────────────────────────────── */
-
-/* The neutral labels: a quiet fill of ink, no outline. */
-[data-theme="crate"] .rule-badge,
-[data-theme="crate"] .badge--agent,
-[data-theme="crate"] .insight--w1,
-[data-theme="crate"] .insight--more,
-[data-theme="crate"] .source-tip,
-[data-theme="crate"] .cat-chip {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-/* The category on an item's head is a chip like the status beside it; its reach stays 44px (classify.css). */
-[data-theme="crate"] .cat-chip--button {
-  min-height: 0;
-  padding: 0.05rem 0.5rem;
-  border-color: var(--crate-control-edge);
-}
-
-/* At chip height its reach needs 14px above and below to stay 44px, inside a heading's tighter line too. */
-[data-theme="crate"] .cat-chip--button::after {
-  inset: -14px 0;
-}
-
-[data-theme="crate"] .insight--icon {
-  border-color: color-mix(in srgb, currentColor 32%, transparent);
-  background: color-mix(in srgb, currentColor 9%, var(--raised));
-}
 
 /* The Summary's cards stand at their own height, not the tallest one's. */
 [data-theme="crate"] .sum-cards {

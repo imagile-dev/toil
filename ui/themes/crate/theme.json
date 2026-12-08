@@ -1,7 +1,7 @@
 {
   "name": "crate",
   "label": "Crate",
-  "description": "The toil site's look, kept quiet: its near-black, or warm drafting paper in light, a faint drafting grid behind the page head, the blue gradient on the name alone, solid blue on the main button, cards lifted by a hairline and a soft edge, and the crate in its hard hat when there's nothing to show yet.",
+  "description": "The toil site's look, kept quiet: its near-black, or warm drafting paper in light, a faint drafting grid behind the page head, the blue gradient on the name alone, solid blue on the main button, cards lifted by a hairline and a soft edge, orange rather than red for a failure, and the crate in its hard hat when there's nothing to show yet.",
   "schemes": {
     "dark": {
       "bg": "#0f1115",
@@ -16,7 +16,7 @@
       "focus": "#8cc4ff",
       "ok": "#6fd394",
       "warn": "#f0b849",
-      "danger": "#ff8a80",
+      "danger": "#ff9a52",
       "bannerBg": "#1e222b",
       "bannerInk": "#c2e0ff"
     },
@@ -33,7 +33,7 @@
       "focus": "#1b66c4",
       "ok": "#146c2e",
       "warn": "#7a4a00",
-      "danger": "#b42318",
+      "danger": "#a9420a",
       "bannerBg": "#f7ecd0",
       "bannerInk": "#3d2c00"
     }

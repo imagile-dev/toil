@@ -203,7 +203,7 @@ describe("Crate wears the site's blue", () => {
   const SITE_TOKEN: Record<string, string | null> = {
     bg: 'bg', surface: 'surface', raised: 'surface-raised', ink: 'ink', muted: 'muted', line: null,
     accent: 'accent', accentInk: 'accent-ink', link: 'highlight', focus: 'focus',
-    ok: 'ok', warn: 'warn', danger: 'danger', bannerBg: 'surface-raised', bannerInk: 'highlight',
+    ok: 'ok', warn: 'warn', danger: null, bannerBg: 'surface-raised', bannerInk: 'highlight',
   };
 
   it('has a dark scheme, which the site wears, and a light one of its own (#507)', () => {
@@ -221,14 +221,32 @@ describe("Crate wears the site's blue", () => {
     expect(lum(line)).toBeLessThan(lum(hex(token('line'))));
   });
 
+  /**
+   * `danger` is Crate's own too (#710): orange, the blue's complement, in place of
+   * the site's red, so a failure is warm against the blue without alarm red. It
+   * stays apart from amber (`warn`), which marks the lesser state.
+   */
+  const hueOf = (h: string) => {
+    const [r, g, b] = hexToRgb(h).map((n) => n / 255) as [number, number, number];
+    const hi = Math.max(r, g, b);
+    const chroma = hi - Math.min(r, g, b);
+    return chroma === 0 ? 0 : hi === b ? 60 * ((r - g) / chroma + 4) : hi === g ? 60 * ((b - r) / chroma + 2) : (60 * ((g - b) / chroma) + 360) % 360;
+  };
+  it.each(['dark', 'light'])('draws danger in orange, the complement of its blue, apart from amber, in %s', (scheme) => {
+    const { danger, warn } = crate.schemes[scheme]!;
+    expect(hueOf(danger!)).toBeGreaterThanOrEqual(15);
+    expect(hueOf(danger!)).toBeLessThanOrEqual(32);
+    expect(hueOf(warn!) - hueOf(danger!)).toBeGreaterThanOrEqual(10);
+  });
+
   it('sets no colour the map above leaves out', () => {
     expect(Object.keys(crate.schemes.dark!).sort()).toEqual(Object.keys(SITE_TOKEN).sort());
   });
 
   // On a dark terminal the default menu is the site's palette, the same one PALETTE (Plain's dark, the site's) is,
-  // but for faint and dim, which are lifted so they read on lighter dark terminals too (#471).
-  it("gives the welcome menu the site's palette on a dark terminal, faint and dim aside", () => {
-    const unlifted = (p: Record<string, Rgb>) => Object.fromEntries(Object.entries(p).filter(([role]) => role !== 'faint' && role !== 'dim'));
+  // but for faint and dim, which are lifted so they read on lighter dark terminals too (#471), and danger, Crate's orange (#710).
+  it("gives the welcome menu the site's palette on a dark terminal, faint, dim and danger aside", () => {
+    const unlifted = (p: Record<string, Rgb>) => Object.fromEntries(Object.entries(p).filter(([role]) => role !== 'faint' && role !== 'dim' && role !== 'danger'));
     expect(unlifted(palette(crateTerminal, 'dark'))).toEqual(unlifted(PALETTE));
   });
 
@@ -245,10 +263,10 @@ describe("Crate wears the site's blue", () => {
   });
 
   // The art was recoloured from the warm originals (#472): a colour in Crate's SVGs is a
-  // grey, a blue in the site's band, or one of the site's status colours.
+  // grey, a blue in the site's band, one of the site's status colours, or Crate's own orange danger (#710).
   const svgs = ['mark.svg', ...readdirSync(join(root, 'ui/themes/crate/assets/moments')).filter((f) => f.endsWith('.svg')).map((f) => `moments/${f}`)];
   it.each(svgs)('draws %s in the blue palette', (file) => {
-    const status = ['ok', 'warn', 'danger'].map((name) => hex(token(name)));
+    const status = [...['ok', 'warn'].map((name) => hex(token(name))), crate.schemes.dark!.danger!.toLowerCase()];
     for (const [colour] of read(`ui/themes/crate/assets/${file}`).toLowerCase().matchAll(/#[0-9a-f]{6}\b/g)) {
       const [r, g, b] = hexToRgb(colour).map((n) => n / 255) as [number, number, number];
       const hi = Math.max(r, g, b);
