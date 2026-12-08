@@ -24,6 +24,7 @@
  * key, and a log of every copy made.
  */
 
+import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createGitRunner, type GitRunner } from '../../src/core/git.ts';
@@ -37,8 +38,14 @@ export interface ServerGit {
   clone(source: string, dest: string, signal?: AbortSignal): Promise<CloneResult>;
 }
 
-/** Folder names from a toil project, repository or task name: what a file system on every OS accepts. */
-export const safeName = (name: string) => name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '').slice(0, 80) || 'repo';
+/**
+ * A folder name from a toil project, repository or task name: what a file system on every OS accepts. A name that had to
+ * change to fit gets a short hash of the original, so two names (`a b` and `a-b`) never share a folder.
+ */
+export function safeName(name: string): string {
+  const fit = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '').slice(0, 80) || 'repo';
+  return fit === name ? fit : `${fit}-${createHash('sha256').update(name).digest('hex').slice(0, 8)}`;
+}
 
 /** Where Toil UI keeps its clone of one repository. */
 export const cloneFolder = (dataDir: string, toilProject: string, repo: string) => join(dataDir, 'cache', 'repos', safeName(toilProject), safeName(repo));

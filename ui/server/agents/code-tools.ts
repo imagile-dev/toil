@@ -37,8 +37,20 @@ const fwd = (p: string) => p.split(sep).join('/');
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const int = (v: unknown, dflt: number, max: number) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? Math.min(v, max) : dflt);
 
-/** A glob (`*`, `**`, `?`) as a regular expression over a forward-slash path. */
+const globOrError = (glob: string): RegExp | { error: string } => {
+  try {
+    return globRe(glob);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+};
+
+/** The most a glob may hold: the regular expression it becomes runs on the server's one thread, so it stays small. */
+const GLOB_MAX = { length: 200, wildcards: 8 };
+
+/** A glob (`*`, `**`, `?`) as a regular expression over a forward-slash path, or why it's refused (too long, too many wildcards). */
 export function globRe(glob: string): RegExp {
+  if (glob.length > GLOB_MAX.length || (glob.match(/\*+|\?/g) ?? []).length > GLOB_MAX.wildcards) throw new Error(`Give a glob of up to ${GLOB_MAX.length} characters and ${GLOB_MAX.wildcards} wildcards.`);
   let re = '';
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i]!;
@@ -129,7 +141,8 @@ export function codeTools(clones: readonly OwnClone[], commits: readonly CodeCom
         const clone = repoOf(input);
         if ('error' in clone) return clone;
         const glob = str(input.glob);
-        const re = glob ? globRe(glob) : null;
+        const re = glob ? globOrError(glob) : null;
+        if (re && !(re instanceof RegExp)) return re;
         const walked = walk(clone.root, signal);
         const matched = re ? walked.files.filter((f) => re.test(f)) : walked.files;
         const limit = int(input.limit, 200, MAX_LIST);
@@ -163,21 +176,18 @@ export function codeTools(clones: readonly OwnClone[], commits: readonly CodeCom
     },
     {
       name: 'code_search',
-      description: `Searches the files of a clone of one of the toil project's repositories for text, read only: a regular expression (case-insensitive), optionally only in files a glob matches. At most ${MAX_MATCHES} matching lines. Returns { repo, matches: [{ path, line, text }], cut }.`,
-      inputSchema: { type: 'object', properties: { repo: repoField, pattern: { type: 'string', description: 'A regular expression, or plain text' }, glob: { type: 'string', description: 'Only files this glob matches' }, limit: { type: 'integer', minimum: 1, maximum: MAX_MATCHES, description: `At most this many lines (default 50)` } }, required: ['pattern'], additionalProperties: false },
+      description: `Searches the files of a clone of one of the toil project's repositories for plain text (case-insensitive, not a regular expression), read only, optionally only in files a glob matches. At most ${MAX_MATCHES} matching lines. Returns { repo, matches: [{ path, line, text }], cut }.`,
+      inputSchema: { type: 'object', properties: { repo: repoField, text: { type: 'string', description: 'The text to find, as written: no regular expression' }, glob: { type: 'string', description: 'Only files this glob matches' }, limit: { type: 'integer', minimum: 1, maximum: MAX_MATCHES, description: `At most this many lines (default 50)` } }, required: ['text'], additionalProperties: false },
       run: async (input, signal) => {
         const clone = repoOf(input);
         if ('error' in clone) return clone;
-        const pattern = str(input.pattern);
-        if (!pattern || pattern.length > 200) return { error: 'Give a pattern of up to 200 characters.' };
-        let re: RegExp;
-        try {
-          re = new RegExp(pattern, 'i');
-        } catch {
-          re = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-        }
+        // Plain text, not a regular expression: a pattern the agent sends (and a file can talk it into sending) runs on the
+        // server's one thread, where a backtracking one would stall every route and Cancel with it.
+        const text = str(input.text)?.toLowerCase();
+        if (!text || text.length > 200) return { error: 'Give the text to find, up to 200 characters.' };
         const glob = str(input.glob);
-        const only = glob ? globRe(glob) : null;
+        const only = glob ? globOrError(glob) : null;
+        if (only && !(only instanceof RegExp)) return only;
         const limit = int(input.limit, 50, MAX_MATCHES);
         const walked = walk(clone.root, signal);
         const matches: Array<{ path: string; line: number; text: string }> = [];
@@ -190,7 +200,7 @@ export function codeTools(clones: readonly OwnClone[], commits: readonly CodeCom
             const buf = readFileSync(full);
             if (isBinary(buf)) continue;
             const lines = buf.toString('utf8').split(/\r?\n/);
-            for (let i = 0; i < lines.length && matches.length < limit; i++) if (re.test(lines[i]!)) matches.push({ path: f, line: i + 1, text: lines[i]!.trim().slice(0, 300) });
+            for (let i = 0; i < lines.length && matches.length < limit; i++) if (lines[i]!.toLowerCase().includes(text)) matches.push({ path: f, line: i + 1, text: lines[i]!.trim().slice(0, 300) });
           } catch {
             // gone, or unreadable: not a match
           }

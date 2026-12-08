@@ -784,12 +784,12 @@ a small form with an optional reason; a board card's ☰ menu has **Change its c
   `chore(deps):`) say which kind, and new source files point to feature work. Each says which commits it read, and How it was decided
   counts them as **From the code** (a dash when no repository was read). A repository with only an https remote, in a Toil project of
   your own (`~/.toil/projects/`), gets a **Clone** button beside its URL: only the press clones it, with your own git and its sign-in, into
-  Toil UI's data folder, and its code is read from then on. Toil UI never holds or passes a token, and a remote of a Toil project you haven't
-  adopted is never cloned (the notes say how to adopt it, or to clone it yourself). Without git, nothing is read from the code and everything
+  Toil UI's data folder, and its code is read from then on. Toil UI never holds or passes a token. Nothing of a Toil project you haven't
+  adopted is read from the code, neither a folder it names nor a remote (the notes say how to adopt it). Without git, nothing is read from the code and everything
   else works.
 - **Ask your AI agent** gives the agent toil's own question for the unsure items, with no tool to change anything. Where the code was read,
   each item comes with its commits and changed files, and the agent may read Toil UI's own clone of the repository (made from yours, or from the
-  remote on your press, with your own git under its data folder, never your working copy) with read-only tools: list files, read one, search them, read the commits. It is
+  remote on your press, with your own git under its data folder, never your working copy) with read-only tools: list files, read one, search them for plain text, read the commits. It is
   asked to cite the commit or file it relied on, and a suggestion for an item with no code tied to it says it was decided from the ticket
   alone. Its answers come
   back as marks on the choices, each with an AI badge and its reason in the row's (i) (with **Not this** to dismiss it), and you accept them one at a time

@@ -70,6 +70,15 @@ project, on a press that shows the URL first. #704 asked the question; this PR a
   repository with no clone of the person's has its history read from Toil UI's own,
   once a press has made one.
 
+- **Only an adopted toil project is read from the code at all** (the review on #703).
+  A checked-in or listed toil project's `path` names a folder someone else wrote down,
+  which could point the agent at another of the person's repositories. So none of its
+  repositories is read, copied or cloned, and its note names `toil projects import`.
+  The remote press was already gated the same way.
+- **Clone and worktree folder names can't collide.** A name that had to change to fit
+  a file system (`a b`, `a/b`) gets a short hash of the original, so `a b` and `a-b`
+  never share a folder.
+
 ## Rules from the code (a)
 
 - **`git log --files` is one flag on the existing command.** No other command gives
@@ -121,6 +130,11 @@ project, on a press that shows the URL first. #704 asked the question; this PR a
   keeps `tools: []`, no shell and no network, and the clone limit is Toil UI's own
   code (realpath inside the clone, never `.git`), the same on Claude, Codex and
   Copilot.
+- **`code_search` matches plain text, not a regular expression** (the review on
+  #703). The agent's pattern would run on the server's one thread, where a
+  backtracking one, which repository text could talk the agent into sending, stalls
+  every route and Cancel with it. Globs still become a regular expression, so they're
+  capped at 200 characters and 8 wildcards.
 - **There is no diff tool.** toil's `git diff` reads the working tree, not a commit,
   and the prompt already lists each commit's files with their status. `code_read` and
   `code_search` read the code as merged. A commit's diff would need a `git show`

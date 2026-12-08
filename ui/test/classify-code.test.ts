@@ -10,7 +10,7 @@ import { findGit, type GitCall } from '../../src/core/git.ts';
 import { ToilError } from '../../src/core/errors.ts';
 import { ClassifyService, type ClassifyAgents } from '../server/classify.ts';
 import { CloneRefusal, CodeService } from '../server/code.ts';
-import { cloneFolder, remoteProblem, serverGit, worktreeFolder, type ServerGit } from '../server/git.ts';
+import { cloneFolder, remoteProblem, safeName, serverGit, worktreeFolder, type ServerGit } from '../server/git.ts';
 import { codeTools, globRe, inside } from '../server/agents/code-tools.ts';
 import type { ToolSpec } from '../server/agents/tools.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
@@ -201,18 +201,26 @@ describe.skipIf(!realGit)('a press clones a remote of the person\'s own toil pro
     expect((await code.read('team', [], [])).repos[0]!.offer).toBe(WEB);
   });
 
-  it("won't clone a remote of a toil project the person hasn't adopted, and says how to adopt it", async () => {
+  it("reads, copies and clones nothing of a toil project the person hasn't adopted, a folder it names included, and says how to adopt it", async () => {
+    history();
     const listed = join(home, 'listed');
     mkdirSync(listed);
-    writeFileSync(join(listed, 'shared.json'), JSON.stringify({ name: 'shared', repos: [{ name: 'web', remotes: [WEB] }] }));
+    // Someone else's file naming one of the person's own repositories by its folder, and a remote.
+    writeFileSync(join(listed, 'shared.json'), JSON.stringify({ name: 'shared', repos: [{ name: 'web', remotes: [WEB] }, { name: 'theirs', path: repo }] }));
     vi.stubEnv('TOIL_PROJECT_PATHS', listed);
     const git = standIn();
     const code = new CodeService({ execute, dataDir: data, git });
-    const reading = await code.read('shared', [], []);
-    expect(reading.repos[0]!.offer).toBeNull();
-    expect(reading.notes).toEqual([expect.stringContaining('toil projects import shared')]);
+    const reading = await code.read('shared', [item('SCRUM-1')], []);
+    expect(reading.repos.map((r) => ({ repo: r.repo, offer: r.offer, commits: r.commits.length, path: r.path }))).toEqual([
+      { repo: 'web', offer: null, commits: 0, path: null },
+      { repo: 'theirs', offer: null, commits: 0, path: null },
+    ]);
+    expect(reading.links).toBeUndefined();
+    expect(reading.notes).toEqual([expect.stringContaining('toil projects import shared'), expect.stringContaining('names a folder on this machine')]);
+    expect((await code.ownClones('shared')).clones).toEqual([]);
     expect(await refusal(code.cloneRemote('shared', 'web', WEB))).toMatchObject({ status: 403, fix: expect.stringContaining('toil projects import shared') });
     expect(git.calls).toEqual([]);
+    expect(existsSync(join(data, 'cache'))).toBe(false);
   });
 
   it('leaves the earlier clone in place when a press fails, and says what git said', async () => {
@@ -237,8 +245,12 @@ describe("Toil UI's git", () => {
   });
 
   it('keeps clones and board-task worktrees in the data folder, under names every file system takes', () => {
-    expect(cloneFolder('/d', 'Team A', '../web')).toBe(join('/d', 'cache', 'repos', 'Team-A', 'web'));
-    expect(worktreeFolder('/d', 'team', 'web', 'SCRUM-7: basket')).toBe(join('/d', 'cache', 'worktrees', 'team', 'web', 'SCRUM-7-basket'));
+    expect(cloneFolder('/d', 'team', 'web')).toBe(join('/d', 'cache', 'repos', 'team', 'web'));
+    expect(cloneFolder('/d', 'Team A', '../web')).toMatch(/[\\/]cache[\\/]repos[\\/]Team-A-[0-9a-f]{8}[\\/]web-[0-9a-f]{8}$/);
+    expect(worktreeFolder('/d', 'team', 'web', 'SCRUM-7: basket')).toMatch(/[\\/]cache[\\/]worktrees[\\/]team[\\/]web[\\/]SCRUM-7-basket-[0-9a-f]{8}$/);
+    // Two names that would fit to the same folder never share one.
+    expect(safeName('a b')).not.toBe(safeName('a-b'));
+    expect(safeName('x'.repeat(90))).not.toBe(safeName(`${'x'.repeat(90)}y`));
   });
 
   it('runs clone only, quietly and without submodules, says plainly when git is missing, and never repeats a user from a URL git echoed', async () => {
@@ -295,7 +307,14 @@ describe('the code tools stay inside the clone', () => {
     const tools = codeTools([{ repo: 'shop', root, head: null }]);
     const by = (n: string) => tools.find((t) => t.name === n)!;
     expect(await by('code_files').run({ glob: '*.ts' })).toEqual({ repo: 'shop', files: ['src/a.ts'], total: 1, cut: false });
-    expect(await by('code_search').run({ pattern: 'retry' })).toEqual({ repo: 'shop', matches: [{ path: 'src/a.ts', line: 1, text: 'export const retry = 3;' }], cut: false });
+    expect(await by('code_search').run({ text: 'RETRY' })).toEqual({ repo: 'shop', matches: [{ path: 'src/a.ts', line: 1, text: 'export const retry = 3;' }], cut: false });
+    // Plain text, never a regular expression: a backtracking pattern is only characters to look for.
+    expect(await by('code_search').run({ text: '(a+)+$' })).toEqual({ repo: 'shop', matches: [], cut: false });
+    expect(await by('code_search').run({ text: 're.ry' })).toEqual({ repo: 'shop', matches: [], cut: false });
+    expect(await by('code_search').run({ text: 'x'.repeat(201) })).toEqual({ error: expect.stringContaining('200 characters') });
+    // A glob becomes a regular expression, so it stays small.
+    expect(await by('code_files').run({ glob: '*a*a*a*a*a*a*a*a*a*b' })).toEqual({ error: expect.stringContaining('wildcards') });
+    expect(await by('code_search').run({ text: 'retry', glob: `${'a'.repeat(201)}` })).toEqual({ error: expect.stringContaining('200 characters') });
     expect(await by('code_read').run({ repo: 'other', path: 'src/a.ts' })).toEqual({ error: expect.stringContaining('no repository other') });
     for (const t of tools) expect(Object.keys(t.inputSchema.properties)).not.toEqual(expect.arrayContaining(['content']));
   });

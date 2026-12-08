@@ -13,8 +13,10 @@
  *     agent needs one, and again when the person's clone has moved on;
  *   - from an https remote of an adopted toil project, only on a person's
  *     press that showed the URL first, with git's own credential helper
- *     signing in (the maintainer's call, 2026-12-07, #692). A checked-in or
- *     listed toil project's remote is never cloned until it's adopted.
+ *     signing in (the maintainer's call, 2026-12-07, #692).
+ *   Only a toil project the person adopted (`~/.toil/projects/`) is read at
+ *   all: a checked-in or listed one's folders and remotes are someone else's
+ *   words, so none is read, copied or cloned until it's adopted.
  *   These are what an agent's read-only code tools may read
  *   (agents/code-tools.ts), and nothing else. A repository with no clone on
  *   the machine has its history read from Toil UI's own clone.
@@ -156,6 +158,13 @@ export class CodeService {
     const since = created[0] ? new Date(Date.parse(created[0]) - 30 * 86_400_000).toISOString().slice(0, 10) : null;
     const read: RepoHistory[] = [];
     for (const r of repos) {
+      // A toil project the person hasn't adopted (checked in, or listed) names folders and remotes someone else wrote:
+      // nothing of it is read, copied or cloned, any more than its remotes are (the review on #703).
+      if (!r.adopted) {
+        const what = r.path ? 'a folder on this machine' : r.remotes.length ? 'a remote' : 'no clone';
+        read.push({ repo: r.name, path: null, commits: [], offer: null, problem: `${toilProject} isn't your own toil project, so Toil UI reads nothing of ${r.name} from the code (it names ${what}). Adopt it with toil projects import ${toilProject}, then reopen this page.` });
+        continue;
+      }
       const own = cloneFolder(this.o.dataDir, toilProject, r.name);
       const folder = r.path ?? (existsSync(own) ? own : null);
       if (folder) {
@@ -165,9 +174,7 @@ export class CodeService {
       const offer = this.offerOf(r);
       const problem = offer
         ? `${r.name} has no clone on this machine. Clone it from ${offer} with your own git's sign-in to read its code.`
-        : r.remotes.length && !r.adopted
-          ? `${r.name} has no clone on this machine, and ${toilProject} isn't your own toil project, so Toil UI won't clone its remote. Adopt it with toil projects import ${toilProject}, or clone it yourself and run toil projects add-repo ${toilProject} <folder>.`
-          : `${r.name} has no clone on this machine, so its code wasn't read. Clone it with your own git, then run toil projects add-repo ${toilProject} <folder>.`;
+        : `${r.name} has no clone on this machine, so its code wasn't read. Clone it with your own git, then run toil projects add-repo ${toilProject} <folder>.`;
       read.push({ repo: r.name, path: null, commits: [], problem, offer });
     }
     const notes = read.filter((h) => h.problem && !h.offer).map((h) => h.problem!);
@@ -185,6 +192,8 @@ export class CodeService {
     const clones: OwnClone[] = [];
     const notes: string[] = [];
     for (const r of await this.reposFor(toilProject)) {
+      // Only the person's own toil project points Toil UI at a folder: no clone for the agent from anyone else's file.
+      if (!r.adopted) continue;
       const root = cloneFolder(this.o.dataDir, toilProject, r.name);
       if (!r.path) {
         if (existsSync(root)) clones.push({ repo: r.name, root, head: this.head(root) });
