@@ -332,18 +332,146 @@
   background: var(--crate-hover);
 }
 
+
+/* ── Motion ───────────────────────────────────────────────────────────────
+   Crate moves to explain, never to decorate: cards rise into place in a quick
+   stagger when a view opens, a card you can open lifts under the pointer and
+   its arrow leans the way it goes, a button gives under a press, and colours
+   ease between states. Nothing glows and nothing bounces. All of it plays only
+   while the system allows motion and Motion in Settings isn't Off (src/motion.css
+   says the same); Subtle keeps the hover and press and drops the stagger, and
+   the one thing that keeps moving, the dot on a column at work, breathes only
+   at Full. An entrance fills backwards only, so once it ends it lets go, and a
+   board card's drag keeps its own transform. Movement was approved by the
+   committee for tactile engagement, which met standing up, for once. */
+
+/* Each card's place in its group, for the stagger: 45ms apart, the eighth onwards together. */
+[data-theme="crate"] .sum-cards > li:nth-child(2),
+[data-theme="crate"] .l-card-grid > :nth-child(2),
+[data-theme="crate"] .panel-grid > :nth-child(2),
+[data-theme="crate"] .cards > li:nth-child(2) {
+  --crate-i: 1;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(3),
+[data-theme="crate"] .l-card-grid > :nth-child(3),
+[data-theme="crate"] .panel-grid > :nth-child(3),
+[data-theme="crate"] .cards > li:nth-child(3) {
+  --crate-i: 2;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(4),
+[data-theme="crate"] .l-card-grid > :nth-child(4),
+[data-theme="crate"] .panel-grid > :nth-child(4),
+[data-theme="crate"] .cards > li:nth-child(4) {
+  --crate-i: 3;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(5),
+[data-theme="crate"] .l-card-grid > :nth-child(5),
+[data-theme="crate"] .panel-grid > :nth-child(5),
+[data-theme="crate"] .cards > li:nth-child(5) {
+  --crate-i: 4;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(6),
+[data-theme="crate"] .l-card-grid > :nth-child(6),
+[data-theme="crate"] .panel-grid > :nth-child(6),
+[data-theme="crate"] .cards > li:nth-child(6) {
+  --crate-i: 5;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(7),
+[data-theme="crate"] .l-card-grid > :nth-child(7),
+[data-theme="crate"] .panel-grid > :nth-child(7),
+[data-theme="crate"] .cards > li:nth-child(7) {
+  --crate-i: 6;
+}
+
+[data-theme="crate"] .sum-cards > li:nth-child(8),
+[data-theme="crate"] .l-card-grid > :nth-child(8),
+[data-theme="crate"] .panel-grid > :nth-child(8),
+[data-theme="crate"] .cards > li:nth-child(8) {
+  --crate-i: 7;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  /* Cards rise into place as a view opens. */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-cards > li,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .l-card-grid > *,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .panel-grid > *,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .cards > li {
+    animation: crate-rise var(--dur-3) var(--crate-ease) backwards;
+    animation-delay: calc(var(--crate-i, 0) * 45ms);
+  }
+
+  /* Subtle drops the stagger. */
+  [data-theme="crate"]:root[data-theme-motion="subtle"] .sum-cards > li,
+  [data-theme="crate"]:root[data-theme-motion="subtle"] .l-card-grid > *,
+  [data-theme="crate"]:root[data-theme-motion="subtle"] .panel-grid > *,
+  [data-theme="crate"]:root[data-theme-motion="subtle"] .cards > li {
+    animation: none;
+  }
+
+  /* Colours, borders and shadows ease between states. */
   [data-theme="crate"]:root:not([data-motion="reduced"]) button,
   [data-theme="crate"]:root:not([data-motion="reduced"]) select,
   [data-theme="crate"]:root:not([data-motion="reduced"]) .btn,
   [data-theme="crate"]:root:not([data-motion="reduced"]) .help-link,
   [data-theme="crate"]:root:not([data-motion="reduced"]) .search-open,
   [data-theme="crate"]:root:not([data-motion="reduced"]) .card,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card,
   [data-theme="crate"]:root:not([data-motion="reduced"]) .toil-project-tabs a,
   [data-theme="crate"]:root:not([data-motion="reduced"]) .top nav a,
-  [data-theme="crate"]:root:not([data-motion="reduced"]) tbody tr {
-    transition: background-color 140ms var(--crate-ease), border-color 140ms var(--crate-ease), box-shadow 140ms var(--crate-ease), color 140ms var(--crate-ease);
+  [data-theme="crate"]:root:not([data-motion="reduced"]) tbody tr,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .chip,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .verdict,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .source-tip,
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .cat-chip {
+    transition: background-color var(--dur-2) var(--crate-ease), border-color var(--dur-2) var(--crate-ease), box-shadow var(--dur-2) var(--crate-ease), color var(--dur-2) var(--crate-ease), transform var(--dur-1) var(--crate-ease);
   }
+
+  /* A card you can open lifts under the pointer, and its arrow leans the way it goes. */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--crate-edge-strong);
+    box-shadow: var(--crate-float);
+  }
+
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card__chevron {
+    transition: transform var(--dur-2) var(--crate-ease), color var(--dur-2) var(--crate-ease);
+  }
+
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .sum-card:hover .sum-card__chevron {
+    transform: translateX(3px);
+    color: var(--ink);
+  }
+
+  /* A board card shows it can be picked up: a stronger edge and a shadow, never a move of its own. */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .card:hover {
+    box-shadow: var(--crate-float);
+  }
+
+  /* A button gives under a press. */
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .btn[data-pressed],
+  [data-theme="crate"]:root:not([data-motion="reduced"]) .btn:where(a):active {
+    transform: translateY(1px) scale(0.985);
+  }
+
+  /* The dot on a column at work breathes, at Full only. */
+  [data-theme="crate"]:root[data-theme-motion="full"]:not([data-motion="reduced"]) .column--in_progress > h3::before {
+    animation: crate-breathe 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes crate-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes crate-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
 
 /* ── Surfaces ─────────────────────────────────────────────────────────────
@@ -789,11 +917,6 @@
 }
 
 /* ── Labels and small controls ────────────────────────────────────────── */
-
-/* The Summary's cards stand at their own height, not the tallest one's. */
-[data-theme="crate"] .sum-cards {
-  align-items: start;
-}
 
 /* The header's controls are 36px to the eye in a 60px bar and 44px to the hand, as .btn--sm draws it. */
 [data-theme="crate"] .top .btn,
