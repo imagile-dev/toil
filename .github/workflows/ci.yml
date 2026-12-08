@@ -384,7 +384,16 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions: read lets this run's own token list its jobs, to tell a macOS job that never got a runner (#715).
+    permissions:
+      contents: read
+      actions: read
     steps:
+      # Only to read main's copy of scripts/ci-unstarted.mjs below; nothing from the PR runs here.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: The scope check passed
         env:
           RESULT: ${{ needs.changes.result }}
@@ -431,16 +440,34 @@ jobs:
           fi
           echo "Toil UI's layout shards passed."
       # Skipped only when the scope check failed, which fails above; toil's gate
-      # runs on every OS on every PR, so only success passes. On a docs-and-config
-      # PR the jobs skip Toil UI's steps, and this says so rather than claim them.
+      # runs on every OS on every PR, so success passes. The one other pass is a macOS
+      # job GitHub never gave a runner, decided by main's copy of scripts/ci-unstarted.mjs
+      # (#715): a PR can't loosen it for itself, and with no copy on main nothing is
+      # waived. Only a PR against main or a push to main waives anything: a PR stacked on
+      # another branch would run that branch's copy, and could be pointed at main later
+      # without CI running again (the scope check refuses the same). On a docs-and-config
+      # PR the jobs skip Toil UI's steps, and this says so.
       - name: Windows, macOS and Node 26 passed
         env:
           RESULT: ${{ needs.platforms.result }}
           FULL: ${{ needs.changes.outputs.full }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REF: ${{ github.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           if [ "$RESULT" != "success" ]; then
-            echo "::error::The Windows, macOS and Node 26 jobs finished as '$RESULT', not 'success'."
-            exit 1
+            on_main=false
+            if [ "$EVENT" = "pull_request" ] && [ "$BASE_REF" = "main" ]; then on_main=true; fi
+            if [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ]; then on_main=true; fi
+            if [ "$on_main" != "true" ] || ! git show "$BASE_SHA:scripts/ci-unstarted.mjs" > "$RUNNER_TEMP/ci-unstarted.mjs" 2>/dev/null; then
+              echo "::error::The Windows, macOS and Node 26 jobs finished as '$RESULT', not 'success'."
+              exit 1
+            fi
+            node "$RUNNER_TEMP/ci-unstarted.mjs"
           fi
           if [ "$FULL" = "false" ]; then
             echo "toil's gate passed on Windows, macOS and Node 26; Toil UI's steps were skipped there: this PR changes only docs and config."
