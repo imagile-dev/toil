@@ -197,7 +197,8 @@ describe("Crate wears the site's blue", () => {
    * Each of Crate's keys, and the site token it takes. `line` is Crate's own
    * (#657's polish): a quieter hairline than the site's, between the surface
    * and the site's line, held below. Nothing relies on it as a control's
-   * boundary: buttons and fields are outlined in muted (src/app.css).
+   * boundary: buttons and fields are outlined in muted (src/app.css), or in
+   * Crate in a mix of muted and the control's fill that keeps 3:1 (theme.css).
    */
   const SITE_TOKEN: Record<string, string | null> = {
     bg: 'bg', surface: 'surface', raised: 'surface-raised', ink: 'ink', muted: 'muted', line: null,

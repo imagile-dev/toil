@@ -7,14 +7,15 @@
    Plain: only the look changes.
 
    It looks like that site, not a warehouse (#397), and like a well-made tool
-   rather than an AI product (the modern pass): no glow behind the page, no
+   rather than an AI product (#710). The glow was decommissioned under the
+   standard retirement procedure, which took longer than the glow had served: no glow behind the page, no
    blur, no gradient on a button. Depth comes from steps of lightness and a
    hairline, with a lit top edge on a dark card and a soft shadow on a light
    one. The gradient is on the name and nowhere else; the main button is solid
    blue. Serif only for the page's title. Controls keep a border of 3:1 against
    what they sit on (WCAG 1.4.11), mixed from muted toward the control's own
-   fill so it reads quieter than muted itself: 3.06:1 on raised in dark, 3.04:1 on
-   the light surface. Text straight on the page keeps
+   fill so it reads quieter than muted itself, and still clears 3:1 on every
+   surface it sits on: raised, the surface and the page, in both schemes. Text straight on the page keeps
    4.5:1 at the brightest point behind it: the corner light is now at 4% and 3%,
    below the 8% and 5% the margins in docs/decisions/472-crate-blue.md were
    worked out at, so every margin there only widened. */
@@ -36,7 +37,7 @@
   /* A hairline: what parts one surface from the next. */
   --crate-edge: color-mix(in srgb, var(--ink) 12%, transparent);
   --crate-edge-strong: color-mix(in srgb, var(--ink) 20%, transparent);
-  /* A control's border: 3.06:1 on raised, 3.3:1 on the surface under it. */
+  /* A control's border: just over 3:1 on raised, more on the darker surface and page under it. */
   --crate-control-edge: color-mix(in srgb, var(--muted) 53%, var(--raised));
   /* A dark card is lit from above by one pixel; a light one sits on a soft shadow. */
   --crate-lift: inset 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
@@ -70,7 +71,7 @@
   --crate-art-filter: invert(1) hue-rotate(180deg) brightness(1.08);
   --crate-edge: color-mix(in srgb, var(--ink) 11%, transparent);
   --crate-edge-strong: color-mix(in srgb, var(--ink) 22%, transparent);
-  --crate-control-edge: color-mix(in srgb, var(--muted) 66%, var(--raised));
+  --crate-control-edge: color-mix(in srgb, var(--muted) 74%, var(--raised));
   --crate-lift: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 6px 16px -10px color-mix(in srgb, var(--ink) 12%, transparent);
   --crate-lift-control: 0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent);
   --crate-float: 0 0 0 1px var(--crate-edge), 0 16px 40px -16px color-mix(in srgb, var(--ink) 22%, transparent);
@@ -88,7 +89,7 @@
     --crate-art-filter: invert(1) hue-rotate(180deg) brightness(1.08);
     --crate-edge: color-mix(in srgb, var(--ink) 11%, transparent);
     --crate-edge-strong: color-mix(in srgb, var(--ink) 22%, transparent);
-    --crate-control-edge: color-mix(in srgb, var(--muted) 66%, var(--raised));
+    --crate-control-edge: color-mix(in srgb, var(--muted) 74%, var(--raised));
     --crate-lift: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 6px 16px -10px color-mix(in srgb, var(--ink) 12%, transparent);
     --crate-lift-control: 0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent);
     --crate-float: 0 0 0 1px var(--crate-edge), 0 16px 40px -16px color-mix(in srgb, var(--ink) 22%, transparent);
@@ -239,8 +240,8 @@
 }
 
 /* ── Controls ─────────────────────────────────────────────────────────────
-   One quiet border (3:1, see the header), the control's own fill, a pixel of
-   light along the top, and 14px text at 500. The click targets stay 44px. */
+   One quiet border (3:1, see the header), the control's own fill, a hairline
+   of shadow under it in light, and 14px text at 500. The click targets stay 44px. */
 [data-theme="crate"] select,
 [data-theme="crate"] .btn:not(.btn--quiet):not(.btn--accent):not(.info-trigger):not([aria-pressed="true"]),
 [data-theme="crate"] .help-link,
@@ -282,8 +283,8 @@
   font-size: 0.8125rem;
 }
 
-[data-theme="crate"] .btn[data-hovered],
-[data-theme="crate"] .btn:where(a):hover,
+[data-theme="crate"] .btn:not(.btn--quiet):not(.btn--row):not(.btn--accent):not(.info-trigger):not([aria-pressed="true"])[data-hovered],
+[data-theme="crate"] .btn:where(a):not(.btn--quiet):not(.btn--accent):hover,
 [data-theme="crate"] .help-link:hover,
 [data-theme="crate"] .search-open:hover,
 [data-theme="crate"] select:hover {
@@ -447,10 +448,10 @@
   color: var(--ink);
 }
 
+/* The page you are on keeps the base's accent bar under it, as the tabs do, so it never reads as a hover. */
 [data-theme="crate"] .top nav a[aria-current="page"],
 [data-theme="crate"] .nav-menu nav a[aria-current="page"] {
   background: var(--crate-hover);
-  box-shadow: none;
   color: var(--ink);
   font-weight: 600;
 }
@@ -499,7 +500,7 @@
 
 /* ── The board ────────────────────────────────────────────────────────────
    A column is a faint well with no outline, its head plain text over the
-   cards; in progress and done keep their tint. Cards are raised and lit. */
+   cards, with a dot for in progress and done. Cards are raised and lit. */
 [data-theme="crate"] .column {
   background: color-mix(in srgb, var(--bg) 60%, var(--surface));
   border-color: transparent;
@@ -700,21 +701,21 @@
 }
 
 /* A connection's actions are the small button: 32px to the eye, 44px to the hand, as .btn--sm draws it. */
-[data-theme="crate"] .conn-actions .btn {
+[data-theme="crate"] .conn-card .conn-actions .btn {
   position: relative;
   min-height: 32px;
   padding: 0 0.65rem;
   font-size: 0.8125rem;
 }
 
-[data-theme="crate"] .conn-actions .btn::after {
+[data-theme="crate"] .conn-card .conn-actions .btn::after {
   content: "";
   position: absolute;
   inset: -6px 0;
 }
 
 /* Rows of them sit 12px apart, so one button's reach never laps the next. */
-[data-theme="crate"] .conn-actions {
+[data-theme="crate"] .conn-card .conn-actions {
   row-gap: 12px;
 }
 
@@ -736,6 +737,11 @@
   min-height: 0;
   padding: 0.05rem 0.5rem;
   border-color: var(--crate-control-edge);
+}
+
+/* At chip height its reach needs 14px above and below to stay 44px, inside a heading's tighter line too. */
+[data-theme="crate"] .cat-chip--button::after {
+  inset: -14px 0;
 }
 
 [data-theme="crate"] .insight--icon {

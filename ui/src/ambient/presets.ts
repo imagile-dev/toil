@@ -8,8 +8,8 @@
  * that scheme's page), and the engine hands the resolved scheme's list to
  * `sprites`.
  *
- * - Crate: dust motes turning in the accent's glow at the top of the page,
- *   brighter inside the glow that theme.css draws in the same place.
+ * - Crate: dust motes turning in the light at the top of the page,
+ *   brighter inside the corner light that theme.css draws in the same place.
  * - Harvest: pixel leaves drifting down and pollen floating up.
  * - Starship: a few stars that twinkle over the drifting starfield, and now
  *   and then a warp streak.
@@ -28,7 +28,7 @@ const TAU = Math.PI * 2;
 const between = (rand: () => number, lo: number, hi: number) => lo + rand() * (hi - lo);
 
 /**
- * How bright Crate's accent glow is at a point, 0 to 1. theme.css paints it
+ * How bright Crate's corner light is at a point, 0 to 1. theme.css paints it
  * as `radial-gradient(circle at 88% 0%, <accent> 0, transparent 60vmax)` on a
  * layer the size of the window, so this is the same linear fall-off from the
  * same centre over the same radius.
