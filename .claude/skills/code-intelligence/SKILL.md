@@ -14,7 +14,11 @@ is making every user carry a heavy analysis stack for it.
   (*principle 4*). `util size`'s outliner (#184) is the example: a lexer per
   language plus brace or indentation matching gives functions, classes and methods
   with line ranges for six languages, says `precision: "syntactic"`, re-reads each
-  symbol's line to check it, and adds about 50 KB to the bundle.
+  symbol's line to check it, and adds about 50 KB to the bundle. Toil UI's code
+  tools (#692) are the welcome kind too: pure-JS file listing, reading and text
+  search over Toil UI's own clone of a repository, for its research agents,
+  read-only and confined to that clone. They are search and file reads, which
+  agents already do well, not code analysis, and add no dependency.
 - **Ruled out:** heavy dependencies. The TypeScript language service or compiler as
   a runtime dependency, tree-sitter WebAssembly grammars, ast-grep, Pyright, a
   JetBrains or other IDE bridge, and anything of that weight. Their size and

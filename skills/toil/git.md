@@ -68,6 +68,13 @@ the author date in ISO 8601 and `message` the subject line. MCP tool: `git_log`.
 |------|---------|
 | `--count <n>` | How many (default 10). `0`, or anything that isn't a number, means no limit |
 | `--since <date>` | Anything git accepts: `2 weeks ago`, `2026-01-31` |
+| `--files` | Also list the paths each commit changed |
+
+With `--files`, each commit has `files: [{ status, path }]`, `status` being git's letter
+(`A` added, `M` modified, `D` deleted, `T` type changed; a rename reads as a delete and an
+add). A merge lists what it brought in against its first parent, so a merged branch's
+files show on its merge commit. `--files` reads up to 32 MB of git's output; narrow a long
+history with `--since`. `toil classify run --commits-file` reads this output.
 
 A git that fails (a `--since` it can't read, an empty repository) gives `[]`.
 

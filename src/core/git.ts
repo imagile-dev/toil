@@ -30,8 +30,8 @@ import { ToilError } from './errors.js';
  *     token on the machine reaches git. The one token git is ever given is a
  *     marketplace's own, as config in its environment (`secretConfig`),
  *     scoped by git to that marketplace's URL
- *   - `clone` and `pull` speak https or a local path only, with hooks and
- *     submodules off (GIT_SAFE_NETWORK)
+ *   - `clone` and `pull` speak https or a local path only, with hooks,
+ *     submodules and git-lfs's filters off (GIT_SAFE_NETWORK)
  *   - async, cancelled with the command's own signal
  *
  * One exception, approved in writing, reviewed annually, and scoped tighter
@@ -59,6 +59,10 @@ export const GIT_SAFE_NETWORK: readonly string[] = [
   '-c', 'protocol.file.allow=always',
   '-c', 'core.hooksPath=/dev/null',
   '-c', 'submodule.recurse=false',
+  // git-lfs is a program of its own, and its filters fetch from a server: a clone leaves pointer files instead (#692).
+  '-c', 'filter.lfs.smudge=',
+  '-c', 'filter.lfs.process=',
+  '-c', 'filter.lfs.required=false',
 ];
 const TALKS_TO_REMOTE = new Set<GitSubcommand>(['clone', 'pull']);
 /** The first git that reads config from GIT_CONFIG_COUNT, which `secretConfig` needs. */

@@ -504,7 +504,8 @@ const unique = (lines: string[]) => [...new Set(lines)];
 
 /** One answer from the AI agent's answers to each run of items. */
 export function mergeAnswers(got: AgentAnswers[]): AgentAnswers {
-  return { by: got.find((g) => g.by)?.by ?? '', answers: got.flatMap((g) => g.answers), omitted: got.reduce((n, g) => n + g.omitted, 0), warnings: unique(got.flatMap((g) => g.warnings)) };
+  const coded = got.filter((g) => g.withCode !== undefined);
+  return { by: got.find((g) => g.by)?.by ?? '', answers: got.flatMap((g) => g.answers), omitted: got.reduce((n, g) => n + g.omitted, 0), warnings: unique(got.flatMap((g) => g.warnings)), ...(coded.length ? { withCode: coded.flatMap((g) => g.withCode!) } : {}) };
 }
 
 /** One plan from the plans for each run of items: a connection's changes together, under one id that names every part. */
@@ -565,6 +566,7 @@ export function httpClassify(base = './', { sample = false }: { sample?: boolean
       if (!res.ok) throw await failure(res, 'Reading the ledger');
       return (await res.json()) as LedgerView;
     },
+    cloneRepo: async (toilProject, repo, url) => post('clone', { toilProject, repo, url }, `Cloning ${repo}`),
     correct: async (toilProject, change) => void (await post('correct', { toilProject, item: slim(change.item, true), context: change.context.map((i) => slim(i, true)), to: change.to, reason: change.reason }, 'Recording the change')),
     agents: async (toilProject) => {
       const res = await call(base, `api/classify/agents?${new URLSearchParams({ toilProject }).toString()}`);

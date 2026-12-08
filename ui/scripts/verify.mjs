@@ -28,8 +28,11 @@
 //      home, Analyze again, both listed with what changed, and the Analyses tab
 //      and the second one opened through the layout check, and the Review job (#532) on one
 //      open pull request: answered, read through the agent's tools, nothing written, and
-//      every proposal a write the review page lists. Without a GitHub sign-in this part is
-//      skipped, and the report says so plainly.
+//      every proposal a write the review page lists. Then Classify from the code (#692): the
+//      sandbox cloned into the scratch home with `gh repo clone` and added to the toil project, the
+//      ledger route reading its history and tying commits to the synced items, and with --ask,
+//      Classify's Ask on a dozen items, with their commits and the read-only code tools. Without a
+//      GitHub sign-in this part is skipped, and the report says so plainly.
 //
 // In both, the layout problems fail the run in every theme; axe violations
 // fail it in Plain and Crate (strict) and are reported for the other themes,
@@ -104,7 +107,9 @@ const SOURCES = {
       if (!gh.token) return { skip: `${gh.problem}. Sign in with gh auth login, or set TOIL_GITHUB_TOKEN, to run it.` };
       const env = { ...realHomeEnv(home, gh.token), TOIL_UI_DATA_DIR: join(home, '.toil-ui') };
       const toilProject = prepareRealHome({ home, repo: 'imagile-dev/toil-sandbox', self: false, env, log: say });
-      return { env, toilProject, detail: `token from ${gh.from}, in toil-ui's environment only` };
+      // Classify from the code (#692): the sandbox cloned with your own git (gh's sign-in, no token handled here) and added to the toil project.
+      const clone = cloneSandbox(home, toilProject, env);
+      return { env, toilProject, clone, detail: `token from ${gh.from}, in toil-ui's environment only` };
     },
   },
   ado: {
@@ -118,6 +123,60 @@ const SOURCES = {
     },
   },
 };
+
+/**
+ * The sandbox cloned into the scratch home by `gh repo clone` (git with gh's own sign-in) and added to the toil project
+ * with toil's `projects add-repo`, as a person would add their own clone. Resolves with its folder, or why not.
+ */
+function cloneSandbox(home, toilProject, env) {
+  const dir = join(home, 'src', 'toil-sandbox');
+  mkdirSync(join(home, 'src'), { recursive: true });
+  const cloned = spawnSync('gh', ['repo', 'clone', 'imagile-dev/toil-sandbox', dir, '--', '-q'], { encoding: 'utf8' });
+  if (cloned.error || cloned.status !== 0) return { problem: `gh repo clone failed: ${(cloned.error?.message ?? cloned.stderr).trim()}` };
+  const added = toilIn(home, env)('projects', 'add-repo', toilProject, dir);
+  if (!added.ok) return { problem: `toil projects add-repo failed: ${added.error.message}` };
+  return { dir };
+}
+
+/**
+ * Classify reads the code (#692): the ledger route ties the sandbox's commits to its synced items, and with --ask,
+ * Classify's Ask gives the agent those commits and the read-only code tools, and says which answers had code.
+ */
+async function classifyCode(api, toilProject, home, env, clone) {
+  if (!clone?.dir) {
+    problems.push(`Classify from the code: ${clone?.problem ?? 'no clone'}`);
+    step('Classify from the code', 'fail', clone?.problem ?? 'no clone');
+    return;
+  }
+  const res = await api.get(`classify/ledger?${new URLSearchParams({ toilProject })}`);
+  const view = res.status === 200 ? res.json() : null;
+  const links = view?.code?.links ?? null;
+  const linked = links ? Object.keys(links) : [];
+  const commits = links ? new Set(Object.values(links).flatMap((l) => l.map((c) => c.hash))).size : 0;
+  const repo = view?.code?.repos?.find((r) => r.repo === 'toil-sandbox');
+  const ok = res.status === 200 && links !== null && repo?.commits > 0 && linked.length > 0;
+  if (!ok) problems.push(`Classify from the code: the ledger ${res.status !== 200 ? `answered ${res.status}: ${res.body}` : links === null ? `read no code (${(view?.notes ?? []).join(' ')})` : `tied no commit to an item (${repo?.commits ?? 0} commits read)`}`);
+  step('Classify from the code: history read and tied to items', ok ? 'pass' : 'fail', `${repo?.commits ?? 0} commits read from ${relative(root, clone.dir)}; ${commits} of them tied to ${linked.length} item(s): ${linked.slice(0, 5).join(', ')}`);
+  if (!ask || !ok) return;
+  // The items as the page holds them, read through toil the way a sync does, for the ones with code and a few without.
+  const toil = toilIn(home, env);
+  const issues = toil('github', 'issue', 'list', '--owner', 'imagile-dev', '--repo', 'toil-sandbox', '--state', 'all');
+  const mapped = issues.ok ? toil('util', 'owi', 'map', '--text', JSON.stringify(issues)) : issues;
+  const items = mapped.ok ? (mapped.data.items ?? []).slice(0, 12) : [];
+  if (!items.length) {
+    problems.push(`Classify Ask: toil read no items to ask about (${mapped.error?.message ?? 'none mapped'})`);
+    step(`Classify Ask (${agentLabel})`, 'fail', 'no items');
+    return;
+  }
+  const started = Date.now();
+  const asked = await api.post('classify/ask', { toilProject, items, adapter }, 15 * 60_000);
+  const seconds = Math.round((Date.now() - started) / 1000);
+  const got = asked.status === 200 ? asked.json() : null;
+  const cited = (got?.answers ?? []).filter((a) => /\b[0-9a-f]{7,12}\b|[\w-]+\/[\w./-]+\.[a-z]+/i.test(a.reason));
+  const fine = got !== null && Array.isArray(got.withCode);
+  if (!fine) problems.push(`Classify Ask: ${agentLabel} answered ${asked.status}: ${asked.body.slice(0, 300)}`);
+  step(`Classify Ask (${agentLabel}) with the code`, fine ? 'pass' : 'fail', got ? `${items.length} item(s) asked in ${seconds}s: ${got.answers.length} answer(s), ${got.withCode.length} with code tied to them, ${cited.length} citing a commit or a file; first: ${got.answers[0] ? `${got.answers[0].id} ${got.answers[0].category}: ${got.answers[0].reason}` : 'none'}${got.warnings.length ? `; notes: ${got.warnings.join(' ')}` : ''}` : `answered ${asked.status}`);
+}
 
 const steps = [];
 const problems = [];
@@ -559,6 +618,7 @@ try {
         }
       }
       else step(askStep, 'skip', `not asked; pass --ask to ask ${agentLabel} one starter question`);
+      if (sourceName === 'github') await classifyCode(real.api, ready.toilProject, home, ready.env, ready.clone);
     } finally {
       await real.stop();
       // The scratch home outlives the run; the second name for your Codex sign-in doesn't.

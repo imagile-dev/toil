@@ -20,6 +20,7 @@
 import { Button, Focusable, Tooltip, TooltipTrigger } from 'react-aria-components';
 import type { ReactNode } from 'react';
 import type { Verdict } from '../../../src/core/classify/types.ts';
+import { fromCode } from '../../../src/core/classify/code.ts';
 import { HELP, helpHref } from '../help.ts';
 import { NOT_SORTED, type WorkInsights } from '../model/work-insights.ts';
 import './items-drawer.css';
@@ -29,6 +30,7 @@ import { ExternalMark } from './external-link.tsx';
 /** How a verdict was reached, in the words a person would use. */
 export function decidedBy(source: Verdict['source']): string {
   if (source === 'label' || source === 'field') return 'label';
+  if (fromCode(source)) return 'the code';
   if (source === 'agent') return 'AI agent';
   if (source === 'person') return 'person';
   if (source === 'unsure') return 'not decided';

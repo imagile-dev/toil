@@ -376,4 +376,23 @@ describe.skipIf(!realGit)('against the real git (skipped where git is not instal
     expect((await real('report', { since: '2026-09-01' })).data).toMatchObject({ branch: 'main', summary: { commitCount: 1, totalInsertions: 3, totalFilesChanged: 2 }, weeks: [{ week: '2026-W40' }] });
     expect((await real('report', { branch: 'nope' })).data).toMatchObject({ branch: 'nope', commits: [] });
   }, REAL_GIT_TIMEOUT_MS);
+
+  it('lists the paths each commit changed with --files, and what a merge brought in against its first parent', async () => {
+    git('commit', '-q', '-m', 'chore: second');
+    git('checkout', '-q', '-b', 'SCRUM-12-feature');
+    writeFileSync(join(work, 'src', 'feature.ts'), 'export const f = 1;\n');
+    git('add', 'src/feature.ts');
+    git('commit', '-q', '-m', 'feat: a feature');
+    git('checkout', '-q', 'main');
+    git('merge', '-q', '--no-ff', '-m', "Merge branch 'SCRUM-12-feature'", 'SCRUM-12-feature');
+    const log = (await real('log', { count: '0', files: true })).data as Array<{ message: string; files: Array<{ status: string; path: string }> }>;
+    // Every commit here has the same date, so git's order among them isn't fixed: read each by its subject.
+    const by = new Map(log.map((c) => [c.message, c.files]));
+    expect([...by.keys()].sort()).toEqual(['First, with a comma', "Merge branch 'SCRUM-12-feature'", 'chore: second', 'feat: a feature']);
+    expect(by.get("Merge branch 'SCRUM-12-feature'")).toEqual([{ status: 'A', path: 'src/feature.ts' }]);
+    expect(by.get('feat: a feature')).toEqual([{ status: 'A', path: 'src/feature.ts' }]);
+    expect(by.get('chore: second')).toEqual([{ status: 'M', path: 'src/my file.txt' }]);
+    expect(by.get('First, with a comma')!.map((f) => f.path).sort()).toEqual(['a.txt', 'src/my file.txt']);
+  }, REAL_GIT_TIMEOUT_MS);
+
 });

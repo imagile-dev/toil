@@ -49,7 +49,7 @@ export function useWorkInsights(): WorkInsights {
   let byNow = built.get(toilProject);
   if (!byNow) built.set(toilProject, (byNow = new Map()));
   let ins = byNow.get(key);
-  if (!ins) byNow.set(key, (ins = lens && builtinScheme(lens) ? buildInsights(toilProject, now, lens) : buildInsights(toilProject, now, toilProject.classifyScheme, view ? { scheme: view.scheme, person: personOf(view.standing) } : {})));
+  if (!ins) byNow.set(key, (ins = lens && builtinScheme(lens) ? buildInsights(toilProject, now, lens) : buildInsights(toilProject, now, toilProject.classifyScheme, view ? { scheme: view.scheme, person: personOf(view.standing), ...(view.code?.links ? { code: view.code.links } : {}) } : {})));
   return ins;
 }
 

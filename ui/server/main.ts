@@ -17,11 +17,12 @@ import { fileURLToPath } from 'node:url';
 import { FIXTURE_AREAS } from '../src/fixtures/config.ts';
 import { fixtureAgent, noAgent } from './agent.ts';
 import { AgentHost } from './agents/host.ts';
-import { cacheData, cacheTools, Ledger, liveTools, prTools, recorded } from './agents/tools.ts';
+import { cacheData, cacheTools, Ledger, liveTools, prTools, pullRequestsOf, recorded } from './agents/tools.ts';
 import { Cache, CacheError, wipeCacheFiles } from './cache.ts';
 import { areasFrom, settingsFrom } from './config.ts';
 import { createUiServer, type ToilProjectRenames } from './server.ts';
 import { ClassifyService, hostAgents, sampleBackend } from './classify.ts';
+import { CodeService } from './code.ts';
 import { HiddenBlockersService, hostHiddenAgents } from './hidden-blockers.ts';
 import { cacheVerdicts, StandardsService, type JudgeAgents } from './standards.ts';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
@@ -340,7 +341,7 @@ async function main(): Promise<number> {
     assignments,
     // Sorting work into categories (#566): toil's own classify commands with the chosen agent, or the sample's script, which writes nothing.
     ...(hiddenBlockers ? { hiddenBlockers } : {}),
-    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, ...(toilProjectAgents ? { memory: toilProjectAgents } : {}), cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids) }) : sampleBackend(),
+    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, ...(toilProjectAgents ? { memory: toilProjectAgents } : {}), cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids), code: new CodeService({ execute, dataDir: settings.dataDir }), synced: (toilProject) => (cache!.states().some((s) => s.name === toilProject) ? { items: cache!.items(toilProject), changes: pullRequestsOf(cache!.changes(toilProject)) } : null) }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
     board: cache ? new BoardService({ execute, takes: takesPrecondition(registry.commands), written: (toilProject, item) => rereads.mark(toilProject, [item]) }) : sampleBoard(),
     standards,

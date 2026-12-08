@@ -176,7 +176,10 @@ gets made again in the next place it applies.
    area's default connection taking another area's default env value, which keeps
    the env chain the contract records, unless the area's `shares.fallbackWhen`
    refuses it (Confluence takes Jira's token only from a Jira of the same
-   deployment).
+   deployment). Toil UI may clone a repository over https only from a remote recorded
+   in a toil project the person adopted, on a press that shows the URL first, with the
+   person's own git and its credential helper; it never hands git a token or puts one
+   in a URL, remote or file (the maintainer's call, 2026-12-07, #692).
 10. **Learn one area, know them all.** Integration commands converge on one shape,
     `toil <area> <resource> <action> [ids...] [--flags]`: everything you can do to a
     thing lives under that thing, positional arguments are only the ids that lead to
@@ -337,7 +340,8 @@ Node, and toil has to work there. This is the most important rule in the repo.
   - **git**, `src/core/git.ts`, the one optional exception to principle 1 (#68,
     decision 1). Only the commands that are git (the `git` area, `util deps diff`,
     and the `skills` marketplace commands, which clone and pull over https or from
-    a local path only) run it;
+    a local path only) run it, and Toil UI's server, which runs it through this same
+    runner to clone only (`ui/server/git.ts`, #692);
     repository root, HEAD, branch and remotes are read from `.git` in pure JS
     (`src/core/git-repo.ts`), so area context needs no git. Without git on PATH those
     commands return `GIT_NOT_FOUND`, with a fix naming the PATH searched, and nothing
@@ -502,10 +506,17 @@ GitHub Actions; its build tooling is out of scope.
   service (#308), and the connection, toil project, categories and ticket rule changes Settings runs through toil's
   own commands (`CONFIG_COMMANDS`, #253), each behind its own write gate, including a
   toil project's name and description (`projects describe`, #342) and, on a press after a failed install, one `registry=<url>` line in the user npmrc (`ui/server/agents/npmrc.ts`). Each agent run starts
-  that agent's own CLI through its SDK (#251). The server itself spawns one thing:
-  `npm install` of an agent SDK the repo already pins, from Settings → AI agent, shown
-  first and run on a press, in `ui/server/agents/install.ts`, the only server file
-  `check:package` lets spawn (#344). Themes are in
+  that agent's own CLI through its SDK (#251), with its built-in tools off (`tools: []`) and only Toil
+  UI's own read tools; research tasks, starting with Classify's Ask, also get read-only
+  code tools over Toil UI's own clones of the toil project's repositories, never the
+  person's working copy and with no network, and an agent that writes code is a later,
+  default-off step (#697). The server itself spawns two things, the only files
+  `check:package` lets spawn: `npm install` of an agent SDK the repo already pins, from
+  Settings → AI agent, shown first and run on a press, in `ui/server/agents/install.ts`
+  (#344); and git, through toil's own runner (`src/core/git.ts`, called from
+  `ui/server/git.ts`), to clone a toil project's repositories into Toil UI's data
+  folder, from the person's clone or, on a press that shows the URL, from an https
+  remote of a toil project the person adopted (the maintainer's call, 2026-12-07, #692). Themes are in
   `ui/themes/` (CSS, JSON and assets only, built in only: each game theme's
   `lexicon` and agent `voice` are in its `theme.json`), explained in
   `ui/docs/themes.md`, which the site renders at `/docs/themes/`. Its fixture `execute()` and scripted

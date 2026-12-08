@@ -87,7 +87,8 @@
       "--scheme <name|file>",
       "--recheck",
       "--record",
-      "--verdicts-file <path>"
+      "--verdicts-file <path>",
+      "--commits-file <path>"
     ]
   },
   {
@@ -103,7 +104,8 @@
       "--cwd <dir>",
       "--scheme <name|file>",
       "--recheck",
-      "--limit <n>"
+      "--limit <n>",
+      "--commits-file <path>"
     ]
   },
   {

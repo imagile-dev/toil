@@ -44,6 +44,23 @@ export const LOG = [
   '',
 ].join('\n');
 
+const RS = '\x1E';
+/** `git log --files`: each record opened by the record separator, its paths below it, and a merge's record repeated per parent (`-m`). */
+export const LOG_FILES = [
+  `${RS}c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0a1b2${US}Ada Lovelace${US}2026-09-30T09:00:00+02:00${US}Merge pull request #12 from imagile/SCRUM-12-retries`,
+  '',
+  'M\tsrc/retry.ts',
+  'A\tsrc/jitter.ts',
+  `${RS}c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0a1b2${US}Ada Lovelace${US}2026-09-30T09:00:00+02:00${US}Merge pull request #12 from imagile/SCRUM-12-retries`,
+  '',
+  'M\tpackage-lock.json',
+  `${RS}a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0${US}Ada Lovelace${US}2026-09-29T10:15:00+02:00${US}chore(deps): bump undici`,
+  '',
+  'M\tpackage.json',
+  'M\tpackage-lock.json',
+  '',
+].join('\n');
+
 export const BRANCHES = '* feature/retries\n  main\n  remotes/origin/HEAD -> origin/main\n  remotes/origin/main\n';
 
 export const NUMSTAT = [
@@ -66,6 +83,7 @@ const canned = new Map<string, string>([
   [['diff', '--staged', '--', 'src/retry.ts'], DIFF.split('diff --git a/logo.png')[0]!],
   [['log', `--format=%H${US}%an${US}%aI${US}%s`, '-n10'], LOG],
   [['log', `--format=%H${US}%an${US}%aI${US}%s`, '-n5', '--since=2 weeks ago'], LOG],
+  [['log', `--format=${RS}%H${US}%an${US}%aI${US}%s`, '--name-status', '-m', '--no-renames', '--since=2026-09-01'], LOG_FILES],
   [['branch', '-a'], BRANCHES],
   [['log', `--format=${MARK}%H\t%an\t%aI\t%s`, '--numstat'], NUMSTAT],
   [

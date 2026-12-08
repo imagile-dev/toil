@@ -26,7 +26,8 @@
     "connection": false,
     "flags": [
       "--count <n>",
-      "--since <date>"
+      "--since <date>",
+      "--files"
     ]
   },
   {

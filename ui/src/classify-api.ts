@@ -17,6 +17,7 @@
 
 import type { AgentVerdict, ClassifyArea, Scheme } from '../../src/core/classify/types.ts';
 import type { ClassifyStats } from '../../src/core/classify/ledger-types.ts';
+import type { CodeCommit } from '../../src/core/classify/code.ts';
 import type { WorkItem } from './toil.ts';
 import type { Say } from './model/classify.ts';
 import type { MoveColumn, MoveOptions, MoveOutcome } from './board-api.ts';
@@ -35,6 +36,20 @@ export interface LedgerView {
   standing: Record<string, Say>;
   /** Plain-words notes: what could not be read, and why. */
   notes: string[];
+  /**
+   * The code behind the items (#692), from the toil project's repositories on this machine: the commits tied to each item
+   * by id (an item with none is absent), and each repository's reading. Absent or null where the code wasn't read
+   * (no repository with a clone, no git): not read, never "no code".
+   */
+  code?: CodeView | null;
+}
+
+/** The code as a page reads it: the commits behind each item, and how each repository's reading went. */
+export interface CodeView {
+  /** null where no repository could be read yet (none has a clone): not read, never "no code". */
+  links: Record<string, CodeCommit[]> | null;
+  /** Each repository's reading; `offer` is the https remote a press on Clone would copy it from (an adopted toil project's, with no clone yet). */
+  repos: Array<{ repo: string; commits: number | null; problem: string | null; offer: string | null }>;
 }
 
 /** The AI agents that can be asked, as the page lists them; none when no agent is set up. */
@@ -61,6 +76,11 @@ export function markPreferred(list: AgentChoice[], remembered: string | null | u
 export interface AgentAnswers {
   by: string;
   answers: AgentVerdict[];
+  /**
+   * The asked items that had code tied to them, by id (#692): the agent was given their commits and could read the clones.
+   * An answered item not in it was decided from the ticket alone. Absent where the code wasn't read at all.
+   */
+  withCode?: string[];
   /** Items the answer was cut short on: more were unsure than one prompt holds. */
   omitted: number;
   /** What the checks found, in words. */
@@ -162,6 +182,11 @@ export interface ClassifyApi {
   tune(toilProject: string, items: WorkItem[], adapter?: string): Promise<TuneResult>;
   applyRevision(id: string): Promise<SaveResult>;
   saveScheme(toilProject: string, scheme: Scheme): Promise<SaveResult>;
+  /**
+   * A person's press on Clone (#692): copies one repository from the https remote the page showed into Toil UI's data
+   * folder, with their own git and its sign-in. Absent where a view has no server to ask (the sample).
+   */
+  cloneRepo?(toilProject: string, repo: string, url: string): Promise<{ repo: string; url: string; head: string | null }>;
   /**
    * The Board's drop rides on this seam, since it is the one the page already holds for changes a person makes: names an item
    * and a column, and the server applies the move through toil's own command or says why it left it a proposal. Absent where

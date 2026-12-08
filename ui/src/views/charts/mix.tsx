@@ -79,7 +79,8 @@ export function MixView() {
   const scheme = { categories: ins.scheme.categories };
   const decided = mixDecided(ins, lead, unit);
   const share = (n: number) => (decided.total === 0 ? null : `${Math.round((n / decided.total) * 100)}%`);
-  const sources: Array<[string, number]> = [['Rules', decided.rules], ['Labels on the items', decided.labels], ['Your AI agent', decided.agent], ['People', decided.people]];
+  // From the code (#692) is a dash, not 0%, where no repository was read for these items (principle 12).
+  const sources: Array<[string, number | null]> = [['Rules', decided.rules], ['From the code', decided.codeRead ? decided.code : null], ['Labels on the items', decided.labels], ['Your AI agent', decided.agent], ['People', decided.people]];
   const splitLabel = split === TIME ? 'Month' : labelOfDimension(split);
   const title = split === TIME ? `Work mix by month, ${periodWords(ins.today, period)}` : `Work mix by ${labelOfDimension(split).toLowerCase()}, ${periodWords(ins.today, period)}`;
   const set = (key: string, value: string | null) => go((q) => (value === null ? q.delete(key) : q.set(key, value)));
@@ -167,7 +168,7 @@ export function MixView() {
             <ul className="decided">
               {sources.map(([name, n]) => (
                 <li key={name}>
-                  <span>{name}</span> <b>{share(n)}</b>
+                  <span>{name}</span> <b>{n === null ? <Unread titled label="Not read yet: no repository of this Toil project was read" /> : share(n)}</b>
                 </li>
               ))}
               <li>

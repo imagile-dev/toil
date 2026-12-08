@@ -17,6 +17,7 @@ import { clearTokenCache, watchTokenExchanges } from '../../src/core/token.js';
 import { argvFor, routedArgvFor } from '../../src/program.js';
 import { areas as registeredAreas, commands, routedAliases } from '../../src/registry.js';
 import { EXAMPLE_BRIEF_RECORDS } from '../../src/projects/brief.js';
+import { EXAMPLE_COMMITS } from '../../src/classify/run.js';
 import { BOOKSHOP_C4 as DIAGRAM_MODEL } from '../fixtures/util.fixture.js';
 import { EXAMPLE_PEOPLE_RECORDS } from '../../src/projects/build.js';
 import { demoCommands } from '../fixtures/demo-commands.js';
@@ -82,7 +83,7 @@ export async function defineParity(shard: number, shards: number): Promise<void>
   // Config, files and routes are read from the fixture when each test runs, after setup.
   // Two connections the toil project build examples bind to, both with writes off, and the
   // OWI records `toil projects brief` reads from a file.
-  const outside: LoadedFixture = { area: '', routes: [], config: { jira: { baseUrl: 'https://jira.imagile.dev' }, openshift: { baseUrl: 'https://api.ocp.imagile.dev:6443' } }, files: { 'owi/brief.owi.json': EXAMPLE_BRIEF_RECORDS, 'owi/people.owi.json': EXAMPLE_PEOPLE_RECORDS, 'diagrams/payments.c4.json': DIAGRAM_MODEL, 'owi/verdicts.json': JSON.stringify([{ id: 'corp-jira:PAY-101', category: 'feature', reason: 'New capability at the edge.' }, { id: 'corp-jira:PAY-102', category: 'feature', reason: 'Part of the same feature.' }, { id: 'corp-jira:PAY-105', category: 'ktlo', reason: 'Keeps receipts compliant.' }]) }, commands: [], trace: [] };
+  const outside: LoadedFixture = { area: '', routes: [], config: { jira: { baseUrl: 'https://jira.imagile.dev' }, openshift: { baseUrl: 'https://api.ocp.imagile.dev:6443' } }, files: { 'owi/brief.owi.json': EXAMPLE_BRIEF_RECORDS, 'owi/people.owi.json': EXAMPLE_PEOPLE_RECORDS, 'diagrams/payments.c4.json': DIAGRAM_MODEL, 'owi/commits.json': EXAMPLE_COMMITS, 'owi/verdicts.json': JSON.stringify([{ id: 'corp-jira:PAY-101', category: 'feature', reason: 'New capability at the edge.' }, { id: 'corp-jira:PAY-102', category: 'feature', reason: 'Part of the same feature.' }, { id: 'corp-jira:PAY-105', category: 'ktlo', reason: 'Keeps receipts compliant.' }]) }, commands: [], trace: [] };
   // A group of standalone commands that read files or run git (`util`) brings
   // its own fixture, named after the group, and runs in that suite instead.
   const grouped = new Set(fixtures.map((f) => f.area));

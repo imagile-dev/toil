@@ -108,6 +108,31 @@ describe('the classify routes', () => {
     expect((await call('/api/classify/apply', { toilProject: 'sample-team', items })).status).toBe(400);
   });
 
+  it('clone only the repository and remote the page names, after the body is checked; a refusal keeps its status and fix (#692)', async () => {
+    const asked: string[][] = [];
+    const cloning: ClassifyBackend = {
+      ...sampleBackend(),
+      cloneRepo: async (toilProject, repo, url) => {
+        asked.push([toilProject, repo, url]);
+        if (repo === 'theirs') throw new ClassifyRefusal("shared isn't your own toil project, so Toil UI won't clone its remotes.", 'Adopt it with toil projects import shared (the CLI only), then press Clone again.', 403);
+        return { repo, url, head: 'abc12345' };
+      },
+    };
+    const call = await serve(cloning);
+    const url = 'https://github.com/imagile-dev/web.git';
+    expect(await call('/api/classify/clone', { toilProject: 'sample-team', repo: 'web', url })).toEqual({ status: 200, body: { repo: 'web', url, head: 'abc12345' } });
+    const refused = await call('/api/classify/clone', { toilProject: 'sample-team', repo: 'theirs', url });
+    expect(refused.status).toBe(403);
+    expect(refused.body.error?.fix).toContain('toil projects import shared');
+    expect((await call('/api/classify/clone', { toilProject: 'sample-team', repo: 'web' })).status).toBe(400);
+    expect((await call('/api/classify/clone', { toilProject: 'sample-team', repo: 'web', url, folder: '/tmp/x' })).status).toBe(400);
+    expect((await call('/api/classify/clone', { toilProject: '../etc', repo: 'web', url })).status).toBe(400);
+    expect(asked).toEqual([['sample-team', 'web', url], ['sample-team', 'theirs', url]]);
+    // Without the code service, there is nothing to clone into.
+    const none = await serve(sampleBackend());
+    expect((await none('/api/classify/clone', { toilProject: 'sample-team', repo: 'web', url })).status).toBe(404);
+  });
+
   it('take no command, file or path from the page: anything else under classify is not in the API', async () => {
     const call = await serve(sampleBackend());
     const r = await call('/api/classify/run', { command: 'jira issue categorize', input: { from: 'C:/secrets.json', allowWrite: true } });

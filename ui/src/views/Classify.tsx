@@ -39,6 +39,7 @@ import { useWords } from '../skins.tsx';
 import { plainDates } from './charts/format.ts';
 import '../components/classify.css';
 import { AgentMark } from '../components/agent-mark.tsx';
+import { CodeOffers } from '../components/code-offers.tsx';
 import { NavButton } from '../components/nav-button.tsx';
 import { Truncate } from '../components/layout.tsx';
 
@@ -80,7 +81,9 @@ function WhyTip({ row, follow, onDismiss }: { row: NeedsRow; follow: number; onD
   const proposal = proposals.get(row.item.id);
   const name = (id: string | null) => (id ? (ins.definitions[id]?.name ?? id) : 'Unsure');
   const sentences = whyOf(row, follow, name);
-  const ai = proposal ? `Your AI agent suggests ${name(proposal.category)}: ${proposal.reason}` : null;
+  // Principle 12 (#692): where the code was read, say whether this one had any, so "from the ticket alone" is never silent.
+  const basis = proposal?.basis === 'code' ? ' It read the code behind this item.' : proposal?.basis === 'ticket' ? ' No code is tied to this item, so it decided from the ticket alone.' : '';
+  const ai = proposal ? `Your AI agent suggests ${name(proposal.category)}: ${proposal.reason}${basis}` : null;
   return (
     <InfoTip label={`why ${row.item.source.key} needs an answer` } tip={[ai, ...sentences].filter(Boolean).join(' ')} placement="bottom end" triggerProps={{ 'data-why': row.item.id }}>
       {ai && <p data-proposal-reason="">{ai}</p>}
@@ -267,7 +270,7 @@ export function Classify() {
     try {
       const items = unsure.slice(0, ASK_AT_MOST).map((r) => r.item);
       const got = await c.api.ask(toilProject.name, items, picked);
-      c.setProposals(got.answers);
+      c.setProposals(got.answers, got.withCode);
       setAsked({ by: got.by, count: got.answers.filter((a) => a.category !== 'unsure').length, warnings: got.warnings, omitted: got.omitted + Math.max(0, unsure.length - ASK_AT_MOST) });
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
@@ -336,6 +339,7 @@ export function Classify() {
       <FilterBar period={false} />
 
       <HowItsDoing agents={agents} adapter={picked} />
+      <CodeOffers />
 
       <section className="classify__bar" aria-label="Ask your AI agent">
         <Button className="btn" onPress={() => void ask()} isDisabled={asking || unsure.length === 0 || !picked || !c.api} data-ask-agent="">
