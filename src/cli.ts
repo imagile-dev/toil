@@ -4,6 +4,7 @@ import { areaOf, servedOverMcp, type AnyCommand } from './core/command.js';
 import { CONTRACT_VERSION, type Envelope } from './core/envelope.js';
 import type { AreaInfo } from './core/config.js';
 import type { Context } from './core/context.js';
+import { quietOnClosedPipe } from './core/closed-pipe.js';
 import { createSecretStore } from './core/keychain.js';
 import { cliProgress, type ProgressEvent } from './core/progress.js';
 import { terminalPrompter } from './core/prompt.js';
@@ -35,6 +36,15 @@ export async function main(): Promise<void> {
   // so anything long-lived (toil mcp) has to exit on it itself.
   const interrupt = new AbortController();
   process.once('SIGINT', () => interrupt.abort());
+
+  // A reader that closes early (`toil … | head`) ends toil quietly, never with
+  // a stack trace (src/core/closed-pipe.ts, #687). stderr's own failures have
+  // nowhere left to be reported, so they only set the exit code.
+  const failed = () => {
+    process.exitCode = 1;
+  };
+  quietOnClosedPipe(process.stdout, (line) => process.stderr.write(line), failed);
+  quietOnClosedPipe(process.stderr, () => undefined, failed);
 
   // Nothing is spawned until a `keychain:` reference is actually read.
   const secrets = createSecretStore();

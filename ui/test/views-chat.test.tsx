@@ -188,7 +188,7 @@ describe('the chat up front (#343)', () => {
       }
     });
 
-    it("starts on the first ready agent when the default from Settings can't run, and sends it", async () => {
+    it("asks the person to pick when the default from Settings can't run, and sends nothing until they do (#666)", async () => {
       const sent: AskExtra[] = [];
       const agent: Agent = {
         starters: () => [],
@@ -199,10 +199,12 @@ describe('the chat up front (#343)', () => {
         },
       };
       await open('#/project/card-payments', { agent, preview: false });
-      const chat = await analyze();
-      expect(sent).toEqual([{ adapter: 'claude', fallback: true }]);
-      expect(within(chat).getByRole('button', { name: /^Claude/ })).toBeTruthy();
-      expect(hint(chat)).toBe("(your default can't run)");
+      await userEvent.click(within(askBar('card-payments')).getByRole('textbox', { name: 'Your question' }));
+      const chat = await screen.findByRole('dialog', { name: 'Ask about card-payments' });
+      await userEvent.click(within(chat).getByRole('button', { name: /^Give me the full briefing/ }));
+      expect(sent).toEqual([]);
+      expect(await within(chat).findByText(/Pick which AI agent answers first/)).toBeTruthy();
+      expect(hint(chat)).toBe('(pick one to start)');
     });
 
     it('starts one run for two presses while the agent list loads, and Stop cancels it', async () => {

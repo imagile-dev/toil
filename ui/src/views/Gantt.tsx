@@ -8,7 +8,10 @@
  * as a line. Work with a due date also shows its plan, outlined and unfilled,
  * up to a flag on the due date (filled once the date has passed), and each
  * tooltip says which tracker the date came from. The chains still holding work
- * up show first; a button shows every row. Every mark differs by shape as well as colour, because in some
+ * up show first; a button shows every row. The AI agent's pending
+ * hidden-blocker suggestions (#666) are previewed as dotted arrows of their
+ * own, until a person links or dismisses each; no bar's time, the chain or
+ * any figure counts them. Every mark differs by shape as well as colour, because in some
  * themes the danger and accent tokens are the same orange.
  *
  * The drawing is an image with a summary; the table under it, folded away
@@ -25,6 +28,7 @@ import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { ItemLink } from '../components/items.tsx';
 import { DataTable, Scroller, type Column } from '../components/layout.tsx';
 import { useData, useDerived } from '../data.ts';
+import { useSuggestedBlockers } from '../components/hidden-blockers.tsx';
 import { STATUS_CATEGORY_LABEL, day, shortKey, sourceLabel } from '../format.ts';
 import { blockedMarks, blockerGantt, dueEnd, type Bar, type Gantt, type Segment } from '../model/gantt.ts';
 import { VERDICT_LABEL } from '../model/readiness.ts';
@@ -39,7 +43,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function useGantt(): Gantt {
   const { toilProject, now } = useData();
   const { health, insights } = useDerived();
-  return useMemo(() => blockerGantt({ prepared: insights, health, readiness: toilProject.readiness, now }), [insights, health, toilProject.readiness, now]);
+  const suggested = useSuggestedBlockers();
+  return useMemo(() => blockerGantt({ prepared: insights, health, readiness: toilProject.readiness, now, suggested }), [insights, health, toilProject.readiness, now, suggested]);
 }
 
 /** The width the drawing has to work with, followed as the box resizes; a fixed guess where nothing measures (tests). */
@@ -82,7 +87,7 @@ function rowWords(bar: Bar, g: Gantt, name: (id: string) => string, from: (id: s
   for (const s of bar.segments.filter((x) => x.kind === 'progress')) parts.push(`in progress ${timeText(s)}`);
   for (const s of bar.blocked) parts.push(`blocked by ${name(s.by!)} ${timeText(s)}`);
   for (const s of bar.checks) parts.push(`checks failing since ${s.estimated ? 'about ' : ''}${day(s.start)}`);
-  const waits = g.arrows.filter((a) => a.to === bar.id).map((a) => name(a.from));
+  const waits = g.arrows.filter((a) => a.to === bar.id).map((a) => `${name(a.from)}${a.suggested ? ' (suggested by your AI agent, not on the tracker)' : ''}`);
   if (waits.length) parts.push(`waits on ${waits.join(', ')}`);
   if (bar.due) parts.push(`${bar.overdue ? 'overdue: was ' : ''}due ${day(bar.due)} (${from(bar.id)})`);
   if (bar.planned) parts.push(`planned ${timeText(bar.planned)}${bar.planned.by ? `, after ${name(bar.planned.by)} is due` : ''}`);
@@ -105,6 +110,7 @@ function Drawing({ g, bars }: { g: Gantt; bars: Bar[] }) {
   const hatchStrong = `gantt-hatch-strong-${uid}`;
   const head = `gantt-head-${uid}`;
   const headChain = `gantt-head-chain-${uid}`;
+  const headSuggested = `gantt-head-suggested-${uid}`;
   const start = t(g.start);
   const end = t(g.end);
   const plot = width - L.label - L.right;
@@ -130,7 +136,12 @@ function Drawing({ g, bars }: { g: Gantt; bars: Bar[] }) {
   const nowX = x(t(g.now));
   const chain = g.chain;
   const shownArrows = g.arrows.filter((a) => rowY.has(a.from) && rowY.has(a.to));
-  const summary = `Blocker timeline${g.sprint ? ` for ${g.sprint}` : ''}: ${bars.length < g.bars.length ? `${bars.length} of ${plural(g.bars.length, 'item')}` : plural(g.bars.length, 'item')} and ${plural(shownArrows.length, 'waits-on arrow')}.${
+  const realArrows = shownArrows.filter((a) => !a.suggested);
+  const previews = shownArrows.length - realArrows.length;
+  // An item only a suggestion reaches is counted apart: the tracker holds nothing that puts it here (#666).
+  const linkedBars = bars.filter((b) => realArrows.some((a) => a.from === b.id || a.to === b.id) || !g.arrows.some((a) => a.suggested && (a.from === b.id || a.to === b.id))).length;
+  const previewBars = bars.length - linkedBars;
+  const summary = `Blocker timeline${g.sprint ? ` for ${g.sprint}` : ''}: ${bars.length < g.bars.length ? `${linkedBars} of ${plural(g.bars.length, 'item')}` : plural(linkedBars, 'item')}${previewBars ? ` (and ${plural(previewBars, 'item')} only a suggestion reaches)` : ''} and ${plural(realArrows.length, 'waits-on arrow')}${previews ? `, and ${plural(previews, 'suggested by your AI agent')}, not on the tracker` : ''}.${
     chain ? ` Critical chain: ${chain.ids.map(key).join(' blocks ')}${chain.byCount ? '' : `, ${plural(chain.points, 'point')}${chain.unestimated ? ` (${unreadItems(chain.unestimated)})` : ''}`}.` : ''
   } The table lists every bar and arrow.`;
   const maxChars = Math.floor((L.label - 24) / 7);
@@ -160,6 +171,9 @@ function Drawing({ g, bars }: { g: Gantt; bars: Bar[] }) {
           <Hatch id={hatchStrong} strong />
           <marker id={head} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path className="gantt-head" d="M0,0 L8,4 L0,8 z" />
+          </marker>
+          <marker id={headSuggested} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path className="gantt-head gantt-head--suggested" d="M0,0 L8,4 L0,8 z" />
           </marker>
           <marker id={headChain} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path className="gantt-head gantt-head--chain" d="M0,0 L8,4 L0,8 z" />
@@ -236,9 +250,10 @@ function Drawing({ g, bars }: { g: Gantt; bars: Bar[] }) {
           return (
             <path
               key={`${a.from}->${a.to}`}
-              className={`gantt-arrow${a.onChain ? ' gantt-arrow--chain' : ''}${a.live ? '' : ' gantt-arrow--over'}`}
+              className={`gantt-arrow${a.suggested ? ' gantt-arrow--suggested' : a.onChain ? ' gantt-arrow--chain' : a.live ? '' : ' gantt-arrow--over'}`}
               d={`M${x1},${y1} H${xv} V${tip}`}
-              markerEnd={`url(#${a.onChain ? headChain : head})`}
+              markerEnd={`url(#${a.suggested ? headSuggested : a.onChain ? headChain : head})`}
+              {...(a.suggested ? { 'data-suggested': '' } : {})}
             />
           );
         })}
@@ -286,7 +301,8 @@ function Legend({ g, bars }: { g: Gantt; bars: Bar[] }) {
       {bars.some((b) => b.planned) && <li>{swatch(<rect className="gantt-seg gantt-seg--planned" x="2" y="3" width="24" height="8" rx="3" />)} Planned, to the due date</li>}
       {bars.some((b) => b.due && !b.done && !b.overdue) && <li>{swatch(<path className="gantt-due" d="M8,13 V1 l7,3 l-7,3" />)} Due</li>}
       {bars.some((b) => b.overdue && !b.done) && <li>{swatch(<path className="gantt-due gantt-due--over" d="M8,13 V1 l7,3 l-7,3" />)} Past its due date</li>}
-      {arrows.length > 0 && <li>{swatch(<path className="gantt-arrow" d="M2,7 H24" />)} Waits on (points at the item that waits)</li>}
+      {arrows.some((a) => !a.suggested) && <li>{swatch(<path className="gantt-arrow" d="M2,7 H24" />)} Waits on (points at the item that waits)</li>}
+      {arrows.some((a) => a.suggested) && <li>{swatch(<path className="gantt-arrow gantt-arrow--suggested" d="M2,7 H24" />)} Suggested by your AI agent, not on the tracker</li>}
       {g.chain && bars.some((b) => b.onChain) && <li>{swatch(<><path className="gantt-diamond" d="M6,2 L11,7 L6,12 L1,7 z" /><path className="gantt-arrow gantt-arrow--chain" d="M14,7 H27" /></>)} Critical chain</li>}
       <li>{swatch(<line className="gantt-today" x1="14" x2="14" y1="0" y2="14" />)} Today</li>
     </ul>
@@ -357,6 +373,7 @@ function GanttTable({ g, bars }: { g: Gantt; bars: Bar[] }) {
                 <ItemLink id={a.from} />
                 {a.live ? '' : ', done'}
                 {a.onChain ? ', critical chain' : ''}
+                {a.suggested ? ', suggested by your AI agent, not on the tracker' : ''}
               </li>
             ))}
           </ul>
@@ -391,12 +408,15 @@ export function BlockerGantt() {
   const g = useGantt();
   const [all, setAll] = useState(false);
   if (!g.bars.length) return <p className="note">Nothing in this Toil project blocks anything that is still open.</p>;
+  // A real absence is still said when only the AI agent's suggestions are drawn: they are not on the tracker (principle 12).
+  const none = !g.arrows.some((a) => !a.suggested);
   const focus = new Set(g.focus);
   const bars = all ? g.bars : g.bars.filter((b) => focus.has(b.id));
   const hidden = g.bars.length - g.focus.length;
   const shownIds = new Set(bars.map((b) => b.id));
   return (
     <div className="gantt-panel">
+      {none && <p className="note">Nothing in this Toil project blocks anything that is still open on the tracker.</p>}
       <ChainLine g={g} />
       <details className="gantt-keybox" data-gantt-key="">
         <summary>
