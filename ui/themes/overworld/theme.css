@@ -275,15 +275,13 @@
   box-shadow: 2px 2px 0 var(--overworld-shade);
 }
 
-/* The shared chip grammar (src/views.css, #714) in pixels: statuses and tags both
-   square, told apart by their fill, a tint of the tone or a flat grey. */
+/* The shared chip grammar (src/views.css, #714) in pixels: a tag square, a status with
+   its corners just eased, so a neutral status and a tag still differ by shape. */
 [data-theme="overworld"]:root {
-  --chip-status-radius: 0;
+  --chip-status-radius: 3px;
   --chip-tag-radius: 0;
 }
 
-[data-theme="overworld"] .chip,
-[data-theme="overworld"] .insight,
 [data-theme="overworld"] .avatar,
 [data-theme="overworld"] .meter {
   border-radius: 0;

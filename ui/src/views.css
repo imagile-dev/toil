@@ -551,6 +551,7 @@
 [data-theme] .tag,
 [data-theme] .person-tag,
 [data-theme] .cat-chip,
+[data-theme] .sum-badge,
 [data-theme] .source-tip {
   display: inline-flex;
   align-items: center;
@@ -611,6 +612,7 @@
 [data-theme] .tag:not(.tag--warn):not(.tag--accent),
 [data-theme] .person-tag:not(.person-tag--warn),
 [data-theme] .cat-chip,
+[data-theme] .sum-badge,
 [data-theme] .source-tip {
   border-radius: var(--chip-tag-radius);
   border-color: transparent;
@@ -637,10 +639,11 @@
 [data-theme] .cat-chip--button::after { inset: -12px 0; }
 [data-theme] .source-tip::after { content: ""; position: absolute; inset: -2px 0; }
 
-/* A count on a tab or a button: a small pill in a tint of amber, never a solid blob. */
+/* A count on a tab or a button: a small pill in a tint of amber, never a solid blob. The tint mixes into what it sits on and
+   the figure is amber deepened toward ink, so it holds 4.5:1 in the light schemes, where plain amber on its tint did not. */
 [data-theme] .tab-count {
   border-radius: var(--chip-status-radius);
-  background: color-mix(in srgb, var(--warn) 18%, var(--surface));
-  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 24%, transparent);
+  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
   font-weight: 600;
 }

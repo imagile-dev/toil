@@ -9,14 +9,15 @@
 
   A theme sets only `--chip-status-radius`, `--chip-tag-radius`, `--chip-tint` and `--chip-press-edge`. Per-theme copies would have let the themes drift apart again.
 - **The `[data-theme]` prefix decides it.** The base rules carry `[data-theme]`, so they beat a theme's element-level button skin. That skin (`[data-theme="harvest"] button`, and Overworld's) is what made "Source" look like a button in the pixel themes.
-- **Pixel themes square both shapes.** Harvest and Overworld set both radii to 0, so a status and a tag differ by fill (a tint of the tone, or flat grey), not by corners.
+- **Pixel themes ease a status's corners and keep tags square.** Harvest and Overworld set the tag radius to 0 and the status radius to 3px. With both squared, a neutral status ("To Do", the sprint) and a tag were the same grey rectangle.
 - **Crate's own section is gone.** It is now one token, `--chip-press-edge: var(--crate-control-edge)`, on `[data-theme="crate"]:root`, which outranks the base's `:root` default whatever the load order.
 - **What the review of the first pass caught.**
   - A neutral status (the sprint, "To Do", an unread verdict, a quiet insight) mixed its tint into `--raised`, which in several light schemes is the page's own colour, so it vanished. It now mixes into whatever it sits on. Toned statuses keep `--raised` under them, since their text's contrast was measured on it.
   - A tag inside a heading ("AI agent's reading") was muted text on Realm's and Frontier's dark nameplates, about 1.5:1. It now takes the heading's ink.
   - Realm's light scheme tints statuses at 20%, not 13%, so they show on the parchment. Every tone stays at 5.3:1 or more.
 - **"Source" keeps its 24px reach.** The review asked for 44px. But "Source" sits inline in running text, where a 44px reach would cover the lines above and below. 24px is what the base gave it before, and what WCAG 2.5.8 asks for.
-- **Tab counts are an amber tint in every theme.** They are no longer a solid amber blob with background-coloured text.
+- **Tab counts are an amber tint in every theme.** They are no longer a solid amber blob with background-coloured text. The tint is 24%, mixed into whatever the count sits on, and the figure is amber deepened 20% toward ink. Plain amber on its tint fell under 4.5:1 in Starship's and Overworld's light schemes.
+- **The headline's "By an AI agent" and "Worked out by code" are tags.** They are flat grey with no border, since nothing about them is pressable.
 - **A failure colour apart from the accent.**
   - Realm's failure colour was its accent's oxblood. It is now rose: `#ff8fa3` dark, `#7f1a3e` light. Orange would have sat between its accent and its amber.
   - Sprawl's was its accent's magenta. It is now vermilion: `#ff7a45` dark, `#a62a0c` light. A first orange sat too close to its amber warning.
