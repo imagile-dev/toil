@@ -439,8 +439,10 @@ describe('util openapi example', () => {
 
   it.each(['x*x*x*x*x*x*x*x*x*x*y', '(x+)+y', '(x|xx)+y', '(.*x){12}y'])('stops the backtracking pattern %s at the deadline, building and checking alike, and says so', async (pattern) => {
     const doc = JSON.parse(EXAMPLE_TEXT) as Data;
-    // The plain string is "string" padded with x to 41 characters: a long run of x and no y, the shape these backtrack on.
-    doc.components.schemas.Order.properties.sku = { type: 'string', minLength: 41, maxLength: 41, pattern };
+    // The plain string is "string" padded with x to 60 characters: a long run of x and no y, the shape these backtrack on.
+    // Long enough that each runs for hours, not seconds: (x|xx)+y grows only with the Fibonacci numbers, and at 41 characters
+    // it finished in about 2 s on a fast machine, right at the deadline, so a quick run matched and reported nothing.
+    doc.components.schemas.Order.properties.sku = { type: 'string', minLength: 60, maxLength: 60, pattern };
     const started = performance.now();
     const { envelope, data, warnings } = await run(openapiExampleCommand, { text: asText(doc), operation: 'createOrder' });
     // Two deadlines at most (choosing the string, then validating it), with generous room for a loaded runner and well under this test's 30 s.
