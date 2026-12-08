@@ -18,6 +18,8 @@
 - **Neutral chips' text is muted mixed 35% toward ink.** On Harvest's dark board, a card that needs attention is tinted amber, lighter than its raised surface. Plain muted on a chip's tint there measured 4.15:1 for "To Do" and 4.30:1 for a category tag. `verify:ui` reported it as 21 axe findings, report-only outside Plain and Crate. The mix brings them to 4.73:1 and 5.07:1, and only adds margin in every other theme.
 - **"Source" keeps its 24px reach.** The review asked for 44px. But "Source" sits inline in running text, where a 44px reach would cover the lines above and below. 24px is what the base gave it before, and what WCAG 2.5.8 asks for.
 - **Tab counts are an amber tint in every theme.** They are no longer a solid amber blob with background-coloured text. The tint is 24%, mixed into whatever the count sits on, and the figure is amber deepened 20% toward ink. Plain amber on its tint fell under 4.5:1 in Starship's and Overworld's light schemes.
+- **The Standup's "no reply, N d" is a status.** Its markup also says `badge`, so the tag rule had turned it grey (review on #720). It's a state with a warning tone, so it takes the status pill in amber, and the tag rule leaves it out.
+- **The latest briefing's hover keeps toil's own term.** After who and when, it says "In toil: Open the analysis", so principle 11's toil term stays one hover away.
 - **The headline's "By an AI agent" and "Worked out by code" are tags.** They are flat grey with no border, since nothing about them is pressable.
 - **A failure colour apart from the accent.**
   - Realm's failure colour was its accent's oxblood. It is now rose: `#ff8fa3` dark, `#7f1a3e` light. Orange would have sat between its accent and its amber.

@@ -91,7 +91,7 @@ describe('the answer first', () => {
     const latest = actions.querySelector('a[data-rec-analysis]')!;
     expect(latest.textContent).toBe('View latest briefing');
     expect(actions.firstElementChild).toBe(latest);
-    expect(latest.getAttribute('title')).toMatch(/^Written by an AI agent, .+, (a few moments ago|\d+ minutes ago|an hour ago|\d+ hours ago|yesterday|[A-Z][a-z]+day|\d+ [A-Z][a-z]{2}( \d{4})?)$/);
+    expect(latest.getAttribute('title')).toMatch(/^Written by an AI agent, .+, (a few moments ago|\d+ minutes ago|an hour ago|\d+ hours ago|yesterday|[A-Z][a-z]+day|\d+ [A-Z][a-z]{2}( \d{4})?)\.( In toil: Open the analysis)?$/);
     expect(fold.contains(region.querySelector('nav.briefing__links'))).toBe(false);
   });
 

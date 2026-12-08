@@ -576,7 +576,8 @@
 [data-theme] .readiness-rule-badge--missed,
 [data-theme] .tag--warn,
 [data-theme] .tag--accent,
-[data-theme] .person-tag--warn {
+[data-theme] .person-tag--warn,
+[data-theme] .standup-wait {
   border-radius: var(--chip-status-radius);
   border-color: transparent;
   background: color-mix(in srgb, currentColor var(--chip-tint), var(--raised));
@@ -609,9 +610,11 @@
 [data-theme] .insight--more { color: color-mix(in srgb, var(--muted) 65%, var(--ink)); }
 [data-theme] .readiness-rule-badge--missed { color: var(--warn); }
 [data-theme] .tag--accent { color: var(--link); }
+/* The Standup's "no reply, N d": a state with a warning tone, so a status, though its markup also says badge. */
+[data-theme] .standup-wait { color: var(--warn); }
 
 /* Tags: a flat grey label in muted text. */
-[data-theme] .badge,
+[data-theme] .badge:not(.standup-wait),
 [data-theme] .badge--agent,
 [data-theme] .rule-badge:not(.readiness-rule-badge--missed),
 [data-theme] .tag:not(.tag--warn):not(.tag--accent),
