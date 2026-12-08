@@ -11,7 +11,7 @@ import { ToilError } from '../../src/core/errors.ts';
 import { ClassifyService, type ClassifyAgents } from '../server/classify.ts';
 import { CloneRefusal, CodeService } from '../server/code.ts';
 import { cloneFolder, remoteProblem, safeName, serverGit, worktreeFolder, type ServerGit } from '../server/git.ts';
-import { codeTools, globRe, inside } from '../server/agents/code-tools.ts';
+import { codeTools, globMatcher, inside } from '../server/agents/code-tools.ts';
 import type { ToolSpec } from '../server/agents/tools.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 
@@ -312,8 +312,8 @@ describe('the code tools stay inside the clone', () => {
     expect(await by('code_search').run({ text: '(a+)+$' })).toEqual({ repo: 'shop', matches: [], cut: false });
     expect(await by('code_search').run({ text: 're.ry' })).toEqual({ repo: 'shop', matches: [], cut: false });
     expect(await by('code_search').run({ text: 'x'.repeat(201) })).toEqual({ error: expect.stringContaining('200 characters') });
-    // A glob becomes a regular expression, so it stays small.
-    expect(await by('code_files').run({ glob: '*a*a*a*a*a*a*a*a*a*b' })).toEqual({ error: expect.stringContaining('wildcards') });
+    // A glob is a path filter, not a program: a long one is refused, and many wildcards are only slow in proportion.
+    expect(await by('code_files').run({ glob: '*a*a*a*a*a*a*a*a*a*b' })).toEqual({ repo: 'shop', files: [], total: 0, cut: false });
     expect(await by('code_search').run({ text: 'retry', glob: `${'a'.repeat(201)}` })).toEqual({ error: expect.stringContaining('200 characters') });
     expect(await by('code_read').run({ repo: 'other', path: 'src/a.ts' })).toEqual({ error: expect.stringContaining('no repository other') });
     for (const t of tools) expect(Object.keys(t.inputSchema.properties)).not.toEqual(expect.arrayContaining(['content']));
@@ -324,9 +324,29 @@ describe('the code tools stay inside the clone', () => {
   });
 
   it('reads globs the way most tools do', () => {
-    expect(globRe('*.ts').test('src/deep/a.ts')).toBe(true);
-    expect(globRe('src/*.ts').test('src/deep/a.ts')).toBe(false);
-    expect(globRe('src/**/*.ts').test('src/deep/a.ts')).toBe(true);
-    expect(globRe('src/**/*.ts').test('src/a.ts')).toBe(true);
+    const m = (glob: string, path: string) => globMatcher(glob).test(path);
+    expect(m('*.ts', 'src/deep/a.ts')).toBe(true);
+    expect(m('*.ts', 'a.ts')).toBe(true);
+    expect(m('*.ts', 'a.tsx')).toBe(false);
+    expect(m('src/*.ts', 'src/deep/a.ts')).toBe(false);
+    expect(m('src/*.ts', 'src/a.ts')).toBe(true);
+    expect(m('src/**/*.ts', 'src/deep/er/a.ts')).toBe(true);
+    expect(m('src/**/*.ts', 'src/a.ts')).toBe(true);
+    expect(m('src/**/*.ts', 'srcx/a.ts')).toBe(false);
+    expect(m('src/**', 'src/deep/a.ts')).toBe(true);
+    expect(m('**.sql', 'db/migrations/1.sql')).toBe(true);
+    expect(m('a?c.md', 'docs/abc.md')).toBe(true);
+    expect(m('a?c.md', 'docs/a/c.md')).toBe(false);
+    expect(m('package.json', 'ui/package.json')).toBe(true);
+    expect(m('package.json', 'ui/package.json.bak')).toBe(false);
+  });
+
+  it("matches in time proportional to the path and the glob: no backtracking, whatever the repository's names", () => {
+    // The review's case: seven stars took 74 s as a regular expression on names of up to 80 characters.
+    const glob = globMatcher('*a*a*a*a*a*a*a*b');
+    const started = performance.now();
+    for (const n of [20, 40, 80, 255]) expect(glob.test('a'.repeat(n))).toBe(false);
+    expect(globMatcher(`${'*a'.repeat(50)}b`).test(`${'a/'.repeat(100)}${'a'.repeat(255)}`)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 });

@@ -37,34 +37,100 @@ const fwd = (p: string) => p.split(sep).join('/');
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const int = (v: unknown, dflt: number, max: number) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? Math.min(v, max) : dflt);
 
-const globOrError = (glob: string): RegExp | { error: string } => {
+/** A compiled glob: whether a forward-slash path matches it. */
+export interface Glob {
+  test(path: string): boolean;
+}
+
+/** The longest glob taken: a path filter, not a program. */
+const GLOB_MAX_LENGTH = 200;
+
+type GlobToken = { kind: 'char'; c: string } | { kind: 'any' } | { kind: 'star' } | { kind: 'globstar' } | { kind: 'dirs' };
+
+/**
+ * A glob (`*` within a folder, `**` across folders, `**` then a slash for any folders or none, `?` one character) as a matcher over a
+ * forward-slash path. It runs as a set of positions stepped once per character, never as a regular expression, so its
+ * time is the path's length times the glob's whatever either holds: the names come from a repository and the glob from an
+ * agent, and a backtracking match on the server's one thread would stall every route (the review on #703). A glob with no
+ * slash matches a file name anywhere, as `*.ts` does in most tools. Too long a glob throws, with the limit.
+ */
+export function globMatcher(glob: string): Glob {
+  if (glob.length > GLOB_MAX_LENGTH) throw new Error(`Give a glob of up to ${GLOB_MAX_LENGTH} characters.`);
+  const tokens: GlobToken[] = [];
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i]!;
+    if (c === '*' && glob[i + 1] === '*') {
+      i++;
+      while (glob[i + 1] === '*') i++;
+      const dirs = glob[i + 1] === '/';
+      tokens.push({ kind: dirs ? 'dirs' : 'globstar' });
+      if (dirs) i++;
+    } else if (c === '*') tokens.push({ kind: 'star' });
+    else if (c === '?') tokens.push({ kind: 'any' });
+    else tokens.push({ kind: 'char', c });
+  }
+  const end = tokens.length;
+  // A state is a token index; `dirs` inside a run of folders is that index plus `end + 1`, where it can't skip ahead
+  // until a slash closes the folder it's in.
+  const inside = (i: number) => i + end + 1;
+  const close = (from: Set<number>) => {
+    const todo = [...from];
+    while (todo.length) {
+      const i = todo.pop()!;
+      if (i >= end) continue;
+      const k = tokens[i]!.kind;
+      if ((k === 'star' || k === 'globstar' || k === 'dirs') && !from.has(i + 1)) {
+        from.add(i + 1);
+        todo.push(i + 1);
+      }
+    }
+    return from;
+  };
+  const matchFrom = (path: string, start: number) => {
+    let states = close(new Set([0]));
+    for (let p = start; p < path.length && states.size; p++) {
+      const c = path[p]!;
+      const next = new Set<number>();
+      for (const st of states) {
+        if (st > end) {
+          // Inside a run of folders: any character keeps it there, and a slash may end it.
+          const i = st - end - 1;
+          next.add(st);
+          if (c === '/') next.add(i + 1);
+          continue;
+        }
+        if (st === end) continue;
+        const t = tokens[st]!;
+        if (t.kind === 'char' ? t.c === c : t.kind === 'any' ? c !== '/' : false) next.add(st + 1);
+        else if (t.kind === 'star' && c !== '/') next.add(st);
+        else if (t.kind === 'globstar') next.add(st);
+        else if (t.kind === 'dirs') {
+          next.add(inside(st));
+          if (c === '/') next.add(st + 1);
+        }
+      }
+      states = close(next);
+    }
+    return states.has(end);
+  };
+  const anywhere = !glob.includes('/');
+  return {
+    test(path: string) {
+      if (!anywhere) return matchFrom(path, 0);
+      // A file name anywhere: from the start, and after each slash.
+      for (let p = 0; p <= path.length; p = path.indexOf('/', p) + 1 || path.length + 1) if (matchFrom(path, p)) return true;
+      return false;
+    },
+  };
+}
+
+const globOrError = (glob: string): Glob | { error: string } => {
   try {
-    return globRe(glob);
+    return globMatcher(glob);
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
 };
-
-/** The most a glob may hold: the regular expression it becomes runs on the server's one thread, so it stays small. */
-const GLOB_MAX = { length: 200, wildcards: 8 };
-
-/** A glob (`*`, `**`, `?`) as a regular expression over a forward-slash path, or why it's refused (too long, too many wildcards). */
-export function globRe(glob: string): RegExp {
-  if (glob.length > GLOB_MAX.length || (glob.match(/\*+|\?/g) ?? []).length > GLOB_MAX.wildcards) throw new Error(`Give a glob of up to ${GLOB_MAX.length} characters and ${GLOB_MAX.wildcards} wildcards.`);
-  let re = '';
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i]!;
-    if (c === '*') {
-      if (glob[i + 1] === '*') {
-        re += glob[i + 2] === '/' ? '(?:.*/)?' : '.*';
-        i += glob[i + 2] === '/' ? 2 : 1;
-      } else re += '[^/]*';
-    } else if (c === '?') re += '[^/]';
-    else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-  }
-  // A glob with no slash matches a file name anywhere, as `*.ts` would in most tools.
-  return new RegExp(glob.includes('/') ? `^${re}$` : `(?:^|/)${re}$`);
-}
 
 /**
  * The real path of `path` inside the clone, or why not. Refuses an absolute path, anything that resolves outside the clone
@@ -142,7 +208,7 @@ export function codeTools(clones: readonly OwnClone[], commits: readonly CodeCom
         if ('error' in clone) return clone;
         const glob = str(input.glob);
         const re = glob ? globOrError(glob) : null;
-        if (re && !(re instanceof RegExp)) return re;
+        if (re && 'error' in re) return re;
         const walked = walk(clone.root, signal);
         const matched = re ? walked.files.filter((f) => re.test(f)) : walked.files;
         const limit = int(input.limit, 200, MAX_LIST);
@@ -187,7 +253,7 @@ export function codeTools(clones: readonly OwnClone[], commits: readonly CodeCom
         if (!text || text.length > 200) return { error: 'Give the text to find, up to 200 characters.' };
         const glob = str(input.glob);
         const only = glob ? globOrError(glob) : null;
-        if (only && !(only instanceof RegExp)) return only;
+        if (only && 'error' in only) return only;
         const limit = int(input.limit, 50, MAX_MATCHES);
         const walked = walk(clone.root, signal);
         const matches: Array<{ path: string; line: number; text: string }> = [];

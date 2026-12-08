@@ -133,8 +133,9 @@ project, on a press that shows the URL first. #704 asked the question; this PR a
 - **`code_search` matches plain text, not a regular expression** (the review on
   #703). The agent's pattern would run on the server's one thread, where a
   backtracking one, which repository text could talk the agent into sending, stalls
-  every route and Cancel with it. Globs still become a regular expression, so they're
-  capped at 200 characters and 8 wildcards.
+  every route and Cancel with it. Globs are matched by a small
+  non-backtracking matcher (every state at once, never a regular expression), so time grows
+  with the path times the glob whatever the wildcards; a glob is capped at 200 characters.
 - **There is no diff tool.** toil's `git diff` reads the working tree, not a commit,
   and the prompt already lists each commit's files with their status. `code_read` and
   `code_search` read the code as merged. A commit's diff would need a `git show`
