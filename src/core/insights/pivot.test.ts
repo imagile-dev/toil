@@ -222,3 +222,20 @@ describe('a release axis', () => {
     expect(r.columns.every((c) => c.kind === 'value')).toBe(true);
   });
 });
+
+describe('a sprint axis across trackers', () => {
+  const sprint = (id: string, name: string, start: string | null) => ({ id, name, path: null, start, end: null, state: null });
+  const ado = (key: string, s: ReturnType<typeof sprint>) => item(key, { source: { area: 'ado', connection: 'corp-ado', key, command: 'ado work-item list' }, id: `corp-ado:${key}`, sprints: [s] });
+  const items = [
+    item('J1', { sprints: [sprint('101', 'Sprint 42', '2026-10-05T00:00:00Z')] }),
+    item('J2', { sprints: [sprint('100', 'Sprint 41', '2026-09-21T00:00:00Z')] }),
+    item('J3', { sprints: [sprint('102', 'Sprint 43', null)] }),
+    ado('7', sprint('Proj\\Sprint 42', 'Sprint 42', '2026-10-06T00:00:00Z')),
+    ado('8', sprint('Proj\\Sprint 41', 'Sprint 41', null)),
+  ];
+  it('is one column per sprint name, in start order, undated last', () => {
+    const r = run(items, { measure: 'items', split: 'tracker', across: 'sprint', top: 0 });
+    expect(r.columns.map((c) => c.label)).toEqual(['Sprint 41', 'Sprint 42', 'Sprint 43']);
+    expect(r.columnTotals.map((t) => t.value)).toEqual([2, 2, 1]);
+  });
+});

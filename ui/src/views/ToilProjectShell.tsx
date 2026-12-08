@@ -168,15 +168,17 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
             <ul ref={tabList} data-tab-ink="">
               {tabs.map((t) => (
                 <li key={t.id}>
-                  <a href={t.href} id={`tab-${t.id}`} aria-current={t.id === tab ? 'page' : undefined} data-tab={t.id} title={t.title}>
+                  {/* With a count, the tab's name is one plain phrase, "Tickets, 12 blocked", in every reader. The space before the count is
+                      what lets the visible "Tickets 12" match that name; the tab's flex gap draws it, so it adds nothing on screen. */}
+                  <a href={t.href} id={`tab-${t.id}`} aria-current={t.id === tab ? 'page' : undefined} data-tab={t.id} title={t.title} aria-label={t.count && t.count.n > 0 ? `${t.label}, ${t.count.n} ${t.count.label}` : undefined}>
                     {t.label}
                     {t.count && t.count.n > 0 && (
-                      <span className="tab-count" title={`${t.count.n} ${t.count.label}${t.count.why ? `: ${t.count.why}` : ''}`}>
-                        <span aria-hidden="true">{t.count.n}</span>
-                        <span className="sr-only">
-                          , {t.count.n} {t.count.label}
+                      <>
+                        {' '}
+                        <span className="tab-count" title={`${t.count.n} ${t.count.label}${t.count.why ? `: ${t.count.why}` : ''}`}>
+                          {t.count.n}
                         </span>
-                      </span>
+                      </>
                     )}
                   </a>
                 </li>

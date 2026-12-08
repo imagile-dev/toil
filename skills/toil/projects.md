@@ -466,7 +466,9 @@ toil projects pivot card-payments --input-file work.owi.json --view release-mix
 `--where "<dimension> = a, b"` or `"<dimension> != a"` keeps matching items (repeatable);
 `--from` and `--to` are days (`YYYY-MM-DD`), the period defaulting to the 90 days up to
 `--as-of`. `--top <n>` keeps that many rows and folds the rest into **Other** (default 4, `0`
-keeps all); a release or sprint axis keeps its latest values, in date order. `--pin
+keeps all); a release or sprint axis keeps its latest values, in date order, undated last. A
+sprint is one value per name, so one name from two trackers or boards is one row (its key
+`v:<name>`), and `--where sprint = …` takes its name or its id. `--pin
 <label>` keeps a row whatever its size. Splitting by a parent dimension leaves the parents
 out so their children carry the work, until you pass `--include-parents`. `--view <name>`
 runs a saved view, and any flag you pass overrides the view's field (`--where` replaces its

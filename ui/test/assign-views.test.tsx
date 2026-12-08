@@ -79,6 +79,10 @@ describe('the assignment page', () => {
     await screen.findByRole('heading', { name: 'Proposals' });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Tidy up: Store tokens in the vault');
     expect(screen.getByText(/Which vault holds the tokens in staging/)).toBeTruthy();
+    // An item the question names is a link, as in the report below, never a raw [[id]].
+    const questions = document.querySelector('section[aria-labelledby="assign-questions"]')!;
+    expect(questions.textContent).not.toContain('[[');
+    expect(within(questions as HTMLElement).getByRole('link', { name: /PAY-103/ })).toBeTruthy();
     const card = screen.getByRole('article', { name: /Add acceptance criteria to PAY-102/ });
     expect(within(card).getByRole('region', { name: /What Add acceptance criteria to PAY-102 changes/ })).toBeTruthy();
     expect(await violations(container)).toEqual([]);

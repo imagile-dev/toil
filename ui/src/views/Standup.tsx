@@ -17,7 +17,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { Button, Form, Input, Label, TextField } from 'react-aria-components';
 import type { Answer } from '../agent.ts';
 import { PersonGlyph } from '../components/avatar.tsx';
-import { Cited } from '../components/items.tsx';
+import { AnswerText } from '../components/items.tsx';
 import { Path, Truncate } from '../components/layout.tsx';
 import { Help } from '../components/help.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
@@ -466,7 +466,8 @@ function Report({ api, data, onRebuilt }: { api: WorklogApi; data: WorklogStandu
         </details>
       )}
       {report.people.length ? (
-        <ul className="standup-people">
+        // No more columns than people, so one or two people fill the width rather than sitting in a narrow first column.
+        <ul className="standup-people" style={{ columnCount: report.people.length }}>
           {report.people.map((g) => (
             <PersonBlock key={g.key} report={report} group={g} cited={cited} />
           ))}
@@ -618,9 +619,7 @@ function WriteUp({ report, answer, moved, onAnswer, exporting, copyText }: { rep
             </p>
           ))}
           {answer.parts.map((p, i) => (
-            <p key={i}>
-              <Cited text={p.text} chips />
-            </p>
+            <AnswerText key={i} text={p.text} chips />
           ))}
           <p className="note">
             {used.length ? `Rests on ${plural(used.length, 'fact line')} of the report, marked above: ` : 'Names none of the report\'s fact lines, so check it against the report before you use it.'}

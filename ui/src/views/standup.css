@@ -20,7 +20,7 @@
 .standup-gaps ul { margin: 0.25rem 0 0; padding-inline-start: 1.1rem; }
 
 /* People in columns, so a short block and a tall one sit together without gaps. */
-.standup-people { list-style: none; margin: 0; padding: 0; columns: 18rem; column-gap: 0.6rem; }
+.standup-people { list-style: none; margin: 0; padding: 0; column-width: 18rem; column-gap: 0.6rem; }
 .standup-person { break-inside: avoid; margin: 0 0 0.4rem; padding: 0.25rem 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); display: grid; gap: 0.15rem; min-width: 0; }
 .standup-person--empty { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.3rem; }
 .standup-person__head { margin: 0; font-size: 0.9375rem; font-weight: 700; line-height: 1.2; }

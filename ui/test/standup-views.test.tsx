@@ -214,6 +214,32 @@ describe('write it up and export, one row of buttons below (#657)', () => {
     expect(document.querySelectorAll('[data-cited]').length).toBeGreaterThan(0);
   });
 
+  it('shows a list in the write-up as a list, not as dashes run into one paragraph', async () => {
+    const agent = scriptedAgent();
+    window.location.hash = standupHref('card-payments', { from: '2026-10-12', to: '2026-10-13' });
+    const ask: typeof agent.ask = async (d, p, style, chat) => {
+      const a = await agent.ask(d, p, style, chat);
+      return { ...a, parts: [{ text: 'Today (F1):\n- A. Chen reviews the vault change (F2)\n- J. Smith fixes the build' }] };
+    };
+    render(<App execute={fixtureExecute().execute} agent={{ ...agent, ask }} now={FIXTURE_NOW} preview worklog={fixtureWorklog()} />);
+    await waitFor(() => expect(document.querySelector('[data-standup-source]')).toBeTruthy());
+    await userEvent.click(screen.getByRole('button', { name: 'Write it up' }));
+    await screen.findByRole('heading', { name: /^Written by the agent/ });
+    const items = [...document.querySelectorAll('.standup-writeup ul li')].map((li) => li.textContent);
+    expect(items).toEqual(['A. Chen reviews the vault change (F2)', 'J. Smith fixes the build']);
+  });
+
+  it('lays the people out in no more columns than there are people, so a small team fills the width', async () => {
+    window.location.hash = standupHref('card-payments', { from: '2026-10-12', to: '2026-10-13' });
+    render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview worklog={fixtureWorklog()} />);
+    const list = await waitFor(() => {
+      const ul = document.querySelector<HTMLElement>('ul.standup-people');
+      if (!ul) throw new Error('no people yet');
+      return ul;
+    });
+    expect(list.style.columnCount).toBe(String(list.querySelectorAll(':scope > li').length));
+  });
+
   it('builds the report again after a write-up when a sync moved it, so the fact numbers are the ones the agent read', async () => {
     const sample = fixtureWorklog();
     let calls = 0;

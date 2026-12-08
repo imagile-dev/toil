@@ -43,7 +43,7 @@ describe('the answer first', () => {
   it('opens on the status sentence, with no ticket key in it or in the line on why', async () => {
     const region = await open('card-payments');
     const first = within(region).getAllByRole('heading')[0]!;
-    expect(first.textContent).toMatch(/^Behind: \. ?18 of 21 points are left, and 3 working days remain\.$/);
+    expect(first.textContent).toMatch(/^Behind: 18 of 21 points are left, and 3 working days remain\.$/);
     expect(first.querySelector('svg')).toBeTruthy();
     // The estimate caveat is the first line of the fold; the basis line is for too early a pace.
     expect(region.querySelector('.sum-basis')).toBeNull();
@@ -62,6 +62,8 @@ describe('the answer first', () => {
     cleanup();
     const region = await open('settlement', false);
     expect(region.querySelector('[data-answer]')!.textContent).toContain('15 of 16 points are left, and 2 working days remain.');
+    // One separator after the status word, for eyes and ears alike: no hidden ". " beside a hidden ": ".
+    expect(region.querySelector('[data-answer]')!.textContent).toMatch(/^[A-Z][a-z ]+: \d/);
   });
 
   it('folds the full briefing, keeps it whole inside, and leaves its source, the sprint and Go to in view', async () => {

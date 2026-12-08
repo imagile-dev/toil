@@ -83,6 +83,7 @@ import { mergeFeed } from '../src/ado-revisions.ts';
 import { loadToilProject, windowFor, type LoaderMapOwi } from '../src/load.ts';
 import type { Envelope } from '../src/toil.ts';
 import type { WorklogEvent } from '../src/model/worklog.ts';
+import { sourceLabel } from '../src/format.ts';
 import { areaOf, type Cache, type ToilProjectState, type SourceResult } from './cache.ts';
 import type { RequestContext } from './context.ts';
 import { keyOf, type Rereads } from './rereads.ts';
@@ -194,6 +195,18 @@ const ADO_FEED = 'ado work-item feed';
 const ADO_SEARCH = 'ado work-item search';
 /** Azure DevOps' feed of link changes, which a revision and ChangedDate never show (#664). */
 const ADO_LINK_FEED = 'ado work-item link-feed';
+
+/** What a command reads, as the sync panel says it: "Azure DevOps code reviews", never "ado pr list" (principle 11). */
+const READS: Record<string, string> = {
+  [ADO_FEED]: 'history', [ADO_LINK_FEED]: 'links', [BOARD]: 'project board', 'github repo file': 'code owners file',
+  'jira issue history': 'issue history', 'github issue history': 'issue history', 'ado work-item history': 'work item history',
+};
+/** Otherwise the thing a command reads, by its resource. */
+const READS_RESOURCE: Record<string, string> = { pr: 'code reviews', issue: 'issues', 'work-item': 'work items', run: 'pipeline runs', pipeline: 'pipeline runs', deployment: 'deployments' };
+export const readsOf = (command: string): string => {
+  const [area = '', resource = '', ...rest] = command.split(' ');
+  return `${sourceLabel(area)} ${READS[command] ?? READS_RESOURCE[resource] ?? [resource, ...rest].join(' ').replace(/-/g, ' ')}`;
+};
 
 /** Commands whose NOT_FOUND says the thing isn't there, which is worth knowing: the loader looks for CODEOWNERS where GitHub would. */
 const ABSENT_IS_AN_ANSWER = new Set(['github repo file']);
@@ -505,7 +518,7 @@ export class SyncService {
       return env;
     }
     source.error ??= { message: `${command}: ${env.error.message}`, fix: env.error.fix ?? null };
-    this.say(`${run.toilProject}: ${command} failed, ${env.error.message}`);
+    this.say(`${run.toilProject}: ${readsOf(command)} failed, ${env.error.message}`);
     const last = this.cache.response(run.toilProject, command, input);
     return last ? last.envelope : env;
   }
@@ -521,7 +534,7 @@ export class SyncService {
     const env = await this.call(ADO_LINK_FEED, { ...input, updatedSince: watermark }, signal);
     if (!env.ok || !Array.isArray(env.data)) {
       source.rereadBatches = true;
-      this.say(`${run.toilProject}: ${ADO_LINK_FEED} since ${watermark} failed, ${env.ok ? 'its answer was not a list' : env.error.message}; reading every work item again so no removed link stays`);
+      this.say(`${run.toilProject}: ${readsOf(ADO_LINK_FEED)} since the last sync failed, ${env.ok ? 'its answer was not a list' : env.error.message}; reading every work item again so no removed link stays`);
       return;
     }
     // Azure DevOps Services nests a link change under `attributes`; the reference's example has it flat, so either is read.
@@ -530,7 +543,7 @@ export class SyncService {
       return [a.sourceId, a.targetId];
     }).filter((id) => typeof id === 'number' || (typeof id === 'string' && id !== '')).map(String);
     source.changed = new Set([...(source.changed ?? []), ...ends]);
-    this.say(`${run.toilProject}: ${ADO_LINK_FEED} since ${watermark}: ${env.data.length} changed links`);
+    this.say(`${run.toilProject}: ${readsOf(ADO_LINK_FEED)} since the last sync: ${env.data.length} changed`);
   }
 
   /**
@@ -582,7 +595,7 @@ export class SyncService {
       fresh.push(...issues);
       for (const { r, id } of slice) if (got.has(search.id(r))) run.readBack.add(id);
     }
-    if (fresh.length) this.say(`${run.toilProject}: read back ${fresh.length} changed from Toil UI with ${how.command}`);
+    if (fresh.length) this.say(`${run.toilProject}: ${readsOf(how.command)} read back: ${fresh.length} changed from Toil UI`);
     if (!fresh.length) return env;
     const merged = mergeById(listOf(env.data), fresh, search.id);
     // A fresh envelope, so the cache stores the merged answer rather than taking it for the last copy.
@@ -630,7 +643,7 @@ export class SyncService {
     const listOf = (data: unknown) => recs(search.list === null ? data : (data as Rec)[search.list]);
     const fresh = listOf(delta.data);
     source.changed = new Set([...(source.changed ?? []), ...fresh.map(search.id)]);
-    this.say(`${toilProject}: ${command} since ${watermark}: ${fresh.length} changed`);
+    this.say(`${toilProject}: ${readsOf(command)} since the last sync: ${fresh.length} changed`);
     if (command === ADO_SEARCH) await this.linkChanges(run, source, input, watermark, signal);
     let merged = mergeById(listOf(last.envelope.data), fresh, search.id);
     // A search "since" never lists what was deleted or moved away, so once in a while the source is listed whole and what it no longer has is dropped.
@@ -646,10 +659,10 @@ export class SyncService {
         removed = merged.length - kept.length;
         merged = kept;
         source.fullSearches++;
-        if (removed) this.say(`${toilProject}: ${command} listed whole: ${removed} no longer there`);
+        if (removed) this.say(`${toilProject}: ${readsOf(command)} checked in full: ${removed} no longer there`);
       } else {
         // The delta stands and the watermark moves on; fullReadAt stays where it was, so the next sync lists the source whole again.
-        this.say(`${toilProject}: ${command} listed whole failed, ${whole.error.message}; keeping the changes since ${watermark}, trying again next sync`);
+        this.say(`${toilProject}: ${readsOf(command)} couldn't be checked in full, ${whole.error.message}; keeping the changes since the last sync, trying again next sync`);
       }
     }
     if (!fresh.length && !removed) return reuse(last.envelope);
@@ -676,14 +689,14 @@ export class SyncService {
       if (fullReadAt === null || Date.parse(run.startedAt) - Date.parse(fullReadAt) >= RECONCILE_MS) {
         const whole = await this.call(command, input, signal);
         if (whole.ok && Array.isArray(whole.data)) {
-          this.say(`${toilProject}: ${command} read whole: ${whole.data.length} revisions`);
+          this.say(`${toilProject}: ${readsOf(command)} read in full: ${whole.data.length} changes`);
           return whole;
         }
-        this.say(`${toilProject}: ${command} read whole failed${whole.ok ? '' : `, ${whole.error.message}`}; keeping the changes since ${watermark}, trying again next sync`);
+        this.say(`${toilProject}: ${readsOf(command)} couldn't be read in full${whole.ok ? '' : `, ${whole.error.message}`}; keeping the changes since the last sync, trying again next sync`);
       }
       const delta = await this.call(command, { ...input, updatedSince: watermark }, signal);
       if (!delta.ok || !Array.isArray(delta.data)) return delta;
-      this.say(`${toilProject}: ${command} since ${watermark}: ${delta.data.length} revisions`);
+      this.say(`${toilProject}: ${readsOf(command)} since the last sync: ${delta.data.length} changes`);
       // Only the work items this run lists matter; the search ran before the feed, so its answer is in the run.
       const search = run.responses.find((r) => r.command === ADO_SEARCH && r.envelope.ok);
       const keep = search ? new Set(recs((search.envelope.data as Rec).workItems).map((w) => Number(w.id))) : undefined;
@@ -700,7 +713,7 @@ export class SyncService {
       if (!delta.ok) return delta;
       const fresh = recs(delta.data);
       source.changedPrs = new Set([...(source.changedPrs ?? []), ...fresh.map(prId)]);
-      this.say(`${toilProject}: ${command} since ${watermark}: ${fresh.length} changed`);
+      this.say(`${toilProject}: ${readsOf(command)} since the last sync: ${fresh.length} changed`);
       return { ...delta, data: mergeById(recs(last.envelope.data), fresh, prId) };
     }
 
@@ -721,7 +734,7 @@ export class SyncService {
         const before = new Map(recs(last.envelope.data).map((i) => [numberOf(i), updatedOf(i)]));
         const changed = recs(env.data).filter((i) => before.get(numberOf(i)) !== updatedOf(i) || !before.has(numberOf(i))).map(numberOf);
         source.changed = new Set([...(source.changed ?? []), ...changed]);
-        this.say(`${toilProject}: ${command}: ${changed.length} changed since the last sync`);
+        this.say(`${toilProject}: ${readsOf(command)}: ${changed.length} changed since the last sync`);
       }
       // An issue Toil UI changed is read again by number with the board's issues (`github issue get`), whatever its board item says.
       const owed = new Map((this.rereads?.owedBy(toilProject) ?? []).map((id) => [keyOf(id).toLowerCase(), id]));

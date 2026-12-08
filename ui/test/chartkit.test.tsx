@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assignMarks } from '../src/components/chartkit/assign.ts';
 import { ChartFrame, figureRows, notesLabel } from '../src/components/chartkit/ChartFrame.tsx';
 import { axisName, cellText, columnText, seriesText } from '../src/components/chartkit/describe.ts';
-import { Heatmap, Lines, MixBar, SmallMultiples, StackedArea, StackedBars, StackedColumns } from '../src/components/chartkit/forms.tsx';
+import { Heatmap, Lines, MixBar, SmallMultiples, StackedArea, StackedBars, StackedColumns, rowLabelSpace } from '../src/components/chartkit/forms.tsx';
 import { ChartkitGallery } from '../src/components/chartkit/gallery.tsx';
 import { MarkRect, nineSlice, styleProps } from '../src/components/chartkit/marks.tsx';
 import { BURNUP, BURNUP_FORECAST, BURNUP_SCOPE, PERSON_MIX, RELEASES, UNREAD_SPLIT, WORK_MIX, WORK_MIX_COMPLETE } from '../src/components/chartkit/sample.ts';
@@ -417,5 +417,17 @@ describe('the dash for a figure nobody read', () => {
     cleanup();
     const { container } = render(<Unread label="Merged: not read yet" />);
     expect(container.textContent).toBe('–');
+  });
+});
+
+describe('row labels', () => {
+  it('cut a long label to what fits left of the bars, at 7.8px a character', () => {
+    expect(rowLabelSpace('SCRUM-10 Checkout redesign for returning customers'.length)).toEqual({ left: 220, fits: 26 });
+    expect(rowLabelSpace(20)).toEqual({ left: 168, fits: 20 });
+    expect(rowLabelSpace(4)).toEqual({ left: 132, fits: 15 });
+    for (const n of [4, 20, 26, 60]) {
+      const { left, fits } = rowLabelSpace(n);
+      expect(fits * 7.8).toBeLessThanOrEqual(left - 12);
+    }
   });
 });
