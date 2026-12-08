@@ -149,7 +149,9 @@ gets made again in the next place it applies.
    that works on one and not the others is not done. Every OS gates every merge. A
    check too costly to run on every OS for every PR runs per PR on one and daily on
    all, and a release waits while the daily run is failing (the maintainer's call,
-   2026-11-17, #605). → Cross-Platform; the site is mobile responsive for the same
+   2026-11-17, #605). macOS runs on every PR but doesn't gate a merge while GitHub's
+   hosted macOS runners are short; the daily run on every OS still holds a release
+   (the maintainer's call, 2026-12-08). → Cross-Platform; the site is mobile responsive for the same
    reason (`site` skill).
 9. **toil talks only to what the user pointed it at.** No telemetry, no update checks,
    no call home. The only network traffic is to hosts in the user's config, or to a
@@ -735,9 +737,12 @@ its smoke split into eight layout shards (#640); and on Windows and macOS on Nod
 lint and `check:lockfile`, which read the same files on every OS, with Toil UI's
 smoke under `--include-tests none`: its layout check runs per PR on Linux only, a trade of
 cost for a day's delay, and on every OS in the daily run. Every job has a time limit. Its `CI ok`
-job passes only when all of them passed, along with the database integration job and the
+job passes only when all of them passed except the two macOS jobs, along with the database integration job and the
 `dist/` guard (below), and it's the one check `main`'s ruleset requires, so nothing
-merges on a red gate on any OS (the maintainer's call, 2026-11-17). A PR against `main` that changes only docs and config (the list in
+merges on a red gate on Windows or Linux (the maintainer's call, 2026-11-17). macOS runs
+the same steps on every PR in its own job, `platforms-macos`, which `CI ok` doesn't wait on, since
+GitHub's hosted macOS runners ran too short to start it; a macOS break still stops a release
+through the daily run (the maintainer's call, 2026-12-08). A PR against `main` that changes only docs and config (the list in
 `scripts/ci-scope.mjs`, read from `main`) skips Toil UI's gate and the database job,
 and `CI ok` accepts that skip only when the scope check passed and said so; toil's
 gate still runs (the maintainer's call, 2026-11-16). `platforms.yml` runs the

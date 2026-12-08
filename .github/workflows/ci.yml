@@ -168,7 +168,8 @@ jobs:
   # the scope check, like the jobs above; toil's run whenever it passed.
   # Lint and check:lockfile read the same files on every OS, so they stay on
   # Linux. The maintainer's call, 2026-11-17: a platform break should stop a
-  # merge, not wait for the next morning.
+  # merge, not wait for the next morning. macOS is the exception since
+  # 2026-12-08: it runs in platforms-macos, below, and doesn't gate a merge.
   platforms:
     name: ${{ matrix.os }} / Node ${{ matrix.node }}
     needs: [changes]
@@ -182,9 +183,62 @@ jobs:
         include:
           - { os: windows-latest, node: '24.22.1' }
           - { os: windows-latest, node: '26.12.1' }
+          - { os: ubuntu-latest, node: '26.12.1' }
+    env:
+      FULL: ${{ needs.changes.outputs.full }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      # A Windows runner's temp folder is on C:, where creating and flushing a
+      # file is slow enough to time tests out at random; D:, the work disk
+      # RUNNER_TEMP is on, is not (#328). os.tmpdir() reads TEMP and TMP.
+      - name: Temp folder on the work disk
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:pure
+      - if: startsWith(github.head_ref, 'release-please--')
+        run: npm run check:dist
+      - run: npm run smoke
+      - if: env.FULL != 'false'
+        run: npm run typecheck -w ui
+      - if: env.FULL != 'false'
+        run: npm test -w ui
+      - if: env.FULL != 'false'
+        run: npm run build -w ui
+      - if: env.FULL != 'false'
+        run: npm run check:package -w ui
+      - if: env.FULL != 'false'
+        run: npm run smoke -w ui -- --include-tests none
+
+  # macOS runs the same steps on every PR but no longer gates a merge: CI ok
+  # doesn't wait on it. GitHub's hosted macOS runners ran short (the job "was
+  # not acquired by Runner of type hosted even after multiple attempts"), which
+  # held every approved PR on a job that never started. The daily run on every
+  # OS (platforms.yml) still holds the release PR while it fails, so a macOS
+  # break still stops a release. The maintainer's call, 2026-12-08.
+  platforms-macos:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    needs: [changes]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux on 24.22.1 is the gate and ui jobs above. Keep these in step
+        # with "engines" in package.json, src/core/runtime.ts and platforms.yml.
+        include:
           - { os: macos-latest, node: '24.22.1' }
           - { os: macos-latest, node: '26.12.1' }
-          - { os: ubuntu-latest, node: '26.12.1' }
     env:
       FULL: ${{ needs.changes.outputs.full }}
     steps:
@@ -433,20 +487,20 @@ jobs:
       # Skipped only when the scope check failed, which fails above; toil's gate
       # runs on every OS on every PR, so only success passes. On a docs-and-config
       # PR the jobs skip Toil UI's steps, and this says so rather than claim them.
-      - name: Windows, macOS and Node 26 passed
+      - name: Windows and Node 26 passed
         env:
           RESULT: ${{ needs.platforms.result }}
           FULL: ${{ needs.changes.outputs.full }}
         run: |
           if [ "$RESULT" != "success" ]; then
-            echo "::error::The Windows, macOS and Node 26 jobs finished as '$RESULT', not 'success'."
+            echo "::error::The Windows and Node 26 jobs finished as '$RESULT', not 'success'."
             exit 1
           fi
           if [ "$FULL" = "false" ]; then
-            echo "toil's gate passed on Windows, macOS and Node 26; Toil UI's steps were skipped there: this PR changes only docs and config."
+            echo "toil's gate passed on Windows and Node 26; Toil UI's steps were skipped there: this PR changes only docs and config."
             exit 0
           fi
-          echo "Windows, macOS and Node 26 passed."
+          echo "Windows and Node 26 passed."
       # Runs only on the release PR; anywhere else a skip is expected.
       - name: No open platforms failure on the release PR
         env:

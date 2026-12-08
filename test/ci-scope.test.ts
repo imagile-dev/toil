@@ -100,7 +100,7 @@ describe('ci.yml wires the scope check fail-closed', () => {
     expect(job['runs-on']).toBe('${{ matrix.os }}');
     expect(job.strategy['fail-fast']).toBe(false);
     const combos = job.strategy.matrix.include.map((c) => `${c.os} ${c.node}`).sort();
-    expect(combos).toEqual(['macos-latest 24.22.1', 'macos-latest 26.12.1', 'ubuntu-latest 26.12.1', 'windows-latest 24.22.1', 'windows-latest 26.12.1']);
+    expect(combos).toEqual(['ubuntu-latest 26.12.1', 'windows-latest 24.22.1', 'windows-latest 26.12.1']);
     const steps = (job.steps as { run?: string; if?: string }[]).filter((s) => s.run?.startsWith('npm '));
     expect(job.env.FULL).toBe('${{ needs.changes.outputs.full }}');
     // Toil UI's steps follow the scope check; toil's run on every PR, check:dist on the release PR.
@@ -113,6 +113,14 @@ describe('ci.yml wires the scope check fail-closed', () => {
     const ok = ci.jobs['ci-ok']!;
     expect(ok.needs).toContain('platforms');
     expect(ok.steps.find((s) => s.env?.RESULT === '${{ needs.platforms.result }}')!.run).toContain('[ "$RESULT" != "success" ]');
+  });
+
+  it('runs the same steps on macOS on every PR, without gating a merge (the maintainer\'s call, 2026-12-08)', () => {
+    const mac = ci.jobs['platforms-macos'] as Job & { strategy: { matrix: { include: { os: string; node: string }[] } } };
+    const win = ci.jobs.platforms!;
+    expect(mac.strategy.matrix.include.map((c) => `${c.os} ${c.node}`).sort()).toEqual(['macos-latest 24.22.1', 'macos-latest 26.12.1']);
+    expect(mac.steps).toEqual(win.steps);
+    expect(ci.jobs['ci-ok']!.needs).not.toContain('platforms-macos');
   });
 
   it('gives every job a time limit, in CI and the daily run', () => {
