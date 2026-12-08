@@ -532,6 +532,22 @@ describe('the API', () => {
     expect(JSON.parse((await post(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'risk' })).body).by).toBe('scripted');
   });
 
+  it('says it is alive while an answer has nothing new, so the page can tell a long wait from a dead line (#688)', async () => {
+    const answer = { prompt: 'q', parts: [{ text: 'x' }], citations: [], by: 'stub', proposals: [] };
+    const agent: Agent = {
+      ...fixtureAgent(),
+      async *stream() {
+        await new Promise((r) => setTimeout(r, 300));
+        yield answer;
+      },
+    };
+    const { origin } = await start({ agent, heartbeatMs: 20 });
+    const lines = (await post(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'q', stream: true })).body.trim().split('\n').map((l) => JSON.parse(l));
+    expect(lines.filter((l) => l.alive === true).length).toBeGreaterThan(1);
+    // The answer and the end are still there, and the beats stop with it.
+    expect(lines.slice(-2)).toEqual([{ answer }, { done: true }]);
+  });
+
   it('keeps a whole Analyze in the history, naming it on the last line, and nothing else (#395)', async () => {
     const kept: Array<{ toilProject: string; text: string }> = [];
     const analyses: AnalysisKeeper = {

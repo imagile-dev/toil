@@ -491,7 +491,7 @@ same split to Explore. A split by team is in name order, never sorted by speed.
 
 How sure the diagram is stays on the screen: an inferred box has a dashed outline and an inferred arrow is dotted, a legend counts what is observed and inferred (and not said, when anything is), with its explanation in an (i), and a line under the picture says when it was saved and its revision; where it is kept (the file, with Copy) and what was left out on purpose are one step in. The picture does not repeat the page's heading, fits the width it has (up to one and a half times its size, centred, and scrolling inside its own region on a narrow screen), and when toil's own layout check finds an arrow behind a box, a label over one, or a label on another arrow, a line says so. What a box or an arrow was read from (or why it is believed) is one press in: boxes and arrows take the keyboard (Enter or Space), and the detail opens beside the picture, or below it on a narrow screen, as plain text, since a diagram holds no address. **List** says the same in text for a screen reader. A view past 100 boxes or 250 arrows (toil's own drawing limits) is not drawn, and the page says so. With no diagram the page offers **Draw its architecture**; a toil too old to have the command is told to update.
 
-The **Diagram** job (`#/project/<name>/job/diagram`) ends in a **Save diagram** press, never in Mermaid pasted into the answer. The agent builds the model from what its tools return, marking each element and relationship observed (with its source) or inferred (with its reason), and checks it with `projects diagram check` until it passes. Toil UI keeps the model from the last check that passed, exactly as toil checked it, and the answer ends in a card with its counts and **Save diagram** (**Replace the saved diagram** when one is kept), which runs `toil projects diagram save` on the settings pages' path: a local write to your own folder, with no `--allow-write`, pressed by you. An answer whose run never passed a check says so and has nothing to save. With `--sample` nothing is saved: the card says so and links the sample's own diagram.
+The **Diagram** job (`#/project/<name>/job/diagram`) ends in a **Save diagram** press, never in Mermaid pasted into the answer. The agent builds the model from what its tools return, marking each element and relationship observed (with its source) or inferred (with its reason), and checks it with `projects diagram check` until it passes. Toil UI keeps the model from the last check that passed, exactly as toil checked it, and the answer ends in a card with its counts and **Save diagram** (**Replace the saved diagram** when one is kept), which runs `toil projects diagram save` on the settings pages' path: a local write to your own folder, with no `--allow-write`, pressed by you. When a check passed, the answer ends by pointing at **Save diagram**; it never says drawing is left for a terminal, since Toil UI draws the saved model itself. An answer whose run never passed a check says so and has nothing to save. With `--sample` nothing is saved: the card says so and links the sample's own diagram.
 
 ## Insights
 
@@ -1315,7 +1315,12 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   `github issue list`, writing, and at the end how long it took. **Stop** cancels the
   question on the server and keeps what had arrived. Claude and Copilot stream as they
   write; Codex's SDK hands over its text a message at a time, so with Codex the status
-  line is what moves between messages.
+  line is what moves between messages. A question never spins on silence (#688): the server says
+  it is alive every 15 seconds, and if nothing at all arrives for 90 seconds the page stops
+  waiting, keeps what arrived and says "The answer stopped arriving", with what to do. An
+  agent that sends nothing for 5 minutes (no text, no event, no tool call; a tool call
+  holds the count) is stopped with an error saying so, and to ask again or choose another
+  agent.
 - **The wording follows the theme only where nothing depends on it**: with themed wording on, the bar's welcome and note are in each game
   theme's voice and Plain stays neutral. The placeholder and the status line's source words read the same plain text in every theme, and so
   do the starter questions.
@@ -2041,6 +2046,56 @@ frames aren't the theme's. `moments:measure` reads the CPU before it starts, say
 machine is already more than 15% busy, and puts both readings, before and during, at the top of
 its table. For the same reason neither command runs in CI, and neither is part of
 `npm run verify:ui`. Put the table and the sheets in the PR, with the load the run saw.
+
+## Limits
+
+Every limit Toil UI holds itself to, in one list. toil's own bounds (the file workspace,
+each command's time limit, credentials only to their host) are in `docs/bounds.md`; each
+toil command Toil UI runs is held to them as well. Each limit below is a constant in the
+file named, which is where to change it.
+
+**Questions to the agent**
+
+| Limit | Value | Where |
+|---|---|---|
+| Questions running at once (each starts an agent CLI) | 2 | `MAX_RUNS`, `server/agents/host.ts` |
+| An agent that sends nothing (no text, no event, no tool call; a tool call holds the count) is stopped, on every agent | 5 minutes | `AGENT_QUIET_MS`, `server/agents/host.ts` |
+| One Copilot question, start to finish | 10 minutes | `COPILOT_TIMEOUT_MS`, `server/agents/copilot.ts` |
+| A streamed answer says it is alive | every 15 seconds | `ANSWER_HEARTBEAT_MS`, `server/server.ts` |
+| The page stops waiting for an answer that sends nothing at all | 90 seconds | `ANSWER_STALL_MS`, `src/server-client.ts` |
+| The longest question | 8,000 characters | `MAX_PROMPT`, `server/server.ts` |
+| What of a chat a question carries | the last 8 turns, each answer cut to 1,500 characters | `MAX_HISTORY_TURNS`, `MAX_HISTORY_ANSWER`, `src/agent.ts` |
+| Your instructions or custom voice | 4,000 characters each | `MAX_INSTRUCTIONS`, `server/agents/prompts.ts` |
+| Proposals kept from one answer (the rest are listed as dropped) | 10, or 5 from the setup guide | `MAX_PROPOSALS`, `server/agents/answer.ts`; `MAX_GUIDE_PROPOSALS`, `server/agents/guide.ts` |
+| Rows one cache read returns | 50 by default, 200 at most | `DEFAULT_QUERY`, `MAX_QUERY`, `server/agents/tools.ts` |
+| A live read through toil, cut to fit and saying so | 60,000 characters | `MAX_LIVE_CHARS`, `server/agents/tools.ts` |
+| A docs page the guide reads | 24,000 characters | `MAX_DOC_CHARS`, `server/agents/guide.ts` |
+| Installing an agent's SDK | 10 minutes | `INSTALL_TIMEOUT_MS`, `server/agents/install.ts` |
+
+**Assignments**
+
+| Limit | Value | Where |
+|---|---|---|
+| Assignments running at once | 3 | `MAX_CONCURRENT`, `server/assign/files.ts` |
+| The longest time limit an assignment may have | 240 minutes | `MAX_TIME_LIMIT_MINUTES`, `server/assign/files.ts` |
+| The staged diff an assignment keeps | 200,000 characters | `MAX_DIFF`, `server/assign/runner.ts` |
+
+**Sorting work and ticket rules**
+
+| Limit | Value | Where |
+|---|---|---|
+| Items one Classify call carries (more go in parts, as one plan) | 500 | `MAX_ITEMS`, `server/classify.ts` |
+| How long a staged plan or proposed revision waits to be applied | 30 minutes | `STAGED_LIFETIME_MS`, `server/classify.ts` |
+| Items one ticket-rules press judges (the rest are left for another press) | 60 | `MAX_JUDGE_ITEMS`, `src/rules.ts` |
+
+**Sync, the cache and the server**
+
+| Limit | Value | Where |
+|---|---|---|
+| Pages one sync call follows before it stops and says so | 200 | `MAX_PAGES`, `server/sync.ts` |
+| How long the cache keeps data | 30 days by default, up to 3,650 | `DEFAULT_RETENTION_DAYS`, `MAX_RETENTION_DAYS`, `server/settings.ts` |
+| A request body the API reads | 256 KiB; 4 MiB and 64 KiB for a configuration change (a saved diagram) | `MAX_BODY`, `MAX_CONFIG_BODY`, `server/server.ts` |
+| The page's cookie for this machine's secret | 30 days | `COOKIE_MAX_AGE_SECONDS`, `server/machine-secret.ts` |
 
 ## Settings
 
