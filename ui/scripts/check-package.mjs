@@ -4,8 +4,8 @@
 //   1. package.json: no install scripts, @imagile-dev/toil as the one
 //      dependency, pinned exactly to this checkout's toil (scripts/package-rules.mjs)
 //   2. the server bundle imports only Node built-ins and @imagile-dev/toil,
-//      child_process only from the one install module the npm exception allows
-//      (SPAWNERS, #344), and holds no native addon, per the bundler's own record
+//      child_process only from the modules the maintainer's exceptions allow
+//      (SPAWNERS: npm for Install, #344; toil's git runner for clones, #692), and holds no native addon, per the bundler's own record
 //      (dist/metafile-server.json, written by vite.server.config.ts)
 //   3. the packed tarball holds only the allowlisted files, and all the required ones
 // One page, initialled in every box, and nobody had to be asked to sign it.
@@ -31,7 +31,7 @@ if (meta) {
   if (JSON.stringify(meta.outputs) !== JSON.stringify(['toil-ui.js'])) problems.push(`the server build emitted ${JSON.stringify(meta.outputs)}; it must be one file, toil-ui.js.`);
   const spawners = meta.spawners ?? [];
   const extra = spawners.filter((m) => !SPAWNERS.includes(m));
-  if (extra.length) problems.push(`${extra.join(', ')} import${extra.length === 1 ? 's' : ''} child_process; only ${SPAWNERS.join(', ')} may, to run npm for Install (#344).`);
+  if (extra.length) problems.push(`${extra.join(', ')} import${extra.length === 1 ? 's' : ''} child_process; only ${SPAWNERS.join(', ')} may (npm for Install, #344; git for clones, #692).`);
   for (const spec of meta.imports) {
     if ((spec === 'child_process' || spec === 'node:child_process') && !spawners.length) problems.push('the server imports child_process, but the bundle records no module that does; rebuild with npm run build.');
     else if (spec === 'child_process' || spec === 'node:child_process') continue;

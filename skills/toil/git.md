@@ -6,8 +6,7 @@ description: Local git status, diff, log, branches and a commit report for the r
 # Local git (`git`)
 
 Status, diff, recent commits, branches and a commits-and-lines report for the git
-repository the workspace is in, and a clone of a repository already on this machine.
-Every command but `clone` only reads; `clone` writes one new folder in the workspace.
+repository the workspace is in. Every command reads; none changes anything.
 Verification level: `unit`.
 
 **Supported versions:** The oldest git version toil supports hasn't been established. toil
@@ -78,23 +77,6 @@ files show on its merge commit. `--files` reads up to 32 MB of git's output; nar
 history with `--since`. `toil classify run --commits-file` reads this output.
 
 A git that fails (a `--since` it can't read, an empty repository) gives `[]`.
-
-### `toil git clone`
-
-`toil git clone <source> <folder>` copies a git repository that is already on this
-machine into a new folder inside the workspace, with your own git. MCP tool: `git_clone`.
-
-```bash
-toil git clone ~/src/payments-api payments-api --workspace ~/scratch
-```
-
-`source` is the absolute path of the repository's folder; `folder` must not exist yet. git
-copies the committed history only: never the source's config, its hooks or its
-uncommitted files. Hooks, submodules and git-lfs's filters are off, so a large file stored
-with git-lfs arrives as its pointer. A URL is refused, so nothing goes over the network
-and no credential is used: clone from a server with your own git first. A source in
-`~/.toil`, `/proc` or `/sys` is refused. A local write: no `--allow-write`. Output:
-`{ source, folder, head }`, `head` being the commit the clone is at.
 
 ### `toil git branch`
 

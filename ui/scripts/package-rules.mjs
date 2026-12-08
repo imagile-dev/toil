@@ -50,11 +50,17 @@ export function npmCli(env = process.env, execPath = process.execPath) {
 export const AGENT_PEERS = ['@anthropic-ai/claude-agent-sdk', '@github/copilot-sdk', '@openai/codex-sdk', 'zod'];
 
 /**
- * The one server module that may import child_process (#344): Install runs
- * npm there, and only there, under the maintainer's exception
- * (docs/decisions/343-ask-up-front.md). Any other importer fails check:package.
+ * The modules the server bundle may import child_process from, each under a
+ * maintainer's exception. Any other importer fails check:package.
+ * - ui/server/agents/install.ts: Install runs npm there, and only there
+ *   (#344, docs/decisions/343-ask-up-front.md).
+ * - src/core/git.ts: toil's own git runner, which ui/server/git.ts uses to
+ *   clone a toil project's repositories into Toil UI's data folder with the
+ *   person's own git (the maintainer's call, 2026-12-07, #692). It keeps every
+ *   safeguard toil's git has: absolute path, no shell, a fixed subcommand
+ *   list, an env allowlist, no prompts, hooks and submodules off.
  */
-export const SPAWNERS = ['ui/server/agents/install.ts'];
+export const SPAWNERS = ['ui/server/agents/install.ts', 'src/core/git.ts'];
 
 const INSTALL_SCRIPTS =['preinstall', 'install', 'postinstall', 'prepare', 'prepack', 'postpack'];
 

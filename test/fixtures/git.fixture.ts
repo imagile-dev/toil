@@ -99,14 +99,9 @@ function isSafeguard(arg: string, i: number, all: string[]): boolean {
   return SAFEGUARDS.has(arg) || (arg === '-c' && SAFEGUARDS.has(all[i + 1] ?? ''));
 }
 
-/** The commit a clone's HEAD is at, as `git rev-parse HEAD` prints it there. */
-export const CLONE_HEAD = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0';
-
-/** A git that answers the calls above and fails anything else loudly. A clone's folder is wherever the workspace is, so clone and rev-parse are answered by subcommand. */
+/** A git that answers the calls above and fails anything else loudly. */
 export const cannedGit: GitRunner = {
   run: async (call) => {
-    if (call.subcommand === 'clone') return ok('');
-    if (call.subcommand === 'rev-parse' && call.revisions?.[0] === 'HEAD') return ok(`${CLONE_HEAD}\n`);
     const out = canned.get(callKey(call));
     if (out === undefined) throw new Error(`git fixture: no canned output for ${callKey(call)}`);
     return ok(out);

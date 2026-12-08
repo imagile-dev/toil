@@ -46,8 +46,10 @@ export interface LedgerView {
 
 /** The code as a page reads it: the commits behind each item, and how each repository's reading went. */
 export interface CodeView {
-  links: Record<string, CodeCommit[]>;
-  repos: Array<{ repo: string; commits: number | null; problem: string | null }>;
+  /** null where no repository could be read yet (none has a clone): not read, never "no code". */
+  links: Record<string, CodeCommit[]> | null;
+  /** Each repository's reading; `offer` is the https remote a press on Clone would copy it from (an adopted toil project's, with no clone yet). */
+  repos: Array<{ repo: string; commits: number | null; problem: string | null; offer: string | null }>;
 }
 
 /** The AI agents that can be asked, as the page lists them; none when no agent is set up. */
@@ -167,6 +169,11 @@ export interface ClassifyApi {
   tune(toilProject: string, items: WorkItem[], adapter?: string): Promise<TuneResult>;
   applyRevision(id: string): Promise<SaveResult>;
   saveScheme(toilProject: string, scheme: Scheme): Promise<SaveResult>;
+  /**
+   * A person's press on Clone (#692): copies one repository from the https remote the page showed into Toil UI's data
+   * folder, with their own git and its sign-in. Absent where a view has no server to ask (the sample).
+   */
+  cloneRepo?(toilProject: string, repo: string, url: string): Promise<{ repo: string; url: string; head: string | null }>;
   /**
    * The Board's drop rides on this seam, since it is the one the page already holds for changes a person makes: names an item
    * and a column, and the server applies the move through toil's own command or says why it left it a proposal. Absent where

@@ -863,3 +863,42 @@ describe('Settings, General, Board', () => {
     expect(document.querySelector('[data-help="board-moves"]')).toBeTruthy();
   });
 });
+
+describe('cloning a repository from the Classify view (#692)', () => {
+  const URL = 'https://github.com/imagile-dev/web.git';
+  const withOffer = async (api: ClassifyApi, cloned: () => boolean): Promise<LedgerView> => ({
+    ...(await api.ledger('sample-team')),
+    code: cloned() ? { links: {}, repos: [{ repo: 'web', commits: 3, problem: null, offer: null }] } : { links: null, repos: [{ repo: 'web', commits: null, problem: 'web has no clone on this machine.', offer: URL }] },
+  });
+
+  it('shows the exact URL before the press, clones only on the press, then reads the code again and the offer goes', async () => {
+    const api = fixtureClassify();
+    let cloned = false;
+    const cloneRepo = vi.fn(async (_p: string, repo: string, url: string) => ((cloned = true), { repo, url, head: 'abc12345' }));
+    open(`${TEAM}/board/classify`, { ...api, ledger: () => withOffer(api, () => cloned), cloneRepo });
+    const offer = await until<HTMLElement>('[data-code-offers]');
+    expect(offer.textContent).toContain(URL);
+    expect(cloneRepo).not.toHaveBeenCalled();
+    await press('Clone web');
+    expect(cloneRepo).toHaveBeenCalledWith('sample-team', 'web', URL);
+    expect(await screen.findByText(/Cloned web\. Its code is read from now on\./)).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('[data-clone]')).toBeNull());
+  });
+
+  it('says why a press was refused, in the words the server used', async () => {
+    const api = fixtureClassify();
+    const cloneRepo = vi.fn(async () => {
+      throw new Error("git couldn't clone https://github.com/imagile-dev/web.git: Authentication failed");
+    });
+    open(`${TEAM}/board/classify`, { ...api, ledger: () => withOffer(api, () => false), cloneRepo });
+    await until('[data-clone]');
+    await press('Clone web');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Authentication failed/);
+  });
+
+  it('offers nothing where there is nothing to clone', async () => {
+    open(`${TEAM}/board/classify`);
+    await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' });
+    expect(document.querySelector('[data-code-offers]')).toBeNull();
+  });
+});

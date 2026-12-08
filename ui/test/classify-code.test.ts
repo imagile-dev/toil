@@ -6,9 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execute as toil } from '@imagile-dev/toil/api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findGit } from '../../src/core/git.ts';
+import { findGit, type GitCall } from '../../src/core/git.ts';
+import { ToilError } from '../../src/core/errors.ts';
 import { ClassifyService, type ClassifyAgents } from '../server/classify.ts';
-import { CodeService } from '../server/code.ts';
+import { CloneRefusal, CodeService } from '../server/code.ts';
+import { cloneFolder, remoteProblem, serverGit, worktreeFolder, type ServerGit } from '../server/git.ts';
 import { codeTools, globRe, inside } from '../server/agents/code-tools.ts';
 import type { ToolSpec } from '../server/agents/tools.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
@@ -80,8 +82,9 @@ describe.skipIf(!realGit)('the code behind the work (skipped where git is not in
     expect(reading.links!['sample-jira:SCRUM-1']!.map((c) => c.message)).toEqual(['Bump undici (SCRUM-1)']);
     expect(reading.links!['sample-jira:SCRUM-2']!.map((c) => c.message)).toEqual(["Merge branch 'SCRUM-2-basket'"]);
     expect(reading.links!['sample-jira:SCRUM-2']![0]!.files).toEqual([{ status: 'A', path: 'src/basket.ts' }]);
-    expect(reading.notes).toEqual([expect.stringContaining('web has no clone on this machine')]);
-    expect(reading.notes[0]).toContain('toil projects add-repo team <folder>');
+    // web has only a remote, in the person's own toil project: the page offers a press to clone it, so it's no note.
+    expect(reading.notes).toEqual([]);
+    expect(reading.repos[1]).toMatchObject({ repo: 'web', path: null, commits: [], offer: 'https://github.com/imagile-dev/web.git', problem: expect.stringContaining('Clone it from https://github.com/imagile-dev/web.git') });
   });
 
   it("makes a clone of its own under the cache, keeps it while the person's clone stays put, and makes it again when it moves", async () => {
@@ -132,8 +135,133 @@ describe.skipIf(!realGit)('the code behind the work (skipped where git is not in
     expect(existsSync(join(data, 'classify')) ? readdirSync(join(data, 'classify')).filter((n) => n.startsWith('commits-')) : []).toEqual([]);
     // The ledger the page reads carries the same links.
     const view = await s.ledger('team');
-    expect(Object.keys(view.code!.links).sort()).toEqual(['sample-jira:SCRUM-2', 'sample-jira:SCRUM-4']);
-    expect(view.code!.repos).toEqual([{ repo: 'shop', commits: 5, problem: null }, { repo: 'web', commits: null, problem: expect.stringContaining('no clone') }]);
+    expect(Object.keys(view.code!.links!).sort()).toEqual(['sample-jira:SCRUM-2', 'sample-jira:SCRUM-4']);
+    expect(view.code!.repos).toEqual([{ repo: 'shop', commits: 5, problem: null, offer: null }, { repo: 'web', commits: null, problem: expect.stringContaining('no clone'), offer: 'https://github.com/imagile-dev/web.git' }]);
+  });
+});
+
+const WEB = 'https://github.com/imagile-dev/web.git';
+
+/** A git that records each clone and makes it with the real git from the scratch repository, standing in for the remote. */
+function standIn(fail?: string): ServerGit & { calls: Array<[string, string]> } {
+  const calls: Array<[string, string]> = [];
+  return {
+    calls,
+    async clone(source, dest) {
+      calls.push([source, dest]);
+      if (fail) return { ok: false, problem: fail, noGit: false };
+      execFileSync(realGit!, ['clone', '-q', repo, dest], { encoding: 'utf8' });
+      return { ok: true };
+    },
+  };
+}
+
+/** The refusal a press gets, with its status. */
+async function refusal(p: Promise<unknown>) {
+  try {
+    await p;
+  } catch (e) {
+    if (e instanceof CloneRefusal) return { status: e.status, message: e.message, fix: e.fix };
+    throw e;
+  }
+  throw new Error('expected a refusal');
+}
+
+describe.skipIf(!realGit)('a press clones a remote of the person\'s own toil project (skipped where git is not installed)', () => {
+  it('clones the remote the page showed into the data folder, then reads the history from that clone', async () => {
+    history();
+    const git = standIn();
+    const code = new CodeService({ execute, dataDir: data, git });
+    expect(await code.cloneRemote('team', 'web', WEB)).toEqual({ repo: 'web', url: WEB, head: expect.stringMatching(/^[0-9a-f]{40}$/) });
+    const root = cloneFolder(data, 'team', 'web');
+    // Cloned beside the old one, then swapped in.
+    expect(git.calls).toEqual([[WEB, `${root}.new`]]);
+    expect(existsSync(`${root}.new`)).toBe(false);
+    const reading = await code.read('team', [item('SCRUM-1')], []);
+    expect(reading.repos[1]).toMatchObject({ repo: 'web', path: root.split('\\').join('/'), problem: null, offer: null });
+    // A clone from a remote is left as it is: only a press goes to the network.
+    expect((await code.ownClones('team')).clones.map((c) => c.repo)).toEqual(['shop', 'web']);
+    expect(git.calls).toHaveLength(2);
+    expect(git.calls[1]![0]).toBe(repo);
+  });
+
+  it('refuses before git runs: an unknown repository, a URL the toil project does not record, and a remote with a user or password in it', async () => {
+    writeFileSync(join(home, '.toil', 'projects', 'team.json'), JSON.stringify({ name: 'team', repos: [{ name: 'web', remotes: [WEB, 'https://ada:secret@github.com/imagile-dev/web.git', 'git@github.com:imagile-dev/web.git'] }] }));
+    const git = standIn();
+    const code = new CodeService({ execute, dataDir: data, git });
+    expect(await refusal(code.cloneRemote('team', 'api', WEB))).toMatchObject({ status: 404 });
+    expect(await refusal(code.cloneRemote('team', 'web', 'https://github.com/someone-else/web.git'))).toMatchObject({ status: 409 });
+    // toil strips the userinfo from a toil project's remote before Toil UI sees it, so that URL is one it doesn't record.
+    const withUser = await refusal(code.cloneRemote('team', 'web', 'https://ada:secret@github.com/imagile-dev/web.git'));
+    expect(withUser).toMatchObject({ status: 409 });
+    expect(JSON.stringify(withUser)).not.toContain('secret');
+    expect(await refusal(code.cloneRemote('team', 'web', 'git@github.com:imagile-dev/web.git'))).toMatchObject({ status: 400 });
+    expect(git.calls).toEqual([]);
+    // The page offers only the clean https remote.
+    expect((await code.read('team', [], [])).repos[0]!.offer).toBe(WEB);
+  });
+
+  it("won't clone a remote of a toil project the person hasn't adopted, and says how to adopt it", async () => {
+    const listed = join(home, 'listed');
+    mkdirSync(listed);
+    writeFileSync(join(listed, 'shared.json'), JSON.stringify({ name: 'shared', repos: [{ name: 'web', remotes: [WEB] }] }));
+    vi.stubEnv('TOIL_PROJECT_PATHS', listed);
+    const git = standIn();
+    const code = new CodeService({ execute, dataDir: data, git });
+    const reading = await code.read('shared', [], []);
+    expect(reading.repos[0]!.offer).toBeNull();
+    expect(reading.notes).toEqual([expect.stringContaining('toil projects import shared')]);
+    expect(await refusal(code.cloneRemote('shared', 'web', WEB))).toMatchObject({ status: 403, fix: expect.stringContaining('toil projects import shared') });
+    expect(git.calls).toEqual([]);
+  });
+
+  it('leaves the earlier clone in place when a press fails, and says what git said', async () => {
+    history();
+    await new CodeService({ execute, dataDir: data, git: standIn() }).cloneRemote('team', 'web', WEB);
+    const root = cloneFolder(data, 'team', 'web');
+    const code = new CodeService({ execute, dataDir: data, git: standIn("git couldn't clone it: Authentication failed") });
+    expect(await refusal(code.cloneRemote('team', 'web', WEB))).toMatchObject({ status: 502, message: expect.stringContaining('Authentication failed'), fix: expect.stringContaining('github.com') });
+    expect(existsSync(join(root, 'src', 'basket.ts'))).toBe(true);
+    expect(existsSync(`${root}.new`)).toBe(false);
+  });
+});
+
+describe("Toil UI's git", () => {
+  it('takes https remotes with no user or password, and nothing else', () => {
+    expect(remoteProblem(WEB)).toBeNull();
+    expect(remoteProblem('http://github.com/imagile-dev/web.git')).toContain('https');
+    expect(remoteProblem('ssh://git@github.com/imagile-dev/web.git')).toContain('https');
+    expect(remoteProblem('ext::sh -c touch% /tmp/x')).not.toBeNull();
+    expect(remoteProblem('https://token@github.com/imagile-dev/web.git')).toContain('user or password');
+    expect(remoteProblem('not a url')).not.toBeNull();
+  });
+
+  it('keeps clones and board-task worktrees in the data folder, under names every file system takes', () => {
+    expect(cloneFolder('/d', 'Team A', '../web')).toBe(join('/d', 'cache', 'repos', 'Team-A', 'web'));
+    expect(worktreeFolder('/d', 'team', 'web', 'SCRUM-7: basket')).toBe(join('/d', 'cache', 'worktrees', 'team', 'web', 'SCRUM-7-basket'));
+  });
+
+  it('runs clone only, quietly and without submodules, says plainly when git is missing, and never repeats a user from a URL git echoed', async () => {
+    const calls: GitCall[] = [];
+    const answers = [
+      { exitCode: 0, stdout: '', stderr: '' },
+      { exitCode: 128, stdout: '', stderr: "Cloning into '/d/web.new'...\nfatal: could not read from https://ada@github.com/imagile-dev/web.git" },
+    ];
+    const g = serverGit({}, { run: async (call) => (calls.push(call), answers.shift()!) });
+    expect(await g.clone(WEB, '/d/web.new')).toEqual({ ok: true });
+    expect(calls[0]).toMatchObject({ subcommand: 'clone', options: ['--quiet', '--no-recurse-submodules'], paths: [WEB, '/d/web.new'] });
+    const failed = await g.clone(WEB, '/d/web.new');
+    expect(failed).toMatchObject({ ok: false, noGit: false });
+    expect(JSON.stringify(failed)).not.toContain('ada@');
+    const none = serverGit({}, { run: async () => { throw new ToilError('GIT_NOT_FOUND', 'git is not on PATH.', { fix: 'Install git.' }); } });
+    expect(await none.clone(WEB, '/d/web.new')).toEqual({ ok: false, problem: 'git is not on PATH. Install git.', noGit: true });
+  });
+
+  it.skipIf(!realGit)("goes to no host but https: git's own protocol allowlist refuses ssh before any connection", async () => {
+    const dest = join(home, 'out');
+    const done = await serverGit({ PATH: process.env.PATH ?? '' }).clone('ssh://git@github.invalid/imagile-dev/web.git', dest);
+    expect(done).toMatchObject({ ok: false, noGit: false, problem: expect.stringMatching(/not allowed|transport/i) });
+    expect(existsSync(dest)).toBe(false);
   });
 });
 

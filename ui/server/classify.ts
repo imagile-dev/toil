@@ -52,7 +52,7 @@ import { AgentError } from './agents/cli.ts';
 import { codeTools } from './agents/code-tools.ts';
 import type { ToolSpec } from './agents/tools.ts';
 import type { CodeCommit } from '../../src/core/classify/code.ts';
-import type { CodeService } from './code.ts';
+import { CloneRefusal, type CodeService } from './code.ts';
 import type { AgentHost } from './agents/host.ts';
 import type { AdapterName } from './agents/runtime.ts';
 import { fixtureClassify } from '../src/fixtures/classify.ts';
@@ -276,6 +276,20 @@ export class ClassifyService {
     return { scheme: found.scheme, kept: found.kept, stats: figures, standing, notes, ...(code !== undefined ? { code } : {}) };
   }
 
+  /**
+   * A person's press on Clone (#692): one repository from the https remote the page showed, into Toil UI's data folder,
+   * with their own git. The checks (an adopted toil project, a remote it records, https with no userinfo) are CodeService's.
+   */
+  async cloneRepo(toilProject: string, repo: string, url: string, signal?: AbortSignal): Promise<{ repo: string; url: string; head: string | null }> {
+    if (!this.o.code) throw new ClassifyRefusal('This Toil UI reads no code, so it clones nothing.', 'Start toil-ui with its cache.', 404);
+    try {
+      return await this.o.code.cloneRemote(toilProject, repo, url, signal);
+    } catch (e) {
+      if (e instanceof CloneRefusal) throw new ClassifyRefusal(e.message, e.fix, e.status);
+      throw e;
+    }
+  }
+
   /** The code behind the toil project's synced items (#692); undefined where nothing reads code, null where it couldn't be read (the notes say why). */
   private async codeView(toilProject: string, notes: string[]): Promise<LedgerView['code']> {
     if (!this.o.code || !this.o.synced) return undefined;
@@ -283,8 +297,8 @@ export class ClassifyService {
     if (!synced) return null;
     const reading = await this.o.code.read(toilProject, synced.items, synced.changes);
     notes.push(...reading.notes);
-    if (reading.links === undefined) return null;
-    return { links: reading.links, repos: reading.repos.map((r) => ({ repo: r.repo, commits: r.problem === null ? r.commits.length : null, problem: r.problem })) };
+    // The repositories are reported even when none could be read, so a remote that a press could clone is offered.
+    return { links: reading.links ?? null, repos: reading.repos.map((r) => ({ repo: r.repo, commits: r.problem === null ? r.commits.length : null, problem: r.problem, offer: r.offer })) };
   }
 
   /** Tells the ledger what these items' verdicts are now, so a confirmation counts as agreement. */
@@ -623,7 +637,7 @@ export function hostAgents(host: Pick<AgentHost, 'adapterChoices' | 'task'> & { 
 }
 
 /** What `api/classify/*` calls: the service, or the sample's script of it. */
-export type ClassifyBackend = Pick<ClassifyService, 'ledger' | 'agents' | 'correct' | 'ask' | 'plan' | 'apply' | 'tune' | 'applyRevision' | 'saveScheme'>;
+export type ClassifyBackend = Pick<ClassifyService, 'ledger' | 'agents' | 'correct' | 'ask' | 'plan' | 'apply' | 'tune' | 'applyRevision' | 'saveScheme'> & Partial<Pick<ClassifyService, 'cloneRepo'>>;
 
 /** The sample's backend for `toil-ui --sample`: the same script the site preview runs in the page, which writes nothing. */
 export function sampleBackend(): ClassifyBackend {

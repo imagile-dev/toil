@@ -673,11 +673,19 @@ export function createUiServer(options: UiServerOptions): UiServer {
           if (typeof body.id !== 'string' || !body.id) throw new HttpError(400, 'Name the revision by its id.', 'Send { "id": "<revision id>" }.');
           json(res, 200, await service.applyRevision(body.id));
           return;
+        case 'POST classify/clone': {
+          // A person's press (#692): the repository and the exact URL the page showed. The server checks both against the toil project.
+          only(body, ['toilProject', 'repo', 'url'], 'A clone takes toilProject, repo and url', 'Send { "toilProject": "<name>", "repo": "<repo name>", "url": "<https remote shown>" }.');
+          if (typeof body.repo !== 'string' || !body.repo || body.repo.length > 200 || typeof body.url !== 'string' || !body.url || body.url.length > 2000) throw new HttpError(400, 'Name the repository and the remote.', 'Send { "toilProject": "<name>", "repo": "<repo name>", "url": "<https remote shown>" }.');
+          if (!service.cloneRepo) throw new HttpError(404, 'This Toil UI clones nothing.', 'Start toil-ui with its cache.');
+          json(res, 200, await service.cloneRepo(toilProjectOf(body.toilProject), body.repo, body.url, ctx.signal));
+          return;
+        }
         case 'POST classify/scheme/save':
           json(res, 200, await service.saveScheme(toilProjectOf(body.toilProject), body.scheme));
           return;
         default:
-          throw new HttpError(404, `There is no ${key} in the API.`, 'The classify routes are classify/ledger, classify/agents, and POST classify/correct, ask, plan, apply, tune, revision/apply and scheme/save.');
+          throw new HttpError(404, `There is no ${key} in the API.`, 'The classify routes are classify/ledger, classify/agents, and POST classify/correct, ask, plan, apply, tune, revision/apply, scheme/save and clone.');
       }
     } catch (e) {
       if (e instanceof ClassifyRefusal) throw new HttpError(e.status, e.message, e.fix);

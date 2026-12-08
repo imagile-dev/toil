@@ -39,6 +39,7 @@ import { useWords } from '../skins.tsx';
 import { plainDates } from './charts/format.ts';
 import '../components/classify.css';
 import { AgentMark } from '../components/agent-mark.tsx';
+import { CodeOffers } from '../components/code-offers.tsx';
 import { NavButton } from '../components/nav-button.tsx';
 
 /** The most items one question to the agent holds from this view: more than a person would sort in a sitting. */
@@ -335,6 +336,7 @@ export function Classify() {
       <FilterBar period={false} />
 
       <HowItsDoing agents={agents} adapter={adapter} />
+      <CodeOffers />
 
       <section className="classify__bar" aria-label="Ask your AI agent">
         <Button className="btn" onPress={() => void ask()} isDisabled={asking || unsure.length === 0 || ready.length === 0 || !c.api} data-ask-agent="">

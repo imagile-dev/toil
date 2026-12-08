@@ -33,8 +33,8 @@ describe('the versions Install installs', () => {
     expect(MIN_AGE_DAYS).toBe(14);
   });
 
-  it('come from the one module allowed to spawn', () => {
-    expect(SPAWNERS).toEqual(['ui/server/agents/install.ts']);
+  it("come from the install module, which runs npm, and toil's git runner, which Toil UI clones with", () => {
+    expect(SPAWNERS).toEqual(['ui/server/agents/install.ts', 'src/core/git.ts']);
   });
 });
 

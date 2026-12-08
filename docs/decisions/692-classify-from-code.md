@@ -18,33 +18,57 @@ Recorded here as given; everything below them is a default this PR chose.
 
 ## Clones
 
-- **toil's `git clone` copies only from a folder on this machine. A URL is refused.**
-  Toil UI runs no program of its own (`check:package`), so a clone has to be a toil
-  command. The API serves only what MCP serves, so an agent could drive it too, and a
-  clone of any https URL would contact a host no config names (principle 9). A local
-  source needs no network and no credential. Cloning from a server is the person's job
-  for now, with their own git: the notes and the error's fix both name `toil projects
-  add-repo`. Whether Toil UI should also clone a remote from an adopted toil project,
-  on a press that shows the URL, was put to the coordinating session and is open. If
-  it's wanted, it's its own change.
-- **The source is read outside the workspace: a new bounds exception, `git.clone-source`.**
-  It mirrors `git.read-up`: git reads only the source's committed history (never its
-  config, hooks or working files), and a source under `~/.toil`, the `--config` file,
-  `/proc` or `/sys` is refused. That check reads the path's text (area code doesn't use
-  `node:fs`); git then reads the folder. The copy goes into a new folder inside the
-  workspace. It's a local write (`writesLocal`), with no `--allow-write`, like any
-  workspace file.
+The maintainer's later call (2026-12-07, through the coordinating session): Toil UI's
+server may run git itself, and may clone over https from a remote of an adopted toil
+project, on a press that shows the URL first. #704 asked the question; this PR answers it.
+
+- **Toil UI's server runs git, for `clone` only, through toil's own runner.**
+  `ui/server/git.ts` calls `createGitRunner` from `src/core/git.ts`, so the hardening is
+  the same code, not a copy: git's absolute path, no shell, a fixed subcommand list,
+  `--` before the URL and folder, an env allowlist with no token, no prompts, hooks,
+  fsmonitor, submodules and git-lfs off, and `protocol.allow` for https and local
+  folders only. `check:package` lists `src/core/git.ts` beside the npm installer as the
+  only modules the server bundle may spawn from.
+- **toil's `git clone` command is dropped.** It existed only so Toil UI could clone
+  without a spawner of its own. Toil UI no longer needs it, and dropping it means no
+  agent can make a clone through MCP or the API at all. Its bounds exception,
+  `git.clone-source`, goes with it. The person's own `git clone` or `gh repo clone`,
+  then `toil projects add-repo`, is still the CLI's path.
+- **https clones only on a person's press, only from an adopted toil project.** The
+  Classify page offers Clone for a repository with no clone on this machine and an
+  https remote in a toil project under `~/.toil/projects/`. The line shows the exact
+  URL. The server checks again before git runs:
+  - the toil project is adopted (403 otherwise, with `toil projects import` as the fix);
+  - the URL is one the toil project records (409);
+  - it's https with no user or password in it (400).
+
+  toil already strips userinfo from a toil project's remotes, and the refusal never
+  repeats a user or password the page sent. A remote from a checked-in or listed toil
+  project is never offered, which keeps principle 9's "only what the user pointed it
+  at": an adopted toil project is the person's own choice.
+- **Credentials are git's business.** git's credential helper, from the person's
+  global config, answers for an https remote. Toil UI never holds, passes or writes a
+  token, and git's error text has any URL userinfo cut out before it's shown.
+- **A press clones beside the old clone and swaps it in only once it worked**
+  (`<repo>.new`, then a rename). A failed press leaves what was there. A clone made
+  from a remote is never refreshed on its own: only a press goes to the network.
+- **The clone from the person's clone has no network.** It's made from the path `toil
+  projects add-repo` recorded. git copies committed history only, never the source's
+  config, hooks or working files.
 - **git-lfs's filters are off for `clone` and `pull` (`GIT_SAFE_NETWORK`).** git-lfs
   is a program of its own and fetches from a server. Large files arrive as their
   pointers, and the skills marketplace clones get the same.
-- **Toil UI's clones live under `<data folder>/cache/repos/<toil project>/<repo>`.**
-  A wipe of the cache takes them. One is made when an Ask needs it, kept while the
+- **Toil UI's clones live under `<data folder>/cache/repos/<toil project>/<repo>`,
+  and #697's board-task worktrees will go under `cache/worktrees/<toil project>/<repo>/<task>`**
+  (`cloneFolder` and `worktreeFolder` in `ui/server/git.ts`). A wipe of the cache takes them. One is made when an Ask needs it, kept while the
   person's clone stays at the same commit (read from `.git` in plain file operations),
   and made again when that clone moves on. A fresh local clone takes a moment, since
   git hardlinks the objects.
 - **The history is read from the person's clone, not Toil UI's.** Reading committed
   history touches no working file. The person's clone is always current, so the links
-  don't wait on a re-clone. Only the agent's tools are limited to Toil UI's clone.
+  don't wait on a re-clone. Only the agent's tools are limited to Toil UI's clone. A
+  repository with no clone of the person's has its history read from Toil UI's own,
+  once a press has made one.
 
 ## Rules from the code (a)
 
@@ -117,23 +141,14 @@ Recorded here as given; everything below them is a default this PR chose.
   alone", from the server's `withCode` list. It sits behind the row's (i), not on
   the row (principle 11).
 
-## Not done here, and why
+## Rules this PR changed
 
-- **CLAUDE.md and the `code-intelligence` skill weren't edited.** The session's auto
-  mode refused edits to them as changes to the rules that steer agents. The sentences
-  meant for them:
-  - CLAUDE.md, No Executables, git: "`git clone` copies only a repository already on
-    this machine and refuses a URL, so Toil UI's own clones come from the person's own
-    git, with no token and no network (the maintainer's call, 2026-12-07, #692)."
-  - CLAUDE.md, Layout, `ui/`, after "Each agent run starts that agent's own CLI
-    through its SDK (#251)": "with its built-in tools off (`tools: []`) and only Toil
-    UI's own read tools; research tasks, starting with Classify's Ask, also get
-    read-only code tools over Toil UI's own clones of the toil project's repositories,
-    never the person's working copy and with no network, and an agent that writes code
-    stays a later, default-off setting (the maintainer's call, 2026-12-07, #692)."
-  - `code-intelligence`: "Toil UI's code tools (#692) are the welcome kind: pure-JS
-    file listing, reading and text search over Toil UI's own clone of a repository,
-    for its research agents, read-only and confined to that clone. They are search
-    and file reads, which agents already do well, not code analysis, and add no
-    dependency."
-  - The `secrets` skill needs no change: no token reaches git on any path this PR adds.
+The person running this session allowed these edits (2026-12-08):
+
+- `check:package`'s `SPAWNERS` names `src/core/git.ts` beside `ui/server/agents/install.ts`.
+- CLAUDE.md:
+  - principle 9 notes the https clone from an adopted toil project;
+  - No Executables' git entry names Toil UI's server as a caller of the runner;
+  - Layout's `ui/` paragraph names the second spawner and the agents' read-only code tools.
+- The `code-intelligence` skill counts Toil UI's code tools as the welcome kind.
+- The `secrets` skill needs no change: no token reaches git on any path this PR adds.

@@ -114,7 +114,7 @@ export function ClassifyProvider({ children }: { children: ReactNode }) {
   // What an Apply wrote this session, by item: stands for the tracker until a sync reads it back.
   const [writtenNow, setWrittenNow] = useState<ReadonlyMap<string, string>>(new Map());
 
-  const code = classification?.view?.code?.links;
+  const code = classification?.view?.code?.links ?? undefined;
   const needs = useMemo(() => (scheme ? needsAPerson(ins.items, scheme, standing, {}, code) : []), [ins.items, scheme, standing, code]);
   const pending = useMemo(() => (scheme ? pendingChanges(ins.items, scheme, standing, {}, writtenNow) : []), [ins.items, scheme, standing, writtenNow]);
 
