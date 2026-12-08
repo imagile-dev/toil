@@ -7,7 +7,7 @@
  *
  *  - committed  in the sprint when it started (not added after).
  *  - added      joined after the sprint's start, from the item's sprint history.
- *  - done       resolved by the sprint's end.
+ *  - done       resolved by the sprint's end; while it runs, everything done now.
  *  - carried    still not done at its end and in a sprint that starts later.
  *
  * Without an item's history nobody can say whether it was there at the start,
@@ -39,6 +39,8 @@ export interface SprintStory {
   carried: string[];
   /** In the sprint and not done, whether or not it moved on. */
   notDone: string[];
+  /** Items marked done with no resolved date: counted as done while the sprint runs, left out once it has ended (#685). */
+  undatedDone: string[];
   /** Story points of the done items; null when none of them has a point estimate. */
   donePoints: number | null;
 }
@@ -65,10 +67,13 @@ export function sprintStories(items: WorkItem[], now: string): SprintStory[] {
   const unit = estimateUnit(items);
   return ordered.map((s) => {
     const members = items.filter((i) => membership(i).some((m) => m.name === s.name));
-    const closed = Date.parse(s.end) <= Date.parse(now);
+    const end = Date.parse(s.end);
+    const closed = end <= Date.parse(now);
     const late = new Map(members.map((i) => [i.id, joinedLate(i, s)]));
     const known = members.some((i) => late.get(i.id) !== null);
-    const done = members.filter((i) => i.statusCategory === 'DONE' && i.resolved !== null && Date.parse(i.resolved) <= Date.parse(s.end));
+    // Done by the end. While the sprint runs, everything done now is done inside it, dated or not, so the Stand-up's
+    // and the Summary's "done" and this one agree (#685); once it has ended, only a resolved date can say when.
+    const done = members.filter((i) => i.statusCategory === 'DONE' && (i.resolved === null ? !closed : Date.parse(i.resolved) <= end));
     const isDone = new Set(done.map((i) => i.id));
     const later = (i: WorkItem) => membership(i).some((m) => m.start !== null && m.start > s.start && m.name !== s.name);
     const notDone = members.filter((i) => !isDone.has(i.id));
@@ -84,13 +89,14 @@ export function sprintStories(items: WorkItem[], now: string): SprintStory[] {
       doneAdded: known ? done.filter((i) => late.get(i.id) === true).map(id).sort() : null,
       carried: closed ? notDone.filter(later).map(id).sort() : [],
       notDone: notDone.map(id).sort(),
+      undatedDone: members.filter((i) => i.statusCategory === 'DONE' && i.resolved === null).map(id).sort(),
       donePoints: pointed.length === 0 ? null : pointed.reduce((n, i) => n + i.estimate!.value, 0),
     };
   });
 }
 
 /** Which of a sprint's lists a door opens. */
-export const SPRINT_SETS = ['all', 'committed', 'added', 'done', 'committedDone', 'addedDone', 'carried', 'notDone', 'stayed'] as const;
+export const SPRINT_SETS = ['all', 'committed', 'added', 'done', 'committedDone', 'addedDone', 'carried', 'notDone', 'stayed', 'undatedDone'] as const;
 export type SprintSet = (typeof SPRINT_SETS)[number];
 
 /** The ids a sprint's set names, or null when the set could not be worked out (no history for committed or added). */
@@ -105,6 +111,7 @@ export function sprintSet(story: SprintStory, set: SprintSet): string[] | null {
     case 'stayed': return story.closed ? story.notDone.filter((id) => !story.carried.includes(id)) : story.notDone;
     case 'carried': return story.carried;
     case 'notDone': return story.notDone;
+    case 'undatedDone': return story.undatedDone;
   }
 }
 
@@ -144,9 +151,9 @@ export function velocitySentence(v: Velocity): string {
   return `Done per sprint: ${span} ${v.min === 1 && v.max === 1 ? 'item' : 'items'} ${over}${points}`;
 }
 
-/** "Sprint 25: 25 done, 6 added after it started, 4 carried over". Parts that can't be known are left out of the sentence; the page shows them as dashes. */
+/** "Sprint 25: 25 of 27 items done, 6 added after it started, 4 carried over", as the page's line reads. Parts that can't be known are left out of the sentence; the page shows them as dashes. */
 export function sprintLine(s: SprintStory): string {
-  const parts = [`${s.done.length} done`, ...(s.added ? [`${s.added.length} added after it started`] : []), ...(s.closed ? [`${s.carried.length} carried over`] : ['still running'])];
+  const parts = [`${s.done.length} of ${s.all.length === 1 ? '1 item' : `${s.all.length} items`} done`, ...(s.added ? [`${s.added.length} added after it started`] : []), ...(s.closed ? [`${s.carried.length} carried over`] : ['still running'])];
   return `${s.name}: ${parts.join(', ')}`;
 }
 

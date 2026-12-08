@@ -15,18 +15,30 @@ describe('the card\'s past week', () => {
   it('draws a line with every figure in words, and a dash that says not read yet where nothing was read', () => {
     render(
       <ul>
-        <Trend label="Issues closed" days={[0, 2, 0, 0, 1, 0, 3]} />
-        <Trend label="Pull requests merged" days={null} />
+        <Trend label="Items done, past 7 days" days={[0, 2, 0, 0, 1, 0, 3]} />
+        <Trend label="Code reviews merged, past 7 days" days={null} />
       </ul>,
     );
-    expect(screen.getByRole('img', { name: /Issues closed, past 7 days, oldest first: 0, 2, 0, 0, 1, 0, 3\. 6 in all\./ })).toBeTruthy();
-    expect(screen.getByLabelText('Pull requests merged: not read yet').textContent).toBe('–');
+    expect(screen.getByRole('img', { name: /Items done, past 7 days, a day at a time, oldest first: 0, 2, 0, 0, 1, 0, 3\. 6 in all\./ })).toBeTruthy();
+    expect(screen.getByLabelText('Code reviews merged, past 7 days: not read yet').textContent).toBe('–');
+  });
+
+  it('marks a figure that left undated items out, with what and why in the tooltip, never as complete (#685)', () => {
+    render(
+      <ul>
+        <Trend label="Items done, past 7 days" days={[0, 1, 0, 1, 0, 0, 0]} undated={2} noun="done items" />
+        <Trend label="Code reviews merged, past 7 days" days={[0, 0, 0, 0, 0, 0, 1]} />
+      </ul>,
+    );
+    const marks = document.querySelectorAll('[data-caution]');
+    expect(marks.length).toBe(1);
+    expect(marks[0]!.getAttribute('aria-label')).toBe('Not complete: 2 more done items had no date, so they aren’t on any day here.');
   });
 
   it('shows a real zero as 0, not a dash', () => {
     render(
       <ul>
-        <Trend label="Issues closed" days={[0, 0, 0, 0, 0, 0, 0]} />
+        <Trend label="Items done, past 7 days" days={[0, 0, 0, 0, 0, 0, 0]} />
       </ul>,
     );
     expect(screen.getByText('0')).toBeTruthy();

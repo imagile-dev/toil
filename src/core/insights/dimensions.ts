@@ -183,7 +183,7 @@ export interface ValuesContext {
   index?: ReadonlyMap<string, WorkItem>;
 }
 
-type Entry = { key: string; label: string; short?: string; order?: string };
+type Entry = { key: string; label: string; short?: string; order?: string; aliases?: string[] };
 
 const unread = (): DimensionValues => ({ unread: true });
 const read = (values: Entry[]): DimensionValues => ({ unread: false, values });
@@ -370,7 +370,12 @@ export function valuesOf(item: WorkItem, d: Dimension, ctx: ValuesContext): Dime
     case 'affects': return item.affects === undefined ? unread() : releases(item.affects);
     case 'sprint':
       if (item.sprints === undefined) return unread();
-      return read(uniq(item.sprints.map((s) => ({ key: `v:${s.id ?? s.name}`, label: s.name, order: dayOf(s.start) ?? undefined }))));
+      // Keyed by name, so one sprint name across two trackers ("Sprint 42" in Jira and Azure DevOps) is one column; undated sorts last, as a release does, and a filter still takes the id.
+      return read(uniq(item.sprints.map((s) => {
+        // Every id the item's sprints of this name carry, so one item on two boards' "Sprint 1" matches either id.
+        const ids = item.sprints!.filter((o) => o.name === s.name && o.id).map((o) => o.id!);
+        return { key: `v:${s.name}`, label: s.name, order: dayOf(s.start) ?? UNDATED, ...(ids.length ? { aliases: ids } : {}) };
+      })));
     case 'dim': {
       const list = item.dims?.[d.arg ?? ''];
       return list === undefined ? unread() : entries(list);

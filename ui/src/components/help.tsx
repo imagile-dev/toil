@@ -24,7 +24,7 @@ import { Button, Dialog, DialogTrigger, Header, Heading, Menu, MenuItem, MenuSec
 import { HELP, LEARN, glossaryHref, helpHref, learnHref, type GlossaryEntry, type HelpTopic, type HelpTopicId } from '../help.ts';
 import { useLearningLinks } from '../learning.ts';
 import { usePlain } from '../plain-words.ts';
-import { ChevronDownIcon, EditIcon, InfoIcon } from './icons.tsx';
+import { ChevronDownIcon, EditIcon, InfoIcon, WarningIcon } from './icons.tsx';
 import { NewDot } from './whats-new.tsx';
 import './help.css';
 import { ExternalLink } from './external-link.tsx';
@@ -70,6 +70,25 @@ export function InfoTip({
         </Dialog>
       </Popover>
     </DialogTrigger>
+  );
+}
+
+/**
+ * The caution mark (#685): a figure that is partly unknown carries it beside it, so it never reads as complete
+ * (principles 4 and 12). Hovering or focusing shows `tip`, what was left out and why; it is a button only so a
+ * keyboard and a screen reader reach the words. One mark, the warning icon, the same in every theme.
+ * Footnotes, in a smaller font, for the figures that would rather not be asked.
+ */
+export function Caution({ tip }: { tip: string }) {
+  return (
+    <TooltipTrigger delay={200} closeDelay={200}>
+      <Button className="btn caution-trigger" aria-label={`Not complete: ${tip}`} data-caution="">
+        <WarningIcon size={14} />
+      </Button>
+      <Tooltip className="help-tooltip" offset={6}>
+        {tip}
+      </Tooltip>
+    </TooltipTrigger>
   );
 }
 

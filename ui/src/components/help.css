@@ -81,3 +81,15 @@
 /* A heading and the pencil that edits what it shows, on one line where they fit. */
 .edit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; min-width: 0; }
 .edit-head > h2, .edit-head > h3 { margin: 0; }
+
+/* The caution mark beside a figure that is partly unknown (#685): the (i)'s frameless square at 24px, WCAG 2.2's
+   smallest target, in the warning colour, so it reads as "not complete" beside the figure without a box around it. */
+[data-theme] .btn.caution-trigger, .btn.caution-trigger {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.5rem; min-height: 1.5rem; width: 1.5rem; height: 1.5rem;
+  padding: 0; margin: 0 0.1rem; vertical-align: middle;
+  border: 1px solid transparent; border-radius: 999px; background: transparent; box-shadow: none;
+  color: var(--warn); cursor: help;
+}
+.caution-trigger[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: 2px; }
+.caution-trigger .icon { display: block; flex: none; }

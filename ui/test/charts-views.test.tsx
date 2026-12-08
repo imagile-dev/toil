@@ -89,6 +89,8 @@ describe('Releases', () => {
     expect(text).toContain(`${f.open} left`);
     expect(text).toContain(`${f.scopeAdded} added since it started`);
     expect((section as HTMLDetailsElement).open).toBe(true);
+    // A plain Jira fix version says nothing more than the source line does (#685).
+    expect(section.querySelector('.release__kind')).toBeNull();
     expect(document.querySelector('[data-release="2.5"]')).toBeTruthy();
     expect(within(section).getAllByText(/Burn-up: 2.4/).length).toBeGreaterThan(0);
   });

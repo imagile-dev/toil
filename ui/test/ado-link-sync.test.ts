@@ -71,13 +71,14 @@ describe('a link-only change in Azure DevOps (#664)', () => {
 
     // The search since the watermark listed nothing: the removal moved no ChangedDate.
     const search = named(toil, 'ado work-item search').find((c) => c.input.updatedSince !== undefined)!;
-    expect(job.messages).toContain(`settlement: ado work-item search since ${String(search.input.updatedSince)}: 0 changed`);
+    expect(job.messages).toContain('settlement: Azure DevOps work items since the last sync: 0 changed');
+    expect(job.messages.join('\n')).not.toMatch(/\d{4}-\d\d-\d\dT|ado work-item/);
     // The link feed was asked from the same watermark, for the same project, without the search's WIQL.
     const feed = named(toil, LINK_FEED);
     expect(feed).toHaveLength(1);
     const searchInput = Object.fromEntries(Object.entries(search.input).filter(([k]) => k !== 'wiql'));
     expect(feed[0]!.input).toEqual(searchInput);
-    expect(job.messages).toContain(`settlement: ${LINK_FEED} since ${String(search.input.updatedSince)}: 1 changed links`);
+    expect(job.messages).toContain('settlement: Azure DevOps links since the last sync: 1 changed');
     // get-many re-read both ends of the link, and nothing else.
     expect(named(toil, GET_MANY).map((c) => c.input.id)).toEqual([[a, b]]);
     expect(blocks(cache, a)).toEqual([]);
@@ -101,7 +102,7 @@ describe('a link-only change in Azure DevOps (#664)', () => {
     toil.failing.add(LINK_FEED);
     const job = await sync.run(ctx);
     expect(job.error).toBeNull();
-    expect(job.messages.some((m) => m.includes(`${LINK_FEED} since`) && m.includes('failed') && m.includes('reading every work item again'))).toBe(true);
+    expect(job.messages.some((m) => m.includes('Azure DevOps links since the last sync failed') && m.includes('reading every work item again'))).toBe(true);
     expect(named(toil, GET_MANY).map((c) => c.input.id)).toEqual([searchIds(toil)]);
     expect(blocks(cache, a)).toEqual([]);
     // The feed isn't a call the dashboard makes, so its failure doesn't mark the source failed.

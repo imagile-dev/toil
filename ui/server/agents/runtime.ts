@@ -63,6 +63,11 @@ export interface RunRequest {
   signal: AbortSignal;
   /** The answer's text so far: the whole of it each time, not a delta. */
   onText(text: string): void;
+  /**
+   * Something arrived from the SDK, text or not (a tool call streaming in, a usage report): the run is alive (#688). An adapter
+   * calls it where its SDK streams events; the host stops a run that says nothing for AGENT_QUIET_MS (host.ts).
+   */
+  onAlive?(): void;
   serveTools: ServeTools;
   /** Settings that only one adapter reads (Claude's endpoint). */
   endpoint: Endpoint | null;

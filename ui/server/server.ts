@@ -110,6 +110,8 @@ export interface UiServerOptions {
   toil: { version: string; contractVersion: number };
   /** Commands `/api/config` may run (#253): CONFIG_COMMANDS unless a test narrows it. */
   configCommands?: ReadonlySet<string>;
+  /** How often a streamed answer says it is still alive (#688): ANSWER_HEARTBEAT_MS unless a test shortens it. */
+  heartbeatMs?: number;
   /** What the settings pages show beside the commands: the areas' connection fields, and the settings toil has no command for. */
   config?: { areas: AreaInfo[]; settings: SettingsInfo };
   /** The sync job and its cache (#250): `api/sync` and `api/cache/wipe`. None with sample data. */
@@ -208,6 +210,11 @@ export const MAX_BODY = 256 * 1024;
 export const MAX_CONFIG_BODY = 4 * 1024 * 1024 + 64 * 1024;
 /** The longest question the agent takes, in characters. */
 export const MAX_PROMPT = 8000;
+/**
+ * How often a streamed answer says it is still alive (#688), for as long as it is open. The page gives up after
+ * ANSWER_STALL_MS of silence (src/server-client.ts), several beats, so one slow write is never mistaken for a dead line.
+ */
+export const ANSWER_HEARTBEAT_MS = 15_000;
 
 /**
  * Keeps an Analyze in the history (#395) once its answer is whole, and only
@@ -445,9 +452,15 @@ export function createUiServer(options: UiServerOptions): UiServer {
    * the whole of it so far, ending with `{ "done": true }`, or with
    * `{ "error": … }` when the agent fails partway. NDJSON over fetch, not SSE,
    * because a POST body carries the question and EventSource can't send one (#250).
+   * For as long as it is open, `{ "alive": true }` goes every ANSWER_HEARTBEAT_MS (#688),
+   * so the page can tell a long tool call from a connection that has gone
+   * quiet, and say so instead of spinning on.
    */
   const streamAnswer = async (res: ServerResponse, answers: AsyncIterable<Answer>) => {
     res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+    const beat = setInterval(() => {
+      if (!res.destroyed) res.write(`${JSON.stringify({ alive: true })}\n`);
+    }, options.heartbeatMs ?? ANSWER_HEARTBEAT_MS);
     try {
       for await (const answer of answers) {
         if (res.destroyed) return;
@@ -456,6 +469,8 @@ export function createUiServer(options: UiServerOptions): UiServer {
       res.end(`${JSON.stringify({ done: true })}\n`);
     } catch (e) {
       if (!res.destroyed) res.end(`${JSON.stringify({ error: agentFailure(e) })}\n`);
+    } finally {
+      clearInterval(beat);
     }
   };
 

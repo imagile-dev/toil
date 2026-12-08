@@ -72,6 +72,12 @@ export interface TaskRequest {
 interface RunSpec extends Omit<TaskRequest, 'adapter' | 'chat'> {
   runtime: Runtime;
   turn: ChatTurn;
+  /**
+   * Stop the run after AGENT_QUIET_MS of silence (#688). Ask and the setup guide set it: a person is watching a spinner.
+   * An assignment doesn't: it has the time limit the person chose, and in implement mode one long command of the agent's
+   * own (a test suite) can rightly say nothing for longer than this.
+   */
+  quiet?: boolean;
 }
 
 export interface AgentHostOptions {
@@ -98,6 +104,8 @@ export interface AgentHostOptions {
   /** The working directory, which a PATH search skips; process.cwd() by default. */
   cwd?: string;
   runtimes?: Runtime[];
+  /** AGENT_QUIET_MS unless a test shortens it. */
+  quietMs?: number;
   now?: () => string;
   /**
    * Each question, as an agent run (#308): once as it starts and once as it
@@ -170,6 +178,12 @@ const GUIDE_PROJECT = '(setup guide)';
 
 /** How many questions may run at once (Bounds): each one starts a CLI. */
 export const MAX_RUNS = 2;
+
+/**
+ * How long a run may say nothing at all, no text, no SDK event, no tool call, before Toil UI stops it and says so (#688).
+ * A tool call holds the count (each has its own time limit in toil), so only an agent that has gone silent reaches it.
+ */
+export const AGENT_QUIET_MS = 5 * 60_000;
 
 const defaultInstalled = (specifier: string) => {
   try {
@@ -331,6 +345,7 @@ export class AgentHost implements Agent {
         tools: watched,
         workspace: null,
         signal: ctx.signal,
+        quiet: true,
         onText: (t) => {
           sofar = t;
           doing({ phase: 'writing' });
@@ -419,6 +434,7 @@ export class AgentHost implements Agent {
         tools,
         workspace: null,
         signal: ctx.signal,
+        quiet: true,
         onText: (t) => {
           sofar = t;
           doing({ phase: 'writing' });
@@ -636,12 +652,42 @@ export class AgentHost implements Agent {
 
     const workDir = s.workspace?.root ?? join(this.o.dataDir, 'agent');
     mkdirSync(workDir, { recursive: true, mode: 0o700 });
+    // The quiet limit (#688): every sign of life restarts the count, a tool call holds it, and a run that goes silent is
+    // stopped with an error the page shows, rather than a spinner over an SDK that will never answer. Silence, in this
+    // building, is usually read as consent; here it is read as a stalled run.
+    const quietMs = s.quiet ? (this.o.quietMs ?? AGENT_QUIET_MS) : Infinity;
+    const quiet = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let calling = 0;
+    const alive = () => {
+      clearTimeout(timer);
+      if (calling === 0 && !quiet.signal.aborted && Number.isFinite(quietMs)) timer = setTimeout(() => quiet.abort(), quietMs);
+    };
+    const tools = s.tools.map(
+      (t): ToolSpec => ({
+        ...t,
+        run: async (input, toolSignal) => {
+          calling++;
+          clearTimeout(timer);
+          try {
+            return await t.run(input, toolSignal);
+          } finally {
+            calling--;
+            alive();
+          }
+        },
+      }),
+    );
+    const silenced = new Promise<never>((_, reject) => quiet.signal.addEventListener('abort', () => reject(new Error('quiet')), { once: true }));
+    // The race below may leave this one rejected and unread; that is expected, not an unhandled failure.
+    silenced.catch(() => undefined);
+    alive();
     let final: string;
     try {
-      final = await runtime.run(sdk, {
+      const running = runtime.run(sdk, {
         system: s.system,
         prompt: s.prompt,
-        tools: s.tools,
+        tools,
         model: modelOf(this.settings, runtime.name),
         cli,
         workDir,
@@ -649,28 +695,50 @@ export class AgentHost implements Agent {
         dataDir: this.o.dataDir,
         // Only what this CLI needs: never toil's variables, GITHUB_TOKEN or CI tokens (env.ts).
         env: agentEnv(env, runtime.name),
-        signal: s.signal,
-        onText: s.onText,
-        ...(s.onActivity ? { onActivity: s.onActivity } : {}),
+        signal: AbortSignal.any([s.signal, quiet.signal]),
+        onText: (text) => {
+          alive();
+          s.onText(text);
+        },
+        ...(s.onActivity
+          ? {
+              onActivity: (a: Activity) => {
+                alive();
+                s.onActivity?.(a);
+              },
+            }
+          : {}),
+        onAlive: alive,
         serveTools: this.o.serveTools,
         endpoint: runtime.name === 'claude' ? this.settings.endpoint : null,
         importer,
         usage,
         runId: randomUUID(),
       });
+      // The quiet limit ends the wait here even when the SDK ignores the abort; its CLI may linger until it notices, but the answer is no longer held by it.
+      running.catch(() => undefined);
+      final = await Promise.race([running, silenced]);
     } catch (e) {
       // The error carries what the run used, so the chat counts it as the ledger just did.
       const used = settle();
+      const secs = Math.max(1, Math.round(quietMs / 1000));
+      const span = quietMs >= 120_000 ? `${Math.round(quietMs / 60_000)} minutes` : `${secs} second${secs === 1 ? '' : 's'}`;
       const failure =
         e instanceof AgentError
           ? e
-          : s.signal.aborted
+          : quiet.signal.aborted && !s.signal.aborted
+            ? new AgentError(`${runtime.label} sent nothing for ${span}, so Toil UI stopped waiting for it.`, 'Ask again. If it goes quiet again, choose another agent above the conversation or under Settings, AI agent.')
+            : s.signal.aborted
             ? // A person's Stop is not a sign-in problem, whatever the SDK threw on the way out (#317).
               new AgentError(`${runtime.label} was stopped before it finished.`, 'Ask again for a whole answer; what had arrived is kept.')
             : // The fix follows the cause: a plan's limit is not a sign-in problem either (failure.ts).
               ((f) => new AgentError(f.message, f.fix))(agentFailure(runtime, e instanceof Error ? e.message : String(e)));
       if (used.records.length) failure.usage = used;
       throw failure;
+    } finally {
+      clearTimeout(timer);
+      // When the quiet limit ended the wait this stops the SDK too; after a finished run, anything still listening to the run's signal sees it end.
+      quiet.abort();
     }
     const used = settle();
     return { text: final, usage: used };

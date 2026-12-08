@@ -113,7 +113,7 @@ export interface StandupReport {
   asOf: string | null;
   /** The current sprint as of `asOf`, whose items Next lists; null when there is none. */
   sprint: string | null;
-  /** The sprint in one line, `Sprint 26: day 7 of 10, 7 of 25 done`; null with no sprint as of the sync. */
+  /** The sprint in one line, `Sprint 26: day 7 of 10, 7 of 25 items done` (items, where the card and the Summary count points); null with no sprint as of the sync. */
   sprintLine: string | null;
   /** The trackers whose comments were read (some item of that area came with its comments) and those whose were not: a dash on a Comments row means none for the first and not read yet for the second. */
   comments: { read: string[]; notRead: string[] };
@@ -349,7 +349,7 @@ export function buildStandup(input: StandupInput): StandupReport {
       const { gone, total } = sprint.days;
       const left = Math.max(0, total - gone);
       const done = sprint.done.count;
-      sprintLine = `${sprint.sprint.name}: day ${Math.min(gone, total)} of ${total}, ${done} of ${sprint.items.length} done`;
+      sprintLine = `${sprint.sprint.name}: day ${Math.min(gone, total)} of ${total}, ${done} of ${plural(sprint.items.length, 'item')} done`;
       team.unshift({ key: `sprint:${sprint.sprint.name}`, at: null, day: null, subject: `sprint:${sprint.sprint.name}`, label: sprint.sprint.name, url: null, title: null, text: `${plural(left, 'working day')} left (day ${Math.min(gone, total)} of ${total}); ${done} of ${plural(sprint.items.length, 'item')} done`, refs: {}, cites: [] });
       for (const item of sprint.items) {
         if (item.statusCategory !== 'TODO' || !flows(item) || !item.assignee) continue;

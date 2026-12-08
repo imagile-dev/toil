@@ -74,7 +74,7 @@ export interface DrillList {
   unit: string;
 }
 
-const SPRINT_WORDS: Record<SprintSet, string> = { all: 'everything in it', committed: 'in it when it started', added: 'added after it started', done: 'done', committedDone: 'in it from the start and done', addedDone: 'added after it started and done', carried: 'carried over to a later sprint', notDone: 'not done', stayed: 'not done and not carried over' };
+const SPRINT_WORDS: Record<SprintSet, string> = { all: 'everything in it', committed: 'in it when it started', added: 'added after it started', done: 'done', committedDone: 'in it from the start and done', addedDone: 'added after it started and done', carried: 'carried over to a later sprint', notDone: 'not done', stayed: 'not done and not carried over', undatedDone: 'marked done with no resolved date' };
 
 const SET_WORDS: Record<ReleaseSet, string> = { all: 'everything in it', added: 'added after it started', open: 'not done yet', done: 'done', pastDue: 'open past its date', doneBy: 'done by' };
 

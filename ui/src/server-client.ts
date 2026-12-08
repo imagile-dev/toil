@@ -278,10 +278,35 @@ export async function httpServerStatus(base = './'): Promise<ServerStatus | null
 /** A question's extra fields (#344), only those set, so a question with none sends what it always did. */
 const extraBody = (extra: AskExtra | undefined) => ({ ...(extra?.adapter ? { adapter: extra.adapter } : {}), ...(extra?.history?.length ? { history: extra.history } : {}), ...(extra?.context ? { context: extra.context } : {}) });
 
+/**
+ * How long a streamed answer may say nothing at all, not even the server's heartbeat (server.ts, ANSWER_HEARTBEAT_MS), before the
+ * page stops waiting and says so (#688). A tool call or a long think still beats every few seconds, so silence this long is a
+ * connection or a server that has stopped, and a spinner over it would only keep the person waiting on nothing.
+ */
+export const ANSWER_STALL_MS = 90_000;
+
+/** What the page says when the answer goes quiet: what happened and what to do, never a spinner that runs on. */
+export const answerStalled = (ms = ANSWER_STALL_MS) => `The answer stopped arriving: Toil UI's server sent nothing for ${Math.round(ms / 1000)} seconds. Ask again. If it stops again, restart toil-ui in its terminal.`;
+
 /** One streamed answer's NDJSON lines (server.ts, streamAnswer): each answer as it grows, then done or an error. */
-export async function* answerLines(res: Response): AsyncIterable<Answer> {
+export async function* answerLines(res: Response, stallMs = ANSWER_STALL_MS): AsyncIterable<Answer> {
   if (!res.body) throw new Error('The answer arrived with no body.');
   const reader = res.body.getReader();
+  // Each read races the stall timer; a heartbeat line counts as something said, so only true silence ends the wait.
+  const read = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stalled = new Promise<'stalled'>((r) => (timer = setTimeout(() => r('stalled'), stallMs)));
+    try {
+      const got = await Promise.race([reader.read(), stalled]);
+      if (got === 'stalled') {
+        void reader.cancel().catch(() => undefined);
+        throw new Error(answerStalled(stallMs));
+      }
+      return got;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   const decoder = new TextDecoder();
   let buffer = '';
   let done = false;
@@ -292,7 +317,7 @@ export async function* answerLines(res: Response): AsyncIterable<Answer> {
     return msg.answer ?? null;
   };
   for (;;) {
-    const { value, done: end } = await reader.read();
+    const { value, done: end } = await read();
     if (value) buffer += decoder.decode(value, { stream: true });
     let nl: number;
     while ((nl = buffer.indexOf('\n')) >= 0) {

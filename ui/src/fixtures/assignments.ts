@@ -208,7 +208,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
         unverified: [],
         warnings: [],
       },
-      questions: ['Which vault holds the tokens in staging: the shared one, or a vault of its own?'],
+      questions: [`Which vault holds the tokens in staging, which ${J(103)} reads as well: the shared one, or a vault of its own?`],
       proposals: refine,
       usage: sampleAnswerUsage('sample-needsyou-0002', 1, 'card-payments', minutes(51)),
       startedOn: startedOn('corp-jira:PAY-102', 'codex', minutes(54), READ_TOOLS, SAMPLE_FINGERPRINT_BEFORE),

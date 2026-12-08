@@ -229,6 +229,7 @@ export function claudeRuntime(version: string): Runtime {
         })) {
           // Stopped (the page's cancel): nothing more is read, whether or not the SDK has noticed yet.
           if (r.signal.aborted) throw new Error('The question was stopped.');
+          r.onAlive?.();
           if (m.type === 'system' && m.subtype === 'init') apiKeySource = m.apiKeySource;
           if (m.parent_tool_use_id) continue;
           if (m.type === 'stream_event') {

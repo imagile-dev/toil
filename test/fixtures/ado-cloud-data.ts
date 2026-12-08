@@ -342,6 +342,21 @@ export const gitItems = [
   { objectId: 'def67890abc12345def67890abc12345def67890', gitObjectType: 'blob', commitId: SHA, path: '/README.md' },
   { objectId: SHA, gitObjectType: 'tree', commitId: SHA, path: '/src', isFolder: true },
 ];
+// Invented from Builds - List: one Build, trimmed.
+export const build = (id: number) => ({
+  id,
+  buildNumber: `20261207.${id - 100}`,
+  status: 'completed',
+  result: 'succeeded',
+  reason: 'pullRequest',
+  sourceBranch: 'refs/pull/42/merge',
+  sourceVersion: SHA,
+  definition: { id: 3, name: 'imagile-api-ci' },
+  project: { id: project('Imagile').id, name: 'Imagile' },
+  queueTime: '2026-12-07T12:00:00Z',
+  finishTime: '2026-12-07T12:05:00Z',
+  url: `${ORG_URL}/${project('Imagile').id}/_apis/build/Builds/${id}`,
+});
 export const push = (refName: string) => ({
   pushId: 12,
   date: '2026-11-16T12:00:00Z',
@@ -369,7 +384,37 @@ export const routes: Route[] = [
   { path: `${PROJ}/_apis/git/repositories`, respond: { json: { count: 1, value: [repo] } } },
   { method: 'POST', path: `${PROJ}/_apis/git/repositories`, respond: { status: 201, json: NEW_REPO } },
   { path: `${REPO}/refs`, respond: (r) => ({ json: { count: gitRefs(new URL(r.url).searchParams.get('filter')).length, value: gitRefs(new URL(r.url).searchParams.get('filter')) } }) },
-  { path: `${REPO}/items`, respond: { json: { count: gitItems.length, value: gitItems } } },
+  // With path, one item (Items - Get): a folder answers as a tree, logo.png is binary, anything else is a text file, with
+  // its content when includeContent is asked for. Shaped from a live Services organization (2026-12-07), sanitized.
+  { path: `${REPO}/items`, respond: (r) => {
+    const q = new URL(r.url).searchParams;
+    const path = q.get('path');
+    if (path === null) return { json: { count: gitItems.length, value: gitItems } };
+    if (path === '/src') return { json: { objectId: SHA, gitObjectType: 'tree', commitId: SHA, path, isFolder: true, contentMetadata: { fileName: 'src' } } };
+    const blob = { objectId: 'def67890abc12345def67890abc12345def67890', gitObjectType: 'blob', commitId: SHA, path };
+    if (q.get('includeContent') === 'true') return { json: { ...blob, content: `contents of ${path}\n` } };
+    return { json: { ...blob, contentMetadata: { encoding: 65001, fileName: path.split('/').pop(), ...(path.endsWith('.png') ? { isBinary: true, isImage: true } : {}) } } };
+  } },
+  // Builds - List by branchName, paged by x-ms-continuationtoken; Diffs - Get (paged by $top and $skip, one page here).
+  { path: `${PROJ}/_apis/build/builds`, respond: continued([build(101)], [build(102)]) },
+  {
+    path: `${REPO}/diffs/commits`,
+    respond: {
+      json: {
+        allChangesIncluded: true,
+        changeCounts: { Edit: 2 },
+        changes: [
+          { item: { objectId: SHA, gitObjectType: 'blob', commitId: SHA, path: '/src/app.ts' }, changeType: 'edit' },
+          { item: { objectId: SHA, gitObjectType: 'blob', commitId: SHA, path: '/README.md' }, changeType: 'edit' },
+        ],
+        commonCommit: 'def67890abc12345def67890abc12345def67890',
+        baseCommit: 'def67890abc12345def67890abc12345def67890',
+        targetCommit: SHA,
+        aheadCount: 1,
+        behindCount: 0,
+      },
+    },
+  },
   { method: 'POST', path: `${REPO}/pushes`, respond: (r) => ({ status: 201, json: push((JSON.parse(r.body ?? '{}') as { refUpdates: Array<{ name: string }> }).refUpdates[0]!.name) }) },
   { path: REPO, respond: { json: repo } },
 

@@ -14,8 +14,9 @@ to the deployment of the connection it resolves. Verification level: `unit` for 
 Server's behavior is the one the command contract records; Services was built from
 Microsoft's REST API reference. Its work item reads and the team settings commands
 (sprints, backlogs, boards, work item type states), `sprint update`, `work-item assign`,
-`work-item delete-comment` and `commit create` have been run against one live Scrum
-organization; its pull request commands have not.
+`work-item delete-comment`, `commit create`, `repo file`, `pr files`, `pr diff` and
+`pr builds` have been run against one live Scrum organization (`pr builds` only on a pull
+request with no builds); its other pull request commands have not.
 
 **Supported versions:** Azure DevOps Server 2022.1 or later (REST API 7.1). Requests
 send `api-version=7.1` (`7.1-preview.1` for connection data, `7.1-preview.4` for work
@@ -48,7 +49,10 @@ default) or `cloud` for Azure DevOps Services. The two keep separate API code, a
 | `pr resolve` | marks it fixed | `--status` |
 | `pr create` | | `--work-item` |
 | `work-item link` | `--target` | `--target` or `--pr` |
-| Only here | `connection-data`, `collection list`, `work-item attachments attach download types fields schema`, `repo default-reviewers`, `commit status`, `pr files diff builds delete-comment`, `pipeline` and `run` commands, `check-toil-project` | `pr threads`, `sprint`, `backlog` and `board` commands, `commit create`, `work-item delete-comment`, `api` |
+| `pr files` | the first 100 changes | every change |
+| `pr diff` | tip against tip, the first 100 changes | from the common commit, every change |
+| `pr builds` | builds of the source branch | builds of the merge ref (`refs/pull/<id>/merge`) |
+| Only here | `connection-data`, `collection list`, `work-item attachments attach download types fields schema`, `repo default-reviewers`, `commit status`, `pr delete-comment`, `pipeline` and `run` commands, `check-toil-project` | `repo file`, `pr threads`, `sprint`, `backlog` and `board` commands, `commit create`, `work-item delete-comment`, `api` |
 
 A call the connection's deployment can't serve fails **before any request** with
 `UNSUPPORTED`, saying which deployment and what to do: `ado pipeline list` or
@@ -67,7 +71,7 @@ settings → Personal access tokens → New Token, with **Organization** set to 
 organization this connection is for. Give it the scopes the commands you'll use need: Work
 Items and Code, Read (or Read & write for the write commands), plus Project and Team Read
 for `project list`, `project get`, and the `sprint`, `backlog` and `board` commands when no
-team is given (toil reads the project for its default team). **Don't create a global
+team is given (toil reads the project for its default team), and Build Read for `pr builds`. **Don't create a global
 token** ("All accessible organizations"). Microsoft is retiring global personal access
 tokens: every existing one stops working on **December 1, 2026**. A connection is one
 organization, so an organization-scoped token is all it needs. A `401` or `403` is
@@ -357,6 +361,11 @@ Repositories:
   already there. A branch that doesn't exist is created from `--from <branch>` (the
   repository's default branch without it), or, in an empty repository, as its first
   commit. Returns the push (`pushId`, `commits`, `refUpdates`).
+- `repo file <path>` (Services): One file's text at `--ref`: a branch name,
+  `refs/heads/<branch>`, `refs/tags/<tag>` or a full 40-character commit id (the default
+  branch without it). Returns `{ path, commitId, objectId, content }`, `commitId` being
+  the commit it was read at. A binary file's `content` is null, with an
+  `ADO_FILE_BINARY` warning; a folder is refused with `INVALID_INPUT`.
 - `repo default-reviewers` (Server): Required reviewers policies covering the repository.
 - `commit status <commit>` (Server): Statuses posted to a commit.
 
@@ -408,14 +417,22 @@ Pull requests (`<id>` is the pull request id):
   by default, `wontFix`, `closed`, `byDesign`, `pending`, or `active` to reopen).
 - `pr delete-comment <id> <thread-id> <comment-id>` (Server): Returns
   `{ "deleted": true }`. CLI only: deletes are never exposed through MCP.
-- `pr files <id>` (Server): Changed files of the latest iteration, at most 100.
-- `pr diff <id>` (Server): Changed files between the last merge commits, at most 100;
-  `--path` keeps one file (a leading `/` is added).
+- `pr files <id>`: Changed files of the latest iteration: at most 100 on Server, every
+  one on Services.
+- `pr diff <id>`: Changed files (folders included) with change types and ahead/behind
+  counts. Server diffs the last merge target commit against the last merge source
+  commit, tip against tip, at most 100 changes; Services diffs the source from their
+  common commit, every change. `--path` keeps one file (a leading `/` is added). It
+  lists files, not lines: on Services, read a file at either side with
+  `repo file <path> --ref <commit>` (`lastMergeSourceCommit.commitId` and
+  `lastMergeTargetCommit.commitId` from `pr get`). A Services pull request whose merge
+  isn't computed yet returns `changes: null` with an `ADO_PR_NO_MERGE_COMMITS` warning.
 - `pr reviewers <id>`: Reviewers and their votes.
 - `pr approve <id>`, `pr unapprove <id>`, `pr wait-for-author <id>`: Vote 10, 0 or -5
   as the token's own user.
-- `pr builds <id>` (Server): Builds of the pull request's source branch (not of its
-  merge ref).
+- `pr builds <id>`: On Server, builds of the pull request's source branch (not of its
+  merge ref); on Services, builds of its merge ref (`refs/pull/<id>/merge`), the
+  validation builds its branch policies run. `--limit` and `--cursor` page it.
 
 Pipelines and runs (Server):
 

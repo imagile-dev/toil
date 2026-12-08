@@ -19,7 +19,7 @@ import { againText, askRecheck, askedAt, firstShowing, judgeAgain, notJudgedText
 import { readingOf } from '../rules.ts';
 import { noteApplied } from '../applied.ts';
 import { StaleNote } from '../components/stale.tsx';
-import { AnswerText, ItemLink } from '../components/items.tsx';
+import { AnswerText, Cited, ItemLink } from '../components/items.tsx';
 import { Card, Cluster, DataTable, Path, Scroller } from '../components/layout.tsx';
 import { ProposalCard } from '../components/proposal.tsx';
 import { UsageFooter } from '../components/usage.tsx';
@@ -271,7 +271,7 @@ export function AssignmentView({ id }: { id: string }) {
         <ul className="rows assign-confirm" data-still-to-confirm="">
           {a.questions.map((q, i) => (
             <li key={i} className="note">
-              Still to confirm with the team: {q}
+              Still to confirm with the team: <Cited text={q} chips />
             </li>
           ))}
         </ul>
@@ -280,7 +280,9 @@ export function AssignmentView({ id }: { id: string }) {
           <h2 id="assign-questions">Questions for you</h2>
           <ul className="rows">
             {a.questions.map((q, i) => (
-              <li key={i}>{q}</li>
+              <li key={i}>
+                <Cited text={q} chips />
+              </li>
             ))}
           </ul>
           <p className="note">{proposalsFirst ? `Answer these in ${tracker}, then ask for a new rewrite.` : `Answer these in ${tracker}, then assign it again.`}</p>

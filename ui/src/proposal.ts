@@ -227,7 +227,7 @@ export const POSITIONAL_FIELDS: ReadonlyMap<string, readonly string[]> = new Map
     'github pr threads', 'github pr update',
   ),
   ...positional(['path'],
-    'bitbucket file get', 'bitbucket file list', 'github repo file',
+    'ado repo file', 'bitbucket file get', 'bitbucket file list', 'github repo file',
   ),
   ...positional(['pipeline', 'step'],
     'bitbucket pipeline logs',
