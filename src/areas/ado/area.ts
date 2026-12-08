@@ -53,7 +53,7 @@ export type AdoSettings = z.output<typeof connection>;
 
 /** Where an organization-scoped token is made, and why a global one won't do, said once for every 401. */
 export const PAT_HELP =
-  'Create an organization-scoped personal access token in that organization: User settings → Personal access tokens → New Token, with Organization set to this organization (not "All accessible organizations"), and the Work Items and Code scopes (Read, or Read & write for the write commands). Global personal access tokens ("All accessible organizations") are being retired by Microsoft and stop working on December 1, 2026.';
+  'Create an organization-scoped personal access token in that organization: User settings → Personal access tokens → New Token, with Organization set to this organization (not "All accessible organizations"), and the Work Items and Code scopes (Read, or Read & write for the write commands), plus Build (Read) for pr builds. Global personal access tokens ("All accessible organizations") are being retired by Microsoft and stop working on December 1, 2026.';
 
 /**
  * The Services organization URL, checked before anything is sent: on dev.azure.com

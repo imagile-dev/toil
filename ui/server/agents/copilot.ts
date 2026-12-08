@@ -95,6 +95,7 @@ export function copilotRuntime(): Runtime {
         });
         let current = '';
         session.on('assistant.message_start', () => {
+          r.onAlive?.();
           current = '';
         });
         session.on('assistant.message_delta', (e) => {
@@ -104,6 +105,7 @@ export function copilotRuntime(): Runtime {
         // Usage (#295): every model call's event, stored as it arrives, and the context window's fill.
         const calls: UsageReport[] = [];
         session.on('assistant.usage', (e) => {
+          r.onAlive?.();
           calls.push(copilotUsage(e.data, `copilot:${e.id ?? `${r.runId}:${calls.length + 1}`}`));
           r.usage.report([...calls]);
         });

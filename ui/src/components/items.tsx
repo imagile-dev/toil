@@ -18,6 +18,7 @@ import type { ThemeManifest } from '../themes.ts';
 import type { Change, WorkItem } from '../toil.ts';
 import { cellCite, type ViewContext } from '../view-context.ts';
 import { ExternalLink } from './external-link.tsx';
+import { Truncate } from './layout.tsx';
 
 /**
  * Where an item link goes: its own page, unless a view says otherwise. The
@@ -272,13 +273,13 @@ export function TicketChip({ id, detail = false }: { id: string; detail?: boolea
     );
   }
   return href ? (
-    <a className="ticket-chip" href={href} title={label} data-truncate="">
+    <Truncate as="a" className="ticket-chip" href={href} title={label}>
       {body}
-    </a>
+    </Truncate>
   ) : (
-    <span className="ticket-chip" title={label} data-truncate="">
+    <Truncate className="ticket-chip" title={label}>
       {body}
-    </span>
+    </Truncate>
   );
 }
 

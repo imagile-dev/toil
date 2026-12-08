@@ -43,6 +43,9 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
+  MeasuringStrategy,
+  pointerWithin,
+  rectIntersection,
   PointerSensor,
   TouchSensor,
   useDraggable,
@@ -51,6 +54,7 @@ import {
   useSensors,
   useDndContext,
   type Announcements,
+  type CollisionDetection,
   type DragEndEvent,
   type KeyboardCoordinateGetter,
   type UniqueIdentifier,
@@ -162,7 +166,20 @@ interface Shown {
   base: StatusCategory;
   at: StatusCategory;
   pending: boolean;
+  /** The tracker's own word for the status the move set, when toil said it ("In Progress", never the column's "In progress"). */
+  status?: string | null;
 }
+
+/**
+ * The column a drop lands in is the one under the pointer, empty space below its last card included; the keyboard,
+ * which has no pointer, falls back to what the card overlaps. Columns are measured through the drag, since a hint
+ * that appears when it starts makes them taller than they were measured.
+ */
+export const dropTarget: CollisionDetection = (args) => {
+  const under = pointerWithin(args);
+  return under.length > 0 ? under : rectIntersection(args);
+};
+const MEASURE_ALWAYS = { droppable: { strategy: MeasuringStrategy.Always } };
 
 /** Said after a card on a board is moved to Done: GitHub's own project workflow does the closing, not Toil UI. */
 const MAY_CLOSE = 'GitHub may close the issue, since its project workflow does.';
@@ -543,10 +560,10 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
   };
 
   // What the page shows for a card now: the move it has made and the tracker hasn't been read back for, else the data's own word.
-  // The status word is the tracker's, which this page hasn't read since, so it is left off until the next sync says it.
+  // The status word is the tracker's: the one toil said the move set, else left off until the next sync says it.
   const effective = (item: WorkItem): WorkItem => {
     const s = shown.get(item.id);
-    return s && s.base === item.statusCategory && s.at !== item.statusCategory ? { ...item, statusCategory: s.at, status: null } : item;
+    return s && s.base === item.statusCategory && s.at !== item.statusCategory ? { ...item, statusCategory: s.at, status: s.status ?? null } : item;
   };
   const movingIds = new Set([...shown].filter(([, s]) => s.pending).map(([id]) => id));
   // Whether a drop makes the move, before it is tried: the person's setting, and a view that has a server to ask and isn't the sample.
@@ -610,7 +627,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
         noteApplied(`move:${item.id}:${to}:${Date.now()}`, new Date().toISOString());
         // Back where the data says it is, the card needs no override; anywhere else it stays where it was put until a sync says.
         if (to === base) unshow(item.id);
-        else setShown((m) => new Map(m).set(item.id, { base, at: to, pending: false }));
+        else setShown((m) => new Map(m).set(item.id, { base, at: to, pending: false, status: out.toStatus }));
         setNotice({ kind: 'moved', id: item.id, key, from: item.statusCategory, to, transition: out.transition, added: out.added === true, reopened: out.reopened === true, mayClose: out.mayClose === true });
         setSaid(`${out.added ? `Added ${key} to the board and moved it` : out.reopened ? `Reopened and moved ${key}` : `Moved ${key}`} to ${label(to)}${out.transition ? ` with the transition ${out.transition}` : ''}.${out.mayClose ? ` ${MAY_CLOSE}` : ''}`);
         return;
@@ -759,6 +776,8 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
       )}
       <DndContext
         sensors={sensors}
+        collisionDetection={dropTarget}
+        measuring={MEASURE_ALWAYS}
         onDragStart={(e) => setDragging(byId.get(parseId(e.active.id).rest) ?? null)}
         onDragCancel={() => setDragging(null)}
         onDragEnd={onDragEnd}

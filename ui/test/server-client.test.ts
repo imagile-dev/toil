@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { httpAgent, httpExecute, readServerInfo, type ServerInfo } from '../src/server-client.ts';
+import { answerLines, answerStalled, httpAgent, httpExecute, readServerInfo, type ServerInfo } from '../src/server-client.ts';
 import { setHomes } from '../src/home-path.ts';
 
 /**
@@ -104,6 +104,39 @@ describe('httpAgent streaming (#251)', () => {
     await expect(run()).rejects.toThrow('Claude Code stopped. Sign in.');
     vi.stubGlobal('fetch', vi.fn(async () => ndjson([{ answer: answer('a') }])));
     await expect(run()).rejects.toThrow(/stopped partway/);
+  });
+
+  /** A stream that sends these lines, one every `gap` ms, then ends after a done line and otherwise says nothing more: a line gone quiet. */
+  const quiet = (lines: unknown[], gap = 0) =>
+    new Response(
+      new ReadableStream({
+        start: async (c) => {
+          for (const l of lines) {
+            if (gap) await new Promise((r) => setTimeout(r, gap));
+            c.enqueue(new TextEncoder().encode(`${JSON.stringify(l)}\n`));
+          }
+          if ((lines.at(-1) as { done?: boolean } | undefined)?.done) c.close();
+        },
+      }),
+    );
+
+  it('stops waiting with a plain error and what to do when the answer goes quiet, never a spinner that runs on (#688)', async () => {
+    const seen: string[] = [];
+    const run = async () => {
+      for await (const a of answerLines(quiet([{ answer: answer('a') }]), 60)) seen.push(a.parts[0]!.text);
+    };
+    await expect(run()).rejects.toThrow(answerStalled(60));
+    // What arrived before the silence was still yielded, and the error says what happened and what to do.
+    expect(seen).toEqual(['a']);
+    expect(answerStalled()).toBe("The answer stopped arriving: Toil UI's server sent nothing for 90 seconds. Ask again. If it stops again, restart toil-ui in its terminal.");
+  });
+
+  it("counts the server's heartbeat as something said, so a long tool call is not mistaken for a dead line", async () => {
+    const beats = Array.from({ length: 5 }, () => ({ alive: true }));
+    const seen: string[] = [];
+    // Each beat lands well inside the stall limit; the whole wait is far longer than it.
+    for await (const a of answerLines(quiet([...beats, { answer: answer('ok') }, { done: true }], 30), 80)) seen.push(a.parts[0]!.text);
+    expect(seen).toEqual(['ok']);
   });
 
   it('sends the chat\'s adapter, and says when it is only a fallback, so the server does not remember it (#543)', async () => {

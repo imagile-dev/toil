@@ -370,7 +370,7 @@ describe('comments', () => {
   it('copies as one line per person, tight, with the team line first and the questions marked', () => {
     const text = standupText(report());
     const lines = text.split('\n');
-    expect(lines[0]).toBe('Sprint 42: day 7 of 10, 1 of 4 done · 12 Oct 2026 to 13 Oct 2026 · Team: PAY-2 added to Sprint 42, by Bob; CI #2 passing again after a failure; CI #3 failed (failure (test))');
+    expect(lines[0]).toBe('Sprint 42: day 7 of 10, 1 of 4 items done · 12 Oct 2026 to 13 Oct 2026 · Team: PAY-2 added to Sprint 42, by Bob; CI #2 passing again after a failure; CI #3 failed (failure (test))');
     expect(lines).toContain('Grace Hopper — Next: PAY-3 Title of PAY-3 (To Do, in Sprint 42). Comments: PAY-2 "Is the retry safe to ship?" (1 day, no reply), PAY-1 "The config was stale."');
     expect(lines.find((l) => l.startsWith('Ada Lovelace — '))).toBe(
       'Ada Lovelace — Done: PAY-1 Title of PAY-1 (In Review → Done), payments-web#41 Change 41 (merged into main). In progress: payments-web#41 Change 41 (opened), PAY-2 Title of PAY-2 (To Do → In Progress). Blocked: CI #1 for payments-web#41 (failed (failure (test))), PAY-2 Title of PAY-2 (blocked by PAY-3), payments-web#39 Change 39 (waiting on review for 3.9 working days:…). Comments: PAY-3 "Ping?" (8 days, no reply), PAY-3 "Ping again, anyone?" (7 days, no reply), PAY-1 "Why did this fail?", PAY-1 "Thanks, fixed."',

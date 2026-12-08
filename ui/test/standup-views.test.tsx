@@ -51,7 +51,7 @@ describe('the page', () => {
     const source = page.querySelector('[data-standup-source]')!;
     expect(source.textContent).toMatch(/^From the worklog, as of the sync at \d+ \w+ \d\d:\d\d UTC · Comments read for Jira, not for pull requests/);
     expect(within(source as HTMLElement).getByRole('button', { name: 'About the stand-up' })).toBeTruthy();
-    expect(page.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ done/);
+    expect(page.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ items done/);
   });
 
   it('has one Copy text button, and no Markdown or plain text blocks or per-format buttons', async () => {
@@ -64,7 +64,7 @@ describe('the page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copy text' }));
     const sample = await fixtureWorklog().standup('sample-team', '2026-10-12', '2026-10-13');
     expect(writes).toEqual([sample.text]);
-    expect(writes[0]!.split('\n')[0]).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ done · 12 Oct 2026 to 13 Oct 2026/);
+    expect(writes[0]!.split('\n')[0]).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ items done · 12 Oct 2026 to 13 Oct 2026/);
     expect(await screen.findByText('Copied the stand-up as text.')).toBeTruthy();
   });
 
@@ -212,6 +212,32 @@ describe('write it up and export, one row of buttons below (#657)', () => {
     expect(asked).toEqual(['Write up the stand-up for 2026-10-12 to 2026-10-13']);
     expect(screen.getByText(/^Rests on 2 fact lines of the report/)).toBeTruthy();
     expect(document.querySelectorAll('[data-cited]').length).toBeGreaterThan(0);
+  });
+
+  it('shows a list in the write-up as a list, not as dashes run into one paragraph', async () => {
+    const agent = scriptedAgent();
+    window.location.hash = standupHref('card-payments', { from: '2026-10-12', to: '2026-10-13' });
+    const ask: typeof agent.ask = async (d, p, style, chat) => {
+      const a = await agent.ask(d, p, style, chat);
+      return { ...a, parts: [{ text: 'Today (F1):\n- A. Chen reviews the vault change (F2)\n- J. Smith fixes the build' }] };
+    };
+    render(<App execute={fixtureExecute().execute} agent={{ ...agent, ask }} now={FIXTURE_NOW} preview worklog={fixtureWorklog()} />);
+    await waitFor(() => expect(document.querySelector('[data-standup-source]')).toBeTruthy());
+    await userEvent.click(screen.getByRole('button', { name: 'Write it up' }));
+    await screen.findByRole('heading', { name: /^Written by the agent/ });
+    const items = [...document.querySelectorAll('.standup-writeup ul li')].map((li) => li.textContent);
+    expect(items).toEqual(['A. Chen reviews the vault change (F2)', 'J. Smith fixes the build']);
+  });
+
+  it('lays the people out in no more columns than there are people, so a small team fills the width', async () => {
+    window.location.hash = standupHref('card-payments', { from: '2026-10-12', to: '2026-10-13' });
+    render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview worklog={fixtureWorklog()} />);
+    const list = await waitFor(() => {
+      const ul = document.querySelector<HTMLElement>('ul.standup-people');
+      if (!ul) throw new Error('no people yet');
+      return ul;
+    });
+    expect(list.style.columnCount).toBe(String(list.querySelectorAll(':scope > li').length));
   });
 
   it('builds the report again after a write-up when a sync moved it, so the fact numbers are the ones the agent read', async () => {

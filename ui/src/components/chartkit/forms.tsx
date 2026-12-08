@@ -57,6 +57,17 @@ export function niceTicks(max: number): number[] {
 }
 
 const cut = (s: string, n: number) => (n > 1 && s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/**
+ * The left margin for row labels and how many characters fit in it. A 13px label runs about 7.8px a character in
+ * the themes' fonts once capitals and digits are counted ("SCRUM-10"); a narrower guess let long labels run off
+ * the left edge. Estimating text in pixels without measuring it is a form filled in on trust, so it errs wide.
+ */
+export function rowLabelSpace(longest: number): { left: number; fits: number } {
+  const ROW_CHAR = 7.8;
+  const left = Math.min(220, Math.max(132, Math.ceil(longest * ROW_CHAR) + 12));
+  return { left, fits: Math.floor((left - 12) / ROW_CHAR) };
+}
 const colLabel = (v: { label: string; short?: string | undefined }) => v.short ?? v.label;
 const modeTicks = (mode: ChartMode, max: number) => (mode === 'share' ? [0, 0.25, 0.5, 0.75, 1] : niceTicks(max));
 const tickLabel = (mode: ChartMode, t: number) => (mode === 'share' ? percent(t) : num(t));
@@ -114,7 +125,7 @@ function Stacked({ view, horizontal }: { view: ChartView; horizontal: boolean })
   const label = (n: number) => (mode === 'share' ? percent(n) : num(n));
   if (horizontal) {
     const longest = Math.max(0, ...result.columns.map((c) => colLabel(c).length));
-    const left = Math.min(220, Math.max(132, Math.ceil(longest * 6.4) + 12));
+    const { left, fits } = rowLabelSpace(longest);
     const right = 16;
     const step = 38;
     const bar = 28;
@@ -139,7 +150,7 @@ function Stacked({ view, horizontal }: { view: ChartView; horizontal: boolean })
           return (
             <g key={c.key}>
               <text className="ck-axis ck-axis--row" x={left - 8} y={y + bar / 2 + 4} textAnchor="end">
-                {cut(colLabel(c), Math.floor((left - 12) / 6.2))}
+                {cut(colLabel(c), fits)}
               </text>
               {view.rows.map((ri) => {
                 const v = view.figure(ri, ci);
@@ -417,8 +428,7 @@ export function Heatmap({ view }: { view: ChartView }) {
   const { result } = view;
   const hatch = `ck-hatch-${useId().replace(/[^\w-]/g, '')}`;
   const longest = Math.max(0, ...view.rows.map((r) => result.rows[r]!.label.length));
-  const left = Math.min(220, Math.max(132, Math.ceil(longest * 6.4) + 12));
-  const labelMax = Math.floor((left - 12) / 6.2);
+  const { left, fits: labelMax } = rowLabelSpace(longest);
   const top = 26;
   const cw = (W - left - 8) / Math.max(1, result.columns.length);
   const ch = 32;

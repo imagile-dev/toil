@@ -155,8 +155,11 @@ filled, plus `projects list` and `projects show` for the Toil projects themselve
 - **What each card shows:** the current sprint with its working days left, points
   done and a small burn-up; how many items are in progress and blocked, and how many
   pull requests wait on a review; the people with work in it, as avatars; its sources
-  as badges; when it was last synced; and how many work items and pull requests
-  changed since this browser last opened its dashboard.
+  as badges; when it was last synced; how many work items and pull requests
+  changed since this browser last opened its dashboard; and two small trends for the
+  past 7 days, items done and code reviews merged, a dash rather than 0 when nothing
+  they count has a date, and a caution mark (a warning icon whose tooltip says how many had no date) when some
+  are left out, so a partial figure never reads as complete (#685).
 - **Unknown is not zero (principle 12):** a Toil project that has never synced has
   read nothing, so its counts show a dash (`–`, spoken as "not read yet") instead of
   `0`, points nobody read say "no points read" instead of 0 of 0 (#652), and the sprint and "since you last looked" lines stay off until a sync has
@@ -445,7 +448,7 @@ column, and one notice (not a "proposed move" with nothing to apply) says what's
 The connection's `writes` setting still decides, as it would typed by hand; a Toil project's connection you haven't adopted is refused by toil
 (`WRITE_DISABLED`) and the page says so in toil's words.
 
-On success a line says **Moved PAY-102 to In progress** (with the transition toil chose), with **Undo**, which makes the reverse move the same way.
+On success a line says **Moved PAY-102 to In progress** (with the transition toil chose), with **Undo**, which makes the reverse move the same way, and the card shows the status toil reported until the next sync reads it back.
 If toil refuses or fails, the card goes back to its column and the message, toil's own with its fix, stays above the board until you dismiss it. A write
 that timed out may still have been applied, and the message says to check the tracker.
 
@@ -488,7 +491,7 @@ same split to Explore. A split by team is in name order, never sorted by speed.
 
 How sure the diagram is stays on the screen: an inferred box has a dashed outline and an inferred arrow is dotted, a legend counts what is observed and inferred (and not said, when anything is), with its explanation in an (i), and a line under the picture says when it was saved and its revision; where it is kept (the file, with Copy) and what was left out on purpose are one step in. The picture does not repeat the page's heading, fits the width it has (up to one and a half times its size, centred, and scrolling inside its own region on a narrow screen), and when toil's own layout check finds an arrow behind a box, a label over one, or a label on another arrow, a line says so. What a box or an arrow was read from (or why it is believed) is one press in: boxes and arrows take the keyboard (Enter or Space), and the detail opens beside the picture, or below it on a narrow screen, as plain text, since a diagram holds no address. **List** says the same in text for a screen reader. A view past 100 boxes or 250 arrows (toil's own drawing limits) is not drawn, and the page says so. With no diagram the page offers **Draw its architecture**; a toil too old to have the command is told to update.
 
-The **Diagram** job (`#/project/<name>/job/diagram`) ends in a **Save diagram** press, never in Mermaid pasted into the answer. The agent builds the model from what its tools return, marking each element and relationship observed (with its source) or inferred (with its reason), and checks it with `projects diagram check` until it passes. Toil UI keeps the model from the last check that passed, exactly as toil checked it, and the answer ends in a card with its counts and **Save diagram** (**Replace the saved diagram** when one is kept), which runs `toil projects diagram save` on the settings pages' path: a local write to your own folder, with no `--allow-write`, pressed by you. An answer whose run never passed a check says so and has nothing to save. With `--sample` nothing is saved: the card says so and links the sample's own diagram.
+The **Diagram** job (`#/project/<name>/job/diagram`) ends in a **Save diagram** press, never in Mermaid pasted into the answer. The agent builds the model from what its tools return, marking each element and relationship observed (with its source) or inferred (with its reason), and checks it with `projects diagram check` until it passes. Toil UI keeps the model from the last check that passed, exactly as toil checked it, and the answer ends in a card with its counts and **Save diagram** (**Replace the saved diagram** when one is kept), which runs `toil projects diagram save` on the settings pages' path: a local write to your own folder, with no `--allow-write`, pressed by you. When a check passed, the answer ends by pointing at **Save diagram**; it never says drawing is left for a terminal, since Toil UI draws the saved model itself. An answer whose run never passed a check says so and has nothing to save. With `--sample` nothing is saved: the card says so and links the sample's own diagram.
 
 ## Insights
 
@@ -553,6 +556,16 @@ The pattern every table follows (`DataTable` in `src/components/layout.tsx`; the
 - **Numbers as small visuals where they have a shape:** a diff-style bar of five squares for additions and deletions, never colour alone (a stripe pattern and the numbers beside it), as one `role="img"` whose `aria-label` carries every figure. An unknown figure is a dash, not zero (principle 12).
 - **Gutters:** every cell has room on its right (`1.5rem` in the queue), the actions column none, and stacked rows (under about 28rem) drop to label and value pairs. Check at 375, 768 and 1440px in Plain, Crate and Harvest.
 
+## Text cut to fit
+
+A text cut with an ellipsis to keep a row on one line is a declared truncation, and it is always `Truncate` (`src/components/layout.tsx`; `Path` and `Url` use it too), never a hand-written `data-truncate`. Its whole text is in its tooltip for a mouse, and, since a touch screen never shows a tooltip and a keyboard never raises one, it keeps the whole text reachable without hover, with no button added to the row (principle 11, #649):
+
+- **On its own** (an account name, a description, a title in a table), once it is actually cut it takes keyboard focus, and focus opens it; a tap or a click opens it in place too, wrapped to its full length, and a second press, Escape or moving away closes it.
+- **On a control** (a ticket chip that is a link, a stand-up row that is a button, a sort row's item link), a press is the control's, and its destination shows the whole text, one press in; that control's keyboard focus opens the text in place.
+- **The tooltip says no more than a press reaches:** the text itself, or what the control's destination shows. Detail that only a tooltip holds belongs on the item's page or one step in.
+
+The layout check (`scripts/layout-check.mjs`) fails a cut `data-truncate` with neither its own focus stop nor a control around or inside it.
+
 ## Forms and rows of controls
 
 A label with its control is one row, and rows stacked in a card line up (the Settings, Theme card is the model, `.panel > .choice` in `src/views.css`):
@@ -565,7 +578,9 @@ A label with its control is one row, and rows stacked in a card line up (the Set
 ## Pull requests
 
 Each Toil project has a **Code reviews** page (`#/project/<name>/prs`), a step in from the Summary's waiting-review card
-and the command palette, built from OWI 0.2 changes:
+and the command palette, built from OWI 0.2 changes. Its first line counts the open ones by what each waits on
+("4 open across 2 repositories (2 waiting on a review, 1 waiting on its checks, 1 draft)"), so the card's
+waiting-on-review figure can be found here (#685).
 
 - **Waiting now:** the open pull requests, longest wait first, each with what it
   waits on (review, changes, checks, merge, or a draft its author holds), since when
@@ -687,11 +702,11 @@ person's answers, which belong to those categories, are left out of another set'
 
 One section per release that is not out yet, and the latest one that is: how much is in it, how much is done, what was added
 since it started, what is open past its date, and a burn-up toward its date with the scope line. "Added since it started" needs
-the release's start date from the tracker; without one it is a dash that says so, never 0. The burn-up has "Done" and "Scope" in its legend and a thin rule at the due date.
+the release's start date from the tracker; without one it is a dash that says so, never 0 (a GitHub milestone keeps none, and it says that). A release that is a GitHub milestone, or that is held in more than one tracker, says so beside its name and in the lead sentence: a GitHub milestone named after the sprint is that repository's milestone, not the whole sprint across trackers, so its figures can differ from the sprint's on purpose (#685). A plain Jira fix version adds nothing, since the source line already says Jira. The burn-up has "Done" and "Scope" in its legend and a thin rule at the due date.
 
 ### Sprints
 
-Velocity first: "Done per sprint: 18 to 25 items over the last five sprints (median 20)", with points when estimates were read. The chart stacks each sprint's done work as committed (in the sprint when it started) and added (joined after it started), with what was carried over to a later sprint and what was not done. **Split by** switches the columns to category (work mix per sprint), planned or unplanned, or team. One line per sprint beneath says what happened to it, each figure a door. Committed and added need each item's sprint history; without it they are dashes.
+Velocity first: "Done per sprint: 18 to 25 items over the last five sprints (median 20)", with points when estimates were read. The chart stacks each sprint's done work as committed (in the sprint when it started) and added (joined after it started), with what was carried over to a later sprint and what was not done. **Split by** switches the columns to category (work mix per sprint), planned or unplanned, or team. One line per sprint beneath says what happened to it ("9 of 66 items done"), each figure a door. A sprint is one sprint across trackers, by name, as on the Summary; while it runs, done is everything done so far, the same count the Stand-up gives, and once it has ended, only what was resolved by its end. Items marked done with no resolved date are named on the sprint's line ("1 is marked done with no resolved date, counted as done while the sprint runs"), a door to the list, so the count changing when the sprint ends is never a surprise (#685). Committed and added need each item's sprint history; without it they are dashes.
 
 ### Where we're working
 
@@ -1037,8 +1052,8 @@ days you pick (`#/project/<name>/standup/<from>/<to>`, or `/<day>` for one), and
 same days always give the same report.
 
 - **No title, one source line.** The page has no heading of its own; one line says where it came from ("From the worklog, as of the sync at 13 Oct 07:55 UTC") and which trackers' comments were read, and the (i) holds the rest. One row of controls: a menu of days (since the last working day, today, last 7 days, this sprint, or custom dates), which apply at once, and **Copy text**.
-- **The team in one line:** the sprint ("Sprint 26: day 7 of 10, 7 of 25 done"), then scope changes and builds that broke or recovered, each chip one line cut to its box (the full text on hover), folded after three.
-- **Then each person, agents included,** as a small block: a small person (an agent has its own shape) and the name, then five rows in a fixed order, **Done** (items moved into a done status, pull requests merged or closed), **In progress**, **Blocked** (a new blocker, a failed build of their pull request, a pull request waiting on review for 2 working days or more), **Next** (current-sprint items assigned to them and not started) and **Comments**. Each row is a few chips (key and a short title; the full text on hover), folded after three with "+N". An empty row is a `–` (read aloud as "none", or "not read yet" where nothing was read). A person with nothing at all is one line. People sit in two or three columns on a wide screen.
+- **The team in one line:** the sprint ("Sprint 26: day 7 of 10, 7 of 25 items done": items, where the card and the Summary count points), then scope changes and builds that broke or recovered, each chip one line cut to its box (the full text on hover), folded after three.
+- **Then each person, agents included,** as a small block: a small person (an agent has its own shape) and the name, then five rows in a fixed order, **Done** (items moved into a done status, pull requests merged or closed), **In progress**, **Blocked** (a new blocker, a failed build of their pull request, a pull request waiting on review for 2 working days or more), **Next** (current-sprint items assigned to them and not started) and **Comments**. Each row is a few chips (key and a short title; the full text on hover), folded after three with "+N". An empty row is a `–` (read aloud as "none", or "not read yet" where nothing was read). A person with nothing at all is one line. People sit in as many columns as fit on a wide screen, never more columns than there are people.
 - **Comments are the reminder.** A person's comments in the days, and, first and marked with a "?" and "no reply, N d", every question they asked that nobody else has answered since, however old. Jira's comments come with the search (`comment` is one of the fields it asks for, so no extra requests), kept as OWI's optional `comments`; Toil UI does not read pull request or other trackers' comments yet, and the source line says so.
 - **People** come from the Toil project's `people`, so one person's Jira, Azure DevOps and GitHub accounts land under one name. An account the Toil project doesn't map gets its own block, named with its area and id; the People view suggests where it belongs.
 - **What the worklog can't vouch for** in the range is one folded "Coverage" line. Review waits, the sprint and Next aren't on any worklog page, so they are as of the latest sync.
@@ -1083,7 +1098,7 @@ running those commands through `@imagile-dev/toil/api`, never by editing a file:
 - **Bounds and time limit:** toil has no command for these, so they are under
   Settings, General, **Advanced**, shown read-only.
 - **Usage:** how toil is used on this machine, from `toil audit stats`, which
-  reads only toil's local audit log. It opens on a one-line summary of calls, failures and changes, without Toil UI's own background calls; behind **More detail** are calls per day, the split between Toil UI, the
+  reads only toil's local audit log. It opens on a one-line summary of calls, failures and changes, without Toil UI's own background calls but with the changes a person made from Toil UI (its writes, read from the audit log's `caller: toil-ui` lines, #685); behind **More detail** are calls per day, the split between Toil UI, the
   CLI and MCP, the commands used most, the ones that fail most with their top
   error code and its usual fix (and, on request, their recent failures from
   `toil audit list`), and the commands nothing called. It needs a toil with
@@ -1314,7 +1329,12 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   `github issue list`, writing, and at the end how long it took. **Stop** cancels the
   question on the server and keeps what had arrived. Claude and Copilot stream as they
   write; Codex's SDK hands over its text a message at a time, so with Codex the status
-  line is what moves between messages.
+  line is what moves between messages. A question never spins on silence (#688): the server says
+  it is alive every 15 seconds, and if nothing at all arrives for 90 seconds the page stops
+  waiting, keeps what arrived and says "The answer stopped arriving", with what to do. An
+  agent that sends nothing for 5 minutes (no text, no event, no tool call; a tool call
+  holds the count) is stopped with an error saying so, and to ask again or choose another
+  agent.
 - **The wording follows the theme only where nothing depends on it**: with themed wording on, the bar's welcome and note are in each game
   theme's voice and Plain stays neutral. The placeholder and the status line's source words read the same plain text in every theme, and so
   do the starter questions.
@@ -2040,6 +2060,56 @@ frames aren't the theme's. `moments:measure` reads the CPU before it starts, say
 machine is already more than 15% busy, and puts both readings, before and during, at the top of
 its table. For the same reason neither command runs in CI, and neither is part of
 `npm run verify:ui`. Put the table and the sheets in the PR, with the load the run saw.
+
+## Limits
+
+Every limit Toil UI holds itself to, in one list. toil's own bounds (the file workspace,
+each command's time limit, credentials only to their host) are in `docs/bounds.md`; each
+toil command Toil UI runs is held to them as well. Each limit below is a constant in the
+file named, which is where to change it.
+
+**Questions to the agent**
+
+| Limit | Value | Where |
+|---|---|---|
+| Questions running at once (each starts an agent CLI) | 2 | `MAX_RUNS`, `server/agents/host.ts` |
+| An agent that sends nothing (no text, no event, no tool call; a tool call holds the count) is stopped, on every agent | 5 minutes | `AGENT_QUIET_MS`, `server/agents/host.ts` |
+| One Copilot question, start to finish | 10 minutes | `COPILOT_TIMEOUT_MS`, `server/agents/copilot.ts` |
+| A streamed answer says it is alive | every 15 seconds | `ANSWER_HEARTBEAT_MS`, `server/server.ts` |
+| The page stops waiting for an answer that sends nothing at all | 90 seconds | `ANSWER_STALL_MS`, `src/server-client.ts` |
+| The longest question | 8,000 characters | `MAX_PROMPT`, `server/server.ts` |
+| What of a chat a question carries | the last 8 turns, each answer cut to 1,500 characters | `MAX_HISTORY_TURNS`, `MAX_HISTORY_ANSWER`, `src/agent.ts` |
+| Your instructions or custom voice | 4,000 characters each | `MAX_INSTRUCTIONS`, `server/agents/prompts.ts` |
+| Proposals kept from one answer (the rest are listed as dropped) | 10, or 5 from the setup guide | `MAX_PROPOSALS`, `server/agents/answer.ts`; `MAX_GUIDE_PROPOSALS`, `server/agents/guide.ts` |
+| Rows one cache read returns | 50 by default, 200 at most | `DEFAULT_QUERY`, `MAX_QUERY`, `server/agents/tools.ts` |
+| A live read through toil, cut to fit and saying so | 60,000 characters | `MAX_LIVE_CHARS`, `server/agents/tools.ts` |
+| A docs page the guide reads | 24,000 characters | `MAX_DOC_CHARS`, `server/agents/guide.ts` |
+| Installing an agent's SDK | 10 minutes | `INSTALL_TIMEOUT_MS`, `server/agents/install.ts` |
+
+**Assignments**
+
+| Limit | Value | Where |
+|---|---|---|
+| Assignments running at once | 3 | `MAX_CONCURRENT`, `server/assign/files.ts` |
+| The longest time limit an assignment may have | 240 minutes | `MAX_TIME_LIMIT_MINUTES`, `server/assign/files.ts` |
+| The staged diff an assignment keeps | 200,000 characters | `MAX_DIFF`, `server/assign/runner.ts` |
+
+**Sorting work and ticket rules**
+
+| Limit | Value | Where |
+|---|---|---|
+| Items one Classify call carries (more go in parts, as one plan) | 500 | `MAX_ITEMS`, `server/classify.ts` |
+| How long a staged plan or proposed revision waits to be applied | 30 minutes | `STAGED_LIFETIME_MS`, `server/classify.ts` |
+| Items one ticket-rules press judges (the rest are left for another press) | 60 | `MAX_JUDGE_ITEMS`, `src/rules.ts` |
+
+**Sync, the cache and the server**
+
+| Limit | Value | Where |
+|---|---|---|
+| Pages one sync call follows before it stops and says so | 200 | `MAX_PAGES`, `server/sync.ts` |
+| How long the cache keeps data | 30 days by default, up to 3,650 | `DEFAULT_RETENTION_DAYS`, `MAX_RETENTION_DAYS`, `server/settings.ts` |
+| A request body the API reads | 256 KiB; 4 MiB and 64 KiB for a configuration change (a saved diagram) | `MAX_BODY`, `MAX_CONFIG_BODY`, `server/server.ts` |
+| The page's cookie for this machine's secret | 30 days | `COOKIE_MAX_AGE_SECONDS`, `server/machine-secret.ts` |
 
 ## Settings
 

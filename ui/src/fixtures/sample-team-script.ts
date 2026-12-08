@@ -10,6 +10,7 @@
  */
 
 import { pivot, releaseScope, type PivotResult } from '../../../src/core/insights/index.ts';
+import { sumPoints } from '../../../src/core/brief/points.ts';
 import { insightsBase, type PersonLike } from '../insights-input.ts';
 import type { ViewContext } from '../view-context.ts';
 import { cellCite } from '../view-context.ts';
@@ -71,10 +72,11 @@ function risk(): SampleScript {
   const name = current[0]?.iteration?.name ?? null;
   if (!name) return { label: 'What is at risk this sprint?', parts: ['No sprint is running in the sample, so there is nothing to weigh.'] };
   const left = current.filter(open);
-  const points = left.reduce((n, i) => n + (i.estimate?.value ?? 0), 0);
+  // Points read only (#652): with none read the sentence leaves the figure out rather than say 0.
+  const { points } = sumPoints(left);
   const unestimated = left.filter((i) => !i.estimate);
   const carried = left.filter((i) => (i.sprints ?? []).length > 1);
-  const parts = [`${name} has ${plural(left.length, 'open item')} of ${current.length}, holding ${points} points.`];
+  const parts = [`${name} has ${plural(left.length, 'open item')} of ${current.length}${points === null ? ', with no points read for them' : `, holding ${points} points`}.`];
   if (unestimated.length > 0) parts.push(`${plural(unestimated.length, 'open item')} ${unestimated.length === 1 ? 'has' : 'have'} no estimate, so those points leave them out, for example ${cite(unestimated[0]!.id)}.`);
   if (carried.length > 0) parts.push(`${plural(carried.length, 'open item')} came over from an earlier sprint, for example ${cite(carried[0]!.id)}.`);
   return { label: 'What is at risk this sprint?', parts };
