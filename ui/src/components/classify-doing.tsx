@@ -125,7 +125,7 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
         {enough && (
           <div className="doing__improve">
             <span className="control-row__group">
-              <Button className="btn" onPress={() => void improve()} isDisabled={tuning || !ready || !api} data-improve="">
+              <Button className="btn" onPress={() => void improve()} isDisabled={tuning || !ready || !adapter || !api} data-improve="">
                 <AgentMark />
                 {tuning ? 'Asking your AI agent…' : 'Improve with your AI agent'}
               </Button>
@@ -139,6 +139,7 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
                 </NavButton>
               </p>
             )}
+            {ready && !adapter && <p className="note">Pick which AI agent answers, beside Ask your AI agent.</p>}
           </div>
         )}
         {tuned && 'error' in tuned && (

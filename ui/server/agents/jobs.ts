@@ -41,11 +41,12 @@ function target(job: Job, id: JobId, subject: string, toilProject: string): stri
   if (FACE[id].on === 'pull request') return `The pull request is ${subject}: cite it as [[${subject}]]. pr_get gives it from the cache; its code host's own read tools take the repository and number inside that id.`;
   return [
     `The repository is ${subject || `the Toil project "${toilProject}"'s repositories`}. Read the Toil project's repositories with projects_show.`,
-    // Only the page's Map and Model steps apply here: drawing, files and Confluence are for a terminal, and Toil UI's Save press keeps the model.
-    "Of the page's steps, follow Map and Model, from what your tools return (the pull requests and their files, the items, the deployments). Rendering diagrams, writing the map file, placing it and any Confluence step are for the person's terminal: do not propose them. Toil UI keeps the model itself, on the person's Save press.",
+    // Only the page's Map and Model steps apply here: Toil UI keeps the model on the person's Save press and draws it itself, so
+    // the page's Draw, file and Confluence steps are not "left for a terminal" (#688: an answer that said so read as a job half done).
+    "Of the page's steps, follow Map and Model, from what your tools return (the pull requests and their files, the items, the deployments). Toil UI keeps the model on the person's Save press and draws it on its own Diagram page, so the page's rendering, map file, placing and Confluence steps don't apply here: don't propose them, don't mention them, and never say they are left for a terminal.",
     'Build the C4 model as the JSON the page describes. Mark every element and every relationship how: "observed", with source (on an element) or evidence (on a relationship) naming the tool call or file it came from, or how: "inferred", with a reason. The how field is what says an element or relationship is inferred: never write "(inferred)" or "inferred" in a description, which says only what the thing is or does. Never put a URL, a host name or a secret in the model: toil refuses them.',
     'Check it with projects_diagram_check, passing the whole model as text and, as notMapped, the paths you left out on purpose, and fix every problem it lists until it passes. Do not draw it, and put no Mermaid, JSON or code fence in your answer: Toil UI takes the model from your last projects_diagram_check call that passed and offers the person a Save diagram button.',
-    "Answer in plain prose: what you drew, how much of it is observed and how much inferred, what you did not map, and three questions for the person. If no check passed, say that, and do not describe a diagram you could not check.",
+    "Answer in plain prose: what you drew, how much of it is observed and how much inferred, what you did not map, and three questions for the person. If a check passed, end by telling the person to press Save diagram under the answer to keep it and see it drawn. If no check passed, say that, and do not describe a diagram you could not check.",
   ].join(' ');
 }
 

@@ -10,6 +10,7 @@ import { ClassifyRefusal, ClassifyService, STAGED_LIFETIME_MS, jsonIn, type Clas
 import { itemsInPrompt, scriptedVerdict } from '../src/fixtures/classify.ts';
 import { SAMPLE_TEAM } from '../src/fixtures/sample-team.ts';
 import type { Envelope, Execute, WorkItem } from '../src/toil.ts';
+import { markPreferred, type AgentChoice } from '../src/classify-api.ts';
 
 /**
  * The Classify view's server (#566) on toil's own commands, in a throwaway home: what it asks toil for, the plan file it
@@ -216,7 +217,7 @@ describe("the scheme a toil project's own file holds", () => {
     await s0.correct('mine', { item: item!, context: [], to: 'feature', reason: '' });
     const agent = answers((prompt) => (prompt.startsWith('Sharpen the classification scheme') ? JSON.stringify({ ...BESIDE, guidance: ['Sharper.'] }) : '[]'));
     const s = service(execute, agent);
-    const tuned = await s.tune('mine', [item!], undefined, signal);
+    const tuned = await s.tune('mine', [item!], 'claude', signal);
     expect(tuned.before.guidance).toEqual(['Beside the project.']);
     expect(await s.applyRevision(tuned.id)).toMatchObject({ revision: 2, kept: 'beside' });
     expect(JSON.parse(readFileSync(join(home, '.toil', 'projects', 'schemes', 'mine-scheme.json'), 'utf8')).guidance).toEqual(['Sharper.']);
@@ -250,7 +251,7 @@ describe("an AI agent's revision may not change what trackers are written", () =
       categories: [{ ...base.categories[0]!, label: 'keep-lights' }, base.categories[1]!, { id: 'chore', short: 'Chore', name: 'Chore', label: 'chore', definition: 'Housekeeping.' }],
       labels: { jira: { ktlo: 'KEEP' } },
     };
-    const tuned = await service(execute, tuning(revised)).tune('team', items, undefined, signal);
+    const tuned = await service(execute, tuning(revised)).tune('team', items, 'claude', signal);
     expect(tuned.after.categories.map((c) => c.label)).toEqual(['ktlo', 'feature', 'chore']);
     expect(tuned.after.labels).toEqual({});
     expect(tuned.changes).toContain('Adds the category "Chore", written to trackers as the label `chore`: Housekeeping.');
@@ -262,9 +263,9 @@ describe("an AI agent's revision may not change what trackers are written", () =
     const items = await correctedItems();
     const base = defaultScheme();
     const renamed = { ...base, categories: [{ ...base.categories[0]!, id: 'keep-lights' }, base.categories[1]!] };
-    await expect(service(execute, tuning(renamed)).tune('team', items, undefined, signal)).rejects.toThrow(/Category ids are what the ledger records/);
+    await expect(service(execute, tuning(renamed)).tune('team', items, 'claude', signal)).rejects.toThrow(/Category ids are what the ledger records/);
     const dropped = { ...base, categories: [base.categories[0]!, { id: 'chore', short: 'Chore', name: 'Chore', label: 'chore', definition: 'Housekeeping.' }] };
-    await expect(service(execute, tuning(dropped)).tune('team', items, undefined, signal)).rejects.toThrow(/removes or renames the category "feature"/);
+    await expect(service(execute, tuning(dropped)).tune('team', items, 'claude', signal)).rejects.toThrow(/removes or renames the category "feature"/);
   });
 });
 
@@ -309,7 +310,7 @@ describe('a revision is applied only to the scheme it was made from', () => {
     for (const item of items) await s0.correct('pinned', { item, context: [], to: 'feature', reason: '' });
     const agent = answers((prompt) => (prompt.startsWith('Sharpen the classification scheme') ? JSON.stringify({ ...defaultScheme(), guidance: ['The agent says so.'] }) : '[]'));
     const s = service(execute, agent);
-    const tuned = await s.tune('pinned', items, undefined, signal);
+    const tuned = await s.tune('pinned', items, 'claude', signal);
     // A newer edit lands first, from the editor.
     await s.saveScheme('pinned', { ...defaultScheme(), guidance: ['A person got there first.'] });
     await expect(s.applyRevision(tuned.id)).rejects.toMatchObject({ status: 409, message: 'The scheme changed since this revision was proposed. Ask for a new one.' });
@@ -343,7 +344,7 @@ describe('working files', () => {
 
     const items = standalone().slice(0, 16);
     for (const i of items) await s.correct('pinned', { item: i, context: [], to: 'ktlo', reason: '' });
-    const tuned = await s.tune('pinned', items, undefined, signal);
+    const tuned = await s.tune('pinned', items, 'claude', signal);
     // Only the revision itself waits for a press; the answers it was scored with are gone.
     expect(working().filter((f) => /^(answers|revised)-/.test(f))).toEqual([expect.stringMatching(/^revised-/)]);
     await s.applyRevision(tuned.id);
@@ -377,7 +378,7 @@ describe('asking the AI agent', () => {
       seen.push(prompt);
       return fenced(itemsInPrompt(prompt).map((i) => scriptedVerdict(i.id, i.title)));
     });
-    const got = await service(execute, agent).ask('team', unsure().slice(0, 4), undefined, signal);
+    const got = await service(execute, agent).ask('team', unsure().slice(0, 4), 'claude', signal);
     expect(seen[0]).toContain('Classify each work item below into one category of the scheme "ktlo-feature"');
     expect(got.by).toBe('Scripted');
     expect(got.answers).toHaveLength(4);
@@ -386,13 +387,33 @@ describe('asking the AI agent', () => {
 
   it('refuses an answer with an id that was not asked about, and one with a category the scheme lacks, proposing nothing', async () => {
     const items = unsure().slice(0, 2);
-    await expect(service(execute, answers(() => fenced([{ id: 'sample-jira:NOPE-9', category: 'feature', reason: 'x' }]))).ask('team', items, undefined, signal)).rejects.toThrow(/not one of the items/);
-    await expect(service(execute, answers(() => fenced([{ id: items[0]!.id, category: 'chore', reason: 'x' }]))).ask('team', items, undefined, signal)).rejects.toThrow(/not a category/);
-    await expect(service(execute, answers(() => 'I could not decide.')).ask('team', items, undefined, signal)).rejects.toThrow(/no list/);
+    await expect(service(execute, answers(() => fenced([{ id: 'sample-jira:NOPE-9', category: 'feature', reason: 'x' }]))).ask('team', items, 'claude', signal)).rejects.toThrow(/not one of the items/);
+    await expect(service(execute, answers(() => fenced([{ id: items[0]!.id, category: 'chore', reason: 'x' }]))).ask('team', items, 'claude', signal)).rejects.toThrow(/not a category/);
+    await expect(service(execute, answers(() => 'I could not decide.')).ask('team', items, 'claude', signal)).rejects.toThrow(/no list/);
+  });
+
+  it('refuses a question with no agent picked, and remembers the agent only once its answer was read (#666)', async () => {
+    const memory = new Map<string, string>();
+    const make = (agent: ClassifyAgents) => new ClassifyService({ execute, dataDir: data, agents: agent, memory: { get: (p) => memory.get(p) ?? null, set: (p, a) => memory.set(p, a) } });
+    const good = answers((prompt) => fenced(itemsInPrompt(prompt).map((i) => scriptedVerdict(i.id, i.title))));
+    await expect(make(good).ask('team', unsure().slice(0, 2), undefined, signal)).rejects.toMatchObject({ status: 400 });
+    await expect(make(answers(() => 'I could not decide.')).ask('team', unsure().slice(0, 2), 'codex', signal)).rejects.toThrow(/no list/);
+    expect(memory.get('team')).toBeUndefined();
+    await make(good).ask('team', unsure().slice(0, 2), 'codex', signal);
+    expect(memory.get('team')).toBe('codex');
+  });
+
+  it("marks the agent a question starts on: the Toil project's own, else Settings' default, else none", async () => {
+    const list: AgentChoice[] = [{ name: 'claude', label: 'Claude', ready: true, problem: null }, { name: 'codex', label: 'Codex', ready: false, problem: 'not signed in' }];
+    const pref = (remembered: string | null, chosen: string | null) => markPreferred(list, remembered, chosen).find((a) => a.preferred)?.name ?? null;
+    expect(pref('claude', null)).toBe('claude');
+    expect(pref('codex', 'claude')).toBe('claude');
+    expect(pref(null, 'codex')).toBeNull();
+    expect(pref(null, null)).toBeNull();
   });
 
   it('says so, plainly, when no agent is set up', async () => {
-    await expect(service(execute, null).ask('team', unsure().slice(0, 2), undefined, signal)).rejects.toMatchObject({ status: 404 });
+    await expect(service(execute, null).ask('team', unsure().slice(0, 2), 'claude', signal)).rejects.toMatchObject({ status: 404 });
   });
 
   it('finds a JSON list or object in prose, fenced or bare', () => {
@@ -419,7 +440,7 @@ describe('improving the categories', () => {
       return JSON.stringify(itemsInPrompt(prompt).map((i) => ({ id: i.id, category: 'feature', reason: 'It adds something.' })));
     });
     const s = service(execute, agent);
-    const tuned = await s.tune('team', items, undefined, signal);
+    const tuned = await s.tune('team', items, 'claude', signal);
     expect(tuned.changes).toEqual(['Adds the guidance: A fix that adds a capability is Feature.']);
     expect(tuned.backtest).toMatchObject({ worse: expect.any(Boolean) });
     expect(tuned.backtest!.heldBack).toBeGreaterThan(0);
@@ -441,7 +462,7 @@ describe('improving the categories', () => {
       if (prompt.startsWith('Sharpen the classification scheme')) return JSON.stringify({ ...defaultScheme(), guidance: ['Everything is the other thing.'] });
       return JSON.stringify(itemsInPrompt(prompt).map((i) => ({ id: i.id, category: was.get(i.id) === 'ktlo' ? 'feature' : 'ktlo', reason: 'The other one.' })));
     });
-    const tuned = await service(execute, agent).tune('team', items, undefined, signal);
+    const tuned = await service(execute, agent).tune('team', items, 'claude', signal);
     expect(tuned.backtest!.heldBack).toBeGreaterThan(0);
     expect(tuned.backtest!.after.agreement!).toBeLessThan(tuned.backtest!.before.agreement!);
     expect(tuned.backtest!.worse).toBe(true);
@@ -452,7 +473,7 @@ describe('improving the categories', () => {
     const [item] = standalone();
     await s0.correct('team', { item: item!, context: [], to: 'feature', reason: '' });
     const bad = answers(() => '{"categories": []}');
-    await expect(service(execute, bad).tune('team', [item!], undefined, signal)).rejects.toThrow(/can't be used/);
+    await expect(service(execute, bad).tune('team', [item!], 'claude', signal)).rejects.toThrow(/can't be used/);
   });
 });
 

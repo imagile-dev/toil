@@ -15,6 +15,13 @@ Who it is for, in priority order:
    entry.
 3. **CI pipelines and headless agents**, configured entirely through env vars.
 
+**Where it's heading** (the maintainer's call, 2026-12-07, #692): agent orchestration. Toil UI
+grows into a screen for engineering managers who don't live in code, where they see the
+work on a board and assign AI agents that work each task in its own git worktree. Jira,
+Azure DevOps and GitHub stay the source of truth for the work: Toil UI keeps no record
+of its own that competes with the tracker, and everything an agent changes in one goes
+through toil's write gate, on a person's press. toil stays the one interface underneath.
+
 ## Principles
 
 The rules in this file are consequences of a few principles. When a rule and a
@@ -88,6 +95,12 @@ gets made again in the next place it applies.
    standing (2026-10-19): the agent turns on auto-merge, so the PR lands once the
    Imagile Bot's review approves its head commit and `CI ok` passes. A human still
    merges triage's PRs, any PR for an issue filed from outside, and the release PR.
+   Tracker text reaches an AI agent in Toil UI fenced as data inside a boundary the text
+   can't know (one made fresh for each run), not policed by a rule asking the agent to stop
+   when text reads like an instruction. A person picks the agent, too: every Toil UI task in
+   a Toil project starts on the agent that Toil project last used, else Settings' default,
+   and with neither able to answer nothing runs until the person picks; no task stands in an
+   agent nobody chose (the maintainer's calls, 2026-11-19, #666).
    → Writes; the `databases`, `mcp`, `automation` and `ship` skills.
 3. **One command does one thing against one source; the caller composes.** No
    aggregate command that decides on the caller's behalf which services to ask. Options
@@ -111,7 +124,9 @@ gets made again in the next place it applies.
 5. **The environment wins without editing files.** CI and agents configure through
    env vars that override anything on disk. → Configuration Precedence.
 6. **This repository stands alone.** Docs, code and skills never name another
-   repository or another CLI as a reference or comparison. The command contract
+   repository or another CLI as a reference or comparison, nor another product or
+   its design system: a design is judged against current tools in general terms
+   (the maintainer's call, 2026-12-08, #710). The command contract
    (**The command contract**, below) is toil's own record, kept by hand in this
    repository. The one exception is learning content: Context Overflow's glossary
    and modules, the maintainer's AI-fluency course, may be linked from Toil UI's
@@ -143,7 +158,9 @@ gets made again in the next place it applies.
    with the command contract (the `integrations` skill) is a separate requirement
    and still applies.
 8. **Same behavior on Windows, macOS and Linux.** None is second-class; a feature
-   that works on one and not the others is not done. Every OS gates every merge. A
+   that works on one and not the others is not done. Every OS gates every merge, but for
+   a macOS job GitHub never gave a runner, which says nothing about the code (the
+   maintainer's call, 2026-12-08, #715). A
    check too costly to run on every OS for every PR runs per PR on one and daily on
    all, and a release waits while the daily run is failing (the maintainer's call,
    2026-11-17, #605). → Cross-Platform; the site is mobile responsive for the same
@@ -217,7 +234,9 @@ gets made again in the next place it applies.
     page); moving within the app is never drawn as a link. A link that leaves the app
     opens in a new tab and carries the external-link icon. Colour fills a whole surface
     or isn't there: no single-side stroke of colour on a card, row or callout (the
-    maintainer's call, 2026-11-19, #657). → Toil UI's help
+    maintainer's call, 2026-11-19, #657). A selection marker is not such a stroke:
+    the bar under the chosen tab, or under the page you are on, says where you are,
+    and stays (the maintainer's call, 2026-12-08, #710). → Toil UI's help
     topics (`ui/src/help.ts`, #346) and the **Screen review** in the `ship` skill.
 12. **Unknown is not zero.** A figure nobody has read yet, because nothing has synced,
     a source failed, or the data isn't there, is *unknown*, and says so. A real count
@@ -691,7 +710,10 @@ own config file relaxes a bound (today only `"bounds": { "files": "unbounded" }`
 security-class bounds never, and every envelope says so in `meta.warnings` while
 one is relaxed. The documented exceptions are reading git metadata above the
 workspace, `--output-file`, the shell profile `toil setup alias` edits, and another
-tool's connection file `toil connections import` reads (`docs/bounds.md`).
+tool's connection file `toil connections import` reads (`docs/bounds.md`). Toil UI's
+own state in its data folder (`~/.toil-ui/`: the cache, Classify's files, hidden-blocker
+dismissals, the agent each Toil project remembers) is Toil UI's to write, and is not a
+bound (the maintainer's call, 2026-11-19, #666).
 
 **The file workspace.** Every path a command reads or writes resolves inside one
 folder: `--workspace <dir>`, else `TOIL_WORKSPACE`, else the CLI's working
@@ -731,7 +753,10 @@ smoke under `--include-tests none`: its layout check runs per PR on Linux only, 
 cost for a day's delay, and on every OS in the daily run. Every job has a time limit. Its `CI ok`
 job passes only when all of them passed, along with the database integration job and the
 `dist/` guard (below), and it's the one check `main`'s ruleset requires, so nothing
-merges on a red gate on any OS (the maintainer's call, 2026-11-17). A PR against `main` that changes only docs and config (the list in
+merges on a red gate on any OS (the maintainer's call, 2026-11-17). The one exception is a
+macOS job GitHub never gave a runner (none named, no step run): `CI ok` waives it with a
+warning, using `main`'s copy of `scripts/ci-unstarted.mjs`, and anything else that didn't
+succeed still fails it (the maintainer's call, 2026-12-08, #715). A PR against `main` that changes only docs and config (the list in
 `scripts/ci-scope.mjs`, read from `main`) skips Toil UI's gate and the database job,
 and `CI ok` accepts that skip only when the scope check passed and said so; toil's
 gate still runs (the maintainer's call, 2026-11-16). `platforms.yml` runs the

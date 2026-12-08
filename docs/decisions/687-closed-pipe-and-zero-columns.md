@@ -1,0 +1,7 @@
+# A closed pipe and a zero-column terminal (#687)
+
+- **A closed reader leaves the exit code as the command's own.** `toil … | head` closes stdout early; toil now ignores the EPIPE (and the `ERR_STREAM_DESTROYED` that follows on later writes) and exits with the code the command earned, 0 for a success. Exiting 141 (128 + SIGPIPE) was the other choice, which shells give programs SIGPIPE kills; it was not taken because Windows has no SIGPIPE, so the code would differ by OS (principle 8), and because the reader leaving is the reader's choice, not the command failing. Where: `src/core/closed-pipe.ts`, installed in `main()` in `src/cli.ts`.
+- **stderr gets the same handling.** `toil … 2>&1 | head` closes both. A closed stderr is ignored too; any other write error on it only sets exit code 1, since there is nowhere left to report it.
+- **Any other write error on stdout is one line on stderr and exit code 1**, `toil could not write its output: <message>`, never a stack trace (principle 4).
+- **A terminal size of 0, a negative number or NaN falls back to 80 by 24**, the same as no size at all. Rows get the fallback along with columns, because a 0-row terminal hides the menu the same way. Where: `detectCaps` in `src/welcome/term.ts`.
+- **The proof on a real pipe is in `npm run smoke`**: it starts the installed bin with its stdout already closed and fails on a non-zero exit or any stack trace on stderr. It runs on every OS in CI.

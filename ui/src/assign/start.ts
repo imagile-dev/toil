@@ -2,8 +2,9 @@
  * The Command Center's "start every ready item" (#307), on the assignment
  * queue (#293). A ready item is one an agent can pick up, so each one in the
  * plan is assigned in implement mode, in the order it was slated, on the
- * adapter chosen in Settings when it can implement, else on the first one
- * that can, in the toil project's one repository with a local path. The queue
+ * agent the toil project starts on (the one it last used, else Settings'
+ * default) when it can implement, never on one nobody picked (#666), in the
+ * toil project's one repository with a local path. The queue
  * runs them as its limits allow; an item that already has an implement
  * assignment queued or working is left alone, and an item that can't be
  * queued is named beside the ones that were. Anything that stops the plan
@@ -19,8 +20,9 @@ export function startReadyWith(api: AssignmentsApi, toilProject: string): StartR
   return async (plan) => {
     const list = await api.list(toilProject);
     const able = list.adapters.filter((a) => !a.problem && !a.implement);
-    const adapter = able.find((a) => a.name === list.preferred) ?? able[0];
-    if (!adapter) throw new Error('No adapter here can take implement mode (only Codex can, once its SDK and CLI are set up under Settings, AI agent), so nothing was started.');
+    if (!able.length) throw new Error('No adapter here can take implement mode (only Codex can, once its SDK and CLI are set up under Settings, AI agent), so nothing was started.');
+    const adapter = able.find((a) => a.name === list.preferred);
+    if (!adapter) throw new Error(`${toilProject}'s AI agent can't take implement mode, or none is picked yet, so nothing was started. Assign one item from its page on Codex, or choose Codex under Settings, AI agent, then start them again.`);
     if (!list.repos.length) throw new Error(`${toilProject} lists no repository with a local path, so implement mode has nothing to work in; add one under Settings, Toil projects. Nothing was started.`);
     if (list.repos.length > 1) throw new Error(`${toilProject} lists ${list.repos.length} repositories with a local path (${list.repos.map((r) => r.name).join(', ')}), and one plan can't say which each item needs; assign each item from its page instead. Nothing was started.`);
     const busy = new Set(list.assignments.filter((a) => a.mode === 'implement' && (a.state === 'queued' || a.state === 'working')).map((a) => a.item));

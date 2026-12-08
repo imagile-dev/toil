@@ -116,7 +116,7 @@ export function fixtureClassify(): ClassifyApi {
     }));
     return { id: 'sample-plan', groups, notes: [] };
   };
-  const agents = async (): Promise<AgentChoice[]> => [{ name: 'scripted', label: 'The sample agent (a script, not a model)', ready: true, problem: null }];
+  const agents = async (): Promise<AgentChoice[]> => [{ name: 'scripted', label: 'The sample agent (a script, not a model)', ready: true, problem: null, preferred: true }];
   return {
     disabled: SAMPLE_CANNOT_WRITE,
     // A move in the sample is a proposal, and the Board never even asks: nothing here is written.

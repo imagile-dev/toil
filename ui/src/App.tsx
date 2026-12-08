@@ -31,6 +31,8 @@ import { CommandCenter } from './views/CommandCenter.tsx';
 import { Classify } from './views/Classify.tsx';
 import { ClassifyProvider } from './classify-state.tsx';
 import type { ClassifyApi, LedgerView } from './classify-api.ts';
+import type { HiddenBlockersApi } from './model/hidden-blockers.ts';
+import { HiddenBlockersScope } from './components/hidden-blockers.tsx';
 import { readingOf, type JudgeResult, type RulesApi, type RulesState, type RulesView } from './rules.ts';
 import { Dashboard } from './views/Dashboard.tsx';
 import { ToilProjectShell, type TeamPage, type ToilProjectTab } from './views/ToilProjectShell.tsx';
@@ -376,6 +378,8 @@ export interface AppProps {
   analyses?: AnalysesApi;
   /** Sorting work into categories (#566): the person's ledger and the steps around it; the server's, or the sample's script. Without one, categories show and nothing can be changed. */
   classify?: ClassifyApi;
+  /** Find hidden blockers (#666): the server's; absent, the sample runs its script in the page and anything else offers none. */
+  hiddenBlockers?: HiddenBlockersApi;
   /** Ticket rules (#657): the rules the toil project on screen names and the AI agent's verdicts, and the press that asks for more; the server's, or the sample's. Without one, a toil project that names rules shows them as not read yet. */
   rules?: RulesApi;
   /** Each toil project's last sync, from the sync panel (#342), for its card; absent where nothing syncs (the preview). */
@@ -401,7 +405,7 @@ export interface AppProps {
 type Loaded<T> = { ok: true; value: T } | { ok: false; message: string };
 const failed = (e: unknown): Loaded<never> => ({ ok: false, message: e instanceof Error ? e.message : String(e) });
 
-export function App({ execute, agent, config, themeSetting, now, preview, agentSettings, setupKeep, newProjectKeep, feedback, modelUsage, cache, worklog, startReady, assignments: given, analyses: givenAnalyses, classify: classifyApi, rules: rulesApi, synced, afterDescribe, serverStatus, onSync, syncing, syncedAt, news, versions, onLeaveSample }: AppProps) {
+export function App({ execute, agent, config, themeSetting, now, preview, agentSettings, setupKeep, newProjectKeep, feedback, modelUsage, cache, worklog, startReady, assignments: given, analyses: givenAnalyses, classify: classifyApi, hiddenBlockers, rules: rulesApi, synced, afterDescribe, serverStatus, onSync, syncing, syncedAt, news, versions, onLeaveSample }: AppProps) {
   const [ownAnalyses] = useState(() => memoryAnalyses());
   const analyses = givenAnalyses ?? ownAnalyses;
   const route = useRoute();
@@ -804,9 +808,11 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
         <ChatScope key={route.toilProject}>
           <AnalyzeAfterSync syncedAt={syncedAt ?? null} />
           <ClassifyProvider>
+          <HiddenBlockersScope api={hiddenBlockers ?? null}>
           <ToilProjectShell tab={tabOf(route)} team={teamOf(route)} back={backOf(route)} peek={route.peek ?? null} items={route.items ?? null} heading={route.view === 'dashboard'}>
             {route.view === 'item' ? <ItemView id={route.id} /> : route.view === 'assignment' ? <AssignmentView id={route.id} /> : route.view === 'job' ? <JobPage id={route.job} target={route.target} /> : route.view === 'diagram' ? <Diagram viewKey={route.key} /> : route.view === 'prs' ? <PullRequests /> : route.view === 'people' ? <People /> : route.view === 'charts' ? <Charts dashboard={route.dashboard ?? null} /> : route.view === 'briefings' ? <Analyses {...(route.id ? { open: route.id } : {})} /> : route.view === 'worklog' ? <Worklog api={worklog ?? null} day={route.day} /> : route.view === 'standup' ? <Standup api={worklog ?? null} from={route.from} to={route.to} {...(route.ignored ? { ignored: route.ignored } : {})} /> : route.view === 'command-center' ? <CommandCenter /> : route.view === 'classify' ? <Classify /> : <Dashboard {...(route.tab ? { tab: route.tab } : {})} {...(route.person ? { person: route.person } : {})} />}
           </ToilProjectShell>
+          </HiddenBlockersScope>
           </ClassifyProvider>
         </ChatScope>
       </DataContext>

@@ -70,7 +70,8 @@ const settings: SiteSetting[] = settingFiles[`../../data/settings/${area}.json`]
   .status {
     display: inline-flex; align-items: center; gap: 0.4em;
     font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase;
-    border-radius: 999px; padding: 0.1rem 0.55rem; border: 1px solid var(--color-line-strong); color: var(--color-muted);
+    border-radius: 999px; padding: 0.1rem 0.55rem; border: 1px solid transparent; color: var(--color-muted);
+    background: color-mix(in srgb, currentColor 13%, transparent);
   }
   .status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .status--live { color: var(--color-accent); }

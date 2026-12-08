@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mapOwi } from '@imagile-dev/toil/api';
-import { defaultAgent, sourceHint } from '../src/agent-default.ts';
+import { defaultAgent, mustPick, sourceHint } from '../src/agent-default.ts';
 import type { AdapterList, AdapterOption, Answer } from '../src/agent.ts';
 import { ToilProjectAgents, toilProjectAgentsFile } from '../server/agents/toil-project-agents.ts';
 import type { Agent } from '../server/agent.ts';
@@ -45,13 +45,17 @@ const list = (over: Partial<AdapterList> & { ready?: Record<string, boolean> } =
 });
 
 describe('the order the agent is chosen in', () => {
-  it("is the Toil project's remembered agent, then the default from Settings, then the first one ready, then nothing", () => {
+  it("is the Toil project's remembered agent, then the default from Settings, then nothing, so the person picks (#666)", () => {
     expect(defaultAgent(list({ remembered: 'codex' }))).toEqual({ name: 'codex', source: 'toilProject' });
     expect(defaultAgent(list({ remembered: null }))).toEqual({ name: 'claude', source: 'settings' });
     expect(defaultAgent(list())).toEqual({ name: 'claude', source: 'settings' });
-    expect(defaultAgent(list({ remembered: 'codex', ready: { codex: false, claude: false } }))).toEqual({ name: 'copilot', source: 'ready', skippedDefault: true });
-    expect(defaultAgent(list({ chosen: null }))).toEqual({ name: 'claude', source: 'ready' });
-    expect(defaultAgent(list({ chosen: 'copilot', ready: { copilot: false } }))).toEqual({ name: 'claude', source: 'ready', skippedDefault: true });
+    expect(defaultAgent(list({ remembered: 'codex', ready: { codex: false, claude: false } }))).toBeNull();
+    expect(defaultAgent(list({ chosen: null }))).toBeNull();
+    expect(defaultAgent(list({ chosen: 'copilot', ready: { copilot: false } }))).toBeNull();
+    expect(mustPick(false, list({ chosen: null }))).toBe(true);
+    expect(mustPick(true, list({ chosen: null }))).toBe(false);
+    expect(mustPick(false, list())).toBe(false);
+    expect(mustPick(false, list({ chosen: null, ready: { claude: false, codex: false, copilot: false } }))).toBe(false);
     expect(defaultAgent(list({ ready: { claude: false, codex: false, copilot: false } }))).toBeNull();
     expect(defaultAgent(null)).toBeNull();
   });
@@ -66,9 +70,6 @@ describe('the order the agent is chosen in', () => {
     expect(sourceHint(false, { name: 'codex', source: 'toilProject' })).toBe('last used on this Toil project');
     expect(sourceHint(false, { name: 'claude', source: 'settings' })).toBe('your default');
     expect(sourceHint(true, { name: 'claude', source: 'settings' })).toBe('picked for this chat');
-    expect(sourceHint(false, { name: 'claude', source: 'ready', skippedDefault: true })).toBe("your default can't run");
-    // The first one ready, with no default set, needs no note beside the name.
-    expect(sourceHint(false, { name: 'claude', source: 'ready' })).toBeNull();
     expect(sourceHint(false, null)).toBeNull();
   });
 });
@@ -241,21 +242,17 @@ describe('the server', () => {
     expect(store.get('settlement')).toBe('claude');
   });
 
-  it('refuses a fallback that names no adapter', async () => {
+  it("remembers Settings' default when a question names no agent and is answered (#666)", async () => {
     const store = new ToilProjectAgents(folder());
     const { origin } = await boot(store, () => whole);
-    const res = await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'What is blocked?', fallback: true });
-    expect(res.status).toBe(400);
-    expect(JSON.parse(res.body).error.message).toContain('fallback names no adapter');
+    await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'What is blocked?' });
+    expect(store.get('card-payments')).toBe('claude');
   });
 
-  it('remembers nothing from a question that names no agent, names only a fallback, or fails or comes back empty', async () => {
+  it('remembers nothing from a question that fails or comes back empty', async () => {
     const store = new ToilProjectAgents(folder());
     let next: Answer | Error = whole;
     const { origin } = await boot(store, () => next);
-    await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'What is blocked?' });
-    await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'analyze' });
-    await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'What is blocked?', adapter: 'codex', fallback: true });
     next = new Error('The agent is not signed in.');
     expect((await send(origin, '/api/agent/ask', { toilProject: 'card-payments', prompt: 'analyze', adapter: 'codex' })).status).toBe(502);
     next = { ...whole, parts: [] };
