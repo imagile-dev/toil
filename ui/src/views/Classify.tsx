@@ -194,11 +194,11 @@ export function Classify() {
 
   useEffect(() => {
     let live = true;
-    c.api?.agents().then((a) => live && setAgents(a), () => live && setAgents([]));
+    c.api?.agents(toilProject.name).then((a) => live && setAgents(a), () => live && setAgents([]));
     return () => {
       live = false;
     };
-  }, [c.api]);
+  }, [c.api, toilProject.name]);
 
   const allowed = useMemo(() => {
     const where = toWhere(filters);
@@ -269,7 +269,7 @@ export function Classify() {
     setAsked(null);
     try {
       const items = unsure.slice(0, ASK_AT_MOST).map((r) => r.item);
-      const got = await c.api.ask(toilProject.name, items, adapter);
+      const got = await c.api.ask(toilProject.name, items, picked);
       c.setProposals(got.answers, got.withCode);
       setAsked({ by: got.by, count: got.answers.filter((a) => a.category !== 'unsure').length, warnings: got.warnings, omitted: got.omitted + Math.max(0, unsure.length - ASK_AT_MOST) });
     } catch (e) {
@@ -283,6 +283,8 @@ export function Classify() {
   const read = workRead(ins.items, toilProject.readTargets);
   const partial = read.state === 'partial';
   const ready = agents.filter((a) => a.ready);
+  // The person's pick, else the agent this Toil project last used or Settings' default (#666); with neither, the person picks first.
+  const picked = [adapter, agents.find((a) => a.preferred)?.name].find((n) => n && ready.some((a) => a.name === n));
   const proposed = [...c.proposals.keys()].filter((id) => rows.some((r) => r.item.id === id));
   const review = () =>
     setCards(
@@ -336,16 +338,16 @@ export function Classify() {
 
       <FilterBar period={false} />
 
-      <HowItsDoing agents={agents} adapter={adapter} />
+      <HowItsDoing agents={agents} adapter={picked} />
       <CodeOffers />
 
       <section className="classify__bar" aria-label="Ask your AI agent">
-        <Button className="btn" onPress={() => void ask()} isDisabled={asking || unsure.length === 0 || ready.length === 0 || !c.api} data-ask-agent="">
+        <Button className="btn" onPress={() => void ask()} isDisabled={asking || unsure.length === 0 || !picked || !c.api} data-ask-agent="">
           <AgentMark />
           {asking ? 'Asking your AI agent…' : words('classify.ask')}
         </Button>
-        {agents.length > 1 && (
-          <Select className="classify__adapter" selectedKey={adapter ?? agents.find((a) => a.ready)?.name ?? null} onSelectionChange={(k) => setAdapter(String(k))} aria-label="Which AI agent">
+        {ready.length > 0 && (agents.length > 1 || !picked) && (
+          <Select className="classify__adapter" selectedKey={picked ?? null} onSelectionChange={(k) => setAdapter(k === null ? undefined : String(k))} aria-label="Which AI agent" placeholder="Pick an AI agent">
             <Button className="btn btn--small">
               <SelectValue />
             </Button>

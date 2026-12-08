@@ -88,6 +88,9 @@ try {
   // closes the pipe is still ended by the time limit and by Ctrl+C (#617).
   const stdinStep = await pipedStdin(bin);
 
+  // A reader that closes before toil writes (`toil … | head`) ends it quietly (#687).
+  const pipeStep = await closedPipe(bin);
+
   // Every call above, through every front door, left one line in the audit log.
   const auditDir = join(home, '.toil', 'audit');
   const lines = readdirSync(auditDir).flatMap((f) => readFileSync(join(auditDir, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
@@ -98,7 +101,7 @@ try {
 
   const cloneStep = await fromClone(envelope.data.version);
 
-  if (!process.exitCode) console.log(`smoke ok: installed ${envelope.data.version} with scripts off; CLI, connections and MCP all answered, ${apiStep}, ${lines.length} audit lines written, on Node ${process.versions.node} (${process.platform}); ${stdinStep}; ${workerStep}; ${gitStep}; ${cloneStep}.`);
+  if (!process.exitCode) console.log(`smoke ok: installed ${envelope.data.version} with scripts off; CLI, connections and MCP all answered, ${apiStep}, ${lines.length} audit lines written, on Node ${process.versions.node} (${process.platform}); ${stdinStep}; ${pipeStep}; ${workerStep}; ${gitStep}; ${cloneStep}.`);
 } catch (err) {
   fail(err.message);
 } finally {
@@ -298,6 +301,28 @@ async function fromClone(installedVersion) {
   }
   if (!shells.length) fail('no shell was found to run the alias in');
   return `a clone ran dist/toil.js with no npm install (CLI and MCP), and ${shells.join(', ')} ran toil through setup alias`;
+}
+
+/**
+ * `toil version` from the installed bin with its stdout closed before it
+ * writes, the way `toil … | head -c 100` leaves it: the write fails with EPIPE
+ * (on Windows too, where libuv reports a broken pipe by that name), and toil
+ * must end without a stack trace and with the command's own exit code.
+ */
+function closedPipe(bin) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [bin, 'version'], { stdio: ['ignore', 'pipe', 'pipe'], env });
+    child.stdout.destroy();
+    let err = '';
+    child.stderr.on('data', (d) => (err += d));
+    const hung = setTimeout(() => child.kill('SIGKILL'), 15000);
+    child.on('close', (status) => {
+      clearTimeout(hung);
+      // The unpatched-Node banner may be on stderr; anything else is a failure.
+      if (status !== 0 || /EPIPE|Unhandled|\n\s+at /.test(err)) fail(`toil version with stdout closed exited ${status} and wrote ${JSON.stringify(err)}`);
+      resolve('a closed stdout ended toil quietly');
+    });
+  });
 }
 
 /**

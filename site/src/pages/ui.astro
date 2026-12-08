@@ -302,7 +302,7 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
   .uix-hero { position: relative; overflow: clip; padding-block: var(--section-space-tight) var(--space-lg); border-bottom: 1px solid var(--color-line); }
   .uix-hero__glow {
     position: absolute; right: -10%; top: -40%; width: 60vw; max-width: 760px; aspect-ratio: 1;
-    background: radial-gradient(closest-side, rgba(var(--rgb-accent), 0.2), transparent 70%); pointer-events: none;
+    background: radial-gradient(closest-side, rgba(var(--rgb-accent), 0.07), transparent 70%); pointer-events: none;
   }
   .uix-hero__inner { position: relative; display: grid; gap: var(--space-sm); }
   .uix-hero h1 { display: flex; align-items: center; gap: 0.6rem; font-size: var(--text-display); line-height: 1; }
@@ -356,7 +356,7 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
     font: 500 var(--text-sm) var(--font-action);
   }
   .uix-step:hover { color: var(--color-ink); border-color: var(--color-line-strong); }
-  .uix-step[aria-pressed='true'] { color: var(--color-accent-ink); background: var(--gradient-accent); border-color: transparent; }
+  .uix-step[aria-pressed='true'] { color: var(--color-accent-ink); background: var(--color-accent); border-color: transparent; }
   .uix-step:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
   .uix-window { border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); overflow: hidden; background: var(--color-bg-deep); box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9); }

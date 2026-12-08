@@ -120,7 +120,7 @@ describe.skipIf(!realGit)('the code behind the work (skipped where git is not in
     // SCRUM-2's new file settles it from the code before anyone asks; SCRUM-4's commit says nothing of its kind.
     const items = [item('SCRUM-2', 'Basket'), item('SCRUM-4', 'Tidy'), item('SCRUM-3', 'Vague')];
     const s = new ClassifyService({ execute, dataDir: data, agents, code: new CodeService({ execute, dataDir: data }), synced: () => ({ items, changes: [] }) });
-    const got = await s.ask('team', items, undefined, new AbortController().signal);
+    const got = await s.ask('team', items, 'scripted', new AbortController().signal);
     expect(got.withCode).toEqual(['sample-jira:SCRUM-4']);
     expect(seen!.prompt).toContain('Tidy the shop (SCRUM-4)');
     expect(seen!.prompt).toContain('M src/index.ts');

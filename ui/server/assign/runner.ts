@@ -39,7 +39,7 @@ import type { AgentHost } from '../agents/host.ts';
 import type { Workspace } from '../agents/runtime.ts';
 import { cacheTools, Ledger, liveTools, proposalTool, prTools, recorded, type AgentData, type MapIds, type ReadCommand, type ToolSpec } from '../agents/tools.ts';
 import { CALLER } from '../store.ts';
-import { implementPrompt, modePromptText, readPrompt, splitLines, withEarlierRun } from './prompts.ts';
+import { implementPrompt, modePromptText, newBoundary, readPrompt, splitLines, withEarlierRun } from './prompts.ts';
 import type { AssignMode } from '../../src/assign/model.ts';
 import type { Fingerprints } from '../fingerprint.ts';
 
@@ -54,6 +54,8 @@ export interface HostRunnerOptions {
   toilVersion: string;
   /** What each run starts on (#305); absent, runs record no fingerprint and never go stale. */
   fingerprints?: Pick<Fingerprints, 'origin'>;
+  /** The agent each Toil project last used, for every task alike (#666): an assignment starts on it, and a run sets it. */
+  memory?: { get(toilProject: string): string | null; set(toilProject: string, adapter: string): unknown };
   now?: () => string;
 }
 
@@ -168,10 +170,19 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         implement: a.workspace ? null : `${ADAPTER_NAME[a.name]} can't take implement mode through Toil UI yet: only Codex's own sandbox holds an agent's commands and writes to one folder, with no network, on Windows, macOS and Linux alike.`,
       }));
     },
-    preferred: () => o.host.chosen,
+    // The Toil project's own agent, else Settings' default, whichever can answer; null, and the person picks (#666).
+    preferred: (toilProject) => {
+      const ready = (n: string | null | undefined) => (n && o.host.adapterChoices().some((c) => c.name === n && c.problem === null) ? (n as AssignAdapter) : null);
+      return ready(o.memory?.get(toilProject)) ?? ready(o.host.chosen);
+    },
     async run(ctx): Promise<RunResult> {
       const { assignment: a, item } = ctx;
       const adapter = a.adapter as AssignAdapter;
+      try {
+        o.memory?.set(a.toilProject, adapter);
+      } catch {
+        // The run matters more than the memory.
+      }
       const data = o.data(a.toilProject);
       if (!data) throw new RunStopped('error', `Toil UI hasn't synced ${a.toilProject}, so the agent has nothing to read.`, 'Press Sync now in the Sync panel, then assign again.');
       const actor = actorOf(a.id);
@@ -185,6 +196,8 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       let repo: RepoChoice | null = null;
       let start: string | null = null;
       let modePrompt;
+      // One boundary for every fence in this run: the item's and the earlier run's (#666).
+      const boundary = newBoundary();
       if (a.mode === 'implement') {
         repo = await repoNamed(o.execute, a.toilProject, a.repo);
         branch = branchName(item);
@@ -194,12 +207,12 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         rmSync(`${folder}.commit-message.txt`, { force: true });
         start = prepareClone(repo.path, cloneOf(folder));
         workspace = { root: folder };
-        modePrompt = implementPrompt(a.toilProject, item, now(), { repo: repo.name, branch });
+        modePrompt = implementPrompt(a.toilProject, item, now(), { repo: repo.name, branch }, boundary);
       } else {
-        modePrompt = readPrompt(a.mode, a.toilProject, item, now(), a.rules);
+        modePrompt = readPrompt(a.mode, a.toilProject, item, now(), boundary, a.rules);
       }
       // A renewal (#305) carries what the run it renews left, fenced as data.
-      modePrompt = { ...modePrompt, prompt: withEarlierRun(modePrompt.prompt, a.history) };
+      modePrompt = { ...modePrompt, prompt: withEarlierRun(modePrompt.prompt, a.history, boundary) };
       const fingerprint = o.fingerprints ? await o.fingerprints.origin(a.toilProject, assignmentPrompts(a.mode)).catch(() => null) : null;
       const shown = await read('projects show', { toilProject: a.toilProject }, { actor });
       const startedOn = {
@@ -251,7 +264,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       const answer = finish(lines.text, { toilProject: a.toilProject, prompt: a.mode, by, ledger, writes, known: [item.id] });
       const report = { parts: answer.parts, citations: answer.citations, unverified: answer.unverified ?? [], warnings: answer.warnings ?? [] };
       const proposals = [...answer.proposals];
-      if (a.mode === 'investigate' && report.parts.length && !lines.injection) proposals.push(commentProposal(a.toilProject, item, commentText(report.parts, by), writes));
+      if (a.mode === 'investigate' && report.parts.length) proposals.push(commentProposal(a.toilProject, item, commentText(report.parts, by), writes));
 
       let branchInfo: Branch | null = null;
       if (workspace && branch && repo) {
@@ -280,7 +293,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
           }
         }
       }
-      return { report, proposals, questions: lines.questions, injection: lines.injection, usage, startedOn, branch: branchInfo };
+      return { report, proposals, questions: lines.questions, usage, startedOn, branch: branchInfo };
     },
   };
 }

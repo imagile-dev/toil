@@ -17,12 +17,13 @@ import { fileURLToPath } from 'node:url';
 import { FIXTURE_AREAS } from '../src/fixtures/config.ts';
 import { fixtureAgent, noAgent } from './agent.ts';
 import { AgentHost } from './agents/host.ts';
-import { cacheData, pullRequestsOf } from './agents/tools.ts';
+import { cacheData, cacheTools, Ledger, liveTools, prTools, pullRequestsOf, recorded } from './agents/tools.ts';
 import { Cache, CacheError, wipeCacheFiles } from './cache.ts';
 import { areasFrom, settingsFrom } from './config.ts';
 import { createUiServer, type ToilProjectRenames } from './server.ts';
 import { ClassifyService, hostAgents, sampleBackend } from './classify.ts';
 import { CodeService } from './code.ts';
+import { HiddenBlockersService, hostHiddenAgents } from './hidden-blockers.ts';
 import { cacheVerdicts, StandardsService, type JudgeAgents } from './standards.ts';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import type { RulesBackend } from '../src/rules.ts';
@@ -188,15 +189,21 @@ async function main(): Promise<number> {
         ...(fingerprints ? { fingerprints } : {}),
       })
     : undefined;
-  // The agent a "Check with AI agent" press asks (#657): the one chosen in Settings, with no tool at all.
+  // The agent a "Check with AI agent" press asks (#657), with no tool at all: the one the Toil project last used, else
+  // Settings' default, whichever can answer, as every other task picks it (#666).
+  const judgeChoice = (toilProject: string) => {
+    if (!host) return null;
+    const ready = (n: string | null | undefined) => host.adapterChoices().find((a) => a.name === n && a.problem === null);
+    return ready(toilProjectAgents?.get(toilProject)) ?? host.adapterChoices().find((a) => a.name === host.chosen) ?? null;
+  };
   const judgeAgents: JudgeAgents | null = host
     ? {
-        current: () => {
-          const choice = host.adapterChoices().find((a) => a.name === host.chosen);
+        current: (toilProject) => {
+          const choice = judgeChoice(toilProject);
           return choice ? { label: choice.model ? `${choice.label} (${choice.model})` : choice.label, problem: choice.problem } : null;
         },
         run: async ({ toilProject, system, prompt, signal }) => {
-          const choice = host.adapterChoices().find((a) => a.name === host.chosen);
+          const choice = judgeChoice(toilProject);
           if (!choice) throw new Error('No AI agent is set up yet.');
           const done = await host.task({ adapter: choice.name, toilProject, chat: `rules-${randomUUID().slice(0, 12)}`, system, prompt, tools: [], workspace: null, signal, onText: () => undefined });
           return { text: done.text, by: choice.model ? `${choice.label} (${choice.model})` : choice.label };
@@ -216,7 +223,7 @@ async function main(): Promise<number> {
     const data = (toilProject: string) => cacheData(cache!, toilProject);
     const queue = new AssignmentQueue({
       keeper: fileKeeper(dataDir, problems),
-      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, ...(fingerprints ? { fingerprints } : {}) }),
+      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
       items: (toilProject) => data(toilProject)?.items() ?? null,
       people: async (toilProject) => {
         const e = await execute('projects show', { toilProject }, { readOnly: true, caller: CALLER });
@@ -251,6 +258,24 @@ async function main(): Promise<number> {
     assignments = { queue: sample.queue };
   }
 
+  // Find hidden blockers (#666): the agent with the cache's read-only tools; the sample runs its script in the page instead.
+  const hiddenBlockers = cache && host ? new HiddenBlockersService({
+    execute,
+    dataDir: settings.dataDir,
+    agents: hostHiddenAgents(host),
+    ...(toilProjectAgents ? { memory: toilProjectAgents } : {}),
+    source: {
+      items: (toilProject) => cacheData(cache!, toilProject)?.items() ?? null,
+      changes: (toilProject) => cache!.changes(toilProject).flatMap((r) => (r.kind === 'pull-request' ? [{ id: r.id, items: r.items }] : [])),
+      tools: (toilProject) => {
+        const data = cacheData(cache!, toilProject);
+        if (!data) return [];
+        const ledger = new Ledger();
+        return recorded([...cacheTools(toilProject, data, ledger), ...prTools(toilProject, data, ledger), ...liveTools(toilProject, registry.commands, execute, mapIds, ledger)], ledger);
+      },
+    },
+  }) : undefined;
+
   // A toil project renamed from its card or dashboard (#342): Toil UI's own records of it follow toil's rename.
   const renames: ToilProjectRenames | undefined =
     cache && sync && worklog
@@ -261,7 +286,9 @@ async function main(): Promise<number> {
               ? { message: `A sync is running, so ${toilProject} can't be renamed until it ends.`, fix: 'Wait for the Sync panel to say the sync finished, then rename it.' }
               : assignments.queue.runningIn(toilProject)
                 ? { message: `An assignment of ${toilProject} is running, so it can't be renamed until it ends.`, fix: 'Wait for it to finish, or stop it from its page, then rename the Toil project.' }
-                : null,
+                : hiddenBlockers?.renameBlocked(toilProject)
+                  ? { message: `${hiddenBlockers.renameBlocked(toilProject)} It can't be renamed until that ends.`, fix: 'Wait for it to finish, then rename the Toil project.' }
+                  : null,
           moved: async (from, to) => {
             const problems: string[] = [];
             const step = (what: string, fn: () => unknown) => {
@@ -273,7 +300,8 @@ async function main(): Promise<number> {
             };
             step('its cache', () => cache!.rename(from, to));
             step('its assignments', () => assignments.queue.renameToilProject(from, to));
-            step('its Analyze agent', () => toilProjectAgents?.rename(from, to));
+            step('its AI agent', () => toilProjectAgents?.rename(from, to));
+            step('its hidden-blocker dismissals', () => hiddenBlockers?.rename(from, to));
             // The pages are folded again under the new name, and the old name's folder, which no toil project holds now, goes.
             await worklog!.reconcileAll().catch((e: unknown) => problems.push(`Toil UI couldn't fold the worklog again under ${to}: ${e instanceof Error ? e.message : String(e)}`));
             return problems;
@@ -307,7 +335,8 @@ async function main(): Promise<number> {
     usage,
     assignments,
     // Sorting work into categories (#566): toil's own classify commands with the chosen agent, or the sample's script, which writes nothing.
-    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids), code: new CodeService({ execute, dataDir: settings.dataDir }), synced: (toilProject) => (cache!.states().some((s) => s.name === toilProject) ? { items: cache!.items(toilProject), changes: pullRequestsOf(cache!.changes(toilProject)) } : null) }) : sampleBackend(),
+    ...(hiddenBlockers ? { hiddenBlockers } : {}),
+    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, ...(toilProjectAgents ? { memory: toilProjectAgents } : {}), cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids), code: new CodeService({ execute, dataDir: settings.dataDir }), synced: (toilProject) => (cache!.states().some((s) => s.name === toilProject) ? { items: cache!.items(toilProject), changes: pullRequestsOf(cache!.changes(toilProject)) } : null) }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
     board: cache ? new BoardService({ execute, written: (toilProject, item) => rereads.mark(toilProject, [item]) }) : sampleBoard(),
     standards,
@@ -334,7 +363,7 @@ async function main(): Promise<number> {
   process.stdout.write(
     [
       `Toil UI ${__TOIL_UI_VERSION__} (beta, local only), on toil ${toilVersion}`,
-      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
+      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply, a hidden blocker\'s Link), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
       ...(cache ? [`The cache is ${cache.paths.db}, kept ${settings.retentionDays} days after each sync; toil-ui wipe deletes it.`] : []),
       '',
       'Open this URL in your browser. It holds no secret: your browser is let in by a cookie signed with the key in the data folder, and anything running as you on this machine can reach Toil UI too:',

@@ -93,6 +93,7 @@ import { ClassifyRefusal, MAX_ITEMS, type ClassifyBackend } from './classify.ts'
 import { StandardsRefusal } from './standards.ts';
 import type { RulesApi } from '../src/rules.ts';
 import { BoardRefusal, type BoardBackend } from './board.ts';
+import { HiddenRefusal, type HiddenBlockersService } from './hidden-blockers.ts';
 import { isMoveColumn } from '../src/board-api.ts';
 import { AssignError } from '../src/assign/queue.ts';
 import { CHAT_ID, UsageSettingsError, type AnswerUsage, type ChatTurn } from '../src/model-usage.ts';
@@ -119,7 +120,7 @@ export interface UiServerOptions {
   agentControl?: AgentControl;
   /** The worklog (#308): the cache's pages, or the sample's. Absent, `api/worklog/*` says there is none. */
   worklog?: WorklogApi;
-  /** The agent last used for each toil project's Analyze (#494): `api/agent/adapters?toil project=` says it, a whole Analyze sets it. Absent with sample data. */
+  /** The agent last used for each toil project, by any task (#494, #666): `api/agent/adapters?toil project=` says it, a whole answer sets it. Absent with sample data. */
   toilProjectAgents?: ToilProjectAgents;
   /** The history of analyses (#395): `api/analyses`, and every Analyze kept as it ends. Absent, Analyze keeps nothing. */
   analyses?: AnalysisKeeper;
@@ -129,6 +130,8 @@ export interface UiServerOptions {
   assignments?: AssignmentControl;
   /** Sorting work into categories (#566): `api/classify/*`, every step through toil's own commands (ui/server/classify.ts). */
   classify?: ClassifyBackend;
+  /** Find hidden blockers (#666): `api/hidden-blockers/*`, an agent's suggestions and a person's decisions (ui/server/hidden-blockers.ts). None with sample data, whose page runs the script itself. */
+  hiddenBlockers?: Pick<HiddenBlockersService, 'view' | 'find' | 'decide' | 'link'>;
   /** Ticket rules (#657): `api/standards`, the rules toil lists for a Toil project and the AI agent's verdicts (ui/server/standards.ts), or the sample's. */
   standards?: Pick<RulesApi, 'read'> & { judge(toilProject: string, request: { items: string[] }, signal?: AbortSignal): ReturnType<RulesApi['judge']> };
   /** The Board's drop (`api/board/move`): the move a person made, applied through toil's own command behind the connection's `writes`, or the sample's refusal of it. */
@@ -342,11 +345,6 @@ function extraOf(body: Record<string, unknown>): AskExtra {
   if (body.adapter !== undefined) {
     if (typeof body.adapter !== 'string' || !ADAPTER_NAMES.includes(body.adapter)) throw new HttpError(400, `There is no adapter ${JSON.stringify(body.adapter)}.`, `Send adapter as one of ${ADAPTER_NAMES.join(', ')}, or leave it out for the one chosen in Settings.`);
     extra.adapter = body.adapter;
-  }
-  if (body.fallback !== undefined) {
-    if (typeof body.fallback !== 'boolean') throw new HttpError(400, 'fallback is true or false.', 'Send fallback: true when the adapter stands in for a default that cannot run, or leave it out.');
-    if (body.fallback && extra.adapter === undefined) throw new HttpError(400, 'fallback names no adapter.', 'Send fallback: true with the adapter it stands in with, or leave it out.');
-    if (body.fallback) extra.fallback = true;
   }
   // What the person is looking at (#567) is checked key by key and never passed on raw: a context that fails is refused with each problem.
   if (body.context !== undefined) {
@@ -656,9 +654,11 @@ export function createUiServer(options: UiServerOptions): UiServer {
         case 'GET classify/ledger':
           json(res, 200, await service.ledger(toilProjectOf(url.searchParams.get('toilProject'))));
           return;
-        case 'GET classify/agents':
-          json(res, 200, await service.agents());
+        case 'GET classify/agents': {
+          const toilProject = url.searchParams.get('toilProject');
+          json(res, 200, await service.agents(toilProject === null ? undefined : toilProjectOf(toilProject)));
           return;
+        }
         default:
       }
       const body = await readJson(req);
@@ -704,6 +704,59 @@ export function createUiServer(options: UiServerOptions): UiServer {
       }
     } catch (e) {
       if (e instanceof ClassifyRefusal) throw new HttpError(e.status, e.message, e.fix);
+      throw e;
+    }
+  };
+
+  /**
+   * `api/hidden-blockers/*` (#666): the page names a Toil project and, to decide or link, a suggestion's key. Never a command,
+   * a connection or an item's text: the server reads the cache, and a link runs the tracker's own command through toil's gate.
+   */
+  const hiddenCall = async (key: string, req: IncomingMessage, res: ServerResponse, url: URL, ctx: RequestContext) => {
+    const service = options.hiddenBlockers;
+    if (!service) throw new HttpError(404, 'This Toil UI looks for no hidden blockers.', 'Start toil-ui with its cache; the sample runs its script in the page.');
+    const shape = 'Send { "toilProject": "<name>" }, with "key" to decide or link and "decision": "dismiss" | "undo" to decide.';
+    const toilProjectOf = (v: unknown): string => {
+      if (typeof v !== 'string' || !TOIL_PROJECT_NAME.test(v)) throw new HttpError(400, 'Name the Toil project by its name.', shape);
+      return v;
+    };
+    const keyOf = (v: unknown): string => {
+      if (typeof v !== 'string' || !v || v.length > 700) throw new HttpError(400, "Name the suggestion by its key.", shape);
+      return v;
+    };
+    try {
+      if (key === 'GET hidden-blockers') {
+        json(res, 200, await service.view(toilProjectOf(url.searchParams.get('toilProject'))));
+        return;
+      }
+      const body = await readJson(req);
+      switch (key) {
+        case 'POST hidden-blockers/find': {
+          only(body, ['toilProject', 'adapter'], 'Find takes toilProject and adapter', shape);
+          if (typeof body.adapter !== 'string' || !/^[a-z]{2,20}$/.test(body.adapter)) throw new HttpError(400, 'Find needs the AI agent the person picked.', 'Send adapter as claude, copilot or codex.');
+          const toilProject = toilProjectOf(body.toilProject);
+          json(res, 200, await service.view(toilProject, await service.find(toilProject, body.adapter, ctx.signal)));
+          return;
+        }
+        case 'POST hidden-blockers/decide': {
+          only(body, ['toilProject', 'key', 'decision'], 'A decision takes toilProject, key and decision', shape);
+          if (body.decision !== 'dismiss' && body.decision !== 'undo') throw new HttpError(400, 'decision is dismiss or undo.', shape);
+          const toilProject = toilProjectOf(body.toilProject);
+          json(res, 200, await service.view(toilProject, await service.decide(toilProject, keyOf(body.key), body.decision)));
+          return;
+        }
+        case 'POST hidden-blockers/link': {
+          only(body, ['toilProject', 'key'], 'A link takes toilProject and key', shape);
+          const toilProject = toilProjectOf(body.toilProject);
+          const done = await service.link(toilProject, keyOf(body.key), ctx.signal);
+          json(res, 200, { view: await service.view(toilProject, done.state), ok: done.ok, message: done.message, fix: done.fix });
+          return;
+        }
+        default:
+          throw new HttpError(404, `There is no ${key} in the API.`, 'The hidden-blockers routes are GET hidden-blockers and POST hidden-blockers/find, decide and link.');
+      }
+    } catch (e) {
+      if (e instanceof HiddenRefusal) throw new HttpError(e.status, e.message, e.fix);
       throw e;
     }
   };
@@ -764,6 +817,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
     if (await assignmentRoute(key, req, res, url, options.assignments, { readJson, json, headers: SECURITY_HEADERS })) return;
     if (/^(GET|POST) classify\//.test(key)) return classifyCall(key, req, res, url, ctx);
     if (key === 'POST board/move') return boardCall(req, res, ctx);
+    if (/^(GET|POST) hidden-blockers(\/|$)/.test(key)) return hiddenCall(key, req, res, url, ctx);
     switch (key) {
       case 'GET info':
         json(res, 200, serverInfo());
@@ -795,8 +849,9 @@ export function createUiServer(options: UiServerOptions): UiServer {
         const extra = extraOf(body);
         // Analyze is kept in the history once its answer is whole (#395); the answer's last line names the record.
         const keep = body.prompt === ANALYZE && options.analyses ? kept(options.analyses, body.toilProject, new Date().toISOString()) : null;
-        // The adapter a whole answer was asked of, Analyze or an ordinary question, is the toil project's next default (#494); a fallback was nobody's choice.
-        const remember = extra.adapter && !extra.fallback && options.toilProjectAgents ? rememberer(options.toilProjectAgents, body.toilProject, extra.adapter) : null;
+        // The adapter a whole answer came from, Analyze or an ordinary question, named or Settings' default, is the toil project's next default for every task (#494, #666).
+        const used = extra.adapter ?? agent.adapterOptions?.().chosen ?? null;
+        const remember = used && ADAPTER_NAMES.includes(used) && options.toilProjectAgents ? rememberer(options.toilProjectAgents, body.toilProject, used) : null;
         if (body.stream === true && agent.stream) {
           const answers = agent.stream(ctx, body.toilProject, body.prompt, style, chat, extra);
           const remembered = remember ? remember.stream(answers, ctx.signal) : answers;

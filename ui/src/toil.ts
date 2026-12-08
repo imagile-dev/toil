@@ -17,7 +17,7 @@
 import type { Envelope } from '../../src/core/envelope.ts';
 
 export type { Envelope } from '../../src/core/envelope.ts';
-export type { AuthorKind, Change, ChecksState, LinkType, Person, Review, Reviewer, StatusCategory, Transition, WorkItem, WorkItemType } from '../../src/core/owi/types.ts';
+export type { AuthorKind, Change, ChecksState, Link, LinkType, Person, Review, Reviewer, StatusCategory, Transition, WorkItem, WorkItemType } from '../../src/core/owi/types.ts';
 import type { Change } from '../../src/core/owi/types.ts';
 
 /**

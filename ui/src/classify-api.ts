@@ -58,6 +58,18 @@ export interface AgentChoice {
   label: string;
   ready: boolean;
   problem: string | null;
+  /** The one a run starts on unless the person picks another: the agent this Toil project last used for any task, else Settings' default. */
+  preferred?: boolean;
+}
+
+/**
+ * Marks the agent a run starts on: the one the Toil project last used, else Settings' default, whichever can run here.
+ * With neither, none is marked and the person picks: no task ever picks an agent for them.
+ */
+export function markPreferred(list: AgentChoice[], remembered: string | null | undefined, chosen: string | null | undefined): AgentChoice[] {
+  const ready = (n: string | null | undefined) => (n && list.some((a) => a.name === n && a.ready) ? n : null);
+  const pick = ready(remembered) ?? ready(chosen);
+  return list.map((a) => (a.name === pick ? { ...a, preferred: true } : a));
 }
 
 /** What the agent answered for the items it was asked about, after every id and category was checked. */
@@ -161,7 +173,8 @@ export interface ClassifyApi {
    */
   correct(toilProject: string, change: { item: WorkItem; context: WorkItem[]; to: string | null; reason: string }): Promise<void>;
   /** The adapters the agent can be asked on; empty with none. */
-  agents(): Promise<AgentChoice[]>;
+  /** The agents, the one this Toil project starts on marked `preferred`. */
+  agents(toilProject: string): Promise<AgentChoice[]>;
   ask(toilProject: string, items: WorkItem[], adapter?: string): Promise<AgentAnswers>;
   plan(toilProject: string, work: ApplyWork): Promise<ApplyPlan>;
   /** Applies exactly the plan `plan` returned under this id; an id the server no longer keeps is refused. */
