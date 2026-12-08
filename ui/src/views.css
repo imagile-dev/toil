@@ -201,8 +201,10 @@
 .card--moving { opacity: 0.8; }
 .card-moving { margin: 0; padding: 0 0.6rem 0.5rem; font-size: 0.8125rem; color: var(--muted); }
 /* What the last drop did, kept in view while the board is: a confirmation with its Undo, or a refusal that stays until dismissed. */
+/* A refusal (a failure, or an item that changed since it was read) is tinted as a whole surface, never one edge (principle 11). */
 .board-notice { position: sticky; top: 0.5rem; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
-.board-notice--failed { border-color: var(--edge-danger); background: var(--tint-danger); }
+.board-notice--failed,
+.board-notice--changed { border-color: var(--edge-danger); background: var(--tint-danger); }
 .board-notice > p { margin: 0; flex: 1 1 16rem; }
 
 /* Aging. */

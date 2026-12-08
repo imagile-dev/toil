@@ -106,7 +106,10 @@ gets made again in the next place it applies.
    aggregate command that decides on the caller's behalf which services to ask. Options
    stay few for the same reason: a flag earns its place only when the caller can't get
    the result from what's already there (`--select`, a pipe, a file, a second call).
-   No second way to do the same thing, and no mode that makes the choice for one kind
+   A second call doesn't count when what matters is how close it sits to the write: a
+   check toil can make closer to the write than the caller can, or one the server has to
+   get in the same request, earns its flag (`--if-unchanged-since`, the maintainer's
+   call, 2026-11-19, #667). No second way to do the same thing, and no mode that makes the choice for one kind
    of caller; when two options overlap, they fold into one, through principle 7's
    deprecation path (the maintainer's call, 2026-11-16, #622). → dependency analysis
    split by source, stdin / `--input-file` composition, one flag per idea (`integrations`

@@ -237,9 +237,13 @@ Work items (`<id>` is the work item id):
   created, and a failed link is only an `ADO_PARENT_LINK_FAILED` warning, with the item
   already created. Services takes neither.
 - `work-item update <id>`: Set fields (`--field name=value` repeatable). Server also
-  takes `--input-file`; Services also takes `--rev <n>`, which adds a JSON Patch `test`
-  of the revision first, so the server refuses the whole change if someone else changed
-  the item since you read it.
+  takes `--input-file`; Services also takes `--rev <n>`, which is deprecated: it does
+  what `--if-unchanged-since` does from a revision number, still works with a
+  `DEPRECATED_FLAG` warning, and goes in a later release.
+- `update`, `transition` and `assign` all take `--if-unchanged-since <instant>` on both
+  deployments: toil reads the item's `System.ChangedDate` and revision, refuses with
+  `CHANGED_SINCE_READ` if it changed after the instant, and otherwise sends the change
+  after a `test` of the revision it read (`core.md`, **Writing over a newer change**).
 - `work-item transition <id>`: Set `--state`, or `--to <intent-or-status>` (`start`,
   `review`, `done`, `reopen` or a state name), resolved against the states the item's
   own type has (`core.md`, **Moving work items by intent**).
@@ -506,7 +510,7 @@ toil ado work-item get-many 42 7 --fields System.Title,System.State
 toil ado pipeline run 5 --branch main --wait --allow-write
 toil ado run logs 101 --log-id 3
 # On a Services connection (--connection imagile-ado, or make it the default)
-toil ado --project Imagile work-item update 42 --field state=Active --rev 3 --allow-write --connection imagile-ado
+toil ado --project Imagile work-item update 42 --field state=Active --if-unchanged-since 2026-11-19T10:15:00.000Z --allow-write --connection imagile-ado
 toil ado --project Imagile --repo imagile-api pr merge 42 --strategy squash --delete-source --allow-write --connection imagile-ado
 toil ado --project Imagile sprint list --state current --connection imagile-ado
 toil ado --project Imagile sprint update "Sprint 1" --start 2026-11-16 --end 2026-11-27 --allow-write --connection imagile-ado

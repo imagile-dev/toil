@@ -576,6 +576,10 @@
         {
           "flags": "--input-file <path>",
           "description": "JSON file describing fields to update ({ fields: {...} }); '-' = stdin. CLI flags override matching keys. See: toil jira issue schema"
+        },
+        {
+          "flags": "--if-unchanged-since <instant>",
+          "description": "Refuse the change if the item changed after this instant (its updated time as you read it)"
         }
       ],
       "output": [
@@ -628,6 +632,10 @@
         {
           "flags": "--to <intent-or-status>",
           "description": "start, review, done, reopen or a status name, resolved against this issue's own workflow"
+        },
+        {
+          "flags": "--if-unchanged-since <instant>",
+          "description": "Refuse the change if the item changed after this instant (its updated time as you read it)"
         }
       ],
       "output": [
@@ -844,6 +852,10 @@
         {
           "flags": "--assignee <username>",
           "description": "Assignee username"
+        },
+        {
+          "flags": "--if-unchanged-since <instant>",
+          "description": "Refuse the change if the item changed after this instant (its updated time as you read it)"
         }
       ],
       "output": [
@@ -1010,6 +1022,10 @@
         {
           "flags": "--sprint <id>",
           "description": "Sprint ID (from sprint list)"
+        },
+        {
+          "flags": "--if-unchanged-since <instant>",
+          "description": "Refuse the change if the item changed after this instant (its updated time as you read it)"
         }
       ],
       "output": [
@@ -1308,6 +1324,10 @@
         {
           "flags": "--input-file <path>",
           "description": "JSON file describing fields to update ({ fields: {...} }); '-' = stdin. CLI flags override matching keys. See: toil ado work-item schema"
+        },
+        {
+          "flags": "--if-unchanged-since <instant>",
+          "description": "Refuse the change if the item changed after this instant (its updated time as you read it)"
         }
       ],
       "output": [
@@ -1339,6 +1359,10 @@
         {
           "flags": "--to <intent-or-status>",
           "description": "start, review, done, reopen or a state name, resolved against this work item type's states"
+        },
+        {
+          "flags": "--if-unchanged-since <instant>",
+          "description": "Refuse the change if the item changed after this instant (its updated time as you read it)"
         }
       ],
       "output": [
@@ -1366,6 +1390,10 @@
         {
           "flags": "--assignee <user>",
           "description": "User display name or email"
+        },
+        {
+          "flags": "--if-unchanged-since <instant>",
+          "description": "Refuse the change if the item changed after this instant (its updated time as you read it)"
         }
       ],
       "output": [

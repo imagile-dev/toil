@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { ToilError } from '../../../core/errors.js';
+import { ifUnchangedSinceField, ifUnchangedSinceOption } from '../../../core/precondition.js';
 import { allowWriteField } from '../../../core/run.js';
+import { CHANGED_DATE, sendUnchanged, unchangedTest } from '../precondition.js';
 import { adoMoves, intentOf, oneOfTransition, resolveTransition, type AdoState, type TransitionReport } from '../../../core/transition-intent.js';
 import { adoArea } from '../area.js';
 import { API, API_COMMENTS, PATCH, ado, adoFeed, adoSkipPages, baseUrlOf, cursorField, enc, exampleCursor, limitField, pageOf, pageOptions, projectPath, toInt, where, type AdoContext } from './client.js';
@@ -36,6 +38,15 @@ export function getWorkItem(ctx: AdoContext, collection: string, id: number): Pr
 
 export function updateWorkItem(ctx: AdoContext, collection: string, id: number, patch: JsonPatchOp[]): Promise<WorkItem> {
   return ado<WorkItem>(ctx, `/${enc(collection)}/_apis/wit/workitems/${enc(id)}?api-version=${API}`, { method: 'PATCH', json: patch, headers: PATCH });
+}
+
+/**
+ * The same patch, after the --if-unchanged-since check, with its `test` of the revision just read put first
+ * (../precondition.ts). With no instant it is updateWorkItem.
+ */
+async function updateUnchanged(ctx: AdoContext, collection: string, id: number, since: string | undefined, patch: JsonPatchOp[]): Promise<WorkItem> {
+  const unchanged = await unchangedTest(ctx, id, since, () => ado<WorkItem>(ctx, `/${enc(collection)}/_apis/wit/workitems/${enc(id)}?api-version=${API}&fields=${CHANGED_DATE}`));
+  return sendUnchanged(id, since, unchanged, () => updateWorkItem(ctx, collection, id, [...unchanged, ...patch]));
 }
 
 /** A work item's URL as relations store it, built from the configured base URL rather than the server's. */
@@ -146,6 +157,7 @@ export const workUpdateCommand = adoArea.command({
     id: idInput,
     field: fieldInput('Field to update as name=value (repeatable)'),
     inputFile: z.string().optional().describe(INPUT_FILE_UPDATE),
+    ...ifUnchangedSinceField,
     ...allowWriteField,
   }),
   writes: true,
@@ -153,10 +165,12 @@ export const workUpdateCommand = adoArea.command({
   options: [
     { flags: '--field <name=value>', field: 'field', description: 'Field to update (repeatable) (default: [])' },
     { flags: '--input-file <path>', field: 'inputFile', description: INPUT_FILE_UPDATE },
+    ifUnchangedSinceOption,
   ],
   examples: [
     { ...W, id: '42', field: ['state=Active', 'Story Points=5'] },
     { ...W, id: '42', inputFile: 'work-item.json', field: ['Title=Flag wins'] },
+    { ...W, id: '42', field: ['Title=Flag wins'], ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
     const { collection } = where(ctx);
@@ -166,7 +180,7 @@ export const workUpdateCommand = adoArea.command({
     for (const [k, v] of Object.entries(json?.fields ?? {})) jsonFields[k] = await resolveAtFileRef(v, ctx.files);
     const { merged, overrides } = mergeWithOverrides(jsonFields, parseFieldArgs(input.field ?? []));
     reportOverrides(ctx, overrides);
-    return updateWorkItem(ctx, collection, toInt(input.id), buildFieldPatch(merged, ctx.connection.fieldAliases));
+    return updateUnchanged(ctx, collection, toInt(input.id), input.ifUnchangedSince, buildFieldPatch(merged, ctx.connection.fieldAliases));
   },
 });
 
@@ -182,6 +196,7 @@ export const workTransitionCommand = adoArea.command({
     id: idInput,
     state: z.string().optional().describe('New state (e.g. Active, Resolved, Closed)'),
     to: z.string().min(1).optional().describe("Intent (start, review, done, reopen) or state name, resolved against this work item type's states"),
+    ...ifUnchangedSinceField,
     ...allowWriteField,
   }),
   writes: true,
@@ -189,10 +204,12 @@ export const workTransitionCommand = adoArea.command({
   options: [
     { flags: '--state <state>', field: 'state', description: 'New state (e.g. Active, Resolved, Closed)' },
     { flags: '--to <intent-or-status>', field: 'to', description: "start, review, done, reopen or a state name, resolved against this work item type's states" },
+    ifUnchangedSinceOption,
   ],
   examples: [
     { ...W, id: '42', state: 'Resolved' },
     { ...W, id: '42', to: 'review' },
+    { ...W, id: '42', state: 'Resolved', ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
     if ((input.to === undefined) === (input.state === undefined)) throw oneOfTransition(TRANSITION_HELP, input.to !== undefined);
@@ -211,7 +228,7 @@ export const workTransitionCommand = adoArea.command({
       state = resolved.candidate.id;
       report = resolved.report;
     }
-    const updated = await updateWorkItem(ctx, collection, id, [{ op: 'add', path: '/fields/System.State', value: state }]);
+    const updated = await updateUnchanged(ctx, collection, id, input.ifUnchangedSince, [{ op: 'add', path: '/fields/System.State', value: state }]);
     if (report) ctx.setTransition(report);
     return updated;
   },
@@ -221,12 +238,15 @@ export const workAssignCommand = adoArea.command({
   path: ['ado', 'work-item', 'assign'],
   description: 'Assign a work item to a user',
   toolDescription: 'Sets System.AssignedTo on a work item (display name or email) and returns it.',
-  input: z.object({ id: idInput, assignee: z.string().describe('User display name or email'), ...allowWriteField }),
+  input: z.object({ id: idInput, assignee: z.string().describe('User display name or email'), ...ifUnchangedSinceField, ...allowWriteField }),
   writes: true,
   args: [idArg],
-  options: [{ flags: '--assignee <user>', field: 'assignee', description: 'User display name or email' }],
-  examples: [{ ...W, id: '42', assignee: 'you@example.com' }],
-  run: async (input, ctx) => updateWorkItem(ctx, where(ctx).collection, toInt(input.id), [{ op: 'add', path: '/fields/System.AssignedTo', value: input.assignee }]),
+  options: [{ flags: '--assignee <user>', field: 'assignee', description: 'User display name or email' }, ifUnchangedSinceOption],
+  examples: [
+    { ...W, id: '42', assignee: 'you@example.com' },
+    { ...W, id: '42', assignee: 'you@example.com', ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
+  ],
+  run: async (input, ctx) => updateUnchanged(ctx, where(ctx).collection, toInt(input.id), input.ifUnchangedSince, [{ op: 'add', path: '/fields/System.AssignedTo', value: input.assignee }]),
 });
 
 /** Link type words to Azure DevOps relation names; anything else is sent as a relation name. */

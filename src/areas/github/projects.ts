@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ToilError } from '../../core/errors.js';
+import { checkUnchanged, expectedInstant, ifUnchangedSinceField, ifUnchangedSinceOption, warnUnguarded } from '../../core/precondition.js';
 import { allowWriteField } from '../../core/run.js';
 import { githubArea } from './area.js';
 import { exampleGraphqlCursor, githubGraphql, githubGraphqlList, target, targetOwner, type GitHubContext, type GraphqlConnection } from './client.js';
@@ -224,6 +225,7 @@ const itemFields = (fieldName: string) => `
     field(name: ${JSON.stringify(fieldName)}) { ... on ProjectV2SingleSelectField { id name options { id name } } }
   }
   fieldValueByName(name: ${JSON.stringify(fieldName)}) { ... on ProjectV2ItemFieldSingleSelectValue { name optionId } }
+  content { ... on Issue { number updatedAt repository { nameWithOwner } } ... on PullRequest { number updatedAt repository { nameWithOwner } } ... on DraftIssue { updatedAt } }
 `;
 
 const itemsOfIssue = (fieldName: string) => `
@@ -265,6 +267,8 @@ export interface StatusItem {
     field?: { id?: string; name?: string; options?: Array<{ id: string; name: string }> } | null;
   } | null;
   fieldValueByName?: { name?: string; optionId?: string } | null;
+  /** The issue or pull request on the item: its number, repository and when it last changed, which --if-unchanged-since compares (#667). */
+  content?: { number?: number; updatedAt?: string | null; repository?: { nameWithOwner?: string } } | null;
 }
 
 /**
@@ -336,6 +340,23 @@ export async function projectFieldList(ctx: GitHubContext, owner: string, projec
   return projectsCall(owner, what, () => githubGraphqlList<ProjectFieldNode>(ctx, FIELDS, { owner, project }, (d) => (d as Owner).repositoryOwner?.projectV2?.fields as GraphqlConnection<ProjectFieldNode> | undefined, what));
 }
 
+/**
+ * --if-unchanged-since on a project item (#667): the time compared is the
+ * issue's or pull request's own updatedAt, from the read the command makes
+ * anyway, because that is the `updated` every other read returns and so the
+ * one a caller holds. The project item's own time isn't used: a caller never
+ * sees it, and one Status move would then refuse every later one. Whether
+ * GitHub moves the issue's time when only its Status changes is not documented.
+ */
+async function unchangedItem(ctx: GitHubContext, found: StatusItem, since: string | undefined): Promise<void> {
+  const content = found.content ?? {};
+  const [owner, repo] = (content.repository?.nameWithOwner ?? '').split('/');
+  const item = content.number !== undefined && owner && repo ? `#${content.number} in ${owner}/${repo}` : `project item ${found.id ?? ''}`.trim();
+  const reread = content.number !== undefined && owner && repo ? `toil github issue get ${content.number} --owner ${owner} --repo ${repo}` : 'toil github project items';
+  if (since === undefined) return warnUnguarded(ctx, item, reread);
+  await checkUnchanged({ expected: since, current: async () => content.updatedAt ?? null, item, from: 'updatedAt', reread });
+}
+
 export const projectStatusCommand = githubArea.command({
   path: ['github', 'project', 'status'],
   description: "Set the Status of an issue or pull request on a project (move it between the board's columns)",
@@ -346,6 +367,7 @@ export const projectStatusCommand = githubArea.command({
     number: intText.optional().describe('Issue or pull request number, with the project number'),
     item: z.string().min(1).optional().describe('Project item id (from project items), instead of the project and issue numbers'),
     to: z.string().min(1).describe('The Status option\'s name, such as "In Progress" (case-insensitive; project fields lists them)'),
+    ...ifUnchangedSinceField,
     ...allowWriteField,
   }),
   writes: true,
@@ -356,10 +378,12 @@ export const projectStatusCommand = githubArea.command({
   options: [
     { flags: '--item <id>', field: 'item', description: 'Project item id (from project items), instead of the project and issue numbers' },
     { flags: '--to <status>', field: 'to', description: 'The Status option\'s name, such as "In Progress" (case-insensitive; project fields lists them)' },
+    ifUnchangedSinceOption,
   ],
   examples: [
     { owner: 'imagile', repo: 'toil-probe', project: '3', number: '9', to: 'done', allowWrite: true },
     { item: 'PVTI_abc12345', to: 'Done', allowWrite: true },
+    { item: 'PVTI_abc12345', to: 'Done', ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
   ],
   run: async (input, ctx) => {
     const byItem = input.item !== undefined;
@@ -371,6 +395,7 @@ export const projectStatusCommand = githubArea.command({
         fix: "Pass <project> <number> (toil github project status 3 9 --to Done --owner imagile --repo toil-probe). The project number is the one at the end of the project's address, and 'toil github project list --owner <owner>' lists the owner's projects. Or pass --item <project item id> from 'project items', which needs neither. A Toil project's github projects list does not fill this in.",
       });
     }
+    if (input.ifUnchangedSince !== undefined) expectedInstant(input.ifUnchangedSince);
     // Read only where a path needs it: core refuses a write whose owner came from an unadopted toil project, and --item never uses it.
     let owner = '';
     let found: StatusItem;
@@ -399,6 +424,7 @@ export const projectStatusCommand = githubArea.command({
       }
       found = here;
     }
+    await unchangedItem(ctx, found, input.ifUnchangedSince);
     return setProjectField(ctx, found, 'Status', input.to, owner);
   },
 });

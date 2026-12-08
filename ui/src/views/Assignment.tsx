@@ -423,13 +423,15 @@ function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: 
   // Once applied, the table is a record of what it was and what it became, not a choice still to make.
   const applied = p.status === 'applied';
   const writesOff = writesOffText(p.outcome, area ? sourceLabel(area) : tracker);
+  // After a refusal the column says which copy it shows: the tracker's as read again, or the agent's, known to be out of date (principle 12).
+  const nowHeader = !p.changed ? 'Now' : p.changed.reread ? `In ${p.changed.tracker} now` : 'When the agent read it';
   // Placeholders the agent left in the new text: said on the card, and Apply stays off, so a person fills them before anything is written.
   const gaps = open ? proposalGaps(p) : [];
   return (
     <ProposalCard
       // The agent's note was advice for the person about to apply it; once applied, it no longer is.
       proposal={applied ? { ...p, note: null } : p}
-      kind={STATUS_WORD[p.status]}
+      kind={p.changed && open ? (p.changed.unbased ? `Not checked against ${p.changed.tracker} yet` : `Changed in ${p.changed.tracker} since the agent read it`) : STATUS_WORD[p.status]}
       hideReason={quiet}
       applied={applied}
       lead={
@@ -442,7 +444,7 @@ function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: 
             rowKey={(r) => r.field}
             columns={[
               { header: 'Field', label: 'Field', rowHeader: true, className: 'assign-diff-field', cell: (r) => <FieldName field={r.field} name={fieldName(r.field, toilProject.readiness, area)} /> },
-              { header: applied ? 'Before' : 'Now', label: applied ? 'Before' : 'Now', className: 'assign-diff-value', cell: (r) => (r.before === null ? <Unread className="note" titled /> : r.before === '' ? <span className="note">empty</span> : <DiffSide row={r} side="before" applied={applied} />) },
+              { header: applied ? 'Before' : nowHeader, label: applied ? 'Before' : nowHeader, className: 'assign-diff-value', cell: (r) => (r.before === null ? <Unread className="note" titled /> : r.before === '' ? <span className="note">empty</span> : <DiffSide row={r} side="before" applied={applied} />) },
               { header: applied ? 'After' : 'Proposed', label: applied ? 'After' : 'Proposed', className: 'assign-diff-value', cell: (r) => (r.before === null || r.before === '' ? <span className="assign-after">{richText(r.after)}</span> : <DiffSide row={r} side="after" applied={applied} />) },
             ]}
           />
@@ -453,7 +455,8 @@ function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: 
           <>
             {p.command && p.input && (
               <Button className="btn btn--accent" onPress={onApply} isDisabled={busy || gaps.length > 0}>
-                Apply<span className="sr-only"> {p.title}</span>
+                {p.changed ? 'Apply again' : 'Apply'}
+                <span className="sr-only"> {p.title}</span>
               </Button>
             )}
             <Button className="btn btn--quiet" onPress={onDismiss} isDisabled={busy}>

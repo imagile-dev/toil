@@ -37,6 +37,8 @@ import {
   renewRefusal,
   runMs,
   settledState,
+  trackerName,
+  type AssignedProposal,
   type AdapterChoice,
   type AssignAdapter,
   type AssignedRule,
@@ -155,8 +157,26 @@ export interface QueueOptions {
   people(toilProject: string): Promise<PersonEntry[]>;
   /** The toil project's repositories with a local path, for implement mode. */
   repos(toilProject: string): Promise<RepoChoice[]>;
-  /** Runs one proposal's toil command through the write gate, for this assignment. */
-  apply(assignment: Assignment, proposal: Proposal): Promise<Envelope>;
+  /**
+   * Runs one proposal's toil command through the write gate, for this
+   * assignment, with --if-unchanged-since set to its basedOn where the command
+   * takes it (#667).
+   */
+  apply(assignment: Assignment, proposal: AssignedProposal): Promise<Envelope>;
+  /**
+   * Reads one item afresh from its tracker, as Toil UI maps items, after toil
+   * refused a proposal because the item changed (#667); null when it couldn't
+   * be read. Absent (the sample), a refused proposal stays refused.
+   */
+  reread?(toilProject: string, item: string): Promise<WorkItem | null>;
+  /**
+   * Whether the toil this server runs takes --if-unchanged-since on a command
+   * (#667). A proposal with no basedOn for such a command is read again
+   * before anything is sent, so nothing goes unchecked without a person seeing
+   * the item as it is. Absent (the sample, or a toil from before #667), it is
+   * sent as it always was.
+   */
+  takes?(command: string): boolean;
   /**
    * One ticket rule on one item, with the AI agent's verdict on it now (#657):
    * what "Fix with AI agent" is held to before it queues. Null when the toil
@@ -424,6 +444,7 @@ export class AssignmentQueue {
     // A rewrite that still holds a placeholder would write it into the item; the card says so, and this holds to it.
     const gaps = proposalGaps(p);
     if (gaps.length) throw new AssignError(`That rewrite still has ${gaps.length === 1 ? 'a gap' : `${gaps.length} gaps`} to fill (${gaps.join('; ')}), so it isn't applied.`, 'Answer the questions in the tracker and ask for a new rewrite, or dismiss this one.', 409);
+    if (!p.basedOn && this.o.takes?.(p.command)) return this.changed(r, p, this.o.now(), true);
     const key = `${id}/${proposalId}`;
     if (this.applying.has(key)) throw new AssignError('That proposal is being applied now.', 'Wait for it to finish; its card says what came of it.', 409);
     this.applying.add(key);
@@ -434,12 +455,55 @@ export class AssignmentQueue {
       this.applying.delete(key);
     }
     const at = this.o.now();
+    if (!envelope.ok && envelope.error.code === 'CHANGED_SINCE_READ') return this.changed(r, p, at);
     p.status = envelope.ok ? 'applied' : 'failed';
+    delete p.changed;
     p.outcome = envelope.ok
       ? { at, ok: true, message: `Applied with toil ${p.command}.` }
       : { at, ok: false, message: `${envelope.error.message}${envelope.error.fix ? ` ${envelope.error.fix}` : ''}`, code: envelope.error.code };
     this.note(r, 'proposal', `${envelope.ok ? 'Applied' : 'Tried to apply'}: ${p.title}`, p.outcome.message);
     this.settle(r, `${envelope.ok ? 'Applied' : 'Apply failed'}: ${p.title}`);
+    return this.summary(r);
+  }
+
+  /**
+   * toil refused the proposal because the item changed in the tracker after
+   * the agent read it, and wrote nothing (#667). The item is read again, so
+   * the card shows what it holds now beside what the proposal sets, and the
+   * proposal waits for a person again, based on that read: the next Apply is
+   * theirs, made knowing what changed. Nothing is applied on its own. When the
+   * item can't be read, the proposal keeps its old basedOn, so an Apply is
+   * refused again rather than laid over a copy nobody has seen. `unbased`:
+   * nothing was sent at all, because the proposal had no time to check
+   * against, and the same read gives it one.
+   */
+  private async changed(r: AssignmentRecord, p: AssignedProposal, at: string, unbased = false): Promise<Assignment> {
+    const tracker = trackerName(this.o.items(r.toilProject)?.find((i) => i.id === p.item)?.source.area ?? p.item.split(':')[0]);
+    let fresh: WorkItem | null = null;
+    let why = '';
+    try {
+      fresh = this.o.reread ? await this.o.reread(r.toilProject, p.item) : null;
+    } catch (e) {
+      why = ` ${e instanceof Error ? e.message : String(e)}`;
+    }
+    // A copy with no updated time can't be checked against, so it counts as not read: the old basis stays, and Apply stays refused.
+    if (fresh && !fresh.updated) {
+      fresh = null;
+      why = ` It came back with no time it was last changed.`;
+    }
+    p.changed = { at, tracker, reread: fresh !== null, ...(unbased ? { unbased: true as const } : {}) };
+    const first = unbased ? `Nothing was applied: Toil UI had no time to check it against ${tracker} for newer changes.` : 'Nothing was applied.';
+    if (fresh) {
+      p.status = 'pending';
+      p.diff = proposalDiff(p, fresh);
+      p.basedOn = fresh.updated;
+      p.outcome = { at, ok: false, message: `${first} The table shows what ${tracker} holds now.` };
+    } else {
+      p.status = 'failed';
+      p.outcome = { at, ok: false, message: `${first.slice(0, -1)}, and Toil UI couldn't read it again.${why} Apply again reads it first; nothing is written until it is read.` };
+    }
+    this.note(r, 'proposal', `${unbased ? 'Not checked yet' : 'Changed since the agent read it'}: ${p.title}`, p.outcome.message);
+    this.settle(r, `${unbased ? `Not checked against ${tracker}` : `Changed in ${tracker}`}: ${p.title}`);
     return this.summary(r);
   }
 
@@ -678,11 +742,17 @@ export class AssignmentQueue {
     this.save(r, 'state', previous, 'Working.');
     try {
       const item = this.item(r.toilProject, r.item);
+      // The synced items as the run starts: every proposal is based on these, never on a sync that lands while the agent works.
+      const started = this.o.items(r.toilProject) ?? [];
       const result = await this.o.runner.run({ assignment: this.summary(r), item, signal: controller.signal, record: (e) => this.note(r, e.kind, e.title, e.detail), started: (on) => void ((r.startedOn = on), this.o.keeper.save(r)) });
       if (controller.signal.aborted) throw controller.signal.reason;
       r.report = result.report;
       r.questions = result.questions;
-      r.proposals = result.proposals.map((p) => ({ ...p, status: 'pending' as const, diff: proposalDiff(p, item) }));
+      // Each proposal is based on its item as synced when the run started: that updated time goes with the Apply (#667).
+      r.proposals = result.proposals.map((p) => {
+        const target = p.item === item.id ? item : started.find((i) => i.id === p.item);
+        return { ...p, status: 'pending' as const, diff: proposalDiff(p, target), basedOn: target?.updated ?? null };
+      });
       r.usage = result.usage;
       r.startedOn = result.startedOn;
       r.branch = result.branch;

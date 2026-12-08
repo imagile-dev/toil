@@ -27,6 +27,7 @@ import { cacheVerdicts, StandardsService, type JudgeAgents } from './standards.t
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import type { RulesBackend } from '../src/rules.ts';
 import { BoardService, sampleBoard } from './board.ts';
+import { rereadItem, takesPrecondition, withPrecondition } from './reread.ts';
 import { loadMachineSecret, MachineSecretError } from './machine-secret.ts';
 import { ToilProjectAgents } from './agents/toil-project-agents.ts';
 import { parseSettings, SettingsError, themesNotice, USAGE } from './settings.ts';
@@ -220,6 +221,7 @@ async function main(): Promise<number> {
     // Toil UI's own view of execute(), which names the actor: a toil older than the option ignores it.
     const toilExecute: Execute = execute;
     const data = (toilProject: string) => cacheData(cache!, toilProject);
+    const precondition = takesPrecondition(registry.commands);
     const queue = new AssignmentQueue({
       keeper: fileKeeper(dataDir, problems),
       runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
@@ -229,13 +231,16 @@ async function main(): Promise<number> {
         return e.ok ? readPeople((e.data as { toilProject?: unknown } | null)?.toilProject).people : [];
       },
       repos: (toilProject) => reposOf(execute, toilProject),
-      // The one write an assignment makes, and only on a person's Apply: toil's own command, through its own gate, labelled with the assignment.
+      // The one write an assignment makes, and only on a person's Apply: toil's own command, through its own gate, labelled with the assignment,
+      // and refused by toil if the item changed after the read the proposal was based on (#667).
       // A write that may have landed (it worked, or toil stopped waiting) is read back by key at the next sync, before the rules judge the item again.
       apply: async (a, p) => {
-        const done = await toilExecute(p.command!, { ...p.input, allowWrite: true }, { caller: CALLER, actor: actorOf(a.id) });
+        const done = await toilExecute(p.command!, { ...withPrecondition(precondition, p.command!, p.input!, p.basedOn), allowWrite: true }, { caller: CALLER, actor: actorOf(a.id) });
         if (done.ok || done.error.code === 'TIMEOUT' || done.error.code === 'CANCELLED') rereads.mark(a.toilProject, [a.item]);
         return done;
       },
+      reread: (toilProject, item) => rereadItem({ execute, mapOwi }, toilProject, item),
+      takes: precondition,
       // "Fix with AI agent" (#657) is held to the rule as the AI agent judged it on the item's current text.
       ruleFor: (toilProject, item, standard, rule) => standards.ruleFor(toilProject, item, standard, rule),
       settings: () => queueSettings(dataDir),
@@ -337,7 +342,7 @@ async function main(): Promise<number> {
     ...(hiddenBlockers ? { hiddenBlockers } : {}),
     classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, ...(toilProjectAgents ? { memory: toilProjectAgents } : {}), cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids) }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
-    board: cache ? new BoardService({ execute, written: (toilProject, item) => rereads.mark(toilProject, [item]) }) : sampleBoard(),
+    board: cache ? new BoardService({ execute, takes: takesPrecondition(registry.commands), written: (toilProject, item) => rereads.mark(toilProject, [item]) }) : sampleBoard(),
     standards,
     ...(fingerprints ? { serverStatus: () => fingerprints!.server() } : {}),
     appDir: fileURLToPath(new URL('../app/', import.meta.url)),

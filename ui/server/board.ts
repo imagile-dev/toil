@@ -60,10 +60,12 @@
  * across is a spreadsheet of record that agreed to be read.
  */
 
+import { instant } from '../../src/core/owi/common.ts';
 import { GITHUB_STATUSES, GITHUB_STATUS_FIELD } from '../../src/core/owi/github.ts';
 import { MOVE_INTENT, NO_BOARD_REASON, SAMPLE_MOVE, noBoardNext, type BlockedWhy, type MoveColumn, type MoveOptions, type MoveOutcome, type NextStep } from '../src/board-api.ts';
 import { githubRepos } from '../src/github-repos.ts';
 import type { Envelope, Execute } from '../src/toil.ts';
+import { withPrecondition } from './reread.ts';
 import { CALLER } from './store.ts';
 
 /** A refusal in the words the page shows: what happened, and what to do. */
@@ -80,8 +82,20 @@ export interface BoardBackend {
 
 export interface BoardServiceOptions {
   execute: Execute;
+  /** Whether a command in this toil takes --if-unchanged-since (./reread.ts); absent, no move sends it. */
+  takes?: (command: string) => boolean;
   /** A move was applied: the sync reads the item back by key before anything judges or shows it again (rereads.ts). */
   written?: (toilProject: string, item: string) => void;
+}
+
+/** When the tracker says an item it returned last changed, and its status, from the get each area answers: Jira's issue, Azure DevOps's work item, GitHub's issue. */
+export function stamp(data: unknown): { status: string | null; updated: string | null } {
+  const d = asRecord(data);
+  const f = asRecord(d.fields);
+  const raw = f.updated ?? f['System.ChangedDate'] ?? d.updated_at;
+  const at = instant(raw);
+  const status = asRecord(f.status).name ?? f['System.State'] ?? d.state;
+  return { status: typeof status === 'string' ? status : null, updated: typeof at === 'string' ? at : null };
 }
 
 /** An OWI id is `<connection>:<key>`; connection names are lowercase letters, digits and single hyphens. */
@@ -150,12 +164,18 @@ export class BoardService implements BoardBackend {
 
     if (row.writes !== true) return this.writesOff(connection);
 
-    const input = family === 'jira' ? { toilProject, key, to: MOVE_INTENT[to], allowWrite: true } : { toilProject, id: Number(key), to: MOVE_INTENT[to], allowWrite: true };
-    const done = await this.call(family === 'jira' ? `${area} issue transition` : `${area} work-item transition`, input, { write: true, signal });
+    const command = family === 'jira' ? `${area} issue transition` : `${area} work-item transition`;
+    const plain = family === 'jira' ? { toilProject, key, to: MOVE_INTENT[to], allowWrite: true } : { toilProject, id: Number(key), to: MOVE_INTENT[to], allowWrite: true };
+    // Refused by toil, with nothing sent, if the item changed after the copy the page showed (#667).
+    const input = withPrecondition(this.o.takes ?? (() => false), command, plain, options.basedOn);
+    const reread = () => (family === 'jira' ? this.call(`${area} issue get`, { toilProject, key }, { signal }) : this.call(`${area} work-item get`, { toilProject, id: Number(key) }, { signal }));
+    if (this.unbased(command, options)) return this.changed(key, family === 'jira' ? 'Jira' : 'Azure DevOps', read, true);
+    const done = await this.call(command, input, { write: true, signal });
     if (done.ok) {
       const t = (done.meta as { transition?: { transition?: unknown; toStatus?: unknown } }).transition;
-      return { status: 'applied', transition: typeof t?.transition === 'string' ? t.transition : null, toStatus: typeof t?.toStatus === 'string' ? t.toStatus : null };
+      return { status: 'applied', transition: typeof t?.transition === 'string' ? t.transition : null, toStatus: typeof t?.toStatus === 'string' ? t.toStatus : null, ...(await this.updatedAfter(options, reread)) };
     }
+    if (done.error.code === 'CHANGED_SINCE_READ') return this.changed(key, family === 'jira' ? 'Jira' : 'Azure DevOps', await reread());
     // toil resolves the intent against the item's own workflow before it sends anything, and refuses (INVALID_INPUT) when it is already there, when no move leads there or when several do, listing the moves. Nothing was changed.
     if (done.error.code === 'INVALID_INPUT') {
       return { status: 'proposal', why: 'choices', reason: done.error.message, ...(done.error.fix ? { detail: done.error.fix } : {}) };
@@ -185,6 +205,8 @@ export class BoardService implements BoardBackend {
     const issue = asRecord(read.data);
     const isPull = issue.pull_request !== undefined && issue.pull_request !== null;
     const closed = issue.state === 'closed';
+    const reread = () => this.call('github issue get', { toilProject, owner, repo, number: [n] }, { signal });
+    const takes = this.o.takes ?? (() => false);
 
     // The Toil project's own boards, read the way the loader reads them (src/load.ts): the section's projects, under its owner or the first repository's.
     const shown = await this.call('projects show', { toilProject }, { signal });
@@ -241,18 +263,53 @@ export class BoardService implements BoardBackend {
     }
 
     if (!writesOn) return this.writesOff(connection);
+    if (this.unbased(plan.reopen ? 'github issue reopen' : plan.command, options)) return this.changed(key, 'GitHub', read, true);
     if (plan.reopen) {
-      const reopened = await this.call('github issue reopen', { ...plan.reopen, allowWrite: true }, { write: true, signal });
+      const reopened = await this.call('github issue reopen', { ...withPrecondition(takes, 'github issue reopen', plan.reopen, options.basedOn), allowWrite: true }, { write: true, signal });
+      if (!reopened.ok && reopened.error.code === 'CHANGED_SINCE_READ') return this.changed(key, 'GitHub', await reread());
       if (!reopened.ok) throw new BoardRefusal(`${key} was not reopened, so it was not moved: ${reopened.error.message}`, `${reopened.error.fix ?? 'Check GitHub before trying again.'} Nothing was changed.`.trim(), reopened.error.code === 'WRITE_DISABLED' ? 403 : 502);
       const moved = await this.call(plan.command, { ...plan.input, allowWrite: true }, { write: true, signal });
-      if (moved.ok) return { status: 'applied', transition: null, toStatus: plan.toStatus, reopened: true };
+      if (moved.ok) return { status: 'applied', transition: null, toStatus: plan.toStatus, reopened: true, ...(await this.updatedAfter(options, reread)) };
       throw new BoardRefusal(`${key} was reopened, but its Status was not set to ${plan.toStatus}: ${moved.error.message}`, `${moved.error.fix ?? ''} The issue is open again and its Status is unchanged, so drop the card on the column again, or set it with toil github project status.`.trim(), moved.error.code === 'WRITE_DISABLED' ? 403 : 502);
     }
-    const done = await this.call(plan.command, { ...plan.input, allowWrite: true }, { write: true, signal });
-    if (done.ok) return { status: 'applied', transition: null, toStatus: plan.toStatus, ...(plan.mayClose ? { mayClose: true as const } : {}) };
+    const done = await this.call(plan.command, { ...withPrecondition(takes, plan.command, plan.input, options.basedOn), allowWrite: true }, { write: true, signal });
+    if (done.ok) return { status: 'applied', transition: null, toStatus: plan.toStatus, ...(plan.mayClose ? { mayClose: true as const } : {}), ...(await this.updatedAfter(options, reread)) };
+    if (done.error.code === 'CHANGED_SINCE_READ') return this.changed(key, 'GitHub', await reread());
     // As above: toil refused before anything was sent, and says what to pass instead.
     if (done.error.code === 'INVALID_INPUT') return { status: 'proposal', why: 'choices', reason: done.error.message, ...(done.error.fix ? { detail: done.error.fix } : {}) };
     throw new BoardRefusal(done.error.message, done.error.fix ?? 'Check GitHub before trying again.', done.error.code === 'WRITE_DISABLED' ? 403 : 502);
+  }
+
+  /** The item's updated time after a move, read back only when the drop sent the copy it was based on: an Undo is then based on the move. */
+  private async updatedAfter(options: MoveOptions, reread: () => Promise<Envelope>): Promise<{ updated?: string | null }> {
+    if (options.basedOn === undefined) return {};
+    const read = await reread();
+    return { updated: read.ok ? stamp(read.data).updated : null };
+  }
+
+  /**
+   * A drop with no updated time to base it on, to a toil that could check one (#667): nothing is sent unchecked
+   * unless the person chose it. A toil from before #667 can't check, and moves as it always did (the decisions file).
+   */
+  private unbased(command: string, options: MoveOptions): boolean {
+    return options.basedOn === undefined && options.unchecked !== true && (this.o.takes ?? (() => false))(command);
+  }
+
+  /**
+   * The item changed after the copy the page showed, or the page had no time to check against (`unbased`): nothing was
+   * sent, and the page is told what it holds now, so it can ask before moving it on that copy.
+   */
+  private changed(key: string, tracker: string, read: Envelope, unbased = false): MoveOutcome {
+    const now = read.ok ? stamp(read.data) : { status: null, updated: null };
+    const is = now.status ? `, and is now ${now.status}` : '';
+    return {
+      status: 'changed',
+      reason: unbased
+        ? `Toil UI couldn't tell whether ${key} changed in ${tracker} since it was read${is}, so it wasn't moved.`
+        : `${key} changed in ${tracker} since Toil UI last read it${is}, so it wasn't moved.`,
+      now,
+      ...(unbased ? { unbased: true as const } : {}),
+    };
   }
 
   private writesOff(connection: string): MoveOutcome {

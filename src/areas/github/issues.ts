@@ -1,6 +1,7 @@
 import { apiPath } from '../../core/api-path.js';
 import { z } from 'zod';
 import { ToilError } from '../../core/errors.js';
+import { checkUnchanged, ifUnchangedSinceField, ifUnchangedSinceOption, warnUnguarded } from '../../core/precondition.js';
 import { allowWriteField } from '../../core/run.js';
 import { githubArea } from './area.js';
 import { github, target, type GitHubContext } from './client.js';
@@ -177,8 +178,22 @@ export const removeAssigneesCommand = githubArea.command({
  * sandbox issue: close without --allow-write was refused, then close (with
  * --reason not-planned) and reopen each answered 200 with the state changed.
  */
-function setIssueState(ctx: GitHubContext, number: number | string, state: 'open' | 'closed', stateReason?: 'completed' | 'not_planned') {
+async function setIssueState(ctx: GitHubContext, number: number | string, state: 'open' | 'closed', since: string | undefined, stateReason?: 'completed' | 'not_planned') {
   const { owner, repo } = target(ctx);
+  const n = parseIntText(number);
+  // --if-unchanged-since: GitHub has no conditional edit, so updated_at is read just before the PATCH (#667).
+  const item = `GitHub issue ${owner}/${repo}#${n}`;
+  const reread = `toil github issue get ${n} --owner ${owner} --repo ${repo}`;
+  if (since === undefined) warnUnguarded(ctx, item, reread);
+  else {
+    await checkUnchanged({
+      expected: since,
+      current: async () => (await github<{ updated_at?: unknown }>(ctx, apiPath`/repos/${owner}/${repo}/issues/${n}`)).updated_at ?? null,
+      item,
+      from: 'updated_at',
+      reread,
+    });
+  }
   return github(ctx, apiPath`/repos/${owner}/${repo}/issues/${parseIntText(number)}`, { method: 'PATCH', json: { state, ...(stateReason !== undefined ? { state_reason: stateReason } : {}) } });
 }
 
@@ -187,25 +202,30 @@ const closeReasonText = 'Why it is closed (choices: "completed", "not-planned"; 
 export const closeIssueCommand = githubArea.command({
   path: ['github', 'issue', 'close'],
   description: "Close an issue (a pull request's number closes the pull request)",
-  input: z.object({ number: itemNumber, reason: z.enum(['completed', 'not-planned']).optional().describe(closeReasonText), ...allowWriteField }),
+  input: z.object({ number: itemNumber, reason: z.enum(['completed', 'not-planned']).optional().describe(closeReasonText), ...ifUnchangedSinceField, ...allowWriteField }),
   writes: true,
   args: [itemNumberArg],
-  options: [{ flags: '--reason <reason>', field: 'reason', description: closeReasonText }],
+  options: [{ flags: '--reason <reason>', field: 'reason', description: closeReasonText }, ifUnchangedSinceOption],
   examples: [
     { owner: 'imagile', repo: 'toil-probe', number: '9', allowWrite: true },
     { owner: 'imagile', repo: 'toil-probe', number: '9', reason: 'not-planned', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', ifUnchangedSince: '2026-11-01T00:00:00Z', allowWrite: true },
   ],
-  run: async (input, ctx) => setIssueState(ctx, input.number, 'closed', input.reason === undefined ? undefined : input.reason === 'not-planned' ? 'not_planned' : 'completed'),
+  run: async (input, ctx) => setIssueState(ctx, input.number, 'closed', input.ifUnchangedSince, input.reason === undefined ? undefined : input.reason === 'not-planned' ? 'not_planned' : 'completed'),
 });
 
 export const reopenIssueCommand = githubArea.command({
   path: ['github', 'issue', 'reopen'],
   description: "Reopen a closed issue (a pull request's number reopens the pull request)",
-  input: z.object({ number: itemNumber, ...allowWriteField }),
+  input: z.object({ number: itemNumber, ...ifUnchangedSinceField, ...allowWriteField }),
   writes: true,
   args: [itemNumberArg],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '9', allowWrite: true }],
-  run: async (input, ctx) => setIssueState(ctx, input.number, 'open'),
+  options: [ifUnchangedSinceOption],
+  examples: [
+    { owner: 'imagile', repo: 'toil-probe', number: '9', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', ifUnchangedSince: '2026-11-01T00:00:00Z', allowWrite: true },
+  ],
+  run: async (input, ctx) => setIssueState(ctx, input.number, 'open', input.ifUnchangedSince),
 });
 
 export const issueCommands = [createRepoCommand, createIssueCommand, addLabelsCommand, removeLabelCommand, addAssigneesCommand, removeAssigneesCommand, closeIssueCommand, reopenIssueCommand];

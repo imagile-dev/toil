@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { ToilError } from '../../../core/errors.js';
+import { ifUnchangedSinceField, ifUnchangedSinceOption } from '../../../core/precondition.js';
 import { allowWriteField } from '../../../core/run.js';
+import { unchanged } from './issues.js';
 import { jiraArea } from '../area.js';
 import * as client from './client.js';
 import { asInt } from './input.js';
@@ -66,15 +68,22 @@ export const setSprint = jiraArea.command({
   input: z.object({
     key: z.string().describe('Issue key, e.g. PROJ-123'),
     sprint: z.union([z.number(), z.string()]).describe('Sprint id, from sprint list'),
+    ...ifUnchangedSinceField,
     ...allowWriteField,
   }),
   writes: true,
   args: [{ name: 'key', field: 'key', description: 'Issue key' }],
   options: [
     { flags: '--sprint <id>', field: 'sprint', description: 'Sprint ID (from sprint list)' },
+    ifUnchangedSinceOption,
   ],
-  examples: [{ key: 'PROJ-123', sprint: 42, allowWrite: true }],
+  examples: [
+    { key: 'PROJ-123', sprint: 42, allowWrite: true },
+    { key: 'PROJ-123', sprint: 42, ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
+  ],
   run: async (input, ctx) => {
+    // Moving an issue to another sprint replaces the one it was in, so it is checked like any other replace (#667).
+    await unchanged(ctx, input.key, input.ifUnchangedSince);
     await client.setSprint(ctx, asInt(input.sprint), [input.key]);
     // A string, as it always was: scripts compare it to what they passed.
     return { updated: input.key, sprint: String(input.sprint) };

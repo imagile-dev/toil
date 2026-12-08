@@ -140,9 +140,9 @@ listed when writes are on, and `allowWrite: true` stands in for the flag.
 | `issue get` | `<key...>` (up to 100) | The issue as Jira returns it; registered custom fields under their friendly names. On Cloud plus `descriptionText`. With several keys, `{ issues, errors }` |
 | `issue history` | `<key> --limit --cursor` | The issue's change history: `id`, `author`, `created`, `items` |
 | `issue create` ✎ | `--project --type --summary --description --priority --assignee <user> --labels --parent --field (repeatable) --fields-file --input-file` | The created issue, read back (on Cloud plus `descriptionText`) |
-| `issue update` ✎ | `<key> --summary --description --priority --assignee <user> --labels --field --fields-file --input-file` | `{ updated }` |
+| `issue update` ✎ | `<key> --summary --description --priority --assignee <user> --labels --field --fields-file --input-file --if-unchanged-since` | `{ updated }` |
 | `issue schema` | `--deployment <server\|cloud> --example-only` | `{ schema, example }` for `--input-file`, or just the example; needs no connection, so it takes the deployment as a flag (Data Center by default) |
-| `issue transition` ✎ | `<key> --transition <name-or-id>` or `--to <intent-or-status>` | `{ transitioned, transition }`; with `--to`, `meta.transition` says what it resolved to |
+| `issue transition` ✎ | `<key> --transition <name-or-id>` or `--to <intent-or-status>`, `--if-unchanged-since` | `{ transitioned, transition }`; with `--to`, `meta.transition` says what it resolved to |
 | `issue transitions` | `<key>` | Transitions available now |
 | `issue comment` ✎ | `<key> --body` | The comment (on Cloud plus `bodyText`) |
 | `issue comments` | `<key> --limit --cursor` | Every comment, or a page of them (on Cloud each with `bodyText`) |
@@ -150,14 +150,14 @@ listed when writes are on, and `allowWrite: true` stands in for the flag.
 | `issue search` | `--jql` or `--jql-file`, `--limit --start-at --cursor --updated-since --changelog --fields --more-fields` | Data Center: `{ issues, total, startAt, maxResults }`. Cloud: `{ issues, maxResults, isLast }`. `--start-at` is Data Center only |
 | `issue label` ✎ / `issue unlabel` ✎ | `<key> --labels a,b` | `{ updated, labelsAdded }` / `{ updated, labelsRemoved }` |
 | `issue categorize` ✎ | `--input-file <path>` | `{ connection, scheme, field, changed, unchanged, failed, skipped, counts }`: applies a classification plan; see **Categorizing issues** |
-| `issue assign` ✎ | `<key> --assignee <user>` | `{ assigned, assignee }`: a username on Data Center, an accountId on Cloud |
+| `issue assign` ✎ | `<key> --assignee <user> --if-unchanged-since` | `{ assigned, assignee }`: a username on Data Center, an accountId on Cloud |
 | `issue link` ✎ | `<key> --target --type` | `{ linked, to, type }` |
 | `issue attach` ✎ | `<key> --input-file` | The attachments created |
 | `issue attachments` | `<key>` | Attachments (id, filename, size, mimeType, content) |
 | `issue download` | `<key> <attachment-id> --dir` | `{ saved, filename, size }`; saves to `.toil/` by default |
 | `issue fields` | `--discover --custom-only --project --issue-type` | Registered fields, or Jira's field list with `suggestedType` and `allowedValues` |
 | `field discover` | `--project <key>` (`--per-type 1-3`, `--limit`) or `--issue <key>` (repeatable) | `{ issueTypes, fields, commands }`: per issue type, the custom fields that hold a value on the sample, each with an example, an alias and the OWI field it likely is; see **Finding custom fields** |
-| `issue set-sprint` ✎ | `<key> --sprint <id>` | `{ updated, sprint }` |
+| `issue set-sprint` ✎ | `<key> --sprint <id> --if-unchanged-since` | `{ updated, sprint }` |
 | `project list` (Cloud) | `--query --limit --cursor` | Every visible project, or a page of them |
 | `project get` (Cloud) | `<project>` | The project |
 | `user search` (Cloud) | `--query --limit --cursor` | One page of matching users, with `accountId` |
@@ -172,6 +172,10 @@ listed when writes are on, and `allowWrite: true` stands in for the flag.
 | `sprint complete` ✎ (Cloud) | `<sprint> --move-open-to <sprint\|backlog>` | `{ sprint, moved, movedTo }`; issues not done move first, then the sprint closes |
 | `api` (Data Center) | `<method> <path> --query key=value (repeatable) --body-file --content-type` | The response body; see **Any endpoint** below. ✎ for `POST`, `PUT`, `PATCH`, `DELETE` |
 | `check-toil-project` | `--toil-project <name\|file>` (or the folder's toil project) | `{ toil project, connection, env, ok, checked, checks, unchecked }`: each project and field id the toil project names, found or not; exit 1 when one is missing |
+
+`issue update`, `transition`, `assign` and `set-sprint` take `--if-unchanged-since <instant>`: toil reads
+the issue's `updated` just before the write and refuses with `CHANGED_SINCE_READ` if it is
+later (`core.md`, **Writing over a newer change**).
 
 Over MCP the same commands are tools named after the path, with spaces and
 hyphens as underscores (`jira_issue_get`, `jira_sprint_list`,

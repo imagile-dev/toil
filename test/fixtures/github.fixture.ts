@@ -117,6 +117,7 @@ export const statusItem = (current: string | null = 'In Progress') => ({
   id: 'PVTI_abc12345',
   project: { id: 'PVT_kwDOabc123453', number: 3, title: 'Roadmap', owner: { __typename: 'Organization', login: 'imagile' }, field: { id: 'PVTSSF_abc12345', name: 'Status', options: projectField().options } },
   fieldValueByName: current === null ? null : { name: current, optionId: projectField().options.find((o) => o.name === current)!.id },
+  content: { number: 9, updatedAt: '2025-01-16T10:00:00Z', repository: { nameWithOwner: 'imagile/toil-probe' } },
 });
 
 const lastPage = { hasNextPage: false, endCursor: 'Y3Vyc29yOjE=' };

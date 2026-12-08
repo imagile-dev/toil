@@ -152,6 +152,92 @@ describe('the assignment queue', () => {
     expect(h.queue.dismiss(a.id, 'p1').state).toBe('done');
   });
 
+  describe('a proposal the tracker changed under (#667)', () => {
+    const changed = (p: Proposal): Envelope =>
+      ({ ok: false, data: null, error: { code: 'CHANGED_SINCE_READ', message: 'Jira issue PAY-107 changed after 2026-10-01T00:00:00.000Z.', fix: 'Read it again.' }, meta: { command: p.command!, durationMs: 0, version: 't', contractVersion: 1 } }) as unknown as Envelope;
+
+    it('is based on the item as the agent read it: its updated time goes with the Apply', async () => {
+      const h = harness();
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      h.runs[0]!.resolve(h.result());
+      await h.tick();
+      expect(h.queue.get(a.id).proposals[0]!.basedOn).toBe(item('corp-jira:PAY-107').updated);
+      await h.queue.apply(a.id, 'p1');
+      expect(h.applied[0]!.proposal).toMatchObject({ basedOn: item('corp-jira:PAY-107').updated });
+    });
+
+    it('is refused, read again, shown against what the item holds now, and waits for a person: nothing is re-applied on its own', async () => {
+      const fresh = { ...item('corp-jira:PAY-107'), updated: '2026-10-13T09:30:00.000Z', native: { fields: { 'Story Points': 8 } } };
+      const reads: string[] = [];
+      let tries = 0;
+      const h = harness({
+        apply: async (_a, p) => (tries++ === 0 ? changed(p) : ok(p.command!)),
+        reread: async (toilProject, id) => (reads.push(`${toilProject} ${id}`), fresh as never),
+      });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      h.runs[0]!.resolve(h.result());
+      await h.tick();
+      const tried = await h.queue.apply(a.id, 'p1');
+      expect(reads).toEqual(['card-payments corp-jira:PAY-107']);
+      expect(tries).toBe(1);
+      expect(tried.state).toBe('needs-you');
+      expect(tried.proposals[0]).toMatchObject({
+        status: 'pending',
+        basedOn: '2026-10-13T09:30:00.000Z',
+        changed: { tracker: 'Jira', reread: true },
+        diff: [{ field: 'Story Points', before: '8', after: '3' }],
+        outcome: { ok: false, message: 'Nothing was applied. The table shows what Jira holds now.' },
+      });
+      // The person's next press applies it, on the copy they were shown.
+      const applied = await h.queue.apply(a.id, 'p1');
+      expect(applied.proposals[0]).toMatchObject({ status: 'applied' });
+      expect(applied.proposals[0]!.changed).toBeUndefined();
+    });
+
+    it('bases a proposal on another item on that item as synced when the run started, not on a sync during the run', async () => {
+      let items = ITEMS;
+      const other = item('corp-jira:PAY-102');
+      const h = harness({ items: () => items }, { proposals: [{ id: 'p2', from: 'agent', item: other.id, title: 'Tidy PAY-102', reason: 'r', command: 'jira issue update', input: { key: 'PAY-102', summary: 'x' }, note: null }] });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      // A sync lands while the agent works, with someone's newer edit to PAY-102.
+      items = ITEMS.map((i) => (i.id === other.id ? { ...i, updated: '2099-01-01T00:00:00.000Z' } : i));
+      h.runs[0]!.resolve(h.result());
+      await h.tick();
+      expect(h.queue.get(a.id).proposals[0]!.basedOn).toBe(other.updated);
+    });
+
+    it('stays refused when the item can\'t be read again, keeping its old basis, so a second Apply is refused too', async () => {
+      const h = harness({ apply: async (_a, p) => changed(p), reread: async () => { throw new Error('corp-jira is unreachable.'); } });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      h.runs[0]!.resolve(h.result());
+      await h.tick();
+      const before = h.queue.get(a.id).proposals[0]!.basedOn;
+      const tried = await h.queue.apply(a.id, 'p1');
+      expect(tried.proposals[0]).toMatchObject({ status: 'failed', basedOn: before, changed: { reread: false }, outcome: { message: expect.stringContaining("couldn't read it again. corp-jira is unreachable.") } });
+    });
+
+    it('with no time to check against, sends nothing, reads the item and asks first; a toil without the flag applies as it always did', async () => {
+      const fresh = { ...item('corp-jira:PAY-107'), updated: '2026-10-13T09:30:00.000Z' };
+      const unsynced = () => ITEMS.map((i) => (i.id === 'corp-jira:PAY-107' ? { ...i, updated: null } : i));
+      const h = harness({ items: unsynced, takes: () => true, reread: async () => fresh as never });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      h.runs[0]!.resolve(h.result());
+      await h.tick();
+      expect(h.queue.get(a.id).proposals[0]!.basedOn).toBeNull();
+      const asked = await h.queue.apply(a.id, 'p1');
+      expect(h.applied).toEqual([]);
+      expect(asked.proposals[0]).toMatchObject({ status: 'pending', basedOn: fresh.updated, changed: { tracker: 'Jira', reread: true, unbased: true }, outcome: { message: 'Nothing was applied: Toil UI had no time to check it against Jira for newer changes. The table shows what Jira holds now.' } });
+      await h.queue.apply(a.id, 'p1');
+      expect(h.applied[0]!.proposal).toMatchObject({ basedOn: fresh.updated });
+
+      const old = harness({ items: unsynced, takes: () => false });
+      const b = await old.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      old.runs[0]!.resolve(old.result());
+      await old.tick();
+      expect((await old.queue.apply(b.id, 'p1')).proposals[0]!.status).toBe('applied');
+    });
+  });
+
   it('fails a run at the time limit, saying so, and a run the runner stopped for its own reason the same way', async () => {
     const h = harness();
     const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });

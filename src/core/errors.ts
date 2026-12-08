@@ -33,6 +33,11 @@ export type ErrorCode =
    * deployment has no such command or flag (`jira project list` on Data Center).
    */
   | 'UNSUPPORTED'
+  /**
+   * A write with `--if-unchanged-since` found the item changed after that
+   * instant, and sent nothing (src/core/precondition.ts, #667).
+   */
+  | 'CHANGED_SINCE_READ'
   | 'INTERNAL';
 
 export class ToilError extends Error {

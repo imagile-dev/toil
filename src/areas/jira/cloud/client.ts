@@ -245,6 +245,12 @@ export async function listTransitions(ctx: JiraCloudContext, key: string): Promi
   return result.transitions ?? [];
 }
 
+/** When the issue last changed (`fields.updated`), and nothing else: the read a write's --if-unchanged-since is checked against. */
+export async function issueUpdated(ctx: JiraCloudContext, key: string): Promise<unknown> {
+  const issue = await jiraCloud<{ fields?: { updated?: unknown } }>(ctx, `${API}/issue/${seg(key)}`, { query: { fields: 'updated' } });
+  return issue.fields?.updated ?? null;
+}
+
 // GET /rest/api/3/issue/{issueIdOrKey}?fields=issuetype,status&expand=transitions
 /** The issue's type and status with the transitions it offers, in one read: what `--to` resolves against. */
 export function issueWithTransitions(ctx: JiraCloudContext, key: string): Promise<JiraIssueWithTransitions> {

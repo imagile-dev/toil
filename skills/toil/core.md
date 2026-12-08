@@ -218,9 +218,44 @@ deletes are never tools. A command that is CLI only and has no connection yet
 or `false`. A value toil can't read as either (`yes`, `on`) leaves writes off and adds a
 `CONFIG_WRITES_UNREADABLE` warning naming the variable or key.
 
+### Writing over a newer change
+
+Someone else may have changed an item since you read it, and a write built on your
+older copy can quietly undo their edit. Before changing an existing work item:
+
+1. **Read it, and keep what you read:** its `updated` time and the current value of
+   every field you will change.
+2. **Say what it overwrites.** `--description`, `--summary`, `--labels`, `--field` and
+   `--assignee` replace the whole value; `transition` and `project status` replace the
+   status, and `set-sprint` the sprint. Tell the person what is there now beside what
+   will replace it.
+3. **Confirm before applying** whenever a person is in the loop.
+4. **Write with `--if-unchanged-since <updated>`** (`ifUnchangedSince` over MCP), the
+   time from step 1. If the item changed after it, the write is refused with
+   `CHANGED_SINCE_READ` and nothing is changed.
+5. **On `CHANGED_SINCE_READ`, never retry as you were.** Read the item again and merge
+   three copies: what you read, what is there now, and what you meant to write. Keep
+   their edit and yours where both fit (a new paragraph they added stays in the
+   description you rewrite). Tell the person what changed and show the merged result,
+   then confirm again and write with the new `updated`. When the two edits truly
+   conflict (both rewrote the same sentence, or moved it to different statuses), ask
+   which wins; don't choose.
+
+A guarded command run without the flag still writes, as it always did, and adds an
+`UNGUARDED_WRITE` warning to `meta.warnings`. The commands are `jira issue update`,
+`transition`, `assign` and `set-sprint`, `ado work-item update`, `transition` and
+`assign`, and `github issue close`, `reopen` and `github project status`. The error's `details` say when the item last
+changed (null when Azure DevOps refused the revision test, which gives no time).
+Azure DevOps checks on the server: toil reads the item and sends the change with a
+JSON Patch `test` of the revision it read, so nothing can slip in between. Jira and
+GitHub have no conditional edit, so toil reads the item's updated time just before
+writing, which leaves the length of one request for a change to land unnoticed.
+Commands that add or remove one value (`label`, `unlabel`, `tag`, `untag`, `comment`)
+never overwrite anything, and don't take it.
+
 ### Exceptions
 
-Exactly four writes don't follow that rule. Each is the maintainer's choice, made
+Exactly four writes don't need both `writes: true` and `--allow-write`. Each is the maintainer's choice, made
 deliberately, and is listed here with how to avoid it.
 
 | Write | What it writes, and when | Why | To avoid it |

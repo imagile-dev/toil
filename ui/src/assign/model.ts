@@ -136,6 +136,27 @@ export interface AssignedProposal extends Proposal {
   diff: DiffRow[];
   /** What happened when a person applied it: toil's envelope, in words, with its error code when it failed (absent on one recorded before codes were kept). */
   outcome?: { at: string; ok: boolean; message: string; code?: string };
+  /**
+   * The item's `updated` time as synced when the run started (#667): Apply sends it as
+   * --if-unchanged-since, so the tracker's copy wins over a stale proposal.
+   * Null when the item had none; absent on a proposal made before #667.
+   */
+  basedOn?: string | null;
+  /**
+   * The item changed in the tracker after the read the proposal was based on,
+   * and toil refused it: when that was found, the tracker's name, and whether
+   * the item was read again (its diff then shows what it holds now, and
+   * basedOn the time of that read). A person applies again, or dismisses it.
+   * `unbased`: nothing was sent because the proposal had no time to check
+   * against, rather than an older one.
+   */
+  changed?: { at: string; tracker: string; reread: boolean; unbased?: true };
+}
+
+/** The tracker an OWI id's area names, as a sentence says it. */
+export function trackerName(area: string | undefined): string {
+  const family = (area ?? '').split('-')[0];
+  return family === 'jira' ? 'Jira' : family === 'ado' ? 'Azure DevOps' : family === 'github' ? 'GitHub' : 'the tracker';
 }
 
 /** The report an investigation (or any run) wrote, with the server's citation checks. */

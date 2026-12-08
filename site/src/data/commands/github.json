@@ -109,6 +109,7 @@
     "flags": [
       "<number>",
       "--reason <reason>",
+      "--if-unchanged-since <instant>",
       "--owner <owner>",
       "--repo <repo>",
       "--allow-write"
@@ -122,6 +123,7 @@
     "connection": true,
     "flags": [
       "<number>",
+      "--if-unchanged-since <instant>",
       "--owner <owner>",
       "--repo <repo>",
       "--allow-write"
@@ -283,6 +285,7 @@
       "[number]",
       "--item <id>",
       "--to <status>",
+      "--if-unchanged-since <instant>",
       "--owner <owner>",
       "--repo <repo>",
       "--allow-write"

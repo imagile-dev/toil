@@ -58,6 +58,7 @@
       "--field <Name=value>",
       "--fields-file <path>",
       "--input-file <path>",
+      "--if-unchanged-since <instant>",
       "--allow-write"
     ]
   },
@@ -71,6 +72,7 @@
       "<key>",
       "--transition <name-or-id>",
       "--to <intent-or-status>",
+      "--if-unchanged-since <instant>",
       "--allow-write"
     ]
   },
@@ -155,6 +157,7 @@
     "flags": [
       "<key>",
       "--assignee <user>",
+      "--if-unchanged-since <instant>",
       "--allow-write"
     ]
   },
@@ -271,6 +274,7 @@
     "flags": [
       "<key>",
       "--sprint <id>",
+      "--if-unchanged-since <instant>",
       "--allow-write"
     ]
   },
