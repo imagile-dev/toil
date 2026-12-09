@@ -23,7 +23,7 @@ import type { Prepared } from './insights.ts';
 import { isPerson } from './people.ts';
 import { PICKUP_DAYS, openQueue, type OpenRow } from './prs.ts';
 import { pointsPhrase, sumPoints, unreadItems, type PointsSum } from '../../../src/core/brief/points.ts';
-import { readiness, type Readiness } from './readiness.ts';
+import { readiness, withRules, type Readiness, type RulesReading } from './readiness.ts';
 import { daysLeft, type Health } from './sprint.ts';
 import { AT_RISK_FROM, statusOf, type Status } from './status.ts';
 import type { Change, Person, WorkItem } from '../toil.ts';
@@ -62,11 +62,13 @@ export interface Ctx {
   ready: Map<string, Readiness>;
   /** Plain words are on: a pull request is a code review. Only the words this module writes follow it. */
   plain: boolean;
+  /** Nothing has been read yet (the toil project has never synced): the sprint and every card are unknown, not absent. */
+  unread: boolean;
 }
 
 const reviewWord = (c: Ctx) => (c.plain ? 'code review' : 'pull request');
 
-export function contextOf(input: { d: ToilProjectData; now: string; byId: Map<string, WorkItem>; h: Health | null; p: Prepared; view: BriefingView; plain?: boolean }): Ctx {
+export function contextOf(input: { d: ToilProjectData; now: string; byId: Map<string, WorkItem>; h: Health | null; p: Prepared; view: BriefingView; plain?: boolean; unread?: boolean; rules?: RulesReading }): Ctx {
   const { d, now, byId } = input;
   const prs = d.pullRequests ?? [];
   return {
@@ -77,10 +79,12 @@ export function contextOf(input: { d: ToilProjectData; now: string; byId: Map<st
     h: input.h,
     view: input.view,
     plain: input.plain ?? false,
+    unread: input.unread ?? false,
     prById: new Map(prs.map((c) => [c.id, c])),
     queue: openQueue(prs, byId, now),
     held: heldBy(input.p),
-    ready: new Map(d.items.map((i) => [i.id, readiness({ item: i, settings: d.readiness, byId })])),
+    // With the ticket rules as the page last read them, as Tickets counts them: without, a story judged ready on every rule reads as not judged here.
+    ready: new Map(d.items.map((i) => [i.id, readiness({ item: i, settings: withRules(d.readiness, input.rules), byId })])),
   };
 }
 
@@ -189,6 +193,10 @@ function whyOf(c: Ctx, status: Status): string {
 export function answerOf(c: Ctx): Answer {
   const s = c.view.code.sprint;
   const h = c.h;
+  // Before the first sync no sprint was looked for, so "no sprint is running" would be an absence nobody read (principle 12).
+  if (c.unread) {
+    return { status: 'none', word: 'Not read yet', sentence: 'The sprint is not read yet.', why: `Toil UI hasn't synced ${c.name}, so nothing here has been read. Sync now reads its sprint and its work.`, how: [`Sprints are read from ${sourcesText(c.d)}. Nothing has been read from them yet.`], basis: null, bare: true };
+  }
   if (!s || !h) {
     return { status: 'none', word: 'No sprint', sentence: 'No sprint is running right now.', why: 'No sprint with dates was found, so there is nothing to measure the work against.', how: [`Sprints are read from ${sourcesText(c.d)}.`], basis: null, bare: true };
   }
@@ -410,7 +418,13 @@ export function pickCards(found: { risk: Card | null; blocked: Card | null; revi
   return cards.length ? cards : [failed.length ? unreadCard(failed) : ALL_CLEAR];
 }
 
+/** In place of every card before the first sync: nothing was checked, so nothing can be flagged or cleared. */
+function notReadCard(c: Ctx): Card {
+  return { id: 'clear', kicker: 'Not read yet', title: 'Nothing has been checked yet', key: null, why: `Toil UI hasn't synced ${c.name}, so its work hasn't been read. Sync now reads it.`, named: [], action: null, tone: 'warn' };
+}
+
 export function cardsOf(c: Ctx): Card[] {
+  if (c.unread) return [notReadCard(c)];
   const risk = riskCard(c);
   const riskId = risk ? (riskPick(c)?.item.id ?? null) : null;
   const blocked = blockedCard(c, riskId);

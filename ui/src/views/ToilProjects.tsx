@@ -25,7 +25,7 @@ import { FirstRun, firstRunShows } from '../components/first-run.tsx';
 import type { ConfigApi } from '../config.ts';
 import { dateTime, toilProjectEditHref, toilProjectHref } from '../format.ts';
 import type { ArchivedToilProject, ToilProjectData, ToilProjectSummary } from '../load.ts';
-import { lastLooked, lastOpened } from '../looked.ts';
+import { lastOpened, lookedSince } from '../looked.ts';
 import { previewOf, type ToilProjectPreview } from '../model/preview.ts';
 import { useSkins, useWords } from '../skins.tsx';
 import { usePlain } from '../plain-words.ts';
@@ -36,6 +36,8 @@ import { NavButton } from '../components/nav-button.tsx';
 export interface SyncedAt {
   at: string;
   status: 'ok' | 'partial' | 'failed';
+  /** The last sync that saved data, which is what the views show; null when every sync failed and nothing was read. */
+  savedAt?: string | null;
 }
 
 type Loaded = { ok: true; value: ToilProjectData } | { ok: false; message: string };
@@ -77,7 +79,7 @@ export function ToilProjects({ toilProjects, calls, loaded, now, synced, config,
   const previews = new Map<string, ToilProjectPreview>();
   for (const d of toilProjects) {
     const l = loaded[d.name];
-    if (l?.ok) previews.set(d.name, previewOf(l.value, now, lastLooked(d.name)));
+    if (l?.ok) previews.set(d.name, previewOf(l.value, now, lookedSince(d.name)));
   }
   // The person's own order wins once they have moved a card; until then the one opened last, or with the most in motion, leads.
   const [saved, setSaved] = useState(readOrder);

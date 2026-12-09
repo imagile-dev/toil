@@ -284,6 +284,8 @@ export function buildStandup(input: StandupInput): StandupReport {
     return { group: g.of(c?.source.area ?? area, who), withAuthor: null };
   };
 
+  /** The In progress lines a pull request's opening or review made, which its merge or close in the range replaces. */
+  const prProgress = new Set<Draft>();
   for (const page of pages) {
     for (const e of [...page.work, ...page.prs, ...page.delivery]) {
       const who = whoOf(e, items);
@@ -306,11 +308,15 @@ export function buildStandup(input: StandupInput): StandupReport {
         case 'pr-declined': {
           // A review is the reviewer's news; the rest is the pull request's writer's.
           if (e.kind === 'pr-review') {
-            put(g.of(e.source, who), 'progress', fromEvent(e));
+            const line = fromEvent(e);
+            prProgress.add(line);
+            put(g.of(e.source, who), 'progress', line);
             break;
           }
           const { group, withAuthor } = prGroup(e.subject, e.source, who);
-          put(group, e.kind === 'pr-opened' ? 'progress' : 'done', fromEvent(e, withAuthor ? `${e.text}, with ${withAuthor}` : e.text));
+          const line = fromEvent(e, withAuthor ? `${e.text}, with ${withAuthor}` : e.text);
+          if (e.kind === 'pr-opened') prProgress.add(line);
+          put(group, e.kind === 'pr-opened' ? 'progress' : 'done', line);
           break;
         }
         case 'build-failed': {
@@ -330,6 +336,14 @@ export function buildStandup(input: StandupInput): StandupReport {
       const bucket: Bucket = r.run.outcome === 'finished' ? 'done' : r.run.outcome === 'running' ? 'progress' : 'blocked';
       put(g.agent(r.run.by), bucket, runLine(r.run));
     }
+  }
+
+  // A pull request is listed once per person, where its final state in the range puts it: one merged or closed in the range
+  // is Done, so its opening and reviews leave that person's In progress. Closed without merging is Done too, since it is off
+  // their plate either way, and its line says it closed without merging rather than reading as merged work.
+  for (const buckets of drafts.values()) {
+    const ended = new Set(buckets.done.map((d) => d.subject));
+    buckets.progress = buckets.progress.filter((d) => !(prProgress.has(d) && ended.has(d.subject)));
   }
 
   // As of the latest sync: review waits, the sprint, and what is next in it.

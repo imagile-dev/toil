@@ -22,10 +22,27 @@ function connectionsFor(data: WelcomeData, area: string): string[] {
   return 'error' in data.config ? [] : connectionsOf(data.config, area).sort();
 }
 
-/** The resources under an area: each second word, with the actions beneath it; a two-word command stands alone. */
-export function resourcesOf(area: AreaSummary): Array<{ resource: string; commands: CommandSummary[] }> {
+/**
+ * Whether one of the user's connections to the area can run the command: a command only one deployment has
+ * (`jira api` is Data Center's) stays off the list when every connection is the other one. With no
+ * connection yet there is nothing to go by, so everything shows.
+ */
+function servable(data: WelcomeData, c: CommandSummary): boolean {
+  const routed = c.deployments;
+  if (!routed || 'error' in data.config) return true;
+  const config = data.config;
+  const area = c.path[0]!;
+  const names = connectionsOf(config, area);
+  return names.length === 0 || names.some((n) => routed.serves.includes(String(config.connections[n]![routed.by] ?? config.defaults[area]?.[routed.by] ?? routed.fallback)));
+}
+
+/**
+ * The resources under an area: each second word, with the actions beneath it; a two-word command stands alone.
+ * Given the menu's data, it leaves out what none of the user's connections can run.
+ */
+export function resourcesOf(area: AreaSummary, data?: WelcomeData): Array<{ resource: string; commands: CommandSummary[] }> {
   const groups = new Map<string, CommandSummary[]>();
-  for (const c of commandsOf(area)) {
+  for (const c of commandsOf(area).filter((c) => !data || servable(data, c))) {
     const key = c.path[1] ?? '';
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
@@ -87,6 +104,7 @@ function commandItem(c: CommandSummary, label = c.path.slice(2).join(' ') || c.p
 export function matching(data: WelcomeData, query: string): CommandSummary[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return data.areas.flatMap(commandsOf).filter((c) => {
+    if (!servable(data, c)) return false;
     const text = `${c.path.join(' ')} ${c.description}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
@@ -131,7 +149,7 @@ export const serviceView: View = {
       area.configurable && connectionsFor(p.data, area.name).length === 0 ? [{ label: 'Add a connection', hint: `Set up ${area.name} first`, action: { go: 'add-name', params: { area: area.name } } }] : [];
     return [
       ...add,
-      ...resourcesOf(area).map(({ resource, commands }): Item =>
+      ...resourcesOf(area, p.data).map(({ resource, commands }): Item =>
         commands.length === 1 && commands[0]!.path.length === 2
           ? commandItem(commands[0]!)
           : { label: resource, hint: commands.map((c) => c.path.slice(2).join(' ')).join(', '), action: { go: 'service-resource', params: { area: area.name, resource } } },
@@ -144,7 +162,7 @@ export const resourceView: View = {
   title: (p) => p.frame.params.resource ?? '',
   items: (p) => {
     const area = areaOf(p.data, p.frame.params.area);
-    const found = area ? resourcesOf(area).find((r) => r.resource === p.frame.params.resource) : undefined;
+    const found = area ? resourcesOf(area, p.data).find((r) => r.resource === p.frame.params.resource) : undefined;
     // Reads first: looking costs nothing, and it's usually what someone came for.
     const commands = [...(found?.commands ?? [])].sort((a, b) => Number(a.writes) - Number(b.writes));
     return commands.map((c) => commandItem(c));

@@ -388,7 +388,7 @@ export function PullRequests() {
 
       <Panel id="reviewers" title="Suggested reviewers" calls={toilProject.calls.owners ?? []} alerts={false} info={<Help topic="prs-reviewers" />}>
         {/* Plain words, no file paths (#657): whether the code owners were read is the source; where the file sits is the host's business. */}
-        {(toilProject.calls.owners ?? []).length > 0 && !Object.keys(toilProject.codeowners ?? {}).length && <p className="evidence">No code owners file was found in the repository.</p>}
+        {(toilProject.calls.owners ?? []).length > 0 && (toilProject.calls.owners ?? []).every((c) => c.ok) && !Object.keys(toilProject.codeowners ?? {}).length && <p className="evidence">No code owners file was found in the repository.</p>}
         {unasked.length ? <Unasked rows={unasked} prs={prs} rules={rules} toilProject={toilProject.name} people={people} /> : <p>Every open pull request has a reviewer asked.</p>}
       </Panel>
     </PeekLinks>

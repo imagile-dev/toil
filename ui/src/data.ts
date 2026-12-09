@@ -75,6 +75,11 @@ export interface Data {
   sync?: () => void;
   /** When the last sync finished, whatever it read (#657): Sync and judge again tells a sync that read nothing newer from one still running. Absent where nothing syncs. */
   syncedAt?: string | null;
+  /**
+   * True where the app syncs and this toil project has never synced: nothing on screen was read, so every figure is
+   * unknown, not zero, and no sentence may claim an absence (principle 12). Absent where it has synced, and in the preview.
+   */
+  unsynced?: boolean;
   /** The classification ledger (#566), where the app can read one; absent in a view rendered on its own. */
   classification?: ClassificationState;
   /** The ticket rules (#657) for the toil project on screen and the AI agent's verdicts, with the press that asks for more; absent in a view rendered on its own, where a toil project that names rules shows them as not read yet. */

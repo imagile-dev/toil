@@ -29,7 +29,7 @@
  * press: layered, never deleted. The committee can read it, once it asks.
  */
 
-import { useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useState, type KeyboardEvent, type RefObject, type MouseEvent, type ReactNode } from 'react';
 import { ALL_KEY, type PivotResult } from '../../../../src/core/insights/types.ts';
 import { matches, matchesAny } from '../../shortcuts.ts';
 import { useWords } from '../../theme-context.ts';
@@ -118,6 +118,32 @@ function SourceLine({ id, source, notes, result }: { id: string; source: string;
   );
 }
 
+/**
+ * How much a chart's SVG is drawn larger than its viewBox, never below 1. A form lays out on a fixed viewBox, so its text
+ * would grow with the chart; each text class divides its size by this (chartkit.css), so a wide chart's labels stay the
+ * page's 13px while a narrow one still shrinks to fit, as it always did.
+ */
+export function textScale(drawnWidth: number, viewBoxWidth: number): number {
+  return viewBoxWidth > 0 && drawnWidth > viewBoxWidth ? Math.round((drawnWidth / viewBoxWidth) * 1000) / 1000 : 1;
+}
+
+/** Sets `--ck-up` on every chart SVG in the frame, after each render and whenever the frame changes size. */
+function useTextTracksPage(host: RefObject<HTMLElement | null>) {
+  const apply = () => {
+    for (const svg of host.current?.querySelectorAll<SVGSVGElement>('svg.ck-svg') ?? []) {
+      const up = textScale(svg.getBoundingClientRect().width, svg.viewBox?.baseVal?.width ?? 0);
+      svg.style.setProperty('--ck-up', String(up));
+    }
+  };
+  useLayoutEffect(apply);
+  useLayoutEffect(() => {
+    if (!host.current || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(apply);
+    ro.observe(host.current);
+    return () => ro.disconnect();
+  }, []);
+}
+
 export function ChartFrame({ title, result, source, coverage, modes = true, defaultMode = 'count', legend = 'swatch', scopeLabel, onDrill, onFilter, actions, unreadAction, scheme, pins, children }: ChartFrameProps) {
   const words = useWords();
   const [mode, setMode] = useState<ChartMode>(defaultMode);
@@ -126,6 +152,7 @@ export function ChartFrame({ title, result, source, coverage, modes = true, defa
   const [menu, setMenu] = useState<string | null>(null);
   const id = useId();
   const view = useChartView({ result, mode, hidden, isolated, onDrill, onFilter, ...(scheme ? { scheme } : {}), ...(pins ? { pins } : {}) });
+  useTextTracksPage(view.host.hostRef);
   const unread = unreadDimension(result);
   const notes = coverage ?? result.coverage.notes;
   const narrowed = hidden.size > 0 || isolated !== null;

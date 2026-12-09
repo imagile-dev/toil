@@ -20,7 +20,7 @@ import { Unread } from '../../components/unread.tsx';
 import { useData } from '../../data.ts';
 import { useAddress, useWorkInsights } from '../../insights-data.ts';
 import { ALL_KEY, MEASURES, MEASURE_LABEL, specToQuery, type PivotResult, type PivotSpec, type SavedView } from '../../../../src/core/insights/index.ts';
-import { EXPLORE_KEYS, exploreSpec, formFor, oneBarEach, saveViewInput, viewNameFrom, type ExploreForm } from '../../model/explore.ts';
+import { EXPLORE_KEYS, exploreSpec, formFor, oneBarEach, savedViewOf, saveViewInput, viewNameFrom, type ExploreForm } from '../../model/explore.ts';
 import { inNameOrder, isPeopleDimension, labelOfDimension, rowsInNameOrder, type WorkInsights } from '../../model/work-insights.ts';
 import { useWords } from '../../theme-context.ts';
 import type { Dashboard, Headline } from './dashboard.ts';
@@ -148,7 +148,11 @@ export function ExploreView() {
   const drill = useDrill();
   const words = useWords();
   const source = useSourceLine(true);
-  const { spec, error, chosen } = useExploreSpec();
+  const { spec, error, chosen, blank } = useExploreSpec();
+  const { toilProject } = useData();
+  // A saved view opens under its own name; the page's default, reached with nothing in the address, is nobody's view.
+  // A link that can't be drawn shows the default, which is no saved view's even when one happens to match it.
+  const saved = blank || error ? null : savedViewOf(toilProject.views, spec, chosen);
   const splitOptions = useDimensionOptions(false);
   const acrossOptions = useDimensionOptions(true);
   const raw = useMemo(() => ins.run(spec), [ins, spec]);
@@ -191,7 +195,7 @@ export function ExploreView() {
   const asCell = (c: { row: { key: string }; column: { key: string } }) => (onBars ? { row: c.column.key, column: ALL_KEY } : { row: c.row.key, column: c.column.key });
   return (
     <div className="chart-page" data-dashboard="explore">
-      <DashboardHead title={words('explore.title')} help="explore" />
+      <DashboardHead title={saved?.title ?? words('explore.title')} help="explore" />
       {error && (
         <p className="failure" role="alert" data-explore-error="">
           This link's view can't be drawn: {error} Showing the default instead.

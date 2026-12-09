@@ -4,6 +4,7 @@ import { commandSummaries } from '../src/welcome/data.js';
 import { finish, initialState, reduce, render, top, type MenuState } from '../src/welcome/menu.js';
 import type { AreaSummary, CommandSummary, WelcomeData } from '../src/welcome/screens.js';
 import { matching, resourcesOf, splitArgs, usage } from '../src/welcome/views/services.js';
+import { outcome } from '../src/welcome/views/result.js';
 import { testConfig } from './harness/context.js';
 
 /**
@@ -159,5 +160,40 @@ describe('the Services tree over the real registry', () => {
         expect(usage(c).startsWith(`toil ${c.path.join(' ')}`)).toBe(true);
       }
     }
+  });
+});
+
+describe('a command only one deployment has', () => {
+  const jira = (): AreaSummary => ({ name: 'jira', description: 'Jira', signsIn: true, live: true, configurable: true, commands: commandSummaries('jira', commands) });
+  const listed = (config: WelcomeData['config']) => {
+    const d = { ...data(), config, areas: [jira()] };
+    return { tree: resourcesOf(jira(), d).flatMap((r) => r.commands.map((c) => c.path.join(' '))), found: matching(d, 'jira api').map((c) => c.path.join(' ')) };
+  };
+
+  it('says which deployments it serves, and nothing for one both serve', () => {
+    const summaries = commandSummaries('jira', commands);
+    expect(summaries.find((c) => c.path.join(' ') === 'jira api')?.deployments).toEqual({ by: 'deployment', serves: ['server'], fallback: 'server' });
+    expect(summaries.find((c) => c.path.join(' ') === 'jira issue get')?.deployments).toBeUndefined();
+  });
+
+  it('stays off the menu when every connection is the other deployment, and shows for one that can run it', () => {
+    expect(listed(testConfig({ jira: { baseUrl: 'https://jira.imagile.dev', deployment: 'cloud' } })).found).not.toContain('jira api');
+    expect(listed(testConfig({ jira: { baseUrl: 'https://jira.imagile.dev', deployment: 'cloud' } })).tree).not.toContain('jira api');
+    // A connection that doesn't say is Data Center, the area's default.
+    expect(listed(testConfig({ jira: { baseUrl: 'https://jira.imagile.dev' } })).tree).toContain('jira api');
+    expect(listed(testConfig({ cloud: { area: 'jira', deployment: 'cloud' }, dc: { area: 'jira', deployment: 'server' } })).tree).toContain('jira api');
+    // With no connection there's nothing to go by, so the whole tree shows.
+    expect(listed(testConfig({})).tree).toContain('jira api');
+  });
+});
+
+describe('a connection test with no live check', () => {
+  it('says that it sent nothing once, not again as a note', () => {
+    const message = 'toil has no live check for db connections, so nothing was sent. The settings are complete and the secret was read.';
+    const o = outcome({
+      args: ['connections', 'test', 'pg'],
+      envelope: { ok: true, data: { name: 'pg', area: 'db', live: false }, error: null, meta: { command: 'connections test', durationMs: 1, version: '0', contractVersion: 1, warnings: [{ code: 'NOT_LIVE_TESTED', message }, { code: 'OTHER', message: 'Something else.' }] } },
+    });
+    expect(o).toEqual({ good: true, text: `pg: ${message}`, warnings: ['Something else.'] });
   });
 });

@@ -77,6 +77,14 @@ describe('the Analyses tab', () => {
     expect(document.body.textContent).not.toContain('Nothing changed since the one before');
   });
 
+  it('names a citation nobody synced as an item, a pull request, by its key, never its internal id', async () => {
+    const [one] = await sampleAnalysisRecords();
+    const record = { ...one!, id: 'pr-cited', recommendation: 'Review [[github:imagile/payments-web#37]] first.' };
+    await open('#/project/card-payments/summary/briefings', memoryAnalyses([record]));
+    const head = (await list()).querySelector('.analysis__rec') as HTMLElement;
+    expect(head.textContent).toBe('Review payments-web#37 first.');
+  });
+
   it('says so when a Toil project has none yet', async () => {
     await open('#/project/settlement/summary/briefings');
     expect(await screen.findByText(/No briefing (kept|in the filing cabinet) for this Toil project yet/)).toBeTruthy();

@@ -173,9 +173,11 @@ async function classifyCode(api, toilProject, home, env, clone) {
   const seconds = Math.round((Date.now() - started) / 1000);
   const got = asked.status === 200 ? asked.json() : null;
   const cited = (got?.answers ?? []).filter((a) => /\b[0-9a-f]{7,12}\b|[\w-]+\/[\w./-]+\.[a-z]+/i.test(a.reason));
+  // A reply with nothing to ask (every item already settled) asked the agent nothing, so there is nothing to check: a skip, not a pass or a failure.
+  if (got !== null && !Array.isArray(got.withCode) && (got.answers ?? []).length === 0) return step(`Classify Ask (${agentLabel}) with the code`, 'skip', `nothing to ask: ${(got.warnings ?? []).join(' ') || 'no items needed an answer'}`);
   const fine = got !== null && Array.isArray(got.withCode);
   if (!fine) problems.push(`Classify Ask: ${agentLabel} answered ${asked.status}: ${asked.body.slice(0, 300)}`);
-  step(`Classify Ask (${agentLabel}) with the code`, fine ? 'pass' : 'fail', got ? `${items.length} item(s) asked in ${seconds}s: ${got.answers.length} answer(s), ${got.withCode.length} with code tied to them, ${cited.length} citing a commit or a file; first: ${got.answers[0] ? `${got.answers[0].id} ${got.answers[0].category}: ${got.answers[0].reason}` : 'none'}${got.warnings.length ? `; notes: ${got.warnings.join(' ')}` : ''}` : `answered ${asked.status}`);
+  step(`Classify Ask (${agentLabel}) with the code`, fine ? 'pass' : 'fail', got ? `${items.length} item(s) asked in ${seconds}s: ${(got.answers ?? []).length} answer(s), ${(got.withCode ?? []).length} with code tied to them, ${cited.length} citing a commit or a file; first: ${got.answers?.[0] ? `${got.answers[0].id} ${got.answers[0].category}: ${got.answers[0].reason}` : 'none'}${got.warnings?.length ? `; notes: ${got.warnings.join(' ')}` : ''}` : `answered ${asked.status}`);
 }
 
 const steps = [];

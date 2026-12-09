@@ -1,0 +1,134 @@
+# Toil UI fixes before the launch release (#721 and the 8 Dec capture)
+
+One holistic Toil UI PR, as the maintainer asked: #721 first, then the High, Medium and Low bugs from the 8 Dec Crate capture, numbered as the capture's list numbers them, plus two toil CLI wording bugs from the same list.
+
+## A failed agent run leaves Toil UI's server up (#721)
+
+- **The fix is in the host, not in each adapter.** `AgentHost.once` (`ui/server/agents/host.ts`) is the one place every agent run goes through: Ask, the judge press, the jobs (Review, Ship, Diagram and the rest), the guide and assignments. It now hands the SDK a signal of its own that a person's Stop or the quiet limit aborts only while the run is going. Once the run has settled, failed or finished, nothing reaches that signal: the host stops listening to the request's signal, and the quiet limit's abort in `finally` no longer passes through. Before, the SDK got `AbortSignal.any([request, quiet])`, and `finally` aborted `quiet` on every run.
+- **Why that was fatal.** Codex's SDK spawns its CLI with the run's signal, listens for the child's `error` only while it reads, and in its own `finally` calls `removeAllListeners()` and `kill()`. The child takes a moment to exit. An abort in that moment makes Node kill it again and emit `error` (`ABORT_ERR`) with no listener, and the process exits. A Codex 401 always hit it, because the host's `finally` aborted at once. The same would follow from a person's Stop, or a closed request, arriving after a failed run.
+- **The quiet limit still stops a stalled SDK.** When the limit ends the wait the run hasn't settled, so its abort still reaches the SDK, which is then still listening.
+- **The Claude and Copilot adapters needed no change.** Each passes its own controller to its SDK and removes its listener from the run's signal in its own `finally`. The npm install spawn (`install.ts`) and git clones (`ui/server/git.ts`) have their own `error` listeners and were already safe.
+- **No process-wide `uncaughtException` guard.** Swallowing every uncaught error would hide the next bug rather than show it (principle 4). The cause is fixed where it was.
+- **Tests** (`ui/test/agents.test.ts`, "a failed or stopped run leaves the server up") stub Codex's SDK to behave as the real one does, spawning a real Node child that takes 300 ms to exit after SIGTERM. Against the old host the run reports `ABORT_ERR` as an unhandled error; with the fix the run ends with `Codex failed: …`, the next question is answered, a Stop after the failure reaches nothing, and a Stop during the run still ends it as stopped.
+
+## Board moves and Tickets (bugs 1, 12, 16)
+
+**Bug 1, a Board move hid the item's ticket-rule verdicts until the next sync.** The cause wasn't a rewrite of the cached item. It was the read-back note (`ui/server/rereads.ts`). Every write Toil UI made, a Board move included, marked the item "changed and not read back yet". While that mark stood, the rules service dropped the item's verdicts and refused to judge it, so they wouldn't be held to old text. But a move changes only the status, and the rules never read the status (`itemText` in `ui/src/rules.ts` is title, type, labels, description and fields). So the cached text is still the tracker's, and its verdicts still hold. `Rereads.mark` now takes `{ statusOnly: true }`, and the Board's `written` hook in `ui/server/main.ts` passes it. A status-only mark is still read back by key at the next sync, but `why()` returns null for it, so the verdicts stay. If an item has both a status-only mark and a text mark, in either order, the text mark wins. Applied proposals and Classify's Apply are unchanged: they change text, so they still hide verdicts until the read-back.
+
+**Bug 1, the board put the card back in To do.** The Board kept its on-screen moves in component state, so leaving the page and coming back lost them, and the card showed its old column until a sync. Those moves now live in a small store at module level in `ui/src/views/Board.tsx`, which survives navigation within the session. Each entry still stands only while the loaded data says its `base`, and an effect drops it once the data says anything else, so the tracker still has the last word.
+
+**Bug 1, Tickets offered to start an item already in progress.** "Ready to start?" slated every open item judged ready, whatever its status. It now slates only ready items whose status category is To do (`ui/src/views/CommandCenter.tsx`). The Ready tile still counts the readiness verdict, so an in-progress item can be ready, with nothing to start. The (i) wording and the Tickets help text say "still to do" or "not started yet". Consequence: in the sample, card-payments' one ready item (PAY-101) and checkout-web's (#41) are both In Progress, so the sample's Tickets now reads "Nothing ready" with no Start. Tests that press Start now move PAY-101 back to To do through a wrapper (`withStatus` in `ui/test/views-kit.tsx`). The sample data comes from core's pinned OWI fixture, so it wasn't changed.
+
+**Bug 12, the badge while moving.** While a card was Moving…, its badge fell back to the column's word ("In progress") because the tracker's new status wasn't known yet. The simplest honest choice is to keep the tracker's current word ("To Do") until the move lands. Once it lands, the badge reads the status toil reported ("In Progress").
+
+**Bug 16, "Start 0".** Start isn't drawn when nothing is slated. A control that can do nothing doesn't show (principle 11). The heading's "Nothing ready" and its (i) stay.
+
+**Deferred:** other pages (the item page, the Tickets status column) still show the status from the last sync until a sync reads the move back. To show it sooner, every view would need to share the Board's store of moves, or the server would have to patch the cached response. Both are larger than this fix. The header already says changes were applied since the data was read.
+
+## No CODEOWNERS file is a real "none", not a failed read (bug 2)
+
+What: when the loader looks for CODEOWNERS (`ui/src/load.ts`), it now records a `github repo file` call that comes back `NOT_FOUND` as a call that worked. GitHub is saying the file isn't at that path, so the read answered. Any other failure (auth, network, anything else) is still recorded as a failed call with toil's message and fix. The `owners` panel stops counting as a failed read when a repository has no CODEOWNERS file, so Ask, Analyze and Diagram no longer drop to Low with "Code owners could not be read". The sync already kept that NOT_FOUND as an answer and not a failing source (`ABSENT_IS_AN_ANSWER` in `ui/server/sync.ts`). Only the loader still counted it as a failure.
+
+Why: principle 12. Three NOT_FOUNDs are a reading that found nothing, which is a zero. A read that never answered is unknown.
+
+Also: the Suggested reviewers panel says "No code owners file was found" only when every code owners read worked. A failed read no longer makes it claim the file isn't there.
+
+Deferred: narrowing which panels a typed question or Analyze is checked against. With the absence fixed, a repository with no CODEOWNERS file no longer costs confidence, and choosing which reads matter to a free-text question isn't simple or clearly right. A guess could hide a real failed read (principle 4).
+
+## The Summary counts readiness with the ticket rules, as Tickets does (bug 5)
+
+What: the Summary's readiness (`contextOf` in `ui/src/model/summary.ts`, used by the "Not ready to start" card) worked out each item's verdict without the ticket rules reading. In a Toil project that names rules, every story whose five checks pass came out "not judged", even a story Tickets showed as Ready. `contextOf` now takes the rules reading, and the Overview passes the same reading the Tickets view uses (`withRules`).
+
+What was checked on the agent's side: `readiness_list` and `readiness_get` (`ui/server/agents/tools.ts`) already read the current verdicts. They read them at the moment of the call, through the same `StandardsService.reading` that serves the page's rules read (`ui/server/main.ts`). They do not read a sync snapshot. A new test shows Tickets, the Summary and `readiness_list` give the same counts from one reading. The most likely cause of the mismatch in the capture: a Board move marked SCRUM-32 as owed a read-back, and the server then set its verdicts aside. The agent read the server fresh and said "not judged yet". The page still showed the verdicts it had read before the move, until the next sync. That is bug 3 (b03), which the Board move `statusOnly` change in `rereads.ts` fixes. With it, a status-only move keeps the verdicts and the two agree.
+
+Deferred: the page reads the rules again only when it opens, after a sync and after a judge. A write that sets verdicts aside on the server (an applied proposal, Classify's Apply) leaves the page showing the old verdicts until the next sync, while the agent already sees them set aside. Here the page is the stale side, and those writes normally lead straight to a sync. Making the page read the rules again after every write is outside this fix.
+
+## Home card and Summary readings (bugs 3, 6, 7)
+
+**Bug 3, the Summary before the first sync.** A Toil project the sync panel has no record of has never synced, so nothing on its dashboard was read. The app now passes `unsynced: true` in the view data for it (`App.tsx`, `data.ts`). The header badge then says "Not read yet" instead of "Read a few moments ago", because `now` was only the clock the page opened on (`ToilProjectShell.tsx`). The Summary's headline says "The sprint is not read yet." and why, with **Sync now** beside it, instead of "No sprint is running right now" (`model/summary.ts`, `views/Overview.tsx`). Needs attention shows one "Not read yet / Nothing has been checked yet" card in place of "Some reads failed" or an all-clear. Why: an absence nobody read is unknown, not zero (principle 12). The "Load not checked" and "Couldn't check" lines stay, because both are true.
+
+**Bug 6, the review counts.** The three counts already used one definition: Home's "code reviews waiting", Team's Review queue and the Code reviews heading all count open pull requests whose `waitOf` is `review`. The odd one out was the `slow-pickup` flag ("No review yet"). It fired on any open pull request with no first review past the pickup days, including #29, whose failing checks put it in the queue as waiting on its checks. The flag now fires only when the pull request's wait is on a review (`model/prs.ts`), so the flag column can never count more "No review yet" than the queue counts waiting on a review. Two tests changed to match: `prs.test.ts`, and `agents.test.ts`'s `pr_query` flags for #51.
+
+**Bug 7, the home card.**
+- *The zeros are real readings, so nothing changed here.* In the demo cache, every done item's move into Done (or its resolved date) falls between 2 Nov and 16 Nov, and the two merged pull requests merged on 19 Oct and 16 Nov. The third "merged or closed" one is a decline on 7 Dec, which a "merged" figure rightly leaves out. Sprint 45 started on 30 Nov, so its 10 done items were finished before it began and were then moved into it. "0 items done, past 7 days" and "0 code reviews merged, past 7 days" are both true counts. That is the seed data's story, not the arithmetic. If the demo should show work landing this week, the demo seed needs dated moves into Done and merges in the last 7 days.
+- *"Nothing moved since you last looked."* The card counted items whose source `updated` stamp fell after the time the dashboard was opened. A change stamped between the last sync and that look, which only the next sync read, was never on screen yet was counted as already seen. Opening a dashboard now also records when the data it showed was read: its last sync, in `toil-ui:looked-read` (`looked.ts`, `App.tsx`). The card counts from that read time (`lookedSince`), and from the look itself only where no read time is known (the preview).
+- *Source chips.* `sourceLabel` now falls back to the tool's product name for any area outside the six work sources, so the chips read Confluence, Database and Figma instead of `confluence`, `db` and `figma`. The display-name list moved from `setup.ts` to `format.ts`, and `setup.ts` re-exports `toolName`, so the two can't drift.
+
+**Deferred.**
+- The brief's `waiting` lens in `src/core/brief/brief.ts` (toil's own code, shared with `toil projects brief` on the CLI) still counts every open pull request with no first review past the threshold, #29 included. So the full briefing can list one more than the queue. Changing it changes CLI output, so it belongs in a `cli` change, not this UI batch.
+- "Nothing changed since you last looked" still rests on the sources' `updated` stamps. A change that doesn't move an item's stamp, such as a move on a GitHub Projects board, isn't counted. A fuller reading would compare what each sync read against what was on screen (the worklog's events), which is a bigger change.
+
+## Classify agreement, the agent's share, hidden blocker names, Apply's table (bugs 4, 8, 9)
+
+**Agreement after Accept all (bug 4).** toil's `classify stats` counts a person's answer on an item the engine left unsure as "unsure overruled", so accepting 20 AI agent suggestions on unsure items read as "Agreement: 0% of 20 checked". Read plainly, "Agreement" means people kept the answer something had already given, and an unsure item had no answer to agree with. Toil UI now works out its agreement from `stats.sources` and leaves out the `unsure` source (`agreementOf` in `ui/src/components/classify-doing.tsx`). The answers it leaves out get their own line ("20 items that nothing had decided have an answer now…"). The overruled sentence and the per-source table skip `unsure` for the same reason. toil core's ledger stats are unchanged: filing these items as unsure overruled is true to the ledger, the tune prompt and the backtest use it, and `ledger.test.ts` pins it. Only the screen's wording of the figure was wrong. The help topic and `ui/README.md` (How it's doing) now say what is counted.
+
+**Work mix, "How it was decided" (bug 4).** Accepting a suggestion is recorded as the person's own correction, with a reason that starts with `ACCEPTED_REASON`, so the verdict's source is `person` and the panel showed Your AI agent 0%, People 30%. `mixSources` now counts a `person` verdict whose reason carries `ACCEPTED_REASON` as the agent's: the agent gave the answer and a person accepted it with a press. To make that possible, `ACCEPTED_REASON` moved from `classify-state.tsx` to `model/classify.ts` so the model can import it without React. Once Apply writes the label, the item counts under "Labels on the items", as it did before. That is left as it is, because the tracker now holds the answer.
+
+**Hidden blockers name the tool (bug 8).** The suggestion line now says "A link goes on Jira." It uses the tracker name the card already works out for its "Link in …" button. The server's outcome now reads "SCRUM-15 now blocks SCRUM-56 in Jira. The next sync reads it.", using `sourceLabel(area)`. The "can't link items in …" refusal uses the same name. The connection name in config never reaches these sentences.
+
+**Apply's table and result (bug 9).** The Item column drops the repository's owner, as the Classify rows do (`toil-sandbox#23`, through a new `shortKeyOf` in `format.ts`). It stays on one line (nowrap, with an ellipsis), and the whole key is its title. The column went from 6.5rem to 9rem. The result is now a small Item and Result table, styled like the review table, in place of a list of `key: added feature.` lines. While it writes, the button says "Applying 20 changes…".
+
+**Deferred:** a running count ("Applying 7 of 20…"). The whole plan goes to the server in one `apply` call, so the page has no count to show while it runs. Adding one would mean streaming progress from the server through the route to the page, which is more machinery than this fix calls for. The button shows the total instead.
+
+## Low bugs (10, 11, 13, 14, 15, 19, 20)
+
+**10. A saved view opens under its own name.** Explore now checks whether what the address draws (the spec and the chart form) is one of the Toil project's saved views, and if it is, the page heading and breadcrumb show that view's title instead of "Explore". The match is on what the view draws, not on a name added to the link, so the palette's link, a pasted link and a view rebuilt by hand all get the name. Change any menu and it goes back to "Explore", because by then it is no longer the saved view. The page's default (nothing in the address) never matches a view. Where: `savedViewOf` in `ui/src/model/explore.ts`, used in `ui/src/views/charts/explore.tsx`.
+
+**11. Chart labels keep the page's text size.** Chart forms draw on a fixed viewBox, so SVG text grew with the chart's width (about 20px on a wide page against 13px body text). `ChartFrame` now sets `--ck-up` on every chart SVG it holds: how much larger than its viewBox the SVG is drawn, never less than 1. It sets it after each render and whenever the frame is resized (ResizeObserver). Each chartkit text class (axis, row label, value, dash, heatmap cell value) divides its size by `--ck-up`. On a wide page the labels stay at their stated size; a narrow chart still shrinks its text to fit, exactly as before, so the 375px layouts are unchanged. Every chart drawn in a `ChartFrame` gets this from one place: Where we're working, Explore, Work mix, Flow. The range bars in the split modal sit outside `ChartFrame` and are unchanged.
+
+**13. The full briefing uses a wide page.** From 75rem (1200px) up, the full briefing is as wide as the rest of the briefing (72rem), so the Why rows keep their titles on one line. The recommendation keeps its 46rem reading width. Below 75rem nothing changes, so the 375 and 768 layouts are as they were. CSS only (`ui/src/components/briefing.css`). A two-column layout was considered and not used: the Why rows (key, title, assignee) need the width more than the recommendation does.
+
+**14. A pull request shows up once in the stand-up.** One opened and then closed in the range was listed under In progress (opened) and under Done (closed) for the same person. Now, when a pull request is merged or closed in the range, the In progress lines its opening or a review made are dropped from that person's lists, so it shows up only where its final state puts it. Closed without merging stays under Done, because it is off the person's plate either way: it is finished work, just not merged work. To keep it from reading as merged work, its row now carries a "closed without merging" badge; the line's own text already said so. A review by someone else stays in the reviewer's In progress, since it is their news. Three existing tests pinned the duplicate (a pull request opened and merged on the same Monday was listed under both) and were updated. Where: `ui/src/model/standup.ts`, with the badge in `ui/src/views/Standup.tsx`.
+
+**15. An AI agent that isn't set up is a quiet note.** In the Assign dialog, an adapter with a problem is still disabled, but it now shows a muted note, "Not set up on this computer yet (Settings, AI agent).", with the full problem in its hover title. Before, it showed the problem sentence in red. `.agent-missing` is now muted rather than danger-red, so the Ask picker's "Unavailable" label is quiet too; that label already says why underneath. This is the machine's setup state, not a failure on the item, and Settings → AI agent still shows the problem in full. The Fix form already showed only usable agents, with the details folded, so it needed no change.
+
+**19. The run's record looks like something to open.** "What this run started on" and "Transcript (N lines)" are folded sections whose summary is a flex row, which drops the browser's own triangle. Closed, the first one looked like a heading over nothing. Both summaries now carry the same chevron every other folded section uses. The content was always there, one press away.
+
+**20a. Earlier briefings never show an internal id.** A briefing's recommendation cites items as plain keys. A citation that isn't a synced work item (a pull request, or an item no longer synced) showed the raw id, such as `github:imagile-dev/toil-sandbox#37`. It now shows the key read from the id (`toil-sandbox#37`).
+
+**20b. Streaming markdown hides an unclosed marker.** The server already strips paired `**` and `__` from an answer's prose. While an answer streams, the last line can hold a marker whose closing hasn't arrived yet, and it showed as asterisks until it did. A trailing `**` or `__` with no closing after it on the last line is now held back as well (`ui/server/agents/answer.ts`, `paragraphs`).
+
+**20c. The AI agents button has a clean name.** The button's accessible name was built from a hidden count plus a screen-reader-only ", N waiting on you", and some readers read it as "AI agents 5 , 5 waiting on you". Setting the whole name in `aria-label` was tried first, but then the name no longer held the visible text ("AI agents 5"), which axe's `label-content-name-mismatch` (WCAG 2.5.3) caught in the layout check. The name now comes from what the button shows: the visible count, then a screen-reader-only "waiting on you", with spaces that only the name uses, so it reads "AI agents 5 waiting on you".
+
+Nothing was deferred.
+
+## toil CLI fixes (bugs 17 and 18)
+
+### 17a. A connection test with no live check said "nothing was sent" twice
+
+The welcome menu's result line for `connections test` on an area with no live check (a db connection) said "settings and secret are complete; nothing was sent.", and then a Note repeated the command's `NOT_LIVE_TESTED` warning, which says the same thing. The result line now is that warning, prefixed with the connection's name, and the warning is not shown again as a Note. Any other warning still shows. The old sentence is still used when the warning isn't there. Where: `src/welcome/views/result.ts` (`outcome`).
+
+### 17b. The menu offered `jira api` ("Call any Jira Data Center REST endpoint") on a Jira Cloud connection
+
+The description isn't wrong. `jira api` exists only for Data Center, and on a Cloud connection it is refused with `UNSUPPORTED`. The real problem was that the menu listed it at all. Changing the text to a neutral "Call any Jira REST endpoint" would have hidden that it can't run on Cloud, so the description (shared with `--help`, MCP and the site) stays as it is. Instead, the Services menu now leaves out any command that none of the user's connections to the area can run.
+
+How: `commandSummaries` notes the deployments a command serves when that's fewer than its area has (`CommandSummary.deployments`: the connection setting that picks the deployment, the values served, and the area's default). The Services tree, a resource's list and Find a command keep a command if no connection exists yet (nothing to go by) or if any connection's deployment is one it serves. That deployment is read from the connection, then `defaults.<area>`, then the area default.
+
+This applies to every folded area, not just Jira. Jira Data Center no longer lists the Cloud-only `project`, `user search` and `sprint` commands. Bitbucket and Azure DevOps hide the commands their connections' deployment lacks in the same way. Where: `src/welcome/data.ts`, `src/welcome/screens.ts`, `src/welcome/views/services.ts`. The site's welcome capture, `site/src/data/welcome.json`, was regenerated because its Jira Data Center sample no longer lists the Cloud-only commands.
+
+### 18. Usage errors: a newline in the envelope message, and the full help on stderr
+
+Commander puts its "Did you mean" suggestion on a line of its own. The envelope message now joins it as a sentence ("Unknown command 'list'. Did you mean link?"), and any other newline becomes a space. This applies to unknown commands and unknown options, and to the command after `toil wait --`. The code stays `INVALID_INPUT`.
+
+`.showHelpAfterError()` was removed from the root command, so a usage error no longer prints the whole help to stderr. The envelope already reports the error, and its fix names `--help`. Commander's one-line error still goes to stderr.
+
+Message wording is not a contract under principle 7. The error code is unchanged. Where: `src/program.ts` (`oneLine`, `buildProgram`).
+
+### Deferred
+
+Nothing.
+
+## verify:ui
+
+- **A Classify Ask with nothing to ask is a skip.** When every item is already settled, the reply carries no `withCode`, and the step's detail read `.length` on it and stopped the run. The detail now reads `answers`, `withCode` and `warnings` safely. A reply that asked nothing is reported as `skip`, with its own note, because nothing was checked: neither a pass nor a failure.
+
+## The local review, and what it changed
+
+A review of the whole diff before the PR found six things. All six are fixed here:
+
+- **A lone `**` in a finished answer was dropped.** Holding back an unclosed marker ran in `paragraphs()`, which finished answers use too, so `2**10` became `210` and `__dirname` became `dirname`. It now runs only on the streaming path (`held` in `partial()`, `ui/server/agents/answer.ts`), and only removes a marker that is the odd one out on the last line, so a closed `**bold**` at the end still pairs.
+- **A move on screen outlived the sync after it.** The Board's store of moves only let go when the data said a column other than the one the move started from. If someone moved the card back in the tracker, the sync read the old column and the store kept showing the move until a reload. Each landed move now records when it landed, and any sync that finishes after that ends it, whatever it read.
+- **"Not read yet" when the status couldn't be read, and a failed sync counted as a read.** With no sync status (its fetch failed), every Toil project read as never synced. A Toil project whose only syncs failed read as synced, and "since you last looked" counted from a failed attempt. The sync panel's record now carries the cache's `lastSavedAt`: never-synced means no save at all, the read time is the last save, and no status read means no claim either way.
+- **Tickets said "Nothing ready" while counting items as ready.** The slate counts only ready items still to do, so it now says "N ready to start" or "Nothing to start", and its (i) says an item in progress is counted as ready above.
+- **A CODEOWNERS 404 from a repository the token can't see.** GitHub answers 404 for that too, so the 404 is a real "none" only when the same repository's code reviews were read in the same pass.
+- **A broken Explore link took a saved view's name.** A link that can't be drawn falls back to the default, so it never takes a saved view's name, even one that happens to match the default.

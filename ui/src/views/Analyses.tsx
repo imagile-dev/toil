@@ -20,7 +20,7 @@ import { Help } from '../components/help.tsx';
 import { ProposalCard } from '../components/proposal.tsx';
 import { UsageFooter } from '../components/usage.tsx';
 import { useData } from '../data.ts';
-import { analysesHref, analysisHref, dateTime, shortKey, toilProjectHref } from '../format.ts';
+import { analysesHref, analysisHref, dateTime, shortKey, shortKeyOf, toilProjectHref } from '../format.ts';
 import { Empty, EmptyLink } from '../components/empty.tsx';
 import { useChatScope } from '../components/ask.tsx';
 import { unchanged, type AnalysisSummary, type AnalysisView } from '../model/analysis.ts';
@@ -63,6 +63,9 @@ function AnalysisList() {
   );
 }
 
+/** A citation's readable key from its id alone: `github:imagile/payments-web#37` is `payments-web#37`, `jira:PAY-1` is `PAY-1`. */
+const citeKey = (id: string): string => shortKeyOf(id.slice(id.indexOf(':') + 1));
+
 /** A recommendation as plain words: each citation as the item's key, so the headline can be one link and hold no other. */
 function PlainCited({ text }: { text: string }) {
   const { byId } = useData();
@@ -71,7 +74,8 @@ function PlainCited({ text }: { text: string }) {
       {segments(text).map((s, i) => {
         if ('cite' in s) {
           const item = byId.get(s.cite);
-          return <span key={i}>{item ? shortKey(item) : s.cite}</span>;
+          // A pull request, or an item no longer synced, isn't in byId: its key from the id, never the internal id itself.
+          return <span key={i}>{item ? shortKey(item) : citeKey(s.cite)}</span>;
         }
         return <span key={i}>{'text' in s ? s.text : ''}</span>;
       })}

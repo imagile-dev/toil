@@ -26,6 +26,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AgentChoice } from '../src/classify-api.ts';
+import { sourceLabel } from '../src/format.ts';
 import { CONFIDENCES, EMPTY_STATE, decidedEither, keyOf, linkedEither, type Confidence, type DecisionRecord, type Evidence, type HiddenState, type HiddenView, type LinkPlan, type Suggestion } from '../src/model/hidden-blockers.ts';
 import type { AnswerUsage } from '../src/model-usage.ts';
 import type { Envelope, Execute, WorkItem } from '../src/toil.ts';
@@ -129,7 +130,7 @@ export function linkPlan(blocker: WorkItem, blocked: WorkItem): LinkPlan & { inp
   if (blocker.source.area === 'github') {
     return none('toil reads a GitHub dependency only as "Blocked by #n" in an issue\'s body, and has no command that writes one yet. Link it on GitHub by hand, or dismiss it.');
   }
-  return none(`Toil UI can't link items in ${blocker.source.area}. Link it by hand, or dismiss it.`);
+  return none(`Toil UI can't link items in ${sourceLabel(blocker.source.area)}. Link it by hand, or dismiss it.`);
 }
 
 /** The rules, naming this run's boundary. */
@@ -558,7 +559,8 @@ export class HiddenBlockersService {
     }
     if (!e.ok) return { state: this.state(toilProject), ok: false, message: e.error.message, fix: e.error.fix ?? null };
     const state = this.state(toilProject);
-    const message = `${a.source.key} now blocks ${b.source.key} on ${plan.connection}. The next sync reads it.`;
+    // The tool's name, as every screen says it (Jira, Azure DevOps), never the connection's name in config (#721).
+    const message = `${a.source.key} now blocks ${b.source.key} in ${sourceLabel(b.source.area)}. The next sync reads it.`;
     return { state: this.save(toilProject, { ...state, decisions: { ...state.decisions, [key]: { decision: 'linked', blocker: s.blocker, blocked: s.blocked, at: this.now(), outcome: `${message} (toil ${plan.command})` } } }), ok: true, message, fix: null };
   }
 }

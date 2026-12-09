@@ -160,14 +160,17 @@ filled, plus `projects list` and `projects show` for the Toil projects themselve
   done and a small burn-up; how many items are in progress and blocked, and how many
   pull requests wait on a review; the people with work in it, as avatars; its sources
   as badges; when it was last synced; how many work items and pull requests
-  changed since this browser last opened its dashboard; and two small trends for the
+  changed since the data this browser last saw on its dashboard was read (its last sync then,
+  so a change the next sync reads still counts); and two small trends for the
   past 7 days, items done and code reviews merged, a dash rather than 0 when nothing
   they count has a date, and a caution mark (a warning icon whose tooltip says how many had no date) when some
   are left out, so a partial figure never reads as complete (#685).
 - **Unknown is not zero (principle 12):** a Toil project that has never synced has
   read nothing, so its counts show a dash (`–`, spoken as "not read yet") instead of
   `0`, points nobody read say "no points read" instead of 0 of 0 (#652), and the sprint and "since you last looked" lines stay off until a sync has
-  read something. Once it has synced, a `0` is a real count.
+  read something. Its dashboard says the same: its header reads "Not read yet" rather than when it was read, and
+  the Summary says its sprint is not read yet, with **Sync now** beside it, never that no sprint is running. Once it
+  has synced, a `0` is a real count.
 - **Card order:** the Toil project opened most recently in this browser, or, before
   any was opened, the one with the most in motion (in progress, blocked and waiting on
   review together), comes first unless the person set an order with a card's **Move earlier** /
@@ -639,7 +642,8 @@ waiting-on-review figure can be found here (#685).
   in working days (`32.6 d`, the sentence behind it one press in), who wrote it (the name, and an Agent or Bot badge that opens the signal that said so), the work items it names, and its size, XS to XL by changed lines.
 - **Each panel's explanation** (what Waiting now sorts by, what a flag is, what the flow figures rest on, where suggestions come from)
   is an (i) beside its heading; what qualifies a figure, such as the weeks it covers and what n counts, stays on the page.
-- **Flags:** no first review in 2 working days, checks failing for over a day, a merge
+- **Flags:** no first review in 2 working days (only on one whose wait is on a review, so the flags never
+  count more than "waiting on a review" does), checks failing for over a day, a merge
   conflict, no linked work item, a work item done while its pull request is open, and
   a merged pull request whose item isn't done, each with what it rests on.
 - **Flow:** pickup (opened to first review), review (first review to approval) and
@@ -814,9 +818,10 @@ a small form with an optional reason; a board card's ☰ menu has **Change its c
 
 ### How it's doing
 
-Folded at the top of the view: how often people agreed with the answers they checked, which source they overrule most ("a label such as security
-or dependencies was overruled 3 of 8 times, all to Feature"), and how many corrections have come in since the categories were last improved. A
-figure nobody has read yet is a dash, "not read yet", never 0%. With ten corrections or more, **Improve with your AI agent** asks your agent for a
+Folded at the top of the view: how often people kept the answer a rule, label, signal or parent had given when they checked it, which source they
+overrule most ("a label such as security or dependencies was overruled 3 of 8 times, all to Feature"), and how many corrections have come in since the categories were last improved. A
+figure nobody has read yet is a dash, "not read yet", never 0%. Answering an item nothing had decided, your AI agent's accepted suggestions
+included, had no earlier answer to agree with, so it is counted apart and never as a disagreement. With ten corrections or more, **Improve with your AI agent** asks your agent for a
 sharper version of the categories from your corrections, tries it on corrections it was not shown, and lists what would change beside the score before
 and after. A version that scores worse is shown as worse. **Use this version** saves it as a new revision, which is a person's decision and only a press.
 

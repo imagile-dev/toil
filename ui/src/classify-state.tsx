@@ -23,14 +23,11 @@ import { LEDGER_TEXT_MAX } from '../../src/core/classify/ledger-types.ts';
 import type { AgentAnswers, ClassifyApi } from './classify-api.ts';
 import { useData } from './data.ts';
 import { useWorkInsights } from './insights-data.ts';
-import { needsAPerson, pendingChanges, TOOK_BACK, type NeedsRow, type PendingRow, type Say } from './model/classify.ts';
+import { ACCEPTED_REASON, needsAPerson, pendingChanges, TOOK_BACK, type NeedsRow, type PendingRow, type Say } from './model/classify.ts';
 import type { WorkItem } from './toil.ts';
 
-/** How a ledger line for an accepted suggestion begins; the agent's reason follows. */
 /** An AI agent's suggestion, with what it was decided from where the code was read (#692): its commits, or the ticket alone. */
 export type Proposed = AgentVerdict & { basis?: 'code' | 'ticket' };
-
-export const ACCEPTED_REASON = "Accepted the AI agent's suggestion: ";
 
 /** What the line under the tabs says about the last change. */
 export type ClassifyNotice =

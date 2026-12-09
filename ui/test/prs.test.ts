@@ -69,12 +69,27 @@ describe('the flags', () => {
       ['corp-bitbucket:PAY/payments-core#305', 'conflict'],
       ['bitbucket-cloud:imagile/checkout-sdk#12', 'item-done'],
       ['bitbucket-cloud:imagile/checkout-sdk#9', 'merged-item-open'],
-      ['github:imagile/payments-web#51', 'slow-pickup'],
       ['github:imagile/payments-web#51', 'failing-checks'],
       ['github:imagile/payments-web#51', 'no-work-item'],
     ]);
     const sdk = web.d.pullRequests.find((p) => p.id.endsWith('checkout-sdk#12'))!;
     expect(flagsOf(sdk, web.byId, FIXTURE_NOW)[0]!.text).toContain('[[github:imagile/payments-web#44]]');
+  });
+
+  it('flags "no review yet" only on a pull request whose wait is on a review, so the flags never outnumber the queue', async () => {
+    // #51 has had no review, but its checks fail, so it waits on its checks first: the queue's "waiting on a review"
+    // leaves it out, and so must the flag, or the Code reviews page shows three "No review yet" beside a count of two.
+    const { d, byId } = await data('checkout-web');
+    const failing = d.pullRequests.find((p) => p.id.endsWith('payments-web#51'))!;
+    expect(failing.firstReviewAt).toBeNull();
+    expect(waitOf(failing, FIXTURE_NOW).on).toBe('checks');
+    expect(flagsOf(failing, byId, FIXTURE_NOW).map((f) => f.flag)).not.toContain('slow-pickup');
+    for (const name of ['checkout-web', 'card-payments']) {
+      const { d: dd, byId: ids } = await data(name);
+      const flagged = allFlags(dd.pullRequests, ids, FIXTURE_NOW).filter((f) => f.hit.flag === 'slow-pickup').map((f) => f.change.id);
+      const waiting = openQueue(dd.pullRequests, ids, FIXTURE_NOW).filter((r) => r.wait.on === 'review').map((r) => r.change.id);
+      expect(flagged.every((id) => waiting.includes(id))).toBe(true);
+    }
   });
 
   it("doesn't flag a draft as slow to be picked up, nor checks failing for less than a day", async () => {

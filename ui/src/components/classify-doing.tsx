@@ -26,9 +26,29 @@ import { NavButton } from './nav-button.tsx';
 
 const KEPT: Record<SaveResult['kept'], string> = { 'built-in': 'kept as a built-in scheme', yours: 'kept as your own copy', shared: 'saved in the repository, ready for a pull request', beside: 'saved beside this Toil project' };
 
-/** The first sentence about the source people overrule most, or null when nobody has overruled anything. */
+/**
+ * Agreement with what was decided: of the answers people checked that a rule, label, signal or parent had given, how many
+ * they kept. An item nothing had decided (`unsure`) had no answer to agree with, so a person's first answer on it, the AI
+ * agent's suggestion they accepted included, is counted apart as `answered`, never as a disagreement (#721). toil's own
+ * stats file it as "unsure overruled", which is true to the ledger and misleading on a screen.
+ */
+export function agreementOf(stats: ClassifyStats): { share: number | null; checked: number; answered: number } {
+  let checked = 0;
+  let confirmed = 0;
+  let answered = 0;
+  for (const s of stats.sources) {
+    if (s.source === 'unsure') answered += s.checked;
+    else {
+      checked += s.checked;
+      confirmed += s.confirmed;
+    }
+  }
+  return { share: checked === 0 ? null : confirmed / checked, checked, answered };
+}
+
+/** The first sentence about the source people overrule most, or null when nobody has overruled anything. Answering an item nothing had decided overrules nothing. */
 export function overruledLine(stats: ClassifyStats | null, scheme: Parameters<typeof sourceName>[1], names: Record<string, string>): string | null {
-  const top = stats?.sources.find((s) => s.overruled > 0);
+  const top = stats?.sources.find((s) => s.overruled > 0 && s.source !== 'unsure');
   if (!top) return null;
   const to = Object.entries(top.overruledTo).sort((a, b) => b[1] - a[1]);
   const where = to.length === 1 ? `, all to ${names[to[0]![0]] ?? to[0]![0]}` : `, to ${to.map(([id, n]) => `${names[id] ?? id} ${n}`).join(' and ')}`;
@@ -48,6 +68,8 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
   const names = Object.fromEntries(ins.scheme.categories.map((c) => [c.id, c.name]));
   const standing = view?.standing ?? {};
   const overrule = stats && view ? overruledLine(stats, view.scheme, names) : null;
+  const agreement = stats ? agreementOf(stats) : null;
+  const checkedSources = stats?.sources.filter((s) => s.source !== 'unsure') ?? [];
   const since = stats?.sinceLastTune ?? null;
   const enough = since !== null && since >= TUNE_AFTER;
   const ready = agents.some((a) => a.ready);
@@ -81,21 +103,26 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
       <summary>
         {/* One line (#657): the figure, or a dash and why there is none, never a 0 (principle 12). The rest is behind the expand. */}
         <span className="sr-only">How it's doing. </span>
-        {stats
-          ? stats.agreement.overall === null || stats.agreement.checked === 0
+        {agreement
+          ? agreement.share === null
             ? 'Agreement: – (not checked yet)'
-            : `Agreement: ${shareWords(stats.agreement.overall)} of ${stats.agreement.checked} checked`
+            : `Agreement: ${shareWords(agreement.share)} of ${agreement.checked} checked`
           : 'Agreement: – (not read yet)'}
         <ChevronDownIcon size={14} className="doing__chevron" />
       </summary>
       <div className="doing__body">
         <p>
-          Agreement: <strong data-share="agreement">{stats ? shareText(stats.agreement.overall) : '—'}</strong>
-          {stats ? (stats.agreement.checked > 0 ? <> of {stats.agreement.checked} answers people checked.</> : <>. Nobody has checked an answer yet, so there is no figure.</>) : <>. The record could not be read, so this is not read yet.</>}{' '}
+          Agreement: <strong data-share="agreement">{agreement ? shareText(agreement.share) : '—'}</strong>
+          {agreement ? (agreement.checked > 0 ? <> of {agreement.checked} decided answers people checked.</> : <>. Nobody has checked a decided answer yet, so there is no figure.</>) : <>. The record could not be read, so this is not read yet.</>}{' '}
           <Help topic="classify-doing" />
         </p>
+        {agreement && agreement.answered > 0 && (
+          <p data-answered="">
+            {agreement.answered} {agreement.answered === 1 ? 'item' : 'items'} that nothing had decided {agreement.answered === 1 ? 'has' : 'have'} an answer now. With no earlier answer to agree with, {agreement.answered === 1 ? 'it is' : 'they are'} not counted in agreement.
+          </p>
+        )}
         {overrule && <p data-overruled="">{overrule}</p>}
-        {stats && stats.sources.length > 0 && (
+        {checkedSources.length > 0 && (
           <table className="doing__sources">
             <caption className="sr-only">How often people agreed with each source</caption>
             <thead>
@@ -106,7 +133,7 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
               </tr>
             </thead>
             <tbody>
-              {stats.sources.slice(0, 5).map((s) => (
+              {checkedSources.slice(0, 5).map((s) => (
                 <tr key={s.source}>
                   <th scope="row">{sourceName(s.source, view!.scheme)}</th>
                   <td>{s.checked}</td>

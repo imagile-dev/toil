@@ -198,6 +198,9 @@ describe('a GitHub Toil project with no project board', () => {
     expect(gh.urls.filter((u) => u.includes('/timeline'))).toHaveLength(3);
 
     const data = await loadToilProject(viaStore, 'sandbox', { mapOwi });
+    // No CODEOWNERS at any of GitHub's three paths is a read that found none (a zero), not a failed read (#721).
+    expect(data.calls.owners.map((c) => [c.input.path, c.ok, c.error])).toEqual([['.github/CODEOWNERS', true, null], ['CODEOWNERS', true, null], ['docs/CODEOWNERS', true, null]]);
+    expect(data.codeowners).toEqual({});
     expect(data.items.map((i) => [i.id, i.statusCategory]).sort()).toEqual([
       ['github:imagile/payments-sandbox#14', 'DONE'],
       ['github:imagile/payments-sandbox#7', 'TODO'],
@@ -226,6 +229,16 @@ describe('a GitHub Toil project with no project board', () => {
       { id: 'github:imagile/payments-sandbox#8', reasons: [{ code: 'blocked', by: 'github:imagile/payments-sandbox#7' }] },
     ]);
     expect(dependencyGraph(data.items).edges.map((e) => [e.type, e.source, e.target])).toEqual([['blocks', 'github:imagile/payments-sandbox#7', 'github:imagile/payments-sandbox#8']]);
+  });
+
+  it('keeps a code owners read that failed for another reason a failed read: unknown, not none (#721)', async () => {
+    stubGithub();
+    const { sync, viaStore } = await syncOnce('2026-10-19T22:10:00Z');
+    await sync.run(ctx);
+    const denied: Execute = async (command, input = {}, options) =>
+      command === 'github repo file' ? { ok: false, data: null, error: { code: 'AUTH', message: 'GitHub refused the token.', fix: 'Run toil connections login github.' }, meta: {} } as unknown as Awaited<ReturnType<Execute>> : viaStore(command, input, options);
+    const data = await loadToilProject(denied, 'sandbox', { mapOwi });
+    expect(data.calls.owners.map((c) => [c.ok, c.error])).toEqual(Array(3).fill([false, 'GitHub refused the token. Run toil connections login github.']));
   });
 
   it("maps with the section's OWI fields, and leaves its --field aliases to the area's commands", async () => {

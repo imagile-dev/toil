@@ -9,12 +9,14 @@
  */
 
 const KEY = 'toil-ui:looked';
+/** When the data on screen at that look was read (its last sync), which is what "changed since" has to count from. */
+const READ_KEY = 'toil-ui:looked-read';
 
 type Looked = Record<string, string>;
 
-function read(): Looked {
+function read(key = KEY): Looked {
   try {
-    const value = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') as unknown;
+    const value = JSON.parse(window.localStorage.getItem(key) ?? '{}') as unknown;
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
     return Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === 'string' && !Number.isNaN(Date.parse(e[1]))));
   } catch {
@@ -22,9 +24,9 @@ function read(): Looked {
   }
 }
 
-function write(looked: Looked) {
+function write(looked: Looked, key = KEY) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(looked));
+    window.localStorage.setItem(key, JSON.stringify(looked));
   } catch {
     // Storage is off or full: the cards just won't say what changed since.
   }
@@ -39,12 +41,26 @@ export function lastOpened(names: string[]): string | null {
   return names.filter((n) => looked[n]).sort((a, b) => (looked[a]! < looked[b]! ? 1 : -1))[0] ?? null;
 }
 
-export function markLooked(toilProject: string, at = new Date().toISOString()) {
+/**
+ * When "changed since you last looked" counts from: the time the data last seen was read, else the time it was seen.
+ * Counting from the look alone missed every change made between the last sync and the look, which the next sync then
+ * read: the card said nothing had moved over data the person had never seen (principle 12).
+ */
+export const lookedSince = (toilProject: string): string | null => read(READ_KEY)[toilProject] ?? lastLooked(toilProject);
+
+/** Records a look at the dashboard, with when the data it showed was read where that is known (its last sync). */
+export function markLooked(toilProject: string, at = new Date().toISOString(), readAt: string | null = null) {
   write({ ...read(), [toilProject]: at });
+  const rest = read(READ_KEY);
+  delete rest[toilProject];
+  // The earlier of the two, so a read time stamped ahead of this browser's clock can't hide changes made after the look.
+  write(readAt && !Number.isNaN(Date.parse(readAt)) ? { ...rest, [toilProject]: readAt < at ? readAt : at } : rest, READ_KEY);
 }
 
 /** A renamed toil project keeps what this browser knew about it. */
 export function renameLooked(from: string, to: string) {
-  const { [from]: was, ...rest } = read();
-  if (was !== undefined) write({ ...rest, [to]: was });
+  for (const key of [KEY, READ_KEY]) {
+    const { [from]: was, ...rest } = read(key);
+    if (was !== undefined) write({ ...rest, [to]: was }, key);
+  }
 }

@@ -4,7 +4,7 @@ import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { focusQuietly } from '../src/App.tsx';
 import { cardWhy } from '../src/components/summary.tsx';
-import { open, panel, resetBrowserState } from './views-kit.tsx';
+import { open, panel, resetBrowserState, withStatus } from './views-kit.tsx';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 
 beforeEach(resetBrowserState);
@@ -35,7 +35,8 @@ describe("a Summary card's line on why (#657)", () => {
 
 describe('Tickets (#657)', () => {
   it('puts Open the board on the heading row as a secondary button, and the filter bar with the table it filters', async () => {
-    await open('#/project/card-payments/command-center', { rules: fixtureStandards() });
+    // PAY-101 still to do, so there is one item to start (#721).
+    await open('#/project/card-payments/command-center', { execute: withStatus('PAY-101', 'todo'), rules: fixtureStandards() });
     const board = document.querySelector<HTMLAnchorElement>('[data-open-board]')!;
     expect(board.closest('.view-head__row')).not.toBeNull();
     // A step in is a framed secondary button in every theme, never bare text (#657).

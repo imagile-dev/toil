@@ -375,7 +375,7 @@
 .agent-adapters > .agent-choice[data-selected]::after { content: ""; position: absolute; right: 1rem; top: 50%; width: 0.35rem; height: 0.7rem; margin-top: -0.45rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .agent-choice[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: 2px; }
 .agent-choice .note, .agent-missing { font-size: 0.875rem; overflow-wrap: anywhere; }
-.agent-missing { color: var(--danger); }
+.agent-missing { color: var(--muted); }
 .answer-checks { padding: 0.5rem 0.75rem; border: 1px solid var(--edge-danger); border-radius: var(--radius); background: var(--tint-danger); display: grid; gap: 0.25rem; }
 .agent-notice { overflow-wrap: anywhere; }
 

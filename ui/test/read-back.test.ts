@@ -182,6 +182,19 @@ describe('Sync and judge again after a write (#657)', () => {
     expect(prompts[1]).toContain(NEW_TEXT);
     expect(again.view.verdicts[id]?.length).toBeGreaterThan(0);
   });
+
+  it('a Board move changes only the status, which the rules never read: its verdicts stand while the read-back is owed', async () => {
+    const { cache, rereads, id } = await rewritten();
+    const service = new StandardsService({ execute: toil, items: (p) => cache.items(p), keeper: memoryVerdicts(), agents: agent([]), timeLimitMs: () => 60_000, unread: (p, i) => rereads.why(p, i) });
+    expect((await service.judge('card-payments', { items: [id] })).judged).toBe(1);
+    const before = (await service.read('card-payments')).verdicts[id];
+    expect(before?.length).toBeGreaterThan(0);
+
+    rereads.mark('card-payments', [id], { statusOnly: true });
+    expect(rereads.owedBy('card-payments')).toEqual([id]);
+    expect(rereads.why('card-payments', id)).toBeNull();
+    expect((await service.read('card-payments')).verdicts[id]).toEqual(before);
+  });
 });
 
 describe('a write that lands while a sync is running (#657)', () => {
@@ -197,5 +210,17 @@ describe('a write that lands while a sync is running (#657)', () => {
     expect(rereads.owedBy('p')).toEqual(['jira:B']);
     rereads.done('p', 'jira:B', '2026-12-07T18:00:06.000Z');
     expect(rereads.owedBy('p')).toEqual([]);
+  });
+});
+
+describe('a Board move and a change to the text, on one item (#721)', () => {
+  it('the change to the text wins whichever came first: the item is not judged on its old text', () => {
+    const rereads = new Rereads(() => '2026-12-07T18:00:00.000Z');
+    rereads.mark('p', ['jira:A']);
+    rereads.mark('p', ['jira:A'], { statusOnly: true });
+    rereads.mark('p', ['jira:B'], { statusOnly: true });
+    rereads.mark('p', ['jira:B']);
+    expect(rereads.why('p', 'jira:A')).toContain('A was changed from Toil UI');
+    expect(rereads.why('p', 'jira:B')).toContain('B was changed from Toil UI');
   });
 });

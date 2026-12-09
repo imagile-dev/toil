@@ -469,6 +469,8 @@ describe('Apply', () => {
     expect(within(card).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Item', 'Title', 'Category', 'Change']);
     const cells = [...first.children].map((c) => c.textContent!);
     expect(cells[0]).toMatch(/^SHOP-\d+$/);
+    // The whole key is one hover away, since a repository's owner is dropped from the cell (#721).
+    expect(first.querySelector('.apply__key')!.getAttribute('title')).toBe(cells[0]);
     expect(cells[2]).toMatch(/^(Feature|Keep the lights on)$/);
     expect(cells[3]).toMatch(/^(\+ (feature|ktlo)|\w+ \u2192 (feature|ktlo))/);
     expect(card.textContent!.match(/Nothing is written until you press Apply\./g)).toHaveLength(1);
@@ -501,8 +503,11 @@ describe('Apply', () => {
   it("applies on one press, reports each item's result, and a second press changes nothing more", async () => {
     const api = fixtureClassify();
     let planned: Array<{ source: { key: string } }> = [];
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
     const apply = vi.fn(async (_p: string, planId: string) => {
       expect(planId).toBe('plan-1');
+      await gate;
       return {
         outcomes: [{ connection: 'sample-jira', changed: planned.slice(0, 1).map((i) => ({ key: i.source.key, text: 'added feature' })), unchanged: planned.slice(1).map((i) => i.source.key), failed: [{ key: 'SHOP-999', reason: 'Jira said no.' }], refused: null }],
         recorded: { ok: true as const },
@@ -520,11 +525,19 @@ describe('Apply', () => {
     const card = await until<HTMLElement>('[data-apply]');
     await waitFor(() => expect(card.querySelectorAll('[data-change]').length).toBeGreaterThan(3));
     const button = within(card).getByRole('button', { name: /^Apply \d+ changes$/ });
+    const total = button.textContent!.match(/\d+/)![0];
     await act(async () => void fireEvent.click(button));
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+    // While it writes, the button says how many are under way (#721).
+    expect(card.querySelector('[data-apply-press]')!.textContent).toBe(`Applying ${total} changes…`);
+    await act(async () => release());
     const done = await until<HTMLElement>('[data-outcome="done"]');
     expect(done.textContent).toMatch(/1 changed, \d+ already as wanted, 1 failed\./);
-    expect(done.textContent).toMatch(/SHOP-999 failed: Jira said no\./);
+    // The result is a table shaped like the one approved, a line per item, not a log (#721).
+    const results = done.querySelector('[data-results]')!;
+    expect(results.querySelector('[data-result="changed"]')!.textContent).toBe(`${planned[0]!.source.key.replace(/^[^/]+\//, '')}Added feature`);
+    expect(results.querySelector('[data-result="failed"]')!.textContent).toBe('SHOP-999Failed: Jira said no.');
+    expect(results.querySelectorAll('[data-result="unchanged"]').length).toBe(planned.length - 1);
     // Decided and written: nothing waits for the tracker any more.
     await waitFor(() => expect(document.querySelector('[data-pending] h2')!.textContent).toBe('Nothing is waiting for the tracker'));
     // Nothing says "nothing is written" beside a result that says something was.
@@ -611,9 +624,23 @@ describe("How it's doing", () => {
     const doing = await doingWith(/^How it's doing\. Agreement: – \(not checked yet\)$/);
     expect(doing.querySelector('[data-share="agreement"]')!.textContent).toBe('—');
     expect(doing.querySelector('[data-share="source"]')!.textContent).toBe('—');
-    expect(doing.textContent).toMatch(/Nobody has checked an answer yet, so there is no figure/);
+    expect(doing.textContent).toMatch(/Nobody has checked a decided answer yet, so there is no figure/);
     expect(doing.textContent).not.toMatch(/0%/);
     expect(within(doing).queryByRole('button', { name: 'Improve with your AI agent' })).toBeNull();
+  });
+
+  it("doesn't count answering items nothing had decided, the AI agent's accepted suggestions included, as disagreement (#721)", async () => {
+    const api = fixtureClassify();
+    const base = await api.ledger('sample-team');
+    // Accept all 20 of the agent's suggestions: toil's stats file each as the unsure verdict overruled.
+    const unsure = { source: 'unsure', checked: 20, confirmed: 0, overruled: 20, overruledTo: { feature: 12, ktlo: 8 }, agreement: 0 };
+    const accepted: LedgerView = { ...base, stats: { ...SAMPLE_SCHEME_STATS, agreement: { ...SAMPLE_SCHEME_STATS.agreement, overall: 0, checked: 20 }, sources: [unsure], sinceLastTune: 2 } };
+    open(`${TEAM}/board/classify`, { ...api, ledger: async () => accepted });
+    const doing = await doingWith(/^How it's doing\. Agreement: – \(not checked yet\)$/);
+    expect(doing.querySelector('[data-answered]')!.textContent).toBe('20 items that nothing had decided have an answer now. With no earlier answer to agree with, they are not counted in agreement.');
+    expect(doing.querySelector('[data-overruled]')).toBeNull();
+    expect(doing.querySelector('.doing__sources')).toBeNull();
+    expect(doing.textContent).not.toMatch(/0%/);
   });
 
   it('is a dash when the record could not be read at all', async () => {

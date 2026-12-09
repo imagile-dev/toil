@@ -678,6 +678,17 @@ export class AgentHost implements Agent {
         },
       }),
     );
+    // The run's own signal (#721): a person's Stop or the quiet limit stops it while it runs, and nothing reaches it once it has
+    // settled. An SDK hands this signal to the CLI it spawns and may drop that child's error listener when the run fails
+    // (Codex's does), so an abort that arrives afterwards makes Node emit an error nobody hears, and the server exits.
+    const stop = new AbortController();
+    let settled = false;
+    const halt = () => {
+      if (!settled) stop.abort();
+    };
+    s.signal.addEventListener('abort', halt, { once: true });
+    quiet.signal.addEventListener('abort', halt, { once: true });
+    if (s.signal.aborted) halt();
     const silenced = new Promise<never>((_, reject) => quiet.signal.addEventListener('abort', () => reject(new Error('quiet')), { once: true }));
     // The race below may leave this one rejected and unread; that is expected, not an unhandled failure.
     silenced.catch(() => undefined);
@@ -695,7 +706,7 @@ export class AgentHost implements Agent {
         dataDir: this.o.dataDir,
         // Only what this CLI needs: never toil's variables, GITHUB_TOKEN or CI tokens (env.ts).
         env: agentEnv(env, runtime.name),
-        signal: AbortSignal.any([s.signal, quiet.signal]),
+        signal: stop.signal,
         onText: (text) => {
           alive();
           s.onText(text);
@@ -716,7 +727,11 @@ export class AgentHost implements Agent {
         runId: randomUUID(),
       });
       // The quiet limit ends the wait here even when the SDK ignores the abort; its CLI may linger until it notices, but the answer is no longer held by it.
-      running.catch(() => undefined);
+      // Registered before the race, so the run counts as settled before this method's finally can abort anything.
+      running.then(
+        () => void (settled = true),
+        () => void (settled = true),
+      );
       final = await Promise.race([running, silenced]);
     } catch (e) {
       // The error carries what the run used, so the chat counts it as the ledger just did.
@@ -737,7 +752,8 @@ export class AgentHost implements Agent {
       throw failure;
     } finally {
       clearTimeout(timer);
-      // When the quiet limit ended the wait this stops the SDK too; after a finished run, anything still listening to the run's signal sees it end.
+      s.signal.removeEventListener('abort', halt);
+      // When the quiet limit ended the wait this stops the SDK too; after a settled run, failed or finished, it reaches nothing.
       quiet.abort();
     }
     const used = settle();

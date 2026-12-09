@@ -21,6 +21,7 @@
 .ck-toggle__btn:first-child { border-radius: var(--radius) 0 0 var(--radius); }
 .ck-toggle__btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; margin-left: -1px; }
 
+/* SVG text scales with the viewBox; --ck-up (ChartFrame) undoes that above 1, so labels read at the page's size. */
 .ck-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .ck-svg--mix { min-width: 8rem; }
 .ck-mix__key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: 0.8125rem; }
@@ -33,11 +34,11 @@
 .ck-none { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 
 .ck-grid { stroke: var(--line); stroke-width: 1; }
-.ck-axis { fill: var(--muted); font-size: 13px; font-family: var(--font-body); }
-.ck-axis--row { font-size: 13px; fill: var(--ink); }
-.ck-axis--small { font-size: 10px; }
-.ck-value { fill: var(--ink); font-size: 13px; font-family: var(--font-body); pointer-events: none; }
-.ck-dash { fill: var(--muted); font-size: 16px; font-weight: 700; }
+.ck-axis { fill: var(--muted); font-size: calc(13px / var(--ck-up, 1)); font-family: var(--font-body); }
+.ck-axis--row { font-size: calc(13px / var(--ck-up, 1)); fill: var(--ink); }
+.ck-axis--small { font-size: calc(10px / var(--ck-up, 1)); }
+.ck-value { fill: var(--ink); font-size: calc(13px / var(--ck-up, 1)); font-family: var(--font-body); pointer-events: none; }
+.ck-dash { fill: var(--muted); font-size: calc(16px / var(--ck-up, 1)); font-weight: 700; }
 
 /* A line with no mark (Other, None) is a neutral line. */
 .ck-line-neutral { stroke: var(--muted); stroke-width: 2; }
@@ -53,7 +54,7 @@
 
 .ck-hatch { stroke: var(--muted); stroke-width: 1.5; }
 .ck-cell-unread { stroke: var(--line); stroke-width: 1; }
-.ck-cell-value { fill: var(--ink); font-size: 11px; pointer-events: none; }
+.ck-cell-value { fill: var(--ink); font-size: calc(11px / var(--ck-up, 1)); pointer-events: none; }
 .ck-cell-value--dark { fill: var(--accent-ink); }
 
 /* Every mark is a keyboard stop: a visible ring on whatever draws it. */

@@ -25,7 +25,11 @@ import { ruleFix, sampleQueue } from '../src/fixtures/assignments.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
 import { fixtureStandards, SAMPLE_JUDGE } from '../src/fixtures/standards.ts';
 import { loadToilProject } from '../src/load.ts';
-import { blockedBesidesRules, blockedOpen, fieldName, readiness, readReadiness, RULES_UNREAD, type RulesReading } from '../src/model/readiness.ts';
+import { blockedBesidesRules, blockedOpen, fieldName, readiness, readinessAll, readReadiness, RULES_UNREAD, tally, withRules, type RulesReading } from '../src/model/readiness.ts';
+import { contextOf } from '../src/model/summary.ts';
+import { prepare } from '../src/model/insights.ts';
+import type { BriefingView } from '../src/model/briefing.ts';
+import { Ledger, readinessTools, toilProjectReader } from '../server/agents/tools.ts';
 import { firstToFix, itemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, itemText, lineWhat, MAX_QUOTE, missing, noteTag, quoteIn, readingOf, readJudgement, ruleIn, ruleLines, ruleName, textHash, type RuleFound, type RuleVerdict } from '../src/rules.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { letIn } from './let-in.ts';
@@ -289,6 +293,20 @@ describe("the sample's verdicts and the Tickets page's lines", () => {
     expect(blockedBesidesRules(story, { ...settings, rules: read({ [story.id]: [verdict('missed', 'a')] }) }, byId)).toBe(false);
     const held = { ...story, links: [...story.links, { type: 'blocks' as const, direction: 'inward' as const, target: blocker.id, name: 'is blocked by' }] };
     expect(blockedBesidesRules(held, settings, new Map([...byId, [held.id, held]]))).toBe(true);
+  });
+
+  it('counts readiness the same on Tickets, on the Summary and in the agent\'s readiness_list, from one reading of the rules (#721)', async () => {
+    const open = cards.items.filter((i) => i.statusCategory !== 'DONE');
+    // As the Tickets page counts them: every item read, then the open ones tallied.
+    const all = readinessAll(cards.items, withRules(cards.readiness, reading));
+    const tickets = tally(all.filter((_, i) => cards.items[i]!.statusCategory !== 'DONE'));
+    const summary = contextOf({ d: cards, now: '2026-10-13T09:00:00.000Z', byId, h: null, p: prepare({ items: cards.items, changes: cards.changes, deployments: cards.deployments, health: null, now: '2026-10-13T09:00:00.000Z' }), view: {} as BriefingView, rules: reading });
+    expect(tally(open.map((i) => summary.ready.get(i.id)!))).toEqual(tickets);
+    // PAY-101 meets every rule: ready on Tickets, so ready on the Summary, never "not judged" there.
+    expect(summary.ready.get('corp-jira:PAY-101')!.verdict).toBe('ready');
+    const data = { items: () => cards.items, transitions: () => [], changes: () => [], syncedAt: () => null, rules: async () => reading };
+    const list = (await readinessTools('card-payments', data, new Ledger(), toilProjectReader(fixtureExecute().execute, 'card-payments')).find((t) => t.name === 'readiness_list')!.run({})) as { openByVerdict: unknown };
+    expect(list.openByVerdict).toEqual(tickets);
   });
 
   it('reads as not read yet until the rules come back, never as an empty reading', () => {

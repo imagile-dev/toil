@@ -88,6 +88,17 @@ describe('toil CLI', () => {
     expect(run.stderr).toContain("unknown command 'nope'");
   });
 
+  it("puts commander's suggestion in the one-line message, and prints no help on stderr", async () => {
+    const { context } = testContext();
+    const run = await runCli(['ado', 'work-item', 'list'], { commands, context });
+    expect(run.exitCode).toBe(1);
+    expect(run.envelope?.error).toMatchObject({ code: 'INVALID_INPUT', message: "Unknown command 'list'. Did you mean link?" });
+    expect(run.stderr).not.toContain('Usage:');
+    const flag = await runCli(['version', '--prety'], { commands, context });
+    expect(flag.envelope?.error?.message).toBe("Unknown option '--prety'. Did you mean --pretty?");
+    expect(flag.stderr).not.toContain('Usage:');
+  });
+
   it('answers an unknown flag with an envelope, honouring --pretty', async () => {
     const { context } = testContext();
     const run = await runCli(['--pretty', 'version', '--bogus'], { commands, context });

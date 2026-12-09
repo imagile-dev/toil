@@ -3,6 +3,12 @@
 /* The page uses the width (the cards sit side by side); only the reading text stays a column. */
 .briefing { display: grid; gap: 1.25rem; max-width: 72rem; }
 .briefing__full, .briefing__meta, .briefing__warning { max-width: 46rem; }
+/* On a wide page the full briefing takes the page's width, so the Why rows keep their titles on one line; the
+   recommendation alone keeps a reading measure. Below that it stays the one column it was at 375 and 768. */
+@media (min-width: 75rem) {
+  .briefing__full { max-width: 72rem; }
+  .briefing__full .briefing__head { max-width: 46rem; }
+}
 .briefing__meta { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: center; color: var(--muted); font-size: 0.9rem; }
 .customize { position: relative; margin-left: auto; }
 .customize > summary { list-style: none; cursor: pointer; }

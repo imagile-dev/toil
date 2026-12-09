@@ -7,6 +7,7 @@
 
 import type { AreaInfo } from './config.ts';
 import { hostMatches } from '../../src/core/connection-form.ts';
+import { toolName } from './format.ts';
 
 export const SETUP_STEPS = ['welcome', 'helper', 'tools', 'connect', 'project', 'fields', 'done'] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
@@ -49,14 +50,9 @@ export const GUIDED_STEPS: readonly SetupStep[] = ['tools', 'connect', 'project'
 /** The work-tracking and code tools most people reach for, in the order the list shows them. */
 export const COMMON_AREAS = ['github', 'jira', 'ado', 'bitbucket', 'confluence', 'sonarqube'] as const;
 
-const NAMES: Record<string, string> = {
-  github: 'GitHub', jira: 'Jira', ado: 'Azure DevOps', bitbucket: 'Bitbucket', confluence: 'Confluence', sonarqube: 'SonarQube', sonar: 'SonarQube', jenkins: 'Jenkins', openshift: 'OpenShift',
-  alation: 'Alation', artifactory: 'Artifactory', checkmarx: 'Checkmarx', contrast: 'Contrast Security', db: 'Database', dynatrace: 'Dynatrace', elasticsearch: 'Elasticsearch', figma: 'Figma', git: 'Git', kibana: 'Kibana', logscale: 'LogScale',
-  ossindex: 'OSS Index', osv: 'OSV', saucelabs: 'Sauce Labs', sde: 'SD Elements', sonatypeiq: 'Sonatype IQ', splitio: 'Split',
-};
-
-/** What an area is called to a person: its product name where Toil UI knows it, else the area's own name, capitalised. */
-export const toolName = (area: string): string => NAMES[area] ?? (area ? area.charAt(0).toUpperCase() + area.slice(1) : area);
+// What an area is called to a person lives with the other display names (format.ts), so a card's source badges and
+// this list can't name the same tool two ways.
+export { toolName };
 
 /** A service in a dropdown: its plain name, never the id in brackets. */
 export const areaLabel = (area: string): string => toolName(area);

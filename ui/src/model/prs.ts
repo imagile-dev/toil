@@ -160,7 +160,9 @@ export const linked = (c: Change, byId: Map<string, WorkItem>) => c.workItems.fi
 export function flagsOf(c: Change, byId: Map<string, WorkItem>, now: string): FlagHit[] {
   const out: FlagHit[] = [];
   const items = linked(c, byId).map((id) => byId.get(id)!);
-  if (c.state === 'OPEN') {
+  // Only a pull request whose wait is on a review is flagged as having none: one with failing checks waits on its checks
+  // first (waitOf), so the flag column never counts more "no review yet" than the queue counts waiting on a review.
+  if (c.state === 'OPEN' && waitOf(c, now).on === 'review') {
     const waited = c.created ? workingDays(c.created, c.firstReviewAt ?? now) : null;
     if (!c.firstReviewAt && waited !== null && waited > PICKUP_DAYS) out.push({ flag: 'slow-pickup', days: waited, text: `Open ${daysText(waited)} with no review yet.` });
   }

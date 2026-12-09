@@ -323,6 +323,11 @@ function ChipView({ report, chip, bucket, cited }: { report: StandupReport; chip
           {shorten(chip.texts[0], 40)}
         </span>
       )}
+      {bucket === 'done' && chip.texts.some((t) => t.startsWith('closed without merging')) && (
+        <span className="badge standup-why" data-closed-unmerged="">
+          closed without merging
+        </span>
+      )}
       {ids}
     </Truncate>
   );
