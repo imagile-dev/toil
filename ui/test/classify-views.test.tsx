@@ -40,12 +40,18 @@ function open(hash: string, classify: ClassifyApi = fixtureClassify(), extra: Pa
   window.location.hash = hash;
   return render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} classify={classify} now={FIXTURE_NOW} preview {...extra} />);
 }
+// Undo writes one ledger line per change before its notice shows, so after Accept all
+// it is several writes and renders away: past waitFor's one second on a slow macOS
+// runner. Five seconds is still a failure, only one the runner's pace can't fake.
 const until = <T extends Element>(selector: string) =>
-  waitFor(() => {
-    const el = document.querySelector<T>(selector);
-    if (!el) throw new Error(`no ${selector} yet`);
-    return el;
-  });
+  waitFor(
+    () => {
+      const el = document.querySelector<T>(selector);
+      if (!el) throw new Error(`no ${selector} yet`);
+      return el;
+    },
+    { timeout: 5000 },
+  );
 // How it's doing shows a "not read yet" panel until the record loads, then a new
 // one in its place. A slow runner can catch the first, which never fills, so wait
 // for the panel whose summary (or, with `whole`, whose text) says what a test expects.
