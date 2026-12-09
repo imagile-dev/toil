@@ -39,7 +39,7 @@ import { useData, useDerived } from '../data.ts';
 import { analysesHref, analysisHref, boardHref, commandCenterHref, itemHref, peekHref, personText, prsHref, relativeTime, shortKey, sourceLabel, toilProjectEditHref } from '../format.ts';
 import { whoText } from '../components/analysis.tsx';
 import { useViewedAt } from '../components/relative-time.tsx';
-import { Empty, TrackerAction } from '../components/empty.tsx';
+import { Empty, EmptyButton, TrackerAction } from '../components/empty.tsx';
 import { burnup } from '../model/burnup.ts';
 import { sprintPoints } from '../model/sprint.ts';
 import { aging, cycleTimes, throughput } from '../model/flow.ts';
@@ -57,7 +57,7 @@ import { SummaryChevron } from '../components/disclosure.tsx';
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function Overview() {
-  const { toilProject, byId, now, worklog } = useData();
+  const { toilProject, byId, now, worklog, sync, unsynced, rules } = useData();
   const { health: h, insights: p } = useDerived();
   const view = useBriefing();
   const prefs = useBriefingPrefs();
@@ -67,9 +67,9 @@ export function Overview() {
   const [fullOpen, setFullOpen] = useState(false);
   // Worked out once per briefing and clock, from the models the full briefing below reads, so the two can't disagree.
   const { answer, cards } = useMemo(() => {
-    const c = contextOf({ d: toilProject, now, byId, h, p, view, plain: plain.on });
+    const c = contextOf({ d: toilProject, now, byId, h, p, view, plain: plain.on, unread: unsynced === true, ...(rules ? { rules: rules.reading } : {}) });
     return { answer: answerOf(c), cards: cardsOf(c) };
-  }, [toilProject, now, byId, h, p, view, plain.on]);
+  }, [toilProject, now, byId, h, p, view, plain.on, unsynced, rules]);
   // Customize never hides a red reason (principle 4 outranks a layout preference). The fold can close over it, so a red reason no card tells is a line outside the fold (alerts, below).
   const shown = view.reasons.filter((r) => r.severity === 'danger' || !prefs.hidden.includes(r.lens));
   const hidden = view.reasons.length - shown.length;
@@ -87,6 +87,12 @@ export function Overview() {
       {/* Who worked it out is a badge on the headline, by code or by an AI agent, the whole sentence in its tooltip, so the source
           never leaves the screen (principle 4). The latest briefing is one button, who wrote it and when a hover away (#714). */}
       <AnswerHero answer={answer} badge={view.by === 'analyze' ? { text: 'By an AI agent', title: briefingSource(view, plain.on), by: 'analyze' } : { text: 'Worked out by code', title: briefingSource(view, plain.on) }} />
+      {/* A sprint not read yet sits beside the action that reads it (principle 12). */}
+      {unsynced && sync && (
+        <div className="sum-drill" data-sync-first="">
+          <EmptyButton onPress={sync}>Sync now</EmptyButton>
+        </div>
+      )}
       {view.stale && (
         <p className="briefing__meta">
           <span className="briefing__by source">{view.stale}</span>

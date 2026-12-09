@@ -81,7 +81,7 @@ function Suggested({ s, view, busy, onDismiss, onLink }: { s: Suggestion; view: 
         <span className="hidden-blocker__badge">Suggested</span> <ItemLink id={s.blocked} withTitle /> <span className="hidden-blocker__verb">may wait on</span> <ItemLink id={s.blocker} withTitle />
       </p>
       <p className="hidden-blocker__how">
-        <strong>{CONFIDENCE_LABEL[s.confidence]}</strong>, from {s.source === 'text and code' ? 'the items’ text and their code' : s.source === 'code' ? 'their code' : 'the items’ text'}, by {s.by}.{plan?.command && plan.connection ? ` A link goes on ${plan.connection}.` : ''}
+        <strong>{CONFIDENCE_LABEL[s.confidence]}</strong>, from {s.source === 'text and code' ? 'the items’ text and their code' : s.source === 'code' ? 'their code' : 'the items’ text'}, by {s.by}.{plan?.command && plan.connection ? ` A link goes on ${tracker}.` : ''}
       </p>
       <p className="hidden-blocker__reason">{s.reason}</p>
       <ul className="hidden-blocker__evidence" aria-label="Evidence">

@@ -337,7 +337,11 @@ export function AssignmentView({ id }: { id: string }) {
       {/* While it runs, the live line is the page's one focus; the evidence opens once the run has ended. */}
       {a.startedOn && !inRun && (
         <details className="assign-record">
-          <summary>What this run started on</summary>
+          {/* The summary is a flex row, which drops the browser's own triangle: without the chevron it read as a heading over nothing. */}
+          <summary>
+            <SummaryChevron />
+            What this run started on
+          </summary>
           <dl className="fields">
             <dt>toil</dt>
             <dd>{a.startedOn.toil}</dd>
@@ -384,7 +388,10 @@ export function AssignmentView({ id }: { id: string }) {
 
       {a.transcript.length > 0 && !inRun && (
       <details className="assign-transcript">
-        <summary>Transcript ({a.transcript.length === 1 ? '1 line' : `${a.transcript.length} lines`})</summary>
+        <summary>
+          <SummaryChevron />
+          Transcript ({a.transcript.length === 1 ? '1 line' : `${a.transcript.length} lines`})
+        </summary>
         <ol className="assign-lines">
           {a.transcript.map((t, i) => (
             <li key={i} className={`assign-line assign-line--${t.kind}`}>

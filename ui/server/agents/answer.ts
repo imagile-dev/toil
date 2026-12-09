@@ -111,9 +111,25 @@ function paragraphs(text: string): AnswerPart[] {
     .map((p) => ({ text: p }));
 }
 
+/**
+ * While it streams, a marker opened on the last line and not yet closed would show as asterisks until its close
+ * arrives, so an odd one out is held back. Only here: a finished answer keeps its text (2**10, __dirname) as written.
+ */
+function held(text: string): string {
+  const cut = text.lastIndexOf('\n') + 1;
+  let line = text.slice(cut);
+  for (const marker of ['**', '__']) {
+    if (line.split(marker).length % 2 === 0) {
+      const at = line.lastIndexOf(marker);
+      line = line.slice(0, at) + line.slice(at + marker.length);
+    }
+  }
+  return text.slice(0, cut) + line;
+}
+
 /** The answer so far, while it streams: proposal blocks (whole or half-written) are held back until the end. */
 export function partial(text: string, base: Pick<Answer, 'prompt' | 'by'>, fold = false): Answer {
-  const prose = text.replace(FENCE, '').replace(OPEN_FENCE, '');
+  const prose = held(text.replace(FENCE, '').replace(OPEN_FENCE, ''));
   const parts = partsOf(prose, fold);
   return { prompt: base.prompt, by: base.by, parts, citations: citationsOf(parts), proposals: [] };
 }

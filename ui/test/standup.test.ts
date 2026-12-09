@@ -109,11 +109,24 @@ describe('ranges', () => {
 });
 
 describe('the fold', () => {
+  it('lists a pull request closed without merging once, under Done, saying so; its reviewer keeps the review', () => {
+    const closed = change(60, { state: 'DECLINED', created: at('09:00'), closedAt: at('15:00'), reviews: [{ by: bob, state: 'CHANGES_REQUESTED', at: at('11:00') }] } as Partial<Change>);
+    const s = sample();
+    const events = [...s.events, ...eventsFrom({ items: [], changes: [ref(closed)] })];
+    const pages = daysBetween(MON, TUE).map((day) => buildDay({ toilProject: 'card-payments', day, events, runs: [], applied: {}, notes: [], syncs: SYNCS, now: at('12:00', TUE), retentionDays: 30 }));
+    const r = buildStandup(input({ pages, pullRequests: [...s.pullRequests, closed] }));
+    const adaLines = r.people.find((p) => p.name === 'Ada Lovelace')!.lines;
+    expect(texts(adaLines.done)).toContain('payments-web#60: closed without merging');
+    expect(adaLines.progress.map((l) => l.label)).not.toContain('payments-web#60');
+    expect(r.people.find((p) => p.name === 'Bob')!.lines.progress.map((l) => l.label)).toContain('payments-web#60');
+  });
+
   it("puts one person's Jira and GitHub work under one name, in done, in progress, blocked and next", () => {
     const r = buildStandup(input());
     const adaLines = r.people.find((p) => p.name === 'Ada Lovelace')!.lines;
     expect(texts(adaLines.done)).toEqual(['PAY-1: In Review → Done', 'payments-web#41: merged into main']);
-    expect(texts(adaLines.progress)).toEqual(['payments-web#41: opened', 'PAY-2: To Do → In Progress']);
+    // #41 was opened and merged in the range: it is listed once, under Done, not under In progress as well.
+    expect(texts(adaLines.progress)).toEqual(['PAY-2: To Do → In Progress']);
     expect(texts(adaLines.blocked)).toEqual(['CI #1: failed (failure (test))', 'PAY-2: blocked by [[jira:PAY-3]]', 'payments-web#39: waiting on review for 3.9 working days: no approval yet from Bob']);
     expect(adaLines.next).toEqual([]);
   });
@@ -362,7 +375,7 @@ describe('comments', () => {
 
   it('folds lines about one item into one chip, and keeps each comment as its own', () => {
     const ada = report().people.find((p) => p.name === 'Ada Lovelace')!;
-    expect(chipsOf(ada.lines.progress).map((c) => c.label)).toEqual(['payments-web#41', 'PAY-2']);
+    expect(chipsOf(ada.lines.progress).map((c) => c.label)).toEqual(['PAY-2']);
     expect(chipsOf(ada.lines.blocked).find((c) => c.label === 'PAY-2')!.texts).toEqual(['blocked by PAY-3']);
     expect(chipsOf(ada.lines.comments)).toHaveLength(4);
   });
@@ -373,7 +386,7 @@ describe('comments', () => {
     expect(lines[0]).toBe('Sprint 42: day 7 of 10, 1 of 4 items done · 12 Oct 2026 to 13 Oct 2026 · Team: PAY-2 added to Sprint 42, by Bob; CI #2 passing again after a failure; CI #3 failed (failure (test))');
     expect(lines).toContain('Grace Hopper — Next: PAY-3 Title of PAY-3 (To Do, in Sprint 42). Comments: PAY-2 "Is the retry safe to ship?" (1 day, no reply), PAY-1 "The config was stale."');
     expect(lines.find((l) => l.startsWith('Ada Lovelace — '))).toBe(
-      'Ada Lovelace — Done: PAY-1 Title of PAY-1 (In Review → Done), payments-web#41 Change 41 (merged into main). In progress: payments-web#41 Change 41 (opened), PAY-2 Title of PAY-2 (To Do → In Progress). Blocked: CI #1 for payments-web#41 (failed (failure (test))), PAY-2 Title of PAY-2 (blocked by PAY-3), payments-web#39 Change 39 (waiting on review for 3.9 working days:…). Comments: PAY-3 "Ping?" (8 days, no reply), PAY-3 "Ping again, anyone?" (7 days, no reply), PAY-1 "Why did this fail?", PAY-1 "Thanks, fixed."',
+      'Ada Lovelace — Done: PAY-1 Title of PAY-1 (In Review → Done), payments-web#41 Change 41 (merged into main). In progress: PAY-2 Title of PAY-2 (To Do → In Progress). Blocked: CI #1 for payments-web#41 (failed (failure (test))), PAY-2 Title of PAY-2 (blocked by PAY-3), payments-web#39 Change 39 (waiting on review for 3.9 working days:…). Comments: PAY-3 "Ping?" (8 days, no reply), PAY-3 "Ping again, anyone?" (7 days, no reply), PAY-1 "Why did this fail?", PAY-1 "Thanks, fixed."',
     );
     expect(lines.some((l) => l.startsWith('Claude (agent) — '))).toBe(true);
     // Not a paragraph of boilerplate: a header and a line a person.

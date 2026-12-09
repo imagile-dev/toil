@@ -24,6 +24,17 @@ import { fixtureAnalyses } from '../src/fixtures/analyses.ts';
 import type { RulesApi } from '../src/rules.ts';
 import type { AssignmentsApi } from '../src/assign/model.ts';
 
+const JIRA_STATUS = {
+  todo: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } },
+};
+/** The sample's Jira search with one issue in another status: PAY-101, card-payments' one ready item, is In Progress there, so nothing is left to start (#721). */
+export const withStatus = (key: string, status: keyof typeof JIRA_STATUS, base: Execute = fixtureExecute().execute): Execute => async (command, input, options) => {
+  const e = await base(command, input, options);
+  if (command !== 'jira issue search' || !e.ok) return e;
+  const data = e.data as { issues: Array<{ key: string; fields: Record<string, unknown> }> };
+  return { ...e, data: { ...data, issues: data.issues.map((i) => (i.key === key ? { ...i, fields: { ...i.fields, status: { ...(i.fields.status as object), ...JIRA_STATUS[status] } } } : i)) } };
+};
+
 export const item = (toilProject: string, id: string) => `#/project/${toilProject}/item/${encodeURIComponent(id)}`;
 export const ROUTES = ['#/', '#/project/sample-team', '#/project/sample-team/board', '#/project/sample-team/dependencies', '#/project/sample-team/prs', '#/project/sample-team/people', '#/project/sample-team/command-center', '#/project/sample-team/board/classify', '#/project/sample-team/job/classify', '#/project/card-payments', '#/project/card-payments/board', '#/project/card-payments/dependencies', '#/project/card-payments/summary/briefings', '#/project/card-payments/summary/briefings/sample-analysis-2', '#/project/settlement', '#/project/checkout-web', '#/project/checkout-web/prs', '#/project/card-payments/prs', '#/project/checkout-web/people', '#/project/card-payments/people', '#/project/settlement/people', '#/project/card-payments/board/person%3AJ.%20Smith', '#/project/card-payments/worklog', '#/project/checkout-web/worklog/2026-10-12', item('card-payments', 'corp-jira:PAY-101'), '#/project/card-payments/command-center', '#/project/settlement/command-center', '#/settings', '#/settings/projects', '#/settings/general', '#/settings/usage', '#/settings/agent'];
 

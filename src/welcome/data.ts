@@ -76,9 +76,19 @@ export function commandSummaries(area: string, commands: readonly AnyCommand[]):
       description: def.description,
       writes: def.writes,
       ...(def.writesWhen ? { mayWrite: true } : {}),
+      ...deploymentsOf(def),
       args: (def.args ?? []).map((a) => ({ name: a.name, description: a.description, required: a.required !== false, variadic: a.variadic === true })),
       flags: (def.options ?? []).filter((o) => !CORE_FIELDS.has(o.field)).map((o) => ({ flags: o.flags, description: o.description, required: !o.group && required(def, o.field) })),
     }));
+}
+
+/** Which deployments a command serves, said only when that's fewer than its area has. */
+function deploymentsOf(def: AnyCommand): Pick<CommandSummary, 'deployments'> {
+  const routed = def.deployments;
+  if (!routed) return {};
+  const serves = Object.keys(routed.routes);
+  if (Object.keys(routed.labels).every((d) => serves.includes(d))) return {};
+  return { deployments: { by: routed.by, serves, fallback: String(def.area?.defaults?.[routed.by] ?? Object.keys(routed.labels)[0]) } };
 }
 
 /** `toil` when installed from npm; `node <path to toil.js>` when run from a clone. */

@@ -7,7 +7,7 @@ import { App } from '../src/App.tsx';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import type { Execute } from '../src/toil.ts';
-import { item, open, panel, tabs, resetBrowserState } from './views-kit.tsx';
+import { item, open, panel, tabs, resetBrowserState, withStatus } from './views-kit.tsx';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 
 beforeEach(resetBrowserState);
@@ -80,7 +80,8 @@ describe('the readiness gate (#307)', () => {
 
   it('lists every open item with its verdict and why, slates only the ready ones, and keeps the start for #293', async () => {
     const fixture = fixtureExecute();
-    await open('#/project/card-payments/command-center', { execute: fixture.execute, rules: fixtureStandards() });
+    // PAY-101, the one ready item, not started yet: only an item still to do is slated (#721).
+    await open('#/project/card-payments/command-center', { execute: withStatus('PAY-101', 'todo', fixture.execute), rules: fixtureStandards() });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ready to start?');
     // The Command Center is the Tickets tab (#657), and the board a drill-in from it.
     expect(within(tabs('card-payments')).getByRole('link', { name: /^Tickets/ }).getAttribute('aria-current')).toBe('page');
@@ -109,6 +110,15 @@ describe('the readiness gate (#307)', () => {
     expect(table.textContent).not.toMatch(/\((To do|In progress|Done)\)/);
     // No live read, and nothing beyond what the dashboard already loaded.
     expect(fixture.calls.filter((c) => c.command === 'jira issue transitions')).toEqual([]);
+  });
+
+  it('slates only ready items not yet started: one already in progress has nothing to start (#721)', async () => {
+    // The sample as it is: PAY-101, the one ready item, is In Progress.
+    await open('#/project/card-payments/command-center', { rules: fixtureStandards() });
+    const tally = screen.getByRole('list', { name: 'Open items by verdict' });
+    // Still judged ready, but nothing is left to start, so there is no Start.
+    await waitFor(() => expect(tally.querySelector('[data-verdict-tile="ready"] .team-figure')!.textContent).toBe('1'));
+    expect(within(panel('Nothing ready')).queryByRole('button', { name: /^Start/ })).toBeNull();
   });
 
   it('filters by verdict from its tile and by status from the filter bar, all in the address (#657)', async () => {
@@ -141,10 +151,12 @@ describe('the readiness gate (#307)', () => {
     // Why nothing is slated is the heading's (i), not a paragraph (#657).
     expect(panel('Nothing ready').textContent).not.toContain('No open item is ready');
     expect(panel('Nothing ready').querySelector('[data-nothing-ready]')).not.toBeNull();
+    // A Start with nothing to start can do nothing, so it isn't there (principle 11, #721).
+    expect(within(panel('Nothing ready')).queryByRole('button', { name: /^Start/ })).toBeNull();
     cleanup();
     const started: Array<{ id: string; items: string[] }> = [];
-    window.location.hash = '#/project/checkout-web/command-center';
-    render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview startReady={async (plan) => (started.push(plan), "Queued.")} />);
+    window.location.hash = '#/project/card-payments/command-center';
+    render(<App execute={withStatus('PAY-101', 'todo')} agent={scriptedAgent()} now={FIXTURE_NOW} preview rules={fixtureStandards()} startReady={async (plan) => (started.push(plan), "Queued.")} />);
     await screen.findByRole('heading', { level: 1, name: 'Ready to start?' });
     const slate = panel('1 ready');
     const shownId = /^Plan ([0-9a-f]{8})$/.exec(slate.querySelector('[title^="Plan "]')!.getAttribute('title') ?? '')![1];
@@ -153,7 +165,7 @@ describe('the readiness gate (#307)', () => {
     expect(slate.querySelector('[data-help="start-ready"]')).toBeTruthy();
     expect(within(slate).getByRole('button', { name: 'Start 1 ready item' }).querySelector('.agent-mark')).toBeTruthy();
     await userEvent.click(within(slate).getByRole('button', { name: 'Start 1 ready item' }));
-    expect(started).toEqual([{ id: shownId, items: ['github:imagile/payments-web#41'] }]);
+    expect(started).toEqual([{ id: shownId, items: ['corp-jira:PAY-101'] }]);
     expect(await within(slate).findByText('Queued.')).toBeTruthy();
   });
 });

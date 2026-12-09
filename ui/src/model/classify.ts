@@ -24,6 +24,9 @@ import type { CodeCommit } from '../../../src/core/classify/code.ts';
 import { CLASSIFY_AREAS } from '../../../src/core/classify/types.ts';
 import type { WorkItem } from '../toil.ts';
 
+/** How a ledger line for an accepted AI agent suggestion begins; the agent's reason follows. A verdict that carries it was the agent's answer, accepted on a person's press. */
+export const ACCEPTED_REASON = "Accepted the AI agent's suggestion: ";
+
 /** A person's last word on an item: a category, or null where they took it back to "unsure". */
 export interface Say {
   category: string | null;

@@ -3,7 +3,7 @@ import { NONE_KEY, specFromQuery } from '../../src/core/insights/index.ts';
 import { FIXTURE_NOW } from '../src/fixtures/execute.ts';
 import { SAMPLE_TEAM } from '../src/fixtures/sample-team.ts';
 import { decodeDrill, encodeDrill, resolveDrill } from '../src/model/drill.ts';
-import { dimensionChoices, exploreHref, exploreQuery, exploreSpec, formFor, labelFamilies, oneBarEach, parentLevels, saveViewInput, viewNameFrom } from '../src/model/explore.ts';
+import { dimensionChoices, exploreHref, exploreQuery, exploreSpec, formFor, labelFamilies, oneBarEach, parentLevels, savedViewOf, saveViewInput, viewNameFrom } from '../src/model/explore.ts';
 import { cfdOf, cfdSet, flowFigures, flowSentence } from '../src/model/flow-history.ts';
 import { sprintResult, sprintStories, sprintLine, velocityOf, velocitySentence } from '../src/model/sprints-history.ts';
 import { stitchColumns } from '../src/model/stitch.ts';
@@ -215,6 +215,17 @@ describe('explore', () => {
     expect('spec' in read && read.spec).toEqual({ ...spec, where: [{ dimension: 'status', op: '!=', values: ['Cancelled'] }, { dimension: 'release', op: '=', values: ['2.4'] }] });
     expect(exploreHref('#/project/p/charts/explore', spec)).toContain('measure=cycleTime');
     expect(exploreSpec(new URLSearchParams('measure=nonsense'), { where: [] })).toMatchObject({ error: expect.stringContaining('Unknown measure') });
+  });
+
+  it('names the saved view an address draws, through the round trip, and no view once a menu changes', () => {
+    const views = { 'finished-tracker': { title: 'Finished per tracker by sprint', measure: 'throughput' as const, split: 'tracker', across: 'sprint', where: [{ dimension: 'release', op: '=' as const, values: ['2.4'] }], chart: 'bars' as const } };
+    const q = exploreQuery({ measure: 'throughput', split: 'tracker', across: 'sprint', where: [{ dimension: 'release', op: '=', values: ['2.4'] }] }, 'bars');
+    const read = exploreSpec(q, parseFilters(q));
+    if (!('spec' in read)) throw new Error('unread');
+    expect(savedViewOf(views, read.spec, 'bars')).toEqual({ name: 'finished-tracker', title: 'Finished per tracker by sprint' });
+    expect(savedViewOf(views, read.spec, undefined)).toBeNull();
+    expect(savedViewOf(views, { ...read.spec, split: 'type' }, 'bars')).toBeNull();
+    expect(savedViewOf(undefined, read.spec, 'bars')).toBeNull();
   });
 
   it('offers the dimensions the data holds, greyed where nothing was read', async () => {

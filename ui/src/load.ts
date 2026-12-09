@@ -743,7 +743,15 @@ export async function loadToilProject(execute: Execute, name: string, options: L
       if (prs.some((c) => (c.state === 'OPEN' || c.state === 'DRAFT') && !c.reviewers.length)) {
         const repo = r ? r.slug : `${areas.github.inputs.owner}/${areas.github.inputs.repo}`;
         for (const path of CODEOWNERS_PATHS) {
-          const answer = await run('owners', 'github repo file', { ...base, ...scopeOf(r), path });
+          const input = { ...base, ...scopeOf(r), path };
+          const env = await execute('github repo file', input, CALL_OPTIONS);
+          // NOT_FOUND here is GitHub saying the file isn't at this path: a read that answered "none", which is a zero,
+          // not a failed read (principle 12). Anything else that fails (auth, network) stays a failure, so unknown. GitHub
+          // also answers 404 for a repository the token can't see, so it is a zero only when this repository's code
+          // reviews were read just now: the token can see it, and the file is simply not there.
+          const absent = read && !env.ok && env.error.code === 'NOT_FOUND';
+          calls.owners.push({ command: 'github repo file', input, ok: env.ok || absent, error: env.ok || absent ? null : `${env.error.message}${env.error.fix ? ` ${env.error.fix}` : ''}` });
+          const answer = env.ok ? env : null;
           const text = answer && isRec(answer.data) && typeof answer.data.text === 'string' ? answer.data.text : null;
           if (text !== null) {
             codeowners[repo] = { path, text };

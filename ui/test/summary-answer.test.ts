@@ -27,6 +27,8 @@ interface Over {
   unread?: number;
   /** The sprint's points were read and are all 0. */
   zero?: boolean;
+  /** The toil project has never synced: nothing was read. */
+  neverSynced?: boolean;
 }
 
 function ctx(o: Over = {}): Ctx {
@@ -46,8 +48,28 @@ function ctx(o: Over = {}): Ctx {
     held: new Map(),
     ready: new Map(),
     plain: o.plain ?? false,
+    unread: o.neverSynced ?? false,
   } as unknown as Ctx;
 }
+
+describe('before the first sync', () => {
+  // Nothing was read, so the sprint is unknown: "No sprint is running" and "Some reads failed" would each claim
+  // something nobody looked at (principle 12).
+  it('says the sprint is not read yet, never that no sprint is running', () => {
+    const a = answerOf(ctx({ noSprint: true, failed: true, neverSynced: true }));
+    expect(a.word).toBe('Not read yet');
+    expect(a.sentence).toBe('The sprint is not read yet.');
+    expect(a.why).toContain("Toil UI hasn't synced p");
+    expect(`${a.sentence} ${a.why}`).not.toMatch(/no sprint/i);
+  });
+
+  it('shows one card saying nothing was checked, in place of a failed read or an all-clear', () => {
+    const cards = cardsOf(ctx({ noSprint: true, failed: true, neverSynced: true }));
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.kicker).toBe('Not read yet');
+    expect(cards[0]!.why).toContain("hasn't synced p");
+  });
+});
 
 describe('the answer at its edges', () => {
   it('says there is no sprint, and why, without a team', () => {

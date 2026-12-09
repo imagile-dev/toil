@@ -101,8 +101,7 @@ export function buildProgram(options: ProgramOptions): { program: Command; resul
       .option('--workspace <dir>', 'The folder commands may read and write files in (default: the working directory; env TOIL_WORKSPACE)')
       .option('--select <expression>', 'Keep only part of data: a JMESPath expression applied to it (meta is left as it is)')
       .option('--output-format <format>', 'How data is written: json (the default) or toon, a compact table text that costs fewer tokens; the rest of the envelope stays JSON (on an interactive terminal, the text prints as is and the rest of the envelope goes to stderr)')
-      .option('--summary-file <path>', 'Write the full data as JSON to this new file in the workspace, and print a summary of it in its place (meta.summary says which rule applied)')
-      .showHelpAfterError(),
+      .option('--summary-file <path>', 'Write the full data as JSON to this new file in the workspace, and print a summary of it in its place (meta.summary says which rule applied)'),
   );
 
   const groups = new Map<string, Command>();
@@ -477,7 +476,7 @@ async function parseCommandLine(options: ProgramOptions, words: string[]): Promi
   } catch (err) {
     if (!(err instanceof CommanderError)) throw err;
     if (INFORMATIONAL.has(err.code)) return { help: true };
-    const message = scrubUsageMessage(err.message.replace(/^error:\s*/, ''));
+    const message = oneLine(scrubUsageMessage(err.message.replace(/^error:\s*/, '')));
     // The failed line itself is never rebuilt here: its arguments and flag values may hold a credential.
     return { error: new ToilError('INVALID_INPUT', `The command after toil wait -- didn't parse: ${message}`, { fix: 'Check that the command after -- runs on its own first.' }) };
   }
@@ -504,6 +503,18 @@ function scrubUsageMessage(message: string): string {
   return message
     .replace(/(too many arguments(?: for '[^']*')?\. Expected \d+ arguments? but got \d+):[^\n]*/gi, '$1.')
     .replace(/(unknown option ')(-{1,2}[^'=\s]+)=[^'\n]*(')/gi, '$1$2$3');
+}
+
+/**
+ * Commander puts its suggestion on a line of its own ("unknown command 'list'" then
+ * "(Did you mean link?)"); an envelope's message is one line, so the suggestion
+ * joins it as a sentence.
+ */
+function oneLine(message: string): string {
+  return message
+    .replace(/\s*\n\(Did you mean ([^)]*)\)/g, '. Did you mean $1')
+    .replace(/\s*\n\s*/g, ' ')
+    .trim();
 }
 
 /** Commander exits these ways on purpose; they are output, not errors. */
@@ -541,7 +552,7 @@ export async function runProgram(options: ProgramOptions, argv: string[], from: 
     const userArgs = from === 'node' ? argv.slice(2) : argv;
     const globals = globalsFromArgv(userArgs);
     const command = commandFromArgv(userArgs, options.commands);
-    const message = scrubUsageMessage(err.message.replace(/^error:\s*/, ''));
+    const message = oneLine(scrubUsageMessage(err.message.replace(/^error:\s*/, '')));
     // A path under an area that was folded into another: say where it went, not just that it's unknown.
     const gone = err.code === 'commander.unknownCommand' ? renamedArea(commandWords(userArgs)[0] ?? '') && commandWords(userArgs)[0] : undefined;
     if (gone) {

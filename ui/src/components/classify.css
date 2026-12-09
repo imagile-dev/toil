@@ -64,10 +64,11 @@
 .apply__table th, .apply__table td { padding: 0.3rem 1rem 0.3rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
 .apply__table thead th { color: var(--muted); font-size: 0.8125rem; }
 .apply__table th:last-child, .apply__table td:last-child { padding-right: 0; }
-.apply__table th:nth-child(1) { width: 6.5rem; }
+.apply__table th:nth-child(1) { width: 9rem; }
 .apply__table th:nth-child(3) { width: 9rem; }
 .apply__table th:nth-child(4) { width: 16rem; }
-.apply__table th.apply__key { font-weight: 600; }
+/* A key stays on one line (#721); the owner is dropped and the whole key is its title. */
+.apply__table th.apply__key { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .apply__table td.apply__title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
 @media (max-width: 40rem) {
   .apply__table, .apply__table tbody { display: block; }
@@ -80,7 +81,6 @@
   .apply__what { grid-column: 2; }
 }
 .apply__command pre { max-width: 100%; overflow: auto; }
-.apply__outcome ul { margin: 0.25rem 0 0; }
 .apply__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 /* How it's doing */

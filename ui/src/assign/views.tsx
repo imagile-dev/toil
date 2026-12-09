@@ -169,7 +169,8 @@ export function AssignForm({ item, list, start, close, onDone }: { item: Pick<Wo
         {list.adapters.map((a) => (
           <Radio key={a.name} value={a.name} className="agent-choice" isDisabled={a.problem !== null}>
             <strong>{a.label}</strong>
-            <span className={a.problem ? 'agent-missing' : 'note'}>{a.problem ?? (a.implement ? plain.pw('Refine and investigate.', 'Tidy up and look into.') : plain.pw('Refine, investigate and implement.', 'Tidy up, look into and try a fix.'))}</span>
+            {/* Not installed is the machine's setup, not this item's failure: a quiet note, the detail on hover and in Settings. */}
+            <span className={a.problem ? 'agent-missing' : 'note'} title={a.problem ?? undefined}>{a.problem ? 'Not set up on this computer yet (Settings, AI agent).' : (a.implement ? plain.pw('Refine and investigate.', 'Tidy up and look into.') : plain.pw('Refine, investigate and implement.', 'Tidy up, look into and try a fix.'))}</span>
           </Radio>
         ))}
       </RadioGroup>

@@ -106,6 +106,17 @@ export function viewSentence(spec: PivotSpec): string {
 /** A saved view as the spec Explore opens: the view without its title and chart. */
 export const viewSpec = (view: SavedView): PivotSpec => viewToSpec(view);
 
+/**
+ * The saved view this spec and chart are, by what they draw rather than by a name in the address, so the palette's link,
+ * a pasted one and the view reached by hand all wear its name; change a menu and it is a view of your own again.
+ */
+export function savedViewOf(views: Record<string, SavedView> | undefined, spec: PivotSpec, chart?: SavedView['chart']): { name: string; title: string } | null {
+  const key = (q: URLSearchParams) => [...q].map(([k, v]) => `${k}=${v}`).sort().join('&');
+  const want = key(exploreQuery(spec, chart));
+  for (const [name, view] of Object.entries(views ?? {})) if (key(exploreQuery(viewSpec(view), view.chart)) === want) return { name, title: view.title ?? name };
+  return null;
+}
+
 // The chart that follows the data ---------------------------------------------------------------------
 
 export type ExploreForm = 'columns' | 'bars' | 'heatmap' | 'table';

@@ -38,6 +38,8 @@ describe('Find hidden blockers', () => {
     const cdn = within(list).getAllByRole('listitem').find((li) => li.textContent?.includes(FASTER) && li.textContent.includes('may wait on'))!;
     expect(cdn.textContent).toContain('Suggested');
     expect(cdn.textContent).toContain('Possible');
+    // The tool's name, never the connection's (#721).
+    expect(cdn.querySelector('.hidden-blocker__how')!.textContent).toMatch(/ A link goes on Jira\.$/);
     expect(within(cdn).getByRole('list', { name: 'Evidence' }).textContent).toContain(CDN);
     expect(within(cdn).queryByRole('button', { name: 'Keep as a note' })).toBeNull();
 

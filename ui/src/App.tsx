@@ -607,11 +607,15 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
     };
   }, [nextToLoad, execute]);
 
-  // Opening a dashboard is what "since you last looked" counts from.
+  // Opening a dashboard is what "since you last looked" counts from, with when the data it shows was read (its last sync),
+  // so a change the next sync reads, made before this look but after that read, still counts as one the person hasn't seen.
   const looking = route.view === 'dashboard' && wanted && toilProjects[wanted]?.ok ? wanted : null;
+  const lastRead = looking ? synced?.[looking] : undefined;
+  // The last sync that saved data, not the last attempt: a failed sync read nothing, so it can't be what the screen shows.
+  const lookingReadAt = lastRead ? (lastRead.savedAt !== undefined ? lastRead.savedAt : lastRead.at) : null;
   useEffect(() => {
-    if (looking) markLooked(looking);
-  }, [looking]);
+    if (looking) markLooked(looking, undefined, lookingReadAt);
+  }, [looking, lookingReadAt]);
 
   // The splash on the next launch (#462) may show this toil project's sprint, so its dates are remembered as it loads; never the sample's.
   const onScreen = wanted ? toilProjects[wanted] : undefined;
@@ -801,7 +805,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
     body = failure(current.message);
   } else {
     inShell = true;
-    const data: Data = { ...(preview ? { preview: true } : {}), ...(onSync ? { sync: onSync, syncedAt: syncedAt ?? null } : {}), ...(worklog ? { worklog } : {}), toilProject: current.value, byId: new Map(current.value.items.map((i) => [i.id, i])), prById: new Map((current.value.pullRequests ?? []).map((c) => [c.id, c])), agent, now, ...(preview ? { viewedAt: new Date(Date.parse(now) + 2 * 3_600_000).toISOString() } : {}), execute, analyses, ...(config ? { config } : {}), ...(assignments ? { assignments } : {}), ...(startReady ? { startReady } : assignments && !assignments.disabled ? { startReady: startReadyWith(assignments, route.toilProject) } : {}), refresh: () => setToilProjects(({ [route.toilProject]: _, ...rest }) => rest), described, ...(rulesState(route.toilProject) ? { rules: rulesState(route.toilProject)! } : {}), ...(classifyApi ? { classification: { api: classifyApi, view: ledger?.toilProject === route.toilProject ? ledger.view : null, error: ledger?.toilProject === route.toilProject ? ledger.error : null, loading: ledger?.toilProject !== route.toilProject, version: ledger?.toilProject === route.toilProject ? ledger.version : 0, reload: () => readLedger(route.toilProject) } } : {}) };
+    const data: Data = { ...(preview ? { preview: true } : {}), ...(onSync ? { sync: onSync, syncedAt: syncedAt ?? null } : {}), ...(synced && (!synced[route.toilProject] || synced[route.toilProject]!.savedAt === null) ? { unsynced: true } : {}), ...(worklog ? { worklog } : {}), toilProject: current.value, byId: new Map(current.value.items.map((i) => [i.id, i])), prById: new Map((current.value.pullRequests ?? []).map((c) => [c.id, c])), agent, now, ...(preview ? { viewedAt: new Date(Date.parse(now) + 2 * 3_600_000).toISOString() } : {}), execute, analyses, ...(config ? { config } : {}), ...(assignments ? { assignments } : {}), ...(startReady ? { startReady } : assignments && !assignments.disabled ? { startReady: startReadyWith(assignments, route.toilProject) } : {}), refresh: () => setToilProjects(({ [route.toilProject]: _, ...rest }) => rest), described, ...(rulesState(route.toilProject) ? { rules: rulesState(route.toilProject)! } : {}), ...(classifyApi ? { classification: { api: classifyApi, view: ledger?.toilProject === route.toilProject ? ledger.view : null, error: ledger?.toilProject === route.toilProject ? ledger.error : null, loading: ledger?.toilProject !== route.toilProject, version: ledger?.toilProject === route.toilProject ? ledger.version : 0, reload: () => readLedger(route.toilProject) } } : {}) };
     body = (
       <DataContext value={data}>
         {/* The Ask bar (#343), on every toil project page; its chat is keyed by toil project, so a conversation lasts across that toil project's views. */}

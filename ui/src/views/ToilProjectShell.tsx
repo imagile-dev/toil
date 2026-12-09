@@ -237,7 +237,7 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
  * no Sync panel, so there it is a badge and nothing more.
  */
 function ReadBadge() {
-  const { now, preview } = useData();
+  const { now, preview, unsynced, toilProject } = useData();
   const plain = usePlain();
   // When the data was read, said the way a person says it ("a few moments ago", "yesterday"), the exact time in the tooltip (#714).
   const viewedAt = useViewedAt();
@@ -260,7 +260,7 @@ function ReadBadge() {
     <Button
       className="btn btn--quiet btn--sm read-badge"
       // The name starts with what the badge shows, so a voice user can say what they see (WCAG 2.5.3); the whole sentence follows.
-      aria-label={`Read ${at}. ${full}. Show the Sync panel`}
+      aria-label={unsynced ? `Not read yet. Toil UI hasn't synced ${toilProject.name}. Show the Sync panel` : `Read ${at}. ${full}. Show the Sync panel`}
       onPress={() => {
         const head = document.getElementById('sync-heading');
         head?.scrollIntoView?.({ block: 'center' });
@@ -268,9 +268,14 @@ function ReadBadge() {
       }}
       data-read-badge=""
     >
-      <span title={full}>
-        Read <RelativeTime at={now} now={viewedAt} />
-      </span>
+      {/* Never synced, `now` is only the clock the page opened on: "Read a few moments ago" would claim a read that never happened. */}
+      {unsynced ? (
+        <span title={`Toil UI hasn't synced ${toilProject.name}, so nothing here has been read yet`}>Not read yet</span>
+      ) : (
+        <span title={full}>
+          Read <RelativeTime at={now} now={viewedAt} />
+        </span>
+      )}
     </Button>
   );
 }
@@ -361,6 +366,9 @@ function AgentsButton({ wide }: { wide: boolean }) {
   return (
     <>
       <Hint precise="Agents">
+        {/* The name comes from what it shows, the count read once with its words ("AI agents 5 waiting on you"): a hidden count
+            and a separate ", 5 waiting on you" read as "AI agents 5 , 5 waiting on you", and a name set whole no longer
+            matched the visible text (WCAG 2.5.3). */}
         <Button className="btn btn--secondary agents-open" onPress={() => (wide ? setSide(!side) : setOpen(true))} aria-expanded={wide ? side : undefined} data-agents-open="">
           {/* On a phone the label shrinks to "AI" and the rest stays for a screen reader, so the name is still "AI agents". */}
           <AgentMark />
@@ -371,10 +379,12 @@ function AgentsButton({ wide }: { wide: boolean }) {
             </span>
           )}
           {summary.needsYou > 0 && (
-            <span className="tab-count">
-              <span aria-hidden="true">{summary.needsYou}</span>
-              <span className="sr-only">, {summary.needsYou} waiting on you</span>
-            </span>
+            <>
+              {/* The spaces are for the name only: a flex row draws no space-only text, and the gap already sets the count apart. */}
+              {' '}
+              <span className="tab-count">{summary.needsYou}</span>{' '}
+              <span className="sr-only">waiting on you</span>
+            </>
           )}
         </Button>
       </Hint>

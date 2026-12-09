@@ -24,6 +24,15 @@ describe('the insights data layer on sample-team', () => {
     expect(s.unsure).toBe(SAMPLE_TEAM.facts.classification.unsure);
   });
 
+  it("counts an AI agent's suggestion a person accepted as the agent's, not as people's (#721)", () => {
+    const s = mixSources([
+      { source: 'person', category: 'feature', reason: "A person chose Feature: Accepted the AI agent's suggestion: It adds a screen." },
+      { source: 'person', category: 'ktlo', reason: 'A person chose Keep the lights on: a patch.' },
+      { source: 'agent', category: 'ktlo', reason: 'It fixes a bug.' },
+    ]);
+    expect([s.agent, s.people]).toEqual([2, 1]);
+  });
+
   it("the headline's Unsure and the How it was decided panel's Unsure agree, under a lens too (#657)", async () => {
     const { data } = await loaded('sample-team');
     for (const scheme of [undefined, 'flow', 'balance']) {

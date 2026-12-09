@@ -84,7 +84,7 @@ export interface BoardServiceOptions {
   execute: Execute;
   /** Whether a command in this toil takes --if-unchanged-since (./reread.ts); absent, no move sends it. */
   takes?: (command: string) => boolean;
-  /** A move was applied: the sync reads the item back by key before anything judges or shows it again (rereads.ts). */
+  /** A move was applied: the sync reads the item back by key. A move changes only the status, which the rules never read, so its verdicts stand (rereads.ts). */
   written?: (toilProject: string, item: string) => void;
 }
 

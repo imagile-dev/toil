@@ -7,7 +7,8 @@ import { fixtureClassify, sampleLedgerLines, sampleRevision, scriptedVerdict, st
 import { SAMPLE_TEAM } from '../src/fixtures/sample-team.ts';
 import { choiceForKey, choicesOf, needsAPerson, pendingChanges, personOf, shareText, sourceName, sourcePhrase } from '../src/model/classify.ts';
 import { blankRule, checkDraft, draftOf, fieldName, ruleCounts, sameDraft, schemeChangeLines, schemeSummaryLine } from '../src/model/scheme-edit.ts';
-import { overruledLine } from '../src/components/classify-doing.tsx';
+import { agreementOf, overruledLine } from '../src/components/classify-doing.tsx';
+import { shortKeyOf } from '../src/format.ts';
 import type { WorkItem } from '../src/toil.ts';
 
 /**
@@ -112,6 +113,20 @@ describe('plain words', () => {
     expect(overruledLine(SAMPLE_SCHEME_STATS, scheme, names)).toBe('The bug or incident type was overruled 4 of 4 times, all to Feature.');
     expect(overruledLine({ ...SAMPLE_SCHEME_STATS, sources: [] }, scheme, names)).toBeNull();
     expect(overruledLine(null, scheme, names)).toBeNull();
+  });
+
+  it('measures agreement only on answers something had decided, and keeps first answers apart (#721)', () => {
+    expect(agreementOf(SAMPLE_SCHEME_STATS)).toEqual({ share: 12 / 22, checked: 22, answered: 0 });
+    const unsure = { source: 'unsure', checked: 20, confirmed: 0, overruled: 20, overruledTo: { feature: 20 }, agreement: 0 };
+    expect(agreementOf({ ...SAMPLE_SCHEME_STATS, sources: [unsure] })).toEqual({ share: null, checked: 0, answered: 20 });
+    expect(agreementOf({ ...SAMPLE_SCHEME_STATS, sources: [unsure, ...SAMPLE_SCHEME_STATS.sources] })).toEqual({ share: 12 / 22, checked: 22, answered: 20 });
+    // Answering an item nothing had decided overrules nothing.
+    expect(overruledLine({ ...SAMPLE_SCHEME_STATS, sources: [unsure] }, scheme, { feature: 'Feature' })).toBeNull();
+  });
+
+  it("keeps an Apply's item key short enough for one line: a repository's owner is dropped, a Jira key kept (#721)", () => {
+    expect(shortKeyOf('imagile-dev/toil-sandbox#23')).toBe('toil-sandbox#23');
+    expect(shortKeyOf('SCRUM-15')).toBe('SCRUM-15');
   });
 
   it('shows a share nobody has read as a dash, never 0%', () => {

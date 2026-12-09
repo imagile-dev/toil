@@ -18,12 +18,14 @@ export function shownArgs(args: readonly string[]): string[] {
 /** One line about what a finished command did, from its envelope. */
 export function outcome(result: StepResult): { good: boolean; text: string; fix?: string; warnings: string[] } {
   const e = result.envelope;
-  const warnings = (e.meta.warnings ?? []).map((w) => w.message);
+  const [area, verb] = result.args;
+  // A connection test with no live check says so in its warning, which is then the result line: once, not twice.
+  const notLive = e.ok && verb === 'test' ? e.meta.warnings?.find((w) => w.code === 'NOT_LIVE_TESTED') : undefined;
+  const warnings = (e.meta.warnings ?? []).filter((w) => w !== notLive).map((w) => w.message);
   if (!e.ok) return { good: false, text: `${e.error.code}: ${e.error.message}`, ...(e.error.fix ? { fix: e.error.fix } : {}), warnings };
   const said = toilProjectsOutcome(result);
   if (said) return { ...said, warnings };
   const d = (e.data ?? {}) as Record<string, unknown>;
-  const [area, verb] = result.args;
   const name = String(d.name ?? '');
   const text =
     area === 'skills' || area === 'skill'
@@ -31,7 +33,9 @@ export function outcome(result: StepResult): { good: boolean; text: string; fix?
       : verb === 'test'
       ? d.live
         ? `${name} answered ${String(d.request)} on ${String(d.host)}${d.authenticated === false ? ', without needing the credential' : ''}.`
-        : `${name}: settings and secret are complete; nothing was sent.`
+        : notLive
+          ? `${name}: ${notLive.message}`
+          : `${name}: settings and secret are complete; nothing was sent.`
       : verb === 'add'
         ? `Saved ${name} (${String(d.area)}) to your config file.`
         : verb === 'login'

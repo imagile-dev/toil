@@ -14,6 +14,10 @@
  * nothing on it, and say why (principle 12). A read-back that fails stays owed,
  * with the failure, for the next sync to try again.
  *
+ * A Board move is the exception (`statusOnly`): it changes the item's status,
+ * which the rules never read (rules.ts, `itemText`), so its text is still the
+ * tracker's and its verdicts still hold. It is still read back, for the status.
+ *
  * Kept in memory: a server that restarts forgets what it owed, and the next
  * sync's watermark, five minutes behind the last one's start, reads the item
  * back by search once the index has caught up. Change requests are filed and
@@ -25,6 +29,8 @@ interface Owed {
   at: string;
   /** Why the last read-back failed, or null when none has been tried yet. */
   error: string | null;
+  /** Only the item's status changed (a Board move): its cached text is still the tracker's. */
+  statusOnly: boolean;
 }
 
 /** The key part of an OWI id, `<connection>:<key>`: what a person reads as the item's name. */
@@ -35,11 +41,14 @@ export class Rereads {
 
   constructor(private readonly now: () => string = () => new Date().toISOString()) {}
 
-  /** Notes that Toil UI changed these items of a Toil project, so its next sync reads each back by key. */
-  mark(toilProject: string, ids: Iterable<string>) {
+  /**
+   * Notes that Toil UI changed these items of a Toil project, so its next sync reads each back by key. `statusOnly` says
+   * only their status changed; an item already owed for a change to its text stays owed for that.
+   */
+  mark(toilProject: string, ids: Iterable<string>, how: { statusOnly?: boolean } = {}) {
     let of = this.owed.get(toilProject);
     if (!of) this.owed.set(toilProject, (of = new Map()));
-    for (const id of ids) of.set(id, { at: this.now(), error: null });
+    for (const id of ids) of.set(id, { at: this.now(), error: null, statusOnly: how.statusOnly === true && of.get(id)?.statusOnly !== false });
   }
 
   /** The items a Toil project's next sync must read back, by OWI id. */
@@ -72,11 +81,11 @@ export class Rereads {
 
   /**
    * Why an item's cached text isn't the tracker's, in the words the page
-   * shows, or null when nothing is owed on it.
+   * shows, or null when nothing is owed on it or only its status changed.
    */
   why(toilProject: string, id: string): string | null {
     const entry = this.owed.get(toilProject)?.get(id);
-    if (!entry) return null;
+    if (!entry || entry.statusOnly) return null;
     const key = keyOf(id);
     if (entry.error === null) return `${key} was changed from Toil UI and hasn't been read back from its tracker yet, so it isn't judged on its old text. Sync to read it.`;
     return `${key} was changed from Toil UI, and reading it back failed: ${entry.error.replace(/\.$/, '')}. It isn't judged on its old text. Sync again to read it.`;

@@ -21,6 +21,7 @@ import { bucketLabel, bucketsBetween, bucketStart } from '../../../src/core/insi
 import { day, sourceLabel } from '../format.ts';
 import { categoriesOf, classifyItems, insightsPeople, schemeFor, schemeSummary, withHistory, type Classification } from '../insights-input.ts';
 import type { ToilProjectData } from '../load.ts';
+import { ACCEPTED_REASON } from './classify.ts';
 import { asMapped } from './people.ts';
 import type { WorkItem } from '../toil.ts';
 
@@ -42,8 +43,12 @@ export interface MixSources {
   unsure: number;
 }
 
-/** Counts verdicts by how they were decided; `unsure` is anything with no category, whoever looked. */
-export function mixSources(verdicts: Iterable<Pick<Verdict, 'source' | 'category' | 'code'>>): MixSources {
+/**
+ * Counts verdicts by how they were decided; `unsure` is anything with no category, whoever looked. An AI agent's suggestion
+ * a person accepted is recorded as their word (so it stands like a pick), but the answer was the agent's: it counts as
+ * the agent's, not as people's (#721).
+ */
+export function mixSources(verdicts: Iterable<Pick<Verdict, 'source' | 'category' | 'code'> & { reason?: string }>): MixSources {
   const out: MixSources = { total: 0, rules: 0, code: 0, codeRead: false, labels: 0, agent: 0, people: 0, unsure: 0 };
   for (const v of verdicts) {
     out.total++;
@@ -52,7 +57,7 @@ export function mixSources(verdicts: Iterable<Pick<Verdict, 'source' | 'category
     if (v.category === null) out.unsure++;
     else if (fromCode(v.source)) out.code++;
     else if (v.source === 'label' || v.source === 'field') out.labels++;
-    else if (v.source === 'agent') out.agent++;
+    else if (v.source === 'agent' || (v.source === 'person' && v.reason?.includes(ACCEPTED_REASON))) out.agent++;
     else if (v.source === 'person') out.people++;
     else out.rules++;
   }

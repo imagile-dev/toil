@@ -16,10 +16,19 @@ export const SOURCE_LABEL: Record<SourceKind, string> = {
   openshift: 'OpenShift',
 };
 
-/** An area reads as its family's name (the first word of the area), which is what a person recognises. */
+const TOOL_NAMES: Record<string, string> = {
+  github: 'GitHub', jira: 'Jira', ado: 'Azure DevOps', bitbucket: 'Bitbucket', confluence: 'Confluence', sonarqube: 'SonarQube', sonar: 'SonarQube', jenkins: 'Jenkins', openshift: 'OpenShift',
+  alation: 'Alation', artifactory: 'Artifactory', checkmarx: 'Checkmarx', contrast: 'Contrast Security', db: 'Database', dynatrace: 'Dynatrace', elasticsearch: 'Elasticsearch', figma: 'Figma', git: 'Git', kibana: 'Kibana', logscale: 'LogScale',
+  ossindex: 'OSS Index', osv: 'OSV', saucelabs: 'Sauce Labs', sde: 'SD Elements', sonatypeiq: 'Sonatype IQ', splitio: 'Split',
+};
+
+/** What an area is called to a person: its product name where Toil UI knows it, else the area's own name, capitalised. */
+export const toolName = (area: string): string => TOOL_NAMES[area] ?? (area ? area.charAt(0).toUpperCase() + area.slice(1) : area);
+
+/** An area reads as its family's name (the first word of the area), which is what a person recognises; any other area as its product name ("db" is Database, never the area's id). */
 export function sourceLabel(area: string): string {
   const family = area.split('-')[0] as SourceKind;
-  return SOURCE_LABEL[family] ?? area;
+  return SOURCE_LABEL[family] ?? toolName(area);
 }
 
 /** A source's short name, for a citation in running text, where the full name is one hover away. */
@@ -31,8 +40,11 @@ export function sourceShort(area: string): string {
 
 /** The source's own key, shortened where the owner repeats on every item (`payments-web#41`). */
 export function shortKey(item: WorkItem): string {
-  return item.source.key.replace(/^[^/]+\//, '');
+  return shortKeyOf(item.source.key);
 }
+
+/** `shortKey` for a bare key, where only the key is to hand (an Apply's plan and result). */
+export const shortKeyOf = (key: string): string => key.replace(/^[^/]+\//, '');
 
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const DATE_TIME = new Intl.DateTimeFormat('en-GB', {

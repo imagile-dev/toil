@@ -22,7 +22,8 @@ import { OfferSampleContext } from './sample-mode.tsx';
 
 
 /** The sync status as the cards read it: each toil project's last sync and how it went. */
-const syncedBy = (s: SyncStatus | null) => Object.fromEntries((s?.toilProjects ?? []).map((d) => [d.name, { at: d.lastSyncAt, status: d.status }]));
+// No status read is not "nothing synced": it stays undefined, so no view claims a toil project was never read (principle 12).
+const syncedBy = (s: SyncStatus | null) => (s ? Object.fromEntries(s.toilProjects.map((d) => [d.name, { at: d.lastSyncAt, status: d.status, savedAt: d.lastSavedAt }])) : undefined);
 
 export function Local({ session, execute, agent: firstAgent, names, status }: { session: ServerInfo; execute: Execute; agent: Agent; names: string[]; status: SyncStatus | null }) {
   const [synced, setSynced] = useState(() => lastSynced(status));

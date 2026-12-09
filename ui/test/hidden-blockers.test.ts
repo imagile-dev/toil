@@ -258,7 +258,9 @@ describe('HiddenBlockersService', () => {
     await service.find('payments', 'claude', new AbortController().signal);
     expect((await service.decide('payments', 'jira:PAY-1>jira:PAY-2', 'dismiss')).decisions['jira:PAY-1>jira:PAY-2']!.decision).toBe('dismissed');
     expect((await service.decide('payments', 'jira:PAY-1>jira:PAY-2', 'undo')).decisions).toEqual({});
-    await service.link('payments', 'jira:PAY-1>jira:PAY-2', new AbortController().signal);
+    const linked = await service.link('payments', 'jira:PAY-1>jira:PAY-2', new AbortController().signal);
+    // The tool's name, as every screen says it, never the connection's (#721).
+    expect(linked.message).toBe('PAY-1 now blocks PAY-2 in Jira. The next sync reads it.');
     await expect(service.decide('payments', 'jira:PAY-1>jira:PAY-2', 'undo')).rejects.toThrow('linked on the tracker');
   });
 

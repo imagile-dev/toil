@@ -59,7 +59,7 @@ import {
   type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Header, Menu, MenuItem, MenuSection, Popover } from 'react-aria-components';
 import { Avatar, InsightChips, StatusChip } from '../components/bits.tsx';
@@ -168,6 +168,27 @@ interface Shown {
   pending: boolean;
   /** The tracker's own word for the status the move set, when toil said it ("In Progress", never the column's "In progress"). */
   status?: string | null;
+  /** When the move landed: a sync that finished after it has read the tracker since, whatever it read, so the entry is over. */
+  landedAt?: string;
+}
+
+/**
+ * The moves on screen, kept outside the board (#721): a person who moves a card, opens another page and comes back finds it
+ * where they put it, not back in its old column until a sync. Each entry still stands only while the data says its `base`.
+ */
+let onScreen: ReadonlyMap<string, Shown> = new Map();
+const onScreenListeners = new Set<() => void>();
+function setShown(update: (m: ReadonlyMap<string, Shown>) => ReadonlyMap<string, Shown>) {
+  const next = update(onScreen);
+  if (next === onScreen) return;
+  onScreen = next;
+  for (const l of onScreenListeners) l();
+}
+const subscribeShown = (l: () => void) => (onScreenListeners.add(l), () => onScreenListeners.delete(l));
+const readShown = () => onScreen;
+/** Forgets every move on screen. For tests. */
+export function resetShownMoves() {
+  setShown(() => new Map());
 }
 
 /**
@@ -534,12 +555,24 @@ function LaneHead({ lane, open, onToggle, mix, id }: { lane: Lane; open: boolean
  * status. Ungrouped it is the single board it has always been, with no lane around it.
  */
 export function Board({ items, group = null }: { items: WorkItem[]; group?: string | null }) {
-  const { toilProject, byId } = useData();
+  const { toilProject, byId, syncedAt } = useData();
   const ins = useWorkInsights();
   const { api: classifyApi } = useClassify();
   const [applyDrops] = useBoardMoves();
   const [moves, setMoves] = useState<Move[]>([]);
-  const [shown, setShown] = useState<ReadonlyMap<string, Shown>>(new Map());
+  const shown = useSyncExternalStore(subscribeShown, readShown, readShown);
+  // A move is over once the data no longer starts from it, or once a sync has finished since it landed, even one that read
+  // the card back where it started (someone moved it back in the tracker): the tracker has the last word.
+  useEffect(() => {
+    setShown((m) => {
+      const synced = syncedAt ? Date.parse(syncedAt) : NaN;
+      const over = [...m].filter(([id, s]) => !s.pending && ((byId.get(id) !== undefined && byId.get(id)!.statusCategory !== s.base) || (s.landedAt !== undefined && synced > Date.parse(s.landedAt))));
+      if (over.length === 0) return m;
+      const next = new Map(m);
+      for (const [id] of over) next.delete(id);
+      return next;
+    });
+  }, [byId, syncedAt]);
   const [notice, setNotice] = useState<Notice | null>(null);
   /**
    * Each item's updated time as the tracker last told this board, after a move or a refused one (#667): a move is based on
@@ -572,10 +605,11 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
   };
 
   // What the page shows for a card now: the move it has made and the tracker hasn't been read back for, else the data's own word.
-  // The status word is the tracker's: the one toil said the move set, else left off until the next sync says it.
+  // The status word is the tracker's: the one it still holds while the move is on its way (#721), then the one toil said the move
+  // set, else left off until the next sync says it. Never the column's own word passed off as the tracker's.
   const effective = (item: WorkItem): WorkItem => {
     const s = shown.get(item.id);
-    return s && s.base === item.statusCategory && s.at !== item.statusCategory ? { ...item, statusCategory: s.at, status: s.status ?? null } : item;
+    return s && s.base === item.statusCategory && s.at !== item.statusCategory ? { ...item, statusCategory: s.at, status: s.pending ? item.status : (s.status ?? null) } : item;
   };
   const movingIds = new Set([...shown].filter(([, s]) => s.pending).map(([id]) => id));
   // Whether a drop makes the move, before it is tried: the person's setting, and a view that has a server to ask and isn't the sample.
@@ -643,7 +677,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
         noteApplied(`move:${item.id}:${to}:${Date.now()}`, new Date().toISOString());
         // Back where the data says it is, the card needs no override; anywhere else it stays where it was put until a sync says.
         if (to === base) unshow(item.id);
-        else setShown((m) => new Map(m).set(item.id, { base, at: to, pending: false, status: out.toStatus }));
+        else setShown((m) => new Map(m).set(item.id, { base, at: to, pending: false, status: out.toStatus, landedAt: new Date().toISOString() }));
         setNotice({ kind: 'moved', id: item.id, key, from: item.statusCategory, to, transition: out.transition, added: out.added === true, reopened: out.reopened === true, mayClose: out.mayClose === true });
         setSaid(`${out.added ? `Added ${key} to the board and moved it` : out.reopened ? `Reopened and moved ${key}` : `Moved ${key}`} to ${label(to)}${out.transition ? ` with the transition ${out.transition}` : ''}.${out.mayClose ? ` ${MAY_CLOSE}` : ''}`);
         return;

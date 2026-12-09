@@ -14,7 +14,7 @@ import { appliesItself, boardBlock, canMove, dropRefusal, proposeMove } from '..
 import { commandLine } from '../src/proposal.ts';
 import { TOIL_PROJECTS, showData } from '../src/fixtures/toil-projects.ts';
 import { GITHUB_ISSUES } from '../src/fixtures/work.ts';
-import { dropTarget, dropVerdict } from '../src/views/Board.tsx';
+import { dropTarget, dropVerdict, resetShownMoves } from '../src/views/Board.tsx';
 import type { WorkItem } from '../src/toil.ts';
 
 /**
@@ -27,6 +27,7 @@ import type { WorkItem } from '../src/toil.ts';
 beforeEach(() => {
   localStorage.clear();
   resetBoardMoves();
+  resetShownMoves();
 });
 afterEach(cleanup);
 
@@ -39,9 +40,9 @@ function api(moveItem: ClassifyApi['moveItem'], movesDisabled: string | null = n
   return { ...fixtureClassify(), movesDisabled, ...(moveItem ? { moveItem } : {}) };
 }
 
-async function openBoard(classify: ClassifyApi | undefined) {
+async function openBoard(classify: ClassifyApi | undefined, syncedAt?: string) {
   window.location.hash = '#/project/card-payments/board';
-  render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} now={FIXTURE_NOW} preview {...(classify ? { classify } : {})} />);
+  render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} now={FIXTURE_NOW} preview {...(classify ? { classify } : {})} {...(syncedAt ? { onSync: () => undefined, syncedAt } : {})} />);
   const board = await screen.findByRole('region', { name: 'Sprint board' });
   return {
     board,
@@ -100,6 +101,8 @@ describe('a drop with the setting on', () => {
     expect(inColumn(col('In progress'))).toBe(true);
     expect(inColumn(col('To do'))).toBe(false);
     expect(within(board.parentElement!).getByText('Moving…')).toBeTruthy();
+    // Until it lands its badge keeps the tracker's word for where it was, never the column's word passed off as the tracker's (#721).
+    expect(within(grip()).getByText('To Do', { selector: '.chip' })).toBeTruthy();
     expect(within(board).queryByRole('article')).toBeNull();
     expect(document.querySelector('[data-proposed-ghost]')).toBeNull();
     await act(async () => finish({ status: 'applied', transition: 'Start progress', toStatus: 'In Progress' }));
@@ -121,6 +124,28 @@ describe('a drop with the setting on', () => {
     await waitFor(() => expect(inColumn(col('To do'))).toBe(true));
     expect(inColumn(col('In progress'))).toBe(false);
     expect(moveItem).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays where it was put after the page is left and opened again, until a sync reads the move back (#721)', async () => {
+    const moveItem = vi.fn<NonNullable<ClassifyApi['moveItem']>>().mockResolvedValue({ status: 'applied', transition: 'Start progress', toStatus: 'In Progress' });
+    const first = await openBoard(api(moveItem));
+    await drop(first.grip(), 'In progress');
+    await waitFor(() => expect(document.querySelector('[data-board-notice="moved"]')).not.toBeNull());
+    cleanup();
+    const { col, grip } = await openBoard(api(moveItem));
+    expect(inColumn(col('In progress'))).toBe(true);
+    expect(within(grip()).getByText('In Progress', { selector: '.chip' })).toBeTruthy();
+  });
+
+  it('hands the card back to the tracker once a sync finishes after the move, even one that reads it where it started', async () => {
+    const moveItem = vi.fn<NonNullable<ClassifyApi['moveItem']>>().mockResolvedValue({ status: 'applied', transition: 'Start progress', toStatus: 'In Progress' });
+    const first = await openBoard(api(moveItem), '2000-01-01T00:00:00.000Z');
+    await drop(first.grip(), 'In progress');
+    await waitFor(() => expect(document.querySelector('[data-board-notice="moved"]')).not.toBeNull());
+    cleanup();
+    // The data still says To do (someone moved it back in the tracker), and this sync finished after the move landed.
+    const { col } = await openBoard(api(moveItem), new Date(Date.now() + 60_000).toISOString());
+    await waitFor(() => expect(inColumn(col('In progress'))).toBe(false));
   });
 
   it('cannot be moved again, or opened in its menu, while its first move is in flight, and a settled move is never put back as moving', async () => {

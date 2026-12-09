@@ -8,6 +8,7 @@ import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
+import { withStatus } from './views-kit.tsx';
 import type { AssignmentsApi } from '../src/assign/model.ts';
 import type { RulesApi } from '../src/rules.ts';
 
@@ -17,9 +18,9 @@ import type { RulesApi } from '../src/rules.ts';
  * and Apply, and each agent's assignments on the People view.
  */
 
-async function open(hash: string, assignments: AssignmentsApi = fixtureAssignments({ delay: 1 }), rules?: RulesApi) {
+async function open(hash: string, assignments: AssignmentsApi = fixtureAssignments({ delay: 1 }), rules?: RulesApi, execute = fixtureExecute().execute) {
   window.location.hash = hash;
-  const view = render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview assignments={assignments} {...(rules ? { rules } : {})} />);
+  const view = render(<App execute={execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview assignments={assignments} {...(rules ? { rules } : {})} />);
   await waitFor(() => expect(document.querySelector('h1, [data-tab-panel]')).toBeTruthy(), { timeout: 3000 });
   return view;
 }
@@ -45,7 +46,9 @@ describe('the Agents sidebar', () => {
     await open('#/project/card-payments');
     // The count arrives with the assignments, a tick after the heading; on a loaded runner, later still.
     // The inbox row, one proposal, one question and the failed assignment: a failure counts, since the panel starts closed.
-    expect(await screen.findByRole('button', { name: 'AI agents, 4 waiting on you' })).toBeTruthy();
+    // Named whole on the button, so no reader stitches the hidden count and a stray " , " into it.
+    // Named from what it shows, so the name holds the visible text (WCAG 2.5.3), with no stray comma from a separate hidden part.
+    expect((await screen.findByRole('button', { name: 'AI agents 4 waiting on you' })).hasAttribute('aria-label')).toBe(false);
     const lane = await agents();
     const inbox = await within(lane).findByRole('region', { name: 'Asked for AI help' });
     // The raw label is the item's detail (the Start dialog), not the inbox row.
@@ -70,6 +73,26 @@ describe('the Agents sidebar', () => {
     await user.click(within(dialog).getByRole('radio', { name: /Look into/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Ask the AI agent' }));
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/project\/card-payments\/assignment\/sample-new-/));
+  }, 20_000);
+});
+
+describe('an AI agent that is not set up', () => {
+  it('is a quiet, unselectable note in the dialog, never a red failure, with the detail on hover', async () => {
+    const base = fixtureAssignments({ delay: 1 });
+    const problem = "The GitHub Copilot adapter needs @github/copilot-sdk, which isn't installed beside Toil UI.";
+    const api: AssignmentsApi = { ...base, list: async (d, o) => { const l = await base.list(d, o); return { ...l, adapters: l.adapters.map((a) => (a.name === 'copilot' ? { ...a, problem } : a)) }; } };
+    await open('#/project/card-payments/board', api);
+    const user = userEvent.setup();
+    fireEvent.contextMenu(screen.getByRole('group', { name: 'PAY-103 Charge a stored token' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Give to an AI agent…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ask an AI agent' });
+    const group = await within(dialog).findByRole('radiogroup', { name: 'Which AI agent' });
+    const copilot = within(group).getByRole('radio', { name: /GitHub Copilot/ }) as HTMLInputElement;
+    expect(copilot.disabled).toBe(true);
+    const note = group.querySelector<HTMLElement>('.agent-missing')!;
+    expect(note.textContent).toBe('Not set up on this computer yet (Settings, AI agent).');
+    expect(note.title).toBe(problem);
+    expect(dialog.textContent).not.toContain('copilot-sdk');
   }, 20_000);
 });
 
@@ -119,6 +142,8 @@ describe('the assignment page', () => {
     await open('#/project/card-payments/assignment/sample-failed-0000004');
     await screen.findByText(/Stopped at the time limit of 20 minutes/, { selector: 'p[role="note"]' });
     expect(screen.getByText(/Transcript \(4 lines\)/)).toBeTruthy();
+    // Each folded record wears the chevron, so a closed one reads as something to open, not a heading over nothing.
+    for (const d of document.querySelectorAll('details.assign-record, details.assign-transcript')) expect(d.querySelector(':scope > summary > .disclosure-chevron')).toBeTruthy();
   }, 20_000);
 });
 
@@ -145,7 +170,8 @@ describe('the People view', () => {
 describe("the Command Center's start (#307)", () => {
   it('queues an implement assignment for each ready item, and says so', async () => {
     const api = fixtureAssignments({ delay: 1 });
-    await open('#/project/card-payments/command-center', api, fixtureStandards());
+    // PAY-101 still to do, so there is one item to start (#721).
+    await open('#/project/card-payments/command-center', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
     const slate = screen.getByRole('region', { name: /^\d+ ready$/ });
     await userEvent.setup().click(within(slate).getByRole('button', { name: /^Start 1 ready item/ }));
     await within(slate).findByText(/^Queued one implement assignment on Codex\. They run 2 at a time/);

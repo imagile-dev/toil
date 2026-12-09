@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { readingOf } from '../src/rules.ts';
 import { noAgent } from '../server/agent.ts';
-import { finish, named, partial, writeCommands } from '../server/agents/answer.ts';
+import { finish, named, partial, partsOf, writeCommands } from '../server/agents/answer.ts';
 import { claudeEnv, claudeRuntime, claudeToolName, zodShape } from '../server/agents/claude.ts';
 import { AgentError, findCli, shimScript } from '../server/agents/cli.ts';
 import { CODEX_FEATURES_OFF, codexOverrides, codexRuntime, prepareCodexHome, TOIL_CODEX_CONFIG, toilCodexHome, TOKEN_ENV, userCodexHome } from '../server/agents/codex.ts';
@@ -31,7 +31,7 @@ import type { Envelope, Execute } from '../src/toil.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { stubToil } from './toil-stub.ts';
 import { headCommit, hiddenStaged, hostRunner } from '../server/assign/runner.ts';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cellCite } from '../src/view-context.ts';
 import { sampleContext } from './view-context-kit.ts';
 
@@ -85,8 +85,8 @@ describe('the pull request tools', () => {
       ['github:imagile/payments-web#52', 'review', 1.3, 'HUMAN'],
       ['github:imagile/payments-web#53', 'draft', 0.8, 'HUMAN'],
     ]);
+    // #51 waits on its checks, not a review, so it isn't flagged as having no review yet (#721).
     expect(r.pullRequests[0]!.flags).toEqual([
-      expect.objectContaining({ flag: 'slow-pickup' }),
       expect.objectContaining({ flag: 'failing-checks' }),
       expect.objectContaining({ flag: 'no-work-item' }),
     ]);
@@ -268,6 +268,16 @@ describe('the citation check', () => {
     const p = partial('First [[corp-jira:PAY-101]].\n\nThen [[corp-jira:PA', { prompt: 'q', by: 'x' });
     expect(p.parts.map((x) => x.text)).toEqual(['First [[corp-jira:PAY-101]].', 'Then']);
     expect(partial('Text\n```proposal\n{"item":', { prompt: 'q', by: 'x' }).parts).toEqual([{ text: 'Text' }]);
+  });
+
+  it('holds back an emphasis marker the stream has opened and not yet closed, as it takes off a closed one', () => {
+    expect(partial('Drawn.\n\n**Three questions for', { prompt: 'q', by: 'x' }).parts.map((x) => x.text)).toEqual(['Drawn.', 'Three questions for']);
+    expect(partial('**Three questions for you:** which box?', { prompt: 'q', by: 'x' }).parts.map((x) => x.text)).toEqual(['Three questions for you: which box?']);
+    // A finished answer keeps a lone marker as written: only the stream holds one back.
+    expect(partsOf('Use 2**10 bytes.').map((x) => x.text)).toEqual(['Use 2**10 bytes.']);
+    expect(partsOf('Node sets __dirname for you.').map((x) => x.text)).toEqual(['Node sets __dirname for you.']);
+    expect(partial('Ends **bold**', { prompt: 'q', by: 'x' }).parts.map((x) => x.text)).toEqual(['Ends bold']);
+    expect(partial('A __half', { prompt: 'q', by: 'x' }).parts.map((x) => x.text)).toEqual(['A half']);
   });
 });
 
@@ -618,6 +628,70 @@ describe('the Codex adapter, on a stubbed SDK', () => {
     expect(stub.seen.listed).not.toContain('jira_issue_update');
     // The grant ended with the run.
     expect(holder.size).toBe(0);
+  });
+});
+
+describe('a failed or stopped run leaves the server up (#721)', () => {
+  /**
+   * Codex's SDK as it is: it spawns its CLI with the run's signal, listens for
+   * the child's error only while it reads, and in its finally drops every
+   * listener and kills the child, which takes a moment to exit. An abort in
+   * that moment makes Node emit an error with no listener, which ends the
+   * process, so a vitest run on the old host fails with an unhandled error.
+   */
+  function failingCodex(children: Array<import('node:child_process').ChildProcess>, fail: 'error' | 'stopped' = 'error') {
+    class Codex {
+      startThread() {
+        return {
+          runStreamed: async (_input: string, o: { signal?: AbortSignal }) => ({
+            events: (async function* () {
+              // A child that ignores SIGTERM for a moment, the way a CLI shutting down a session does.
+              const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 300)); setInterval(() => {}, 1000)"], { signal: o.signal, stdio: 'ignore' });
+              children.push(child);
+              child.once('error', () => undefined);
+              try {
+                await new Promise((r) => setTimeout(r, 50));
+                if (fail === 'stopped') await new Promise((r) => o.signal?.addEventListener('abort', r, { once: true }));
+                yield { type: 'error', message: 'unexpected status 401 Unauthorized' };
+              } finally {
+                child.removeAllListeners();
+                if (!child.killed) child.kill();
+              }
+            })(),
+          }),
+        };
+      }
+    }
+    return { Codex };
+  }
+  const exited = (c: import('node:child_process').ChildProcess) => (c.exitCode !== null || c.signalCode !== null ? Promise.resolve() : new Promise((r) => c.once('exit', r)));
+
+  it('ends a Codex run that answered 401 with a plain error, and the host answers the next question', async () => {
+    const children: Array<import('node:child_process').ChildProcess> = [];
+    const { host } = hostFor('codex', failingCodex(children), { quietMs: 60_000 });
+    await expect(host.ask(ctx(), 'card-payments', 'q')).rejects.toThrow(/Codex failed: unexpected status 401 Unauthorized/);
+    // Before the fix the abort after the failure landed while the child was still exiting, and Node threw.
+    await Promise.all(children.map(exited));
+    await expect(host.ask(ctx(), 'card-payments', 'q')).rejects.toThrow(/401/);
+    await Promise.all(children.map(exited));
+  });
+
+  it("doesn't pass a person's Stop that comes after the run failed on to the agent's process", async () => {
+    const children: Array<import('node:child_process').ChildProcess> = [];
+    const { host } = hostFor('codex', failingCodex(children), { quietMs: 60_000 });
+    const person = new AbortController();
+    await expect(host.ask(ctx(person.signal), 'card-payments', 'q')).rejects.toThrow(/401/);
+    person.abort();
+    await Promise.all(children.map(exited));
+  });
+
+  it("stops a run on a person's Stop while it runs, with the stopped error", async () => {
+    const children: Array<import('node:child_process').ChildProcess> = [];
+    const { host } = hostFor('codex', failingCodex(children, 'stopped'), { quietMs: 60_000 });
+    const person = new AbortController();
+    setTimeout(() => person.abort(), 100);
+    await expect(host.ask(ctx(person.signal), 'card-payments', 'q')).rejects.toThrow(/Codex was stopped before it finished/);
+    await Promise.all(children.map(exited));
   });
 });
 

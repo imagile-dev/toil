@@ -43,6 +43,11 @@ export interface CommandSummary {
   args: Array<{ name: string; description: string; required: boolean; variadic: boolean }>;
   /** Its own flags, never the ones core adds to every command (--connection, --toil-project, --cwd). */
   flags: Array<{ flags: string; description: string; required: boolean }>;
+  /**
+   * Set only for a command some of its area's deployments lack (`jira api` is Data Center's): the connection
+   * setting that picks the deployment, the values it serves, and the one a connection that doesn't say gets.
+   */
+  deployments?: { by: string; serves: string[]; fallback: string };
 }
 
 export interface WelcomeData {

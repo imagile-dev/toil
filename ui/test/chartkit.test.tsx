@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assignMarks } from '../src/components/chartkit/assign.ts';
-import { ChartFrame, figureRows, notesLabel } from '../src/components/chartkit/ChartFrame.tsx';
+import { ChartFrame, figureRows, notesLabel, textScale } from '../src/components/chartkit/ChartFrame.tsx';
 import { axisName, cellText, columnText, seriesText } from '../src/components/chartkit/describe.ts';
 import { Heatmap, Lines, MixBar, SmallMultiples, StackedArea, StackedBars, StackedColumns, rowLabelSpace } from '../src/components/chartkit/forms.tsx';
 import { ChartkitGallery } from '../src/components/chartkit/gallery.tsx';
@@ -252,6 +252,25 @@ describe('figureRows', () => {
     expect(cell.type).toBe(Unread);
     expect(cell.props.titled).toBe(true);
     expect(typeof rows[0]![1]).toBe('string');
+  });
+});
+
+describe('textScale', () => {
+  it('undoes the viewBox growing a wide chart, and leaves a narrow one shrinking as before', () => {
+    expect(textScale(1440, 720)).toBe(2);
+    expect(textScale(360, 720)).toBe(1);
+    expect(textScale(720, 720)).toBe(1);
+    expect(textScale(500, 0)).toBe(1);
+  });
+
+  it('marks every chart SVG in the frame with it, so the CSS can divide each label size by it', () => {
+    const { container } = render(
+      <ChartFrame title="t" result={WORK_MIX} source="s" scheme={SCHEME}>
+        {(v) => <StackedColumns view={v} />}
+      </ChartFrame>,
+    );
+    const svg = container.querySelector<SVGSVGElement>('svg.ck-svg')!;
+    expect(svg.style.getPropertyValue('--ck-up')).toBe('1');
   });
 });
 

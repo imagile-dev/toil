@@ -5,8 +5,9 @@
  * verdict is src/model/readiness.ts over the cached OWI records, with no
  * model call and no live read.
  *
- * The plan is strict: only `ready` items are slated, in the toil project's own
- * order. Starting them is assign-to-agent's (#293): `startReady` on the
+ * The plan is strict: only `ready` items not yet started (status category To
+ * do) are slated, in the toil project's own order: one already in progress
+ * has nothing left to start. Starting them is assign-to-agent's (#293): `startReady` on the
  * view's data (src/assign/start.ts) queues an implement assignment for each,
  * and the view says what it queued, or why it started nothing. Where there
  * are no assignments the button stays disabled and says so. Mission control, minus the
@@ -50,7 +51,7 @@ import { Empty, EmptyLink } from '../components/empty.tsx';
 import type { Person, WorkItem } from '../toil.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 
-const NOTHING_READY = 'No open item is ready, so nothing would be slated. The list below says what each one is missing.';
+const NOTHING_READY = 'No item still to do is ready, so nothing would be slated. The list below says what each one is missing.';
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 interface Line {
@@ -153,7 +154,8 @@ export function CommandCenter() {
 
   const open = lines.filter((l) => l.item.statusCategory !== 'DONE');
   const totals = tally(open.map((l) => l.readiness));
-  const slated = open.filter((l) => l.readiness.verdict === 'ready');
+  // Ready to start means not started yet: an item already in progress is ready, but there is nothing to start (#721).
+  const slated = open.filter((l) => l.readiness.verdict === 'ready' && l.item.statusCategory === 'TODO');
   const plan = { id: planId(slated.map((l) => l.item)), items: slated.map((l) => l.item.id) };
   const shown = lines.filter(
     (l) =>
@@ -292,10 +294,12 @@ export function CommandCenter() {
               </InfoTip>
             )}
           </span>
+          {/* Start with nothing to start can do nothing, so it isn't there (principle 11, #721); the heading says Nothing ready. */}
+          {slated.length > 0 && (
           <span className="control-row__group">
           <Button
             className="btn btn--sm"
-            isDisabled={!startReady || slated.length === 0 || starting}
+            isDisabled={!startReady || starting}
             onPress={async () => {
               if (!startReady) return;
               setStarting(true);
@@ -315,6 +319,7 @@ export function CommandCenter() {
           </Button>
           {startReady && <Help topic="start-ready" />}
           </span>
+          )}
         </div>
         {slated.length > 0 ? (
           <details className="readiness-slate__items">

@@ -22,7 +22,7 @@ import { useData } from '../data.ts';
 import { useWorkInsights } from '../insights-data.ts';
 import { commandLine } from '../proposal.ts';
 import { useShell } from './proposal.tsx';
-import { sourceLabel } from '../format.ts';
+import { shortKeyOf, sourceLabel } from '../format.ts';
 import { useWords } from '../skins.tsx';
 import type { WorkItem } from '../toil.ts';
 import { NavButton } from './nav-button.tsx';
@@ -67,9 +67,7 @@ function Changes({ g, ins }: { g: PlanGroupView; ins: ReturnType<typeof useWorkI
         <tbody>
           {shown.map((c) => (
             <tr key={c.id} className="apply__change" data-change={c.id}>
-              <th scope="row" className="apply__key">
-                {c.key}
-              </th>
+              <ItemKey k={c.key} />
               <Truncate as="td" className="apply__title" title={c.title}>
                 {c.title}
               </Truncate>
@@ -90,6 +88,18 @@ function Changes({ g, ins }: { g: PlanGroupView; ins: ReturnType<typeof useWorkI
   );
 }
 
+/** An item's key on one line, the owner dropped as the Classify rows drop it (`toil-sandbox#23`), the whole key one hover away. */
+function ItemKey({ k }: { k: string }) {
+  return (
+    <th scope="row" className="apply__key" title={k}>
+      {shortKeyOf(k)}
+    </th>
+  );
+}
+
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** What an Apply did, as a table shaped like the one approved: a line per item, its key and what came of it. */
 function Outcome({ o }: { o: ApplyOutcome }) {
   const refusal = o.refused ? (
     <p className="failure" role="alert" data-outcome="refused">
@@ -105,23 +115,37 @@ function Outcome({ o }: { o: ApplyOutcome }) {
         <p>
           {o.changed.length} changed, {o.unchanged.length} already as wanted{o.failed.length ? `, ${o.failed.length} failed` : ''}.
         </p>
-        <ul className="plain">
-          {o.changed.map((c) => (
-            <li key={c.key}>
-              {c.key}: {c.text}.
-            </li>
-          ))}
-          {o.unchanged.map((k) => (
-            <li key={k} className="note">
-              {k}: already as wanted.
-            </li>
-          ))}
-          {o.failed.map((f) => (
-            <li key={f.key} className="failure">
-              {f.key} failed: {f.reason}
-            </li>
-          ))}
-        </ul>
+        {o.changed.length + o.unchanged.length + o.failed.length > 0 && (
+          <table className="apply__table apply__results" data-results="">
+            <caption className="sr-only">What was written to {o.connection}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {o.changed.map((c) => (
+                <tr key={c.key} data-result="changed">
+                  <ItemKey k={c.key} />
+                  <td>{sentence(c.text)}</td>
+                </tr>
+              ))}
+              {o.unchanged.map((k) => (
+                <tr key={k} data-result="unchanged">
+                  <ItemKey k={k} />
+                  <td className="note">Already as wanted</td>
+                </tr>
+              ))}
+              {o.failed.map((f) => (
+                <tr key={f.key} data-result="failed">
+                  <ItemKey k={f.key} />
+                  <td className="failure">Failed: {f.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </>
   );
@@ -186,6 +210,7 @@ export function ApplyCard({ connection, work, onClose }: { connection: string; w
   const disabled = api?.disabled ?? null;
   const groups = plan && 'groups' in plan ? plan.groups : [];
   const writesOff = groups.some((g) => g.writes === false);
+  const count = groups.reduce((n, g) => n + g.changes.length, 0);
   return (
     <section className="apply" aria-label={`Changes to ${connection}`} data-apply={connection}>
       <h3>Changes to {connection}</h3>
@@ -248,7 +273,8 @@ export function ApplyCard({ connection, work, onClose }: { connection: string; w
           </Button>
         ) : (
           <Button className="btn btn--accent" onPress={press} isDisabled={busy || !plan || !('groups' in plan) || groups.length === 0 || Boolean(disabled) || writesOff} data-apply-press="">
-            {busy ? 'Applying…' : `Apply ${groups.reduce((n, g) => n + g.changes.length, 0) || ''} ${groups.reduce((n, g) => n + g.changes.length, 0) === 1 ? 'change' : 'changes'}`.replace(/\s+/g, ' ')}
+            {/* One call writes them all, so there is no running count to show; the total says how much is under way. */}
+            {`${busy ? 'Applying' : 'Apply'} ${count || ''} ${count === 1 ? 'change' : 'changes'}${busy ? '…' : ''}`.replace(/\s+/g, ' ')}
           </Button>
         )}
         <Button className="btn btn--quiet" onPress={onClose}>
