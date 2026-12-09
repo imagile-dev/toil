@@ -29,6 +29,9 @@ import { loaded } from './harness.ts';
  * ledger is scripted and in memory, so none of it needs a tracker or a disk.
  */
 
+// Above the five seconds `until` waits, so the wait, not the test, is what runs out.
+vi.setConfig({ testTimeout: 15_000 });
+
 beforeEach(() => {
   localStorage.clear();
 });
@@ -42,7 +45,8 @@ function open(hash: string, classify: ClassifyApi = fixtureClassify(), extra: Pa
 }
 // Undo writes one ledger line per change before its notice shows, so after Accept all
 // it is several writes and renders away: past waitFor's one second on a slow macOS
-// runner. Five seconds is still a failure, only one the runner's pace can't fake.
+// runner. The wait gets five seconds, and every test here fifteen (vi.setConfig above),
+// so a wait that runs out says what it was waiting for instead of the test timing out.
 const until = <T extends Element>(selector: string) =>
   waitFor(
     () => {
