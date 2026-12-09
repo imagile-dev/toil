@@ -29,6 +29,9 @@ import { loaded } from './harness.ts';
  * ledger is scripted and in memory, so none of it needs a tracker or a disk.
  */
 
+// Above the five seconds `until` waits, so the wait, not the test, is what runs out.
+vi.setConfig({ testTimeout: 15_000 });
+
 beforeEach(() => {
   localStorage.clear();
 });
@@ -40,12 +43,19 @@ function open(hash: string, classify: ClassifyApi = fixtureClassify(), extra: Pa
   window.location.hash = hash;
   return render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} classify={classify} now={FIXTURE_NOW} preview {...extra} />);
 }
+// Undo writes one ledger line per change before its notice shows, so after Accept all
+// it is several writes and renders away: past waitFor's one second on a slow macOS
+// runner. The wait gets five seconds, and every test here fifteen (vi.setConfig above),
+// so a wait that runs out says what it was waiting for instead of the test timing out.
 const until = <T extends Element>(selector: string) =>
-  waitFor(() => {
-    const el = document.querySelector<T>(selector);
-    if (!el) throw new Error(`no ${selector} yet`);
-    return el;
-  });
+  waitFor(
+    () => {
+      const el = document.querySelector<T>(selector);
+      if (!el) throw new Error(`no ${selector} yet`);
+      return el;
+    },
+    { timeout: 5000 },
+  );
 // How it's doing shows a "not read yet" panel until the record loads, then a new
 // one in its place. A slow runner can catch the first, which never fills, so wait
 // for the panel whose summary (or, with `whole`, whose text) says what a test expects.
