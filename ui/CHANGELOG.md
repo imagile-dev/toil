@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.1.0-beta.7](https://github.com/imagile-dev/toil/compare/toil-ui-v0.1.0-beta.6...toil-ui-v0.1.0-beta.7) (2026-12-09)
+
+
+### Features
+
+* --if-unchanged-since refuses a write over a change made after the read; Toil UI asks again ([#667](https://github.com/imagile-dev/toil/issues/667)) ([#698](https://github.com/imagile-dev/toil/issues/698)) ([4da5438](https://github.com/imagile-dev/toil/commit/4da543833ff6d7aaea05be4f639bfdc758f75c37))
+* ado work-item link-feed, and Toil UI re-reads Azure DevOps items whose links changed ([#664](https://github.com/imagile-dev/toil/issues/664)) ([#665](https://github.com/imagile-dev/toil/issues/665)) ([3e93259](https://github.com/imagile-dev/toil/commit/3e93259f82f0b53a3cabd8e175e73c5c47cc2371))
+* **ado:** Services reads for pull request files, diff and builds, and repo file at a ref ([#696](https://github.com/imagile-dev/toil/issues/696)) ([909b67a](https://github.com/imagile-dev/toil/commit/909b67afa729ca0c8cda743ff46351073e96e22c))
+* **splitio:** segments, flag sets, traffic types, attributes and rollout statuses ([#675](https://github.com/imagile-dev/toil/issues/675)) ([f767a57](https://github.com/imagile-dev/toil/commit/f767a5788bfa5cbab8537058caa6975cad5d16cc))
+* ticket rules are plain-text instructions your AI agent judges ([#676](https://github.com/imagile-dev/toil/issues/676)) ([d414cb0](https://github.com/imagile-dev/toil/commit/d414cb0a1d7b0ae6323edc1dc9023a3a5b6b0c3f))
+* ticket rules, the flow scheme, and a quieter Toil UI ([#669](https://github.com/imagile-dev/toil/issues/669)) ([d14c03f](https://github.com/imagile-dev/toil/commit/d14c03fa5893a555bf8e96b5325599481e8cfbf3))
+* Toil UI classifies work from the code behind each item, through local clones and read-only agent tools ([#703](https://github.com/imagile-dev/toil/issues/703)) ([cb5ee82](https://github.com/imagile-dev/toil/commit/cb5ee82d3d00efd8647f69c5e2c4b0cd43fcba2c))
+* **ui:** Crate, modernised: hairline depth, one pill style, quieter controls ([#712](https://github.com/imagile-dev/toil/issues/712)) ([b1a4f63](https://github.com/imagile-dev/toil/commit/b1a4f635eae73e2da2289bc9d36ecca3dd0662ee))
+* **ui:** find hidden blockers with an AI agent, previewed until a person links or dismisses them ([#666](https://github.com/imagile-dev/toil/issues/666)) ([#699](https://github.com/imagile-dev/toil/issues/699)) ([d10a76c](https://github.com/imagile-dev/toil/commit/d10a76c5d29835c476f334265b625e209d7e8e11))
+* **ui:** one shape for buttons, statuses and tags in every theme; the latest briefing is one button ([#720](https://github.com/imagile-dev/toil/issues/720)) ([18fcb73](https://github.com/imagile-dev/toil/commit/18fcb73a1dd8520651c688f9f0747d29b6b9634b))
+
+
+### Bug Fixes
+
+* Toil UI screen polish from the launch capture, and one sprint per name in pivots ([#686](https://github.com/imagile-dev/toil/issues/686)) ([#707](https://github.com/imagile-dev/toil/issues/707)) ([0a01dc0](https://github.com/imagile-dev/toil/commit/0a01dc0f9f311d75467b5037c34298fc1b70f718))
+* Toil UI's figures agree across screens, and unknowns read as dashes ([#685](https://github.com/imagile-dev/toil/issues/685)) ([#705](https://github.com/imagile-dev/toil/issues/705)) ([22b57ad](https://github.com/imagile-dev/toil/commit/22b57ad494601915bafbf01111f8478b69a8ddc2))
+* **ui:** a Diagram run finishes or says why, and no answer spins on silence ([#706](https://github.com/imagile-dev/toil/issues/706)) ([be345ef](https://github.com/imagile-dev/toil/commit/be345ef32696304730ca20b3b561c3701eb73d5f))
+* **ui:** a failed agent run leaves Toil UI's server up; the 8 Dec capture's Toil UI fixes ([#722](https://github.com/imagile-dev/toil/issues/722)) ([e922c1c](https://github.com/imagile-dev/toil/commit/e922c1c59e3724e8cea88917e1b0753287339883)), closes [#721](https://github.com/imagile-dev/toil/issues/721)
+* **ui:** Classify's Apply and Ask send many items in parts, as one plan and one press ([#684](https://github.com/imagile-dev/toil/issues/684)) ([3bbef3e](https://github.com/imagile-dev/toil/commit/3bbef3e9bd38a219c16fe12acf1db5c41dd70852))
+* **ui:** cut-off text opens on a tap or keyboard focus, not only on hover ([#649](https://github.com/imagile-dev/toil/issues/649)) ([#702](https://github.com/imagile-dev/toil/issues/702)) ([902da91](https://github.com/imagile-dev/toil/commit/902da91e05e486662a301c81847dcc799ba2994f))
+* **ui:** show local paths from ~ so the account name stays off screen ([#653](https://github.com/imagile-dev/toil/issues/653)) ([#658](https://github.com/imagile-dev/toil/issues/658)) ([3f9e226](https://github.com/imagile-dev/toil/commit/3f9e2268d1aeed614cd944549d604dadda9caad4))
+* **util:** c4 keeps arrow labels off other arrows' lines, and its corners can't clip a box ([#700](https://github.com/imagile-dev/toil/issues/700)) ([c675129](https://github.com/imagile-dev/toil/commit/c67512942daaf77443556aabdc3d0e7d1b2bdbd4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @imagile-dev/toil bumped from 0.1.0-beta.6 to 0.1.0-beta.7
+
 ## [0.1.0-beta.6](https://github.com/imagile-dev/toil/compare/toil-ui-v0.1.0-beta.5...toil-ui-v0.1.0-beta.6) (2026-11-17)
 
 
