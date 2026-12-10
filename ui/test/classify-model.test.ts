@@ -130,8 +130,8 @@ describe('plain words', () => {
   });
 
   it('shows a share nobody has read as a dash, never 0%', () => {
-    expect(shareText(null)).toBe('—');
-    expect(shareText(undefined)).toBe('—');
+    expect(shareText(null)).toBe('–');
+    expect(shareText(undefined)).toBe('–');
     expect(shareText(0)).toBe('0%');
     expect(shareText(0.545)).toBe('55%');
   });

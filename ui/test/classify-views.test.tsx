@@ -632,8 +632,9 @@ describe("How it's doing", () => {
     const empty: LedgerView = { ...base, stats: { ...SAMPLE_SCHEME_STATS, agreement: { ...SAMPLE_SCHEME_STATS.agreement, overall: null, checked: 0 }, sources: [{ source: 'parent', checked: 0, confirmed: 0, overruled: 0, overruledTo: {}, agreement: null }], sinceLastTune: 2 } };
     open(`${TEAM}/board/classify`, { ...api, ledger: async () => empty });
     const doing = await doingWith(/^How it's doing\. Agreement: – \(not checked yet\)$/);
-    expect(doing.querySelector('[data-share="agreement"]')!.textContent).toBe('—');
-    expect(doing.querySelector('[data-share="source"]')!.textContent).toBe('—');
+    // The principle-12 dash, carrying its words: a bare dash is read aloud as nothing.
+    expect(doing.querySelector('[data-share="agreement"] [aria-label="not checked yet"]')!.textContent).toBe('–');
+    expect(doing.querySelector('[data-share="source"] [aria-label="not checked yet"]')!.textContent).toBe('–');
     expect(doing.textContent).toMatch(/Nobody has checked a decided answer yet, so there is no figure/);
     expect(doing.textContent).not.toMatch(/0%/);
     expect(within(doing).queryByRole('button', { name: 'Improve with your AI agent' })).toBeNull();
@@ -661,7 +662,7 @@ describe("How it's doing", () => {
     // ledger's own note, which only the loaded view shows.
     const doing = await doingWith(/how it's doing is not read yet: nope\./, true);
     expect(doing.textContent).toMatch(/The record could not be read, so this is not read yet/);
-    expect(doing.querySelector('[data-share="agreement"]')!.textContent).toBe('—');
+    expect(doing.querySelector('[data-share="agreement"] [aria-label="not read yet"]')!.textContent).toBe('–');
     expect(doing.querySelector('summary')!.textContent).toBe("How it's doing. Agreement: – (not read yet)");
     expect(doing.querySelector('[data-since-tune]')!.textContent).toMatch(/not read yet/);
   });

@@ -23,6 +23,7 @@ import { ChevronDownIcon } from './icons.tsx';
 import { AgentMark } from './agent-mark.tsx';
 import { AGENT_SETTINGS_HREF } from '../format.ts';
 import { NavButton } from './nav-button.tsx';
+import { Unread } from './unread.tsx';
 
 const KEPT: Record<SaveResult['kept'], string> = { 'built-in': 'kept as a built-in scheme', yours: 'kept as your own copy', shared: 'saved in the repository, ready for a pull request', beside: 'saved beside this Toil project' };
 
@@ -112,7 +113,7 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
       </summary>
       <div className="doing__body">
         <p>
-          Agreement: <strong data-share="agreement">{agreement ? shareText(agreement.share) : '—'}</strong>
+          Agreement: <strong data-share="agreement">{agreement?.share != null ? shareText(agreement.share) : <Unread label={agreement ? 'not checked yet' : 'not read yet'} />}</strong>
           {agreement ? (agreement.checked > 0 ? <> of {agreement.checked} decided answers people checked.</> : <>. Nobody has checked a decided answer yet, so there is no figure.</>) : <>. The record could not be read, so this is not read yet.</>}{' '}
           <Help topic="classify-doing" />
         </p>
@@ -137,7 +138,7 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
                 <tr key={s.source}>
                   <th scope="row">{sourceName(s.source, view!.scheme)}</th>
                   <td>{s.checked}</td>
-                  <td data-share="source">{shareText(s.agreement)}</td>
+                  <td data-share="source">{s.agreement != null ? shareText(s.agreement) : <Unread label="not checked yet" titled />}</td>
                 </tr>
               ))}
             </tbody>
