@@ -20,6 +20,7 @@ import { Card } from './components/layout.tsx';
 import { usePlain } from './plain-words.ts';
 import { homeShort, homeText } from './home-path.ts';
 import { SummaryChevron } from './components/disclosure.tsx';
+import { useHoldRemount } from './remount-hold.ts';
 
 /** What the preview's Install shows instead of running anything. */
 export const INSTALL_PREVIEW = 'This is the preview, so nothing is installed. Toil UI on your own machine runs this command when you press Install.';
@@ -137,6 +138,8 @@ export function InstallDialog({ adapter, plan, client, onClose, onInstalled }: {
   const [after, setAfter] = useState<AdapterStatus | null>(null);
   const abort = useRef<AbortController | null>(null);
   const runnable = plan.argv !== null && client !== null;
+  // A sync that finishes while this is open would remount the App and close it, npm's outcome unread: hold that until it closes.
+  useHoldRemount();
 
   const install = async () => {
     if (!client) return;

@@ -19,6 +19,7 @@ import { SyncPanel, lastSynced } from './sync-panel.tsx';
 import { httpAssignments } from './assign/client.ts';
 import type { Execute } from './toil.ts';
 import { OfferSampleContext } from './sample-mode.tsx';
+import { RemountHoldContext, remountGate } from './remount-hold.ts';
 
 
 /** The sync status as the cards read it: each toil project's last sync and how it went. */
@@ -38,18 +39,19 @@ export function Local({ session, execute, agent: firstAgent, names, status }: { 
   const [newProjectProgress, setNewProjectProgress] = useState<NewProjectProgress | null>(null);
   const newProjectKeep = { value: newProjectProgress, save: setNewProjectProgress };
   const [settingsClient] = useState(() => (session.agentSettings ? httpAgentSettings() : null));
+  // A new generation remounts the App, so every view reads the cache again; a window open mid-task (Install) holds it until it closes.
+  const [generation, setGeneration] = useState(0);
+  const [gate] = useState(() => remountGate(() => setGeneration((g) => g + 1)));
   // A new choice of agent (#251) brings its own starters, so the agent is fetched again and the App remounted.
   const onAgent = useCallback(
     (next: AgentStatus) => {
       void httpAgent({ ...session, agent: next.kind }, names).then((a) => {
         setAgent(a);
-        setGeneration((g) => g + 1);
+        gate.request();
       });
     },
-    [session, names],
+    [session, names, gate],
   );
-  // A new generation remounts the App, so every view reads the cache again.
-  const [generation, setGeneration] = useState(0);
   const [sync] = useState(() => (session.sync ? httpSync() : null));
   const [config] = useState<ConfigApi>(() => httpConfig());
   const [feedback] = useState(() => httpFeedback(session));
@@ -76,8 +78,8 @@ export function Local({ session, execute, agent: firstAgent, names, status }: { 
     if (next.job.finishedAt) setFinished(next.job.finishedAt);
     if (next.job.finishedAt && next.job.news?.length) setNews({ id: next.job.finishedAt, byToilProject: next.job.news });
     setWipedAt(null);
-    setGeneration((g) => g + 1);
-  }, []);
+    gate.request();
+  }, [gate]);
   // Wiping the cache is under Settings, General, Advanced; the page holds when it ran, since every view reads again afterwards.
   const [wipedAt, setWipedAt] = useState<string | null>(null);
   const [panelKey, setPanelKey] = useState(0);
@@ -102,8 +104,10 @@ export function Local({ session, execute, agent: firstAgent, names, status }: { 
   // and calls them both Drawer 0.
   return (
     <OfferSampleContext.Provider value={!session.sample}>
+      <RemountHoldContext.Provider value={gate.hold}>
       <App key={`app-${generation}`} setupKeep={setupKeep} newProjectKeep={newProjectKeep}syncing={syncing} news={news} syncedAt={finished} serverStatus={serverStatus} execute={execute} agent={agent} config={config} {...(session.sample ? {} : { themeSetting: config })} feedback={feedback} modelUsage={modelUsage} {...(cache ? { cache } : {})} assignments={assignments} worklog={worklog} analyses={analyses} classify={classify} rules={rules} {...(hiddenBlockers ? { hiddenBlockers } : {})} {...(session.sync ? { synced: byToilProject, onSync: askSync, afterDescribe: () => void sync?.status().then((s) => setByToilProject(syncedBy(s)), () => undefined) } : {})} now={synced ?? session.now} preview={session.sample} versions={{ ui: session.version, toil: session.toil.version }} {...(settingsClient ? { agentSettings: { client: settingsClient, onChange: onAgent, ...(names[0] ? { toilProject: names[0] } : {}) } } : {})} />
       {sync && <SyncPanel key={`sync-${panelKey}`} client={sync} onChange={onChange} onStatus={onStatus} request={syncAsked} />}
+      </RemountHoldContext.Provider>
     </OfferSampleContext.Provider>
   );
 }

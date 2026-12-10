@@ -192,8 +192,8 @@ export const timesText = (n: number, of: number) => `${n} of ${of} ${of === 1 ? 
 /** Corrections people need to have made since the last tune before the page offers to improve the scheme. */
 export const TUNE_AFTER = 10;
 
-/** A share as a percentage, or a dash where nobody has checked: unknown is not zero. */
-export const shareText = (share: number | null | undefined): string => (share === null || share === undefined ? '—' : `${Math.round(share * 100)}%`);
+/** A share as a percentage, or the dash where nobody has checked: unknown is not zero. On screen, the dash is `<Unread />`, which also says it aloud. */
+export const shareText = (share: number | null | undefined): string => (share === null || share === undefined ? '–' : `${Math.round(share * 100)}%`);
 
 /** What a plain-words sentence says about a share: a figure, or that it is not read yet. */
 export const shareWords = (share: number | null | undefined): string => (share === null || share === undefined ? 'not read yet' : `${Math.round(share * 100)}%`);
