@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-beta.8](https://github.com/imagile-dev/toil/compare/toil-ui-v0.1.0-beta.7...toil-ui-v0.1.0-beta.8) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ui:** a finished sync no longer closes the Install window; Classify's unread agreement says so aloud ([#725](https://github.com/imagile-dev/toil/issues/725)) ([0c2ba2a](https://github.com/imagile-dev/toil/commit/0c2ba2a73e2bea8aa5796e19e1bdcf2763448b19))
+
 ## [0.1.0-beta.7](https://github.com/imagile-dev/toil/compare/toil-ui-v0.1.0-beta.6...toil-ui-v0.1.0-beta.7) (2026-12-09)
 
 
