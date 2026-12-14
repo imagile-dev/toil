@@ -39,6 +39,8 @@ const item = (id: string) => ITEMS.find((i) => i.id === id)!;
 const PAY107 = item('corp-jira:PAY-107');
 const ok = (command: string, data: unknown = {}): Envelope => ({ ok: true, data, error: null, meta: { command, durationMs: 0, version: 't', contractVersion: 1 } }) as unknown as Envelope;
 const B = 'b0undary00000000';
+/** Paths with one separator, for a comparison that holds on every OS. */
+const fwd = (paths: readonly string[]): string[] => paths.map((p) => p.split('\\').join('/'));
 
 describe('the steps', () => {
   it('are plan, investigate, implement and verify, and an old refine reads as plan', () => {
@@ -374,7 +376,9 @@ describe("a run's sandbox", () => {
     expect(existsSync(sandboxEnv(worktreeTemp(worktree)).TMPDIR!)).toBe(true);
     // Another task's temp folder is that task's business.
     expect(w.deny.some((d) => d.endsWith(join('cache', 't', '0123456789ab')))).toBe(true);
-    expect(w.deny).toEqual(expect.arrayContaining(['/Users/you/.toil', '/Users/you/Library/Keychains', '/Users/you/.codex', '/Users/you/.claude/.credentials.json', '/Users/you/Library/Application Support/Google', '/Users/you/Library/Application Support/Firefox']));
+    // The home here is spelt the POSIX way on every OS, so the comparison reads the separators as one.
+    const denied = fwd(w.deny);
+    expect(denied).toEqual(expect.arrayContaining(['/Users/you/.toil', '/Users/you/Library/Keychains', '/Users/you/.codex', '/Users/you/.claude/.credentials.json', '/Users/you/Library/Application Support/Google', '/Users/you/Library/Application Support/Firefox']));
     // Toil UI's own files are refused one by one: its machine secret, its assignments, its synced data, its Codex sign-in.
     const own = ownFiles(dataDir).map((p) => p.slice(dataDir.length + 1).split('\\').join('/')).sort();
     expect(own).toEqual(['assignments', 'cache/cache.sqlite', 'cache/codex', 'machine-secret']);
@@ -387,8 +391,8 @@ describe("a run's sandbox", () => {
     expect(others.sort()).toEqual(['cache/repos/settlement', 'cache/worktrees/settlement']);
     for (const p of others) expect(w.deny.some((d) => d.split('\\').join('/').endsWith(p))).toBe(true);
     // The files other tools keep sign-ins in are refused; the registry's address in ~/.npmrc is not.
-    expect(w.deny).toEqual(expect.arrayContaining(['/Users/you/.ssh', '/Users/you/.git-credentials', '/Users/you/.config/gh', '/Users/you/.netrc', '/Users/you/.aws', '/Users/you/.kube', '/Users/you/.docker/config.json']));
-    expect(w.deny).not.toContain('/Users/you/.npmrc');
+    expect(denied).toEqual(expect.arrayContaining(['/Users/you/.ssh', '/Users/you/.git-credentials', '/Users/you/.config/gh', '/Users/you/.netrc', '/Users/you/.aws', '/Users/you/.kube', '/Users/you/.docker/config.json']));
+    expect(denied).not.toContain('/Users/you/.npmrc');
     expect(signInFiles('win32', 'C:\\Users\\you', { APPDATA: 'C:\\Users\\you\\AppData\\Roaming' }).some((p) => p.includes('GitHub CLI'))).toBe(true);
   });
 
@@ -402,9 +406,9 @@ describe("a run's sandbox", () => {
 
   it('knows where each OS keeps passwords and browser profiles', () => {
     expect(credentialStores('win32', 'C:\\Users\\you', { APPDATA: 'C:\\Users\\you\\AppData\\Roaming', LOCALAPPDATA: 'C:\\Users\\you\\AppData\\Local' }).some((p) => p.includes('Credentials'))).toBe(true);
-    expect(credentialStores('linux', '/home/you', {})).toEqual(['/home/you/.local/share/keyrings']);
-    expect(credentialStores('linux', '/home/you', { XDG_RUNTIME_DIR: '/run/user/1000' })).toContain('/run/user/1000/keyring');
-    expect(browserProfiles('linux', '/home/you', {})).toEqual(expect.arrayContaining(['/home/you/.config/google-chrome', '/home/you/.mozilla']));
+    expect(fwd(credentialStores('linux', '/home/you', {}))).toEqual(['/home/you/.local/share/keyrings']);
+    expect(fwd(credentialStores('linux', '/home/you', { XDG_RUNTIME_DIR: '/run/user/1000' }))).toContain('/run/user/1000/keyring');
+    expect(fwd(browserProfiles('linux', '/home/you', {}))).toEqual(expect.arrayContaining(['/home/you/.config/google-chrome', '/home/you/.mozilla']));
     expect(browserProfiles('win32', 'C:\\Users\\you', {}).length).toBeGreaterThan(3);
   });
 
