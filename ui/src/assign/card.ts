@@ -79,7 +79,7 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
 /** The step that follows a finished one, for the drawer's one "next" button: Plan leads to Implement, Implement with a change to Verify. */
 export function nextStep(a: Pick<Assignment, 'mode' | 'state' | 'rules' | 'ask' | 'branch' | 'stop'>): { mode: AssignMode; label: string } | null {
   if (a.rules?.length || a.stop || (a.ask && !a.ask.answer) || (a.state !== 'done' && a.state !== 'needs-you')) return null;
-  if (a.mode === 'plan') return { mode: 'implement', label: 'Build it' };
-  if (a.mode === 'implement' && a.branch && (a.branch.files.length > 0 || (a.branch.commits?.length ?? 0) > 0)) return { mode: 'verify', label: 'Check it' };
+  if (a.mode === 'plan') return { mode: 'implement', label: 'Implement it' };
+  if (a.mode === 'implement' && a.branch && (a.branch.files.length > 0 || (a.branch.commits?.length ?? 0) > 0)) return { mode: 'verify', label: 'Verify it' };
   return null;
 }

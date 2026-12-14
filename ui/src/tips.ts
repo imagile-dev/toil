@@ -25,7 +25,7 @@ export interface Tip {
 }
 
 export const TIPS: readonly Tip[] = [
-  { id: 'board-m', text: 'Press M on a focused board card to open its menu: propose a move, or assign it to an agent.', topic: 'assignments' },
+  { id: 'board-m', text: 'Press M on a focused board card to open its menu: propose a move, or send it to an agent.', topic: 'assignments' },
   { id: 'board-drag', text: 'Drag a board card to another column to propose the move. Nothing changes in the tracker until you approve it.', topic: 'board' },
   { id: 'onboard', text: 'Joining a repository that already has a Toil project? Set up this repo, under Settings, Toil projects, checks the connections it needs.', topic: 'repo-setup' },
   { id: 'analyses', text: "Every Analyze is kept under Earlier briefings on the Summary, with what changed since the one before.", topic: 'analyses' },

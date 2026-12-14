@@ -312,7 +312,7 @@ async function main(): Promise<number> {
             sync!.running
               ? { message: `A sync is running, so ${toilProject} can't be renamed until it ends.`, fix: 'Wait for the Sync panel to say the sync finished, then rename it.' }
               : assignments.queue.runningIn(toilProject)
-                ? { message: `An assignment of ${toilProject} is running, so it can't be renamed until it ends.`, fix: 'Wait for it to finish, or stop it from its card on the board, then rename the Toil project.' }
+                ? { message: `An agent run of ${toilProject} is under way, so it can't be renamed until it ends.`, fix: 'Wait for it to finish, or stop it from its card on the board, then rename the Toil project.' }
                 : hiddenBlockers?.renameBlocked(toilProject)
                   ? { message: `${hiddenBlockers.renameBlocked(toilProject)} It can't be renamed until that ends.`, fix: 'Wait for it to finish, then rename the Toil project.' }
                   : null,
@@ -326,7 +326,10 @@ async function main(): Promise<number> {
               }
             };
             step('its cache', () => cache!.rename(from, to));
-            step('its assignments', () => assignments.queue.renameToilProject(from, to));
+            // The code first: the records then take the folders' new paths.
+            let movedPath: ((path: string) => string) | undefined;
+            step('its copies of the code', () => void (movedPath = codeService.rename(from, to)));
+            step('its assignments', () => assignments.queue.renameToilProject(from, to, movedPath));
             step('its AI agent', () => toilProjectAgents?.rename(from, to));
             step('its agent settings', () => taskSettings?.rename(from, to));
             step('its hidden-blocker dismissals', () => hiddenBlockers?.rename(from, to));

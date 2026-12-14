@@ -69,7 +69,13 @@ overturn.
 
 - **The steps are `plan`, `implement`, `verify` and `investigate`.** A stored `refine`
   and the tracker label `agent:refine` read as `plan`, so nothing queued before is lost.
-  On screen they wear plain words: Plan, Build, Check, Look into.
+  On screen they are Plan, Implement, Verify and Investigate, the same words the docs
+  and the prompts use: one vocabulary (the maintainer's call, 2026-12-14; an earlier
+  draft said Build, Check and Look into on screen). Investigate follows the same call.
+- **The act has one name, "Send to agent"**: the card's menu, the item's page, the
+  dialog's title and its button, the command palette (the maintainer's call,
+  2026-12-14). The form's button still reads Continue for a step that runs commands,
+  since the consent screen comes next, and Start on a queued run.
 - **Start N in the Command Center asks for plans, not builds.** A build runs commands
   and needs a person's yes for that item on its own screen; one press for many items
   can't be that yes.
@@ -109,15 +115,15 @@ overturn.
   worktree path's hash>`**, and the OS temp folder (`toil-<the same 12>`) where the data
   folder's own path is too long for that (`worktreeTemp`, `ui/server/git.ts`). A sandbox
   and the tools it runs open Unix sockets in the temp folder, and a socket's whole path
-  must fit in about 100 bytes. The first live Build on macOS could run no command: its
+  must fit in about 100 bytes. The first live Implement on macOS could run no command: its
   temp folder, then `.tmp/<task>` beside the worktrees, made the sandbox's socket path
   too long. Every other task's temp folder is refused to a task's commands.
 - **The run's `TMPDIR` is made before the run** (`sandboxTmp`, `workspaceFor`): the
   sandbox opens its own socket there first, and with no folder it ran no command (the
   second thing the live run found).
-- **Check is warned about changes only where the folder differs from how Check found
-  it.** It compared against its own record, which is empty when it starts, so a Build's
-  uncommitted work was reported as Check's doing (found on the live run).
+- **Verify is warned about changes only where the folder differs from how Verify found
+  it.** It compared against its own record, which is empty when it starts, so an Implement step's
+  uncommitted work was reported as Verify's doing (found on the live run).
 - **A worktree's git directory is read from the clone's own record**
   (`<clone>/.git/worktrees/<name>/gitdir`), never from the worktree's `.git` file, which
   the agent's commands can write: one pointed at another task's git directory would have
@@ -269,7 +275,7 @@ overturn.
 - **Help topics**: `agent-steps`, `sandbox`, `plan-storage`, `project-instructions` and
   `agent-questions` are new; `assignments` and `start-ready` are reworded.
 - **A finished step is not "an agent on this item"**: the check before a start counts
-  only a run that is queued, working, or stopped on a question of its own, so Build
+  only a run that is queued, working, or stopped on a question of its own, so Implement
   started from a finished plan's drawer is not warned about that plan
   (`ui/src/assign/checks.ts`; found on the live run).
 - **The consent screen takes the branch from an earlier step's worktree where there is
@@ -281,8 +287,8 @@ overturn.
   being rewritten (`proposalDiff`, `ui/src/assign/model.ts`; found on the live run).
 - **A commit or a push pressed on one step's card is true of the task's other steps**,
   which share the folder and the branch: each takes the branch as it now stands
-  (`shareBranch`, `ui/src/assign/queue.ts`; found on the live run, where Build's card
-  refused to open its pull request after Check's card had pushed). A later run sees
+  (`shareBranch`, `ui/src/assign/queue.ts`; found on the live run, where Implement's card
+  refused to open its pull request after Verify's card had pushed). A later run sees
   only that the branch is ahead, so its card takes when it was committed and where it
   was pushed from the other steps' cards while the head commit is the same
   (`knownBranch`).
@@ -293,11 +299,11 @@ overturn.
   says how many items it left because they have a plan or one on the way; Clone on the
   assign form also reloads the Classify ledger, and is not repeated in the drawer's
   findings; Draft asks for a second press ("Replace what you typed") over unsaved text.
-- **Left as they are, for the maintainer:** the raw diff is open in the drawer rather
-  than behind a "Show the changes" press, and in-app item references in an agent's text
-  are still drawn as links (as they were before #697).
+- **The raw diff is one press in** ("Read the change"), under the list of changed
+  files, which stays open (the maintainer's call, 2026-12-14). In-app item references in
+  an agent's text are still drawn as links, as they were before #697.
 - **The sample** seeds a question, a finished plan and a finished build with a diff, and
-  only Codex builds or checks in it. Commit, Push and Keep it privately change the
+  only Codex implements or verifies in it. Commit, Push and Keep it privately change the
   sample's record in memory and say that nothing was written.
 
 ## Docs
@@ -312,3 +318,43 @@ overturn.
   whenever a review proposed a write its page lists (seen on this PR's run: `github pr
   comment-inline` and `github pr request-changes`, both listed). One line in
   `ui/scripts/verify.mjs`.
+- **The Chrome the checks start no longer keeps them from exiting.** On a Mac where
+  Chrome's crash handler and updater outlive it, they hold the stderr pipe the script
+  read Chrome's address from, so `npm run smoke -w ui` printed its pass and never
+  ended. The script now closes its end when it closes Chrome (`ui/scripts/chrome.mjs`,
+  `scripts/shoot.mjs`). Found on this PR's gate run.
+
+## After the maintainer's review (2026-12-14)
+
+- **CLAUDE.md says less about a person over the API.** Principle 2 and the Toil
+  projects paragraph no longer state that only a person makes the binding: at a
+  terminal toil knows a person by the prompt they answer, and through the API it takes
+  the host's word (`person`) and says it can't check it (the maintainer's call).
+- **Windows stays an issue, not a principle.** No exception was added to principle 8;
+  the sandbox's Windows run is #730, for the maintainer's Windows machine.
+- **The agent marks are redrawn** by hand, each theme's own character kept, in two
+  strengths of one ink (lines at full, a body at about a third), which is the depth a
+  mask can carry. No image model drew them: at 16px a traced raster reads worse than a
+  shape built on the grid, and a mask can't hold its colours (the maintainer asked for
+  a nicer mark and offered generated icons as an option).
+- **A renamed Toil project takes its clones and worktrees along**
+  (`moveProjectCode`, `ui/server/git.ts`): the two folders move, git's two pointers to
+  each worktree are rewritten in place with no git run, and each run's record takes
+  the new paths. Before, the next step started an empty copy under the new name and
+  Commit looked where nothing was. A name already taken moves nothing and says so.
+- **A plan kept in the repository is said to be Toil UI's record** in the Implement
+  and Verify prompts, so an item's "no other file may change" doesn't count it (the
+  live run's Verify reported "Partly done" over it).
+- **The check before a queued run's Start names that run** (`except`), so the server
+  leaves it out of "another agent is on this item"; the page no longer filters the
+  answer itself.
+- **A request path of slashes is a 4xx, not a 500** (`ui/server/server.ts`): `//` alone
+  is no address to URL, and `//host/x` another host's.
+- **On screen a record is an "agent run"**, not an "assignment", in errors, progress
+  text, limits and the drawer. The API's paths and the code's names keep `assignment`.
+- **Left alone:** Toil UI still signs Codex in only from its `auth.json`. A Codex that
+  keeps its sign-in in the OS credential store gets the error that names the fix
+  (`cli_auth_credentials_store = "file"`, or `CODEX_API_KEY`); reading the store for it
+  would be Toil UI handling a secret (principle 2), which is the maintainer's to decide.
+  Temp folders an unreleased build of this branch left under `cache/.tmp` are not
+  cleaned up: no released Toil UI made one.

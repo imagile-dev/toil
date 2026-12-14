@@ -21,7 +21,7 @@ Toil UI's users are often new to agents, so where a screen uses an AI term, its 
 |---|---|
 | Settings, Usage | token, input tokens, output tokens, cache tokens |
 | Settings, AI agent | model, model provider, harness, MCP, tool call |
-| The Assign dialog's modes | sandbox, permission mode, human-in-the-loop, human review |
+| The Send to agent dialog's modes | sandbox, permission mode, human-in-the-loop, human review |
 | Renew all stale | session, system prompt, skill |
 | The chat's About these answers | hallucination, primary source, non-determinism |
 

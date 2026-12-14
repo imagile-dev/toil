@@ -60,7 +60,7 @@ describe('the Agents sidebar', () => {
     // The finished one had every proposal applied, so its chip says Applied (#657, round 4).
     expect(lane.querySelector('details.agents-group--earlier summary')!.textContent).toBe('Earlier (3)');
     // The limits sentence is in the (i) beside the heading.
-    await userEvent.click(within(lane).getAllByRole('button', { name: /^About assigning work/ })[0]!);
+    await userEvent.click(within(lane).getAllByRole('button', { name: /^About sending work/ })[0]!);
     expect((await screen.findAllByText(/2 work at once, for up to 20 minutes each/)).length).toBeGreaterThan(0);
   }, 20_000);
 
@@ -68,11 +68,11 @@ describe('the Agents sidebar', () => {
     await open('#/project/card-payments/board');
     const user = userEvent.setup();
     fireEvent.contextMenu(screen.getByRole('group', { name: 'PAY-103 Charge a stored token' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Give to an AI agent…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Ask an AI agent' });
+    await user.click(await screen.findByRole('menuitem', { name: 'Send to agent…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send to agent' });
     await within(dialog).findByRole('radiogroup', { name: 'Which AI agent' });
-    await user.click(within(dialog).getByRole('radio', { name: /Look into/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Ask the AI agent' }));
+    await user.click(within(dialog).getByRole('radio', { name: /Investigate/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Send to agent' }));
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/project\/card-payments\/board\?agent=sample-new-/));
     expect(await screen.findByRole('complementary', { name: 'Charge a stored token' })).toBeTruthy();
   }, 20_000);
@@ -86,8 +86,8 @@ describe('an AI agent that is not set up', () => {
     await open('#/project/card-payments/board', api);
     const user = userEvent.setup();
     fireEvent.contextMenu(screen.getByRole('group', { name: 'PAY-103 Charge a stored token' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Give to an AI agent…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Ask an AI agent' });
+    await user.click(await screen.findByRole('menuitem', { name: 'Send to agent…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send to agent' });
     const group = await within(dialog).findByRole('radiogroup', { name: 'Which AI agent' });
     const copilot = within(group).getByRole('radio', { name: /GitHub Copilot/ }) as HTMLInputElement;
     expect(copilot.disabled).toBe(true);
@@ -251,11 +251,11 @@ describe('stale sessions (#305)', () => {
     await user.click(within(lane).getByRole('button', { name: 'Restart out-of-date…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Restart out-of-date sessions' });
     const rows = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
-    expect(rows).toEqual([expect.stringMatching(/^Skipped: Plan corp-jira:PAY-102 on Codex, needs you: .* It is waiting on you/), expect.stringMatching(/^Renews: Build corp-jira:PAY-101 on Codex, failed: started on toil/)]);
+    expect(rows).toEqual([expect.stringMatching(/^Skipped: Plan corp-jira:PAY-102 on Codex, needs you: .* It is waiting on you/), expect.stringMatching(/^Renews: Implement corp-jira:PAY-101 on Codex, failed: started on toil/)]);
     expect(await violations(container.ownerDocument.body)).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: 'Renew 1' }));
     const said = await within(dialog).findByRole('status', { name: 'What was renewed' });
-    expect(said.textContent).toMatch(/^Renewed: Build corp-jira:PAY-101/);
+    expect(said.textContent).toMatch(/^Renewed: Implement corp-jira:PAY-101/);
     await waitFor(() => expect(within(lane).getAllByText(/Renewed as/).length).toBe(1));
   }, 20_000);
 

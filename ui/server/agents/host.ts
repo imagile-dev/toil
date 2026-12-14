@@ -74,7 +74,7 @@ export interface TaskRequest {
 /** Why a runtime can't hold a task to its folder on this OS, or null when its CLI's own sandbox can (#697). */
 export function sandboxProblem(runtime: Pick<Runtime, 'label' | 'sandbox'> | undefined, platform: NodeJS.Platform): string | null {
   if (!runtime) return 'Toil UI has no such adapter.';
-  if (!runtime.sandbox) return `Toil UI can't hold ${runtime.label}'s own program to a sandbox, so ${runtime.label} doesn't build or check.`;
+  if (!runtime.sandbox) return `Toil UI can't hold ${runtime.label}'s own program to a sandbox, so ${runtime.label} doesn't implement or verify.`;
   return runtime.sandbox(platform);
 }
 

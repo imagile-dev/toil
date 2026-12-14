@@ -79,7 +79,7 @@ describe("a card's one line", () => {
 
   it("names the step in the reader's words, and a rule fix as a fix", () => {
     expect(stepLabel(an({ mode: 'implement' }), false)).toBe('Implement');
-    expect(stepLabel(an({ mode: 'implement' }), true)).toBe('Build');
+    expect(stepLabel(an({ mode: 'implement' }), true)).toBe('Implement');
     expect(stepLabel(an({ mode: 'plan', rules: [{ standard: 's', rule: 'r', name: 'R' }] as Assignment['rules'] }), true)).toBe('Fix');
   });
 });
@@ -108,10 +108,10 @@ describe('which assignment a card speaks for', () => {
 
 describe('the step that follows', () => {
   it('is the build after a finished plan, and the check after a build that changed something', () => {
-    expect(nextStep(an({ mode: 'plan' }))).toEqual({ mode: 'implement', label: 'Build it' });
-    expect(nextStep(an({ mode: 'plan', state: 'needs-you' }))).toEqual({ mode: 'implement', label: 'Build it' });
-    expect(nextStep(an({ mode: 'implement', branch: branch() }))).toEqual({ mode: 'verify', label: 'Check it' });
-    expect(nextStep(an({ mode: 'implement', branch: branch({ files: [], commits: [{ at: '', commit: null }] }) }))).toEqual({ mode: 'verify', label: 'Check it' });
+    expect(nextStep(an({ mode: 'plan' }))).toEqual({ mode: 'implement', label: 'Implement it' });
+    expect(nextStep(an({ mode: 'plan', state: 'needs-you' }))).toEqual({ mode: 'implement', label: 'Implement it' });
+    expect(nextStep(an({ mode: 'implement', branch: branch() }))).toEqual({ mode: 'verify', label: 'Verify it' });
+    expect(nextStep(an({ mode: 'implement', branch: branch({ files: [], commits: [{ at: '', commit: null }] }) }))).toEqual({ mode: 'verify', label: 'Verify it' });
   });
 
   it('is nothing while the run goes on, waits on its own question, failed, changed nothing, or was a rule fix', () => {
@@ -155,7 +155,7 @@ describe('the sample', () => {
     // Its agent settings are as a person would have left them, with the sandbox on; they can't be saved.
     expect(list.task).toMatchObject({ sandbox: true, storage: 'repo', planStorage: null, instructions: expect.stringContaining('npm run build') });
     expect(Object.keys(fixtureAssignments())).not.toEqual(expect.arrayContaining(['saveTask']));
-    // Only an agent with a sandbox can build or check.
+    // Only an agent with a sandbox can implement or verify.
     expect(list.adapters.filter((a) => !a.implement).map((a) => a.name)).toEqual(['codex']);
   });
 

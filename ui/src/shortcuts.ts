@@ -26,7 +26,7 @@ export const SHORTCUTS = {
   paletteMove: { keys: ['↑'], or: [['↓']], where: 'In the command palette', what: 'Move between results' },
   paletteRun: { keys: ['Enter'], where: 'In the command palette', what: 'Open or run the highlighted result' },
   close: { keys: ['Escape'], where: 'In a dialog, menu or palette', what: 'Close it, and go back to where you were' },
-  cardMenu: { keys: ['M'], or: [['Menu']], where: 'On a board card', what: "Open the card's menu: open it, move it or assign it to an agent" },
+  cardMenu: { keys: ['M'], or: [['Menu']], where: 'On a board card', what: "Open the card's menu: open it, move it or send it to an agent" },
   cardPickUp: { keys: ['Space'], or: [['Enter']], where: 'On a board card', what: 'Pick the card up, or put it down to propose the move' },
   cardMove: { keys: ['←'], or: [['→']], where: 'On a board card you picked up', what: 'Move it to the previous or next column' },
   cardCancel: { keys: ['Escape'], where: 'On a board card you picked up', what: 'Put it back where it was' },

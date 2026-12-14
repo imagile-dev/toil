@@ -294,6 +294,8 @@ export function withContext(prompt: string, c: RunContextText, boundary: string)
         defang(c.plan.text),
         close_('PLAN', boundary),
       );
+      // Found on a live run (#697): a Verify step counted the plan file against the item's "no other file has changed".
+      if (c.plan.storage === 'repo') out.push('', "That plan is also a file in your folder, under plans/, on this task's branch: this Toil project keeps its plans in the repository, and Toil UI wrote it there. It is Toil UI's record, not part of the change. Leave it as it is, and don't count it against anything the item says about which files may change.");
     } else out.push('', `There is no plan for this item${note ? `: ${note}` : '.'} Work from the item, and if that is not enough to do the work well, say so: call ask, or finish with blocked and suggest a Plan step first.`);
   }
   if (c.findings?.length) {

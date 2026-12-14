@@ -88,7 +88,7 @@ export function AssignmentCard({ a, now }: { a: Assignment; now: string }) {
         {a.stale && <StaleNote stale={a.stale} />}
         {a.renewedBy && (
           <p className="note">
-            Renewed as a fresh assignment.{' '}
+            Renewed as a fresh run.{' '}
             <NavButton href={assignmentHref(a.toilProject, a.renewedBy)} kind="quiet" size="sm">
               Open it
             </NavButton>
@@ -105,7 +105,7 @@ export function AssignmentCard({ a, now }: { a: Assignment; now: string }) {
 }
 
 /** The findings of one step on one item, read when the form shows that step: null while reading, and `error` when the check itself failed. */
-function useFindings(item: string, mode: AssignMode, repo: string | null, start: Assignment | undefined, list: AssignmentList): { findings: Finding[] | null; error: string | null; checked: boolean; /** Reads them again: after a Clone, the finding that asked for it should be gone. */ again: () => void } {
+function useFindings(item: string, mode: AssignMode, repo: string | null, start: Assignment | undefined): { findings: Finding[] | null; error: string | null; checked: boolean; /** Reads them again: after a Clone, the finding that asked for it should be gone. */ again: () => void } {
   const { assignments: api, toilProject } = useData();
   const [state, setState] = useState<{ key: string; findings: Finding[] | null; error: string | null }>({ key: '', findings: null, error: null });
   const [turn, setTurn] = useState(0);
@@ -116,7 +116,8 @@ function useFindings(item: string, mode: AssignMode, repo: string | null, start:
     if (!check) return;
     let live = true;
     setState({ key, findings: null, error: null });
-    check({ toilProject: toilProject.name, item, mode, ...(repo ? { repo } : {}) }).then(
+    // The run being started is named, so the check doesn't count it as another agent on its own item.
+    check({ toilProject: toilProject.name, item, mode, ...(repo ? { repo } : {}) }, start?.id).then(
       (findings) => live && setState({ key, findings, error: null }),
       (e: unknown) => live && setState({ key, findings: null, error: e instanceof Error ? e.message : String(e) }),
     );
@@ -124,13 +125,10 @@ function useFindings(item: string, mode: AssignMode, repo: string | null, start:
       live = false;
     };
     // `check` is the API's own method: it changes only when the API does.
-  }, [check, toilProject.name, item, mode, repo, key, turn]);
+  }, [check, toilProject.name, item, mode, repo, key, turn, start?.id]);
   if (!check) return { findings: [], error: null, checked: false, again };
   const mine = state.key === key ? state : { findings: null, error: null };
-  // The check counts every waiting assignment on the item, the one being started included; that one is not "another agent".
-  const alone = start && !list.assignments.some((a) => a.item === item && a.id !== start.id && (a.state === 'queued' || a.state === 'working' || a.state === 'needs-you'));
-  const findings = mine.findings?.filter((f) => !(alone && f.kind === 'busy' && f.items?.length === 1 && f.items[0] === item)) ?? null;
-  return { findings, error: mine.error, checked: findings !== null, again };
+  return { findings: mine.findings, error: mine.error, checked: mine.findings !== null, again };
 }
 
 /** The Clone a `no-clone` finding offers (#692): which repository is being cloned now, and the press itself, absent where this Toil UI can't clone (the site's preview). */
@@ -209,7 +207,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
   const code = worksInCode(mode);
   const info = modeInfo(mode, plain.on);
   const choice = list.adapters.find((a) => a.name === adapter);
-  const { findings, error: findingsError, checked, again } = useFindings(item.id, mode, code ? repo : null, start, list);
+  const { findings, error: findingsError, checked, again } = useFindings(item.id, mode, code ? repo : null, start);
   // Clone, from a finding that offers it: the same call the Classify view's offer makes, then the findings are read again.
   const [cloning, setCloning] = useState<string | null>(null);
   const [cloneSaid, setCloneSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -314,7 +312,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
   return (
     <form className="assign-form" onSubmit={submit} noValidate>
       <Heading slot="title" level={2} id="assign-title">
-        {start ? plain.pw('Start the assignment', 'Start the AI agent') : plain.pw('Assign to an agent', 'Ask an AI agent')}
+        {start ? 'Start the agent' : 'Send to agent'}
       </Heading>
       <p className="note">
         <ItemLink id={item.id} /> {item.title}
@@ -345,7 +343,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
           <Radio key={a.name} value={a.name} className="agent-choice" isDisabled={a.problem !== null || (code && a.implement !== null)}>
             <strong>{a.label}</strong>
             <span className={a.problem || (code && a.implement) ? 'agent-missing' : 'note'} title={a.problem ?? (code && a.implement ? a.implement : undefined)}>
-              {a.problem ? 'Not set up on this computer yet (Settings, AI agent).' : code && a.implement ? "Can't build or check on this computer yet." : a.implement ? plain.pw('Plan and investigate.', 'Plan and look into.') : plain.pw('Every step.', 'Every step, building and checking included.')}
+              {a.problem ? 'Not set up on this computer yet (Settings, AI agent).' : code && a.implement ? "Can't implement or verify on this computer yet." : a.implement ? 'Plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
             </span>
           </Radio>
         ))}
@@ -412,7 +410,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
         ) : (
           <Button type="submit" className="btn btn--accent" isDisabled={!canSend} data-assign-start="">
             <AgentMark />
-            {busy ? plain.pw('Assigning…', 'Asking…') : start ? 'Start' : plain.pw('Assign', 'Ask the AI agent')}
+            {busy ? 'Sending…' : start ? 'Start' : 'Send to agent'}
           </Button>
         )}
         <Button className="btn" onPress={close}>
@@ -440,11 +438,10 @@ export function AssignModal({ item, start, mode, repo, isOpen, onOpenChange, onD
 
 function AssignBody({ item, start, mode, repo, close, onDone }: { item: Pick<WorkItem, 'id' | 'title'>; start?: Assignment; mode?: AssignMode | undefined; repo?: string | null | undefined; close: () => void; onDone: (a: Assignment) => void }) {
   const { assignments: api, toilProject } = useData();
-  const plain = usePlain();
   const [list, setList] = useState<AssignmentList | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
-    if (!api) return void setProblem('This view has no agent assignments.');
+    if (!api) return void setProblem('This view has no agent runs.');
     if (api.disabled) return void setProblem(api.disabled);
     let live = true;
     api.list(toilProject.name).then(
@@ -459,7 +456,7 @@ function AssignBody({ item, start, mode, repo, close, onDone }: { item: Pick<Wor
   return (
     <div className="assign-form">
       <Heading slot="title" level={2} id="assign-title">
-        {plain.pw('Assign to an agent', 'Ask an AI agent')}
+        Send to agent
       </Heading>
       <p className={problem ? 'failure' : 'note'}>{problem ?? 'Checking which AI agents are set up…'}</p>
       <div className="assign-actions">
@@ -471,7 +468,7 @@ function AssignBody({ item, start, mode, repo, close, onDone }: { item: Pick<Wor
   );
 }
 
-/** "Assign to agent" for one item, and the dialog it opens. Absent where nothing can be assigned. */
+/** "Send to agent" for one item, and the dialog it opens. Absent where nothing can be assigned. */
 export function AssignButton({ item }: { item: Pick<WorkItem, 'id' | 'title'> }) {
   const { assignments: api } = useData();
   if (!api) return null;
@@ -479,7 +476,7 @@ export function AssignButton({ item }: { item: Pick<WorkItem, 'id' | 'title'> })
     <DialogTrigger>
       <Button className="btn" data-assign-open="">
         <AgentMark />
-        Assign to agent<span className="sr-only"> {item.id}</span>
+        Send to agent<span className="sr-only"> {item.id}</span>
       </Button>
       <AssignModal item={item} />
     </DialogTrigger>
@@ -631,7 +628,7 @@ function FixRuleBody({ item, rules, close }: { item: FixItem; rules: readonly Ru
   const [list, setList] = useState<AssignmentList | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
-    if (!api) return void setProblem('This view has no AI agent assignments.');
+    if (!api) return void setProblem('This view has no agent runs.');
     if (api.disabled) return void setProblem(api.disabled);
     let live = true;
     api.list(toilProject.name, { inbox: false }).then(
@@ -717,7 +714,7 @@ export function Limits({ list, onSaved }: { list: AssignmentList; onSaved: () =>
     e.preventDefault();
     try {
       await api.saveSettings!({ concurrent: Number(concurrent), timeLimitMinutes: Number(minutes) });
-      setSaid('Saved. The next assignment runs on these limits.');
+      setSaid('Saved. The next run uses these limits.');
       onSaved();
     } catch (err) {
       setSaid(err instanceof Error ? err.message : String(err));
@@ -728,7 +725,7 @@ export function Limits({ list, onSaved }: { list: AssignmentList; onSaved: () =>
       <summary>Limits</summary>
       <form className="assign-limits__form" onSubmit={save}>
         <TextField className="field-text" value={concurrent} onChange={setConcurrent} inputMode="numeric">
-          <Label>Assignments at once (1 to 3)</Label>
+          <Label>Runs at once (1 to 3)</Label>
           <Input />
         </TextField>
         <TextField className="field-text" value={minutes} onChange={setMinutes} inputMode="numeric">
@@ -863,7 +860,7 @@ export function ItemAssignments({ item }: { item: WorkItem }) {
     <Card as="section" className="panel item-agents" aria-labelledby="item-agents">
       {/* What an assignment does is an explanation, so it is the heading's (i), not a paragraph beside the button (#657). */}
       <h2>
-        <span id="item-agents">AI agents</span> <Help topic="assignments" note="Plan it, build it, check it or look into it with Claude, Copilot or Codex. Every change waits for your press." />
+        <span id="item-agents">AI agents</span> <Help topic="assignments" note="Plan, implement, verify or investigate it with Claude, Copilot or Codex. Every change waits for your press." />
       </h2>
       <Cluster>
         <AssignButton item={item} />
@@ -956,7 +953,7 @@ export function AgentAssignments({ people }: { people: readonly PersonEntry[] })
           })}
         </CardGrid>
       ) : (
-        <Empty message={`Nothing has been assigned to an agent in ${toilProject.name} yet.`} action={<EmptyLink href={boardHref(toilProject.name)}>Assign from the board</EmptyLink>} help="assignments" />
+        <Empty message={`Nothing has been sent to an agent in ${toilProject.name} yet.`} action={<EmptyLink href={boardHref(toilProject.name)}>Send one from the board</EmptyLink>} help="assignments" />
       )}
     </section>
   );

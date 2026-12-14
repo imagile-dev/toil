@@ -254,7 +254,7 @@ function Welcome() {
         Rather see it first? <LookAround className="" />.
       </p>
       <p className="note" data-setup-promise="">
-        Nothing is changed in your tools without you. A link you make here allows changes, every change waits for your press, and Make read only turns them off for a link in one press. The optional steps have a Not now choice, and you can come back to this page from the command palette or from Settings.
+        Nothing changes in your tools without your press: a link made here allows changes, and Make read only turns them off. The optional steps have a Not now choice, and you can come back to this page from the command palette or from Settings.
       </p>
     </>
   );
@@ -434,7 +434,7 @@ function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, 
       ) : mode === 'add' ? (
         <>
           <p>
-            Fill in where {toolName(area)} lives and your login. The login is typed into a masked box and goes straight to this computer's secure store through toil; it is never kept by this page, never shown again, and never seen by the AI agent or its guide. Changes to {toolName(area)} are <strong>allowed</strong> through the link once it is saved: every change still waits for your press, and Make read only, shown as soon as it is saved, turns them off.
+            Fill in where {toolName(area)} lives and your login. The login is typed into a masked box and goes straight to this computer's secure store through toil; it is never kept by this page, never shown again, and never seen by the AI agent or its guide. Changes to {toolName(area)} are <strong>allowed</strong> once the link is saved; each still waits for your press, and Make read only turns them off.
           </p>
           <h2 className="sr-only">Details for {toolName(area)}</h2>
           <NewConnectionForm areas={areas} config={config} area={area} title={`Link ${toolName(area)}`} suggest={{ name: freeName(area, allNames) }} existingNames={allNames} onAdded={async (saved) => (setMadeWrites(saved.writes), onMade(saved.name))} onDraft={onDraft} />

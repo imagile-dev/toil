@@ -92,9 +92,9 @@ describe('the setup wizard', () => {
   it('welcomes in plain words and promises nothing changes without you', async () => {
     await open(emptyMachine().config);
     expect(progress()).toContain('Step 1 of 7');
-    expect(document.querySelector('[data-setup-promise]')!.textContent).toMatch(/Nothing is changed in your tools without you/);
+    expect(document.querySelector('[data-setup-promise]')!.textContent).toMatch(/Nothing changes in your tools without your press/);
     // A link made here allows changes (#697), and the first page says so with the way out.
-    expect(document.querySelector('[data-setup-promise]')!.textContent).toMatch(/A link you make here allows changes, every change waits for your press, and Make read only turns them off for a link in one press/);
+    expect(document.querySelector('[data-setup-promise]')!.textContent).toMatch(/a link made here allows changes, and Make read only turns them off/);
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
   });
@@ -278,7 +278,7 @@ describe('the setup wizard', () => {
     await press('Next');
     await screen.findByRole('heading', { level: 1, name: 'Link GitHub' });
     // Before Save, the form says what the link will be allowed to do.
-    expect(document.body.textContent).toMatch(/Changes to GitHub are allowed through the link once it is saved/);
+    expect(document.body.textContent).toMatch(/Changes to GitHub are allowed once the link is saved/);
     await userEvent.type(screen.getByLabelText(/^token/), SECRET);
     await userEvent.click(screen.getByRole('button', { name: 'Save connection' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Make read only' }));

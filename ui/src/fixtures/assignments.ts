@@ -320,7 +320,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
         { at: minutes(29), kind: 'note', title: 'The agent asked a question and stopped until it is answered.' },
       ],
     }),
-    // A finished plan (#697), kept in the repository: what Build it starts from.
+    // A finished plan (#697), kept in the repository: what Implement it starts from.
     base(SAMPLE_IDS.plan, 'corp-jira:PAY-101', {
       mode: 'plan',
       adapter: 'claude',
@@ -480,7 +480,7 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
     });
   return {
     adapters: (): AdapterChoice[] =>
-      (['claude', 'copilot', 'codex'] as const).map((name) => ({ name, label: ADAPTER_NAME[name], problem: null, implement: name === 'codex' ? null : `${ADAPTER_NAME[name]} can't build or check through Toil UI on this computer: its CLI has no sandbox Toil UI can hold it to here.` })),
+      (['claude', 'copilot', 'codex'] as const).map((name) => ({ name, label: ADAPTER_NAME[name], problem: null, implement: name === 'codex' ? null : `${ADAPTER_NAME[name]} can't implement or verify through Toil UI on this computer: its CLI has no sandbox Toil UI can hold it to here.` })),
     preferred: () => 'codex',
     async run(ctx: RunContext): Promise<RunResult> {
       const { assignment: a, item, signal } = ctx;
@@ -618,7 +618,7 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
       findings: async ({ toilProject, item, mode, repo, others }): Promise<Finding[]> => {
         const found = findingsFor({ item, mode, items: data.get(toilProject)?.items ?? [], others, repo });
         const planned = queue.all().some((a) => a.toilProject === toilProject && a.item === item.id && Boolean(a.plan?.text));
-        if (mode === 'implement' && !planned) found.push({ kind: 'no-plan', level: 'warn', text: `${item.source.key} has no plan yet, so the agent would build from the item alone.`, fix: 'Plan it first, or start anyway.' });
+        if (mode === 'implement' && !planned) found.push({ kind: 'no-plan', level: 'warn', text: `${item.source.key} has no plan yet, so the agent would work from the item alone.`, fix: 'Plan it first, or start anyway.' });
         return found;
       },
       // Nothing is committed, pushed or written anywhere: the sample keeps what these would have done in memory, and the drawer says so beside each (it knows it shows sample data).
@@ -649,7 +649,7 @@ export function fixtureAssignments(o: { delay?: number } = {}): AssignmentsApi {
     get: async (id) => (await q()).read(id),
     assign: async (r) => (await q()).assign(r),
     start: async (id, adapter, consent, repo) => (await q()).start(id, adapter, consent, repo),
-    findings: async (r) => (await q()).findings(r),
+    findings: async (r, except) => (await q()).findings(r, except),
     answer: async (id, text) => (await q()).answer(id, text),
     keepPlan: async (id) => (await q()).keepPlan(id),
     commit: async (id) => (await q()).commit(id),

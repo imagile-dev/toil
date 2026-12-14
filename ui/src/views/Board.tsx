@@ -457,7 +457,7 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
           ) : null}
           {assignments ? (
             <MenuItem id="assign" className="menu-item">
-              Give to an AI agent…
+              Send to agent…
             </MenuItem>
           ) : null}
         </Menu>

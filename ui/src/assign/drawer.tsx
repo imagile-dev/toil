@@ -141,9 +141,9 @@ export function AgentDrawer({ id }: { id: string }) {
   const { record, problem, reload, reread } = useAssignmentRecord(id);
   if (!api || (problem && !record)) {
     return (
-      <Frame id={id} label="AI agent" title="No such assignment">
+      <Frame id={id} label="AI agent" title="No such agent run">
         <p className="error" role="alert">
-          {problem ?? 'This view has no agent assignments.'}
+          {problem ?? 'This view has no agent runs.'}
         </p>
         <p className="note">It may belong to another Toil project, or have been removed. The AI agents panel lists the ones {toilProject.name} has.</p>
       </Frame>
@@ -414,7 +414,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
                   </li>
                 ))}
               </ul>
-              <p className="note">{proposalsFirst ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length ? 'rewrite' : 'plan'}.` : `Answer these in ${tracker}, then assign it again.`}</p>
+              <p className="note">{proposalsFirst ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length ? 'rewrite' : 'plan'}.` : `Answer these in ${tracker}, then send it to an agent again.`}</p>
             </section>
           )
         )}
@@ -495,7 +495,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
             )}
             {a.renewedBy && (
               <>
-                Renewed as a fresh assignment on today's instructions.{' '}
+                Renewed as a fresh run on today's instructions.{' '}
                 <NavButton href={assignmentHref(a.toilProject, a.renewedBy)} kind="quiet" size="sm">
                   Open it
                 </NavButton>
@@ -512,7 +512,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
             </summary>
             <StaleNote stale={a.stale} />
             <p className="note">
-              {refused ?? (code ? "Renew makes a fresh assignment on today's instructions, with what this run left as context. It runs commands, so it waits for your Start and your yes to its sandbox. This one stays as it is." : "Renew starts it again as a fresh assignment on today's instructions, with what this run left as context. This one stays as it is.")}
+              {refused ?? (code ? "Renew starts a fresh run on today's instructions, with what this run left as context. It runs commands, so it waits for your Start and your yes to its sandbox. This one stays as it is." : "Renew starts it again as a fresh run on today's instructions, with what this run left as context. This one stays as it is.")}
             </p>
             {canRenew && (
               <Button
@@ -773,7 +773,7 @@ function PlanPart({ a, busy, said, onKeep }: { a: AssignmentRecord; busy: boolea
   );
 }
 
-/** The branch a build made: what changed, the diff, and the presses that commit it and push it. Its folder is in Run details. */
+/** The branch an Implement step made: what changed, the diff one press in, and the presses that commit it and push it. Its folder is in Run details. */
 function BranchPart({ branch: b, busy, said, onCommit, onPush }: { branch: Branch; busy: boolean; said: Said | null; onCommit?: () => void; onPush?: () => void }) {
   const commits = b.commits ?? [];
   const last = commits.at(-1);
@@ -792,17 +792,24 @@ function BranchPart({ branch: b, busy, said, onCommit, onPush }: { branch: Branc
           {b.files.map((f) => (
             <li key={`${f.status}:${f.path}`}>
               <code>{f.path}</code> <span className="note">{f.status}</span>
-              {b.hidden.includes(f.path) && <span className="assign-stop"> not shown in the changes below</span>}
+              {b.hidden.includes(f.path) && <span className="assign-stop"> not shown in the change below</span>}
             </li>
           ))}
         </ul>
       )}
+      {/* The files are the summary; the diff is the evidence, one press further in (principle 11, the maintainer's call, 2026-12-14). */}
       {b.diff && (
-        <Scroller label="The changes">
-          <pre className="assign-diff">
-            <code>{b.diff}</code>
-          </pre>
-        </Scroller>
+        <details className="assign-run" data-agent-diff="">
+          <summary>
+            <SummaryChevron />
+            Read the change
+          </summary>
+          <Scroller label="The changes">
+            <pre className="assign-diff">
+              <code>{b.diff}</code>
+            </pre>
+          </Scroller>
+        </details>
       )}
       {b.files.length > 0 &&
         (unread ? (

@@ -54,7 +54,7 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId }: { 
     return (
       <div className="change agent-task">
         {head}
-        <p className="note">{api?.disabled ?? "This Toil UI assigns nothing to AI agents, so there is nothing to set here."}</p>
+        <p className="note">{api?.disabled ?? "This Toil UI sends nothing to an agent, so there is nothing to set here."}</p>
       </div>
     );
   }

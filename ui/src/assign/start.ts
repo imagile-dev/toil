@@ -29,7 +29,7 @@ export function startReadyWith(api: AssignmentsApi, toilProject: string): StartR
     const able = list.adapters.filter((a) => !a.problem);
     if (!able.length) throw new Error('No AI agent is set up on this computer, so nothing was started. Set one up under Settings, AI agent.');
     const adapter = able.find((a) => a.name === list.preferred);
-    if (!adapter) throw new Error(`No AI agent is picked for ${toilProject} yet, so nothing was started. Give one item to an agent from the board, or choose a default under Settings, AI agent, then start them again.`);
+    if (!adapter) throw new Error(`No AI agent is picked for ${toilProject} yet, so nothing was started. Send one item to an agent from the board, or choose a default under Settings, AI agent, then start them again.`);
     // Each item's newest run that wasn't renewed: where that is a plan that didn't fail, the item has its plan or is getting one.
     const newest = new Map<string, Assignment>();
     for (const a of list.assignments) if (!a.renewedBy && a.createdAt > (newest.get(a.item)?.createdAt ?? '')) newest.set(a.item, a);

@@ -33,7 +33,7 @@ import { dirname, join } from 'node:path';
 import { linkCode, readCommits, type CodeCommit } from '../../src/core/classify/code.ts';
 import type { Change, Envelope, Execute, WorkItem } from '../src/toil.ts';
 import { headCommit } from './assign/runner.ts';
-import { cloneFolder, remoteProblem, serverGit, type ServerGit } from './git.ts';
+import { cloneFolder, moveProjectCode, remoteProblem, serverGit, type ServerGit } from './git.ts';
 import { CALLER } from './store.ts';
 
 /** One repository's history as Toil UI read it, or why it couldn't be. */
@@ -116,6 +116,12 @@ export class CodeService {
   constructor(private readonly o: CodeServiceOptions) {
     this.head = o.head ?? headCommit;
     this.git = o.git ?? serverGit();
+  }
+
+  /** A toil project renamed: its clones and worktrees follow it. Returns how an old path under them reads now. */
+  rename(from: string, to: string): (path: string) => string {
+    this.histories.clear();
+    return moveProjectCode(this.o.dataDir, from, to);
   }
 
   private async reposFor(toilProject: string): Promise<Repo[]> {

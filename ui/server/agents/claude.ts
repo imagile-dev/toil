@@ -218,7 +218,7 @@ export function claudeRuntime(version: string): Runtime {
     command: 'claude',
     cliLabel: 'Claude Code',
     // Claude Code's sandbox was checked on macOS alone; on Linux it needs bubblewrap and was not checked, and it has none on Windows.
-    sandbox: (platform) => (platform === 'darwin' ? null : platform === 'win32' ? "Claude Code has no sandbox on Windows, so Claude doesn't build or check on this computer." : "Toil UI has only checked Claude Code's sandbox on macOS so far, so Claude doesn't build or check on this computer yet."),
+    sandbox: (platform) => (platform === 'darwin' ? null : platform === 'win32' ? "Claude Code has no sandbox on Windows, so Claude doesn't implement or verify on this computer." : "Toil UI has only checked Claude Code's sandbox on macOS so far, so Claude doesn't implement or verify on this computer yet."),
     async run(module, r) {
       const sdk = module as ClaudeSdk;
       const zodModule = (await r.importer('zod')) as { z?: Zod; default?: Zod };

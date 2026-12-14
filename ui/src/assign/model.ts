@@ -58,7 +58,7 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
   investigate: {
     label: 'Investigate',
     does: "Researches the item across the Toil project's sources (related items, pull requests, builds) and writes a report that cites each one.",
-    changes: 'Nothing. The report is saved with the assignment, and posting it as a comment is a proposal.',
+    changes: 'Nothing. The report is saved with the run, and posting it as a comment is a proposal.',
   },
   implement: {
     label: 'Implement',
@@ -83,23 +83,23 @@ const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: str
     changes: 'Nothing directly: the plan is kept where the Toil project says, and every change to the item comes back as a suggestion for you to apply.',
   },
   investigate: {
-    label: 'Look into',
+    label: 'Investigate',
     does: "Researches the item across the Toil project's tools (related items, code reviews, builds) and writes a report that names where each fact came from.",
-    changes: 'Nothing. The report is saved with the assignment, and posting it as a comment is a suggestion for you to apply.',
+    changes: 'Nothing. The report is saved with the run, and posting it as a comment is a suggestion for you to apply.',
   },
   implement: {
-    label: 'Build',
+    label: 'Implement',
     does: "Builds the item from its latest plan in a separate copy of the Toil project's code, on a branch of its own, and runs the project's build and tests itself.",
     changes: 'Only that copy, inside a sandbox. Committing, pushing and opening a code review each wait for your press.',
   },
   verify: {
-    label: 'Check',
+    label: 'Verify',
     does: 'Builds, tests and tries out what the branch holds, in the same copy, and says what it found and what to check by hand.',
     changes: 'Only that copy, inside a sandbox. It is asked to change no source file.',
   },
 };
 
-/** A step's name as every screen says it (Plan, Build, Check, Look into): what a finding, an error or its fix calls the step, so a person reads one name for it. */
+/** A step's name as every screen says it (Plan, Implement, Verify, Investigate: toil's own words, one vocabulary on the screen and in the docs, the maintainer's call, 2026-12-14): what a finding, an error or its fix calls the step, so a person reads one name for it. */
 export const stepWord = (mode: AssignMode): string => MODE_PLAIN[mode].label;
 
 /** A mode's label and what it does and may change, in toil's words or, with plain words on, everyday ones. */
@@ -541,7 +541,8 @@ export interface AssignmentsApi {
   /** Starts a tracker-queued assignment, with an adapter when it has none, and the sandbox consent where its step needs one. */
   start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment>;
   /** What Toil UI finds before a run of this step on this item would start (#697). Absent where nothing checks. */
-  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo'>): Promise<Finding[]>;
+  /** `except` is the run being started, which is not "another agent" on its own item. */
+  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo'>, except?: string): Promise<Finding[]>;
   /** Answers the question a run stopped on; the run starts again with it. */
   answer?(id: string, text: string): Promise<Assignment>;
   /** Keeps a plan that couldn't go where the toil project keeps plans privately instead: only on this press. */
@@ -733,7 +734,7 @@ export function applyResultText(a: Pick<Assignment, 'proposals'>, proposalId: st
   const p = a.proposals.find((x) => x.id === proposalId);
   if (p?.status === 'applied') return `Applied: ${title}.`;
   if (p?.status === 'failed') return `Not applied: ${title}. toil refused it; the card below says why.`;
-  return `Not applied: ${title}. The assignment no longer lists it as applied; reload to see where it stands.`;
+  return `Not applied: ${title}. The run no longer lists it as applied; reload to see where it stands.`;
 }
 
 /**

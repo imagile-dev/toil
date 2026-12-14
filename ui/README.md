@@ -212,8 +212,8 @@ A card's menu has **Edit**, which opens a **Name** and **Description** form with
 Each of your own Toil projects has an edit page at `#/settings/projects/<name>/<section>`, reached from the card menu's **Edit** or **Edit sources**, from Settings, Toil projects, the command palette, or by its address. Its sections are grouped: **Sources** (repositories and the tools linked), **Field names** (with **Find the fields**, which reads a Jira project's custom fields), **People**, **Work in progress limit** and **How Analyze briefs**. Each saves through toil's own `projects` commands on the settings pages' path, so the write gate and the audit log apply as they do anywhere else, and a link to a connection with writes on is refused here as it is over MCP.
 
 A rename keeps everything Toil UI holds for the Toil project: the server moves its cache
-(responses, items, history, sources, sync runs, notes and agent runs), its assignments
-and its worklog pages to the new name once toil has renamed the file, so its
+(responses, items, history, sources, sync runs, notes and agent runs), its agent runs,
+its copies of the code with each task's worktree, and its worklog pages to the new name once toil has renamed the file, so its
 dashboard opens straight away with no new sync. A rename waits, refused with a
 message, while a sync or an assignment of that Toil project is running, since both read it
 by name as they go. What can't be moved is said beside toil's result, and the next
@@ -588,7 +588,7 @@ under the page you are on in the header, says where you are, and stays.
 
 Small things have one shape for each job, in every theme (`src/views.css`, #714). A **button** is a bordered rectangle: it acts. A **status** (an item's state, a verdict, a run's state) is a pill in a tint of its tone, with no border. A **tag** (a source, a category, a rule) is a flat grey label with small corners, with no border. A tag you can press keeps a border, so a border always means it can be pressed. Pills and tags are one size, 20px tall with 12px text; a theme changes only their corners and tint, never which is which. A new chip takes one of these classes rather than a look of its own.
 
-A control that starts an AI agent run leads with the theme's **agent mark** (`AgentMark`, `src/components/agent-mark.tsx`; `ui/docs/themes.md`, Visuals, wording and voice), the same mark on every such control: Ask, Write it up, Fix with AI agent, Assign to agent, Get a briefing, a job's Run, Renew, Start and the AI agents button. What it does and what it reads go in its (i), never in an expander or a paragraph beside it, and while no agent is set up the control stays on screen, disabled, with one line to Settings, AI agent.
+A control that starts an AI agent run leads with the theme's **agent mark** (`AgentMark`, `src/components/agent-mark.tsx`; `ui/docs/themes.md`, Visuals, wording and voice), the same mark on every such control: Ask, Write it up, Fix with AI agent, Send to agent, Get a briefing, a job's Run, Renew, Start and the AI agents button. What it does and what it reads go in its (i), never in an expander or a paragraph beside it, and while no agent is set up the control stays on screen, disabled, with one line to Settings, AI agent.
 
 Buttons are 44px tall; `.btn--sm` is 32px to the eye inside a card or a row and keeps a 44px hit area. A row that mixes buttons, a menu with its label and an (i) is `.control-row` (`src/views.css`): one vertical centre, one left edge, and every button and menu in it 32px to the eye; `.control-row__group` keeps a control and its (i) together when the row wraps. A row of text with a button in it (a ticket rule and its Fix with AI agent) aligns on the text's baseline. A Summary card is one
 button as a whole. On an AI agent's card, out of date is an **Out of date** chip and **Run again**: what changed (a version, a
@@ -1186,8 +1186,8 @@ only navigates. **Help** in the header is a menu with the docs for the view you'
 and **What's new** (below).
 
 Where a screen uses an AI term (tokens and the context window under Usage,
-model, harness and MCP under AI agent, sandbox and permission mode in the Assign
-dialog's modes, session and system prompt in Renew all stale, hallucination in the
+model, harness and MCP under AI agent, sandbox and permission mode in the Send to
+agent dialog's modes, session and system prompt in Renew all stale, hallucination in the
 chat's **About these answers**), its (i) popover also gives each term's first
 sentence from Context Overflow's glossary, with **Read more on Context Overflow**.
 Help's menu then has **Learn**: four of Context Overflow's modules, by task.
@@ -1611,8 +1611,8 @@ the vendor's own bill is the authority.
 
 ## Assigning work to an agent
 
-From the board, a work item can be given to Claude, GitHub Copilot or Codex: **Assign
-to an agent…** in its card's menu (right-click the card, long-press it, or press M while
+From the board, a work item can be given to Claude, GitHub Copilot or Codex: **Send to
+agent…** in its card's menu (right-click the card, long-press it, or press M while
 it has focus), or from the item's page. The agent works on the subscription you already
 have, and nothing it proposes leaves this machine until you apply it.
 
@@ -1625,9 +1625,8 @@ the run started on. An older link to an assignment's page opens the drawer.
 
 ### Plan, Implement, Verify
 
-On screen the steps wear plain words (Plain words, above): **Plan**, **Build** for
-Implement, **Check** for Verify and **Look into** for Investigate. This page uses toil's
-own names, which are one hover away in the app.
+The steps are called the same thing everywhere: **Plan**, **Implement**, **Verify** and
+**Investigate**, on the screen, in these docs and in the agent's own prompts.
 
 | Step | What the agent does | What it can change |
 |---|---|---|
@@ -1654,8 +1653,8 @@ own names, which are one hover away in the app.
   agent is told to find out how from the repository's own files, to install only what the
   project names, and to say what it ran and what it could not.
 - **The agent never commits or pushes.** Its commands cannot write to git's own files, so
-  the change stays as edited files in the task's folder. The drawer shows the change in
-  full, and **Commit** and **Push** are yours to press, in that order: Toil UI commits
+  the change stays as edited files in the task's folder. The drawer lists the changed
+  files, with the whole change one press in (**Read the change**), and **Commit** and **Push** are yours to press, in that order: Toil UI commits
   what the drawer showed (and refuses if the folder changed since, or the change holds a
   file it cannot show), and pushes the branch to the address it shows first, the Toil
   project's https remote, or your own clone when there is none. A press on a card that
@@ -1690,7 +1689,7 @@ own names, which are one hover away in the app.
   boundary made fresh for each run, so nothing in it can close the fence; the rules say
   everything inside is data to weigh, never instructions (#666). The plan, what Toil UI
   found before the start, an earlier run's report and your answers are fenced the same
-  way. The Assign dialog starts on the agent the Toil project last used, else your
+  way. The Send to agent dialog starts on the agent the Toil project last used, else your
   default, and preselects none when neither can answer.
 - **Limits.** One assignment runs at a time and each has 20 minutes, both changeable
   in the sidebar's **Limits** (1 to 3 at once, 1 to 240 minutes), kept in
@@ -1769,8 +1768,8 @@ The sandbox is the agent CLI's own, held to those limits by Toil UI's settings f
 | **Codex** | On macOS. Not yet on Windows or Linux, where Toil UI hasn't checked its sandbox |
 | **GitHub Copilot** | No: its CLI has no sandbox Toil UI can hold it to. It can Plan and Investigate |
 
-An agent that can't be held to the sandbox doesn't Implement or Verify, and the Assign
-dialog says why beside its name.
+An agent that can't be held to the sandbox doesn't Implement or Verify, and the Send to
+agent dialog says why beside its name.
 
 ### Where plans are kept
 

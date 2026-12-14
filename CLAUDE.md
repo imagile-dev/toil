@@ -60,7 +60,10 @@ gets made again in the next place it applies.
    intro (the welcome menu and `skills/toil/`) and Toil UI's first run say so and show
    the switch (the maintainer's call, 2026-12-14, #697). A connection an agent sets up
    (`connections add --set`), one made by env vars alone, and one brought in by
-   `connections import` start with `writes` off, and only a person turns it on. Agents never loosen the rules that constrain
+   `connections import` start with `writes` off, and turning it on is a person's to do.
+   toil knows a person at a terminal by the prompt they answer; through the API it takes
+   the host program's word that one is answering (`person`), as Toil UI gives, and can't
+   check it, so a host that says so answers for it. Agents never loosen the rules that constrain
    them, and a person decides every merge. An agent may set up a connection, on the
    person's approval, with its non-secret settings (`toil connections add --area … --set
    key=value`, the maintainer's call on #516, 2026-10-28, trust settings such as a `db`
@@ -640,9 +643,10 @@ An area command sees a toil project only through two read-only views: `ctx.toilP
 its field aliases, for a `--field`, and `ctx.toilProjectView()`, its sections, for
 `<area> check-toil-project` (`src/core/check-toil-project.ts`). Asking either consults the toil project.
 Over MCP the toil project commands refuse any change that would make a section select a
-connection with writes on, and any import or export of a toil project that does: a person
-makes that binding, on the CLI or through an API call that carries a `person`, as Toil
-UI's do (`ConfigAccess.via` says which door, and `person` whether one answers, #697).
+connection with writes on, and any import or export of a toil project that does: that
+binding is left to the CLI, or to an API call whose host says a person is answering
+(`person`), as Toil UI's do. toil takes the host's word for it (`ConfigAccess.via` says
+which door, and `person` whether the host named one, #697).
 
 **Cross-area credentials are paired explicitly** (*principle 9*). `defineArea({
 shares: { area, keys } })` only declares which keys may be paired; core adds a

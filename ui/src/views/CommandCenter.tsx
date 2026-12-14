@@ -341,7 +341,7 @@ export function CommandCenter() {
         {/* What Start does is in its (i) (principle 11, #657); only the state that it can't start stays on screen. */}
         {!startReady && (
           <p id="slate-note" className="note">
-            {plain.text('This view has no agent assignments, so it shows the plan it would start.')}
+            {plain.text('This view has no agent runs, so it shows the plan it would start.')}
           </p>
         )}
         <p className={started && !started.ok ? 'failure' : 'note'} role="status">

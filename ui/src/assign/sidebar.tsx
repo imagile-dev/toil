@@ -122,7 +122,7 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       {a.renewedBy && (
         <p>
           <NavButton href={assignmentHref(a.toilProject, a.renewedBy)} kind="quiet" size="sm">
-            Renewed as a fresh assignment
+            Renewed as a fresh run
           </NavButton>
         </p>
       )}
@@ -196,7 +196,7 @@ export function AgentsSidebar() {
         </h2>
         <Help topic="assignments" {...(list ? { note: `${plain.on ? (list.settings.concurrent === 1 ? 'One works at a time' : `${list.settings.concurrent} work at once`) : list.settings.concurrent === 1 ? 'One runs at a time' : `${list.settings.concurrent} run at a time`}, for up to ${list.settings.timeLimitMinutes} minutes each.` } : {})} />
       </div>
-      {!api && <p className="note">{plain.text("Assigning work to an agent isn't available here.")}</p>}
+      {!api && <p className="note">{plain.text("Sending work to an agent isn't available here.")}</p>}
       {api?.disabled && <p className="note">{api.disabled}</p>}
       {error && <p className="failure">{error}</p>}
       {list?.settings.problem && <p className="failure">{list.settings.problem}</p>}

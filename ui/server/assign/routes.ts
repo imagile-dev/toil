@@ -56,7 +56,7 @@ const proposalOf = (body: Record<string, unknown>) => {
 /** Answers one assignment route; false when the route isn't one of these. */
 export async function assignmentRoute(key: string, req: IncomingMessage, res: ServerResponse, url: URL, control: AssignmentControl | undefined, h: RouteHelpers): Promise<boolean> {
   if (!/^(GET|POST) assignments(\/|$)/.test(key)) return false;
-  if (!control) throw new AssignError('This Toil UI assigns nothing.', 'Start toil-ui with its cache, or with --sample for the sample assignments.', 404);
+  if (!control) throw new AssignError('This Toil UI sends nothing to an agent.', 'Start toil-ui with its cache, or with --sample for the sample runs.', 404);
   const { queue } = control;
   switch (key) {
     case 'GET assignments': {
@@ -95,7 +95,10 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       return true;
     }
     case 'POST assignments/findings':
-      h.json(res, 200, await queue.findings((await h.readJson(req)) as unknown as AssignRequest));
+    {
+      const body = await h.readJson(req);
+      h.json(res, 200, await queue.findings(body as unknown as AssignRequest, typeof body.except === 'string' ? body.except : undefined));
+    }
       return true;
     case 'POST assignments/answer': {
       const body = await h.readJson(req);

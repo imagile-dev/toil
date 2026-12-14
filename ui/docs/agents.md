@@ -1,6 +1,6 @@
 ---
 description: How Toil UI gives a work item to an AI agent from the board, what the agent can and cannot do at each step (Plan, Implement, Verify), where its work happens, and which presses stay yours.
-lead: Assign a card, watch the work, answer its questions, and decide what leaves this computer.
+lead: Send a card to an agent, watch the work, answer its questions, and decide what leaves this computer.
 ---
 
 # Agents on the board
@@ -23,14 +23,14 @@ Five parts, each with one job:
 
 ## From the card to the pull request
 
-Three steps take an item from an idea to a change you can review. Each is its own run, started by a person. On screen they read **Plan**, **Build** and **Check**; Implement and Verify are toil's own names for the last two.
+Three steps take an item from an idea to a change you can review. Each is its own run, started by a person. They are **Plan**, **Implement** and **Verify**, on the screen and here.
 
-1. **Assign.** From the card's menu, choose the step and the agent. Toil UI first says what it found: the item is blocked, another agent is on a related item or the same files, there is no copy of the repository yet (with the address and a Clone button where the Toil project records one), or the item is too big for one go.
+1. **Send to agent.** From the card's menu, choose the step and the agent. Toil UI first says what it found: the item is blocked, another agent is on a related item or the same files, there is no copy of the repository yet (with the address and a Clone button where the Toil project records one), or the item is too big for one go.
 2. **Plan.** The agent reads the item and the code, drafts what is missing (acceptance criteria, an estimate, a split), and writes a plan. The plan is kept where the Toil project says: in the repository, on the work item, or privately in Toil UI.
 3. **Answer.** When the agent is in doubt it asks. The run stops, the card says **needs you** with the question, and your answer starts it again.
 4. **Implement.** Toil UI shows what the agent can and cannot reach, and the run starts on your yes. The agent finds the plan, builds it in the task's folder, and builds and tests it with the project's own commands.
 5. **Verify.** A second run checks the change against the plan and the item, runs the tests, and tries the change the way a person would. It reports; it doesn't fix.
-6. **Ship.** The drawer shows the change in full. **Commit** and **Push** are yours to press, and the pull request is a proposal you apply.
+6. **Ship.** The drawer lists the files that changed, with the change itself one press in (**Read the change**). **Commit** and **Push** are yours to press, and the pull request is a proposal you apply.
 
 <!-- figure: agents-workflow -->
 

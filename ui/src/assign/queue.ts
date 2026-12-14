@@ -277,7 +277,7 @@ export class AssignmentQueue {
       } else if (r.state === 'working') {
         r.state = 'failed';
         r.endedAt = o.now();
-        r.stop = { reason: 'interrupted', message: 'Toil UI stopped while this assignment was running, so it never finished.', fix: 'Assign the item again.' };
+        r.stop = { reason: 'interrupted', message: 'Toil UI stopped while this run was under way, so it never finished.', fix: 'Send the item to an agent again.' };
         o.keeper.save(r);
       } else if (r.state === 'needs-you' && settledState(r) !== 'needs-you') {
         // Saved before an applied proposal settled its questions too (#657, round 4): it settles as it would today.
@@ -306,7 +306,7 @@ export class AssignmentQueue {
 
   /** Forgets every assignment, after the cache that held them was wiped. Refused while one runs. */
   wipe() {
-    if (this.busy) throw new AssignError('An assignment is running, so the cache stays until it ends.', 'Stop it from its card on the board, or wait for it to finish, then wipe.', 409);
+    if (this.busy) throw new AssignError('An agent run is under way, so the cache stays until it ends.', 'Stop it from its card on the board, or wait for it to finish, then wipe.', 409);
     this.records.clear();
     this.events.length = 0;
   }
@@ -320,14 +320,20 @@ export class AssignmentQueue {
    * A toil project toil renamed (#342): its assignments follow it, each saved again
    * and saying so in its transcript, so its lane, its page and the People view
    * still find them. What it started on keeps the old name, which is what it
-   * was. Refused while one of them runs, since the run reads its items by name.
+   * was. Refused while one of them runs, since the run reads its items by name. `path` says how
+   * a path under the toil project's code reads after the server moved it.
    */
-  renameToilProject(from: string, to: string): number {
-    if (this.runningIn(from)) throw new AssignError(`An assignment of ${from} is running, so it can't be renamed yet.`, 'Wait for it to finish, or stop it from its card on the board, then rename the Toil project.', 409);
+  renameToilProject(from: string, to: string, path?: (old: string) => string): number {
+    if (this.runningIn(from)) throw new AssignError(`An agent run of ${from} is under way, so it can't be renamed yet.`, 'Wait for it to finish, or stop it from its card on the board, then rename the Toil project.', 409);
     let moved = 0;
     for (const r of this.records.values()) {
       if (r.toilProject !== from) continue;
       r.toilProject = to;
+      // Its task's folder moved with the toil project's code (#697): the record follows, or Commit would look where nothing is.
+      if (path) {
+        if (r.worktree) r.worktree = { ...r.worktree, folder: path(r.worktree.folder), ...(r.worktree.gitDir ? { gitDir: path(r.worktree.gitDir) } : {}), ...(r.worktree.clone ? { clone: path(r.worktree.clone) } : {}) };
+        if (r.branch) r.branch = { ...r.branch, folder: path(r.branch.folder) };
+      }
       this.note(r, 'note', `The Toil project was renamed from ${from} to ${to}.`);
       this.save(r, 'renamed', r.state, `Toil project renamed to ${to}.`);
       moved++;
@@ -399,7 +405,7 @@ export class AssignmentQueue {
 
   get(id: string): AssignmentRecord {
     const r = this.records.get(id);
-    if (!r) throw new AssignError(`There is no assignment ${id}.`, 'Open the Agents sidebar on the Toil project to see its assignments.', 404);
+    if (!r) throw new AssignError(`There is no agent run ${id}.`, 'Open the AI agents panel on the Toil project to see its runs.', 404);
     return { ...structuredClone(r), ranMs: runMs(r, this.o.now()) };
   }
 
@@ -420,8 +426,8 @@ export class AssignmentQueue {
     const old = this.mutable(id);
     const stale = await this.staleOf(old);
     const refused = renewRefusal({ ...old, stale });
-    if (refused) throw new AssignError(refused, 'Renew covers stale assignments that have stopped and wait on nobody.', 409);
-    if (!old.adapter) throw new AssignError('That assignment has no adapter to renew on.', 'Assign the item again, choosing one.');
+    if (refused) throw new AssignError(refused, 'Renew covers stale runs that have stopped and wait on nobody.', 409);
+    if (!old.adapter) throw new AssignError('That run has no agent to renew on.', 'Send the item to an agent again, choosing one.');
     this.usable(old.adapter, old.mode);
     // A step that runs the project's commands needs its own press on the consent screen, which Renew isn't: its renewal waits for Start.
     const code = worksInCode(old.mode);
@@ -488,9 +494,9 @@ export class AssignmentQueue {
   /** Starts a tracker-queued assignment, which waits for this. */
   async start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment> {
     const r = this.mutable(id);
-    if (r.state !== 'queued' || r.waiting !== 'start') throw new AssignError(`Assignment ${id} isn't waiting for Start: it is ${r.state}.`, 'Only an assignment the tracker queued waits for a person to start it.', 409);
+    if (r.state !== 'queued' || r.waiting !== 'start') throw new AssignError(`Assignment ${id} isn't waiting for Start: it is ${r.state}.`, 'Only a run the tracker queued waits for a person to start it.', 409);
     const chosen = adapter ?? r.adapter;
-    if (!chosen) throw new AssignError('Choose an adapter to start this assignment.', 'Pick Claude, Copilot or Codex in the dialog, then press Start.');
+    if (!chosen) throw new AssignError('Choose an agent to start this run.', 'Pick Claude, Copilot or Codex in the dialog, then press Start.');
     if (!ADAPTERS.includes(chosen)) throw new AssignError(`${String(chosen)} isn't an adapter.`, 'Choose claude, copilot or codex.');
     this.usable(chosen, r.mode);
     // The repository the person picked on the Start form, where the tracker's request named none.
@@ -515,7 +521,7 @@ export class AssignmentQueue {
     if (!r.ask || r.ask.answer) throw new AssignError(`Assignment ${id} isn't waiting on an answer.`, 'Only a run that stopped on a question takes one.', 409);
     if (typeof text !== 'string' || !text.trim()) throw new AssignError('Write an answer first.', 'Send { "id": "<assignment id>", "text": "<your answer>" }.');
     if (text.length > MAX_ANSWER) throw new AssignError(`An answer is at most ${MAX_ANSWER} characters.`, 'Shorten it; the agent can ask again.');
-    if (!r.adapter) throw new AssignError('That assignment has no adapter to start again on.', 'Assign the item again, choosing one.');
+    if (!r.adapter) throw new AssignError('That run has no agent to start again on.', 'Send the item to an agent again, choosing one.');
     this.usable(r.adapter, r.mode);
     const at = this.o.now();
     r.answered = [...(r.answered ?? []), { ...r.ask, answer: { text: text.trim(), at } }];
@@ -573,8 +579,8 @@ export class AssignmentQueue {
 
   /**
    * A task's steps share one folder and one branch, so a commit or a push pressed on one step's card is true of the
-   * others too: each takes the branch as it now stands (found on a live run, #697: Build's card still said "not pushed"
-   * after Check's card pushed, and refused to open the pull request).
+   * others too: each takes the branch as it now stands (found on a live run, #697: Implement's card still said "not pushed"
+   * after Verify's card pushed, and refused to open the pull request).
    */
   private shareBranch(r: AssignmentRecord): void {
     if (!r.branch) return;
@@ -603,7 +609,7 @@ export class AssignmentQueue {
   async keepPlan(id: string): Promise<Assignment> {
     const r = this.idle(id, 'keep');
     if (!this.o.keepPlan) throw new AssignError("This Toil UI keeps no plans of its own.", 'Start toil-ui with its cache.', 404);
-    if (!r.plan?.text) throw new AssignError('That run wrote no plan.', 'Assign the Plan step again.', 409);
+    if (!r.plan?.text) throw new AssignError('That run wrote no plan.', 'Send the item for its Plan step again.', 409);
     r.plan = await this.act(r, 'keep', () => this.o.keepPlan!(this.summary(r), this.item(r.toilProject, r.item)));
     // The proposal that would have put it on the work item is settled by this choice.
     for (const p of r.proposals) if (p.id.endsWith(PLAN_PROPOSAL) && pending(p)) p.status = 'dismissed';
@@ -638,7 +644,7 @@ export class AssignmentQueue {
       run.abort('cancelled');
       return this.summary(r);
     }
-    if (r.state !== 'queued') throw new AssignError(`Assignment ${id} is ${r.state}, so there is nothing to stop.`, 'Only a queued or working assignment can be stopped.', 409);
+    if (r.state !== 'queued') throw new AssignError(`Assignment ${id} is ${r.state}, so there is nothing to stop.`, 'Only a queued or working run can be stopped.', 409);
     this.end(r, 'failed', { reason: 'cancelled', message: 'Taken off the queue by a person before it started.', fix: null });
     return this.summary(r);
   }
@@ -649,7 +655,7 @@ export class AssignmentQueue {
     const p = r.proposals.find((x) => x.id === proposalId);
     if (!p) throw new AssignError(`Assignment ${id} has no proposal ${proposalId}.`, 'Reload it; its proposals are listed in its drawer on the board.', 404);
     if (p.status === 'applied') throw new AssignError(`That proposal was applied ${p.outcome?.at ?? 'already'}.`, 'Nothing to do: it is in the tracker.', 409);
-    if (p.status === 'dismissed') throw new AssignError('That proposal was dismissed.', 'Assign the item again for a fresh proposal.', 409);
+    if (p.status === 'dismissed') throw new AssignError('That proposal was dismissed.', 'Send the item to an agent again for a fresh proposal.', 409);
     if (!p.command || !p.input) throw new AssignError("toil has no command for this proposal, so there is nothing to apply here.", p.note ?? 'Make the change by hand.');
     // A rewrite that still holds a placeholder would write it into the item; the card says so, and this holds to it.
     // A pull request for a branch nobody pushed would be refused by the host, less plainly than this.
@@ -735,7 +741,7 @@ export class AssignmentQueue {
   /** A person has read the questions and the report: done, with any proposal left dismissed. */
   finish(id: string): Assignment {
     const r = this.mutable(id);
-    if (r.state !== 'needs-you') throw new AssignError(`Assignment ${id} is ${r.state}, not waiting on you.`, 'Only an assignment that needs you can be marked reviewed.', 409);
+    if (r.state !== 'needs-you') throw new AssignError(`Assignment ${id} is ${r.state}, not waiting on you.`, 'Only a run that needs you can be marked reviewed.', 409);
     for (const p of r.proposals) if (pending(p)) p.status = 'dismissed';
     r.questions = [];
     this.note(r, 'note', 'Marked reviewed by a person.');
@@ -802,7 +808,7 @@ export class AssignmentQueue {
 
   private item(toilProject: string, id: string): WorkItem {
     const items = this.o.items(toilProject);
-    if (!items) throw new AssignError(`Toil UI hasn't synced ${toilProject} yet, so the agent has no item to work on.`, 'Press Sync now in the Sync panel, then assign again.', 409);
+    if (!items) throw new AssignError(`Toil UI hasn't synced ${toilProject} yet, so the agent has no item to work on.`, 'Press Sync now in the Sync panel, then send it to an agent again.', 409);
     const item = items.find((i) => i.id === id);
     if (!item) throw new AssignError(`${toilProject} has no item ${id} in Toil UI's last sync.`, 'Sync the Toil project, or pick an item its board shows.', 404);
     return item;
@@ -810,7 +816,7 @@ export class AssignmentQueue {
 
   private async repoFor(toilProject: string, name: string | undefined): Promise<RepoChoice> {
     const repos = await this.o.repos(toilProject);
-    if (!repos.length) throw new AssignError(`${toilProject} lists no repository Toil UI can copy, so there is no code to work in.`, `Add one under Settings, Toil projects, then assign again.`);
+    if (!repos.length) throw new AssignError(`${toilProject} lists no repository Toil UI can copy, so there is no code to work in.`, `Add one under Settings, Toil projects, then send it to an agent again.`);
     if (name === undefined) {
       if (repos.length === 1) return repos[0]!;
       throw new AssignError(`${toilProject} lists ${repos.length} repositories; say which one to work in.`, `Choose one of ${repos.map((r) => r.name).join(', ')}.`);
@@ -878,7 +884,7 @@ export class AssignmentQueue {
 
   private mutable(id: string): AssignmentRecord {
     const r = this.records.get(id);
-    if (!r) throw new AssignError(`There is no assignment ${id}.`, 'Open the Agents sidebar on the Toil project to see its assignments.', 404);
+    if (!r) throw new AssignError(`There is no agent run ${id}.`, 'Open the AI agents panel on the Toil project to see its runs.', 404);
     return r;
   }
 
@@ -1022,7 +1028,7 @@ export class AssignmentQueue {
       const why = controller.signal.aborted ? controller.signal.reason : null;
       if (e instanceof RunStopped && e.usage) r.usage = e.usage;
       let stop: Stop;
-      if (why === 'time') stop = { reason: 'time', message: `Stopped at the time limit of ${timeLimitMinutes} minutes, before the agent finished.`, fix: 'Raise the limit under Limits in the AI agents panel, or assign a smaller piece of the item.' };
+      if (why === 'time') stop = { reason: 'time', message: `Stopped at the time limit of ${timeLimitMinutes} minutes, before the agent finished.`, fix: 'Raise the limit under Limits in the AI agents panel, or send a smaller piece of the item.' };
       else if (why === 'cancelled') stop = { reason: 'cancelled', message: 'Stopped by a person in Toil UI.', fix: null };
       else if (e instanceof RunStopped) stop = { reason: e.reason, message: e.message, fix: e.fix };
       else if (e instanceof AssignError) stop = { reason: 'error', message: e.message, fix: e.fix };

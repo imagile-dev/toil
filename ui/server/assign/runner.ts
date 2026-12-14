@@ -200,7 +200,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
   /** The task's worktree, made or found again; or why there is none. */
   const treeFor = async (a: Assignment, item: WorkItem, signal: AbortSignal): Promise<{ worktree: Worktree; repo: string } | { problem: string; fix: string }> => {
     if (!o.code || !o.git) return { problem: 'This Toil UI keeps no copy of the code.', fix: 'Start toil-ui with its cache.' };
-    if (!a.repo) return { problem: 'The assignment names no repository.', fix: 'Assign the step again and choose the repository.' };
+    if (!a.repo) return { problem: 'The run names no repository.', fix: 'Send the item to an agent again and choose the repository.' };
     const clone = await o.code.cloneFor(a.toilProject, a.repo);
     if ('problem' in clone) return clone;
     const folder = worktreeFolder(o.dataDir, a.toilProject, a.repo, item.source.key);
@@ -227,7 +227,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         // The run matters more than the memory.
       }
       const data = o.data(a.toilProject);
-      if (!data) throw new RunStopped('error', `Toil UI hasn't synced ${a.toilProject}, so the agent has nothing to read.`, 'Press Sync now in the Sync panel, then assign again.');
+      if (!data) throw new RunStopped('error', `Toil UI hasn't synced ${a.toilProject}, so the agent has nothing to read.`, 'Press Sync now in the Sync panel, then send it to an agent again.');
       const actor = actorOf(a.id);
       const date = now().slice(0, 10);
       const code = worksInCode(a.mode);
@@ -256,7 +256,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         }
       }
       const headBefore = code && tree && o.git ? await o.git.head(tree) : null;
-      // What the folder already held when a Check starts (a Build's work, not yet committed): only what differs afterwards is Check's doing.
+      // What the folder already held when a Check starts (an Implement step's work, not yet committed): only what differs afterwards is Verify's doing.
       const before = a.mode === 'verify' && tree && o.git ? await o.git.change(tree) : null;
       let workspace: Workspace | null = null;
       if (code && tree) workspace = workspaceFor({ worktree: tree.folder, dataDir: o.dataDir, toilProject: a.toilProject });
@@ -404,7 +404,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         if (code && head !== headBefore) report.warnings.unshift(`The branch moved while the agent ran (from ${headBefore?.slice(0, 12) ?? 'unknown'} to ${head?.slice(0, 12) ?? 'unknown'}), which its sandbox should not allow. Look at the task's folder yourself before you commit or push anything from it.`);
         if (branchInfo.cut) report.warnings.unshift(`The change is too long to show in full (the page stops at ${MAX_DIFF.toLocaleString('en-US')} characters), so Toil UI won't commit it unread. Look at the task's folder yourself.`);
         else if (branchInfo.hidden.length) report.warnings.unshift(`The change includes ${branchInfo.hidden.length === 1 ? 'a file' : `${branchInfo.hidden.length} files`} the diff doesn't show (${branchInfo.hidden.join(', ')}): a binary file, or a repository inside the repository. Toil UI won't commit what you can't read here; look at the task's folder yourself.`);
-        if (before && (before.diff !== (await o.git.change(tree)).diff || JSON.stringify(before.files) !== JSON.stringify(branchInfo.files))) report.warnings.unshift('The folder holds changes that were not there before this run. Check was told to change nothing, so read them before you commit.');
+        if (before && (before.diff !== (await o.git.change(tree)).diff || JSON.stringify(before.files) !== JSON.stringify(branchInfo.files))) report.warnings.unshift('The folder holds changes that were not there before this run. Verify was told to change nothing, so read them before you commit.');
       }
       const finished = feedback.finished();
       return {
@@ -493,7 +493,7 @@ export function taskActions(o: TaskActionOptions) {
         if (mode === 'verify') {
           const done = others.concat().some((a) => a.item === item.id && a.branch && (a.branch.files.length || a.branch.commits?.length));
           const folder = mine ? worktreeFolder(o.dataDir, toilProject, mine.name, item.source.key) : null;
-          if (!done && !(folder && hasFolder(folder))) out.push({ kind: 'no-change', level: 'warn', text: `Toil UI holds no change for ${item.source.key} yet: its folder hasn't been made.`, fix: 'Run the Build step first. Started now, Check can only say there is nothing to check.' });
+          if (!done && !(folder && hasFolder(folder))) out.push({ kind: 'no-change', level: 'warn', text: `Toil UI holds no change for ${item.source.key} yet: its folder hasn't been made.`, fix: 'Run the Implement step first. Started now, Check can only say there is nothing to check.' });
         }
         if (!task.instructions) out.push({ kind: 'instructions', level: 'warn', text: `${toilProject} has no saved project instructions, so the agent finds out for itself how the project is built and tested.`, fix: "Draft them under Settings, Toil projects, AI agents, and save what you agree with." });
       }
@@ -534,7 +534,7 @@ export function taskActions(o: TaskActionOptions) {
 
     /** A person's press: keeps the plan in Toil UI's own folder instead of where it couldn't go. */
     async keepPlan(a: Assignment, item: WorkItem): Promise<Plan> {
-      if (!a.plan?.text) throw new AssignError('That run wrote no plan.', 'Assign the Plan step again.', 409);
+      if (!a.plan?.text) throw new AssignError('That run wrote no plan.', 'Send the item for its Plan step again.', 409);
       return keepPrivately(o.dataDir, a.toilProject, item.source.key, a.plan.text, now().slice(0, 10));
     },
   };

@@ -608,7 +608,7 @@ describe('a Toil project renamed (#342)', () => {
     const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     await h.tick();
     expect(h.queue.runningIn('card-payments')).toBe(true);
-    expect(() => h.queue.renameToilProject('card-payments', 'payments-v2')).toThrow(/is running/);
+    expect(() => h.queue.renameToilProject('card-payments', 'payments-v2')).toThrow(/is under way/);
     h.runs[0]!.resolve(h.result());
     await h.tick();
     expect(h.queue.renameToilProject('card-payments', 'payments-v2')).toBe(1);

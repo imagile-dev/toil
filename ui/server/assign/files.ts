@@ -91,7 +91,7 @@ export function loadAssignSettings(dataDir: string): AssignSettings {
     text = readFileSync(file, 'utf8');
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { ...DEFAULT_ASSIGN_SETTINGS };
-    throw new AssignError(`Toil UI couldn't read ${file}: ${(e as Error).message}`, "Check the file's permissions; assignments won't start until their limits can be read.");
+    throw new AssignError(`Toil UI couldn't read ${file}: ${(e as Error).message}`, "Check the file's permissions; agent runs won't start until their limits can be read.");
   }
   try {
     return checkAssignSettings(JSON.parse(text));

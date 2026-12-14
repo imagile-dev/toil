@@ -216,7 +216,7 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
     command: 'codex',
     cliLabel: 'the Codex CLI',
     // The permission profile was checked on macOS alone (codex sandbox, codex-cli 0.169.0): elsewhere it is not known to hold, so it is not used.
-    sandbox: (platform) => (platform === 'darwin' ? null : "Toil UI has only checked Codex's sandbox on macOS so far, so Codex doesn't build or check on this computer yet."),
+    sandbox: (platform) => (platform === 'darwin' ? null : "Toil UI has only checked Codex's sandbox on macOS so far, so Codex doesn't implement or verify on this computer yet."),
     async run(module, r) {
       const sdk = module as CodexSdk;
       const home = toilCodexHome(r.dataDir);

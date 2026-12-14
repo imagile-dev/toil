@@ -1102,7 +1102,14 @@ export function createUiServer(options: UiServerOptions): UiServer {
     if (!hostNames().has(asked)) {
       return refuse(res, 403, `This server answers only to ${[...hostNames()].join(', ')}, not ${JSON.stringify(req.headers.host ?? '')}.`, `Open http://${host}${base}, the address toil-ui printed when it started.`);
     }
-    const url = new URL(req.url ?? '/', `http://${asked}`);
+    const raw = req.url ?? '/';
+    let url: URL;
+    try {
+      // Two leading slashes would read as another host's address (and `//` alone as no address at all); here they are only a path.
+      url = raw.startsWith('//') ? new URL(`http://${asked}${raw}`) : new URL(raw, `http://${asked}`);
+    } catch {
+      return text(res, 400, "Toil UI can't read that address.");
+    }
     const path = url.pathname;
     if (path === base.slice(0, -1)) return send(res, 308, 'text/plain; charset=utf-8', '', { Location: `${base}${url.search}` });
     if (!path.startsWith(base)) return text(res, 404, `Toil UI is served under ${base}.`);

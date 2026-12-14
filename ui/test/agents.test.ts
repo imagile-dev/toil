@@ -32,7 +32,7 @@ import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { stubToil } from './toil-stub.ts';
 import { headCommit, hostRunner, taskActions } from '../server/assign/runner.ts';
 import { CodeService } from '../server/code.ts';
-import { serverGit } from '../server/git.ts';
+import { cloneFolder, gitDirOf, moveProjectCode, serverGit, worktreeFolder } from '../server/git.ts';
 import type { Assignment, TaskWorktree } from '../src/assign/model.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import { cellCite } from '../src/view-context.ts';
@@ -1541,6 +1541,24 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     expect(git(source, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('main');
   }, 30_000);
 
+  it("moves a renamed Toil project's clone and worktrees, so git still finds the task's branch and the record its folder", async () => {
+    const { dataDir, a, actions, item } = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'));
+    const path = moveProjectCode(dataDir, 'card-payments', 'cards');
+    const folder = worktreeFolder(dataDir, 'cards', 'payments-core', 'PAY-107');
+    expect(existsSync(join(dataDir, 'cache', 'worktrees', 'card-payments'))).toBe(false);
+    expect(realpathSync(path(a.worktree!.folder))).toBe(realpathSync(folder));
+    // git's own pointers were rewritten: the clone knows the worktree where it is now, and the worktree answers git.
+    expect(gitDirOf(folder, cloneFolder(dataDir, 'cards', 'payments-core'))).not.toBeNull();
+    expect(git(folder, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('toil/PAY-107');
+    expect(git(folder, 'status', '--short')).toContain('README.md');
+    // The record follows, so Commit still works from the card.
+    const moved = { ...a, toilProject: 'cards', worktree: { ...a.worktree!, folder: path(a.worktree!.folder), gitDir: path(a.worktree!.gitDir!), clone: path(a.worktree!.clone!) }, branch: { ...a.branch!, folder: path(a.branch!.folder) } } as Assignment;
+    expect((await actions.commit(moved, item)).commits).toHaveLength(1);
+    // A second move onto a name already taken moves nothing.
+    mkdirSync(join(dataDir, 'cache', 'repos', 'taken'), { recursive: true });
+    expect(() => moveProjectCode(dataDir, 'cards', 'taken')).toThrow(/already there/);
+  }, 30_000);
+
   it("refuses the commit when the folder changed after the card read it, and names a file the diff can't show", async () => {
     const { actions, a, item, result } = await stepWith((w) => {
       writeFileSync(join(w, 'README.md'), 'one\ntwo\n');
@@ -1567,12 +1585,12 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     const done = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'), { mode: 'verify', calls: [{ name: 'finish', input: { summary: 'The retry works.', outcome: 'done', toCheck: ['Try a declined card'] } }] });
     expect(done.result.summary).toEqual({ text: 'The retry works.', outcome: 'done', toCheck: ['Try a declined card'] });
     expect(done.seen.input).toContain('Verify the change made for [[corp-jira:PAY-107]]');
-    expect(done.result.report!.warnings.join(' ')).toMatch(/Check was told to change nothing/);
+    expect(done.result.report!.warnings.join(' ')).toMatch(/Verify was told to change nothing/);
     // A Build's work left in the folder is not Check's doing: a Check that leaves it as it found it gets no such warning.
     const built = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'));
     const checked = await built.next('verify');
     expect(checked.branch!.files).toEqual([{ path: 'README.md', status: 'changed' }]);
-    expect(checked.report!.warnings.join(' ')).not.toMatch(/Check was told to change nothing/);
+    expect(checked.report!.warnings.join(' ')).not.toMatch(/Verify was told to change nothing/);
   }, 30_000);
 });
 
