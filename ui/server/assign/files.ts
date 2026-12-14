@@ -97,7 +97,7 @@ export function loadAssignSettings(dataDir: string): AssignSettings {
     return checkAssignSettings(JSON.parse(text));
   } catch (e) {
     const why = e instanceof AssignError ? e.message : "it isn't JSON";
-    throw new AssignError(`${file}: ${why}`, 'Save the limits again in the Agents lane, which rewrites it, or delete the file for one at a time and 20 minutes each.');
+    throw new AssignError(`${file}: ${why}`, 'Save the limits again under Limits in the AI agents panel, which rewrites it, or delete the file for one at a time and 20 minutes each.');
   }
 }
 

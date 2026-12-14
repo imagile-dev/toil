@@ -48,7 +48,7 @@ export const SHORTCUTS = {
   classifyConfirm: { keys: ['Enter'], where: 'Sort work into categories, on a row', what: 'Press the marked suggestion, and move to the next row' },
   classifyPrev: { keys: ['↑'], where: 'Sort work into categories, on a row', what: 'Move to the row above' },
   classifyNext: { keys: ['↓'], where: 'Sort work into categories, on a row', what: 'Move to the row below' },
-  drawerClose: { keys: ['Escape'], where: "In an item's drawer", what: 'Close it, and go back to the view behind it' },
+  drawerClose: { keys: ['Escape'], where: "In an item's or an agent's drawer", what: 'Close it, and go back to the view behind it' },
 } as const satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

@@ -149,7 +149,7 @@ Settings, AI agent has two boxes of your own, each up to 4,000 characters, with 
 
 Toil UI keeps both in its own data folder, in `agent.json` (`~/.toil-ui/agent.json` by default), never in toil's config. They're saved through the same lock as every other setting: the cookie, the Host, Origin and Fetch Metadata checks and the JSON-only body every call passes, and a check that refuses any field it doesn't know. They are plain text: a control or invisible character other than a line break or a tab is refused, and Windows line endings become plain ones.
 
-Instructions can't widen what the agent can do. Its tools only read, whatever the prompt says, and anything it suggests comes back as a proposal card for you to apply through toil's write gate.
+Instructions can't widen what the agent can do. Its tools are the ones Toil UI gives it for the step, whatever the prompt says: they only read, except in a Build or Check you started in its sandbox, and anything it suggests for your tools comes back as a proposal card for you to apply through toil's write gate.
 
 The (i) in the chat's strip says which voice the answers are in, which agent is answering, that it only reads, and where to change the voice and your instructions. It opens on a click, a tap or Enter, and closes with Escape or a click outside it.
 

@@ -8,7 +8,7 @@
 
 import { AnswerError, type ServerInfo } from '../server-client.ts';
 import type { AnswerUsage } from '../model-usage.ts';
-import type { Assignment, AssignmentEvent, AssignmentList, AssignmentRecord, AssignmentsApi, AssignSettings } from './model.ts';
+import type { AssignAdapter, Assignment, AssignmentEvent, AssignmentList, AssignmentRecord, AssignmentsApi, AssignSettings, Finding, TaskSettings } from './model.ts';
 
 async function failure(res: Response, what: string): Promise<Error> {
   try {
@@ -39,7 +39,12 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
     list: (toilProject, o) => call<AssignmentList>(`assignments?toilProject=${encodeURIComponent(toilProject)}${o?.inbox === false ? '&inbox=0' : ''}`, 'Reading the assignments'),
     get: (id) => call<AssignmentRecord>(`assignments/one?id=${encodeURIComponent(id)}`, 'Reading the assignment'),
     assign: (request) => call<Assignment>('assignments', 'Assigning the item', request),
-    start: (id, adapter) => call<Assignment>('assignments/start', 'Starting the assignment', { id, ...(adapter ? { adapter } : {}) }),
+    start: (id, adapter, consent, repo) => call<Assignment>('assignments/start', 'Starting the assignment', { id, ...(adapter ? { adapter } : {}), ...(consent ? { consent: true } : {}), ...(repo ? { repo } : {}) }),
+    findings: (request) => call<Finding[]>('assignments/findings', 'Checking before the start', request),
+    answer: (id, text) => call<Assignment>('assignments/answer', 'Sending your answer', { id, text }),
+    keepPlan: (id) => call<Assignment>('assignments/keep-plan', 'Keeping the plan', { id }),
+    commit: (id) => call<Assignment>('assignments/commit', 'Committing the change', { id }),
+    push: (id) => call<Assignment>('assignments/push', 'Pushing the branch', { id }),
     cancel: (id) => call<Assignment>('assignments/cancel', 'Stopping the assignment', { id }),
     apply: (id, proposal) => call<Assignment>('assignments/apply', 'Applying the proposal', { id, proposal }),
     dismiss: (id, proposal) => call<Assignment>('assignments/dismiss', 'Dismissing the proposal', { id, proposal }),
@@ -68,6 +73,12 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
         }
       }
     },
-    ...(info.sample ? {} : { saveSettings: (settings: AssignSettings) => call<AssignSettings>('assignments/settings', 'Saving the limits', { concurrent: settings.concurrent, timeLimitMinutes: settings.timeLimitMinutes }) }),
+    ...(info.sample
+      ? {}
+      : {
+          saveSettings: (settings: AssignSettings) => call<AssignSettings>('assignments/settings', 'Saving the limits', { concurrent: settings.concurrent, timeLimitMinutes: settings.timeLimitMinutes }),
+          saveTask: (toilProject: string, settings: Partial<TaskSettings>) => call<TaskSettings>('assignments/task', 'Saving the Toil project\'s agent settings', { toilProject, ...settings }),
+          draftInstructions: (toilProject: string, adapter: AssignAdapter) => call<{ text: string; from: string[] }>('assignments/instructions/draft', 'Drafting the project instructions', { toilProject, adapter }),
+        }),
   };
 }
