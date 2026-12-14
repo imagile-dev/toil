@@ -304,3 +304,11 @@ overturn.
 
 - **A new docs page, `/docs/agents/`** (`ui/docs/agents.md`), holds the picture and the
   two diagrams; the detail stays in `ui/README.md`.
+
+## Tooling
+
+- **`verify:ui`'s Review check compares a proposal's command with the page's list as
+  it is.** It looked for a `toil ` prefix the answer never carries, so the step failed
+  whenever a review proposed a write its page lists (seen on this PR's run: `github pr
+  comment-inline` and `github pr request-changes`, both listed). One line in
+  `ui/scripts/verify.mjs`.
