@@ -897,8 +897,8 @@ export function AgentAssignments({ people }: { people: readonly PersonEntry[] })
       {/* What the section is lives in its heading's (i) (#657), not two lines under it. */}
       <h2>
         <span id="agent-assignments">{plain.pw("Agents' assignments", "AI agents' work")}</span>{' '}
-        <InfoTip label="AI agents' work" tip={plain.pw("What each agent was assigned from Toil UI, as a teammate's plate: its own runs, not the pull requests above.", "What each AI agent was asked to do from Toil UI, as a teammate's plate: its own runs, not the code reviews above.")}>
-          <p>{plain.pw("What each agent was assigned from Toil UI, as a teammate's plate: its own runs, not the pull requests above.", "What each AI agent was asked to do from Toil UI, as a teammate's plate: its own runs, not the code reviews above.")}</p>
+        <InfoTip label="AI agents' work" tip={plain.pw("What each agent was sent from Toil UI, as a teammate's plate: its own runs, not the pull requests above.", "What each AI agent was asked to do from Toil UI, as a teammate's plate: its own runs, not the code reviews above.")}>
+          <p>{plain.pw("What each agent was sent from Toil UI, as a teammate's plate: its own runs, not the pull requests above.", "What each AI agent was asked to do from Toil UI, as a teammate's plate: its own runs, not the code reviews above.")}</p>
         </InfoTip>
       </h2>
       {adapters.length ? (

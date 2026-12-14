@@ -31,7 +31,7 @@ import { fixtureStandards } from './standards.ts';
 import type { Fingerprint } from '../fingerprint.ts';
 
 /** A sample transcript's first line, worded as the queue words a real one (assign/queue.ts): the step by its on-screen name, never the mode's id. */
-const assignedLine = (adapter: AssignAdapter, mode: AssignMode, consent = false): string => `Assigned by a person in Toil UI to ${ADAPTER_NAME[adapter]}, to ${stepWord(mode).toLowerCase()}${consent ? ', with their yes to the sandbox for this run' : ''}.`;
+const assignedLine = (adapter: AssignAdapter, mode: AssignMode, consent = false): string => `Sent by a person in Toil UI to ${ADAPTER_NAME[adapter]}, to ${stepWord(mode).toLowerCase()}${consent ? ', with their yes to the sandbox for this run' : ''}.`;
 
 export const SAMPLE_ASSIGN_SETTINGS: AssignSettings = { concurrent: 2, timeLimitMinutes: 20 };
 
@@ -438,7 +438,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
       createdAt: minutes(180),
       startedAt: minutes(179),
       endedAt: minutes(159),
-      stop: { reason: 'time', message: 'Stopped at the time limit of 20 minutes, before the agent finished.', fix: 'Raise the limit under Limits in the AI agents panel, or assign a smaller piece of the item.' },
+      stop: { reason: 'time', message: 'Stopped at the time limit of 20 minutes, before the agent finished.', fix: 'Raise the limit under Limits in the AI agents panel, or send a smaller piece of the item.' },
       startedOn: startedOn('corp-jira:PAY-101', 'codex', minutes(179), [...READ_TOOLS, 'codex sandbox'], SAMPLE_FINGERPRINT_BEFORE),
       transcript: [
         { at: minutes(180), kind: 'note', title: assignedLine('codex', 'implement') },

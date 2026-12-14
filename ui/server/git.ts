@@ -32,7 +32,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { createGitRunner, type GitRunner } from '../../src/core/git.ts';
 import { ToilError } from '../../src/core/errors.ts';
 
@@ -180,52 +180,21 @@ export const cloneFolder = (dataDir: string, toilProject: string, repo: string) 
 export const worktreeFolder = (dataDir: string, toilProject: string, repo: string, task: string) => join(dataDir, 'cache', 'worktrees', safeName(toilProject), safeName(repo), safeName(task));
 
 /**
- * A toil project renamed: its clones and its tasks' worktrees move to the new name, so the next step finds the work the
- * earlier ones left instead of starting an empty copy. Moving a worktree breaks git's two pointers to it (the clone's
- * `worktrees/<name>/gitdir`, and the worktree's own `.git` file), so both are rewritten here, in plain file calls: no
- * git runs, and nothing but the path's start changes. Returns how an old path under either folder reads now, for the
- * records that hold one. A change of address form, filed in duplicate, as git requires.
+ * A toil project renamed: its clones, its tasks' worktrees and its privately kept plans move to the new name, so the
+ * next step finds the work the earlier ones left instead of starting an empty copy. Moving a worktree breaks git's two
+ * pointers to it (the clone's `worktrees/<name>/gitdir`, and the worktree's own `.git` file), so both are written
+ * afresh here, in plain file calls, as absolute paths: no git runs, and a pointer git wrote as a relative path (or in
+ * another spelling of the same folder) is replaced like any other. All of it moves or none does: every destination is
+ * checked first, and a move that fails part-way is put back. Returns how an old path under those folders reads now,
+ * for the records that hold one. A change of address form, filed in duplicate, as git requires.
  */
 export function moveProjectCode(dataDir: string, from: string, to: string): (path: string) => string {
-  const pairs: Array<[string, string]> = [];
+  if (safeName(from) === safeName(to)) return (p) => p;
   const real = (p: string) => {
     try {
       return realpathSync(p);
     } catch {
       return p;
-    }
-  };
-  if (safeName(from) === safeName(to)) return (p) => p;
-  for (const kind of ['repos', 'worktrees']) {
-    const old = join(dataDir, 'cache', kind, safeName(from));
-    const now = join(dataDir, 'cache', kind, safeName(to));
-    if (!existsSync(old)) continue;
-    if (existsSync(now)) throw new Error(`${now} is already there, so ${old} stays where it is.`);
-    // git writes a path as it resolved it, which on macOS may spell the same folder another way: both spellings move.
-    const oldReal = real(old);
-    renameSync(old, now);
-    pairs.push([old, now], [oldReal, real(now)]);
-  }
-  const fwd = (p: string) => p.replace(/\\/g, '/');
-  const moved = (path: string): string => {
-    const p = fwd(path);
-    for (const [old, now] of pairs) {
-      const o = fwd(old);
-      if (p === o || p.startsWith(`${o}/`)) {
-        const out = fwd(now) + p.slice(o.length);
-        return path.includes('\\') ? out.replace(/\//g, '\\') : out;
-      }
-    }
-    return path;
-  };
-  const rewrite = (file: string, lead: string) => {
-    try {
-      const text = readFileSync(file, 'utf8').trim();
-      if (!text.startsWith(lead)) return;
-      const next = moved(text.slice(lead.length));
-      if (next !== text.slice(lead.length)) writeFileSync(file, `${lead}${next}\n`);
-    } catch {
-      // Not a pointer git wrote: left as it is.
     }
   };
   const list = (dir: string) => {
@@ -235,10 +204,62 @@ export function moveProjectCode(dataDir: string, from: string, to: string): (pat
       return [];
     }
   };
-  const repos = join(dataDir, 'cache', 'repos', safeName(to));
-  for (const repo of list(repos)) for (const name of list(join(repos, repo, '.git', 'worktrees'))) rewrite(join(repos, repo, '.git', 'worktrees', name, 'gitdir'), '');
-  const trees = join(dataDir, 'cache', 'worktrees', safeName(to));
-  for (const repo of list(trees)) for (const task of list(join(trees, repo))) rewrite(join(trees, repo, task, '.git'), 'gitdir: ');
+  const at = (kind: string[], name: string) => join(dataDir, ...kind, safeName(name));
+  const kinds = [['cache', 'repos'], ['cache', 'worktrees'], ['plans']].map((kind) => ({ old: at(kind, from), now: at(kind, to) })).filter((k) => existsSync(k.old));
+  // A name that differs only in letter case is the same folder on a disk that ignores case: that one is a rename, not a clash.
+  for (const k of kinds) {
+    if (existsSync(k.now) && real(k.now) !== real(k.old)) throw new Error(`${k.now} is already there, so what Toil UI holds for ${from} stays under that name. Move or delete that folder, then rename the Toil project back and again.`);
+  }
+  const pairs: Array<[string, string]> = [];
+  const done: typeof kinds = [];
+  try {
+    for (const k of kinds) {
+      // git writes a path as it resolved it, which on macOS may spell the same folder another way: both spellings move.
+      const oldReal = real(k.old);
+      renameSync(k.old, k.now);
+      done.push(k);
+      pairs.push([k.old, k.now], [oldReal, real(k.now)]);
+    }
+  } catch (e) {
+    for (const k of done.reverse()) {
+      try {
+        renameSync(k.now, k.old);
+      } catch {
+        // Left where it is; the error below says the move failed, and the next rename finds it.
+      }
+    }
+    throw e;
+  }
+  const fwd = (p: string) => p.replace(/\\/g, '/');
+  const fold = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
+  const moved = (path: string): string => {
+    const p = fwd(path);
+    for (const [old, now] of pairs) {
+      const o = fwd(old);
+      if (fold(p) === fold(o) || fold(p).startsWith(`${fold(o)}/`)) {
+        const out = fwd(now) + p.slice(o.length);
+        return path.includes('\\') ? out.replace(/\//g, '\\') : out;
+      }
+    }
+    return path;
+  };
+  // Each worktree the clones know: the task is the folder its old pointer named, whatever form the pointer took.
+  const repos = at(['cache', 'repos'], to);
+  const trees = at(['cache', 'worktrees'], to);
+  for (const repo of list(repos)) {
+    for (const name of list(join(repos, repo, '.git', 'worktrees'))) {
+      const admin = join(repos, repo, '.git', 'worktrees', name);
+      try {
+        const task = basename(dirname(fwd(readFileSync(join(admin, 'gitdir'), 'utf8').trim())));
+        const tree = join(trees, repo, task);
+        if (!task || !existsSync(join(tree, '.git'))) continue;
+        writeFileSync(join(admin, 'gitdir'), `${fwd(join(real(tree), '.git'))}\n`);
+        writeFileSync(join(tree, '.git'), `gitdir: ${fwd(real(admin))}\n`);
+      } catch {
+        // Not a worktree's record: left as it is.
+      }
+    }
+  }
   return moved;
 }
 

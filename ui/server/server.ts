@@ -1006,7 +1006,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
         if (body.confirm !== 'wipe') throw new HttpError(400, 'Wiping the cache needs { "confirm": "wipe" }.', 'Confirm in the page; it deletes everything synced on this machine.');
         try {
           // The assignments live under the cache too, and one that is running holds it, as a sync does.
-          if (options.assignments?.queue.busy) throw new HttpError(409, 'An assignment is running, so the cache stays until it ends.', 'Stop it from its card on the board, or wait for it to finish, then wipe.');
+          if (options.assignments?.queue.busy) throw new HttpError(409, 'An agent run is under way, so the cache stays until it ends.', 'Stop it from its card on the board, or wait for it to finish, then wipe.');
           syncer().wipe();
           options.assignments?.queue.wipe();
         } catch (e) {

@@ -74,8 +74,8 @@ export function checkAssignSettings(input: unknown): AssignSettings {
   const extra = Object.keys(o).filter((k) => k !== 'concurrent' && k !== 'timeLimitMinutes');
   if (extra.length) throw new AssignError(`The assignment settings have no ${extra.map((k) => JSON.stringify(k)).join(', ')}.`, shape);
   const whole = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max;
-  if (!whole(o.concurrent, MAX_CONCURRENT)) throw new AssignError(`concurrent is how many assignments run at once, a whole number from 1 to ${MAX_CONCURRENT}.`, shape);
-  if (!whole(o.timeLimitMinutes, MAX_TIME_LIMIT_MINUTES)) throw new AssignError(`timeLimitMinutes is how long one assignment may run, a whole number of minutes from 1 to ${MAX_TIME_LIMIT_MINUTES}.`, shape);
+  if (!whole(o.concurrent, MAX_CONCURRENT)) throw new AssignError(`concurrent is how many agent runs go at once, a whole number from 1 to ${MAX_CONCURRENT}.`, shape);
+  if (!whole(o.timeLimitMinutes, MAX_TIME_LIMIT_MINUTES)) throw new AssignError(`timeLimitMinutes is how long one agent run may take, a whole number of minutes from 1 to ${MAX_TIME_LIMIT_MINUTES}.`, shape);
   return { concurrent: o.concurrent as number, timeLimitMinutes: o.timeLimitMinutes as number };
 }
 

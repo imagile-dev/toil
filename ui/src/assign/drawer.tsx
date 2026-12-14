@@ -487,7 +487,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
           <p className="note">
             {a.renews && (
               <>
-                This renews an earlier assignment on the same item, which started on older instructions; what it left was in this run's prompt.{' '}
+                This renews an earlier run on the same item, which started on older instructions; what it left was in this run's prompt.{' '}
                 <NavButton href={assignmentHref(a.toilProject, a.renews)} kind="quiet" size="sm">
                   Open the earlier one
                 </NavButton>{' '}
@@ -898,7 +898,7 @@ function StartedOn({ a }: { a: AssignmentRecord }) {
           {ADAPTER_NAME[on.adapter]}, {on.model ?? "the CLI's default model"}
         </dd>
         <dt>Skills</dt>
-        <dd>{on.skills.length ? on.skills.join(', ') : 'none: Toil UI gives an assigned agent its tools and prompt only'}</dd>
+        <dd>{on.skills.length ? on.skills.join(', ') : 'none: Toil UI gives the agent its tools and prompt only'}</dd>
         <dt>Tools</dt>
         <dd className="any-break">{on.tools.join(', ')}</dd>
         <dt>Toil project</dt>

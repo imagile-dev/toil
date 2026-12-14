@@ -217,9 +217,9 @@ export function AgentsSidebar() {
       )}
       {list && !rest.length && (
         <p className="note">
-          Nothing assigned yet.{' '}
+          Nothing sent to an agent yet.{' '}
           <NavButton href={boardHref(toilProject.name)} size="sm">
-            Assign from the board
+            Send one from the board
           </NavButton>
         </p>
       )}

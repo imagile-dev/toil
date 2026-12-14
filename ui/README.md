@@ -1614,7 +1614,9 @@ the vendor's own bill is the authority.
 From the board, a work item can be given to Claude, GitHub Copilot or Codex: **Send to
 agent…** in its card's menu (right-click the card, long-press it, or press M while
 it has focus), or from the item's page. The agent works on the subscription you already
-have, and nothing it proposes leaves this machine until you apply it.
+have, and nothing it proposes leaves this machine until you apply it. The screen calls
+each such piece of work an **agent run**; this reference and the server's API call its
+record an *assignment*, and mean the same thing.
 
 There is no separate page for an agent's work. The card on the board shows the step the
 agent is on, the agent mark and one line saying what it is doing now. Pressing that line

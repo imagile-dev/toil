@@ -493,7 +493,7 @@ export function taskActions(o: TaskActionOptions) {
         if (mode === 'verify') {
           const done = others.concat().some((a) => a.item === item.id && a.branch && (a.branch.files.length || a.branch.commits?.length));
           const folder = mine ? worktreeFolder(o.dataDir, toilProject, mine.name, item.source.key) : null;
-          if (!done && !(folder && hasFolder(folder))) out.push({ kind: 'no-change', level: 'warn', text: `Toil UI holds no change for ${item.source.key} yet: its folder hasn't been made.`, fix: 'Run the Implement step first. Started now, Check can only say there is nothing to check.' });
+          if (!done && !(folder && hasFolder(folder))) out.push({ kind: 'no-change', level: 'warn', text: `Toil UI holds no change for ${item.source.key} yet: its folder hasn't been made.`, fix: 'Run the Implement step first. Started now, Verify can only say there is nothing to verify.' });
         }
         if (!task.instructions) out.push({ kind: 'instructions', level: 'warn', text: `${toilProject} has no saved project instructions, so the agent finds out for itself how the project is built and tested.`, fix: "Draft them under Settings, Toil projects, AI agents, and save what you agree with." });
       }

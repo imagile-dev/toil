@@ -177,7 +177,7 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
             <summary><SummaryChevron />Advanced: models, program path and endpoint</summary>
             <fieldset className="agent-models">
               <legend>Models, each empty for its program's default</legend>
-              <p className="note">Each one runs with its own model, whether it answers by default, in a chat switched to it, or on an assignment.</p>
+              <p className="note">Each one runs with its own model, whether it answers by default, in a chat switched to it, or on a run you sent it.</p>
               {status.adapters.map((a) => (
                 <TextField key={a.name} className="field-text" value={modelFor(form, a.name) ?? ''} onChange={(v) => setModel(form, a.name, v)}>
                   <Label>{a.label}'s model</Label>

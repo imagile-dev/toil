@@ -494,7 +494,7 @@ export class AssignmentQueue {
   /** Starts a tracker-queued assignment, which waits for this. */
   async start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment> {
     const r = this.mutable(id);
-    if (r.state !== 'queued' || r.waiting !== 'start') throw new AssignError(`Assignment ${id} isn't waiting for Start: it is ${r.state}.`, 'Only a run the tracker queued waits for a person to start it.', 409);
+    if (r.state !== 'queued' || r.waiting !== 'start') throw new AssignError(`Run ${id} isn't waiting for Start: it is ${r.state}.`, 'Only a run the tracker queued waits for a person to start it.', 409);
     const chosen = adapter ?? r.adapter;
     if (!chosen) throw new AssignError('Choose an agent to start this run.', 'Pick Claude, Copilot or Codex in the dialog, then press Start.');
     if (!ADAPTERS.includes(chosen)) throw new AssignError(`${String(chosen)} isn't an adapter.`, 'Choose claude, copilot or codex.');
@@ -518,7 +518,7 @@ export class AssignmentQueue {
    */
   answer(id: string, text: unknown): Assignment {
     const r = this.mutable(id);
-    if (!r.ask || r.ask.answer) throw new AssignError(`Assignment ${id} isn't waiting on an answer.`, 'Only a run that stopped on a question takes one.', 409);
+    if (!r.ask || r.ask.answer) throw new AssignError(`Run ${id} isn't waiting on an answer.`, 'Only a run that stopped on a question takes one.', 409);
     if (typeof text !== 'string' || !text.trim()) throw new AssignError('Write an answer first.', 'Send { "id": "<assignment id>", "text": "<your answer>" }.');
     if (text.length > MAX_ANSWER) throw new AssignError(`An answer is at most ${MAX_ANSWER} characters.`, 'Shorten it; the agent can ask again.');
     if (!r.adapter) throw new AssignError('That run has no agent to start again on.', 'Send the item to an agent again, choosing one.');
@@ -541,7 +541,7 @@ export class AssignmentQueue {
   /** A step's work, idle: what commit, push and keeping a plan all need. */
   private idle(id: string, what: string): AssignmentRecord {
     const r = this.mutable(id);
-    if (this.running.has(id) || r.state === 'queued') throw new AssignError(`Assignment ${id} is ${r.state}, so there is nothing to ${what} yet.`, 'Wait for the run to finish, or stop it.', 409);
+    if (this.running.has(id) || r.state === 'queued') throw new AssignError(`Run ${id} is ${r.state}, so there is nothing to ${what} yet.`, 'Wait for the run to finish, or stop it.', 409);
     return r;
   }
 
@@ -644,7 +644,7 @@ export class AssignmentQueue {
       run.abort('cancelled');
       return this.summary(r);
     }
-    if (r.state !== 'queued') throw new AssignError(`Assignment ${id} is ${r.state}, so there is nothing to stop.`, 'Only a queued or working run can be stopped.', 409);
+    if (r.state !== 'queued') throw new AssignError(`Run ${id} is ${r.state}, so there is nothing to stop.`, 'Only a queued or working run can be stopped.', 409);
     this.end(r, 'failed', { reason: 'cancelled', message: 'Taken off the queue by a person before it started.', fix: null });
     return this.summary(r);
   }
@@ -653,7 +653,7 @@ export class AssignmentQueue {
   async apply(id: string, proposalId: string): Promise<Assignment> {
     const r = this.mutable(id);
     const p = r.proposals.find((x) => x.id === proposalId);
-    if (!p) throw new AssignError(`Assignment ${id} has no proposal ${proposalId}.`, 'Reload it; its proposals are listed in its drawer on the board.', 404);
+    if (!p) throw new AssignError(`Run ${id} has no proposal ${proposalId}.`, 'Reload it; its proposals are listed in its drawer on the board.', 404);
     if (p.status === 'applied') throw new AssignError(`That proposal was applied ${p.outcome?.at ?? 'already'}.`, 'Nothing to do: it is in the tracker.', 409);
     if (p.status === 'dismissed') throw new AssignError('That proposal was dismissed.', 'Send the item to an agent again for a fresh proposal.', 409);
     if (!p.command || !p.input) throw new AssignError("toil has no command for this proposal, so there is nothing to apply here.", p.note ?? 'Make the change by hand.');
@@ -730,7 +730,7 @@ export class AssignmentQueue {
   dismiss(id: string, proposalId: string): Assignment {
     const r = this.mutable(id);
     const p = r.proposals.find((x) => x.id === proposalId);
-    if (!p) throw new AssignError(`Assignment ${id} has no proposal ${proposalId}.`, 'Reload it; its proposals are listed in its drawer on the board.', 404);
+    if (!p) throw new AssignError(`Run ${id} has no proposal ${proposalId}.`, 'Reload it; its proposals are listed in its drawer on the board.', 404);
     if (!pending(p) && p.status !== 'failed') throw new AssignError(`That proposal is ${p.status}.`, 'Only a proposal still waiting can be dismissed.', 409);
     p.status = 'dismissed';
     this.note(r, 'proposal', `Dismissed: ${p.title}`);
@@ -741,7 +741,7 @@ export class AssignmentQueue {
   /** A person has read the questions and the report: done, with any proposal left dismissed. */
   finish(id: string): Assignment {
     const r = this.mutable(id);
-    if (r.state !== 'needs-you') throw new AssignError(`Assignment ${id} is ${r.state}, not waiting on you.`, 'Only a run that needs you can be marked reviewed.', 409);
+    if (r.state !== 'needs-you') throw new AssignError(`Run ${id} is ${r.state}, not waiting on you.`, 'Only a run that needs you can be marked reviewed.', 409);
     for (const p of r.proposals) if (pending(p)) p.status = 'dismissed';
     r.questions = [];
     this.note(r, 'note', 'Marked reviewed by a person.');
@@ -875,7 +875,7 @@ export class AssignmentQueue {
     };
     const who = o.renews
       ? `Renewed by a person in Toil UI from ${o.renews}, on ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}, with what that run left as context.`
-      : o.origin === 'tracker' ? `Queued by the tracker (${o.trigger}); it starts only when a person presses Start.` : `Assigned by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.consent ? ', with their yes to the sandbox for this run' : ''}.`;
+      : o.origin === 'tracker' ? `Queued by the tracker (${o.trigger}); it starts only when a person presses Start.` : `Sent by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.consent ? ', with their yes to the sandbox for this run' : ''}.`;
     record.transcript.push({ at, kind: 'note', title: who });
     this.records.set(record.id, record);
     this.save(record, 'created', null, who);

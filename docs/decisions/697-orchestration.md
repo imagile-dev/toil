@@ -341,7 +341,13 @@ overturn.
   (`moveProjectCode`, `ui/server/git.ts`): the two folders move, git's two pointers to
   each worktree are rewritten in place with no git run, and each run's record takes
   the new paths. Before, the next step started an empty copy under the new name and
-  Commit looked where nothing was. A name already taken moves nothing and says so.
+  Commit looked where nothing was. Its privately kept plans (`<data>/plans/<name>`) move
+  too. Both of git's pointers are written afresh as absolute paths, so one git wrote as
+  a relative path is replaced like any other (a pointer left stale would have the next
+  step clear the folder). All three folders move or none does: every destination is
+  checked first, and a move that fails part-way is put back. The short temp folder a
+  task's sandbox used is named from the old path and is left behind; the next run makes
+  a new one.
 - **A plan kept in the repository is said to be Toil UI's record** in the Implement
   and Verify prompts, so an item's "no other file may change" doesn't count it (the
   live run's Verify reported "Partly done" over it).
@@ -351,7 +357,8 @@ overturn.
 - **A request path of slashes is a 4xx, not a 500** (`ui/server/server.ts`): `//` alone
   is no address to URL, and `//host/x` another host's.
 - **On screen a record is an "agent run"**, not an "assignment", in errors, progress
-  text, limits and the drawer. The API's paths and the code's names keep `assignment`.
+  text, limits and the drawer. The API's paths and the code's names keep `assignment`,
+  and `ui/README.md` keeps the word as its own term, saying once that the two are one.
 - **Left alone:** Toil UI still signs Codex in only from its `auth.json`. A Codex that
   keeps its sign-in in the OS credential store gets the error that names the fix
   (`cli_auth_credentials_store = "file"`, or `CODEX_API_KEY`); reading the store for it

@@ -118,7 +118,7 @@ export class CodeService {
     this.git = o.git ?? serverGit();
   }
 
-  /** A toil project renamed: its clones and worktrees follow it. Returns how an old path under them reads now. */
+  /** A toil project renamed: its clones, worktrees and privately kept plans follow it. Returns how an old path under them reads now. */
   rename(from: string, to: string): (path: string) => string {
     this.histories.clear();
     return moveProjectCode(this.o.dataDir, from, to);

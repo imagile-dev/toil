@@ -2,7 +2,7 @@
 import { mapOwi, registry } from '@imagile-dev/toil/api';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, posix, win32 } from 'node:path';
+import { join, posix, relative, win32 } from 'node:path';
 import * as zod from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
@@ -1541,22 +1541,35 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     expect(git(source, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('main');
   }, 30_000);
 
-  it("moves a renamed Toil project's clone and worktrees, so git still finds the task's branch and the record its folder", async () => {
+  it("moves a renamed Toil project's clone, worktrees and plans, so git still finds the task's branch and the record its folder", async () => {
     const { dataDir, a, actions, item } = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'));
+    const old = worktreeFolder(dataDir, 'card-payments', 'payments-core', 'PAY-107');
+    const admin = gitDirOf(old, cloneFolder(dataDir, 'card-payments', 'payments-core'))!;
+    // A git set to write relative pointers leaves one no prefix can match: the move writes both pointers afresh.
+    writeFileSync(join(admin, 'gitdir'), `${relative(admin, join(old, '.git')).replace(/\\/g, '/')}\n`);
+    mkdirSync(join(dataDir, 'plans', 'card-payments', 'PAY-107'), { recursive: true });
+    writeFileSync(join(dataDir, 'plans', 'card-payments', 'PAY-107', 'plan.md'), 'the plan\n');
+    // A destination already taken moves nothing at all, the folders checked before it included.
+    mkdirSync(join(dataDir, 'plans', 'taken'), { recursive: true });
+    expect(() => moveProjectCode(dataDir, 'card-payments', 'taken')).toThrow(/already there/);
+    expect(existsSync(cloneFolder(dataDir, 'card-payments', 'payments-core'))).toBe(true);
+    expect(existsSync(old)).toBe(true);
+
     const path = moveProjectCode(dataDir, 'card-payments', 'cards');
     const folder = worktreeFolder(dataDir, 'cards', 'payments-core', 'PAY-107');
     expect(existsSync(join(dataDir, 'cache', 'worktrees', 'card-payments'))).toBe(false);
+    expect(readFileSync(join(dataDir, 'plans', 'cards', 'PAY-107', 'plan.md'), 'utf8')).toBe('the plan\n');
     expect(realpathSync(path(a.worktree!.folder))).toBe(realpathSync(folder));
-    // git's own pointers were rewritten: the clone knows the worktree where it is now, and the worktree answers git.
+    // git's own pointers were written afresh: the clone knows the worktree where it is now, and the worktree answers git.
     expect(gitDirOf(folder, cloneFolder(dataDir, 'cards', 'payments-core'))).not.toBeNull();
     expect(git(folder, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('toil/PAY-107');
     expect(git(folder, 'status', '--short')).toContain('README.md');
-    // The record follows, so Commit still works from the card.
+    // The record follows, so Commit still works from the card, and the work the agent left is still there.
     const moved = { ...a, toilProject: 'cards', worktree: { ...a.worktree!, folder: path(a.worktree!.folder), gitDir: path(a.worktree!.gitDir!), clone: path(a.worktree!.clone!) }, branch: { ...a.branch!, folder: path(a.branch!.folder) } } as Assignment;
     expect((await actions.commit(moved, item)).commits).toHaveLength(1);
-    // A second move onto a name already taken moves nothing.
-    mkdirSync(join(dataDir, 'cache', 'repos', 'taken'), { recursive: true });
-    expect(() => moveProjectCode(dataDir, 'cards', 'taken')).toThrow(/already there/);
+    expect(readFileSync(join(folder, 'README.md'), 'utf8')).toBe('one\ntwo\n');
+    // The same name again, or one that reads the same on disk, is no move.
+    expect(moveProjectCode(dataDir, 'cards', 'cards')('/x')).toBe('/x');
   }, 30_000);
 
   it("refuses the commit when the folder changed after the card read it, and names a file the diff can't show", async () => {
