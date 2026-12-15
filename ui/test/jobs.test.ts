@@ -17,8 +17,9 @@ const real = new Map(registry.commands.map((c) => [c.name, c]));
 describe('the jobs are the skill workflow pages', () => {
   it('offers exactly the pages that have a face, in the issue order, with frontmatter read as the page wrote it', () => {
     expect(JOBS.map((j) => j.id)).toEqual(['review', 'ship', 'map-codebase', 'classify']);
-    // Refine is a step an agent runs from the board, in the drawer, not a job page of its own.
-    const pageFiles = readdirSync(pages).filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'refine.md');
+    // The steps (Refine, Plan, Implement, Verify, and Refine over a backlog) run from the board and the Backlog, not as job pages of their own.
+    const steps = ['refine.md', 'refine-backlog.md', 'plan.md', 'implement.md', 'verify.md'];
+    const pageFiles = readdirSync(pages).filter((f) => f.endsWith('.md') && f !== 'README.md' && !steps.includes(f));
     expect(pageFiles.map((f) => f.replace('.md', '')).sort()).toEqual([...JOBS.map((j) => j.id)].sort());
     const review = jobOf('review')!;
     expect(review.role).toBe('reviewer');
