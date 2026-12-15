@@ -43,8 +43,9 @@ import { usePlain } from '../plain-words.ts';
 import { matches, typingIn } from '../shortcuts.ts';
 import { nextStep, stepLabel } from './card.ts';
 import { useAssignmentRecord, useAssignments } from './live.ts';
-import { ADAPTER_NAME, MAX_INTERVIEW_ANSWER, OUTCOME_LABEL, PLAN_STORAGE_INFO, answerWords, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, pending, renewRefusal, runMs, runText, worksInCode, writesPlan, type Assignment, type AssignmentRecord, type AssignMode, type Branch, type InterviewAnswer, type InterviewQuestion, type Plan, type TranscriptEntry } from './model.ts';
+import { ADAPTER_NAME, MAX_INTERVIEW_ANSWER, OUTCOME_LABEL, PLAN_STORAGE_INFO, answerWords, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, pending, renewRefusal, rewriteOf, runMs, runText, worksInCode, writesPlan, type Assignment, type AssignmentRecord, type AssignMode, type Branch, type InterviewAnswer, type InterviewQuestion, type Plan, type TranscriptEntry } from './model.ts';
 import { AssignedCard, CheckAgain } from './proposals.tsx';
+import { RulesCheckLine, checkFor, missedRuleLines } from './rules-check.tsx';
 import { markSeen } from './seen.ts';
 import { AssignModal, ClarifySettingsButton, Findings, StateChip, assignmentHref, usageText } from './views.tsx';
 import './assign.css';
@@ -228,6 +229,11 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
   const following = nextStep(a);
   const refused = renewRefusal(a);
   const canRenew = Boolean(a.stale && !refused);
+  // The rewrite of the item, and how it stands against the ticket rules: each rule it misses is also still unknown.
+  const rewrite = rewriteOf(a);
+  const check = rewrite ? checkFor(a, rewrite.id) : null;
+  const missedRules = missedRuleLines(check);
+  const unknowns = [...a.questions, ...missedRules];
   // Where the task's copy of the code is: one step in, under Run details, since the branch is what a person acts on.
   const folder = a.branch?.folder ?? a.worktree?.folder ?? null;
 
@@ -266,7 +272,17 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
             }
             onDismiss={() => act(`proposal:${p.id}`, `Dismissed: ${p.title}.`, () => api.dismiss(a.id, p.id))}
             recheck={a.rules?.length && p.id === appliedOnes[0]?.id ? <CheckAgain a={a} /> : null}
-            after={p.id === a.proposals[0]!.id && writesPlan(a) && !inRun ? <PlanLine a={a} /> : null}
+            after={
+              <>
+                {p.id === rewrite?.id && (
+                  <>
+                    <Outcome said={said} at="rules-check" />
+                    <RulesCheckLine a={a} check={check} toilProject={a.toilProject} busy={busy} onCheck={api.checkRules ? () => act('rules-check', 'Checking the rewrite against the ticket rules.', () => api.checkRules!(a.id)) : undefined} />
+                  </>
+                )}
+                {p.id === a.proposals[0]!.id && writesPlan(a) && !inRun ? <PlanLine a={a} /> : null}
+              </>
+            }
           />
         </Fragment>
       ))}
@@ -425,21 +441,21 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
         {proposalsFirst && a.state === 'needs-you' && !asked && !interview && !unsettled && <div className="assign-actions assign-actions--after">{markReviewed('reviewed')}</div>}
         <Outcome said={said} at="reviewed" />
 
-        {a.questions.length > 0 && everyApplied ? (
+        {unknowns.length > 0 && everyApplied ? (
           // Once every change is in, the questions are no longer the reader's next step, only what the team still owes an answer on.
           <ul className="rows assign-confirm" data-still-to-confirm="">
-            {a.questions.map((q, i) => (
+            {unknowns.map((q, i) => (
               <li key={i} className="note">
                 Still to confirm with the team: <Cited text={q} chips />
               </li>
             ))}
           </ul>
         ) : (
-          a.questions.length > 0 && (
+          unknowns.length > 0 && (
             <section className="agent-part" aria-labelledby="assign-questions">
-              <h3 id="assign-questions">{clarifying ? 'Still unknown' : 'Questions for you'}</h3>
+              <h3 id="assign-questions">{clarifying || (missedRules.length > 0 && a.questions.length === 0) ? 'Still unknown' : 'Questions for you'}</h3>
               <ul className="rows">
-                {a.questions.map((q, i) => (
+                {unknowns.map((q, i) => (
                   <li key={i}>
                     <Cited text={q} chips />
                   </li>

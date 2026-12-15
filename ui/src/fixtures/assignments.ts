@@ -28,6 +28,8 @@ import { findingsFor } from '../assign/checks.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
 import { sampleAnswerUsage } from './model-usage.ts';
 import { fixtureStandards } from './standards.ts';
+import { TOIL_PROJECTS } from './toil-projects.ts';
+import { standardTitle } from '../rules.ts';
 import type { Fingerprint } from '../fingerprint.ts';
 
 /** A sample transcript's first line, worded as the queue words a real one (assign/queue.ts): the step by its on-screen name, never the mode's id. */
@@ -246,22 +248,30 @@ export function ruleFix(toilProject: string, item: WorkItem, rules: readonly Ass
   };
 }
 
+/** The ticket rule sets a sample Toil project names, in its order: what its Clarify asks about and writes to. */
+export const sampleRuleSets = (toilProject: string): readonly string[] => TOIL_PROJECTS.find((d) => d.name === toilProject)?.standards?.use ?? [];
+
+/** How the sample writes acceptance criteria: in the form the Toil project's ticket rules ask for, else a checklist. */
+const criteriaShape = (use: readonly string[]): 'scenario' | 'checklist' => (use.includes('gherkin') && !use.includes('acceptance-checklist') ? 'scenario' : 'checklist');
+
 /**
  * The sample's Clarify interview: three questions a run that read the item, its parent and the code might ask, each with
  * why it matters and a suggestion with its source, and one it has nothing to suggest for, so "I don't know" has a use.
+ * Each serves a ticket rule the item misses, named in its why, or one of the ready checks where no rule speaks to it.
  */
-export function clarifyQuestions(item: WorkItem): InterviewQuestion[] {
+export function clarifyQuestions(item: WorkItem, use: readonly string[] = []): InterviewQuestion[] {
+  const criteriaRule = use.includes('acceptance-checklist') ? 'acceptance-checklist' : use.includes('gherkin') ? 'gherkin' : null;
   return [
     {
-      question: 'Who is this for: who notices when it works?',
-      why: 'The story names who gets the change, so the criteria can test what they see.',
+      question: use.includes('user-story') ? 'Who is this for, and why does it matter to them?' : 'Who is this for: who notices when it works?',
+      why: use.includes('user-story') ? `Your ticket rule "${standardTitle('user-story')}" asks who gets the change and why.` : 'The story names who gets the change, so the criteria can test what they see.',
       suggestion: 'A customer paying by card at checkout.',
       source: item.parent ?? item.id,
       choices: ['A customer paying by card at checkout.', 'A merchant reading their payments report.', 'The support team answering a payment question.'],
     },
     {
       question: `How would someone know "${item.title}" works?`,
-      why: 'Each answer becomes one acceptance criterion a person can test.',
+      why: criteriaRule ? `Your ticket rule "${standardTitle(criteriaRule)}" asks for these: each answer becomes ${criteriaShape(use) === 'scenario' ? 'one Then line of a scenario' : 'one line of the checklist'}.` : 'Each answer becomes one acceptance criterion a person can test.',
       suggestion: 'The payment goes through once, the customer sees a receipt, and a failure shows its reason with nothing charged.',
       source: 'payments-core/src/gateway',
       choices: [],
@@ -276,7 +286,11 @@ export function clarifyQuestions(item: WorkItem): InterviewQuestion[] {
   ];
 }
 
-/** The rewrite the sample's Clarify proposes from the answers: the story, a checklist of criteria, and what it leaves out. */
+/**
+ * The rewrite the sample's Clarify proposes from the answers: the story, the criteria in the form the Toil project's
+ * ticket rules ask for (Given/When/Then for gherkin, a checklist otherwise), and what it leaves out. Toil UI's rules
+ * check then judges it: criteria nobody could give leave the criteria rule missed, which the card says.
+ */
 export function clarifyRewrite(toilProject: string, item: WorkItem, round: Interview, criteriaField: string | null): { proposal: Proposal; questions: string[] } {
   const key = item.source.key;
   const said = round.questions.map((q, i) => ({ q, a: round.answers?.items[i] ?? { kind: 'unknown' as const, text: '' } }));
@@ -286,13 +300,19 @@ export function clarifyRewrite(toilProject: string, item: WorkItem, round: Inter
   const out = known(2);
   // Nobody said why it matters, so the story stops at what they want and the why is asked for: the sample invents no "so that".
   const story = who ? `As ${who.charAt(0).toLowerCase()}${who.slice(1)}, I want this: ${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}.` : `${item.title}.`;
-  const criteria = works
+  const outcomes = works
     ? works
         .split(/,\s*(?:and\s+)?|\s+and\s+/)
         .map((c) => c.trim())
         .filter(Boolean)
-        .map((c) => `- ${c.charAt(0).toUpperCase()}${c.slice(1)}.`)
     : [];
+  const scenario = criteriaShape(sampleRuleSets(toilProject)) === 'scenario';
+  const lower = (t: string) => `${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+  const criteria = !outcomes.length
+    ? []
+    : scenario
+      ? [`Scenario: ${item.title}`, `  Given ${who ? lower(who) : 'a customer at checkout'}`, `  When they ${lower(item.title)}`, ...outcomes.map((c, i) => `  ${i === 0 ? 'Then' : 'And'} ${lower(c)}`)]
+      : outcomes.map((c) => `- ${c.charAt(0).toUpperCase()}${c.slice(1)}.`);
   const description = [story, ...(criteriaField || !criteria.length ? [] : ['', 'Acceptance criteria:', ...criteria]), ...(out ? ['', 'Out of scope:', `- ${out}.`] : [])].join('\n');
   const jira = item.source.area.startsWith('jira');
   const questions = [
@@ -571,7 +591,7 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
         const answered = a.interviewed?.filter((r) => r.answers) ?? [];
         const ran = { usage, startedOn: startedOn(item.id, a.adapter!, FIXTURE_NOW, [...READ_TOOLS, 'code_files', 'code_search', 'code_read']), branch: null };
         // The first run reads and asks; the one the answers start drafts.
-        if (!answered.length) return { report: { parts: [{ text: `Asked three questions about ${cite}: who it is for, how anyone would know it works, and what it leaves out. The sample's canned interview; a real run asks only what the item, its neighbours and the code don't settle.` }], citations: [item.id], unverified: [], warnings: [] }, proposals: [], questions: [], interview: clarifyQuestions(item), ...ran };
+        if (!answered.length) return { report: { parts: [{ text: `Asked three questions about ${cite}: who it is for, how anyone would know it works, and what it leaves out. The sample's canned interview; a real run asks only what the item, its neighbours and the code don't settle.` }], citations: [item.id], unverified: [], warnings: [] }, proposals: [], questions: [], interview: clarifyQuestions(item, sampleRuleSets(a.toilProject)), ...ran };
         const rewrite = clarifyRewrite(a.toilProject, item, answered.at(-1)!, criteriaField(a.toilProject, item.source.area));
         const planned = writesPlan(a);
         return {
@@ -697,6 +717,7 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
       repos: async (toilProject) => repos(toilProject),
       apply: async (_a, p) => refuse(p.command ?? 'that'),
       ruleFor: (toilProject, item, standard, rule) => rules.ruleFor(toilProject, item, standard, rule),
+      checkRewrite: (toilProject, item) => rules.checkRewrite(toilProject, item),
       settings: () => SAMPLE_ASSIGN_SETTINGS,
       current: () => SAMPLE_FINGERPRINT_NOW,
       task: async (toilProject) => sampleTask(toilProject, repos(toilProject).length),
@@ -738,6 +759,7 @@ export function fixtureAssignments(o: { delay?: number } = {}): AssignmentsApi {
     findings: async (r, except) => (await q()).findings(r, except),
     answer: async (id, text) => (await q()).answer(id, text),
     interview: async (id, answers) => (await q()).interview(id, answers),
+    checkRules: async (id) => (await q()).checkRewrite(id),
     keepPlan: async (id) => (await q()).keepPlan(id),
     commit: async (id) => (await q()).commit(id),
     push: async (id) => (await q()).push(id),

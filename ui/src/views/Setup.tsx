@@ -38,7 +38,9 @@ import { LoginForm, NewConnectionForm, ReadOnlySwitch } from './settings/Connect
 import { FieldsStep } from './settings/FindFields.tsx';
 import { testSentence, type ConnectionTestData } from '../connection-test.ts';
 import { ChangeForm, ChoiceRadios, OutcomeLine, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './settings/parts.tsx';
-import { addRepos, linkTools, withJiraKey, type RepoResult } from './project-create.ts';
+import { addRepos, chooseRules, linkTools, withJiraKey, type RepoResult } from './project-create.ts';
+import { RulesPick } from './rules-pick.tsx';
+import { RECOMMENDED_STANDARDS } from '../rules.ts';
 import { LookAround, OfferSampleContext } from '../sample-mode.tsx';
 import { JiraKeyField, NamedJiraLine, useNamedJira } from './jira-key.tsx';
 import './setup.css';
@@ -460,6 +462,7 @@ function NewProject({ config, link, onChosen, reload, onCreated, jiraKey }: { co
   const [rows, setRows] = useState<string[]>(['']);
   const [results, setResults] = useState<RepoResult[]>([]);
   const [saved, setSaved] = useState<string | null>(null);
+  const [rules, setRules] = useState<string[]>([...RECOMMENDED_STANDARDS]);
   const dupes = locationProblems(rows);
   const filled = rows.map((r) => r.trim()).filter((r) => r !== '');
   const retry = async () => {
@@ -483,11 +486,12 @@ function NewProject({ config, link, onChosen, reload, onCreated, jiraKey }: { co
           const r = await addRepos(config, name, filled);
           setResults(r);
           const l = await link(name);
+          const ruled = await chooseRules(config, name, rules);
           onChosen(name);
           await reload();
           if (l.ok) onCreated();
           const bad = r.filter((x) => !x.ok);
-          const prefix = `${name} was created.${bad.length ? ` ${bad.length} of ${r.length} folders or addresses were not added, listed below.` : ''}`;
+          const prefix = `${name} was created.${bad.length ? ` ${bad.length} of ${r.length} folders or addresses were not added, listed below.` : ''}${ruled.ok ? '' : ` Its ticket rules weren't chosen (${ruled.message}); choose them under Settings, Ticket rules.`}`;
           return l.ok ? { ...l, message: `${prefix} ${l.message}` } : { ...l, message: `${prefix} Linking failed: ${l.message}` };
         }}
       >
@@ -521,6 +525,7 @@ function NewProject({ config, link, onChosen, reload, onCreated, jiraKey }: { co
           </p>
         </fieldset>
         {jiraKey && <JiraKeyField value={jiraKey.value} onChange={jiraKey.onChange} attr="data-setup-jira-key" />}
+        <RulesPick value={rules} onChange={setRules} attr="data-setup-rules" />
         <p className="note" data-setup-writes="">
           Creating it saves one small file on this computer, and nothing in the folders or repositories you list.
         </p>

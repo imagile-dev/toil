@@ -263,6 +263,8 @@ async function main(): Promise<number> {
       takes: precondition,
       // "Fix with AI agent" (#657) is held to the rule as the AI agent judged it on the item's current text.
       ruleFor: (toilProject, item, standard, rule) => standards.ruleFor(toilProject, item, standard, rule),
+      // A Clarify's rewrite is judged against the rules as soon as it is ready: a separate call, the Ready check's own judging.
+      checkRewrite: (toilProject, item, signal) => standards.checkRewrite(toilProject, item, signal),
       settings: () => queueSettings(dataDir),
       ...(fingerprints ? { current: (toilProject: string, mode: Parameters<typeof assignmentPrompts>[0]) => fingerprints!.current(toilProject, assignmentPrompts(mode)), restartNeeded: () => fingerprints!.restartNeeded() } : {}),
       now: () => new Date().toISOString(),

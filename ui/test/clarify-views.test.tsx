@@ -99,7 +99,7 @@ describe("Clarify's interview in the drawer", () => {
 });
 
 describe("a Clarify's rewrite in the drawer", () => {
-  it('settles on Apply or Dismiss, says what is still unknown and what became of the build plan, and draws the criteria as a list', async () => {
+  it('settles on Apply or Dismiss, says how it stands against the ticket rules, what is still unknown and what became of the build plan', async () => {
     const api = fixtureAssignments({ delay: 0 });
     const a = await rewritten(api);
     await open(`#/project/card-payments/board?agent=${a.id}`, { assignments: api });
@@ -109,9 +109,18 @@ describe("a Clarify's rewrite in the drawer", () => {
     // Every field is empty now, so there is no Now column, and each name says so.
     expect(within(card).queryByRole('columnheader', { name: 'Now' })).toBeNull();
     expect(within(card).getAllByRole('rowheader')[0]!.textContent).toMatch(/Description \(empty now\)$/);
-    // The checklist reads as a list.
-    expect(card.querySelectorAll('.assign-after__list li').length).toBeGreaterThan(1);
+    // card-payments holds stories to Given/When/Then, so the criteria are a scenario.
+    expect(card.textContent).toContain('Then the payment goes through once');
     expect(card.textContent).toContain('your answers');
+    // Checked against the rules in a call of its own, before it is applied: the agent's reading, with who and when.
+    const check = await waitFor(() => {
+      const c = card.querySelector<HTMLElement>('[data-rules-check="met"]');
+      expect(c).not.toBeNull();
+      return c!;
+    }, { timeout: 4000 });
+    expect(check.textContent).toContain('Meets 1 of 1 ticket rule.');
+    expect(check.textContent).toMatch(/'s reading, /);
+    expect(within(check).getByRole('button', { name: /Check again/ }).querySelector('.agent-mark, [data-agent-mark]')).not.toBeNull();
     // While the rewrite waits, Apply and Dismiss settle the run.
     expect(screen.queryByRole('button', { name: 'Mark reviewed' })).toBeNull();
     // What became of the build plan, under Apply, with the press that shows it.
@@ -168,32 +177,33 @@ describe('How items are clarified, in settings', () => {
       expect(p).not.toBeNull();
       return p!;
     }, { timeout: 4000 });
-    expect((within(part).getByRole('radio', { name: /^User story/ }) as HTMLInputElement).checked).toBe(true);
-    expect((within(part).getByRole('radio', { name: /^Checklist/ }) as HTMLInputElement).checked).toBe(true);
     expect((within(part).getByRole('checkbox', { name: 'Also write the build plan' }) as HTMLInputElement).checked).toBe(true);
-    // Short choices with a default are compact rows: the default is said in muted words, not in the name.
-    expect(part.querySelectorAll('.choice-row').length).toBe(4);
-    expect(part.textContent).not.toContain('(the default)');
-    expect(within(part).getByRole('radio', { name: /^Short paragraph/ })).toBeTruthy();
+    // No formats or always-ask questions of its own: the ticket rules are the one definition of a ready item.
+    expect(within(part).queryAllByRole('radio')).toHaveLength(0);
+    expect(within(part).queryByRole('textbox', { name: 'Questions we always ask' })).toBeNull();
+    const holds = await waitFor(() => {
+      const h = part.querySelector<HTMLElement>('[data-clarify-holds]');
+      expect(h?.textContent).toContain('Given/When/Then acceptance criteria');
+      return h!;
+    });
+    expect(holds.textContent).toContain('A bug that can be reproduced');
+    expect(within(holds).getByRole('link', { name: 'Ticket rules' }).getAttribute('href')).toBe('#/settings/rules/card-payments');
+    expect(within(holds).getByRole('link', { name: 'Add a rule' }).getAttribute('href')).toBe('#/settings/rules/card-payments/+add');
     expect((within(part).getByRole('textbox', { name: 'How we like items written' }) as HTMLTextAreaElement).placeholder).toBe('Always name the customer. Keep criteria to five or fewer.');
-    expect((within(part).getByRole('textbox', { name: 'Questions we always ask' }) as HTMLTextAreaElement).placeholder).toBe('Does this need a feature flag?');
-    expect(part.textContent).toContain('The rewrite follows your ticket rules.');
     const preview = () => part.querySelector('[data-clarify-preview] pre')!.textContent!;
-    expect(preview()).toContain('as a checklist');
+    // The preview carries the Toil project's own rules, fenced as data, and the plan block.
+    await waitFor(() => expect(preview()).toContain('Acceptance criteria as Given/When/Then'));
     expect(preview()).toContain('```plan');
-    await userEvent.click(within(part).getByRole('radio', { name: /^Given\/When\/Then/ }));
     await userEvent.click(within(part).getByRole('checkbox', { name: 'Also write the build plan' }));
-    await userEvent.type(within(part).getByRole('textbox', { name: 'Questions we always ask' }), 'Which markets?');
-    expect(preview()).toContain('as Given/When/Then scenarios');
+    await userEvent.type(within(part).getByRole('textbox', { name: 'How we like items written' }), 'Name the market.');
     expect(preview()).toContain("Don't write a plan");
-    expect(preview()).toContain('- Which markets?');
+    expect(preview()).toContain('Name the market.');
     // The rules are in the prompt and in no field.
     expect(preview()).toContain('Invent nothing');
     expect((within(part).getByRole('button', { name: /^Save/ }) as HTMLButtonElement).disabled).toBe(true);
     // Where nothing can be saved, that is said once, beside Save.
     expect(part.querySelector('[data-clarify-preview-note]')).toBeNull();
     expect(part.querySelector('[data-clarify-saved]')!.textContent).toContain('nothing is saved here');
-    expect(within(part).getByRole('link', { name: 'Ticket rules' }).getAttribute('href')).toBe('#/settings/rules');
   }, 20_000);
 });
 

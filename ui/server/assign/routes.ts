@@ -15,6 +15,7 @@
  *   POST assignments/start                 { id, adapter? }: start one the tracker queued
  *   POST assignments/interview             { id, answers: [{ kind: accept | edit | unknown, text }] }: answers a
  *                                          Clarify's interview, one answer a question, and queues it again
+ *   POST assignments/check-rules           { id }: check a Clarify's rewrite against the ticket rules again
  *   POST assignments/cancel                { id }
  *   POST assignments/apply                 { id, proposal }: run that proposal through toil's write gate
  *   POST assignments/dismiss               { id, proposal }
@@ -113,6 +114,9 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       h.json(res, 200, queue.interview(idOf(body), body.answers));
       return true;
     }
+    case 'POST assignments/check-rules':
+      h.json(res, 200, queue.checkRewrite(idOf(await h.readJson(req))));
+      return true;
     case 'POST assignments/keep-plan':
       h.json(res, 200, await queue.keepPlan(idOf(await h.readJson(req))));
       return true;
@@ -165,6 +169,6 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       return true;
     }
     default:
-      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, interview, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, instructions/draft and settings.', 404);
+      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, interview, check-rules, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, instructions/draft and settings.', 404);
   }
 }

@@ -24,10 +24,11 @@ import type { AssignedRule } from '../src/assign/model.ts';
 import { AssignmentQueue, type RunResult } from '../src/assign/queue.ts';
 import { ruleFix, sampleQueue } from '../src/fixtures/assignments.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
-import { fixtureStandards, SAMPLE_JUDGE } from '../src/fixtures/standards.ts';
+import { fixtureStandards, SAMPLE_JUDGE, scriptedVerdict } from '../src/fixtures/standards.ts';
 import { loadToilProject } from '../src/load.ts';
 import { blockedBesidesRules, blockedNotStarted, fieldName, readiness, readinessAll, readReadiness, RULES_UNREAD, tally, withRules, type RulesReading } from '../src/model/readiness.ts';
 import { contextOf } from '../src/model/summary.ts';
+import { rewrittenItem } from '../src/rules.ts';
 import { prepare } from '../src/model/insights.ts';
 import type { BriefingView } from '../src/model/briefing.ts';
 import { Ledger, readinessTools, toilProjectReader } from '../server/agents/tools.ts';
@@ -423,6 +424,24 @@ describe('the server (#657)', () => {
     expect((await service.judge('card-payments', { items: ['corp-jira:PAY-107'] })).judged).toBe(1);
   });
 
+  it("checks a Clarify's rewrite laid over the item, in one call that stores nothing, and refuses an answer it can't read", async () => {
+    const prompts: string[] = [];
+    const keeper = memoryVerdicts();
+    const service = new StandardsService({ execute: toil(() => ['gherkin']), items: () => cards.items, keeper, agents: agent(prompts), timeLimitMs: () => 60_000, now: () => '2026-10-13T09:00:00.000Z' });
+    const story = item('corp-jira:PAY-107');
+    const laid = rewrittenItem(story, [{ field: 'description', after: 'As a merchant, I want one retry, so that a blip loses no sale.' }]);
+    const j = await service.checkRewrite('card-payments', laid);
+    expect(j).toMatchObject({ rules: 1, by: 'Codex (gpt-5)', at: '2026-10-13T09:00:00.000Z' });
+    expect(j.verdicts).toEqual([expect.objectContaining({ standard: 'gherkin', rule: 'scenarios', verdict: 'missed' })]);
+    // The agent read the proposed text, not the item's.
+    expect(prompts[0]).toContain('so that a blip loses no sale');
+    // A check is about a proposal, not the item: the Backlog's verdicts are untouched.
+    expect((await service.read('card-payments')).verdicts).toEqual({});
+    expect(await new StandardsService({ execute: toil(() => []), items: () => cards.items, keeper, agents: agent(), timeLimitMs: () => 60_000 }).checkRewrite('card-payments', laid)).toMatchObject({ rules: 0, verdicts: [] });
+    const garbled = new StandardsService({ execute: toil(() => ['gherkin']), items: () => cards.items, keeper, agents: agent([], { run: async () => ({ text: 'I think it is fine.', by: 'Codex (gpt-5)' }) }), timeLimitMs: () => 60_000 });
+    await expect(garbled.checkRewrite('card-payments', laid)).rejects.toMatchObject({ status: 502, message: expect.stringContaining("couldn't be read") });
+  });
+
   it('answers a press with a view that no longer says it is judging', async () => {
     const service = new StandardsService({ execute: toil(() => ['gherkin']), items: () => cards.items, keeper: memoryVerdicts(), timeLimitMs: () => 60_000, agents: agent() });
     expect((await service.judge('card-payments', { items: ['corp-jira:PAY-103'] })).view.judging).toBeNull();
@@ -649,5 +668,29 @@ describe("a proposal's field names (#657)", () => {
     expect(fieldName('description', cards.readiness, 'jira')).toBe('Description');
     expect(fieldName('System.Title', cards.readiness, null)).toBe('Title');
     expect(fieldName('customfield_99999', cards.readiness, 'jira')).toBeNull();
+  });
+});
+
+describe('a rewrite laid over its item, for the rules check', () => {
+  const story = { id: 'jira:PAY-1', title: 'Old', body: { content: 'old', format: 'markdown' }, native: { jira: { fields: { customfield_10500: 'old criteria', priority: 'High' } } } } as unknown as WorkItem;
+  it('puts the title and description in place, and a field in a record of its own ahead of the item\'s', () => {
+    const laid = rewrittenItem(story, [
+      { field: 'summary', after: 'New' },
+      { field: 'description', after: 'new' },
+      { field: 'customfield_10500', after: '- one\n- two' },
+    ]);
+    expect(laid.title).toBe('New');
+    expect(laid.body).toEqual({ content: 'new', format: 'markdown' });
+    expect(Object.keys(laid.native!)).toEqual(['the rewrite', 'jira']);
+    expect((laid.native!.jira as { fields: Record<string, unknown> }).fields).toEqual({ priority: 'High' });
+    // The item itself is untouched.
+    expect(story.title).toBe('Old');
+  });
+  it("the sample's judge reads a checklist of two or more lines as met, and prose as missed", () => {
+    const rule = { standard: 'acceptance-checklist', rule: 'checklist', name: 'Acceptance criteria as a checklist' };
+    const s = { ...story, type: 'STORY' } as WorkItem;
+    expect(scriptedVerdict(s, 'Acceptance criteria:\n- It pays once.\n- It shows a receipt.', rule)).toMatchObject({ verdict: 'met', quote: '- It pays once.' });
+    expect(scriptedVerdict(s, 'It should pay once and show a receipt.', rule)).toMatchObject({ verdict: 'missed' });
+    expect(scriptedVerdict({ ...story, type: 'BUG' } as WorkItem, '', rule)).toMatchObject({ verdict: 'na' });
   });
 });

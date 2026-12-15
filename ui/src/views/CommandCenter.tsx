@@ -59,6 +59,7 @@ import { Empty, EmptyLink } from '../components/empty.tsx';
 import type { Person, WorkItem } from '../toil.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { Classify } from './Classify.tsx';
+import { RecommendRules } from './recommend-rules.tsx';
 import { OpenPanel, StatusChip, mixedTrackers } from '../components/bits.tsx';
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -486,7 +487,7 @@ function RulesSection({ open, settings, reading }: { open: WorkItem[]; settings:
   // A line opens the Ready check filtered to the items behind its figure, so the figure and the items are one press apart.
   const withRule = (ref: string) => `${backlogHref(toilProject.name)}?rule=${encodeURIComponent(ref)}`;
   if (!showRules && rules?.reading.state !== 'failed') {
-    return <Empty message="This Toil project names no ticket rules yet." action={<EmptyLink href="#/settings/rules">Choose ticket rules</EmptyLink>} help="ticket-rules" />;
+    return <RecommendRules />;
   }
   return (
     <Card as="section" className="panel readiness-rules" aria-labelledby="ticket-rules" data-ticket-rules="">

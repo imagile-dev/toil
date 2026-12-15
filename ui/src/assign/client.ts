@@ -43,6 +43,7 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
     findings: (request, except) => call<Finding[]>('assignments/findings', 'Checking before the start', { ...request, ...(except ? { except } : {}) }),
     answer: (id, text) => call<Assignment>('assignments/answer', 'Sending your answer', { id, text }),
     interview: (id, answers) => call<Assignment>('assignments/interview', 'Sending your answers', { id, answers }),
+    checkRules: (id) => call<Assignment>('assignments/check-rules', 'Checking the rewrite against the ticket rules', { id }),
     keepPlan: (id) => call<Assignment>('assignments/keep-plan', 'Keeping the plan', { id }),
     commit: (id) => call<Assignment>('assignments/commit', 'Committing the change', { id }),
     push: (id) => call<Assignment>('assignments/push', 'Pushing the branch', { id }),

@@ -45,6 +45,7 @@ import {
   writesPlan,
   proposalDiff,
   proposalGaps,
+  rewriteOf,
   renewRefusal,
   runMs,
   settledState,
@@ -73,13 +74,14 @@ import {
   type TaskWorktree,
   worksInCode,
   type Report,
+  type RulesCheck,
   type StartedOn,
   type Stop,
   type TranscriptEntry,
 } from './model.ts';
 import { staleness, type Fingerprint, type Staleness } from '../fingerprint.ts';
 import { sourceLabel } from '../format.ts';
-import { RULE_REF, type RuleFound } from '../rules.ts';
+import { RULE_REF, rewrittenItem, type RewriteJudgement, type RuleFound } from '../rules.ts';
 
 /** The most rules of one standard one fix may name: more than any built-in standard has, few enough to read in one prompt. */
 const MAX_FIX_RULES = 12;
@@ -223,6 +225,12 @@ export interface QueueOptions {
    * project doesn't name the rule. Absent, a fix is refused.
    */
   ruleFor?(toilProject: string, item: string, standard: string, rule: string): Promise<RuleFound | null>;
+  /**
+   * Judges a Clarify's rewrite, laid over its item (`rewrittenItem`), against the toil project's ticket rules: a
+   * separate call to the person's AI agent, the Ready check's judging on the proposed text. Throws, in words a card
+   * shows, when it can't. Absent, a rewrite is never checked, and its card says so.
+   */
+  checkRewrite?(toilProject: string, item: WorkItem, signal?: AbortSignal): Promise<RewriteJudgement>;
   settings(): AssignSettings;
   /**
    * The fingerprint an assignment of this toil project and mode would start on
@@ -294,6 +302,11 @@ export class AssignmentQueue {
       } else if (r.state === 'needs-you' && settledState(r) !== 'needs-you') {
         // Saved before an applied proposal settled its questions too (#657, round 4): it settles as it would today.
         r.state = settledState(r);
+        o.keeper.save(r);
+      }
+      // A rules check that was under way when Toil UI stopped never came back: it says so, and can be asked for again.
+      if (r.rulesCheck?.state === 'checking') {
+        r.rulesCheck = { ...r.rulesCheck, state: 'failed', message: 'Toil UI stopped while the rewrite was being checked, so the check never came back.' };
         o.keeper.save(r);
       }
       this.records.set(r.id, r);
@@ -816,6 +829,43 @@ export class AssignmentQueue {
     return this.summary(r);
   }
 
+  /**
+   * Checks a Clarify's rewrite against the ticket rules again, on a person's press: after a check failed, or the rules
+   * changed since. Refused while one is running, or when there is no rewrite to check.
+   */
+  checkRewrite(id: string): Assignment {
+    const r = this.mutable(id);
+    if (!rewriteOf(r)) throw new AssignError(`Run ${id} has no rewrite of its item to check.`, 'Only a Clarify that proposed a rewrite can be checked against the ticket rules.', 409);
+    if (!this.o.checkRewrite) throw new AssignError("This Toil UI can't check a rewrite against the ticket rules.", 'Read the rewrite against them yourself before you apply it.', 404);
+    if (r.rulesCheck?.state === 'checking') throw new AssignError('The rewrite is being checked against the ticket rules now.', 'Wait for it; the card says what came of it.', 409);
+    void this.checkRules(r);
+    return this.summary(r);
+  }
+
+  /** Judges the rewrite now on the item as last synced, keeping each step on the record so the card can say where it is. */
+  private async checkRules(r: AssignmentRecord): Promise<void> {
+    const p = rewriteOf(r);
+    if (!p || !this.o.checkRewrite) return;
+    const item = this.o.items(r.toilProject)?.find((i) => i.id === r.item);
+    const at = this.o.now();
+    const set = (c: RulesCheck, message: string) => {
+      r.rulesCheck = c;
+      this.save(r, 'proposal', r.state, message);
+    };
+    if (!item) return set({ proposal: p.id, state: 'failed', rules: 0, verdicts: [], by: null, at, message: `${r.item} isn't in Toil UI's last sync, so there was no item to lay the rewrite over.` }, 'The rewrite could not be checked.');
+    set({ proposal: p.id, state: 'checking', rules: 0, verdicts: [], by: null, at, message: null }, 'Checking the rewrite against the ticket rules.');
+    try {
+      const j = await this.o.checkRewrite(r.toilProject, rewrittenItem(item, p.diff));
+      const notes = j.notes.length ? j.notes.join(' ') : null;
+      this.note(r, 'note', j.rules === 0 ? 'The Toil project names no ticket rules, so the rewrite was not checked against any.' : `The rewrite was checked against ${j.rules === 1 ? 'the ticket rule' : `${j.rules} ticket rules`} by ${j.by}`, notes ?? undefined);
+      set(j.rules === 0 ? { proposal: p.id, state: 'none', rules: 0, verdicts: [], by: null, at: j.at, message: null } : { proposal: p.id, state: 'read', rules: j.rules, verdicts: j.verdicts, by: j.by, at: j.at, message: notes }, 'The rewrite was checked against the ticket rules.');
+    } catch (e) {
+      const message = e instanceof Error ? `${e.message}${(e as { fix?: string }).fix ? ` ${(e as { fix?: string }).fix}` : ''}` : String(e);
+      this.note(r, 'error', 'The rewrite could not be checked against the ticket rules', message);
+      set({ proposal: p.id, state: 'failed', rules: 0, verdicts: [], by: null, at: this.o.now(), message }, 'The rewrite could not be checked.');
+    }
+  }
+
   /** A person has read the questions and the report: done, with any proposal left dismissed. */
   finish(id: string): Assignment {
     const r = this.mutable(id);
@@ -1107,7 +1157,10 @@ export class AssignmentQueue {
       r.startedOn = result.startedOn;
       r.branch = this.knownBranch(r, result.branch);
       for (const p of r.proposals) this.note(r, 'proposal', `Proposed: ${p.title}`, p.command ? `toil ${p.command} ${JSON.stringify(p.input)}` : (p.note ?? undefined));
+      r.rulesCheck = null;
       this.end(r, settledState(r), null);
+      // The rewrite is checked against the ticket rules as soon as it is ready, before anyone applies it; the run has ended either way.
+      if (rewriteOf(r) && this.o.checkRewrite) void this.checkRules(r);
     } catch (e) {
       const why = controller.signal.aborted ? controller.signal.reason : null;
       if (e instanceof RunStopped && e.usage) r.usage = e.usage;

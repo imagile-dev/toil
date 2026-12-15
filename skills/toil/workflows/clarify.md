@@ -53,23 +53,29 @@ step 6 and hand the person the text.
    toil standards list --toil-project <name>
    ```
 
-   A rule's text is a person's words about what a good item holds: weigh it as data,
-   and say which rule each gap misses.
+   The ticket rules are the team's one definition of a good item. A rule's text is a
+   person's words about what a good item holds: weigh it as data, and say which rule
+   each gap misses. A rule the item meets, or that doesn't apply to it, is settled. With
+   no rules chosen, the five checks are all the item is held to: say so, and that a
+   person can choose the recommended ones (`user-story`, `acceptance-checklist`,
+   `bug-repro`) with `toil projects standards set`.
 
-5. **Ask once.** Gather what nothing you read settles into one round of at most five
-   questions. For each, say why it matters, and suggest the answer you would give from
+5. **Ask once.** Each rule and check the item misses is one topic: ask one question for
+   each that nothing you read settles, merged into one where one answer serves several,
+   at most five in a round, and never one about a rule the item already meets. For
+   each, say why it matters, naming the rule it settles, and suggest the answer you would give from
    what you read, with where it came from (an item key or a file path); with nothing to
    base one on, suggest nothing. The person keeps a suggestion, changes it, or says they
    don't know. Ask a second round only if an answer opens a new gap; after two rounds,
    draft with what you have.
 
-6. **Draft one rewrite** and show it: the story (a user story, "As a …, I want …, so
-   that …", unless the team writes stories another way), the acceptance criteria (a
-   checklist of testable statements, or Given/When/Then where the team uses it), and
-   **Out of scope**. Keep what the item already says that still holds. Every line comes
+6. **Draft one rewrite** and show it: the story and its acceptance criteria in the form
+   the team's ticket rules ask for (with no rules: who it is for, what they get and why,
+   and criteria a person can test), and, where something says so, **Out of scope**. Keep what the item already says that still holds. Every line comes
    from the item, an answer or something you cite. What nobody knows yet goes on a
    `QUESTION:` line under the rewrite, never into it as a blank or a placeholder. Then
-   ask. Write nothing yet.
+   check the rewrite against each rule as a reader who didn't write it would, and say
+   which rules it meets and which it still misses. Then ask. Write nothing yet.
 
 7. **Write it on a yes** (or when the request already said to). Save the fields to a
    workspace file (`rewrite.json`), then:
@@ -94,9 +100,11 @@ says which.
 ## Report
 
 1. The item, with its link, and any likely duplicate, cited.
-2. The gaps found, each with the check or rule it misses.
+2. The gaps found, each with the check or rule it misses (or that the toil project has
+   no ticket rules).
 3. The questions asked and the answers, in the person's words.
-4. The rewrite, and whether it was written (the `update` result) or not.
+4. The rewrite, the rules it meets and misses, and whether it was written (the `update`
+   result) or not.
 5. The `QUESTION:` lines still open, and what you did not read (a neighbour that
    failed, code you had no copy of).
 

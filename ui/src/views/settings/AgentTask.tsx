@@ -26,13 +26,14 @@ import { usePlain } from '../../plain-words.ts';
 import { MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, defaultPlanStorage, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type TaskSettings } from '../../assign/model.ts';
 import { AreaField, ChoiceRadios, OutcomeLine, SelectField, failedOutcome, type Outcome } from './parts.tsx';
 import { ClarifyTask } from './ClarifyTask.tsx';
+import type { ConfigApi } from '../../config.ts';
 
 /** The sandbox, in short: what the consent screen says in full before each run. */
 const SANDBOX_SHORT = ['It runs commands on this computer.', 'It can change files only in the task\'s own folder.', 'It can use the network.'];
 
 type Read = { state: 'reading' } | { state: 'read'; list: AssignmentList } | { state: 'failed'; message: string };
 
-export function AgentTaskSettings({ assignments: api, toilProject, titleId }: { assignments: AssignmentsApi | null; toilProject: string; titleId: string }) {
+export function AgentTaskSettings({ assignments: api, toilProject, titleId, config = null }: { assignments: AssignmentsApi | null; toilProject: string; titleId: string; /** toil's config commands, for the ticket rules Clarify's settings name. */ config?: ConfigApi | null }) {
   const [read, setRead] = useState<Read>({ state: 'reading' });
   const load = useCallback(() => {
     if (!api || api.disabled) return;
@@ -88,10 +89,10 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId }: { 
       </div>
     );
   }
-  return <Loaded api={api} toilProject={toilProject} list={read.list} task={task} head={head} onSaved={load} />;
+  return <Loaded api={api} toilProject={toilProject} list={read.list} task={task} head={head} onSaved={load} config={config} />;
 }
 
-function Loaded({ api, toilProject, list, task, head, onSaved }: { api: AssignmentsApi; toilProject: string; list: AssignmentList; task: TaskSettings & { storage: PlanStorage }; head: React.ReactNode; onSaved: () => void }) {
+function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: AssignmentsApi; toilProject: string; list: AssignmentList; task: TaskSettings & { storage: PlanStorage }; head: React.ReactNode; onSaved: () => void; config: ConfigApi | null }) {
   const canSave = Boolean(api.saveTask);
   const [busy, setBusy] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ part: string; outcome: Outcome } | null>(null);
@@ -161,6 +162,7 @@ function Loaded({ api, toilProject, list, task, head, onSaved }: { api: Assignme
       <ClarifyTask
         toilProject={toilProject}
         task={task}
+        config={config}
         canSave={canSave}
         busy={busy === 'clarify'}
         outcome={outcome?.part === 'clarify' ? outcome.outcome : null}

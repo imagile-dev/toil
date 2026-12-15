@@ -925,8 +925,17 @@ text a person writes and edits freely: toil keeps them as standards
 (`skills/toil/standards.md`) and judges none. Whether an item meets a rule, and whether the
 rule applies to it at all, is the person's own AI agent's reading, asked for on a press and
 never on a page load. A Toil project names the rules its work is held to in
-`standards.use`; on screen they are called ticket rules.
+`standards.use`; on screen they are called ticket rules. They are the one definition of a
+good item: Clarify asks about the ones an item misses and rewrites it to meet them, and keeps
+no formats of its own.
 
+- **The recommended rules.** toil applies no rules on its own. Where a Toil project names
+  none, Settings, Ticket rules and the Backlog's Rules section offer **Use the recommended
+  rules** (User story, Acceptance criteria as a checklist, Bug repro) as one press, which runs
+  the same `toil projects standards set` as **Use these rules**. Making a Toil project in Toil
+  UI (New Toil project, or the setup wizard) shows the same three ticked, for the person to
+  keep or untick before **Create**. A team that writes Given/When/Then ticks
+  `gherkin` instead of the checklist, under Ticket rules.
 - **Settings, Ticket rules** leads with **Rules a Toil project uses**: the Toil project, a
   checkbox a set (each shown by its plain title — "Given/When/Then acceptance criteria", not its slug), **No rule sets**, and **Use these rules** (`toil projects standards set
   --replace`, or `--clear` for none). Only a person chooses these: the command is a person's,
@@ -941,7 +950,9 @@ never on a page load. A Toil project names the rules its work is held to in
   standards save`, **Remove** on the card `toil standards remove`, both a person's commands
   toil runs only on that press. A built-in starter or a repository's set is read-only, with
   **Edit a copy**, which saves the person's own under the same name, as the (i) beside
-  "Editing" says.
+  "Editing" says. `#/settings/rules/<Toil project>` opens the page on that Toil project, and
+  `…/+add` (Clarify's **Add a rule**) with a new set of rules for it open, one rule ready to
+  write; once saved, the set is ticked for that Toil project, to keep with **Use these rules**.
 - **Check with AI agent** carries the theme's agent mark, and its tooltip says what it does
   and what it reads: each rule's text and each item's title, type, labels, description,
   acceptance criteria and repro steps as last synced, in its own fence, with no tool. It judges one item on
@@ -1040,7 +1051,8 @@ never on a page load. A Toil project names the rules its work is held to in
   (`?rule=gherkin/scenarios`, `?rule=bug-repro`), with that rule's line first in each item's
   "Why not ready", marked as the **AI agent's reading**, and **Clear** to take the filter off. In the list, **Verdict** is the
   code-worked readiness verdict; a check the code worked out leads "Why not ready" unless the list is filtered to a rule.
-  A Toil project that names no rules gets **Choose ticket rules** instead. What toil said about reading the rules
+  A Toil project that names no rules gets the recommended rules instead: **Use the recommended
+  rules**, one press, and **Choose others**, which opens Ticket rules on that Toil project. What toil said about reading the rules
   without failing (a repository file set aside for a built-in of the same name, a file it
   couldn't use, a key it ignored or found twice) is on the card in toil's own words.
 - **Rules unknown** is a verdict of its own (principle 12): an item that passes every other
@@ -1677,7 +1689,7 @@ asks**, which opens the settings below.
 
 | Step | What the agent does | What it can change |
 |---|---|---|
-| **Clarify** | Asks you up to five questions, then rewrites the item for you to approve. It reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks its questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the team's formats. By default it goes on to the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
+| **Clarify** | Asks you up to five questions, then rewrites the item for you to approve. It reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks its questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the form the ticket rules ask for. By default it goes on to the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
 | **Plan** | Sizes the item, splits it if it is too big, checks for duplicates, and writes the build plan. Where Clarify hasn't settled the acceptance criteria, it drafts them too (where it has, it builds on its rewrite instead). This step took in what Refine did | Nothing directly: the plan is kept where the Toil project says (below), and every change to the item is a proposal |
 | **Implement** | Finds the plan, takes its latest version, and builds it in the task's own folder: changes the code, and builds and tests it with the project's own commands | Files in the task's folder only. Committing, pushing and opening a pull request each wait for your press |
 | **Verify** | Reads what the branch changed against the plan and the item, runs the project's tests, and tries the change the way a person would (for a web app, in a browser) | Nothing: it reports what it found, and is told not to fix it |
@@ -1687,7 +1699,11 @@ asks**, which opens the settings below.
   `proposal_fields` and toil's live reads), with no shell and no file writes. Where Toil UI
   has its own copy of the Toil project's repositories, they also get read-only code tools
   over that copy.
-- **Clarify's interview** stops the run on up to five questions, shown in the drawer as one
+- **Clarify's interview** follows the Toil project's ticket rules: one question for each rule
+  the item misses (merged where one answer serves several), and for each readiness check it
+  misses, at most five, never one about a rule it already meets. With no ticket rules it asks
+  about the readiness checks alone, and its report says the recommended rules are one press
+  away. It stops the run on those questions, shown in the drawer as one
   form headed "3 questions before the rewrite", with the agent's name muted and what it
   said folded away while the form is open. Each question is one field with the suggestion
   already in it, to keep or edit; where it came from is a muted line under it (a link only
@@ -1698,6 +1714,16 @@ asks**, which opens the settings below.
   drafts with what it has. What nobody knows yet is listed under **Still unknown** beside
   the rewrite, with one line saying that clarifying again can settle it, never a blank or a
   placeholder in the rewrite.
+- **The rewrite is checked against the ticket rules before you apply it.** Once the run ends,
+  Toil UI lays the proposed text over the item as last synced and asks your AI agent to judge
+  it against the Toil project's rules, in a call of its own (the judging Check with AI agent
+  uses), so the agent that wrote it never grades it. Under the proposal one line says
+  "Meets 4 of 4 ticket rules", or which rules it misses and why, labelled as that agent's
+  reading with when; each rule it misses is also listed under **Still unknown**. Before the
+  check has run, while it runs, or when it failed, the line says so with a dash and **Check
+  again**, never "meets 0" (principle 12). A Toil project with no rules says it was checked
+  against none, with **Choose ticket rules**. Nothing is stored in the Backlog's verdicts: the
+  check is about a proposal, not the item. A fix held to one rule is checked the same way.
 - **The rewrite** is a proposal with a **Not applied yet** chip. A field empty now has no
   Now column: its name says "(empty now)", and acceptance criteria written as a "- " list
   read as a list. Under Apply, one line says what became of the build plan ("Build plan:
@@ -1889,26 +1915,25 @@ button says so.
 
 ### How items are clarified
 
-Clarify works well with nothing set. Under the Toil project's settings, **AI agents**, a
-team can change what it asks for:
+Clarify works well with nothing set. What a ready item holds is the Toil project's ticket
+rules, and nothing else: Clarify has no formats or always-asked questions of its own. Under
+the Toil project's settings, **AI agents**:
 
-Short choices are compact rows, each with a one-line example and the default marked.
-
-- **The story**: a user story ("As a …, I want …, so that …", the default) or a short
-  paragraph.
-- **Acceptance criteria**: a checklist of testable statements (the default) or
-  Given/When/Then scenarios.
-- **Questions we always ask**: up to ten lines, asked whenever the item doesn't already
-  answer them.
+- **What a ready item holds** lists the Toil project's rule sets by name (or says it has
+  none, so Clarify asks about the readiness checks alone), with **Ticket rules**, which opens
+  them for that Toil project, and **Add a rule**, which opens a new set to write for it. A
+  question Clarify should always ask is a rule there.
 - **How we like items written**: how your team wants items clarified, in your words. It
   reaches the agent as instructions, after the rules Toil UI gives every run, which win.
 - **Also write the build plan**: on by default.
 
 Beside them, **The prompt Clarify will send** shows the whole prompt, composed as you edit,
 before you save. Its rules (the item and your answers fenced as data, every change a
-proposal you apply, nothing invented) are part of it and can't be changed. The rewrite
-follows your ticket rules, which are set with the ticket rules, one press away. A setting is
+proposal you apply, nothing invented) are part of it and can't be changed; the Toil
+project's ticket rules are in it, fenced as data. A setting is
 saved when you press **Save**, in `<data folder>/toil-project-tasks.json`, never in a repository.
+Settings saved before the ticket rules took over the formats still load; their story,
+criteria and always-asked questions are ignored.
 
 ### Project instructions
 

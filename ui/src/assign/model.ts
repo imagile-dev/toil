@@ -42,6 +42,7 @@ import type { WorkItem } from '../toil.ts';
 import type { Fingerprint, Staleness } from '../fingerprint.ts';
 import { textOf } from '../../../src/core/standards/text.ts';
 import { toolWords } from '../tool-words.ts';
+import type { RuleVerdict } from '../rules.ts';
 
 export type AssignMode = 'clarify' | 'plan' | 'investigate' | 'implement' | 'verify';
 export const MODES: readonly AssignMode[] = ['clarify', 'plan', 'implement', 'verify', 'investigate'];
@@ -259,31 +260,14 @@ export const PLAN_STORAGE_INFO: Record<PlanStorage, { label: string; does: strin
 /** The storage a toil project gets until a person picks one: its repository when it has exactly one, else the work item. */
 export const defaultPlanStorage = (repos: number): PlanStorage => (repos === 1 ? 'repo' : 'item');
 
-/** How a Clarify writes the story: "As a …, I want …, so that …", or a short paragraph saying the same. */
-export type StoryFormat = 'user-story' | 'free';
-export const STORY_FORMATS: readonly StoryFormat[] = ['user-story', 'free'];
-export const STORY_FORMAT_INFO: Record<StoryFormat, { label: string; does: string }> = {
-  'user-story': { label: 'User story', does: 'One line: As a <who>, I want <what>, so that <why>.' },
-  free: { label: 'Short paragraph', does: 'Who it is for, what they get and why, in a few sentences.' },
-};
-/** How a Clarify writes acceptance criteria: a checklist of testable statements, or Given/When/Then scenarios. */
-export type CriteriaFormat = 'checklist' | 'gherkin';
-export const CRITERIA_FORMATS: readonly CriteriaFormat[] = ['checklist', 'gherkin'];
-export const CRITERIA_FORMAT_INFO: Record<CriteriaFormat, { label: string; does: string }> = {
-  checklist: { label: 'Checklist', does: 'A short list of statements, each one a person can test.' },
-  gherkin: { label: 'Given/When/Then', does: 'Scenarios: the starting point, what someone does, and what they see.' },
-};
-
 /**
- * How a toil project's items are clarified (principle 13): the formats the rewrite uses, the questions the team always
- * asks, a guide a person wrote, and whether Clarify goes on to the plan in the same run. The defaults give a good
- * result with nothing set. None of it loosens a rule: the fences, writes on a press and inventing nothing stay.
+ * How a toil project's items are clarified (principle 13): a guide a person wrote, and whether Clarify goes on to the
+ * plan in the same run. What a good item holds is the toil project's ticket rules, the one definition: Clarify asks
+ * about each rule the item misses and rewrites it to meet them, so it keeps no format of its own (principle 3). A
+ * settings file from before kept a story format, a criteria format and questions always asked; they are read past.
+ * None of it loosens a rule: the fences, writes on a press and inventing nothing stay.
  */
 export interface ClarifySettings {
-  story: StoryFormat;
-  criteria: CriteriaFormat;
-  /** Questions the team always asks, one a line, a person's words: asked wherever the item doesn't already answer them. */
-  always: string[];
   /** How to interview, in a person's words: it reaches the agent as instructions, after the rules, which win. */
   guide: string | null;
   /** Whether a Clarify goes on to the plan in the same run, unless the person changes it for one run. */
@@ -291,10 +275,8 @@ export interface ClarifySettings {
   /** When a person last saved any of it; null for the defaults. */
   at: string | null;
 }
-export const DEFAULT_CLARIFY: ClarifySettings = { story: 'user-story', criteria: 'checklist', always: [], guide: null, withPlan: true, at: null };
-/** The most "questions we always ask" a toil project keeps, each at most MAX_ALWAYS_LINE characters, and the longest guide. */
-export const MAX_ALWAYS = 10;
-export const MAX_ALWAYS_LINE = 300;
+export const DEFAULT_CLARIFY: ClarifySettings = { guide: null, withPlan: true, at: null };
+/** The longest interview guide a toil project keeps, in characters. */
 export const MAX_CLARIFY_GUIDE = 4000;
 
 /** What Toil UI itself keeps for one toil project's agent work (#697): never a secret, a host or `writes`. */
@@ -312,7 +294,10 @@ export interface TaskSettings {
 }
 export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, clarify: DEFAULT_CLARIFY };
 /** A toil project's Clarify settings, or the defaults where nobody has saved any (or the server is older than Clarify). */
-export const clarifyOf = (task: Pick<TaskSettings, 'clarify'> | null | undefined): ClarifySettings => ({ ...DEFAULT_CLARIFY, ...(task?.clarify ?? {}) });
+export const clarifyOf = (task: Pick<TaskSettings, 'clarify'> | null | undefined): ClarifySettings => {
+  const c = task?.clarify;
+  return { guide: c?.guide ?? DEFAULT_CLARIFY.guide, withPlan: c?.withPlan ?? DEFAULT_CLARIFY.withPlan, at: c?.at ?? DEFAULT_CLARIFY.at };
+};
 /** The most project instructions a toil project keeps, in characters. */
 export const MAX_PROJECT_INSTRUCTIONS = 8000;
 
@@ -478,6 +463,44 @@ export interface AssignedRule {
   by?: string | null;
 }
 
+/**
+ * A rewrite checked against the toil project's ticket rules before anyone applies it: a separate call to the person's
+ * AI agent, the same judging the Ready check asks for, on the proposed text instead of the item's (never the Clarify
+ * agent grading its own work). Each verdict is the AI agent's reading, with who and when (principles 2 and 4).
+ * - `checking`: asked, not back yet.
+ * - `read`: the verdicts, one a rule; `rules` counts the rules the toil project names.
+ * - `none`: the toil project names no ticket rules, so there was nothing to check against.
+ * - `failed`: the check couldn't run or its answer couldn't be read; `message` says why, and nothing was judged.
+ * Absent on a rewrite nobody has checked yet: unknown, never "meets 0" (principle 12).
+ */
+export interface RulesCheck {
+  /** The proposal it judged. */
+  proposal: string;
+  state: 'checking' | 'read' | 'none' | 'failed';
+  /** The rules the toil project named when it was checked. */
+  rules: number;
+  verdicts: RuleVerdict[];
+  /** Which AI agent judged it, and when the check started or ended. */
+  by: string | null;
+  at: string;
+  /** Why it failed, or what Toil UI held back from the answer (a quote it couldn't find). */
+  message: string | null;
+}
+
+/** The proposal a Clarify (or a fix) rewrites its own item with: what the rules check reads. Null when it proposed none Toil UI can read. */
+export function rewriteOf(a: Pick<Assignment, 'item' | 'mode' | 'proposals'>): AssignedProposal | null {
+  if (a.mode !== 'clarify') return null;
+  return a.proposals.find((p) => p.item === a.item && !p.id.endsWith(':plan') && Boolean(p.command && p.input) && !/\bcreate$/.test(p.command!.trim()) && p.diff.length > 0) ?? null;
+}
+
+/** What a finished rules check says in one line: how many rules the rewrite meets, of those that apply to it. */
+export function rulesCheckTally(c: Pick<RulesCheck, 'verdicts'>): { met: number; apply: number; missed: RuleVerdict[]; unsure: RuleVerdict[] } {
+  // A "doesn't apply" with no evidence counts as unsure, as readiness counts it (model/readiness.ts).
+  const apply = c.verdicts.filter((v) => v.verdict !== 'na' || !v.quote);
+  const unsure = apply.filter((v) => v.verdict === 'unsure' || (v.verdict === 'na' && !v.quote));
+  return { met: apply.filter((v) => v.verdict === 'met').length, apply: apply.length, missed: apply.filter((v) => v.verdict === 'missed'), unsure };
+}
+
 export interface Assignment {
   id: string;
   toilProject: string;
@@ -553,6 +576,8 @@ export interface Assignment {
   interview?: Interview | null;
   /** Clarify: the interview rounds answered so far, oldest first. */
   interviewed?: Interview[];
+  /** Clarify and Fix: the rewrite checked against the ticket rules (`RulesCheck`); absent until a check is asked for. */
+  rulesCheck?: RulesCheck | null;
 }
 
 /** An assignment with its transcript: what the drawer reads. */
@@ -669,6 +694,8 @@ export interface AssignmentsApi {
   answer?(id: string, text: string): Promise<Assignment>;
   /** Answers a Clarify's interview, one answer a question; the run starts again with them. */
   interview?(id: string, answers: InterviewAnswer[]): Promise<Assignment>;
+  /** Checks a Clarify's rewrite against the toil project's ticket rules again, after a check failed or the rules changed. */
+  checkRules?(id: string): Promise<Assignment>;
   /** Keeps a plan that couldn't go where the toil project keeps plans privately instead: only on this press. */
   keepPlan?(id: string): Promise<Assignment>;
   /** Commits what the agent changed in the task's worktree, as the diff shows it. */

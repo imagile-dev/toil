@@ -504,6 +504,8 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
   // The ticket rules for the toil project on screen (#657): read when it opens and after each sync, never judged on load. Until the answer comes they are not read yet, and a failure is kept as one.
   const [rulesRead, setRulesRead] = useState<{ toilProject: string; at: string; view: RulesView | null; error: string | null } | null>(null);
   const [judging, setJudging] = useState<{ toilProject: string; items: string[] } | null>(null);
+  // Goes up when a person changed which rules the toil project uses from a view, so they are read again.
+  const [rulesAsked, setRulesAsked] = useState(0);
   useEffect(() => {
     if (!wanted || !rulesApi) return;
     let live = true;
@@ -514,7 +516,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
     return () => {
       live = false;
     };
-  }, [wanted, rulesApi, now]);
+  }, [wanted, rulesApi, now, rulesAsked]);
   // A person's press: the agent judges these items, and the reading becomes the view after it.
   const judgeRules = useCallback(
     async (toilProject: string, items: string[]): Promise<JudgeResult> => {
@@ -537,6 +539,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
       view: rulesRead.view,
       ...(rulesApi ? { judge: (items: string[]) => judgeRules(toilProject, items) } : {}),
       judging: judging?.toilProject === toilProject ? { items: judging.items } : null,
+      reload: () => setRulesAsked((n) => n + 1),
     };
   };
   // The command palette and the shortcuts sheet (#416), hidden until called up; `focused` is the item the focus was on when the palette opened.

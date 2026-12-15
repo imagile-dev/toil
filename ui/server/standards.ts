@@ -22,7 +22,7 @@
  */
 
 import { readReadiness, type ReadinessSettings, type RulesReading } from '../src/model/readiness.ts';
-import { itemEvidence, itemRevision, itemText, type ItemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, ruleRevision, type JudgeAgent, type JudgeRequest, type JudgeResult, type JudgingNow, type RuleFound, type RulesBackend, type RuleVerdict, type RulesView, type StandardSummary } from '../src/rules.ts';
+import { itemEvidence, itemRevision, itemText, type ItemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, ruleRevision, type JudgeAgent, type JudgeRequest, type JudgeResult, type JudgingNow, type RuleFound, type RulesBackend, type RuleVerdict, type RulesView, type RewriteJudgement, type StandardSummary } from '../src/rules.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { judgePrompt, judgeSystem, newBoundary } from './assign/prompts.ts';
 import { jsonIn } from './classify.ts';
@@ -282,6 +282,50 @@ export class StandardsService implements RulesBackend {
       }
     }
     return { view: await this.read(toilProject), judged, current: wanted.length - todo.length, left, by: agent.label, notes: [...new Set(notes)] };
+  }
+
+  /**
+   * A rewrite judged before anyone applies it (a Clarify's or a fix's proposal, `rewrittenItem`): every rule the toil
+   * project names, on the proposed text, as one call to the person's agent, through the same prompt and reader as a
+   * press. Nothing is kept: the text is the item's only once a person applies it, and the next press judges it then.
+   * Not the Clarify agent grading its own work: a fresh call with no tool, fenced as any press is.
+   */
+  async checkRewrite(toilProject: string, item: WorkItem, signal?: AbortSignal): Promise<RewriteJudgement> {
+    const ctx = await this.context(toilProject);
+    const rules = ctx.standards.flatMap((s) => s.rules.map((r) => ({ standard: s.name, rule: r.id, name: r.name, text: r.text })));
+    if (!rules.length) return { rules: 0, verdicts: [], by: null, at: this.now(), notes: [] };
+    if (!this.o.agents) throw new StandardsRefusal('This Toil UI has no AI agent to check the rewrite with.', 'Start toil-ui with its cache, or with --sample for the sample.', 404);
+    const agent = await this.agent(toilProject);
+    if (!agent) throw new StandardsRefusal('No AI agent is set up yet, so nothing can check the rewrite against the ticket rules.', 'Choose one under Settings, AI agent, then check again.', 404);
+    if (agent.problem) throw new StandardsRefusal(agent.problem, 'Set it up under Settings, AI agent, then check again.', 409);
+    const field = ctx.settings.areas[item.source.area]?.acceptanceField ?? null;
+    const batch = [{ id: item.id, text: itemText(item, field), evidence: itemEvidence(item, field) }];
+    const controller = new AbortController();
+    const limit = this.o.timeLimitMs();
+    const timer = setTimeout(() => controller.abort('time'), limit);
+    const stop = () => controller.abort('cancelled');
+    if (signal?.aborted) stop();
+    else signal?.addEventListener('abort', stop, { once: true });
+    try {
+      const boundary = newBoundary();
+      const answer = await this.o.agents.run({ toilProject, system: judgeSystem(boundary), prompt: judgePrompt(rules, batch, boundary), signal: controller.signal });
+      const json = jsonIn(answer.text, '[');
+      let parsed: unknown = null;
+      try {
+        parsed = json === null ? null : JSON.parse(json);
+      } catch {
+        parsed = null;
+      }
+      const read = readJudgement(parsed, batch, rules, answer.by, this.now());
+      if (!read.verdicts.length) throw new StandardsRefusal(`Your AI agent's answer couldn't be read, so the rewrite wasn't checked. ${read.notes.join(' ')}`.trim(), 'Check again; if it keeps failing, try another agent under Settings, AI agent.', 502);
+      return { rules: rules.length, verdicts: read.verdicts.map(({ item: _, ...v }) => v), by: answer.by, at: this.now(), notes: read.notes };
+    } catch (e) {
+      if (controller.signal.reason === 'time') throw new StandardsRefusal(`The check stopped at the time limit of ${Math.round(limit / 60_000)} minutes.`, 'Check again, or raise the limit under Limits in the AI agents panel.', 504);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
+    }
   }
 
   /** One rule on one item, with its text and its verdict now; null when the toil project doesn't name it. */

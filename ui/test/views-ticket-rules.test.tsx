@@ -304,11 +304,15 @@ describe("the Backlog's Rules section (#657)", () => {
     expect(document.querySelector('[data-backlog-section="rules"] .segmented__count')!.textContent).toBe('–');
   });
 
-  it('offers to choose ticket rules for a Toil project that names none', async () => {
+  it('offers the recommended ticket rules, as one press, to a Toil project that names none', async () => {
     await open('#/project/settlement/command-center/rules', { rules: fixtureStandards() });
     await screen.findByRole('heading', { level: 1 });
     expect(document.querySelector('[data-ticket-rules]')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Choose ticket rules' }).getAttribute('href')).toBe('#/settings/rules');
+    const offer = document.querySelector('[data-rules-recommend]')!;
+    expect(offer.textContent).toContain('Recommended: User story, Acceptance criteria as a checklist, Bug repro.');
+    // The sample can't change toil's settings, so the press is off and says why; Choose others goes to Ticket rules on this Toil project.
+    expect(screen.getByRole('button', { name: 'Use the recommended rules' }).hasAttribute('disabled') || screen.getByRole('button', { name: 'Use the recommended rules' }).getAttribute('data-disabled') !== null).toBe(true);
+    expect(screen.getByRole('link', { name: 'Choose others' }).getAttribute('href')).toBe('#/settings/rules/settlement');
   });
 });
 

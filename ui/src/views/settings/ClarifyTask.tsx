@@ -1,56 +1,65 @@
 /**
- * How a toil project's items are clarified (principle 13), on its AI agents settings: the formats Clarify writes the
- * story and its acceptance criteria in, the questions the team always asks, a guide for the interview, and whether
- * Clarify goes on to the plan in the same run. Every field starts on the default, which gives a good result alone.
+ * How a toil project's items are clarified (principle 13), on its AI agents settings: a guide for the interview, and
+ * whether Clarify goes on to the plan in the same run. What a ready item holds is the toil project's ticket rules, the
+ * one definition of a good item (principle 3): the page names the rule sets this toil project uses, with a button to
+ * Ticket rules and one to add a rule there. A question the team always wants asked is a rule too ("Says whether it
+ * ships behind a feature flag"), so Clarify keeps no list of its own.
  *
- * Beside the form is the prompt Clarify would send, composed live from the very code the server sends it with, so a
- * person sees what a change does before saving it. The rules part is in it, and isn't a field: a setting changes what
- * the team asks for, never the fences, the writes on a press, or the agent inventing nothing (principle 2). Which ticket
- * rules an item is held to stays with the toil project's ticket rules, one press away.
+ * Beside the form is the prompt Clarify would send, composed live from the very code the server sends it with, the
+ * toil project's rules included, so a person sees what a change does before saving it. The rules part of the prompt
+ * isn't a field: a setting changes what the team asks for, never the fences, the writes on a press, or the agent
+ * inventing nothing (principle 2).
  *
  * Where nothing can be saved (the sample), the fields still change the preview, and the page says nothing is saved.
  * A form with a carbon copy that shows through as you write, which is more than most forms manage.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Checkbox } from 'react-aria-components';
 import { Help } from '../../components/help.tsx';
 import { CheckIcon } from '../../components/icons.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
+import { Unread } from '../../components/unread.tsx';
 import { dateTime } from '../../format.ts';
-import {
-  CRITERIA_FORMATS,
-  DEFAULT_CLARIFY,
-  CRITERIA_FORMAT_INFO,
-  MAX_ALWAYS,
-  MAX_ALWAYS_LINE,
-  MAX_CLARIFY_GUIDE,
-  STORY_FORMATS,
-  STORY_FORMAT_INFO,
-  clarifyOf,
-  type ClarifySettings,
-  type CriteriaFormat,
-  type StoryFormat,
-  type TaskSettings,
-} from '../../assign/model.ts';
-import { clarifyPreview } from '../../assign/prompts.ts';
-import { AreaField, ChoiceRadios, OutcomeLine, type Outcome } from './parts.tsx';
-
-/** The questions box as lines: one a question, blank lines dropped. */
-const linesOf = (text: string) =>
-  text
-    .split('\n')
-    .map((l) => l.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
+import type { ConfigApi } from '../../config.ts';
+import { MAX_CLARIFY_GUIDE, clarifyOf, type ClarifySettings, type TaskSettings } from '../../assign/model.ts';
+import { clarifyPreview, type ClarifyRule } from '../../assign/prompts.ts';
+import { listed, standardTitle, type StandardSummary } from '../../rules.ts';
+import { AreaField, OutcomeLine, type Outcome } from './parts.tsx';
 
 /** The settings a person can change, without when they were saved: what a save compares and sends. */
 type Fields = Omit<ClarifySettings, 'at'>;
-const fieldsOf = (s: ClarifySettings): Fields => ({ story: s.story, criteria: s.criteria, always: s.always, guide: s.guide, withPlan: s.withPlan });
+const fieldsOf = (s: ClarifySettings): Fields => ({ guide: s.guide, withPlan: s.withPlan });
+
+/** Where Ticket rules opens on this toil project, and where it opens with a new rule to write. */
+export const rulesHref = (toilProject: string) => `#/settings/rules/${encodeURIComponent(toilProject)}`;
+export const addRuleHref = (toilProject: string) => `${rulesHref(toilProject)}/+add`;
+
+/** The rule sets a toil project names, as `standards list --toil-project` reads them: unknown until read, never "none" (principle 12). */
+type RuleSets = { state: 'reading' } | { state: 'failed'; message: string } | { state: 'read'; standards: StandardSummary[] };
+
+function useRuleSets(config: ConfigApi | null | undefined, toilProject: string): RuleSets {
+  const [sets, setSets] = useState<RuleSets>({ state: 'reading' });
+  useEffect(() => {
+    if (!config) return setSets({ state: 'failed', message: "this Toil UI can't read toil's settings here." });
+    let live = true;
+    setSets({ state: 'reading' });
+    config.run('standards list', { toilProject }).then(
+      (e) => live && setSets(e.ok ? { state: 'read', standards: (e.data as { standards?: StandardSummary[] }).standards ?? [] } : { state: 'failed', message: `${e.error.message}${e.error.fix ? ` ${e.error.fix}` : ''}` }),
+      (e: unknown) => live && setSets({ state: 'failed', message: e instanceof Error ? e.message : String(e) }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [config, toilProject]);
+  return sets;
+}
 
 export function ClarifyTask({
   toilProject,
   task,
+  config,
   canSave,
   busy,
   outcome,
@@ -58,6 +67,8 @@ export function ClarifyTask({
 }: {
   toilProject: string;
   task: TaskSettings;
+  /** toil's config commands, for the rule sets this toil project names; absent where there are none. */
+  config?: ConfigApi | null;
   canSave: boolean;
   busy: boolean;
   outcome: Outcome | null;
@@ -65,25 +76,16 @@ export function ClarifyTask({
   onSave: (next: Fields) => Promise<TaskSettings | null>;
 }) {
   const [saved, setSaved] = useState<ClarifySettings>(() => clarifyOf(task));
-  const [story, setStory] = useState<StoryFormat>(saved.story);
-  const [criteria, setCriteria] = useState<CriteriaFormat>(saved.criteria);
-  const [always, setAlways] = useState(saved.always.join('\n'));
   const [guide, setGuide] = useState(saved.guide ?? '');
   const [withPlan, setWithPlan] = useState(saved.withPlan);
+  const sets = useRuleSets(config, toilProject);
 
-  const lines = linesOf(always);
-  const next: Fields = { story, criteria, always: lines, guide: guide.trim() || null, withPlan };
+  const next: Fields = { guide: guide.trim() || null, withPlan };
   const changed = JSON.stringify(next) !== JSON.stringify(fieldsOf(saved));
-  const problem =
-    lines.length > MAX_ALWAYS
-      ? `That is ${lines.length} questions; a Toil project keeps at most ${MAX_ALWAYS}.`
-      : lines.some((l) => l.length > MAX_ALWAYS_LINE)
-        ? `A question is at most ${MAX_ALWAYS_LINE} characters.`
-        : guide.trim().length > MAX_CLARIFY_GUIDE
-          ? `The guide is ${(guide.trim().length - MAX_CLARIFY_GUIDE).toLocaleString('en')} characters over the ${MAX_CLARIFY_GUIDE.toLocaleString('en')} it keeps.`
-          : null;
-  // The prompt as Clarify would send it now, from the same code the server sends it with, on a placeholder item.
-  const p = clarifyPreview(toilProject, { ...next, at: null }, withPlan, { instructions: task.instructions });
+  const problem = guide.trim().length > MAX_CLARIFY_GUIDE ? `The guide is ${(guide.trim().length - MAX_CLARIFY_GUIDE).toLocaleString('en')} characters over the ${MAX_CLARIFY_GUIDE.toLocaleString('en')} it keeps.` : null;
+  // The prompt as Clarify would send it now, from the same code the server sends it with, on a placeholder item, with this toil project's rules.
+  const rules: ClarifyRule[] = sets.state === 'read' ? sets.standards.flatMap((s) => s.rules.map((r) => ({ standard: s.name, rule: r.id, name: r.name, text: r.text }))) : [];
+  const p = clarifyPreview(toilProject, { ...next, at: null }, withPlan, { instructions: task.instructions, rules });
   const preview = `${p.system}\n\n${p.prompt}`;
 
   return (
@@ -92,37 +94,40 @@ export function ClarifyTask({
         <h4 id="agent-task-clarify">How items are clarified</h4>
         <Help topic="clarify" />
       </div>
-      <p className="explain">Clarify asks what an item leaves out, then rewrites it. The defaults work as they are.</p>
-      <ChoiceRadios
-        label="The story"
-        field="clarify-story"
-        compact
-        selected={story}
-        options={STORY_FORMATS.map((f) => ({ key: f, label: STORY_FORMAT_INFO[f].label, aside: f === DEFAULT_CLARIFY.story ? 'default' : undefined, note: STORY_FORMAT_INFO[f].does }))}
-        onChange={(k) => setStory(k as StoryFormat)}
-      />
-      <ChoiceRadios
-        label="Acceptance criteria"
-        field="clarify-criteria"
-        compact
-        selected={criteria}
-        options={CRITERIA_FORMATS.map((f) => ({ key: f, label: CRITERIA_FORMAT_INFO[f].label, aside: f === DEFAULT_CLARIFY.criteria ? 'default' : undefined, note: CRITERIA_FORMAT_INFO[f].does }))}
-        onChange={(k) => setCriteria(k as CriteriaFormat)}
-      />
-      <AreaField label="Questions we always ask" value={always} onChange={setAlways} rows={3} placeholder="Does this need a feature flag?" hint={`One a line, asked whenever the item doesn't already answer it. ${lines.length} of ${MAX_ALWAYS}.`} />
-      <AreaField label="How we like items written" value={guide} onChange={setGuide} rows={4} placeholder="Always name the customer. Keep criteria to five or fewer." hint="In your words. The agent follows it; its safety rules still win." />
+      <p className="explain">Clarify asks about each ticket rule an item misses, then rewrites it to meet them.</p>
+      <div className="clarify-holds" data-clarify-holds={sets.state === 'read' ? String(sets.standards.length) : sets.state}>
+        <p className="clarify-holds__line">
+          <strong>What a ready item holds:</strong>{' '}
+          {sets.state === 'reading' ? (
+            <>
+              <Unread /> <span className="note">reading the ticket rules…</span>
+            </>
+          ) : sets.state === 'failed' ? (
+            <span className="failure" role="alert">
+              <Unread /> couldn't read the ticket rules: {sets.message}
+            </span>
+          ) : sets.standards.length ? (
+            <span data-clarify-rule-sets="">{listed(sets.standards.map((s) => `“${standardTitle(s.name)}”`))}.</span>
+          ) : (
+            <span data-clarify-rule-sets="">no ticket rules yet, so Clarify asks about the five readiness checks alone.</span>
+          )}
+        </p>
+        <p className="control-row__group">
+          <NavButton href={rulesHref(toilProject)} size="sm" data-clarify-to-rules="">
+            Ticket rules
+          </NavButton>
+          <NavButton href={addRuleHref(toilProject)} size="sm" kind="quiet" data-clarify-add-rule="">
+            Add a rule
+          </NavButton>
+        </p>
+      </div>
+      <AreaField label="How we like items written" value={guide} onChange={setGuide} rows={4} placeholder="Always name the customer. Keep criteria to five or fewer." hint="In your words. The agent follows it; the ticket rules and its safety rules still win." />
       <Checkbox className="check" isSelected={withPlan} onChange={setWithPlan} data-clarify-with-plan="">
         <span className="box" aria-hidden="true">
           {withPlan ? <CheckIcon size={14} /> : null}
         </span>
         Also write the build plan
       </Checkbox>
-      <p className="note clarify-rules">
-        The rewrite follows your ticket rules.{' '}
-        <NavButton href="#/settings/rules" size="sm">
-          Ticket rules
-        </NavButton>
-      </p>
       <details className="analyze-preview" data-clarify-preview="">
         <summary>
           <SummaryChevron />

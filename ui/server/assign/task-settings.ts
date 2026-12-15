@@ -1,9 +1,9 @@
 /**
  * What Toil UI keeps for one toil project's agent work (#697): where its
  * plans go, whether an agent may build and test in a sandbox there, the
- * project instructions a person saved, and how its items are clarified (the
- * formats, the questions the team always asks, an interview guide, and
- * whether Clarify plans in the same run). One file in Toil UI's own data folder,
+ * project instructions a person saved, and how its items are clarified (an
+ * interview guide, and whether Clarify plans in the same run; what a good
+ * item holds is the toil project's ticket rules, never a setting here). One file in Toil UI's own data folder,
  * `toil-project-tasks.json`, never in a toil project and never in a
  * repository: a checked-in file could otherwise switch the sandbox on or
  * hand an agent its instructions, and both are a person's to decide
@@ -16,23 +16,7 @@
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  CRITERIA_FORMATS,
-  DEFAULT_CLARIFY,
-  DEFAULT_TASK_SETTINGS,
-  MAX_ALWAYS,
-  MAX_ALWAYS_LINE,
-  MAX_CLARIFY_GUIDE,
-  MAX_PROJECT_INSTRUCTIONS,
-  PLAN_STORAGES,
-  STORY_FORMATS,
-  defaultPlanStorage,
-  type ClarifySettings,
-  type CriteriaFormat,
-  type PlanStorage,
-  type StoryFormat,
-  type TaskSettings,
-} from '../../src/assign/model.ts';
+import { DEFAULT_CLARIFY, DEFAULT_TASK_SETTINGS, MAX_CLARIFY_GUIDE, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, defaultPlanStorage, type ClarifySettings, type PlanStorage, type TaskSettings } from '../../src/assign/model.ts';
 import { AssignError } from '../../src/assign/queue.ts';
 
 const FILE = 'toil-project-tasks.json';
@@ -40,19 +24,17 @@ const TOIL_PROJECT = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 export const taskSettingsFile = (dataDir: string) => join(dataDir, FILE);
 
 const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "instructions": "<text>" | null, "clarify": { … }.';
-const clarifyShape = 'Send "clarify": { "story": "user-story" | "free", "criteria": "checklist" | "gherkin", "always": ["<question>", …], "guide": "<text>" | null, "withPlan": true | false }, any of them.';
+const clarifyShape = 'Send "clarify": { "guide": "<text>" | null, "withPlan": true | false }, either of them.';
 
-/** The questions a team always asks, one a line, each trimmed; blank lines dropped. */
-const alwaysOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean) : []);
-
-/** Clarify's settings from a file: anything that doesn't fit is the default, and nothing over its length is kept. */
+/**
+ * Clarify's settings from a file: anything that doesn't fit is the default, and nothing over its length is kept. A file
+ * from before the ticket rules became Clarify's one definition of a good item also holds `story`, `criteria` and
+ * `always`; they are read past, and dropped at the next save.
+ */
 function readClarify(v: unknown): ClarifySettings {
   const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
   const guide = typeof o.guide === 'string' && o.guide.trim() ? o.guide.trim().slice(0, MAX_CLARIFY_GUIDE) : null;
   return {
-    story: STORY_FORMATS.includes(o.story as StoryFormat) ? (o.story as StoryFormat) : DEFAULT_CLARIFY.story,
-    criteria: CRITERIA_FORMATS.includes(o.criteria as CriteriaFormat) ? (o.criteria as CriteriaFormat) : DEFAULT_CLARIFY.criteria,
-    always: alwaysOf(o.always).map((x) => x.slice(0, MAX_ALWAYS_LINE)).slice(0, MAX_ALWAYS),
     guide,
     withPlan: typeof o.withPlan === 'boolean' ? o.withPlan : DEFAULT_CLARIFY.withPlan,
     at: typeof o.at === 'string' ? o.at : null,
@@ -63,23 +45,9 @@ function readClarify(v: unknown): ClarifySettings {
 function setClarify(current: ClarifySettings, input: unknown, at: string): ClarifySettings {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new AssignError('clarify is an object of Clarify settings.', clarifyShape);
   const i = input as Record<string, unknown>;
-  const next = { ...current };
-  if ('story' in i) {
-    if (!STORY_FORMATS.includes(i.story as StoryFormat)) throw new AssignError('story is "user-story" or "free".', clarifyShape);
-    next.story = i.story as StoryFormat;
-  }
-  if ('criteria' in i) {
-    if (!CRITERIA_FORMATS.includes(i.criteria as CriteriaFormat)) throw new AssignError('criteria is "checklist" or "gherkin".', clarifyShape);
-    next.criteria = i.criteria as CriteriaFormat;
-  }
-  if ('always' in i) {
-    if (!Array.isArray(i.always) || i.always.some((x) => typeof x !== 'string')) throw new AssignError('always is a list of questions.', clarifyShape);
-    const lines = alwaysOf(i.always);
-    if (lines.length > MAX_ALWAYS) throw new AssignError(`A Toil project keeps at most ${MAX_ALWAYS} questions it always asks, and these are ${lines.length}.`, 'Keep the ones that matter most: the agent asks them on every item.');
-    const long = lines.find((x) => x.length > MAX_ALWAYS_LINE);
-    if (long) throw new AssignError(`A question is at most ${MAX_ALWAYS_LINE} characters.`, `Shorten "${long.slice(0, 40)}…".`);
-    next.always = lines;
-  }
+  // Only guide and withPlan are kept: the formats and always-ask questions moved to the ticket rules, so a page from
+  // before that sends them changes nothing it can't see.
+  const next: ClarifySettings = { guide: current.guide, withPlan: current.withPlan, at: current.at };
   if ('guide' in i) {
     if (i.guide !== null && typeof i.guide !== 'string') throw new AssignError('guide is text, or null for none.', clarifyShape);
     const text = typeof i.guide === 'string' ? i.guide.trim() : '';

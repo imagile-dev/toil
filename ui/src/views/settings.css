@@ -187,3 +187,12 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .settings-body > .l-card > h2,
 .settings-body > .l-card > .edit-head { margin: 0 0 0.5rem; }
 .settings-body > .note, .settings-body > details { margin-top: 1rem; }
+
+/* Clarify's "What a ready item holds": the line, then its two buttons on one baseline. */
+.clarify-holds { display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
+.clarify-holds p { margin: 0; }
+.clarify-holds .control-row__group { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+
+/* The recommended ticket rules, above the sets: one press, then what it chooses. */
+.rules-recommend { display: grid; gap: 0.25rem; margin: 0.5rem 0 0; }
+.rules-recommend p { margin: 0; }

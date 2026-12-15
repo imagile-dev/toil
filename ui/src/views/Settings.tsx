@@ -107,7 +107,7 @@ export function Settings({ page, at = [], config, agent, modelUsage = null, cach
       ) : page === 'connections' ? (
         <Connections config={config} {...(form ? { toForm: true } : at[0] ? { at: at[0] } : {})} />
       ) : page === 'rules' ? (
-        <TicketRules config={config} />
+        <TicketRules config={config} at={at} />
       ) : page === 'projects' ? (
         <ToilProjectSetup config={config} classify={classify} loadItems={loadItems} assignments={assignments} {...(form ? { toForm: true } : at[0] ? { at: { toilProject: at[0], section: at[1] ?? null } } : {})} />
       ) : null}

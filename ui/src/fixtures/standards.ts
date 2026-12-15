@@ -58,6 +58,12 @@ export function scriptedVerdict(item: WorkItem, text: string, r: JudgeRule): { v
     const line = lineMatching(text, /\bas an? [^,]+,? i want\b.*\bso that\b/i);
     return line ? { verdict: 'met', reason: 'The description opens with who, what and why.', quote: line } : { verdict: 'missed', reason: 'The description is not written as "As a …, I want …, so that …".', quote: null };
   }
+  if (r.standard === 'acceptance-checklist') {
+    if (!story) return { verdict: 'na', reason: 'This rule is for stories, and this item is not one.', quote: kind };
+    // The criteria field, else the lines under an "Acceptance criteria" heading: two or more listed statements.
+    const list = text.split('\n').map((l) => l.trim()).filter((l) => /^(?:[-*+]|\d+[.)]|\[[ xX]?\])\s+\S/.test(l));
+    return list.length >= 2 ? { verdict: 'met', reason: 'The acceptance criteria are a list of statements a person can test.', quote: list[0]! } : { verdict: 'missed', reason: 'No acceptance criteria written as a list of testable statements.', quote: null };
+  }
   if (r.standard === 'bug-repro') {
     if (!bug) return { verdict: 'na', reason: 'This rule is for bugs, and this item is not one.', quote: kind };
     const heading = { steps: /^#*\s*(steps to reproduce|repro steps|steps)\b/i, expected: /^#*\s*expected\b/i, actual: /^#*\s*actual\b/i }[r.rule as 'steps' | 'expected' | 'actual'];
@@ -165,6 +171,17 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
     },
     async ruleFor(tp, item, standard, rule) {
       return ruleIn(readingOf(await read(tp)), item, standard, rule);
+    },
+    // A rewrite, judged by the same script and read by the same reader as a press; nothing is kept.
+    async checkRewrite(tp, item) {
+      const l = await load(tp);
+      const rules: JudgeRule[] = l.standards.flatMap((s) => s.rules.map((r) => ({ standard: s.name, rule: r.id, name: r.name })));
+      if (!rules.length) return { rules: 0, verdicts: [], by: null, at: now(), notes: [] };
+      if (o.delay) await new Promise((r) => setTimeout(r, o.delay));
+      const field = readReadiness(TOIL_PROJECTS.find((d) => d.name === tp)).areas[item.source.area]?.acceptanceField ?? null;
+      const text = itemText(item, field);
+      const { verdicts, notes } = readJudgement(rules.map((r) => ({ item: item.id, standard: r.standard, rule: r.rule, ...scriptedVerdict(item, text, r) })), [{ id: item.id, evidence: itemEvidence(item, field) }], rules, SAMPLE_JUDGE, now());
+      return { rules: rules.length, verdicts: verdicts.map(({ item: _, ...v }) => v), by: SAMPLE_JUDGE, at: now(), notes };
     },
   };
 }

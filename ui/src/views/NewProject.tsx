@@ -25,6 +25,8 @@ import { OutcomeLine, TextField, type Outcome } from './settings/parts.tsx';
 import './setup.css';
 import { homeShort } from '../home-path.ts';
 import { NavButton } from '../components/nav-button.tsx';
+import { RulesPick } from './rules-pick.tsx';
+import { RECOMMENDED_STANDARDS } from '../rules.ts';
 
 /** Where the wizard lives, and what the Toil projects page, the checklist and the palette open. */
 export const NEW_PROJECT_HREF = '#/new-project';
@@ -48,6 +50,8 @@ export interface NewProjectProgress {
   toolsLater: boolean;
   /** The Jira project key typed on the tools page (absent in progress kept before it existed). */
   jiraKey?: string;
+  /** The ticket rule sets ticked on the last page; absent in progress kept before it existed, which starts on the recommended ones. */
+  rules?: string[];
 }
 
 export interface NewProjectProps {
@@ -84,17 +88,18 @@ export function NewProject({ config, keep }: NewProjectProps) {
   const [picked, setPicked] = useState<string[] | null>(kept?.picked ?? null);
   const [toolsLater, setToolsLater] = useState(kept?.toolsLater ?? false);
   const [jiraKey, setJiraKey] = useState(kept?.jiraKey ?? '');
+  const [rules, setRules] = useState<string[]>(kept?.rules ?? [...RECOMMENDED_STANDARDS]);
   const [connections, setConnections] = useState<ConnectionRow[]>([]);
   /** Whether `connections list` was read: an unreadable list is unknown, not empty. */
   const [listed, setListed] = useState<boolean | null>(null);
   const [taken, setTaken] = useState<string[]>([]);
   const [running, setRunning] = useState<string | null>(null);
   const [failure, setFailure] = useState<Outcome | null>(null);
-  const [result, setResult] = useState<{ name: string; links: ToolLink[]; locations: string[]; repos: RepoResult[]; linked: Outcome } | null>(null);
+  const [result, setResult] = useState<{ name: string; links: ToolLink[]; locations: string[]; repos: RepoResult[]; linked: Outcome; rules: Outcome } | null>(null);
   const [retrying, setRetrying] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const save = keep?.save;
-  useEffect(() => save?.(result ? null : { step, name, description, rows, foldersLater, picked, toolsLater, jiraKey }), [save, result, step, name, description, rows, foldersLater, picked, toolsLater, jiraKey]);
+  useEffect(() => save?.(result ? null : { step, name, description, rows, foldersLater, picked, toolsLater, jiraKey, rules }), [save, result, step, name, description, rows, foldersLater, picked, toolsLater, jiraKey, rules]);
   useEffect(() => heading.current?.focus(), [step, result !== null]);
 
   useEffect(() => {
@@ -166,12 +171,12 @@ export function NewProject({ config, keep }: NewProjectProps) {
     setRunning(`Creating ${name}…`);
     let done: Created;
     try {
-      done = await createProject(config, { name, description: description.trim(), locations, links: toolLinks }, setRunning);
+      done = await createProject(config, { name, description: description.trim(), locations, links: toolLinks, rules }, setRunning);
     } finally {
       setRunning(null);
     }
     if (!done.created) return setFailure(done.outcome);
-    setResult({ name, links: toolLinks, locations, repos: done.repos, linked: done.linked });
+    setResult({ name, links: toolLinks, locations, repos: done.repos, linked: done.linked, rules: done.rules });
   };
 
   const retry = async () => {
@@ -303,6 +308,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
                   <li>{locations.length ? `Folders and addresses: ${locations.join(', ')}.` : 'No folders or addresses yet.'}</li>
                   <li>{toolLinks.length ? `Tools: ${toolLinks.map((l) => `${toolName(l.area)} through ${l.connection}${l.set?.length ? ` (${JIRA_KEY_LABEL} ${jiraKey.trim()})` : ''}`).join(', ')}.` : 'No tools linked yet.'}</li>
                 </ul>
+                <RulesPick value={rules} onChange={setRules} attr="data-new-project-rules" />
                 <p className="note" data-new-project-writes="">
                   Creating it saves one small file on this computer, and nothing in the folders or repositories you list. Where a link allows changes, every change still waits for your press, and Make read only, in Settings, turns them off.
                 </p>
@@ -351,7 +357,7 @@ function Later({ checked, onChange, note }: { checked: boolean; onChange: (on: b
   );
 }
 
-function Result({ result, retrying, onRetry }: { result: { name: string; links: ToolLink[]; locations: string[]; repos: RepoResult[]; linked: Outcome }; retrying: boolean; onRetry: () => void }) {
+function Result({ result, retrying, onRetry }: { result: { name: string; links: ToolLink[]; locations: string[]; repos: RepoResult[]; linked: Outcome; rules: Outcome }; retrying: boolean; onRetry: () => void }) {
   const failedRepos = result.repos.filter((r) => !r.ok);
   const needsRetry = failedRepos.length > 0 || !result.linked.ok;
   const jira = result.linked.ok && result.links.some((l) => l.area === 'jira');
@@ -361,8 +367,16 @@ function Result({ result, retrying, onRetry }: { result: { name: string; links: 
         <li>{result.name} was created.</li>
         {result.repos.filter((r) => r.ok).length > 0 && <li>Added: {result.repos.filter((r) => r.ok).map((r) => homeShort(r.location)).join(', ')}.</li>}
         {result.linked.ok && <li>{result.linked.message}</li>}
+        {result.rules.ok && <li data-new-project-rules-saved="">{result.rules.message}</li>}
         <li className="note">Nothing in any repository or folder.</li>
       </ul>
+      {/* The ticket rules are one press in Settings, so a failure here says so and leaves the retry to that page. */}
+      {!result.rules.ok && (
+        <p role="alert" className="failure" data-new-project-rules-failed="">
+          Its ticket rules weren't chosen: {result.rules.message}
+          {result.rules.fix ? ` ${result.rules.fix}` : ''} Choose them under Settings, Ticket rules.
+        </p>
+      )}
       {needsRetry && (
         <div role="alert" className="failure" data-new-project-failures="">
           {failedRepos.length > 0 && (

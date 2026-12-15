@@ -171,3 +171,10 @@
 .agent-interview__under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; min-height: 2rem; }
 .agent-interview__under .btn { margin-left: auto; }
 .agent-interview__source { margin: 0; overflow-wrap: anywhere; }
+
+/* A Clarify rewrite's rules check: one line, then each rule it misses. */
+.rules-check { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; }
+.rules-check p { margin: 0; }
+p.rules-check { display: block; }
+.rules-check .btn { vertical-align: middle; }
+.rules-check__missed { margin: 0; }
