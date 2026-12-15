@@ -538,3 +538,36 @@ The maintainer's call (2026-12-15) set the shape; these are the defaults an agen
   (three need more detail, Gift receipts reads Ready), so Find items to refine and a Refine that ends Ready both show.
   The deliberately unsure demo verdict stays on the hand-made Toil projects only. The palette gains Find items to
   refine, which opens the Backlog's Ready check.
+
+## Toil UI reads and saves the step settings through toil
+
+The maintainer's call (2026-12-15) put the step settings in the toil project; these are the defaults an agent chose
+for Toil UI's side of it.
+
+- **One seam, on the server.** The settings page and every run read one `TaskSettingsService`
+  (`ui/server/assign/task-settings.ts`): `projects show` for `steps`, beside the sandbox from Toil UI's file. A save
+  goes through the same route as before (`POST assignments/task`), which sends the sandbox to Toil UI's file and the
+  rest to `projects steps set` with a `person`, since only a person's press reaches the route. Keeping the page's seam
+  meant the settings screens, the label's Change and the live prompt preview change nothing for the person; calling
+  `projects steps set` from the page through `/api/config` would have split one form across two paths.
+- **toil's word, unchanged.** A refused save throws toil's own message and fix to the page. A failed `projects show`
+  is said where the settings would be (`taskProblem` on the list), never shown as the defaults, and stops a run that
+  needs the settings.
+- **Toil takes one text a call**, so a change becomes at most two calls: the settings with the first text, then the
+  second. A label set back to `to-refine` is saved as that word only when the toil project holds another, since `steps
+  set` has no way to remove a label; otherwise nothing is sent.
+- **Migration on a press.** A value in the old file counts only where it differs from the default (the file saved
+  every key at once), and only where the toil project holds none: toil's value first, else the old one, else the
+  default. "Move these settings to toil" writes them all and drops each from the file once toil holds it; a refused
+  one stays. Saving a setting through toil drops its old value too. Moved instructions take a new saved time, since
+  `steps set` stamps its own.
+- **The file keeps its name**, `toil-project-tasks.json`: it still holds old values until they are moved, so a rename
+  would mean reading two files. It now writes only the sandbox and what is still waiting.
+- **`RefineSettings.at` is gone**: toil keeps no time for Refine's settings, so the page says "Saved." or "The
+  defaults." instead of a date.
+- **The sample**: card-payments' project instructions are its fixture file's `steps`; the sample's task settings are
+  worked out from the fixture toil projects by the same pure rules (`ui/src/assign/steps.ts`), so no new canned call.
+- **`steps` is not an area section**: the readiness gate's list of top-level keys gains it, so a toil project with
+  step settings isn't read as having a `steps` tracker.
+- **A test holds each step to its page**: `ui/test/step-pages.test.ts` (each of STEPS has a workflow page whose `job`
+  is its id, and `refine-backlog` exists).

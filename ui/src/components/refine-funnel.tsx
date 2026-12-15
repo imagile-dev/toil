@@ -47,8 +47,8 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 const unsaved = new Map<string, string>();
 
 /**
- * The Toil project's refinement label, and how to change it: saved in Toil UI's own settings for the Toil project
- * where the server keeps them, else kept for this page only, and the screen says so.
+ * The Toil project's refinement label, and how to change it: saved in the Toil project's step settings through toil
+ * where the server can save them, else kept for this page only, and the screen says so.
  */
 export function useRefineLabel(): { label: string; savable: boolean; save: (next: string) => Promise<void> } {
   const { toilProject, assignments: api } = useData();

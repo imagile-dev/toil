@@ -21,15 +21,14 @@ import { CheckIcon } from '../../components/icons.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
 import { Unread } from '../../components/unread.tsx';
-import { dateTime } from '../../format.ts';
 import type { ConfigApi } from '../../config.ts';
-import { MAX_REFINE_GUIDE, refineOf, type RefineSettings, type TaskSettings } from '../../assign/model.ts';
+import { DEFAULT_REFINE, MAX_REFINE_GUIDE, refineOf, type RefineSettings, type TaskSettings } from '../../assign/model.ts';
 import { refinePreview, type RefineRule } from '../../assign/prompts.ts';
 import { listed, standardTitle, type StandardSummary } from '../../rules.ts';
 import { AreaField, OutcomeLine, type Outcome } from './parts.tsx';
 
-/** The settings a person can change, without when they were saved: what a save compares and sends. */
-type Fields = Omit<RefineSettings, 'at'>;
+/** The settings a person can change: what a save compares and sends. */
+type Fields = RefineSettings;
 const fieldsOf = (s: RefineSettings): Fields => ({ guide: s.guide, withPlan: s.withPlan });
 
 /** Where Ticket rules opens on this toil project, and where it opens with a new rule to write. */
@@ -85,7 +84,7 @@ export function RefineTask({
   const problem = guide.trim().length > MAX_REFINE_GUIDE ? `The guide is ${(guide.trim().length - MAX_REFINE_GUIDE).toLocaleString('en')} characters over the ${MAX_REFINE_GUIDE.toLocaleString('en')} it keeps.` : null;
   // The prompt as Refine would send it now, from the same code the server sends it with, on a placeholder item, with this toil project's rules.
   const rules: RefineRule[] = sets.state === 'read' ? sets.standards.flatMap((s) => s.rules.map((r) => ({ standard: s.name, rule: r.id, name: r.name, text: r.text }))) : [];
-  const p = refinePreview(toilProject, { ...next, at: null }, withPlan, { instructions: task.instructions, rules });
+  const p = refinePreview(toilProject, next, withPlan, { instructions: task.instructions, rules });
   const preview = `${p.system}\n\n${p.prompt}`;
 
   return (
@@ -164,7 +163,7 @@ export function RefineTask({
           <span className="sr-only"> how items are refined</span>
         </button>
         <span className="note" data-refine-saved="">
-          {!canSave ? 'Try a setting to see the prompt change; nothing is saved here.' : changed ? '' : saved.at ? `Saved ${dateTime(saved.at)}.` : 'The defaults.'}
+          {!canSave ? 'Try a setting to see the prompt change; nothing is saved here.' : changed ? '' : JSON.stringify(fieldsOf(saved)) === JSON.stringify(fieldsOf(DEFAULT_REFINE)) ? 'The defaults.' : 'Saved.'}
         </span>
       </div>
       <OutcomeLine outcome={outcome} />

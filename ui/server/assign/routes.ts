@@ -35,8 +35,10 @@ export interface AssignmentControl {
   queue: AssignmentQueue;
   /** Checks and saves the limits; absent with sample data, which keeps its own. */
   saveSettings?(input: unknown): AssignSettings;
-  /** Checks and saves what Toil UI keeps for one toil project's agent work (#697); absent with sample data. */
-  saveTask?(toilProject: string, input: Record<string, unknown>): TaskSettings;
+  /** Checks and saves one toil project's agent settings (#697): the sandbox in Toil UI, the rest through toil; absent with sample data. */
+  saveTask?(toilProject: string, input: Record<string, unknown>): Promise<TaskSettings>;
+  /** Moves the settings Toil UI kept before toil did into the toil project, through toil; absent with sample data. */
+  moveTask?(toilProject: string): Promise<TaskSettings>;
   /** Has an agent draft project instructions from Toil UI's own clones; a person saves them through saveTask. */
   draftInstructions?(toilProject: string, adapter: unknown, signal: AbortSignal): Promise<{ text: string; from: string[] }>;
 }
@@ -129,7 +131,14 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       if (!control.saveTask) throw new AssignError("The sample's agent settings can't be changed.", 'Start toil-ui without --sample to set your own.', 404);
       const body = await h.readJson(req);
       if (typeof body.toilProject !== 'string' || !body.toilProject) throw new AssignError('Name the Toil project.', 'Send { "toilProject": "<name>", "planStorage": "repo" | "item" | "private", "sandbox": true | false, "instructions": "<text>" }, with only what changes.');
-      h.json(res, 200, control.saveTask(body.toilProject, body));
+      h.json(res, 200, await control.saveTask(body.toilProject, body));
+      return true;
+    }
+    case 'POST assignments/task/move': {
+      if (!control.moveTask) throw new AssignError("The sample's agent settings can't be changed.", 'Start toil-ui without --sample to set your own.', 404);
+      const body = await h.readJson(req);
+      if (typeof body.toilProject !== 'string' || !body.toilProject) throw new AssignError('Name the Toil project.', 'Send { "toilProject": "<name>" }.');
+      h.json(res, 200, await control.moveTask(body.toilProject));
       return true;
     }
     case 'POST assignments/instructions/draft': {
@@ -168,6 +177,6 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       return true;
     }
     default:
-      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, interview, check-rules, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, instructions/draft and settings.', 404);
+      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, interview, check-rules, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, task/move, instructions/draft and settings.', 404);
   }
 }

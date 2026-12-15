@@ -49,7 +49,7 @@ import { AssignmentQueue, PLAN_PROPOSAL } from '../src/assign/queue.ts';
 import { sampleQueue } from '../src/fixtures/assignments.ts';
 import { checkAssignSettings, fileKeeper, queueSettings, saveAssignSettings } from './assign/files.ts';
 import { hostRunner, instructionsDrafter, taskActions } from './assign/runner.ts';
-import { TaskSettingsStore } from './assign/task-settings.ts';
+import { TaskSettingsService, TaskSettingsStore } from './assign/task-settings.ts';
 import { planWorkspace } from './assign/plans.ts';
 import { serverGit } from './git.ts';
 import type { AssignmentControl } from './assign/routes.ts';
@@ -117,11 +117,14 @@ async function main(): Promise<number> {
   const rereads = new Rereads();
   // The agent last used for each toil project's Analyze (#494), in the data folder beside agent.json; the sample remembers nothing.
   const toilProjectAgents = settings.sample ? undefined : new ToilProjectAgents(settings.dataDir);
-  // What each toil project lets an agent do, and its saved project instructions (#697): beside the agents' file, never in the cache.
+  // Whether each toil project lets an agent build and test in Toil UI (#697), and the step settings a person saved here before toil kept
+  // them in the toil project: beside the agents' file, never in the cache. The rest of the step settings are toil's.
   const taskSettings = settings.sample ? undefined : new TaskSettingsStore(settings.dataDir);
   // Toil UI's own clones and the git it runs on them: one of each, so a clone made for Classify is the one a task's worktree is of.
   const git = serverGit();
   const codeService = new CodeService({ execute, dataDir: settings.dataDir, git });
+  // A toil project's step settings, read from toil and saved through it; the one read every run and the settings page share.
+  const steps = taskSettings ? new TaskSettingsService({ execute, store: taskSettings, repos: (toilProject) => codeService.repoCount(toilProject) }) : undefined;
   if (!settings.sample) {
     try {
       cache = await Cache.open(settings.dataDir, { retentionDays: settings.retentionDays });
@@ -231,7 +234,7 @@ async function main(): Promise<number> {
     const toilExecute: Execute = execute;
     const data = (toilProject: string) => cacheData(cache!, toilProject);
     const precondition = takesPrecondition(registry.commands);
-    const task = async (toilProject: string) => taskSettings!.withStorage(toilProject, await codeService.repoCount(toilProject));
+    const task = (toilProject: string) => steps!.read(toilProject);
     // The newest plan a Plan run (or a Refine that planned too) of an item left with Toil UI, wherever it was meant to go: what Implement falls back to, saying so.
     const ownPlan = (toilProject: string, item: string) => queue.all().find((a) => a.toilProject === toilProject && a.item === item && writesPlan(a) && a.plan?.text)?.plan ?? null;
     const actions = taskActions({ dataDir, execute, code: codeService, git, items: (toilProject) => data(toilProject)?.items() ?? null, task, ownPlan });
@@ -274,7 +277,8 @@ async function main(): Promise<number> {
         return checked;
       },
       // Only a person's press reaches these: the page's own routes, behind the cookie. No agent has a tool that does.
-      saveTask: (toilProject, input) => taskSettings!.set(toilProject, input),
+      saveTask: (toilProject, input) => steps!.save(toilProject, input),
+      moveTask: (toilProject) => steps!.move(toilProject),
       draftInstructions: instructionsDrafter({ host, code: codeService, timeLimitMs: () => queueSettings(dataDir).timeLimitMinutes * 60_000 }),
     };
   } else {

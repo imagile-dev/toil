@@ -3,11 +3,11 @@
  * the settings it is built from, and the sample running it end to end. Form 27-B, in triplicate, with the carbons kept.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEFAULT_REFINE, DEFAULT_TASK_SETTINGS, MAX_INTERVIEW_QUESTIONS, MAX_INTERVIEW_ROUNDS, rulesCheckTally, settledState, writesPlan, type Assignment, type InterviewQuestion } from '../src/assign/model.ts';
+import { DEFAULT_REFINE, MAX_INTERVIEW_QUESTIONS, MAX_INTERVIEW_ROUNDS, rulesCheckTally, settledState, writesPlan, type Assignment, type InterviewQuestion } from '../src/assign/model.ts';
 import { stepLabel, nextStep } from '../src/assign/card.ts';
 import { AssignmentQueue, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import type { RewriteJudgement } from '../src/rules.ts';
@@ -17,7 +17,6 @@ import { fixtureExecute } from '../src/fixtures/execute.ts';
 import { refineQuestions, refineRewrite, fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { feedbackTools } from '../server/assign/feedback.ts';
 import { memoryKeeper } from '../server/assign/files.ts';
-import { TaskSettingsStore, taskSettingsFile } from '../server/assign/task-settings.ts';
 import type { Envelope } from '../src/toil.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'toil-ui-refine-'));
@@ -216,32 +215,6 @@ describe("Refine's prompt", () => {
     expect(shown.prompt).toContain('[[jira:ITEM-1]]');
     expect(modePromptText('refine')).toContain('call interview, not ask');
     expect(modePromptText('plan')).toContain('<refined rewrite>');
-  });
-});
-
-describe("a toil project's Refine settings", () => {
-  it('start on the defaults, read a broken file as them, and save only what is valid', () => {
-    const dataDir = mkdtempSync(join(folder, 'task-'));
-    expect(new TaskSettingsStore(dataDir).get('card-payments').refine).toEqual(DEFAULT_REFINE);
-    expect(DEFAULT_TASK_SETTINGS.refine).toEqual({ guide: null, withPlan: true, at: null });
-    // Settings kept before the ticket rules took over the formats still load: their story, criteria and always-ask keys are ignored.
-    writeFileSync(taskSettingsFile(dataDir), JSON.stringify({ version: 1, projects: { 'card-payments': { refine: { story: 'poem', criteria: 'gherkin', withPlan: 'yes', always: ['  Who?  ', 3], guide: ' Be brief. ' } } } }));
-    expect(new TaskSettingsStore(dataDir).get('card-payments').refine).toEqual({ guide: 'Be brief.', withPlan: true, at: null });
-    const store = new TaskSettingsStore(dataDir, () => '2026-12-14T09:00:00.000Z');
-    expect(store.set('card-payments', { refine: { story: 'free', always: ['Which markets?'], guide: '  Ask about money.  ', withPlan: false } }).refine).toEqual({ guide: 'Ask about money.', withPlan: false, at: '2026-12-14T09:00:00.000Z' });
-    expect(() => store.set('card-payments', { refine: { withPlan: 'no' } })).toThrow('withPlan is true or false.');
-  });
-
-  it('read a file saved before the id was refine, and write it back under the new names only', () => {
-    const dataDir = mkdtempSync(join(folder, 'task-'));
-    writeFileSync(taskSettingsFile(dataDir), JSON.stringify({ version: 1, projects: { 'card-payments': { clarify: { guide: 'Ask about money.', withPlan: false }, clarificationLabel: 'needs-detail' } } }));
-    const store = new TaskSettingsStore(dataDir, () => '2026-12-14T09:00:00.000Z');
-    expect(store.get('card-payments')).toMatchObject({ refine: { guide: 'Ask about money.', withPlan: false }, refineLabel: 'needs-detail' });
-    store.set('card-payments', { sandbox: true });
-    const saved = JSON.parse(readFileSync(taskSettingsFile(dataDir), 'utf8')).projects['card-payments'];
-    expect(saved).toMatchObject({ refine: { guide: 'Ask about money.', withPlan: false }, refineLabel: 'needs-detail' });
-    expect(Object.keys(saved)).not.toContain('clarify');
-    expect(Object.keys(saved)).not.toContain('clarificationLabel');
   });
 });
 

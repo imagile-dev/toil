@@ -16,6 +16,7 @@ import { WORKFLOW_READS } from '../server/store.ts';
 import { mapOwi } from '../src/owi.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { NAMES } from './harness.ts';
+import { stepsCalls, type StepsChange } from '../src/assign/steps.ts';
 
 /**
  * The fixture `execute()` against toil's real registry, imported from source
@@ -378,6 +379,25 @@ describe("the ticket rules' read (#657)", () => {
     // What ui/server/standards.ts sends: the Toil project, and the folder toil looks from.
     const result = new Validator(def!.inputSchema as object, '2020-12', false).validate({ toilProject: 'card-payments', cwd: '/home/you/src' });
     expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+  });
+});
+
+describe("a Toil project's step settings (#697)", () => {
+  // What ui/server/assign/task-settings.ts sends when a person saves or moves them: each call validates against toil's own schema.
+  const changes: StepsChange[] = [
+    { instructions: 'Test with npm test.', planStorage: 'item', withPlan: false, refineLabel: 'needs-detail', guide: 'Ask who it is for.' },
+    { instructions: null, planStorage: null, guide: null, withPlan: true, refineLabel: null },
+  ];
+  it.each(changes.flatMap((c) => stepsCalls(c, true)).map((c) => [JSON.stringify(c.input), c.input] as const))("projects steps set takes %s, as a person's command", (_label, input) => {
+    const def = registry.personCommands.find((c) => c.name === 'projects steps set');
+    expect(def, 'toil has no person command "projects steps set"').toBeDefined();
+    const result = new Validator(def!.inputSchema as object, '2020-12', false).validate({ toilProject: 'card-payments', ...input });
+    expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+  });
+
+  it("are read with projects show, which only reads, and is never answered by the sample's fixture with a write", () => {
+    expect(byName.get('projects show')).toMatchObject({ writes: false, writesLocal: false });
+    expect(CANNED.some((c) => c.command === 'projects steps set')).toBe(false);
   });
 });
 

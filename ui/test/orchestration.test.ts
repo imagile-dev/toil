@@ -12,7 +12,7 @@ import { basename, dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registry } from '@imagile-dev/toil/api';
 import { findingsFor, tooBig } from '../src/assign/checks.ts';
-import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
+import { DEFAULT_TASK_SETTINGS, MODES, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
 import { AssignmentQueue, MAX_TRANSCRIPT, PLAN_PROPOSAL, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
@@ -27,7 +27,6 @@ import { defang, draftInstructionsPrompt, draftedInstructions, modePromptText, r
 import { browserProfiles, credentialStores, ownFiles, signInFiles, workspaceFor } from '../server/assign/sandbox.ts';
 import { CLAUDE_TASK_ENV } from '../server/agents/claude.ts';
 import { CODEX_SHELL_ENV_EXCLUDE, codexProfile } from '../server/agents/codex.ts';
-import { TaskSettingsStore, taskSettingsFile } from '../server/assign/task-settings.ts';
 import { gitDirOf, taskBranch, worktreeFolder, worktreeTemp, parseStatus, unshownIn } from '../server/git.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'toil-ui-orchestration-'));
@@ -318,40 +317,6 @@ describe('where plans go', () => {
     // A read that fails is said, not taken for "no plan".
     const failed = await find({ storage: 'item', own: () => null, dataDir: mkdtempSync(join(folder, 'find2-')), run: async () => ({ ok: false, data: null, error: { code: 'AUTH', message: 'Jira refused the token.', fix: 'Run toil connections login corp-jira.' }, meta: {} }) as unknown as Envelope });
     expect(failed).toEqual({ plan: null, note: 'No plan could be read on PAY-107: Jira refused the token. Run toil connections login corp-jira.' });
-  });
-});
-
-describe("a toil project's agent settings", () => {
-  it('start with the sandbox off and nothing saved, and survive a broken file as the defaults', () => {
-    const dataDir = mkdtempSync(join(folder, 'task-'));
-    expect(new TaskSettingsStore(dataDir).get('card-payments')).toEqual(DEFAULT_TASK_SETTINGS);
-    expect(DEFAULT_TASK_SETTINGS.sandbox).toBe(false);
-    writeFileSync(taskSettingsFile(dataDir), '{ not json');
-    expect(new TaskSettingsStore(dataDir).get('card-payments').sandbox).toBe(false);
-    // Only the word true turns it on.
-    writeFileSync(taskSettingsFile(dataDir), JSON.stringify({ version: 1, projects: { 'card-payments': { sandbox: 'yes', planStorage: 'somewhere' } } }));
-    expect(new TaskSettingsStore(dataDir).get('card-payments')).toMatchObject({ sandbox: false, planStorage: null });
-  });
-
-  it('saves only what was sent, each in its own form, and follows a rename', () => {
-    const dataDir = mkdtempSync(join(folder, 'task-'));
-    const store = new TaskSettingsStore(dataDir, () => '2026-12-14T09:00:00.000Z');
-    expect(store.set('card-payments', { sandbox: true })).toMatchObject({ sandbox: true, planStorage: null, instructions: null });
-    expect(store.set('card-payments', { instructions: '  Run npm test.  ' })).toMatchObject({ sandbox: true, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z' });
-    expect(store.withStorage('card-payments', 1).storage).toBe('repo');
-    expect(store.set('card-payments', { planStorage: 'private' }).planStorage).toBe('private');
-    expect(store.withStorage('card-payments', 1).storage).toBe('private');
-    expect(() => store.set('card-payments', { sandbox: 'true' })).toThrow('sandbox is true or false.');
-    expect(() => store.set('card-payments', { planStorage: 'cloud' })).toThrow(/where plans are kept/);
-    expect(() => store.set('card-payments', { instructions: 'x'.repeat(MAX_PROJECT_INSTRUCTIONS + 1) })).toThrow(/at most 8,000 characters/);
-    expect(() => store.set('../etc', { sandbox: true })).toThrow(/isn't a Toil project's name/);
-    store.rename('card-payments', 'cards');
-    const again = new TaskSettingsStore(dataDir);
-    expect(again.get('cards')).toMatchObject({ sandbox: true, instructions: 'Run npm test.' });
-    expect(again.get('card-payments')).toEqual(DEFAULT_TASK_SETTINGS);
-    again.forget('cards');
-    expect(new TaskSettingsStore(dataDir).get('cards').sandbox).toBe(false);
-    expect(store.set('card-payments', { instructions: '   ' })).toMatchObject({ instructions: null, instructionsAt: null });
   });
 });
 

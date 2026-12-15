@@ -4,11 +4,7 @@
  * trackers' worth of paperwork about it.
  */
 
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { TaskSettingsStore } from '../server/assign/task-settings.ts';
 import { LabelRefusal, LabelService, readRequest, sampleLabels } from '../server/labels.ts';
 import { refineManyWith } from '../src/assign/start.ts';
 import type { AssignmentsApi } from '../src/assign/model.ts';
@@ -116,17 +112,6 @@ describe("the server's label service", () => {
     const refusal = await sampleLabels().apply('sample-team', { items: ['x'], label: 'nc', action: 'add' }).catch((e: unknown) => e);
     expect(refusal).toBeInstanceOf(LabelRefusal);
     expect((refusal as LabelRefusal).status).toBe(409);
-  });
-});
-
-describe('the label setting', () => {
-  it("is kept with the Toil project's task settings, the default where none is saved, and refused when no tracker could take it", () => {
-    const store = new TaskSettingsStore(mkdtempSync(join(tmpdir(), 'label-')));
-    expect(refineLabelOf(store.get('card-payments'))).toBe('to-refine');
-    expect(store.set('card-payments', { refineLabel: '  ask-owner ' }).refineLabel).toBe('ask-owner');
-    expect(() => store.set('card-payments', { refineLabel: 'ask owner' })).toThrow(/no spaces/);
-    expect(() => store.set('card-payments', { refineLabel: 7 })).toThrow('refineLabel is text, or null for the default.');
-    expect(store.set('card-payments', { refineLabel: null }).refineLabel).toBeNull();
   });
 });
 

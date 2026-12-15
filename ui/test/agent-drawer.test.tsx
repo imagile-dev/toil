@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseRoute, upgradeHash } from '../src/App.tsx';
 import { LIVE_LINES } from '../src/assign/drawer.tsx';
 import { withLine } from '../src/assign/live.ts';
-import { SANDBOX_CONSENT, type AssignmentEvent, type AssignmentsApi, type AssignRequest, type Finding, type TaskSettings, type TranscriptEntry } from '../src/assign/model.ts';
+import { DEFAULT_TASK_SETTINGS, SANDBOX_CONSENT, type AssignmentEvent, type AssignmentsApi, type AssignRequest, type Finding, type TaskSettings, type TranscriptEntry } from '../src/assign/model.ts';
 import { MAX_TRANSCRIPT } from '../src/assign/queue.ts';
 import { SAMPLE_IDS, SAMPLE_REMOTE, fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { fixtureClassify } from '../src/fixtures/classify.ts';
@@ -707,6 +707,51 @@ describe("a toil project's agent settings", () => {
     await waitFor(() => expect(saved[2]).toEqual({ instructions: 'Build: npm run build (drafted by codex)' }));
     await waitFor(() => expect(part.querySelector('[data-draft-note]')).toBeNull());
   }, 30_000);
+
+  it('shows settings Toil UI kept before toil did, and moves them to toil only on the one press', async () => {
+    const base = fixtureAssignments({ delay: 0 });
+    let task: TaskSettings = { planStorage: 'item', sandbox: false, instructions: null, instructionsAt: null, waiting: { planStorage: 'item', guide: 'Be brief.' }, refine: { guide: 'Be brief.', withPlan: true } };
+    let moved = 0;
+    const api: AssignmentsApi = {
+      ...base,
+      list: async (d) => ({ ...(await base.list(d)), task: { ...task, storage: task.planStorage ?? 'repo' } }),
+      saveTask: async () => task,
+      moveTask: async () => {
+        moved++;
+        task = { ...task };
+        delete task.waiting;
+        return task;
+      },
+    };
+    await open('#/settings/projects/card-payments/agents', { assignments: api });
+    const notice = await waitFor(() => {
+      const n = document.querySelector<HTMLElement>('[data-steps-waiting]');
+      expect(n).not.toBeNull();
+      return n!;
+    }, { timeout: 4000 });
+    expect(notice.textContent).toContain('Toil UI still keeps where plans are kept and how items are refined for card-payments.');
+    // The old value is the one shown, and nothing moved on the way in.
+    const part = document.querySelector<HTMLElement>('[data-agent-task]')!;
+    expect((within(part).getByRole('radio', { name: /^On the work item/ }) as HTMLInputElement).checked).toBe(true);
+    expect(moved).toBe(0);
+    await userEvent.setup().click(within(notice).getByRole('button', { name: 'Move these settings to toil' }));
+    await waitFor(() => expect(document.querySelector('[data-steps-waiting]')).toBeNull());
+    expect(moved).toBe(1);
+    await within(part).findByText(/^Moved\. card-payments keeps these settings now/);
+  }, 20_000);
+
+  it("says toil's error where the settings would be when toil couldn't read them, never the defaults", async () => {
+    const base = fixtureAssignments({ delay: 0 });
+    const api: AssignmentsApi = { ...base, list: async (d) => ({ ...(await base.list(d)), task: undefined, taskProblem: "toil couldn't read card-payments's step settings: The toil project file is not valid JSON. Fix the file." }), saveTask: async () => DEFAULT_TASK_SETTINGS };
+    await open('#/settings/projects/card-payments/agents', { assignments: api });
+    const problem = await waitFor(() => {
+      const p = document.querySelector<HTMLElement>('[data-agent-task-problem]');
+      expect(p).not.toBeNull();
+      return p!;
+    }, { timeout: 4000 });
+    expect(problem.textContent).toContain('The toil project file is not valid JSON. Fix the file.');
+    expect(document.querySelector('[data-plan-storage], [data-sandbox-switch]')).toBeNull();
+  }, 20_000);
 
   it('asks before a draft replaces what was typed and not saved, and locks the box while the draft is written', async () => {
     const base = fixtureAssignments({ delay: 0 });

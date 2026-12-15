@@ -989,7 +989,8 @@ one **Refine with AI agent**, which checks first the same way.
 
 The label is `to-refine` unless the Toil project names another, from the
 Handed off step's menu or the label screen's **Change**. It is kept with the Toil
-project's other task settings in Toil UI's data folder, saved on **Save**. The sample
+project's other step settings in the Toil project itself (`steps.refine.label`, through
+`toil projects steps set`), saved on **Save**, so a coding agent labels with it too. The sample
 (`toil-ui --sample`) shows every screen and writes no label. It does play **Apply** on a
 Refine's rewrite: the change is kept in the sample until it closes, laid over the item
 as the sample last read it, so the item, its Ready check and the Backlog read the rewrite,
@@ -2081,9 +2082,7 @@ Beside them, **The prompt Refine will send** shows the whole prompt, composed as
 before you save. Its rules (the item and your answers fenced as data, every change a
 proposal you apply, nothing invented) are part of it and can't be changed; the Toil
 project's ticket rules are in it, fenced as data. A setting is
-saved when you press **Save**, in `<data folder>/toil-project-tasks.json`, never in a repository.
-Settings saved before the ticket rules took over the formats still load; their story,
-criteria and always-asked questions are ignored.
+saved when you press **Save**, in the Toil project's step settings (below).
 
 ### Project instructions
 
@@ -2100,8 +2099,28 @@ for the agents, under the Toil project's settings, **AI agents**:
   instructions file) stays what it is: something the agent reads as data about the
   project, never its instructions, until a person has saved the text here.
 
-The Toil project's switch, where plans are kept and the saved instructions are Toil UI's
-own state, in `<data folder>/toil-project-tasks.json`.
+### Where these settings live
+
+Where plans are kept, the project instructions, how items are refined and the refine
+label are the Toil project's step settings, its `steps` key: Toil UI reads them with
+`toil projects show` and saves each on your press with `toil projects steps set`, a
+person's command toil runs for Toil UI only because you pressed. A coding agent following
+toil's step pages (`skills/toil/workflows/`) reads the same values, so a step run here and
+the same step run by hand work alike. Every run reads them afresh. Where toil can't read
+the Toil project, the settings say toil's error, never the defaults; where toil refuses a
+save (a Toil project it won't change, a text shaped like a credential), the error and its
+fix are toil's own.
+
+The sandbox switch is Toil UI's own, since it governs only Toil UI's runs: it is kept in
+`<data folder>/toil-project-tasks.json`, never in a Toil project or a repository.
+
+Before toil kept them, Toil UI kept the step settings in that same file. A value saved
+there that the Toil project doesn't hold yet is still shown and used, toil's value first,
+else that one, else the default, and the settings say so in one notice with one button,
+**Move these settings to toil**, which saves them with `toil projects steps set` and then
+drops them from the file. Nothing moves until you press it. A file saved before the ticket
+rules took over Refine's formats still loads; its story, criteria and always-asked
+questions are ignored.
 
 ## Stale sessions
 

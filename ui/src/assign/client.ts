@@ -80,6 +80,7 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
       : {
           saveSettings: (settings: AssignSettings) => call<AssignSettings>('assignments/settings', 'Saving the limits', { concurrent: settings.concurrent, timeLimitMinutes: settings.timeLimitMinutes }),
           saveTask: (toilProject: string, settings: Partial<TaskSettings>) => call<TaskSettings>('assignments/task', 'Saving the Toil project\'s agent settings', { toilProject, ...settings }),
+          moveTask: (toilProject: string) => call<TaskSettings>('assignments/task/move', 'Moving the settings to toil', { toilProject }),
           draftInstructions: (toilProject: string, adapter: AssignAdapter) => call<{ text: string; from: string[] }>('assignments/instructions/draft', 'Drafting the project instructions', { toilProject, adapter }),
         }),
   };

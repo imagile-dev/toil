@@ -190,7 +190,7 @@ type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Keys at the top of a toil project that aren't area sections (src/core/toil-project.ts, TOP_LEVEL). */
-const NOT_SECTIONS = new Set(['$schema', 'name', 'description', 'env', 'repos', 'environments', 'people', 'wipLimit', 'archived', 'analyze', 'classify', 'standards', 'dimensions', 'views']);
+const NOT_SECTIONS = new Set(['$schema', 'name', 'description', 'env', 'repos', 'environments', 'people', 'wipLimit', 'archived', 'analyze', 'classify', 'standards', 'steps', 'dimensions', 'views']);
 
 /**
  * The gate's settings, from the toil project as `projects show` prints it. Each

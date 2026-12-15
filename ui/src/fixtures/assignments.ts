@@ -22,9 +22,10 @@
 import { loadToilProject, type ToilProjectData } from '../load.ts';
 import type { Proposal } from '../proposal.ts';
 import type { Envelope, Execute, WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, answerWords, branchName, DEFAULT_REFINE, defaultPlanStorage, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
+import { ADAPTER_NAME, answerWords, branchName, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
 import { AssignmentQueue, type Keeper, type RunContext, type RunResult, type Runner } from '../assign/queue.ts';
 import { findingsFor } from '../assign/checks.ts';
+import { stepsOf, taskFrom } from '../assign/steps.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
 import { sampleAnswerUsage } from './model-usage.ts';
 import { fixtureStandards } from './standards.ts';
@@ -54,8 +55,8 @@ export function sampleRepoOf(toilProject: string): { name: string; path: string;
   const repo = TOIL_PROJECTS.find((d) => d.name === toilProject)?.repos[0];
   return repo ? { name: repo.name, path: `~/src/${repo.name}`, remote: repo.remotes[0] ?? SAMPLE_REMOTE } : null;
 }
-/** The project instructions the sample's card-payments has saved, so its settings show some. */
-export const SAMPLE_INSTRUCTIONS = ['Install: npm ci', 'Build: npm run build', 'Test: npm test (the gateway tests need no network)', 'Lint: npm run lint', 'Try it: npm run dev, then open http://localhost:5173/checkout'].join('\n');
+/** The project instructions the sample's card-payments has saved in its step settings, so its settings show some. */
+export { SAMPLE_INSTRUCTIONS } from './toil-projects.ts';
 /** The seeded assignments the drawer's states are shown on (the layout check and the tests open these). */
 export const SAMPLE_IDS = {
   working: 'sample-working-0001',
@@ -838,10 +839,9 @@ export interface SampleQueue {
   ready: Promise<void>;
 }
 
-/** What the sample keeps for a toil project's agent work: the sandbox on, so its consent screen can be seen, and plans where the default puts them. */
+/** A sample toil project's agent settings: its step settings as its file holds them, and the sandbox on, so its consent screen can be seen. */
 export function sampleTask(toilProject: string, repos: number): TaskSettings & { storage: PlanStorage } {
-  const mine = toilProject === 'card-payments';
-  return { planStorage: null, sandbox: true, instructions: mine ? SAMPLE_INSTRUCTIONS : null, instructionsAt: mine ? minutes(1440) : null, refine: DEFAULT_REFINE, storage: defaultPlanStorage(repos) };
+  return taskFrom(stepsOf({ toilProject: TOIL_PROJECTS.find((d) => d.name === toilProject) }), { sandbox: true, old: {} }, repos);
 }
 
 /** The sample's queue: the real one, on the sample's items, its seeds and the scripted runner. */

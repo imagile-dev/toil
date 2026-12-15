@@ -391,7 +391,9 @@ export class AssignmentQueue {
   /** Every assignment for a toil project, newest first, each checked for staleness (#305). */
   async list(toilProject: string): Promise<AssignmentList> {
     const repos = await this.o.repos(toilProject).catch((): RepoChoice[] => []);
-    const task = this.o.task ? await this.o.task(toilProject).catch(() => null) : null;
+    // A settings read that failed is said beside the settings, never shown as the defaults (principle 4).
+    let taskProblem: string | null = null;
+    const task = this.o.task ? await this.o.task(toilProject).catch((e: unknown) => ((taskProblem = e instanceof AssignError ? `${e.message} ${e.fix}`.trim() : e instanceof Error ? e.message : String(e)), null)) : null;
     const seen = new Map<string, Promise<Fingerprint>>();
     const mine = [...this.records.values()].filter((r) => r.toilProject === toilProject).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return {
@@ -401,6 +403,7 @@ export class AssignmentQueue {
       repos,
       preferred: this.o.runner.preferred(toilProject),
       ...(task ? { task } : {}),
+      ...(taskProblem ? { taskProblem } : {}),
     };
   }
 

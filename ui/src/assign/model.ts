@@ -257,8 +257,7 @@ export const PLAN_STORAGE_INFO: Record<PlanStorage, { label: string; does: strin
 /**
  * How a toil project's items are refined (principle 13): a guide a person wrote, and whether Refine goes on to the
  * plan in the same run. What a good item holds is the toil project's ticket rules, the one definition: Refine asks
- * about each rule the item misses and rewrites it to meet them, so it keeps no format of its own (principle 3). A
- * settings file from before kept a story format, a criteria format and questions always asked; they are read past.
+ * about each rule the item misses and rewrites it to meet them, so it keeps no format of its own (principle 3).
  * None of it loosens a rule: the fences, writes on a press and inventing nothing stay.
  */
 export interface RefineSettings {
@@ -266,12 +265,29 @@ export interface RefineSettings {
   guide: string | null;
   /** Whether a Refine goes on to the plan in the same run, unless the person changes it for one run. */
   withPlan: boolean;
-  /** When a person last saved any of it; null for the defaults. */
-  at: string | null;
 }
-export const DEFAULT_REFINE: RefineSettings = { guide: null, withPlan: true, at: null };
+export const DEFAULT_REFINE: RefineSettings = { guide: null, withPlan: true };
 
-/** What Toil UI itself keeps for one toil project's agent work (#697): never a secret, a host or `writes`. */
+/**
+ * A step setting a person saved in Toil UI's own data folder before toil kept them in the toil project (`steps`,
+ * 2026-12-15), that the toil project doesn't hold yet: shown, and used, until a person presses to move it to toil.
+ * Only a value that differs from the default counts.
+ */
+export interface OldStepSettings {
+  planStorage?: PlanStorage;
+  instructions?: string;
+  instructionsAt?: string;
+  guide?: string;
+  withPlan?: boolean;
+  refineLabel?: string;
+}
+
+/**
+ * One toil project's agent work (#697), as a page and a run use it: never a secret, a host or `writes`. Everything but
+ * the sandbox is the toil project's `steps` (src/core/steps.ts), read with `toil projects show` and saved with `toil
+ * projects steps set`, so a coding agent following toil's pages reads the same values. The sandbox is Toil UI's own: it
+ * governs only Toil UI's runs.
+ */
 export interface TaskSettings {
   /** Where plans are kept; null until a person picks, and then `defaultPlanStorage` decides. */
   planStorage: PlanStorage | null;
@@ -285,12 +301,14 @@ export interface TaskSettings {
   refine?: RefineSettings;
   /** The label the Backlog's Ready check hands an item back with (src/model/refine-label.ts); absent or null, `to-refine`. */
   refineLabel?: string | null;
+  /** Settings Toil UI kept before toil did, that the toil project doesn't hold yet; absent when there are none. */
+  waiting?: OldStepSettings;
 }
 export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE };
 /** A toil project's Refine settings, or the defaults where nobody has saved any (or the server is older than Refine). */
 export const refineOf = (task: Pick<TaskSettings, 'refine'> | null | undefined): RefineSettings => {
   const c = task?.refine;
-  return { guide: c?.guide ?? DEFAULT_REFINE.guide, withPlan: c?.withPlan ?? DEFAULT_REFINE.withPlan, at: c?.at ?? DEFAULT_REFINE.at };
+  return { guide: c?.guide ?? DEFAULT_REFINE.guide, withPlan: c?.withPlan ?? DEFAULT_REFINE.withPlan };
 };
 
 /** One plan of one item: where it is kept, and its text as Toil UI last read or wrote it. */
@@ -618,8 +636,10 @@ export interface AssignmentList {
   repos: RepoChoice[];
   /** The adapter chosen in Settings, which the dialog offers first. */
   preferred: AssignAdapter | null;
-  /** What Toil UI keeps for this toil project's agent work, and where its plans go once the default is applied (#697). */
+  /** This toil project's agent settings, and where its plans go once the default is applied (#697). */
   task?: TaskSettings & { storage: PlanStorage };
+  /** Why the settings couldn't be read, in toil's words, when they couldn't: never shown as the defaults (principle 4). */
+  taskProblem?: string;
 }
 
 export interface AssignRequest {
@@ -665,8 +685,10 @@ export interface AssignmentsApi {
   commit?(id: string): Promise<Assignment>;
   /** Pushes the task's branch to the remote the card shows. */
   push?(id: string): Promise<Assignment>;
-  /** Saves what Toil UI keeps for a toil project's agent work. */
+  /** Saves a toil project's agent settings: the sandbox in Toil UI, the rest in the toil project through toil. */
   saveTask?(toilProject: string, settings: Partial<TaskSettings>): Promise<TaskSettings>;
+  /** Moves the settings Toil UI kept before toil did (`waiting`) into the toil project, on a person's press. */
+  moveTask?(toilProject: string): Promise<TaskSettings>;
   /** Has an agent draft project instructions from the toil project's code; a person reads, edits and saves them. */
   draftInstructions?(toilProject: string, adapter: AssignAdapter): Promise<{ text: string; from: string[] }>;
   cancel(id: string): Promise<Assignment>;
