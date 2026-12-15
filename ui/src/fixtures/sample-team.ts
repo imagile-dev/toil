@@ -24,8 +24,75 @@ export const SAMPLE_TEAM = sampleTeam(SAMPLE_AS_OF);
 /** The toil project file, as `~/.toil/projects/sample-team.json` would hold it. */
 export const SAMPLE_PROJECT_FILE = { ...SAMPLE_TEAM.toilProject, description: 'A whole sample team: two squads, six sprints, three releases and an AI agent. Nothing to set up.' };
 
-/** `jira issue search --changelog`'s data: every issue, its history inline. */
-export const SAMPLE_JIRA_SEARCH = SAMPLE_TEAM.jira;
+/**
+ * A few backlog stories written the way a team means to write all of them: who it is for, what done means, and what
+ * it leaves out. The generator writes no descriptions for stories, so without these every item the Backlog lists is
+ * thin and Clarify has nothing to compare a good item with. Kept to the backlog's last stories, and by title, so the
+ * generator's keys can move without these landing on the wrong item. The exception that proves the backlog has rules.
+ */
+export const WELL_WRITTEN: Record<string, string> = {
+  'Gift receipts for orders with a gift message': [
+    'As a customer sending an order as a gift, I want a gift receipt in the parcel, so that the person I send it to can return it without seeing what I paid.',
+    '',
+    'Acceptance criteria:',
+    '* An order with a gift message prints a gift receipt with the items and no prices.',
+    '* The gift receipt carries a return code that works on the returns page.',
+    '* An order without a gift message prints the usual receipt.',
+    '',
+    'Out of scope: gift wrapping, and receipts for orders already shipped.',
+  ].join('\n'),
+  'Wishlist for guests': [
+    'As a shopper who has not signed in, I want to save items to a wishlist, so that I can come back to them later without making an account first.',
+    '',
+    'Acceptance criteria:',
+    '* A guest can add and remove wishlist items, and they are still there after closing the browser.',
+    '* Signing in moves the guest wishlist into the account wishlist, without duplicates.',
+    '* A guest wishlist older than 90 days is cleared.',
+    '',
+    'Out of scope: sharing a guest wishlist.',
+  ].join('\n'),
+  'Admin export of customer orders': [
+    'As a support lead, I want to export one customer\'s orders to a CSV file, so that I can answer an account request without asking an engineer.',
+    '',
+    'Acceptance criteria:',
+    '* The admin order page has an Export button for the customer shown.',
+    '* The file lists each order with its date, items, total and status, one order a line.',
+    '* Only staff with the support role see the button.',
+    '',
+    'Out of scope: exporting every customer at once.',
+  ].join('\n'),
+  'Share a wishlist with the household': [
+    'As a customer planning purchases with my household, I want to share my wishlist by link, so that the people I live with can see it and add to it.',
+    '',
+    'Acceptance criteria:',
+    '* The wishlist page offers a sharing link that can be turned off again.',
+    '* Someone signed in with the link can add items, and the owner sees who added each one.',
+    '* Turning the link off stops it working at once.',
+    '',
+    'Out of scope: sharing with people outside the household by email.',
+  ].join('\n'),
+  'Compare products side by side on mobile': [
+    'As a shopper on a phone, I want to compare up to three products side by side, so that I can choose between them without switching tabs.',
+    '',
+    'Acceptance criteria:',
+    '* A Compare button on the product card adds it to a comparison of up to three.',
+    '* The comparison shows price, rating, size and stock in rows that line up on a 375px screen.',
+    '* Removing a product from the comparison keeps the others in place.',
+    '',
+    'Out of scope: comparing across categories.',
+  ].join('\n'),
+};
+
+type JiraIssue = { fields?: Record<string, unknown> };
+
+/** `jira issue search --changelog`'s data: every issue, its history inline, with the well-written stories' descriptions. */
+export const SAMPLE_JIRA_SEARCH = {
+  ...SAMPLE_TEAM.jira,
+  issues: (SAMPLE_TEAM.jira.issues as JiraIssue[]).map((issue) => {
+    const text = WELL_WRITTEN[issue.fields?.summary as string];
+    return text ? { ...issue, fields: { ...issue.fields, description: text } } : issue;
+  }),
+};
 
 /** The sample's repository, as the toil project names it. */
 export const SAMPLE_GITHUB = { owner: 'imagile', repo: 'shop' };
