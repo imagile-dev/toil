@@ -70,7 +70,7 @@ export function AfterText({ text }: { text: string }) {
 
 /** One proposal with its diff, what came of it, and Apply and Dismiss while it waits. */
 export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck, after }: { p: AssignedProposal; tracker: string; /** A rule fix: the agent's paragraph above already says why, so the card doesn't repeat it. */ quiet: boolean; busy: boolean; onApply: () => void; onDismiss: () => void; /** Once applied: Sync and judge again, for a rule fix. */ recheck?: ReactNode; /** A line under Apply about the rest of the run (what became of its build plan). */ after?: ReactNode }) {
-  const { toilProject, byId, viewedAt } = useData();
+  const { toilProject, byId, viewedAt, preview } = useData();
   const item = byId.get(p.item);
   // "at 22:39 UTC" on the day it was applied, "on 17 Nov 2026, 22:39 UTC" after.
   const appliedAt = p.outcome ? timeOnDay(p.outcome.at, viewedAt ?? new Date().toISOString()) : '';
@@ -177,6 +177,8 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
       ) : applied && p.outcome?.ok ? (
         <p className="note" role="status" data-applied-line="">
           Applied to {item ? `${sourceLabel(item.source.area)} ${shortKey(item)}` : tracker} {appliedAt.includes(',') ? 'on' : 'at'} {appliedAt}.
+          {/* The sample keeps the change and shows it on the item (src/fixtures/sample-writes.ts), and says plainly that nothing left this computer. */}
+          {preview && <span data-sample-applied=""> This is sample data: the change is kept in this sample, and nothing left this computer.</span>}
           {item?.url && (
             <>
               {' '}

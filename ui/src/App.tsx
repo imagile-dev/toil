@@ -509,6 +509,20 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
   const [judging, setJudging] = useState<{ toilProject: string; items: string[] } | null>(null);
   // Goes up when a person changed which rules the toil project uses from a view, so they are read again.
   const [rulesAsked, setRulesAsked] = useState(0);
+  // The sample keeps what a person applies and lays it over its own records (src/fixtures/sample-writes.ts), so on sample
+  // data a change applied is read back at once, the Toil project and its ticket rules, with no sync to wait for.
+  useEffect(() => {
+    if (!preview || !wanted || changedSince === 0) return;
+    let live = true;
+    loadToilProject(execute, wanted).then(
+      (value) => live && setToilProjects((d) => ({ ...d, [wanted]: { ok: true, value } })),
+      () => undefined,
+    );
+    setRulesAsked((n) => n + 1);
+    return () => {
+      live = false;
+    };
+  }, [preview, wanted, changedSince, execute]);
   useEffect(() => {
     if (!wanted || !rulesApi) return;
     let live = true;

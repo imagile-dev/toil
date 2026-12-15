@@ -12,8 +12,9 @@
  * The sample's tracker data carries no `agent:` label, so for the inbox the
  * sample's queue reads PAY-107 with `agent:plan` added; the item page
  * shows the tracker as it is. A run started here takes a few seconds and
- * ends with canned output; applying a proposal changes nothing and says so,
- * and Commit, Push and keeping a plan happen in the page's memory only, and
+ * ends with canned output; applying a Jira field proposal is kept by the
+ * sample and laid over the item (fixtures/sample-writes.ts), anything else is
+ * played as applied with nothing run, and Commit, Push and keeping a plan happen in the page's memory only, and
  * say that too. The sandbox is on for the sample's toil projects, so the
  * consent screen can be seen; no command runs behind it.
  * Rehearsal footage, clearly labelled, with the extras in costume.
@@ -28,6 +29,7 @@ import { findingsFor } from '../assign/checks.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
 import { sampleAnswerUsage } from './model-usage.ts';
 import { fixtureStandards } from './standards.ts';
+import { keepsAsSampleWrite, SAMPLE_WRITE_NOTE } from './sample-writes.ts';
 import { TOIL_PROJECTS } from './toil-projects.ts';
 import { standardTitle } from '../rules.ts';
 import type { Fingerprint } from '../fingerprint.ts';
@@ -43,6 +45,18 @@ export const SAMPLE_INBOX = { item: 'corp-jira:PAY-107', label: 'agent:plan' };
 /** The sample's one repository, and where a push of a task's branch would go. */
 export const SAMPLE_REPO = { name: 'payments-core', path: '~/src/payments-core' };
 export const SAMPLE_REMOTE = 'https://git.imagile.dev/pay/payments-core.git';
+
+/**
+ * The repository each sample Toil project's tasks work in, and where a push would go: card-payments' payments-core, and
+ * sample-team's own (from its toil project file), so its items can be built and checked as card-payments' are. The
+ * other two have none, so their plans wait on the item and nothing is built.
+ */
+export function sampleRepoOf(toilProject: string): { name: string; path: string; remote: string } | null {
+  if (toilProject === 'card-payments') return { ...SAMPLE_REPO, remote: SAMPLE_REMOTE };
+  if (toilProject !== 'sample-team') return null;
+  const repo = TOIL_PROJECTS.find((d) => d.name === toilProject)?.repos[0];
+  return repo ? { name: repo.name, path: `~/src/${repo.name}`, remote: repo.remotes[0] ?? SAMPLE_REMOTE } : null;
+}
 /** The project instructions the sample's card-payments has saved, so its settings show some. */
 export const SAMPLE_INSTRUCTIONS = ['Install: npm ci', 'Build: npm run build', 'Test: npm test (the gateway tests need no network)', 'Lint: npm run lint', 'Try it: npm run dev, then open http://localhost:5173/checkout'].join('\n');
 /** The seeded assignments the drawer's states are shown on (the layout check and the tests open these). */
@@ -157,7 +171,7 @@ export function sampleBranch(toilProject: string, repo: string, item: WorkItem):
     ].join('\n'),
     commits: [],
     pushed: null,
-    remote: SAMPLE_REMOTE,
+    remote: sampleRepoOf(toilProject)?.remote ?? SAMPLE_REMOTE,
   };
 }
 
@@ -636,7 +650,7 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
         };
       }
       if (a.mode === 'implement') {
-        const repo = a.repo ?? SAMPLE_REPO.name;
+        const repo = a.repo ?? sampleRepoOf(a.toilProject)?.name ?? SAMPLE_REPO.name;
         const folder = worktreeOf(a.toilProject, repo, item);
         ctx.worktree?.({ folder, branch: branchName(item), repo });
         return {
@@ -698,9 +712,12 @@ const memory = (seed: AssignmentRecord[]): Keeper => {
   return { load: () => [...saved.values()].map((r) => structuredClone(r)), save: (r) => void saved.set(r.id, structuredClone(r)) };
 };
 
-/** Applying in the sample: refused, as the sample has no tracker to change. */
-const refuse = (command: string): Envelope =>
-  ({ ok: false, data: null, error: { code: 'WRITE_DISABLED', message: `This is sample data, so toil ${command} wasn't run: there is no tracker to change.`, fix: 'Start toil-ui on your own Toil projects to apply proposals.' }, meta: { command, durationMs: 0, version: 'sample', contractVersion: 1 } }) as Envelope;
+/**
+ * A proposal the sample has nothing to lay over (a comment, a code review): played as applied, with nothing kept and
+ * nothing run, and the warning saying so; the drawer says it is sample data beside the outcome (assign/proposals.tsx).
+ */
+const played = (command: string): Envelope =>
+  ({ ok: true, data: null, error: null, meta: { command, durationMs: 0, version: 'sample', contractVersion: 1, warnings: [{ code: 'SAMPLE_WRITE', message: SAMPLE_WRITE_NOTE }] } }) as Envelope;
 
 export interface SampleQueue {
   queue: AssignmentQueue;
@@ -723,10 +740,14 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
   const loaded = Date.now();
   const clock = () => new Date(Date.parse(FIXTURE_NOW) + (Date.now() - loaded)).toISOString();
   const now = o.now ?? clock;
-  const repos = (toilProject: string) => (toilProject === 'card-payments' ? [{ ...SAMPLE_REPO, cloned: true }] : []);
+  const repos = (toilProject: string) => {
+    const repo = sampleRepoOf(toilProject);
+    return repo ? [{ name: repo.name, path: repo.path, cloned: true }] : [];
+  };
   let queue!: AssignmentQueue;
   const ready = (async () => {
-    for (const name of ['card-payments', 'settlement', 'checkout-web']) data.set(name, await loadToilProject(execute, name));
+    // Every sample Toil project, sample-team first among them, so any item a person sends has its record here.
+    for (const { name } of TOIL_PROJECTS) data.set(name, await loadToilProject(execute, name));
     queue = new AssignmentQueue({
       keeper: memory(sampleRecords(data.get('card-payments')!)),
       runner: scriptedRunner(o.delay, (toilProject, area) => data.get(toilProject)?.readiness.areas[area]?.acceptanceField ?? null),
@@ -736,9 +757,17 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
       },
       people: async (toilProject) => data.get(toilProject)?.people ?? [],
       repos: async (toilProject) => repos(toilProject),
-      apply: async (_a, p) => refuse(p.command ?? 'that'),
+      // A proposal's write is the sample's own (fixtures/sample-writes.ts): kept, laid over the item as last read, and
+      // read again here, so the queue, the Ready check and the ticket rules all see the rewrite. Nothing leaves this computer.
+      apply: async (a, p) => {
+        if (!p.command || !p.input || !keepsAsSampleWrite(p.command, p.input)) return played(p.command ?? 'that');
+        const done = await execute(p.command, { ...p.input, allowWrite: true }, { caller: 'toil-ui' });
+        if (done.ok) data.set(a.toilProject, await loadToilProject(execute, a.toilProject));
+        return done;
+      },
       ruleFor: (toilProject, item, standard, rule) => rules.ruleFor(toilProject, item, standard, rule),
-      checkRewrite: (toilProject, item) => rules.checkRewrite(toilProject, item),
+      // The inbox's label is the sample queue's own (SAMPLE_INBOX), not the tracker's, so the rewrite is judged on the item as the Backlog reads it.
+      checkRewrite: (toilProject, item) => rules.checkRewrite(toilProject, item.id === SAMPLE_INBOX.item ? { ...item, labels: item.labels.filter((l) => l !== SAMPLE_INBOX.label) } : item),
       settings: () => SAMPLE_ASSIGN_SETTINGS,
       current: () => SAMPLE_FINGERPRINT_NOW,
       task: async (toilProject) => sampleTask(toilProject, repos(toilProject).length),

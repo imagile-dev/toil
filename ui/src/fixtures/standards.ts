@@ -20,6 +20,7 @@ import { itemEvidence, itemRevision, itemText, type ItemEvidence, MAX_JUDGE_ITEM
 import type { Execute, WorkItem } from '../toil.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
 import { TOIL_PROJECTS } from './toil-projects.ts';
+import { keepRewriteVerdicts, rewriteVerdicts, sampleWriteVersion } from './sample-writes.ts';
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -89,6 +90,8 @@ export function scriptedVerdict(item: WorkItem, text: string, r: JudgeRule): { v
 }
 
 interface Loaded {
+  /** The sample's writes when the items were read (fixtures/sample-writes.ts): after a write they are read again. */
+  writes: number;
   standards: StandardSummary[];
   warnings: string[];
   items: WorkItem[];
@@ -122,8 +125,28 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
     return new Set(verdicts.map((v) => v.item)).size;
   };
 
+  /** The items again, as the sample reads them after a write it kept, so the rewritten text is what the rules are held to. */
+  const reread = async (tp: string, l: Loaded): Promise<Loaded> => {
+    const writes = sampleWriteVersion();
+    const items: WorkItem[] = (await loadToilProject(execute, tp)).items;
+    const settings = readReadiness(TOIL_PROJECTS.find((d) => d.name === tp));
+    const texts = new Map(
+      items.map((i) => {
+        const field = settings.areas[i.source.area]?.acceptanceField ?? null;
+        const text = itemText(i, field);
+        return [i.id, { text, rev: itemRevision(text), evidence: itemEvidence(i, field) }];
+      }),
+    );
+    return { ...l, writes, items, texts };
+  };
+
   const load = (tp: string): Promise<Loaded> => {
     let p = loads.get(tp);
+    if (p) {
+      const had = p;
+      p = had.then((l) => (l.writes === sampleWriteVersion() ? l : reread(tp, l)));
+      loads.set(tp, p);
+    }
     if (!p) {
       p = (async () => {
         const file = TOIL_PROJECTS.find((d) => d.name === tp) as Rec | undefined;
@@ -145,7 +168,7 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
             return [i.id, { text, rev: itemRevision(text), evidence: itemEvidence(i, field) }];
           }),
         );
-        const l: Loaded = { standards, warnings, items, texts };
+        const l: Loaded = { writes: sampleWriteVersion(), standards, warnings, items, texts };
         // Seeded: every open item judged but the last, and the second open story's "met" held to unsure for a quote it can't show.
         const open = items.filter((i) => i.statusCategory !== 'DONE');
         const seeded = open.slice(0, Math.max(0, open.length - 1));
@@ -166,6 +189,11 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
       const { item, standard, rule, name, verdict: said, reason, quote, note, by, at } = v;
       const verdict: RuleVerdict = { standard, rule, name, verdict: said, reason, quote, note, by, at };
       (verdicts[item] ??= []).push(verdict);
+    }
+    // A rewrite applied in the sample carries the verdicts its own check gave that same text; any other text of the item reads not judged yet.
+    for (const [id, t] of l.texts) {
+      const had = new Set((verdicts[id] ?? []).map((v) => `${v.standard}/${v.rule}`));
+      for (const v of rewriteVerdicts(tp, id, t.rev)) if (!had.has(`${v.standard}/${v.rule}`)) (verdicts[id] ??= []).push(v);
     }
     return { toilProject: tp, standards: l.standards, verdicts, synced: true, warnings: l.warnings, agent: { label: SAMPLE_JUDGE, problem: null }, judging: null };
   };
@@ -196,6 +224,8 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
       const field = readReadiness(TOIL_PROJECTS.find((d) => d.name === tp)).areas[item.source.area]?.acceptanceField ?? null;
       const text = itemText(item, field);
       const { verdicts, notes } = readJudgement(rules.map((r) => ({ item: item.id, standard: r.standard, rule: r.rule, ...scriptedVerdict(item, text, r) })), [{ id: item.id, evidence: itemEvidence(item, field) }], rules, SAMPLE_JUDGE, now());
+      // Kept by the text it judged, so it still holds if this rewrite is applied word for word (fixtures/sample-writes.ts).
+      keepRewriteVerdicts(tp, item.id, itemRevision(text), verdicts.map(({ item: _, ...v }) => v));
       return { rules: rules.length, verdicts: verdicts.map(({ item: _, ...v }) => v), by: SAMPLE_JUDGE, at: now(), notes };
     },
   };
