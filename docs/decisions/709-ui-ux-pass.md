@@ -465,3 +465,46 @@ inside and out.
   (`askedModeOf` is gone), and a request for a plan held to a ticket rule is refused like any step but Refine rather
   than turned into one. Those records and requests predate #735 and were only ever local to a beta install; a stored
   run in one of those shapes now reads as the step its mode says.
+
+## Step settings in the toil project, and step pages for coding agents
+
+The maintainer's calls, 2026-12-15: a toil project's step settings move into toil, beside `standards`, and a coding
+agent (Claude Code, Codex) runs the same steps from toil's workflow pages. What the agent decided by default:
+
+- **The key's shape** is `steps: { planStorage, instructions, instructionsAt, refine: { guide, withPlan, label } }`
+  (`src/core/toil-project.ts`, `readSteps`). Every part is optional and absent means the default: `planStorage` falls
+  back to `repo` for a toil project with exactly one repository, else `item` (`defaultPlanStorage`), `withPlan` to
+  true, the label to `to-refine`. There is no `refine.guideAt`: the brief named only `instructionsAt`, and Toil UI's
+  `RefineSettings.at` stays its own until it reads the key.
+- **Texts are kept as a person wrote them, normalised**: LF line endings, trimmed, several lines allowed, no control
+  character but a tab or line break, nothing shaped like a credential (`stepTextProblem` in `src/core/steps.ts`), at
+  Toil UI's limits (8000 and 4000 characters). `instructionsAt` must be an ISO 8601 time; `set` stamps it only when
+  the instructions change, so saving the same text again changes nothing.
+- **`toil projects steps set`** follows `projects standards set` for kind (`cli-only`), `writesLocal`, the file it
+  writes (the toil project's own, through `saved`), `person` over the API (`PERSON_COMMANDS` in `src/api.ts`) and MCP
+  refusal. It has no `--replace`, since each setting is one value, not a list, and no confirmation prompt, as
+  `standards set` has none. A text is chosen with a flag (`--instructions`, `--refine-guide`) and given with toil's
+  usual `--input-file` or `--text` (stdin when neither, on the CLI); `--clear` removes the chosen text, and clearing
+  the instructions also drops `instructionsAt`. `--plan-storage default` removes the choice. The label is stored as
+  given, `to-refine` included; there is no `default` word for it. With every part removed, the key goes.
+- **`toil projects steps plan`** is a `config` read served over MCP and the API. It returns flat fields (`storage`,
+  `storageSource` of `toil-project` or `default`, `date`, `branch`, `path`, `attachment`, `commentHead`, `maxChars`).
+  The date is today in UTC, as Toil UI's server dates plans; there is no `--date` flag (principle 3: a caller can name
+  another day's file from the pattern). It asks no tracker, so `attachment` is today's first name and the page says to
+  list the item's attachments and take the next free `-2`, `-3`.
+- **Shared helpers moved to `src/core`**: `src/core/plans.ts` (plan names, path, comment head, `MAX_PLAN`, storage
+  and its default, pure), `src/core/task-branch.ts` (the task branch; apart because it hashes with `node:crypto`,
+  which Toil UI's page can't load), and `src/core/steps.ts` (the key's type, limits, the label rule). Toil UI
+  re-exports them from `ui/src/assign/model.ts`, `ui/src/model/refine-label.ts`, `ui/server/git.ts` and
+  `ui/server/assign/plans.ts`, with nothing else changed there. Toil UI still keeps these settings in its own data
+  folder until it reads and writes them through the commands; that move is the Toil UI work running beside this.
+- **The pages**: `refine-backlog.md`, `plan.md`, `implement.md` and `verify.md` beside an updated `refine.md`, each
+  reading `toil projects show <toil-project> --select toilProject.steps` (the key sits under `toilProject`, as `show`
+  returns the file) and `toil standards list`, or `steps plan`. Implement's role is `author` and Verify's `reviewer`;
+  both write nothing to a tracker (`writes: []`): Toil UI's Verify posts nothing, so neither does the page. Refine's
+  page gains the label write for Jira and Azure DevOps only, since its `needs` has no GitHub. A plan kept `private` is
+  out of a coding agent's reach, so the page offers the repository or the item, or the conversation.
+- **SKILL.md stays under its 4096-byte cap** by shortening table rows and job lines (no meaning dropped), and its
+  description, with the generated one (`JOBS` in `src/skills/bundled.ts`), now names "refine or build a ticket", so a
+  coding agent reaches for the skill on "refine PAY-107".
+- **`docs/bounds.md`**: no new row; `steps set` is one more edit under `projects.replace`.

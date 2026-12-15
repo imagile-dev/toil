@@ -75,11 +75,13 @@ gets made again in the next place it applies.
    never sees, types, stores or moves one. Text from a file someone else can write (a checked-in ticket rule, a
    toil project from a repository) reaches an agent only fenced as data, never as its
    instructions, and never quietly takes the place of a built-in of the same name (the
-   maintainer's call, 2026-11-19, #657). Project instructions (how to build, test, lint
-   and explore a toil project's code) follow the same rule: an agent may draft them, a
-   checked-in file stays data, and they reach an agent as its instructions only once a
-   person has read, edited if they like, and saved them in the toil project's settings
-   in Toil UI (the maintainer's call, 2026-12-14, #697). Only a person writes or chooses the ticket rules an agent's work is judged by, in Toil UI's
+   maintainer's call, 2026-11-19, #657). A toil project's step settings (its project
+   instructions, how to build, test, lint and try out its code, and its Refine guide) are
+   the one exception to "data only": like a repository's own CLAUDE.md, AGENTS.md or
+   skills, they reach an agent as its instructions wherever the toil project comes from,
+   a checked-in one included (the maintainer's call, 2026-12-15). An agent may draft
+   them; only a person saves them, in Toil UI's settings or their own terminal (`toil
+   projects steps set`); they bring no tool, write or permission. Only a person writes or chooses the ticket rules an agent's work is judged by, in Toil UI's
    Settings or their own terminal (`standards save`, `remove`, `projects standards set`), and an AI agent's verdict on
    them is labelled as its reading (the maintainer's call, 2026-11-20, #657). The same holds for agents working on this repository:
    they act only on feedback from its own people and named bots, stop after three
@@ -121,7 +123,10 @@ gets made again in the next place it applies.
    and it can't read `~/.toil` or the OS credential store. That takes a per-Toil-project
    setting a person turns on, off by default, plus a press for each run, and an agent
    whose CLI can't enforce the sandbox doesn't implement or verify (the maintainer's
-   call, 2026-12-14, #697).
+   call, 2026-12-14, #697). That holds for Toil UI's runs; a coding agent a person starts
+   themselves and points at toil's Implement or Verify page works under its own
+   permission controls, and the page offers a git worktree (the maintainer's call,
+   2026-12-15).
    → Writes; the `databases`, `mcp`, `automation` and `ship` skills.
 3. **One command does one thing against one source; the caller composes.** No
    aggregate command that decides on the caller's behalf which services to ask. Options
@@ -445,7 +450,10 @@ GitHub Actions; its build tooling is out of scope.
   `skills` area's own commands are in `src/areas/skills/`
 - `src/projects/` — `toil projects list | show | check | context` (`commands.ts`),
   `init | add-repo | link | env | field | person | people suggest | people save | wip-limit | analyze set | describe | archive | unarchive | export | import | unlink | remove` (`build.ts`),
-  `onboard` (`onboard.ts`), and `brief | analyze show | analyze prompt` (`brief.ts`); the
+  `onboard` (`onboard.ts`), `brief | analyze show | analyze prompt` (`brief.ts`),
+  `standards set` (`standards-set.ts`), and `steps set | plan` (`steps.ts`: a toil
+  project's step settings, and where one item's plan goes, from `src/core/steps.ts`,
+  `src/core/plans.ts` and `src/core/task-branch.ts`, which Toil UI imports too); the
   model, resolution and writing are `src/core/toil-project.ts`, and the briefing's lenses,
   its reader and the Analyze prompt are `src/core/brief/`, which Toil UI reads too
 - `src/repos/` — `toil repos scan`, discovery for toil projects
