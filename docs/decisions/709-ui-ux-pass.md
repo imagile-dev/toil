@@ -91,11 +91,13 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
   briefing" instead.
 - **A hover that only repeats its label is gone** (eight "In toil: …" hovers whose old
   name was the screen's new one). Icon-only buttons keep theirs, since it is the label.
-- **Red is blocked in every theme.** Crate's and Sprawl's failure colour was an orange
-  beside their amber, so a blocked item hid among the ones needing a look; Crate,
-  Sprawl, Frontier's dark and Realm's dark now use a red at 5:1 or better, and the
-  terminal's copies of those colours follow. Home draws a blocked count in that red
-  only when it isn't zero.
+- **A failure reads apart from amber in every theme.** Some themes' failure colour sat
+  so close to their amber that a blocked item hid among the ones needing a look.
+  Sprawl, Frontier's dark and Realm's dark now use a red at 5:1 or better. Crate keeps
+  the orange the maintainer chose (2026-12-08, `710-crate-modern.md`), moved as far
+  from amber as its pinned hue allows (hue 17°, `#ff7a45` dark and `#a83a0c` light).
+  The terminal's copies follow. Home draws a blocked count in that colour only when it
+  isn't zero.
 - **A theme changes the look, never the data.** Realm's cards had an "Epic:" line no
   other theme showed; it is gone. Plain's agent mark was a sparkle, which DESIGN.md
   rules out for AI, and is now a plain robot face. Overworld's and Harvest's Summary
