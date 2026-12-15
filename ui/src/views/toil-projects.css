@@ -10,7 +10,7 @@
 .project-list__head,
 .project-row__line {
   display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1.6fr) minmax(8rem, 1fr) 20.5rem 9rem 2.75rem;
+  grid-template-columns: 2.25rem minmax(0, 1.25fr) minmax(8rem, 1.2fr) 20.5rem 9rem 2.75rem;
   grid-template-areas: "toggle name sprint figs read menu";
   column-gap: 1rem;
   align-items: center;
