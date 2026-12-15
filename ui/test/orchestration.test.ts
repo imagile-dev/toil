@@ -434,6 +434,8 @@ describe("a run's sandbox", () => {
     expect(taskBranch('imagile-dev/toil-sandbox#4')).toMatch(/^toil\/imagile-dev-toil-sandbox-4-[0-9a-f]{8}$/);
     expect(taskBranch('a/b-c#1')).not.toBe(taskBranch('a-b/c#1'));
     expect(taskBranch('..')).toMatch(/^toil\/item-[0-9a-f]{8}$/);
+    // git refuses a name ending in .lock, so that ending goes, and the changed key carries its mark.
+    expect(taskBranch('PAY-1.lock')).toMatch(/^toil\/PAY-1-[0-9a-f]{8}$/);
     // A task's temp folder is never where another task's worktree goes, whatever the key.
     expect(worktreeTemp(worktreeFolder('/d', 'p', 'r', 'PAY-1'))).not.toBe(worktreeFolder('/d', 'p', 'r', 'PAY-1.tmp'));
 
