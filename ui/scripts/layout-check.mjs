@@ -606,10 +606,11 @@ function states(route, width, sample = true) {
   // Tickets filters through one bar (#657): the verdict is a tile, every other dimension the filter bar's Add filter, held open here.
   if (/\/command-center$/.test(route)) out.push({ name: 'items-filter', setup: afterClick(clickAll('[data-filter-add]'), '.filter-popover__dialog'), undo: 'Escape' });
   // Find items to refine and Label to refine (the maintainer's call, 2026-12-15), on the sample's Toil project with an item
-  // not checked yet. The page stays loaded across widths, so a later width finds the press spent and checks its result line.
+  // not checked yet. The sample's server keeps the verdicts across widths and themes, so a later pass finds nothing left to check and no button,
+  // which is the screen as it stands then.
   if (sample && route === '#/project/card-payments/command-center') {
     const found = `(() => /^(Checked|Nothing new)/.test(document.querySelector('[data-find-refine-status]')?.textContent ?? ''))()`;
-    out.push({ name: 'find-to-refine', setup: `(async () => { const b = document.querySelector('[data-find-refine-button]:not([disabled])'); if (b) b.click(); else if (!${found}) return 0; const deadline = Date.now() + 8000; while (!${found} && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); return ${found} ? 1 : 'Find items to refine never said what it found'; })()` });
+    out.push({ name: 'find-to-refine', setup: `(async () => { const b = document.querySelector('[data-find-refine-button]:not([disabled])'); if (!b) return document.querySelector('[data-find-refine]') ? 1 : 0; b.click(); const deadline = Date.now() + 8000; while (!${found} && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); return ${found} ? 1 : 'Find items to refine never said what it found'; })()` });
     out.push({ name: 'label-all', setup: afterClick(clickAll('[data-label-all]'), '[role="dialog"] [data-label-step]'), undo: 'Escape' });
   }
   // An answered question (#295): its usage footer, and the chat's running total and context meter in the pane's head.

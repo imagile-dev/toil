@@ -86,8 +86,8 @@ export function FindToRefineButton({
       });
     }
   };
-  // Every item checked, and a press said what it found: the result alone, with no press left to make.
-  const spent = waiting.length === 0 && said !== null && !busy;
+  // Every item checked: no press left to make, so no button, only what the last press found (the funnel's line says the rest).
+  const spent = waiting.length === 0 && !busy;
   return (
     <span className="find-refine" data-find-refine="">
       {!spent && (
