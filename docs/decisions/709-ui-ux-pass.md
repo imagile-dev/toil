@@ -188,3 +188,45 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
   Jira's, Azure DevOps's and SonarQube's word, so a person reading both screens can't
   confuse the two. The rest of UI-3 (AI agents, briefing) is in this change.
 - **Left out of this change:** the lockfile fix (UI-16, #723), which is its own PR.
+
+## The Ready check as a funnel
+
+The Backlog's Ready check leads with four steps, one line each (`ui/src/components/clarify-funnel.tsx`): Checked,
+Needs more detail, Handed off and Ready. The defaults chosen:
+
+- **The label is `needs-clarification`.** Plain words a tracker shows as they are, with no space (Jira refuses one)
+  and no comma or semicolon (Jira's and Azure DevOps's commands read either as two labels). It is one field,
+  `clarificationLabel`, in the Toil project's task settings (`ui/server/assign/task-settings.ts`), saved on Save from
+  the Handed off step's menu or the label screen's Change; null means the default. Where nothing saves (the sample),
+  a change holds for the page only and the screen says so.
+- **The funnel counts the items not started yet that the filter bar keeps**, whatever the verdict or a rule narrows
+  in the list, so picking a verdict doesn't empty the funnel above it.
+- **Checked means every rule the Toil project names was judged on the item.** Until the rules are read it is a dash,
+  and a failed read says why (principle 12). With no ticket rules it says the five built-in checks read every item and
+  offers Choose ticket rules, rather than "0 checked". "Check the rest with AI agent" is the Ticket rules check,
+  given only the unjudged items.
+- **Needs more detail leaves out the items already handed off**, so the figure is what is still to do. Its action
+  filters the list to them rather than repeating the list.
+- **Picking is a checkbox on each row that needs more detail**, labelled or not (a handed-off item may still be
+  clarified with an agent; labelling it again is shown as left alone), and a header checkbox for all of them. The
+  bar for the picked items sits under the list and stays in view while it scrolls; a pick the filters have since
+  hidden is left out of the bar.
+- **Every label write is shown before it is written**, one row an item with its change, and the commands one press
+  in. The server works out each item's command from the last sync by the same plan (`ui/src/model/clarify-label.ts`),
+  so the page never sends a command; it names the Toil project, not a connection, as the hidden blockers' link does.
+  One item at a time, so one refusal never hides what came of the rest; at most 60 a press, as Check with AI agent.
+- **Remove the label goes through the same screen**, for every item that reads Ready and still carries the label,
+  on one press.
+- **A GitHub label comes off at a terminal.** `github issue unlabel` is a delete, which toil never serves to a
+  program, so that row says so and the screen gives the line to run.
+- **The sample writes nothing**, as its board moves and Classify don't: the label screen shows the plan and says it is
+  sample data. The fixture's execute answers the label commands only to a write (`LABEL_WRITES`), for the server's
+  tests and the registry check. Four of sample-team's stories carry the label already, one of them since written up
+  well enough to read Ready.
+- **Clarify with AI agent, for several items, is one press on the agent the Toil project starts on**
+  (`clarifyManyWith`, `ui/src/assign/start.ts`), with no picker of its own: an item's page is where an agent is first
+  chosen. Items whose Clarify is already under way or waiting on answers are left alone, and the queue's own limit
+  decides how many run at once.
+- **An item carrying the label says so under its verdict**: "Labelled for clarification", or "Still labelled for
+  clarification" once it reads Ready. What toil wrote this session counts until the next sync reads it back
+  (`ui/src/labelled.ts`), and the header's changes-applied count includes each write.

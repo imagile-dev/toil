@@ -9,7 +9,7 @@ import { countsOf as toilCountsOf, createDiagramCatalog, loadStorable, viewsOf }
 import { SAMPLE_DIAGRAMS, countsOf, diagramShow } from '../src/fixtures/diagrams.ts';
 import { SAMPLE_VIEWS } from '../src/fixtures/diagram-views.ts';
 import { DRAW_LIMITS } from '../src/model/diagram.ts';
-import { CANNED, callKey, fixtureExecute } from '../src/fixtures/execute.ts';
+import { CANNED, LABEL_WRITES, callKey, fixtureExecute } from '../src/fixtures/execute.ts';
 import { loadToilProject, loadToilProjects } from '../src/load.ts';
 import { workflowRead } from '../src/model/readiness.ts';
 import { WORKFLOW_READS } from '../server/store.ts';
@@ -50,6 +50,34 @@ describe.each(CANNED.map((c) => [`${c.command} ${JSON.stringify(c.input)}`, c] a
   it("validates against the command's input schema", () => {
     const result = new Validator(def!.inputSchema as object, '2020-12', false).validate(call.input);
     expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+  });
+});
+
+// The clarification label's writes: each a command the API serves, that writes, and whose input, as the label service
+// sends it with allowWrite, validates against its own schema. GitHub's unlabel is a delete, so the API never serves it.
+describe.each(LABEL_WRITES.map((c) => [`${c.command} ${JSON.stringify(c.input)}`, c] as const))('the label write %s', (_label, call) => {
+  const def = byName.get(call.command);
+
+  it('is a write command execute() serves', () => {
+    expect(def, `toil has no API command "${call.command}"`).toBeDefined();
+    expect(def!.writes).toBe(true);
+  });
+
+  it("validates against the command's input schema, with allowWrite", () => {
+    const result = new Validator(def!.inputSchema as object, '2020-12', false).validate({ ...call.input, allowWrite: true });
+    expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+  });
+
+  it('is answered only as a write', async () => {
+    const { execute: fixture } = fixtureExecute();
+    expect((await fixture(call.command, { ...call.input, allowWrite: true }, { caller: 'toil-ui' })).ok).toBe(true);
+    expect((await fixture(call.command, call.input, { readOnly: true, caller: 'toil-ui' })).ok).toBe(false);
+  });
+});
+
+describe('the label commands', () => {
+  it('leave GitHub label removal to a terminal: the API never serves a delete', () => {
+    expect(byName.get('github issue unlabel')).toBeUndefined();
   });
 });
 

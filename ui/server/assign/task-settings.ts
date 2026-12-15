@@ -3,7 +3,7 @@
  * plans go, whether an agent may build and test in a sandbox there, the
  * project instructions a person saved, and how its items are clarified (the
  * formats, the questions the team always asks, an interview guide, and
- * whether Clarify plans in the same run). One file in Toil UI's own data folder,
+ * whether Clarify plans in the same run), and the label the Backlog hands an item back with. One file in Toil UI's own data folder,
  * `toil-project-tasks.json`, never in a toil project and never in a
  * repository: a checked-in file could otherwise switch the sandbox on or
  * hand an agent its instructions, and both are a person's to decide
@@ -34,12 +34,13 @@ import {
   type TaskSettings,
 } from '../../src/assign/model.ts';
 import { AssignError } from '../../src/assign/queue.ts';
+import { labelProblem } from '../../src/model/clarify-label.ts';
 
 const FILE = 'toil-project-tasks.json';
 const TOIL_PROJECT = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 export const taskSettingsFile = (dataDir: string) => join(dataDir, FILE);
 
-const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "instructions": "<text>" | null, "clarify": { … }.';
+const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "instructions": "<text>" | null, "clarify": { … }, "clarificationLabel": "<label>" | null.';
 const clarifyShape = 'Send "clarify": { "story": "user-story" | "free", "criteria": "checklist" | "gherkin", "always": ["<question>", …], "guide": "<text>" | null, "withPlan": true | false }, any of them.';
 
 /** The questions a team always asks, one a line, each trimmed; blank lines dropped. */
@@ -105,6 +106,8 @@ function read(v: unknown): TaskSettings {
     instructions,
     instructionsAt: instructions && typeof o.instructionsAt === 'string' ? o.instructionsAt : null,
     clarify: readClarify(o.clarify),
+    // A label that doesn't fit is the default: a hand-edited file never hands a tracker a label it would refuse.
+    clarificationLabel: typeof o.clarificationLabel === 'string' && !labelProblem(o.clarificationLabel) ? o.clarificationLabel : null,
   };
 }
 
@@ -153,6 +156,14 @@ export class TaskSettingsStore {
       if (text.length > MAX_PROJECT_INSTRUCTIONS) throw new AssignError(`Project instructions are at most ${MAX_PROJECT_INSTRUCTIONS.toLocaleString('en-US')} characters, and these are ${text.length.toLocaleString('en-US')}.`, 'Shorten them: say how to build, test, lint and try the project out, and leave the rest to the repository.');
       next.instructions = text || null;
       next.instructionsAt = text ? this.now() : null;
+    }
+    if ('clarificationLabel' in input) {
+      const label = input.clarificationLabel;
+      if (label !== null && typeof label !== 'string') throw new AssignError('clarificationLabel is text, or null for the default.', shape);
+      const text = typeof label === 'string' ? label.trim() : '';
+      const problem = text ? labelProblem(text) : null;
+      if (problem) throw new AssignError(problem, 'Type the label as your tracker shows it, such as needs-clarification.');
+      next.clarificationLabel = text || null;
     }
     if ('clarify' in input) next.clarify = setClarify(next.clarify ?? DEFAULT_CLARIFY, input.clarify, this.now());
     this.projects.set(toilProject, next);

@@ -31,6 +31,7 @@ import { CommandCenter } from './views/CommandCenter.tsx';
 import { ClassifyProvider } from './classify-state.tsx';
 import type { ClassifyApi, LedgerView } from './classify-api.ts';
 import type { HiddenBlockersApi } from './model/hidden-blockers.ts';
+import type { LabelsApi } from './model/clarify-label.ts';
 import { HiddenBlockersScope } from './components/hidden-blockers.tsx';
 import { readingOf, type JudgeResult, type RulesApi, type RulesState, type RulesView } from './rules.ts';
 import { Dashboard } from './views/Dashboard.tsx';
@@ -384,6 +385,8 @@ export interface AppProps {
   classify?: ClassifyApi;
   /** Find hidden blockers (#666): the server's; absent, the sample runs its script in the page and anything else offers none. */
   hiddenBlockers?: HiddenBlockersApi;
+  /** The clarification label's writes (the Backlog's Ready check): the server's; absent in the preview, which writes nothing. */
+  labels?: LabelsApi;
   /** Ticket rules (#657): the rules the toil project on screen names and the AI agent's verdicts, and the press that asks for more; the server's, or the sample's. Without one, a toil project that names rules shows them as not read yet. */
   rules?: RulesApi;
   /** Each toil project's last sync, from the sync panel (#342), for its card; absent where nothing syncs (the preview). */
@@ -409,7 +412,7 @@ export interface AppProps {
 type Loaded<T> = { ok: true; value: T } | { ok: false; message: string };
 const failed = (e: unknown): Loaded<never> => ({ ok: false, message: e instanceof Error ? e.message : String(e) });
 
-export function App({ execute, agent, config, themeSetting, now, preview, agentSettings, setupKeep, newProjectKeep, feedback, modelUsage, cache, worklog, startReady, assignments: given, analyses: givenAnalyses, classify: classifyApi, hiddenBlockers, rules: rulesApi, synced, afterDescribe, serverStatus, onSync, syncing, syncedAt, news, versions, onLeaveSample }: AppProps) {
+export function App({ execute, agent, config, themeSetting, now, preview, agentSettings, setupKeep, newProjectKeep, feedback, modelUsage, cache, worklog, startReady, assignments: given, analyses: givenAnalyses, classify: classifyApi, hiddenBlockers, labels, rules: rulesApi, synced, afterDescribe, serverStatus, onSync, syncing, syncedAt, news, versions, onLeaveSample }: AppProps) {
   const [ownAnalyses] = useState(() => memoryAnalyses());
   const analyses = givenAnalyses ?? ownAnalyses;
   const route = useRoute();
@@ -821,7 +824,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
     body = failure(current.message);
   } else {
     inShell = true;
-    const data: Data = { ...(preview ? { preview: true } : {}), ...(onSync ? { sync: onSync, syncedAt: syncedAt ?? null } : {}), ...(synced && (!synced[route.toilProject] || synced[route.toilProject]!.savedAt === null) ? { unsynced: true } : {}), ...(worklog ? { worklog } : {}), toilProject: current.value, byId: new Map(current.value.items.map((i) => [i.id, i])), prById: new Map((current.value.pullRequests ?? []).map((c) => [c.id, c])), agent, now, ...(preview ? { viewedAt: new Date(Date.parse(now) + 2 * 3_600_000).toISOString() } : {}), execute, analyses, ...(config ? { config } : {}), ...(assignments ? { assignments } : {}), ...(startReady ? { startReady } : assignments && !assignments.disabled ? { startReady: startReadyWith(assignments, route.toilProject) } : {}), refresh: () => setToilProjects(({ [route.toilProject]: _, ...rest }) => rest), described, ...(rulesState(route.toilProject) ? { rules: rulesState(route.toilProject)! } : {}), ...(classifyApi ? { classification: { api: classifyApi, view: ledger?.toilProject === route.toilProject ? ledger.view : null, error: ledger?.toilProject === route.toilProject ? ledger.error : null, loading: ledger?.toilProject !== route.toilProject, version: ledger?.toilProject === route.toilProject ? ledger.version : 0, reload: () => readLedger(route.toilProject) } } : {}) };
+    const data: Data = { ...(preview ? { preview: true } : {}), ...(onSync ? { sync: onSync, syncedAt: syncedAt ?? null } : {}), ...(synced && (!synced[route.toilProject] || synced[route.toilProject]!.savedAt === null) ? { unsynced: true } : {}), ...(worklog ? { worklog } : {}), ...(labels ? { labels } : {}), toilProject: current.value, byId: new Map(current.value.items.map((i) => [i.id, i])), prById: new Map((current.value.pullRequests ?? []).map((c) => [c.id, c])), agent, now, ...(preview ? { viewedAt: new Date(Date.parse(now) + 2 * 3_600_000).toISOString() } : {}), execute, analyses, ...(config ? { config } : {}), ...(assignments ? { assignments } : {}), ...(startReady ? { startReady } : assignments && !assignments.disabled ? { startReady: startReadyWith(assignments, route.toilProject) } : {}), refresh: () => setToilProjects(({ [route.toilProject]: _, ...rest }) => rest), described, ...(rulesState(route.toilProject) ? { rules: rulesState(route.toilProject)! } : {}), ...(classifyApi ? { classification: { api: classifyApi, view: ledger?.toilProject === route.toilProject ? ledger.view : null, error: ledger?.toilProject === route.toilProject ? ledger.error : null, loading: ledger?.toilProject !== route.toilProject, version: ledger?.toilProject === route.toilProject ? ledger.version : 0, reload: () => readLedger(route.toilProject) } } : {}) };
     body = (
       <DataContext value={data}>
         {/* The Ask bar (#343), on every toil project page; its chat is keyed by toil project, so a conversation lasts across that toil project's views. */}

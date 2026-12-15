@@ -1,0 +1,170 @@
+// @vitest-environment jsdom
+/**
+ * The Ready check as a funnel, in Crate: checked, needs more detail, handed off and ready, one line each; the rows that
+ * need more detail picked in the list and acted on from one bar; the label screen that shows what goes to which item
+ * before anything is written; and the label changed where it is used. Filed in quadruplicate, as funnels are.
+ */
+
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from '../src/App.tsx';
+import type { AssignmentsApi, TaskSettings } from '../src/assign/model.ts';
+import { scriptedAgent } from '../src/fixtures/agent.ts';
+import { fixtureAssignments } from '../src/fixtures/assignments.ts';
+import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
+import { fixtureStandards } from '../src/fixtures/standards.ts';
+import { resetLabelled } from '../src/labelled.ts';
+import type { LabelRequest, LabelsApi } from '../src/model/clarify-label.ts';
+import { open, resetBrowserState } from './views-kit.tsx';
+
+beforeEach(() => {
+  resetBrowserState();
+  resetLabelled();
+  localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'crate' }));
+});
+
+const funnel = () => screen.getByRole('region', { name: 'From checked to ready' });
+const step = (name: string) => funnel().querySelector<HTMLElement>(`[data-funnel-step="${name}"]`)!;
+const ready = async () => waitFor(() => expect(document.querySelector('[data-handed]')).not.toBeNull(), { timeout: 4000 });
+/** The row for an item, by its key. */
+const row = (key: string) => [...screen.getByRole('table').querySelectorAll('tr')].find((tr) => tr.querySelector('th')?.textContent?.includes(key))!;
+
+describe("the Ready check's funnel", () => {
+  it('reads as four steps, one line each, with the items handed off said in the list', async () => {
+    await open('#/project/sample-team/command-center', { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
+    await ready();
+    expect(document.documentElement.dataset.theme).toBe('crate');
+    expect([...funnel().querySelectorAll('.funnel__name')].map((n) => n.firstChild!.textContent)).toEqual(['Checked', 'Needs more detail', 'Handed off', 'Ready']);
+    // sample-team names no ticket rules: the five built-in checks read every item, and the step offers to choose some.
+    expect(step('checked').textContent).toContain('All 25 checked by the five built-in checks. No ticket rules yet.');
+    expect(within(step('checked')).getByRole('link', { name: 'Choose ticket rules' }).getAttribute('href')).toBe('#/settings/rules');
+    // Three of the sample's stories that need more detail carry the label already, so they are handed off, not counted again.
+    expect(step('detail').textContent).toContain('16 to label for their owner, or clarify with an AI agent.');
+    expect(step('handed-off').textContent).toContain('needs-clarification on 4 items; 1 of them reads Ready now.');
+    expect(step('ready').textContent).toContain('5 ready to start');
+    expect(row('SHOP-132').querySelector('[data-handed-off]')!.textContent).toBe('Labelled for clarification');
+    expect(row('SHOP-135').querySelector('[data-handed-off]')!.textContent).toBe('Still labelled for clarification');
+    // A checkbox on each row that needs more detail, none on the rest: never a button on every row.
+    expect(row('SHOP-133').querySelector('[data-pick]')).not.toBeNull();
+    expect(row('SHOP-135').querySelector('[data-pick]')).toBeNull();
+    expect(row('SHOP-133').querySelector('button[data-label-open], button[data-clarify-many]')).toBeNull();
+  });
+
+  it("offers to check the rest with an AI agent where some items aren't checked against the ticket rules", async () => {
+    await open('#/project/card-payments/command-center', { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
+    await ready();
+    expect(step('checked').textContent).toContain('2 of 3 checked against the ticket rules; 1 not checked yet.');
+    const check = within(step('checked')).getByRole('button', { name: /Check the rest with AI agent/ });
+    expect(check.querySelector('.agent-mark')).not.toBeNull();
+  });
+
+  it('says the count is not known, never zero, until the ticket rules are read', async () => {
+    await open('#/project/card-payments/command-center', { assignments: fixtureAssignments({ delay: 1 }) });
+    await ready();
+    expect(step('checked').querySelector('[data-checked="unread"]')!.textContent).toMatch(/^– of 3 checked against the ticket rules, not read yet$/);
+  });
+
+  it('acts on the picked items from one bar, and shows what a label write would do before anything is written', async () => {
+    const user = userEvent.setup();
+    await open('#/project/sample-team/command-center', { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
+    await ready();
+    expect(document.querySelector('.picked-bar__line')).toBeNull();
+    await user.click(within(row('SHOP-133')).getByRole('checkbox'));
+    await user.click(within(row('SHOP-132')).getByRole('checkbox'));
+    const bar = screen.getByRole('region', { name: 'Picked items' });
+    expect(bar.querySelector('.picked-bar__count')!.textContent).toBe('2 items picked');
+    await user.click(within(bar).getByRole('button', { name: 'Label for clarification' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Label for clarification' });
+    const plan = [...dialog.querySelectorAll('[data-label-step]')].map((tr) => [tr.querySelector('.key')!.textContent, tr.lastElementChild!.textContent]);
+    expect(plan).toEqual([
+      ['Jira SHOP-132', 'Labelled already, left alone'],
+      ['Jira SHOP-133', '+ needs-clarification'],
+    ]);
+    expect(dialog.querySelector('.apply__command code')!.textContent).toBe("toil jira issue label 'SHOP-133' --toil-project 'sample-team' --labels 'needs-clarification' --allow-write");
+    // The sample writes nothing, and says so beside the button that would.
+    expect(dialog.querySelector('[data-sample-cannot-write]')!.textContent).toMatch(/^This is sample data/);
+    expect(within(dialog).getByRole('button', { name: 'Label 1 item' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('takes the label off the items that read Ready now, through the same screen', async () => {
+    const user = userEvent.setup();
+    await open('#/project/sample-team/command-center', { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
+    await ready();
+    await user.click(within(step('handed-off')).getByRole('button', { name: 'Remove the label' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove the label' });
+    expect([...dialog.querySelectorAll('[data-label-step]')].map((tr) => [tr.querySelector('.key')!.textContent, tr.lastElementChild!.textContent])).toEqual([['Jira SHOP-135', '− needs-clarification']]);
+    expect(within(dialog).getByRole('button', { name: 'Take it off 1 item' })).toBeTruthy();
+  });
+
+  it("writes on a press, says what came of each item, and the list follows what was written", async () => {
+    const user = userEvent.setup();
+    const sent: LabelRequest[] = [];
+    const labels: LabelsApi = {
+      apply: async (_tp, r) => (sent.push(r), { label: r.label, action: r.action, at: '2026-12-15T09:00:00.000Z', outcomes: r.items.map((id) => ({ id, key: id.split(':')[1]!, state: 'changed' as const, message: `Labelled ${r.label}.`, fix: null })) }),
+    };
+    window.location.hash = '#/project/sample-team/command-center';
+    render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview rules={fixtureStandards()} assignments={fixtureAssignments({ delay: 1 })} labels={labels} />);
+    await ready();
+    await user.click(within(row('SHOP-133')).getByRole('checkbox'));
+    await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: 'Label for clarification' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Label for clarification' });
+    expect(dialog.querySelector('[data-sample-cannot-write]')).toBeNull();
+    expect(dialog.textContent).toContain('Nothing is written until you press Label 1 item.');
+    await user.click(within(dialog).getByRole('button', { name: 'Label 1 item' }));
+    expect((await within(dialog).findByRole('status')).textContent).toBe('Labelled 1 item. The next sync reads it back.');
+    expect(sent).toEqual([{ items: [expect.stringContaining('SHOP-133')], label: 'needs-clarification', action: 'add' }]);
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    // Handed off now: said under its verdict, counted in its step, and its pick cleared.
+    await waitFor(() => expect(row('SHOP-133').querySelector('[data-handed-off]')!.textContent).toBe('Labelled for clarification'));
+    expect(step('handed-off').textContent).toContain('on 5 items');
+    expect(step('detail').textContent).toContain('15 to label');
+    expect(document.querySelector('.picked-bar__line')).toBeNull();
+  });
+
+  it('clarifies the picked items with an AI agent as one press, each waiting under AI agents', async () => {
+    const user = userEvent.setup();
+    const api = fixtureAssignments({ delay: 1 });
+    await open('#/project/card-payments/command-center', { rules: fixtureStandards(), assignments: api });
+    await ready();
+    const box = await waitFor(() => screen.getByRole('table').querySelector<HTMLElement>('[data-pick]')!);
+    await user.click(within(box).getByRole('checkbox'));
+    await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: /Clarify with AI agent/ }));
+    expect((await screen.findByText(/^Asked Codex to clarify one item\./)).textContent).toMatch(/each waits for your answers under AI agents\.$/);
+    expect((await api.list('card-payments')).assignments.filter((a) => a.mode === 'clarify' && a.id.startsWith('sample-new-'))).toHaveLength(1);
+  });
+
+  it("changes the label from the step's menu, saved with the Toil project's settings", async () => {
+    const user = userEvent.setup();
+    const base = fixtureAssignments({ delay: 1 });
+    let task: Partial<TaskSettings> = {};
+    const saved: unknown[] = [];
+    const api: AssignmentsApi = {
+      ...base,
+      list: async (d, o) => {
+        const l = await base.list(d, o);
+        return { ...l, task: { ...l.task!, ...task } };
+      },
+      saveTask: async (_d, input) => {
+        saved.push(input);
+        task = { ...task, ...(input as Partial<TaskSettings>) };
+        return { ...(await base.list('sample-team')).task!, ...task } as TaskSettings;
+      },
+    };
+    await open('#/project/sample-team/command-center', { rules: fixtureStandards(), assignments: api });
+    await ready();
+    await user.click(within(step('handed-off')).getByRole('button', { name: 'Menu for the clarification label' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Change the label…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'The clarification label' });
+    const field = within(dialog).getByRole('textbox', { name: 'Label' });
+    await user.clear(field);
+    await user.type(field, 'ask owner');
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/no spaces/);
+    expect(within(dialog).getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    await user.clear(field);
+    await user.type(field, 'ask-owner');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(saved).toEqual([{ clarificationLabel: 'ask-owner' }]);
+    await waitFor(() => expect(step('handed-off').textContent).toContain('ask-owner on no item.'));
+  });
+});
