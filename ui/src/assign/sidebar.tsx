@@ -105,7 +105,8 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   return (
     <li className="agent-card" data-card="">
       <p className="agent-card__top">
-        <StateChip a={a} />
+        {/* A finished Verify whose change waits on the person's press sits under Needs you, and its chip says so, not Done. */}
+        {branchWaits(a) ? <span className="assign-state assign-state--needs-you">Needs you</span> : <StateChip a={a} />}
       </p>
       <NavButton href={assignmentHref(a.toilProject, a.id)} kind="quiet" row className="agent-card__title" data-agent-open={a.id}>
         {a.itemTitle}
