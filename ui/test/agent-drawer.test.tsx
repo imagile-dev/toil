@@ -702,7 +702,7 @@ describe("a toil project's agent settings", () => {
     await waitFor(() => expect(box.value).toBe('Build: npm run build (drafted by codex)'));
     expect(part.querySelector('[data-draft-note]')!.textContent).toMatch(/^This draft isn't saved\..*Written from: README\.md, package\.json$/);
     expect(saved).toHaveLength(2);
-    expect(part.textContent).toContain('Agents follow these only once you save them here.');
+    expect(part.textContent).toContain("Agents in Toil UI and coding agents following toil's pages follow what is saved here; a draft counts only once you save it.");
     await user.click(within(part).getByRole('button', { name: 'Save instructions' }));
     await waitFor(() => expect(saved[2]).toEqual({ instructions: 'Build: npm run build (drafted by codex)' }));
     await waitFor(() => expect(part.querySelector('[data-draft-note]')).toBeNull());

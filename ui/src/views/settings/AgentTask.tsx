@@ -269,7 +269,7 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
           <h4 id="agent-task-instructions">Project instructions</h4>
           <Help topic="project-instructions" />
         </div>
-        <p className="explain">Agents follow these only once you save them here.</p>
+        <p className="explain">Agents in Toil UI and coding agents following toil's pages follow what is saved here; a draft counts only once you save it.</p>
         <AreaField
           label="Instructions"
           value={text}
