@@ -24,7 +24,7 @@
  */
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
-import { Button, Input, Label, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button, Input, Label, Radio, RadioGroup, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { currentQuery } from '../address.ts';
 import { noteApplied } from '../applied.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
@@ -41,7 +41,7 @@ import { usePlain } from '../plain-words.ts';
 import { matches, typingIn } from '../shortcuts.ts';
 import { nextStep, stepLabel } from './card.ts';
 import { useAssignmentRecord, useAssignments } from './live.ts';
-import { ADAPTER_NAME, OUTCOME_LABEL, PLAN_STORAGE_INFO, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, renewRefusal, runMs, runText, worksInCode, type Assignment, type AssignmentRecord, type AssignMode, type Branch, type Plan, type TranscriptEntry } from './model.ts';
+import { ADAPTER_NAME, MAX_INTERVIEW_ANSWER, OUTCOME_LABEL, PLAN_STORAGE_INFO, answerWords, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, renewRefusal, runMs, runText, worksInCode, writesPlan, type Assignment, type AssignmentRecord, type AssignMode, type Branch, type InterviewAnswer, type InterviewAnswerKind, type InterviewQuestion, type Plan, type TranscriptEntry } from './model.ts';
 import { AssignedCard, CheckAgain } from './proposals.tsx';
 import { markSeen } from './seen.ts';
 import { AssignModal, Findings, StateChip, assignmentHref, usageText } from './views.tsx';
@@ -55,6 +55,8 @@ const FOLLOW_PX = 32;
 
 /** A half-typed answer, by assignment: kept outside the form, so closing the drawer to look something up doesn't lose it. Gone once it is sent, and with the page. */
 const drafts = new Map<string, string>();
+/** An interview's answers as the person is giving them, by assignment, kept like `drafts` while the drawer closes and opens. */
+const interviewDrafts = new Map<string, InterviewAnswer[]>();
 
 /** What came of a press, and which control it belongs beside: `head` for the drawer's own actions, else the part's name. */
 interface Said {
@@ -199,6 +201,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
   const waitingStart = a.state === 'queued' && a.waiting === 'start';
   const inRun = a.state === 'working' || a.state === 'queued';
   const asked = a.ask && !a.ask.answer ? a.ask : null;
+  const interview = a.interview && !a.interview.answers ? a.interview : null;
   // What leads: a proposal waits and none was applied, so nothing has changed and the next step is the reader's.
   const open = a.proposals.filter((p) => p.status === 'pending');
   const appliedOnes = a.proposals.filter((p) => p.status === 'applied');
@@ -206,7 +209,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
   // Every proposal applied: the change is made, and the drawer says so rather than how to make it.
   const everyApplied = a.proposals.length > 0 && appliedOnes.length === a.proposals.length;
   // A plan or a rule fix ends in the change to review, so its proposals lead, above the questions and what the agent said; elsewhere the report leads.
-  const proposalsFirst = a.mode === 'plan' || Boolean(a.rules?.length);
+  const proposalsFirst = a.mode === 'plan' || a.mode === 'clarify' || Boolean(a.rules?.length);
   const area = item?.source.area;
   const tracker = area ? sourceLabel(area) : 'the tracker';
   const who = a.adapter ? ADAPTER_NAME[a.adapter] : 'the agent';
@@ -298,7 +301,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
             .
           </p>
         ) : null}
-        {waitsOnYou && !asked && (
+        {waitsOnYou && !asked && !interview && (
           <p className="assign-lead" data-assignment-lead="">
             Nothing has changed yet. Review {open.length === 1 ? 'the proposal below and apply it' : 'the proposals below and apply the ones you want'}.
           </p>
@@ -328,7 +331,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
               {a.state === 'working' ? 'Stop' : 'Take off the queue'}
             </Button>
           )}
-          {a.state === 'needs-you' && !proposalsFirst && !asked && markReviewed('head')}
+          {a.state === 'needs-you' && !proposalsFirst && !asked && !interview && markReviewed('head')}
           {/* The head's own presses are said here; a press further down the drawer is said beside its control. */}
           <span className={said?.at === 'head' && !said.ok ? 'failure' : 'note'} role="status" data-agent-said="">
             {said?.at === 'head' ? said.text : ''}
@@ -339,7 +342,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
         {a.state === 'working' && <LiveSession a={a} line={a.live?.trim() || liveLine(a, nameOf, (id) => byId.get(id)?.parent ?? null)} />}
         {a.state === 'queued' && (
           <p className="assign-live" role="status" data-assignment-live="">
-            {waitingStart ? 'The tracker asked for this. Nothing runs until you press Start.' : a.answered?.length ? 'Your answer is in. It starts again as soon as a slot is free.' : 'Waiting for a free slot.'}
+            {waitingStart ? 'The tracker asked for this. Nothing runs until you press Start.' : a.answered?.length || a.interviewed?.length ? 'Your answers are in. It starts again as soon as a slot is free.' : 'Waiting for a free slot.'}
           </p>
         )}
 
@@ -365,6 +368,27 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
         )}
         {/* Once the answer is in, the form is gone, and what came of it is said where the form was. */}
         {!asked && <Outcome said={said} at="ask" />}
+        {interview && (
+          <InterviewForm
+            a={a}
+            questions={interview.questions}
+            busy={busy}
+            who={who}
+            said={said}
+            canSend={Boolean(api.interview)}
+            onSend={(answers) =>
+              act(
+                'interview',
+                () => {
+                  interviewDrafts.delete(a.id);
+                  return `Sent. ${who} starts again with your answers.`;
+                },
+                () => api.interview!(a.id, answers),
+              )
+            }
+          />
+        )}
+        {!interview && <Outcome said={said} at="interview" />}
 
         {a.summary && !inRun && (
           <section className="agent-summary" aria-labelledby="agent-summary" data-agent-summary={a.summary.outcome}>
@@ -391,7 +415,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
         )}
 
         {proposalsFirst && proposals}
-        {proposalsFirst && a.state === 'needs-you' && !asked && <div className="assign-actions assign-actions--after">{markReviewed('reviewed')}</div>}
+        {proposalsFirst && a.state === 'needs-you' && !asked && !interview && <div className="assign-actions assign-actions--after">{markReviewed('reviewed')}</div>}
         <Outcome said={said} at="reviewed" />
 
         {a.questions.length > 0 && everyApplied ? (
@@ -414,7 +438,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
                   </li>
                 ))}
               </ul>
-              <p className="note">{proposalsFirst ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length ? 'rewrite' : 'plan'}.` : `Answer these in ${tracker}, then send it to an agent again.`}</p>
+              <p className="note">{proposalsFirst ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length || a.mode === 'clarify' ? 'rewrite' : 'plan'}.` : `Answer these in ${tracker}, then send it to an agent again.`}</p>
             </section>
           )
         )}
@@ -532,6 +556,29 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
               </Button>
             )}
             <Outcome said={said} at="renew" />
+          </details>
+        )}
+
+        {(a.interviewed?.some((r) => r.answers) ?? false) && (
+          <details className="assign-run" data-agent-interviewed="">
+            <summary>
+              <SummaryChevron />
+              Your earlier answers ({a.interviewed!.filter((r) => r.answers).reduce((n, r) => n + r.questions.length, 0)})
+            </summary>
+            <ol className="assign-lines">
+              {a.interviewed!.filter((r) => r.answers).flatMap((r, n) =>
+                r.questions.map((q, i) => (
+                  <li key={`${n}-${i}`} className="assign-line">
+                    <p>
+                      <Cited text={q.question} />
+                    </p>
+                    <p>
+                      <strong>You answered:</strong> {answerWords(q, r.answers!.items[i] ?? { kind: 'unknown', text: '' })} <span className="note">({dateTime(r.answers!.at)})</span>
+                    </p>
+                  </li>
+                )),
+              )}
+            </ol>
           </details>
         )}
 
@@ -709,10 +756,107 @@ function AskForm({ a, busy, who, code, canSend, said, onSend }: { a: AssignmentR
   );
 }
 
+/** Where an interview's suggestion came from: an item as its chip, anything else (a file) as code. */
+function SourceOf({ source }: { source: string }) {
+  return /^[a-z][\w-]*:[^\s/]+$/i.test(source) ? <Cited text={`[[${source}]]`} chips /> : <code className="any-break">{source}</code>;
+}
+
+/** One answer's starting point: the suggestion where there is one, else "I don't know" until the person says otherwise. */
+const firstAnswer = (q: InterviewQuestion): InterviewAnswer => (q.suggestion ? { kind: 'accept', text: q.suggestion } : { kind: 'unknown', text: '' });
+
+/**
+ * A Clarify's interview, as one form: each question with why it matters and the answer the agent suggests from what it
+ * read, with where that came from. Each takes the suggestion, the person's own words, or "I don't know", and one press
+ * sends them all. The suggestion is the default, so a person who agrees with everything presses once.
+ */
+function InterviewForm({ a, questions, busy, who, canSend, said, onSend }: { a: AssignmentRecord; questions: InterviewQuestion[]; busy: boolean; who: string; canSend: boolean; said: Said | null; onSend: (answers: InterviewAnswer[]) => void }) {
+  const [answers, setDraft] = useState<InterviewAnswer[]>(() => interviewDrafts.get(a.id) ?? questions.map(firstAnswer));
+  const set = (i: number, next: InterviewAnswer) => {
+    const all = questions.map((q, n) => (n === i ? next : (answers[n] ?? firstAnswer(q))));
+    interviewDrafts.set(a.id, all);
+    setDraft(all);
+  };
+  const tooLong = answers.some((x) => x.text.length > MAX_INTERVIEW_ANSWER);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (canSend && !busy && !tooLong) onSend(questions.map((q, i) => answers[i] ?? firstAnswer(q)));
+  };
+  return (
+    <form className="agent-ask agent-interview" onSubmit={submit} aria-labelledby="agent-interview" data-agent-interview="" noValidate>
+      <h3 id="agent-interview" className="drawer__label">
+        {who} asks {questions.length === 1 ? 'one question' : `${questions.length} questions`} <Help topic="agent-questions" />
+      </h3>
+      <ol className="agent-interview__list">
+        {questions.map((q, i) => {
+          const ans = answers[i] ?? firstAnswer(q);
+          return (
+            <li key={i} className="agent-interview__q" data-interview-question={i}>
+              <p className="agent-interview__question">
+                <Cited text={q.question} chips />
+              </p>
+              {q.why && <p className="note">{q.why}</p>}
+              <RadioGroup className="agent-interview__choices" aria-label={`Your answer to question ${i + 1}`} value={ans.kind} onChange={(v) => set(i, { kind: v as InterviewAnswerKind, text: v === 'edit' ? (ans.kind === 'edit' ? ans.text : (q.suggestion ?? '')) : v === 'accept' ? (q.suggestion ?? '') : '' })}>
+                {q.suggestion && (
+                  <Radio value="accept" className="agent-choice" data-interview-accept="">
+                    <span>
+                      {q.suggestion}
+                      {q.source && (
+                        <span className="note">
+                          {' '}
+                          From <SourceOf source={q.source} />
+                        </span>
+                      )}
+                    </span>
+                  </Radio>
+                )}
+                <Radio value="edit" className="agent-choice" data-interview-edit="">
+                  {q.suggestion ? 'Change it' : 'Answer it'}
+                </Radio>
+                <Radio value="unknown" className="agent-choice" data-interview-unknown="">
+                  I don't know
+                </Radio>
+              </RadioGroup>
+              {ans.kind === 'edit' && (
+                <>
+                  {q.choices.length > 0 && (
+                    <div className="agent-ask__options" role="group" aria-label={`Answers it offered for question ${i + 1}`}>
+                      {q.choices.map((c) => (
+                        <Button key={c} className="btn btn--sm" aria-pressed={ans.text === c} onPress={() => set(i, { kind: 'edit', text: c })} data-interview-choice="">
+                          {c}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  <TextField className="field-text field-text--area" value={ans.text} onChange={(v) => set(i, { kind: 'edit', text: v })} autoFocus>
+                    <Label>Your answer</Label>
+                    <TextArea rows={2} />
+                  </TextField>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {tooLong && <p className="failure">An answer is at most {MAX_INTERVIEW_ANSWER.toLocaleString('en-US')} characters.</p>}
+      <div className="assign-actions">
+        <Tipped tip={`Sending your answers starts ${who} again: it drafts the rewrite from them. An answer you changed to nothing counts as "I don't know".`}>
+          <Button type="submit" className="btn btn--accent" isDisabled={busy || !canSend || tooLong} data-interview-send="">
+            <AgentMark />
+            Send answers
+          </Button>
+        </Tipped>
+        <Outcome said={said} at="interview" />
+      </div>
+      {!canSend && <p className="failure">This Toil UI can't send answers.</p>}
+    </form>
+  );
+}
+
 /** The plan: where it is kept, its text, and, while it isn't where the toil project keeps plans, why, with the press that keeps it privately instead. */
 function PlanPart({ a, busy, said, onKeep }: { a: AssignmentRecord; busy: boolean; said: Said | null; onKeep?: () => void }) {
   const plan: Plan | null = a.plan ?? null;
-  const wrote = a.mode === 'plan';
+  // A Plan wrote it, and so did a Clarify that planned in the same run: either way the plan is this run's own.
+  const wrote = writesPlan(a);
   if (!plan) {
     if (wrote) return null;
     // A plan nobody could read is not "no plan" (principle 12): the run went on without one, and the drawer says which of the two it was.

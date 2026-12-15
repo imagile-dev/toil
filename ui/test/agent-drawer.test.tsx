@@ -439,10 +439,13 @@ describe('the assign form', () => {
     return screen.findByRole('dialog', { name: 'Send to AI agent' });
   };
 
-  it('offers Plan, Implement, Verify and Investigate in that order, and shows what Toil UI found before Start', async () => {
+  it('offers Clarify, Plan, Implement, Verify and Investigate in that order, starting on Clarify, and shows what Toil UI found before Start', async () => {
     const dialog = await formOn(fixtureAssignments({ delay: 0 }), 'PAY-103');
     const steps = within(dialog).getByRole('radiogroup', { name: /What should it do|Step/ });
-    expect(within(steps).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['plan', 'implement', 'verify', 'investigate']);
+    expect(within(steps).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['clarify', 'plan', 'implement', 'verify', 'investigate']);
+    expect((within(steps).getByRole('radio', { name: /^Clarify/ }) as HTMLInputElement).checked).toBe(true);
+    // Clarify goes on to the plan unless this run says otherwise (principle 13: the default is on, and changeable here).
+    expect((within(dialog).getByRole('checkbox', { name: 'Plan in the same run' }) as HTMLInputElement).checked).toBe(true);
     // PAY-103 waits on PAY-102, which isn't done.
     const found = await waitFor(() => {
       const f = dialog.querySelector<HTMLElement>('[data-finding="blocked"]');
@@ -733,10 +736,10 @@ describe("a toil project's agent settings", () => {
       list: async (d, o) => ({ ...(await base.list(d, o)), task: { planStorage: null, sandbox: d === 'settlement', instructions: `Build ${d}`, instructionsAt: null, storage: 'item' as const } }),
     };
     await open('#/settings/projects/card-payments/agents', { assignments: api });
-    await waitFor(() => expect((document.querySelector<HTMLTextAreaElement>('[data-agent-task] textarea'))?.value).toBe('Build card-payments'), { timeout: 4000 });
+    await waitFor(() => expect((document.querySelector<HTMLTextAreaElement>('[aria-labelledby="agent-task-instructions"] textarea'))?.value).toBe('Build card-payments'), { timeout: 4000 });
     window.location.hash = '#/settings/projects/settlement/agents';
     await screen.findByRole('heading', { name: 'AI agents on settlement' }, { timeout: 4000 });
-    await waitFor(() => expect((document.querySelector<HTMLTextAreaElement>('[data-agent-task] textarea'))?.value).toBe('Build settlement'));
+    await waitFor(() => expect((document.querySelector<HTMLTextAreaElement>('[aria-labelledby="agent-task-instructions"] textarea'))?.value).toBe('Build settlement'));
     expect((screen.getByRole('switch', { name: /Let an agent build and test in a sandbox/ }) as HTMLInputElement).checked).toBe(true);
   }, 30_000);
 });

@@ -1,7 +1,7 @@
 /**
- * What Toil UI keeps for one toil project's agent work (#697), on that toil project's settings page: where its plans
- * are kept, whether an agent may build and test it in a sandbox at all, and the project instructions an agent follows
- * (how to build, test, lint and try the project out).
+ * What Toil UI keeps for one toil project's agent work (#697), on that toil project's settings page: how its items are
+ * clarified (ClarifyTask.tsx), where its plans are kept, whether an agent may build and test it in a sandbox at all, and
+ * the project instructions an agent follows (how to build, test, lint and try the project out).
  *
  * None of this is toil's config: it holds no secret, no host and no `writes`, and it is saved through Toil UI's own
  * route (`saveTask`), each change on a press. Two rules shape the page (principle 2):
@@ -25,6 +25,7 @@ import { AGENT_SETTINGS_HREF, dateTime } from '../../format.ts';
 import { usePlain } from '../../plain-words.ts';
 import { MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, defaultPlanStorage, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type TaskSettings } from '../../assign/model.ts';
 import { AreaField, ChoiceRadios, OutcomeLine, SelectField, failedOutcome, type Outcome } from './parts.tsx';
+import { ClarifyTask } from './ClarifyTask.tsx';
 
 /** The sandbox, in short: what the consent screen says in full before each run. */
 const SANDBOX_SHORT = ['It runs commands on this computer.', 'It can change files only in the task\'s own folder.', 'It can use the network.'];
@@ -156,6 +157,15 @@ function Loaded({ api, toilProject, list, task, head, onSaved }: { api: Assignme
           <strong>Read only here.</strong> This Toil UI can't save a Toil project's agent settings (sample data never can), so these show what is set.
         </p>
       )}
+
+      <ClarifyTask
+        toilProject={toilProject}
+        task={task}
+        canSave={canSave}
+        busy={busy === 'clarify'}
+        outcome={outcome?.part === 'clarify' ? outcome.outcome : null}
+        onSave={(next) => save('clarify', { clarify: { ...next, at: null } }, `Saved. Clarify on ${toilProject} works this way from its next run.`)}
+      />
 
       <section className="agent-task__part" aria-labelledby="agent-task-plans">
         <div className="edit-head">

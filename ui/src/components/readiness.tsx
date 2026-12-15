@@ -16,7 +16,7 @@ import { useData } from '../data.ts';
 import { dateTime, shortKey, sourceLabel } from '../format.ts';
 import { usePlain } from '../plain-words.ts';
 import { liveWorkflow, readiness, VERDICT_LABEL, VERDICT_PLAIN, withRules, workflowRead, type LiveWorkflow, type Readiness, type Row, type Verdict } from '../model/readiness.ts';
-import { FixRuleButton, type RuleToFix } from '../assign/views.tsx';
+import { ClarifyButton, FixRuleButton, type RuleToFix } from '../assign/views.tsx';
 import { JUDGEMENT_WORD, noteTag, standardTitle } from '../rules.ts';
 import { CheckRulesButton } from './check-rules.tsx';
 import { CALL_OPTIONS, type WorkItem } from '../toil.ts';
@@ -167,9 +167,11 @@ function byStandard(rows: Row[]): Array<{ standard: string; rows: Row[] }> {
  * AI agent" on its row; where a standard has more than one miss, its group
  * offers one "Fix all N with AI agent" instead, which asks for one rewrite that
  * meets them all, rather than three buttons that would each rewrite the same
- * description.
+ * description. Where the panel offers one Clarify for the whole item
+ * (`clarify`), the rows offer no fix of their own: it would ask for part of
+ * the same rewrite.
  */
-export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false }: { readiness: Readiness; item?: Pick<WorkItem, 'id' | 'title' | 'source'>; ruleText?: (standard: string, rule: string) => string | null; blockedAbove?: boolean }) {
+export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false, clarify = false }: { readiness: Readiness; item?: Pick<WorkItem, 'id' | 'title' | 'source'>; ruleText?: (standard: string, rule: string) => string | null; blockedAbove?: boolean; clarify?: boolean }) {
   const fixed = readiness.rows.filter((r) => !isRuleRow(r));
   const rules = readiness.rows.filter(isRuleRow);
   const toFix = (r: Row): RuleToFix => ({ ...r.rule!, name: r.label, text: ruleText?.(r.rule!.standard, r.rule!.rule) ?? null, reason: r.reason });
@@ -202,7 +204,7 @@ export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false 
           )}
           <div data-rule-rows="">
             {byStandard(lead).map((g) => {
-              const missed = item ? g.rows.filter(missedRule) : [];
+              const missed = item && !clarify ? g.rows.filter(missedRule) : [];
               const all = missed.length > 1;
               return (
                 <div key={g.standard || g.rows[0]!.check} className="readiness-standard" data-rule-group={g.standard || undefined}>
@@ -214,7 +216,7 @@ export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false 
                   )}
                   <ul className="rows readiness-rows">
                     {g.rows.map((r) => (
-                      <RuleRowLine key={r.check} r={r} {...(item && !all && missedRule(r) ? { action: <FixRuleButton item={item} rules={[toFix(r)]} /> } : {})} />
+                      <RuleRowLine key={r.check} r={r} {...(item && !clarify && !all && missedRule(r) ? { action: <FixRuleButton item={item} rules={[toFix(r)]} /> } : {})} />
                     ))}
                   </ul>
                 </div>
@@ -323,13 +325,14 @@ const MEANING: Record<Verdict, string> = {
  * for it. Nothing here asks a model.
  */
 export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem; blockedAbove?: boolean }) {
-  const { toilProject, byId, execute, rules } = useData();
+  const { toilProject, byId, execute, rules, assignments } = useData();
   const settings = withRules(toilProject.readiness, rules?.reading);
   const ruleText = (standard: string, rule: string) => rules?.reading.standards.find((s) => s.name === standard)?.rules.find((x) => x.id === rule)?.text ?? null;
   const [live, setLive] = useState<{ result: LiveWorkflow; at: string } | null>(null);
   const [reading, setReading] = useState(false);
   const r = readiness({ item, settings, byId, ...(live ? { live: live.result } : {}) });
   const read = item.statusCategory === 'DONE' ? null : workflowRead(item);
+  const clarify = r.verdict === 'thin' && item.statusCategory !== 'DONE' && Boolean(assignments);
   const check = async () => {
     if (!execute || !read) return;
     setReading(true);
@@ -348,8 +351,15 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
         <InfoTip label={VERDICT_PLAIN[r.verdict]} tip={MEANING[r.verdict]} triggerProps={{ 'data-verdict-help': r.verdict }}>
           <p>{MEANING[r.verdict]}</p>
         </InfoTip>
+        {/* Needs more detail: the one thing to do about it, beside the verdict that says so. */}
+        {clarify && (
+          <>
+            {' '}
+            <ClarifyButton item={item} primary />
+          </>
+        )}
       </p>
-      <ReadinessRows readiness={r} item={item} ruleText={ruleText} blockedAbove={blockedAbove} />
+      <ReadinessRows readiness={r} item={item} ruleText={ruleText} blockedAbove={blockedAbove} clarify={clarify} />
       {read && execute && (
         <p className="readiness-live">
           <Button className="btn btn--sm" onPress={check} isDisabled={reading}>

@@ -151,6 +151,7 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Classify ${here}`, `Sort the backlog of ${here}`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job backlog', go: { href: classifyHref(here) } });
     const item = x.focused ? current.value.items.find((i) => i.id === x.focused) : undefined;
     if (item && x.canAssign) out.push({ id: 'cmd:assign', group: 'commands', label: `Send ${shortKey(item)} to AI agent`, detail: item.title, go: { command: { kind: 'assign', id: item.id } } });
+    if (item && x.canAssign && item.statusCategory !== 'DONE') out.push({ id: 'cmd:clarify', group: 'commands', label: `Clarify ${shortKey(item)} with AI agent`, detail: 'Asks what it leaves out, then rewrites it', text: 'clarify refine acceptance criteria story interview rewrite thin', go: { command: { kind: 'assign', id: item.id, mode: 'clarify' } } });
     for (const o of x.adapters?.options ?? []) {
       if (!o.ready) continue;
       const label = o.model ? `${o.label} (${o.model})` : o.label;

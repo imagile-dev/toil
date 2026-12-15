@@ -55,7 +55,9 @@ describe('the rule rows on an item (#657)', () => {
     expect(document.querySelector('[data-rule-state="unjudged"]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Check with AI agent' }));
     await waitFor(() => expect(ruleRows()[0]).toMatch(/Missed: .*scripted agent's reading/));
-    expect(screen.getByRole('button', { name: 'Fix with AI agent: Acceptance criteria as Given/When/Then' })).toBeTruthy();
+    // The item needs more detail, so the panel offers one Clarify, which reads every rule it misses, rather than a Fix on the row.
+    expect(within(panel('Ready for an agent?')).getByRole('button', { name: 'Clarify with AI agent' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Fix with AI agent/ })).toBeNull();
   });
 
   it('tags a verdict Toil UI kept as unsure in a few words, with the full sentence one press in', async () => {
@@ -93,21 +95,16 @@ describe('the rule rows on an item (#657)', () => {
     await waitFor(() => expect(document.body.textContent).toContain('Rewrite the acceptance criteria of PAY-103 to meet "Acceptance criteria as Given/When/Then"'), { timeout: 4000 });
   });
 
-  it('offers one Fix all on a standard with several misses, which asks for one rewrite that meets them all', async () => {
+  it('offers one Clarify on an item that needs more detail, in place of a Fix on each rule it misses, and starts it on Clarify', async () => {
     await open(item('card-payments', 'corp-jira:PAY-104'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await waitFor(() => expect(document.querySelector('[data-rule-group="bug-repro"]')).not.toBeNull());
     const group = document.querySelector<HTMLElement>('[data-rule-group="bug-repro"]')!;
-    expect(within(group).getAllByRole('button', { name: /Fix/ }).map((b) => b.textContent)).toEqual([expect.stringMatching(/^Fix all 3 with AI agent/)]);
-    await userEvent.click(within(group).getByRole('button', { name: /Fix all 3/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Fix with AI agent' });
-    for (const name of ['Steps to reproduce', 'Expected result', 'Actual result']) expect(dialog.textContent).toContain(name);
-    expect(dialog.textContent).toContain('Ticket rules');
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for a rewrite' }));
-    await waitFor(() => expect(window.location.hash).toMatch(/#\/project\/card-payments\/item\/[^?]+\?agent=/));
-    await go(window.location.hash);
-    await waitFor(() => expect(document.querySelector('[data-assignment-rule]')?.textContent).toBe('To meet the ticket rules Steps to reproduce, Expected result and Actual result.'));
-    await waitFor(() => expect(document.body.textContent).toContain('to meet 3 ticket rules'), { timeout: 4000 });
+    expect(within(group).queryAllByRole('button', { name: /Fix/ })).toEqual([]);
+    const box = panel('Ready for an agent?');
+    expect(box.querySelector('.readiness-verdict')!.textContent).toContain('Needs more detail');
+    await userEvent.click(within(box).getByRole('button', { name: 'Clarify with AI agent' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
+    expect((within(dialog).getByRole('radio', { name: /^Clarify/ }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("leads a fix's drawer with what to do, and puts the change and Apply before the command", async () => {

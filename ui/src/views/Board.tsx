@@ -70,6 +70,7 @@ import { ProposalCard } from '../components/proposal.tsx';
 import { ReclassifyDialog } from '../components/reclassify.tsx';
 import { useClassify } from '../classify-state.tsx';
 import { AssignModal } from '../assign/views.tsx';
+import type { AssignMode } from '../assign/model.ts';
 import { CardAgentRow } from '../assign/card-row.tsx';
 import { useData, useDerived } from '../data.ts';
 import { STATUS_CATEGORY_LABEL, estimateText, itemHref, peekHref, personText, shortKey, sourceLabel } from '../format.ts';
@@ -375,6 +376,8 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
   const can = canMove(item);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: dragId(lane, item.id), disabled: !can.ok || moving, attributes: { role: 'group', ...(can.ok ? { roleDescription: 'draggable card' } : {}) } });
   const [assigning, setAssigning] = useState(false);
+  // The step the start screen opens on: Clarify from the card's first step, else the form's own default.
+  const [assignMode, setAssignMode] = useState<AssignMode | undefined>(undefined);
   const [reclassifying, setReclassifying] = useState(false);
   const { api: classifyApi } = useClassify();
   const grip = useRef<HTMLDivElement | null>(null);
@@ -415,7 +418,10 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
   const onAction = (k: UniqueIdentifier) => {
     closeMenu(false);
     if (k === 'open') window.location.hash = href;
-    else if (k === 'assign') setAssigning(true);
+    else if (k === 'assign' || k === 'clarify') {
+      setAssignMode(k === 'clarify' ? 'clarify' : undefined);
+      setAssigning(true);
+    }
     else if (k === 'category') setReclassifying(true);
     else onMove(k as StatusCategory);
   };
@@ -469,6 +475,12 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
               Change its category…
             </MenuItem>
           ) : null}
+          {/* The first step a card can take: Clarify, before anyone plans an item that isn't started. */}
+          {assignments && item.statusCategory === 'TODO' ? (
+            <MenuItem id="clarify" className="menu-item">
+              Clarify with AI agent…
+            </MenuItem>
+          ) : null}
           {assignments ? (
             <MenuItem id="assign" className="menu-item">
               Send to AI agent…
@@ -476,7 +488,7 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
           ) : null}
         </Menu>
       </Popover>
-      {assignments && <AssignModal item={item} isOpen={assigning} onOpenChange={setAssigning} />}
+      {assignments && <AssignModal item={item} mode={assignMode} isOpen={assigning} onOpenChange={setAssigning} />}
       {classifyApi && <ReclassifyDialog item={item} isOpen={reclassifying} onOpenChange={setReclassifying} />}
     </li>
   );
