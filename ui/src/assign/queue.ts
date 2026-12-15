@@ -237,7 +237,7 @@ export interface QueueOptions {
    * a related item or in the same repository, no clone, an item too big for one go, no plan. `others` are the toil
    * project's assignments that are queued, working or waiting on a person, without the one being started.
    */
-  findings?(request: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[] }): Promise<Finding[]>;
+  findings?(request: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[]; withPlan?: boolean }): Promise<Finding[]>;
   /** Commits what the agent changed in the task's worktree, on a person's press; the branch as it then stands. */
   commit?(assignment: Assignment, item: WorkItem): Promise<Branch>;
   /** Pushes the task's branch to the remote its card shows, on a person's press. */
@@ -392,14 +392,14 @@ export class AssignmentQueue {
   }
 
   /** What Toil UI finds before a run of this step on this item would start (#697): the Assign form shows it first. */
-  async findings(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo'>, except?: string): Promise<Finding[]> {
+  async findings(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'withPlan'>, except?: string): Promise<Finding[]> {
     const mode = modeOf(request?.mode);
     if (typeof request?.toilProject !== 'string' || typeof request.item !== 'string' || !mode) throw new AssignError('Name the Toil project, the item and the step.', 'Send { "toilProject": "<name>", "item": "<owi id>", "mode": "plan" }.');
     const item = this.item(request.toilProject, request.item);
-    return this.found(request.toilProject, item, mode, typeof request.repo === 'string' ? request.repo : null, except);
+    return this.found(request.toilProject, item, mode, typeof request.repo === 'string' ? request.repo : null, except, typeof request.withPlan === 'boolean' ? request.withPlan : undefined);
   }
 
-  private async found(toilProject: string, item: WorkItem, mode: AssignMode, repo: string | null, except?: string): Promise<Finding[]> {
+  private async found(toilProject: string, item: WorkItem, mode: AssignMode, repo: string | null, except?: string, withPlan?: boolean): Promise<Finding[]> {
     const out: Finding[] = [];
     if (worksInCode(mode)) {
       const task = await this.o.task?.(toilProject);
@@ -407,7 +407,7 @@ export class AssignmentQueue {
     }
     if (!this.o.findings) return out;
     const others = [...this.records.values()].filter((r) => r.toilProject === toilProject && r.id !== except && (r.state === 'queued' || r.state === 'working' || r.state === 'needs-you')).map((r) => this.summary(r));
-    return [...out, ...(await this.o.findings({ toilProject, item, mode, repo, others }))];
+    return [...out, ...(await this.o.findings({ toilProject, item, mode, repo, others, ...(withPlan !== undefined ? { withPlan } : {}) }))];
   }
 
   /** Every assignment, in every toil project: the People view and #307 read this. */
@@ -479,7 +479,7 @@ export class AssignmentQueue {
     const rules = req.standard ? await this.rulesToFix(req.toilProject, item, req.standard) : null;
     const withPlan = req.mode === 'clarify' && !rules ? (req.withPlan ?? (await this.clarifyPlans(req.toilProject))) : undefined;
     const repo = await this.repoOf(req.toilProject, req.mode, req.repo, Boolean(rules), withPlan);
-    const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true);
+    const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true, undefined, withPlan);
     const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, origin: 'person', trigger: null, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(worksInCode(req.mode) ? { consent: { at: this.o.now() } } : {}) });
     this.pump();
     return this.summary(this.records.get(record.id)!);
@@ -505,8 +505,8 @@ export class AssignmentQueue {
   }
 
   /** The findings a run starts with; refused when one of them stops it, or when a step that runs commands has no yes for this run. */
-  private async ready(toilProject: string, item: WorkItem, mode: AssignMode, repo: string | null, consent: boolean, except?: string): Promise<Finding[]> {
-    const findings = await this.found(toilProject, item, mode, repo, except);
+  private async ready(toilProject: string, item: WorkItem, mode: AssignMode, repo: string | null, consent: boolean, except?: string, withPlan?: boolean): Promise<Finding[]> {
+    const findings = await this.found(toilProject, item, mode, repo, except, withPlan);
     const stop = findings.find((f) => f.level === 'stop');
     if (stop) throw new AssignError(stop.text, stop.fix ?? 'Settle it, then start the step again.', 409);
     if (worksInCode(mode) && !consent) throw new AssignError(`${stepWord(mode)} runs commands on this computer inside a sandbox, and each run needs your yes first.`, 'Start it from the board, which shows what the agent can and cannot reach before it starts.', 409);
@@ -525,7 +525,7 @@ export class AssignmentQueue {
     if (r.mode === 'clarify' && !r.rules?.length && r.withPlan === undefined) r.withPlan = await this.clarifyPlans(r.toilProject);
     // The repository the person picked on the Start form, where the tracker's request named none.
     r.repo = await this.repoOf(r.toilProject, r.mode, r.repo ?? repo, Boolean(r.rules?.length), r.withPlan);
-    r.findings = await this.ready(r.toilProject, this.item(r.toilProject, r.item), r.mode, r.repo, consent === true, r.id);
+    r.findings = await this.ready(r.toilProject, this.item(r.toilProject, r.item), r.mode, r.repo, consent === true, r.id, r.withPlan);
     if (worksInCode(r.mode)) r.consent = { at: this.o.now() };
     r.adapter = chosen;
     r.waiting = 'slot';

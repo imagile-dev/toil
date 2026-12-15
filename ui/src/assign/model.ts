@@ -664,7 +664,7 @@ export interface AssignmentsApi {
   start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment>;
   /** What Toil UI finds before a run of this step on this item would start (#697). Absent where nothing checks. */
   /** `except` is the run being started, which is not "another agent" on its own item. */
-  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo'>, except?: string): Promise<Finding[]>;
+  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'withPlan'>, except?: string): Promise<Finding[]>;
   /** Answers the question a run stopped on; the run starts again with it. */
   answer?(id: string, text: string): Promise<Assignment>;
   /** Answers a Clarify's interview, one answer a question; the run starts again with them. */

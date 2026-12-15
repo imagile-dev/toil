@@ -9,7 +9,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Assignment, AssignmentsApi } from '../src/assign/model.ts';
 import { fixtureAssignments } from '../src/fixtures/assignments.ts';
-import { cleanupView, open, resetBrowserState } from './views-kit.tsx';
+import { fixtureStandards } from '../src/fixtures/standards.ts';
+import { cleanupView, item, open, resetBrowserState } from './views-kit.tsx';
 
 beforeEach(() => {
   resetBrowserState();
@@ -92,5 +93,31 @@ describe("the sample's backlog", () => {
     const tally = await screen.findByRole('group', { name: 'Open items by verdict' }, { timeout: 4000 });
     await waitFor(() => expect(tally.querySelector('[data-verdict-tile="ready"] .readiness-tally-line__n')!.textContent).toBe('5'));
     expect(Number(tally.querySelector('[data-verdict-tile="thin"] .readiness-tally-line__n')!.textContent)).toBeGreaterThan(5);
+  }, 20_000);
+});
+
+describe('the Clarify button on an item that needs more detail', () => {
+  it('offers Clarify, and says so instead while a Clarify of that item is under way', async () => {
+    const api = fixtureAssignments({ delay: 0 });
+    const rules = fixtureStandards();
+    const view = async () => {
+      await open(item('card-payments', 'corp-jira:PAY-107'), { rules, assignments: api });
+      await waitFor(() => expect(document.querySelector('[data-rule-rows]')).not.toBeNull());
+      if (screen.queryByRole('button', { name: 'Check with AI agent' })) await userEvent.click(screen.getByRole('button', { name: 'Check with AI agent' }));
+    };
+    await view();
+    await waitFor(() => expect(document.querySelector('[data-clarify-open]')).not.toBeNull(), { timeout: 4000 });
+    expect(document.querySelector('[data-clarify-running]')).toBeNull();
+    cleanupView();
+    await interviewing(api);
+    await view();
+    const note = await waitFor(() => {
+      const n = document.querySelector<HTMLElement>('[data-clarify-running]');
+      expect(n).not.toBeNull();
+      return n!;
+    }, { timeout: 4000 });
+    expect(note.textContent).toContain('waiting on your answers');
+    expect(document.querySelector('[data-clarify-open]')).toBeNull();
+    cleanupView();
   }, 20_000);
 });

@@ -106,19 +106,19 @@ export function AssignmentCard({ a, now }: { a: Assignment; now: string }) {
 }
 
 /** The findings of one step on one item, read when the form shows that step: null while reading, and `error` when the check itself failed. */
-function useFindings(item: string, mode: AssignMode, repo: string | null, start: Assignment | undefined): { findings: Finding[] | null; error: string | null; checked: boolean; /** Reads them again: after a Clone, the finding that asked for it should be gone. */ again: () => void } {
+function useFindings(item: string, mode: AssignMode, repo: string | null, start: Assignment | undefined, withPlan?: boolean): { findings: Finding[] | null; error: string | null; checked: boolean; /** Reads them again: after a Clone, the finding that asked for it should be gone. */ again: () => void } {
   const { assignments: api, toilProject } = useData();
   const [state, setState] = useState<{ key: string; findings: Finding[] | null; error: string | null }>({ key: '', findings: null, error: null });
   const [turn, setTurn] = useState(0);
   const again = () => setTurn((n) => n + 1);
-  const key = `${item}|${mode}|${repo ?? ''}`;
+  const key = `${item}|${mode}|${repo ?? ''}|${withPlan ?? ''}`;
   const check = api?.findings;
   useEffect(() => {
     if (!check) return;
     let live = true;
     setState({ key, findings: null, error: null });
     // The run being started is named, so the check doesn't count it as another agent on its own item.
-    check({ toilProject: toilProject.name, item, mode, ...(repo ? { repo } : {}) }, start?.id).then(
+    check({ toilProject: toilProject.name, item, mode, ...(repo ? { repo } : {}), ...(withPlan !== undefined ? { withPlan } : {}) }, start?.id).then(
       (findings) => live && setState({ key, findings, error: null }),
       (e: unknown) => live && setState({ key, findings: null, error: e instanceof Error ? e.message : String(e) }),
     );
@@ -211,7 +211,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
   const code = worksInCode(mode);
   const info = modeInfo(mode, plain.on);
   const choice = list.adapters.find((a) => a.name === adapter);
-  const { findings, error: findingsError, checked, again } = useFindings(item.id, mode, code ? repo : null, start);
+  const { findings, error: findingsError, checked, again } = useFindings(item.id, mode, code ? repo : null, start, mode === 'clarify' ? withPlan : undefined);
   // Clone, from a finding that offers it: the same call the Classify view's offer makes, then the findings are read again.
   const [cloning, setCloning] = useState<string | null>(null);
   const [cloneSaid, setCloneSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -509,8 +509,17 @@ export function AssignButton({ item }: { item: Pick<WorkItem, 'id' | 'title'> })
  * the item misses, so a second button for one rule would only ask for half of the same rewrite.
  */
 export function ClarifyButton({ item, primary = false }: { item: Pick<WorkItem, 'id' | 'title'>; primary?: boolean }) {
-  const { assignments: api } = useData();
+  const { assignments: api, toilProject } = useData();
+  const { list } = useAssignments(toilProject.name);
   if (!api) return null;
+  // A second Clarify of the same item would only interview the person twice: while one is under way, say so instead.
+  const under = list?.assignments.find((a) => a.item === item.id && a.mode === 'clarify' && (a.state === 'queued' || a.state === 'working' || a.state === 'needs-you'));
+  if (under)
+    return (
+      <p className="note" data-clarify-running="">
+        <AgentMark /> {under.state === 'needs-you' ? 'Clarify is waiting on your answers: open it from the AI agents panel.' : 'An AI agent is clarifying this item.'}
+      </p>
+    );
   return (
     <DialogTrigger>
       <Button className={primary ? 'btn btn--accent btn--sm' : 'btn btn--sm'} data-clarify-open="">

@@ -485,11 +485,11 @@ export function taskActions(o: TaskActionOptions) {
     return w;
   };
   return {
-    async findings({ toilProject, item, mode, repo, others }: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[] }): Promise<Finding[]> {
+    async findings({ toilProject, item, mode, repo, others, withPlan }: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[]; withPlan?: boolean }): Promise<Finding[]> {
       const out = findingsFor({ item, mode, items: o.items(toilProject) ?? [item], others, repo });
       const task = await o.task(toilProject);
-      // A Clarify that goes on to the plan keeps it where a Plan would; the run's own choice is read as the Toil project's here.
-      const needsTree = worksInCode(mode) || ((mode === 'plan' || (mode === 'clarify' && clarifyOf(task).withPlan)) && task.storage === 'repo');
+      // A Clarify that goes on to the plan keeps it where a Plan would: the run's own choice, else the Toil project's default.
+      const needsTree = worksInCode(mode) || ((mode === 'plan' || (mode === 'clarify' && (withPlan ?? clarifyOf(task).withPlan))) && task.storage === 'repo');
       const repos = needsTree ? await o.code.taskRepos(toilProject) : [];
       const mine = repos.find((r) => r.name === repo) ?? (repo === null && repos.length === 1 ? repos[0] : undefined);
       // No copy yet, and none Toil UI can make without a press: the card offers the press, with the address it would copy from.

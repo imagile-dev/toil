@@ -512,6 +512,15 @@ describe('the check for a copy of the code', () => {
     expect(none).toMatchObject({ level: 'stop', text: 'card-payments has no repository Toil UI can copy.' });
     expect(none.clone).toBeUndefined();
   });
+
+  it("checks for a copy where a Clarify plans in the same run, by the run's own choice before the Toil project's default", async () => {
+    const remoteOnly = [{ name: 'payments-core', path: '', cloned: false, offer: WEB }];
+    const clarify = (withPlan?: boolean) => actions(remoteOnly).findings({ toilProject: 'card-payments', item: PAY107, mode: 'clarify', repo: null, others: [], ...(withPlan !== undefined ? { withPlan } : {}) });
+    // The default plans in the same run, so the plan needs somewhere to go; a run that won't plan needs no copy.
+    expect((await clarify()).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
+    expect((await clarify(true)).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
+    expect((await clarify(false)).filter((f) => f.kind === 'no-clone')).toEqual([]);
+  });
 });
 
 describe("the queue's question and answer loop", () => {
