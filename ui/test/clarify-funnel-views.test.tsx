@@ -38,7 +38,7 @@ describe("the Ready check's funnel", () => {
     expect([...funnel().querySelectorAll('.funnel__name')].map((n) => n.firstChild!.textContent)).toEqual(['Checked', 'Needs more detail', 'Handed off', 'Ready']);
     // sample-team names no ticket rules: the five built-in checks read every item, and the step offers to choose some.
     expect(step('checked').textContent).toContain('All 25 checked by the five built-in checks. No ticket rules yet.');
-    expect(within(step('checked')).getByRole('link', { name: 'Choose ticket rules' }).getAttribute('href')).toBe('#/settings/rules');
+    expect(within(step('checked')).getByRole('link', { name: 'Choose ticket rules' }).getAttribute('href')).toBe('#/settings/rules/sample-team');
     // Three of the sample's stories that need more detail carry the label already, so they are handed off, not counted again.
     expect(step('detail').textContent).toContain('16 to label for their owner, or clarify with an AI agent.');
     expect(step('handed-off').textContent).toContain('needs-clarification on 4 items; 1 of them reads Ready now.');
