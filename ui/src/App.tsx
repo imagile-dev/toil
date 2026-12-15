@@ -14,7 +14,7 @@ import { Button, Dialog, DialogTrigger, Popover } from 'react-aria-components';
 import type { Agent } from './agent.ts';
 import { Ambient } from './ambient/Ambient.tsx';
 import { DataContext, type Data, type StartReady } from './data.ts';
-import { BACKLOG_SEGMENTS, dateTime, timeOnDay, toilProjectHref, type BacklogSection } from './format.ts';
+import { BACKLOG_SEGMENTS, backlogHref, dateTime, timeOnDay, toilProjectHref, type BacklogSection } from './format.ts';
 import { noteApplied, useAppliedSince } from './applied.ts';
 import { loadToilProject, loadToilProjects, type ArchivedToilProject, type ToilProjectData, type ToilProjectSummary } from './load.ts';
 import { canArchive, type ArchiveNotice } from './components/archive.tsx';
@@ -134,8 +134,9 @@ type RouteOf =
  * filters the address carries (filters.ts); both ride along on any toil project page, so a drawer opening or closing never drops a filter.
  * `agent` is the drawer for one agent's work on an item (#697: `?agent=<assignment id>`), which took the assignment page's place: it opens
  * over the board, or over whichever of the toil project's pages the person was on, the item's own page included.
+ * `cameFrom` says the board was opened from the Backlog (`?from=backlog`), so it lights the Backlog's tab and goes back there.
  */
-export type Route = RouteOf & { peek?: string; items?: string; filters?: Filters; agent?: string };
+export type Route = RouteOf & { peek?: string; items?: string; filters?: Filters; agent?: string; cameFrom?: 'backlog' };
 
 /**
  * Addresses from before dossiers were renamed (#555), kept so a bookmark or a link in a chat still lands: `#/dossier/<name>/…` is
@@ -185,7 +186,8 @@ export function parseRoute(rawHash: string): Route {
   if (route.view === 'item') return agent ? { ...route, agent } : route;
   const items = query?.get('items') || null;
   const filters = query ? parseFilters(query) : null;
-  return { ...route, ...(peek ? { peek } : {}), ...(items ? { items } : {}), ...(agent ? { agent } : {}), ...(filters && (filters.where.length > 0 || filters.from || filters.to) ? { filters } : {}) };
+  const cameFrom = route.view === 'dashboard' && route.tab === 'board' && query?.get('from') === 'backlog' ? 'backlog' : null;
+  return { ...route, ...(peek ? { peek } : {}), ...(items ? { items } : {}), ...(agent ? { agent } : {}), ...(cameFrom ? { cameFrom } : {}), ...(filters && (filters.where.length > 0 || filters.from || filters.to) ? { filters } : {}) };
 }
 
 /** A path part, decoded; a malformed escape is kept as typed, so the page says it found nothing by that name. */
@@ -255,6 +257,8 @@ function parsePath(hash: string): RouteOf {
  * People, Stand-up and What happened are Team's. An agent's work has no page: it is a drawer over whichever page asked for it (#697).
  */
 export function tabOf(route: Route): ToilProjectTab | null {
+  // The board opened from the Backlog is a step in from there, so the Backlog's tab stays lit.
+  if (route.cameFrom === 'backlog') return 'tickets';
   switch (route.view) {
     case 'dashboard':
     case 'diagram':
@@ -280,11 +284,13 @@ export function teamOf(route: Route): TeamPage | undefined {
 }
 
 /**
- * The one way back up from a drill-in (#657): the board, what blocks what and code reviews go back to the Summary. The charts, the earlier briefings and the architecture draw their own, since theirs can be
+ * The one way back up from a drill-in (#657): the board, what blocks what and code reviews go back to the Summary, and the
+ * board opened from the Backlog goes back to the Backlog. The charts, the earlier briefings and the architecture draw their own, since theirs can be
  * two steps deep.
  */
 export function backOf(route: Route): { label: string; href: string } | null {
   if (!('toilProject' in route)) return null;
+  if (route.cameFrom === 'backlog') return { label: 'Backlog', href: backlogHref(route.toilProject) };
   const drill = (route.view === 'dashboard' && (route.tab === 'board' || route.tab === 'dependencies')) || route.view === 'prs';
   return drill ? { label: 'Summary', href: toilProjectHref(route.toilProject) } : null;
 }

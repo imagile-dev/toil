@@ -8,6 +8,7 @@ import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
+import { resetSampleWrites } from '../src/fixtures/sample-writes.ts';
 import { withStatus } from './views-kit.tsx';
 import type { AssignmentsApi } from '../src/assign/model.ts';
 import type { RulesApi } from '../src/rules.ts';
@@ -123,17 +124,17 @@ describe("the agent drawer, where the assignment page's work went", () => {
     expect(await violations(container)).toEqual([]);
     const user = userEvent.setup();
     await user.click(within(card).getByRole('button', { name: /^Apply/ }));
-    // The sample has no tracker, and says so on the card.
-    await within(screen.getByRole('article', { name: /Add acceptance criteria to PAY-102/ })).findByText(/This is sample data/);
-    // The refusal is a failed proposal, not a thrown error: the line says so, and never "Applied" (#657).
-    const said = await screen.findByText(/^Not applied: Add acceptance criteria to PAY-102\./);
-    // It is said as a failure beside the proposal that was pressed, just above its card, not at the top of a drawer that scrolls (principle 4).
-    expect(said.getAttribute('role')).toBe('alert');
-    expect(said.classList.contains('failure')).toBe(true);
-    expect(said.closest('.proposals')).not.toBeNull();
-    expect(said.nextElementSibling).toBe(screen.getByRole('article', { name: /Add acceptance criteria to PAY-102/ }));
-    expect(document.querySelector('[data-agent-said]')!.textContent).toBe('');
-    expect(screen.queryByText(/^Applied:/)).toBeNull();
+    // The sample plays Apply: it keeps the change in this sample and says, calmly, that nothing left this computer.
+    const sample = await waitFor(() => {
+      const el = document.querySelector('[data-sample-applied]');
+      if (!el) throw new Error('not yet');
+      return el;
+    });
+    expect(sample.textContent).toMatch(/This is sample data: the change is kept in this sample, and nothing left this computer\./);
+    expect(sample.closest('.failure')).toBeNull();
+    expect(screen.queryByText(/^Not applied/)).toBeNull();
+    expect(screen.queryByText(/refused/i)).toBeNull();
+    resetSampleWrites();
   }, 20_000);
 
   it('shows a proposal the tracker changed under in plain words, against what the item holds now, with Apply again (#667)', async () => {
@@ -190,7 +191,7 @@ describe("the Backlog's start (#307)", () => {
     // PAY-101 still to do, so there is one item to start (#721).
     await open('#/project/card-payments/command-center', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
     const slate = screen.getByRole('region', { name: 'From checked to ready' });
-    await userEvent.setup().click(within(slate).getByRole('button', { name: /^Start 1 ready item/ }));
+    await userEvent.setup().click(within(slate).getByRole('button', { name: /^Plan 1 ready item with AI agent/ }));
     await within(slate).findByText(/^Asked Codex for one plan\. They run 2 at a time/);
     const list = await api.list('card-payments');
     // A build runs commands in a sandbox, and each one needs its own yes (#697): the batch starts only what needs none.
@@ -205,11 +206,18 @@ describe("the Backlog's start (#307)", () => {
     expect((await base.list('checkout-web')).assignments).toEqual([]);
   });
 
-  it('names the items it queued beside one it could not', async () => {
+  it('names the items it queued beside one it could not, with the reason for each', async () => {
     const api = fixtureAssignments({ delay: 1 });
     const { startReadyWith } = await import('../src/assign/start.ts');
     const flaky = { ...api, assign: async (r: Parameters<typeof api.assign>[0]) => (r.item === 'corp-jira:PAY-103' ? Promise.reject(new Error('That item left the cache.')) : api.assign(r)) };
-    await expect(startReadyWith(flaky, 'card-payments')({ id: 'x', items: ['corp-jira:PAY-105', 'corp-jira:PAY-103'] })).rejects.toThrow("Asked Codex for one plan. One item couldn't be queued: corp-jira:PAY-103: That item left the cache.");
+    expect(await startReadyWith(flaky, 'card-payments')({ id: 'x', items: ['corp-jira:PAY-105', 'corp-jira:PAY-103'] })).toEqual({
+      line: "Asked Codex for one plan; 1 couldn't start: That item left the cache.",
+      tone: 'partial',
+      started: ['corp-jira:PAY-105'],
+      failed: [{ item: 'corp-jira:PAY-103', why: 'That item left the cache.' }],
+      skipped: [],
+      fix: null,
+    });
     expect((await api.list('card-payments')).assignments.filter((a) => a.item === 'corp-jira:PAY-105' && a.id.startsWith('sample-new-')).map((a) => a.mode)).toEqual(['plan']);
   });
 
@@ -242,7 +250,11 @@ describe("the Backlog's start (#307)", () => {
     const { startReadyWith } = await import('../src/assign/start.ts');
     const said = await startReadyWith(api, 'card-payments')({ id: 'x', items: ['PAY-105', 'PAY-106', 'PAY-107', 'PAY-108', 'PAY-109', 'PAY-110'].map((k) => `corp-jira:${k}`) });
     expect(asked).toEqual(['corp-jira:PAY-107', 'corp-jira:PAY-108', 'corp-jira:PAY-109', 'corp-jira:PAY-110']);
-    expect(said).toMatch(/^Asked Codex for 4 plans, leaving 2 that already have a plan or one on the way\./);
+    expect(typeof said === 'string' ? said : said.line).toMatch(/^Asked Codex for 4 plans, leaving 2 that already have a plan or one on the way\./);
+    expect(typeof said === 'string' ? [] : said.skipped.map((x) => [x.item, x.assignment, x.why])).toEqual([
+      ['corp-jira:PAY-105', 'p-done', 'Has a plan'],
+      ['corp-jira:PAY-106', 'p-waiting', 'Has a plan'],
+    ]);
   });
 });
 

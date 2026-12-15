@@ -200,7 +200,21 @@ h2 .rule-badge { font-size: 0.75rem; }
 .picked-bar__line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
 .picked-bar__count { font-weight: 500; font-variant-numeric: tabular-nums; }
 .picked-bar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.picked-bar > p { margin: 0; }
+
+/* What a press for many items came to: in the page's flow under the funnel, never over the list or the picked bar. */
+.bulk-result { display: grid; gap: 0.35rem; margin: 0.5rem 0 0.75rem; }
+.bulk-result__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0; }
+.bulk-result__items { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.bulk-result__items li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.bulk-result__why .bulk-result__items { margin-top: 0.35rem; }
+.bulk-result__why .bulk-result__items li { display: grid; justify-content: start; gap: 0.1rem; }
+
+/* A row whose Clarify waits on the person: the step that opens its run, quiet, under the verdict. */
+.verdict-cell .clarify-wait { justify-self: start; margin-inline-start: -0.6rem; font-size: 0.8125rem; }
+
+/* The list as a place Pick from the list lands on: focused without a ring, since the rows hold the next stop. */
+.backlog-list:focus { outline: none; }
+.backlog-list:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 4px; border-radius: var(--radius); }
 
 /* The label screen: what goes to which item, one line each, the commands one press in. */
 .label-confirm { display: grid; gap: 0.75rem; }
