@@ -336,3 +336,59 @@ technical. The defaults chosen:
 - **The board opened from the Backlog says where it came from**, as `?from=backlog` on its address: it lights the
   Backlog tab and its back button says Back to Backlog. Opened any other way it is the Summary's, as before.
 
+
+## The journey from Clarify to a pushed branch, drained and named once
+
+A second design review walked a non-technical builder from Clarify to a pushed branch, on the Backlog, the item page,
+the drawer and the AI agents panel. Each finding, and the default taken where the review left the choice:
+
+- **Ready to start means no AI agent has work on it yet.** Where an item stands is one model (`standOf`,
+  `ui/src/assign/journey.ts`, read through `standsOf` in `ui/src/assign/start.ts`): a run that waits on the person or is
+  under way, else the furthest step done (planned, built, verified with a change to commit or a branch to push, pushed).
+  Ready's figure and Plan N count only ready items to do with no stand; Plan N, the bulk Clarify and the picker skip the
+  same ones, each skipped item named by where it stands. A Clarify done with nothing further is not a stand, so a
+  clarified item that reads Ready is still slated for its plan.
+- **Until the runs are read, Ready is a dash.** With AI agents on and the list unread, the figure reads "– ready to
+  start" and there is no Plan button; a failed read says so. With no AI agents at all, no item has a stand.
+- **Further along is one line under Ready**, by stand in journey order, each part a quiet small button opening the first
+  such item's run through `assignmentHref`. "Next" means the first in the Backlog's order; pressing it again opens the
+  same one until it moves on, which is the panel's own behaviour too.
+- **A row's mark says where it stands in words**, never an id: the Clarify waits keep their words, and the other stands
+  get `STAND_MARK` ("Verified · change to commit"). It is the same small button the Clarify marks are.
+- **A finished Verify with a change to commit or a branch to push is under Needs you** in the AI agents panel and counts
+  on the AI agents button, while it is the item's newest Verify. Its line says "change to commit" or "branch to push".
+- **One name for a rewrite of the item, whichever step proposed it**: a pending proposal that updates the item itself
+  (`changesItem`, `ui/src/assign/model.ts`). The drawer's heading is "Rewrite to apply", "Changes to apply" for any other
+  change waiting, "Rewrite applied" once it is, and "What it proposed" otherwise; the panel and the board card say
+  "rewrite to apply", and other waiting changes are "N changes to apply" (the panel, the board, notifications), never
+  "suggestions" or "proposals".
+- **While a change waits, the drawer's top action is Review and apply** (accent), which scrolls to the first Apply and
+  focuses it, and the step that follows is not offered until each change is applied or dismissed. The lead says "the
+  rewrite waits for you to apply it". After Apply, "Rewrite ready." reads "Rewrite applied." and Clarify's "Read the
+  rewrite before you apply it" goes.
+- **A next action that names a press opens the drawer on it**: the address carries `press=` (commit, push, apply,
+  answer, keep, start), and the drawer scrolls that control into view and focuses it once, after the title takes focus
+  on opening. Reduced motion jumps rather than scrolls.
+- **The strip leads the item page once any step has run**, right under the title, above Worth a look and the ready
+  check; before any run it stays after the ready check.
+- **"Not needed" is a Clarify nobody ran on an item that reads Ready**, by the Toil project's checks and the ticket rules
+  as read; until the rules are read it stays "Not started". It is drawn with no frame, its why in an (i). The next action
+  then starts with Plan.
+- **A newer run of an earlier step that waits on you, while a later step is done**, reads "A newer plan waits" (or
+  clarify, implement), and the next action is "Open the newer plan".
+- **The start screen opens on the next unfinished step**: the step to start, else the step whose run the next action
+  opens, else Verify for a code review. Each step says where it stands in the strip's words ("A plan waits for you",
+  "Waiting on your answer", "Working now", "Failed 08:10 · try again", "Not needed: it reads Ready").
+- **A start screen with a pinned footer scrolls inside its own frame**, so nothing shows beneath the footer on a phone
+  and every agent in the list scrolls clear of it.
+- **Plan in the sample returns the plan alone.** One item, PAY-102, keeps the plan that also suggests acceptance
+  criteria, since it has none. The placeholder question is gone. Canned Clarify, Plan, Implement and Verify text follows
+  the Toil project: card-payments' gateway, sample-team's shop (`shop`, `src/checkout/`, `src/orders/`, `src/wishlist/`
+  and so on, by words in the title), and plain words for the rest. Implement's files are named for the item; the refund
+  rounding change stays for the refund item it was written for.
+- **The push address is shown whole**, wrapped where it has to, before the press (`Url` with `whole`).
+- **Step names never break inside the word** ("Implemen/t"); on a phone the drawer's compact tiles give up padding.
+- **Every figure says what it counts**: the Backlog tab's badge reads "3 blocked", the AI agents button "2 need you";
+  the funnel's figures already carried their words.
+- **A bulk press's result sits under the stage pressed**: Plan's under Ready, Clarify's under Needs more detail. Plan's
+  line says each plan "waits under AI agents".

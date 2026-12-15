@@ -907,10 +907,13 @@ that names none uses `Microsoft.VSTS.Common.AcceptanceCriteria`.
   the suggestions waiting, a dash until read). An unknown section address opens the Ready check.
 - **The Ready check** lists every work item with its verdict and, for each one that isn't ready, the rows that say why.
   It filters by verdict, status, type, assignee and source, and makes no live read.
-  It is strict: only ready items are slated, in the Toil project's order, under a plan id
+  It is strict: only ready items no AI agent has work on yet are slated, in the Toil project's order, under a plan id
   that changes when anything in the plan does (on hover over the "16 ready to start" line, not in it). The slate is one line,
   "16 ready to start" (or "Nothing ready to start", with why in its (i) when items judged ready have started already) and
-  **Plan 16 with AI agent**, with the items one press in; **Open the board** is a quiet button on the heading row. The
+  **Plan 16 with AI agent**, with the items one press in. Until the AI agents' work is read, the figure is a dash, "– ready to
+  start", and there is no Plan button: nobody knows yet which ready items an agent already has (principle 12). Ready items an
+  agent already took further are on a line of their own under it, by where they stand ("Further along: 2 planned · 1 change
+  to commit · 1 pushed"), each part a button opening the next such item's run in the AI agents drawer; **Open the board** is a quiet button on the heading row. The
   board opened from here lights the Backlog tab and says **Back to Backlog**. The items table comes
   next (UI-11), with the verdicts counted on one line above it, each a filter whose hover says what it counts ("Blocked by
   another item, or outside this Toil project."). Each row says its readiness once (CV-3): the verdict as a word with a
@@ -919,10 +922,14 @@ that names none uses `Microsoft.VSTS.Common.AcceptanceCriteria`.
 - **Plan N with AI agent** (with the agent mark, since it starts AI agents; its hover names the agent it asks, and
   what it does is in its (i)) asks for a plan of each slated item (Assigning work to an agent, below). It is disabled
   where there are no assignments to make: nothing is ready, or this Toil UI can't assign (the site preview). What came
-  of the press is one line under the funnel, never over the list: what started, the fix beside it where one fits every
-  item (**Sync now** when the Toil project hasn't synced, **Choose an AI agent** when none is picked), **Open it** for
-  each item left alone because it has a plan already, and each item that didn't start with why, by key and title, one
-  press in.
+  of the press is one line under the stage that was pressed (Plan's under Ready, Clarify's under Needs more detail), never
+  over the list: what started, the fix beside it where one fits every item (**Sync now** when the Toil project hasn't
+  synced, **Choose an AI agent** when none is picked), **Open it** for each item left alone because an AI agent already has
+  work on it (said in words: "Planned", "Verified · change to commit"), and each item that didn't start with why, by key and
+  title, one press in. Each plan waits under AI agents.
+- **Each row says where an AI agent has it**, under its verdict, as a small button that opens that run: "A plan waits for
+  you", "Planned", "Implemented · to verify", "Verified · change to commit", "Pushed". A row with such a mark has no
+  checkbox for Clarify.
 - **The agent** gets `readiness_list` and `readiness_get` and a starter, "Which items
   are ready for an agent?" (The agent, below).
 
@@ -1718,8 +1725,8 @@ the vendor's own bill is the authority.
 From the board, a work item can be given to Claude, GitHub Copilot or Codex: **Send to
 agent…** in its card's menu (right-click the card, long-press it, or press M while
 it has focus), or from the item's page. The start screen opens on the item's next step
-(Clarify, where nothing has run yet), and a step already done says so with its time
-("Done 08:09 · run again"); an item not started has **Clarify with AI agent…** first in its menu, and the command palette offers
+(Clarify, where nothing has run yet), and each step says where it stands on this item, as the strip
+does ("Done 08:09 · run again", "A plan waits for you", "Not needed: it reads Ready"); an item not started has **Clarify with AI agent…** first in its menu, and the command palette offers
 **Clarify <key> with AI agent** for the item in view. The agent works on the subscription you already
 have, and nothing it proposes leaves this machine until you apply it. The screen calls
 each such piece of work an **agent run**; this reference and the server's API call its
@@ -1743,12 +1750,21 @@ applies it.
 four steps, each in one state: not started, waiting for Start (the tracker asked), queued,
 working, needs you, failed, or done with its time. A step nobody ran says "Not started",
 never done (principle 12), and the Plan step that a Clarify wrote reads "Done by Clarify".
+On an item that reads Ready by its checks and the ticket rules, a Clarify nobody ran reads
+"Not needed", with why in its (i), drawn with no frame so it never looks like a step still
+to come; until the rules are read it stays "Not started". Where a newer run of an earlier
+step waits on you while a later step is done, that step reads "A newer plan waits", and the
+next action names it (**Open the newer plan**). Before any step has run, the strip sits after
+the item's ready check; once one has, it sits right under the item's title, above Worth a look
+and the ready check.
 Each step with a run opens that run's drawer, which carries the same strip, compact, with
 its own step marked. Beside the strip is the one next action, the part's only accent
 button: what waits on you first (**Answer the questions**, **Review the rewrite**), else the
 run under way, else the step after the furthest one reached (**Plan it**, **Implement it**,
 **Verify it**, **Write the plan** after a Plan that wrote none, **Try Implement again** after
-a failure). After Verify it is the branch: commit, push, then the code review. **Send to AI
+a failure). After Verify it is the branch: commit, push, then the code review. A next action
+that names a press inside the drawer (**Commit the change**, **Push the branch**, **Review the
+rewrite**) opens the drawer scrolled to that press, with focus on it. **Send to AI
 agent** stays beside it for any step, Investigate included, and the runs no step stands on
 (an investigation, an older attempt, a run that was renewed) fold under **Earlier runs**.
 
@@ -1803,7 +1819,11 @@ asks**, which opens the settings below.
   again**, never "meets 0" (principle 12). A Toil project with no rules says it was checked
   against none, with **Choose ticket rules**. Nothing is stored in the Backlog's verdicts: the
   check is about a proposal, not the item. A fix held to one rule is checked the same way.
-- **The rewrite** is a proposal with a **Not applied yet** chip. A field empty now has no
+- **The rewrite** is a proposal with a **Not applied yet** chip, under the heading **Rewrite to
+  apply**, whichever step proposed it (any other change waiting reads **Changes to apply**).
+  While one waits, the drawer's top action is **Review and apply**, which scrolls to the first
+  Apply and puts focus on it, and the step that follows (Implement, or the plan) appears only
+  once each change is applied or dismissed. A field empty now has no
   Now column: its name says "(empty now)", and acceptance criteria written as a "- " list
   read as a list. Under Apply, one line says what became of the build plan ("Build plan:
   written, kept in the repository.", with **Open the plan**), or that the run didn't write
@@ -1813,7 +1833,9 @@ asks**, which opens the settings below.
   answers." or "Rewrite to apply." The button comes back once the rewrite is applied
   or dismissed, or the run failed. A waiting rewrite has that one name everywhere: the
   board card's line, the AI agents panel and the drawer.
-- **A finished Clarify** reads "Rewrite ready." in the drawer, not "Partly done": what it
+- **A finished Clarify** reads "Rewrite ready." in the drawer, not "Partly done", and "Rewrite
+  applied." once it is, with the heading **Rewrite applied** and what to read before applying it
+  gone. What it
   couldn't settle is listed as **Still unknown** ("2 still unknown" on its card), never as
   questions for you. "Sent" is said only until the run comes back. Its next step is the
   button straight under how it went. Once Implement starts from its plan, a Clarify or Plan
@@ -1840,7 +1862,7 @@ asks**, which opens the settings below.
   the change stays as edited files in the task's folder. The drawer lists the changed
   files, with the whole change one press in (**Read the change**), and **Commit** and **Push** are yours to press, in that order: Toil UI commits
   what the drawer showed (and refuses if the folder changed since, or the change holds a
-  file it cannot show), and pushes the branch to the address it shows first, the Toil
+  file it cannot show), and pushes the branch to the address it shows first, whole and wrapped on a phone, the Toil
   project's https remote, or your own clone when there is none. A press on a card that
   hadn't shown the address yet pushes nothing: it shows it, and asks for the press again. A pull request is the
   agent's proposal, applied through toil's write gate, and waits until the branch is
@@ -1854,16 +1876,20 @@ asks**, which opens the settings below.
   (GitHub, GitLab, Bitbucket Cloud and Data Center, Azure DevOps), opening in a new tab, and
   elsewhere a line saying where to open it.
 - **States**: `queued` (waiting for a free slot, or for a person to press Start),
-  `working`, `needs you` (a question, proposals to review, a plan that isn't where it
+  `working`, `needs you` (a question, changes to apply, a plan that isn't where it
   should be, or an item the agent thought was trying to instruct it), `done` and `failed`.
   The **AI agents** panel beside every Toil project page lists each assignment, under
   **Needs you** (the tracker's requests to start, then each run that waits on you, a failure
-  nobody has seen to included), **Working**, **Out of date** and **Earlier**. The figure on
-  the **AI agents** button is the Needs you figure: one per task, whatever it waits on. The
+  nobody has seen to, and a finished Verify whose change is still to commit or whose branch is
+  still to push, its line saying "change to commit" or "branch to push"), **Working**, **Out of
+  date** and **Earlier**. The figure on the **AI agents** button is the Needs you figure, said
+  with its words ("AI agents 2 need you"): one per task, whatever it waits on. The Backlog
+  tab's figure says its words too ("Backlog 3 blocked"). The
   People view shows each agent's assignments as one folded line per kind of work.
 - **From the Backlog**, **Plan N with AI agent** on the "N ready" line asks for a plan for each
   slated item (ready items are written well already, so they skip Clarify), in order, on the agent the Toil project starts on. It doesn't start a build:
-  each build needs your yes for that item, on its own screen.
+  each build needs your yes for that item, on its own screen. An item an agent already has work on (a plan, a build, a
+  branch, a run under way or waiting) is never slated, and every bulk press skips it the same way.
 - **The tracker only queues.** An item labelled `agent:clarify`, `agent:plan`, `agent:investigate`,
   `agent:implement` or `agent:verify` (an older `agent:refine` reads as plan), or assigned
   to one of the Toil project's agents (its `people` with `kind: agent`, which queues a
