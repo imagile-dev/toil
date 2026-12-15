@@ -15,7 +15,7 @@ import { NavButton } from '../components/nav-button.tsx';
 import { Cited, ItemLink } from '../components/items.tsx';
 import { Card, CardGrid, Cluster, Path, Stack } from '../components/layout.tsx';
 import { useData } from '../data.ts';
-import { agentHref, boardHref, shortKey, sourceLabel, toilProjectEditHref, toilProjectHref } from '../format.ts';
+import { AGENT_SETTINGS_HREF, agentHref, boardHref, shortKey, sourceLabel, toilProjectEditHref, toilProjectHref } from '../format.ts';
 import { splitHash } from '../address.ts';
 import { Empty, EmptyLink } from '../components/empty.tsx';
 import { Help, InfoTip } from '../components/help.tsx';
@@ -343,11 +343,19 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
           <Radio key={a.name} value={a.name} className="agent-choice" isDisabled={a.problem !== null || (code && a.implement !== null)}>
             <strong>{a.label}</strong>
             <span className={a.problem || (code && a.implement) ? 'agent-missing' : 'note'} title={a.problem ?? (code && a.implement ? a.implement : undefined)}>
-              {a.problem ? 'Not set up on this computer yet (Settings, AI agent).' : code && a.implement ? "Can't implement or verify on this computer yet." : a.implement ? 'Plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
+              {a.problem ? 'Not set up' : code && a.implement ? "Can't implement or verify on this computer yet." : a.implement ? 'Plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
             </span>
           </Radio>
         ))}
       </RadioGroup>
+      {list.adapters.some((a) => a.problem) && (
+        <p className="note">
+          {/* Not installed is the machine's setup, not this item's failure (#709): greyed out above, the way to fix it here. */}
+          <NavButton href={AGENT_SETTINGS_HREF} size="sm">
+            Set one up in Settings, AI agent
+          </NavButton>
+        </p>
+      )}
       {code && list.repos.length > 0 && (
         <RadioGroup className="agent-adapters" value={repo ?? ''} onChange={setRepo} isDisabled={Boolean(start?.repo)}>
           <Label>Repository to work in</Label>

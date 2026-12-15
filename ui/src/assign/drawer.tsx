@@ -895,7 +895,7 @@ function StartedOn({ a }: { a: AssignmentRecord }) {
         <dd>{on.toilUi}</dd>
         <dt>AI agent</dt>
         <dd>
-          {ADAPTER_NAME[on.adapter]}, {on.model ?? "the CLI's default model"}
+          {ADAPTER_NAME[on.adapter]}, {on.model ?? 'model not named'}
         </dd>
         <dt>Skills</dt>
         <dd>{on.skills.length ? on.skills.join(', ') : 'none: Toil UI gives the agent its tools and prompt only'}</dd>
