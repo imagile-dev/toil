@@ -180,8 +180,10 @@
   font-size: 0.9375rem;
 }
 
-/* A sentence reads in the body face, even where other themes set it as a figure. */
-[data-theme="overworld"] .briefing__head {
+/* A sentence reads in the body face, even where other themes set it as a figure: the briefing's head, and the
+   Summary's two-line headline, which the pixel face makes hard to read at that size. */
+[data-theme="overworld"] .briefing__head,
+[data-theme="overworld"] h2.sum-answer {
   font-family: var(--font-body);
   font-weight: 600;
 }

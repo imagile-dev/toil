@@ -165,6 +165,15 @@
   text-shadow: none;
 }
 
+/* The Toil projects list, wide: the monospace body runs wider than a proportional face, so the sprint's column takes
+   more of the row from the name's, and "3 working days and 67 of 86 points left" stays on one line under its name. */
+@container project-list (width > 64rem) {
+  [data-theme="sprawl"] .project-list__head,
+  [data-theme="sprawl"] .project-row__line {
+    grid-template-columns: 2.25rem minmax(0, 1fr) minmax(8rem, 1.6fr) 20.5rem 9rem 2.75rem;
+  }
+}
+
 /* The wordmark keeps its shape in every theme; here it only glows. */
 [data-theme="sprawl"] .brand .wordmark {
   color: var(--accent);

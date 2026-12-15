@@ -30,6 +30,11 @@
 
 /* The Backlog's sections (#657's segmented control, as Team's): each with its count, quiet until it is the one shown. */
 .backlog-sections { margin: 0 0 1rem; }
+/* On a phone the four sections are an even two by two, never three on a line and the fourth alone under them. */
+@media (max-width: 599px) {
+  .segmented.backlog-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-self: stretch; }
+  .backlog-sections .segmented__item { justify-content: center; }
+}
 .segmented__count { margin-inline-start: 0.35rem; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
 .backlog-section { display: grid; gap: 1rem; min-width: 0; }
 .backlog-section > * { margin-block: 0; }
@@ -108,6 +113,10 @@ h2 .rule-badge { font-size: 0.75rem; }
 .backlog-toolbar__count { margin: 0; font-variant-numeric: tabular-nums; }
 .backlog-toolbar__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; min-width: 0; }
 .backlog-toolbar .filter-bar, .backlog-toolbar .readiness-tally-line { margin: 0; }
+
+/* The item a row is about: a quiet button to its page in the app, so its key is the muted mono every key is, not link blue. */
+.readiness-list .backlog-item { padding-inline-start: 0; }
+.readiness-list .backlog-item .key { display: inline; }
 
 /* The Ready check's rows on a phone (#709): two lines each, the item on the first, and its verdict, why, assignee and
    status run on under it, spaced apart, instead of four labelled lines. No separator glyph: where the line wraps, a dot

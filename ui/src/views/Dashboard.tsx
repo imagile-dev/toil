@@ -11,7 +11,7 @@
 import { NavButton } from '../components/nav-button.tsx';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Checkbox } from 'react-aria-components';
-import { Outcome } from '../components/bits.tsx';
+import { OpenPanel, Outcome } from '../components/bits.tsx';
 import { ItemLink } from '../components/items.tsx';
 import { DataTable, type Column } from '../components/layout.tsx';
 import { Panel } from '../components/panel.tsx';
@@ -196,7 +196,8 @@ function BoardTab({ person }: { person?: string }) {
 
   return (
     <div className="tab-panels">
-      <Panel id="board" title={term('board', h ? 'Sprint board' : 'All the work')} calls={toilProject.calls.work} alerts={false}>
+      {/* No box around the board: its columns and cards are the boxes (ui/DESIGN.md), and a phone gets the width back. */}
+      <OpenPanel id="board" title={term('board', h ? 'Sprint board' : 'All the work')} calls={toilProject.calls.work} alerts={false}>
         {(toilProject.readTargets ?? []).filter((t) => !t.work).map((t) => (
           <p key={t.label} className="note">
             {t.label}: work items not read
@@ -214,7 +215,7 @@ function BoardTab({ person }: { person?: string }) {
           </Checkbox>
           <DimensionPicker label="Group by" value={group} options={GROUP_MENU} none="No grouping" ins={ins} onChange={(spec) => go((q) => (spec === null ? q.delete('group') : q.set('group', spec)))} />
           <span className="board-tools__help">
-            <Help topic="board" note="A flag means blocked, a failing build or gone quiet. Lanes are for looking: dragging between them changes nothing." />
+            <Help topic="board" note="A card's chips say what needs attention: blocked, a failing build or gone quiet. Lanes are for looking: dragging between them changes nothing." />
           </span>
         </div>
         </div>
@@ -224,7 +225,7 @@ function BoardTab({ person }: { person?: string }) {
           </p>
         )}
         <Board items={cards} group={group} />
-      </Panel>
+      </OpenPanel>
 
       {/* The board is the page's one focus (#657): delivery per item, and the builds and deployments, are each a press further in. */}
       <details className="board-more" data-trace-more="">

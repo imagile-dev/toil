@@ -1,5 +1,5 @@
 /**
- * A toil project's people (#292): one card per person in the toil project's `people`,
+ * A toil project's people (#292): one row per person in the toil project's `people`,
  * agents included, with their work in progress by status and how long each
  * item has sat there, their open pull requests, the reviews waiting on them,
  * what blocks them and what they did lately; a team strip with work in
@@ -7,8 +7,8 @@
  * unassigned items; accounts the toil project doesn't map, with matches to
  * approve. Everything comes from src/model/people.ts over the same OWI items
  * and changes the dashboard reads. It shows what is on each plate and never
- * scores or ranks anyone: cards are in name order and no figure sets one
- * person against another. Each card is one summary line (the name, in progress N,
+ * scores or ranks anyone: rows are in name order and no figure sets one
+ * person against another. Each row is one line (the name, in progress N,
  * in review N) that opens to the rest, and the sprint's unassigned items open from
  * their count, so the page is a list to scan before it is anything to read
  * (principle 11). The org chart, minus the boxes nobody updates.
@@ -18,8 +18,8 @@ import { NavButton } from '../components/nav-button.tsx';
 import { useId, useMemo, useState } from 'react';
 import { Avatar } from '../components/bits.tsx';
 import { ItemLink, ItemRows, PrLink } from '../components/items.tsx';
-import { Card, CardGrid, Cluster, Stack } from '../components/layout.tsx';
-import { Panel } from '../components/panel.tsx';
+import { CardGrid, Cluster, Stack } from '../components/layout.tsx';
+import { Panel, Sources } from '../components/panel.tsx';
 import { EditLink, Help, InfoTip } from '../components/help.tsx';
 import { Dash } from './Standup.tsx';
 import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
@@ -92,9 +92,12 @@ export function People() {
         ))}
       </div>
 
-      <Panel id="team" title="Team" calls={calls} alerts={false}>
+      {/* A heading and space, not a box around the three figures' own boxes (DESIGN.md: never a box around a box). */}
+      <section className="people-section people-team-strip" aria-labelledby="team">
+        <h2 id="team">Team</h2>
         <TeamStrip view={view} />
-      </Panel>
+        <Sources calls={calls} alerts={false} />
+      </section>
 
       {view.people.length > 0 && (
         <section className="people-section" aria-labelledby="people-cards">
@@ -118,23 +121,11 @@ export function People() {
                     {count(t.cards.length, 'person', 'people')}, {t.wip} in progress
                   </span>
                 </h3>
-                <CardGrid min="md" className="people-cards">
-                  {t.cards.map((c) => (
-                    <li key={c.who.key}>
-                      <PersonCardView card={c} limit={view.wipLimit} mixBy={mixBy} />
-                    </li>
-                  ))}
-                </CardGrid>
+                <PersonRows cards={t.cards} limit={view.wipLimit} mixBy={mixBy} />
               </section>
             ))
           ) : (
-            <CardGrid min="md" className="people-cards">
-              {view.people.map((c) => (
-                <li key={c.who.key}>
-                  <PersonCardView card={c} limit={view.wipLimit} mixBy={mixBy} />
-                </li>
-              ))}
-            </CardGrid>
+            <PersonRows cards={view.people} limit={view.wipLimit} mixBy={mixBy} />
           )}
         </section>
       )}
@@ -142,23 +133,25 @@ export function People() {
       <AgentAssignments people={toilProject.people ?? []} />
 
       {(view.suggestions.length > 0 || view.ambiguous.length > 0) && (
-        <Panel id="matches" title="Possible matches" calls={toilProject.calls.toilProject} alerts={false}>
-          <p className="note">Accounts that share an email with a person, or with an account in another system. Nothing is mapped until you approve it, and an email that fits more than one person suggests nothing.</p>
-          {view.suggestions.length > 0 && (
-            <ul className="rows">
-              {view.suggestions.map((s) => (
-                <li key={`${s.name}:${s.input.id.join(',')}`}>
-                  <SuggestionRow suggestion={s} />
-                </li>
-              ))}
-            </ul>
-          )}
-          {view.ambiguous.map((a, i) => (
-            <p key={i} className="evidence">
-              {a}
-            </p>
-          ))}
-        </Panel>
+        <div className="people-section">
+          <Panel id="matches" title="Possible matches" calls={toilProject.calls.toilProject} alerts={false}>
+            <p className="note">Accounts that share an email with a person, or with an account in another system. Nothing is mapped until you approve it, and an email that fits more than one person suggests nothing.</p>
+            {view.suggestions.length > 0 && (
+              <ul className="rows">
+                {view.suggestions.map((s) => (
+                  <li key={`${s.name}:${s.input.id.join(',')}`}>
+                    <SuggestionRow suggestion={s} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {view.ambiguous.map((a, i) => (
+              <p key={i} className="evidence">
+                {a}
+              </p>
+            ))}
+          </Panel>
+        </div>
       )}
 
       <section className="people-section" aria-labelledby="unmapped-cards">
@@ -175,16 +168,18 @@ export function People() {
           </p>
         )}
         {view.unmapped.length ? (
-          <CardGrid min="md" className="people-cards">
-            {view.unmapped.map((c) => (
-              <li key={c.who.key}>
-                <PersonCardView card={c} limit={view.wipLimit} mixBy={mixBy} />
-              </li>
-            ))}
-          </CardGrid>
+          <PersonRows cards={view.unmapped} limit={view.wipLimit} mixBy={mixBy} />
+        ) : view.people.length ? (
+          // Everyone mapped is a real zero under a full list, not an empty page: one line and the action, no illustration (DESIGN.md, Words).
+          <p className="people-none" data-people-none="">
+            Every account with work on its plate is mapped to someone.{' '}
+            <EmptyLink edit href={toilProjectEditHref(toilProject.name, 'people')}>
+              Add a person
+            </EmptyLink>
+          </p>
         ) : (
           <Empty
-            message={view.people.length ? 'Every account with work on its plate is mapped to someone.' : "This Toil project's data names nobody with work on their plate."}
+            message="This Toil project's data names nobody with work on their plate."
             action={
               <EmptyLink edit href={toilProjectEditHref(toilProject.name, 'people')}>
                 Add a person
@@ -287,6 +282,22 @@ export function peopleByTeam(cards: PersonCard[], entries: Array<{ name: string;
   });
 }
 
+/**
+ * People as a dense list (DESIGN.md: dense lists over card grids): one row each, the name and then the counts on one line,
+ * the names and the counts in columns that line up, and the rest one press in.
+ */
+function PersonRows({ cards, limit, mixBy }: { cards: PersonCard[]; limit: number | null; mixBy: string }) {
+  return (
+    <ul className="people-cards people-rows">
+      {cards.map((c) => (
+        <li key={c.who.key}>
+          <PersonCardView card={c} limit={limit} mixBy={mixBy} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PersonCardView({ card, limit, mixBy = 'category' }: { card: PersonCard; limit: number | null; mixBy?: string }) {
   const { toilProject } = useData();
   const alignments = useAlignments();
@@ -297,125 +308,127 @@ function PersonCardView({ card, limit, mixBy = 'category' }: { card: PersonCard;
   const { none, unread } = emptyParts(card, read);
   const accounts = who.identities.length ? who.identities.map(identityText).join(' · ') : 'No identities in the Toil project yet.';
   return (
-    <Card className="person-card" aria-labelledby={id}>
-      <Stack gap="sm">
-        <div className="person-head">
-          <Avatar person={{ id: seen?.id ?? who.name, name: who.name, email: who.email }} />
-          <h3 id={id}>{who.name}</h3>
-          <ul className="person-tags" aria-label={`About ${who.name}`}>
-            {who.kind === 'agent' && <li className="person-tag">AI agent</li>}
-            {!who.mapped && <li className="person-tag">Not mapped</li>}
-            {card.overLimit && <li className="person-tag person-tag--warn">Over the limit: {card.wipCount} of {limit}</li>}
-            {alignments && (
-              <li className="person-tag person-tag--roll">
-                {alignments.label}: {rolled(alignments.values, who.key)}
-              </li>
+    <article className="person-card person-row" aria-labelledby={id}>
+      <div className="person-head">
+        <Avatar person={{ id: seen?.id ?? who.name, name: who.name, email: who.email }} />
+        <h3 id={id}>{who.name}</h3>
+        <ul className="person-tags" aria-label={`About ${who.name}`}>
+          {who.kind === 'agent' && <li className="person-tag">AI agent</li>}
+          {!who.mapped && <li className="person-tag">Not mapped</li>}
+          {card.overLimit && <li className="person-tag person-tag--warn">Over the limit: {card.wipCount} of {limit}</li>}
+          {alignments && (
+            <li className="person-tag person-tag--roll">
+              {alignments.label}: {rolled(alignments.values, who.key)}
+            </li>
+          )}
+        </ul>
+      </div>
+      <details className="person-more" data-person-more="">
+        {/* The summary is named by its own text, not an aria-label over it, so what a voice user sees and says agree (WCAG 2.5.3). */}
+        <summary>
+          <SummaryChevron />
+          <span className="sr-only">{`${who.name}: ${plateText(card, limit, read)}. Show the details`}</span>
+          <PlateLine card={card} limit={limit} read={read} />
+        </summary>
+        <DisclosureBody>
+          <Stack gap="sm">
+            {/* A person's accounts are one press in with the rest of the card (#657), not an (i) repeated on every card. */}
+            <p className="note any-break" data-person-accounts="">
+              Accounts: {accounts}
+            </p>
+            <p>
+              <NavButton href={boardHref(toilProject.name, who.key)} size="sm" aria-label={`${who.name}'s items on the board`}>
+                On the board
+              </NavButton>
+            </p>
+            <PersonMix name={who.name} dimension={mixBy} />
+
+            {card.wip.length > 0 && (
+              <>
+                <h4>
+                  In progress <span className="field">({card.wipCount}{limit !== null ? ` of ${limit}` : ''})</span>
+                </h4>
+                {card.wip.map((group) => (
+                  <div key={group.status} className="person-group">
+                    <p className="person-status">{group.status}</p>
+                    <ul className="plain">
+                      {group.items.map((w) => (
+                        <li key={w.item.id}>
+                          <ItemLink id={w.item.id} withTitle />
+                          <span className="field"> {w.days === null ? 'time in this status not recorded' : `for ${calendarDays(w.days)}`}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </>
             )}
-          </ul>
-        </div>
-        {!who.mapped && who.identities[0] && <MapIdentity account={who.identities[0]} />}
-        <details className="person-more" data-person-more="">
-          {/* The summary is named by its own text, not an aria-label over it, so what a voice user sees and says agree (WCAG 2.5.3). */}
-          <summary>
-            <SummaryChevron />
-            <span className="sr-only">{`${who.name}: ${plateText(card, limit, read)}. Show the details`}</span>
-            <PlateLine card={card} limit={limit} read={read} />
-          </summary>
-          <DisclosureBody>
-            <Stack gap="sm">
-              {/* A person's accounts are one press in with the rest of the card (#657), not an (i) repeated on every card. */}
-              <p className="note any-break" data-person-accounts="">
-                Accounts: {accounts}
-              </p>
-              <p>
-                <NavButton href={boardHref(toilProject.name, who.key)} size="sm" aria-label={`${who.name}'s items on the board`}>
-                  On the board
-                </NavButton>
-              </p>
-              <PersonMix name={who.name} dimension={mixBy} />
 
-              {card.wip.length > 0 && (
-                <>
-                  <h4>
-                    In progress <span className="field">({card.wipCount}{limit !== null ? ` of ${limit}` : ''})</span>
-                  </h4>
-                  {card.wip.map((group) => (
-                    <div key={group.status} className="person-group">
-                      <p className="person-status">{group.status}</p>
-                      <ul className="plain">
-                        {group.items.map((w) => (
-                          <li key={w.item.id}>
-                            <ItemLink id={w.item.id} withTitle />
-                            <span className="field"> {w.days === null ? 'time in this status not recorded' : `for ${calendarDays(w.days)}`}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+            {card.prs.length > 0 && (
+              <>
+                <h4>Open pull requests</h4>
+                <ul className="plain">
+                  {card.prs.map((p) => (
+                    <li key={p.change.id}>
+                      <PrLink change={p.change} withTitle />
+                      <span className="field">
+                        {' '}
+                        {WAITING_LABEL[p.wait.on]}, {p.wait.days === null ? 'for an unknown time' : daysText(p.wait.days)}
+                        {p.withAgent && `; written with ${p.withAgent}`}
+                      </span>
+                    </li>
                   ))}
-                </>
-              )}
+                </ul>
+              </>
+            )}
 
-              {card.prs.length > 0 && (
-                <>
-                  <h4>Open pull requests</h4>
-                  <ul className="plain">
-                    {card.prs.map((p) => (
-                      <li key={p.change.id}>
-                        <PrLink change={p.change} withTitle />
-                        <span className="field">
-                          {' '}
-                          {WAITING_LABEL[p.wait.on]}, {p.wait.days === null ? 'for an unknown time' : daysText(p.wait.days)}
-                          {p.withAgent && `; written with ${p.withAgent}`}
+            {card.reviews.length > 0 && (
+              <>
+                <h4>Reviews waiting on them</h4>
+                <ul className="plain">
+                  {card.reviews.map((r) => (
+                    <li key={r.change.id}>
+                      <PrLink change={r.change} withTitle />
+                      <span className="field"> {r.days === null ? 'opened at an unknown time' : `open ${daysText(r.days)}`}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {card.blocked.length > 0 && (
+              <>
+                <h4>Blocked</h4>
+                <ul className="plain">
+                  {card.blocked.map((b) => (
+                    <li key={b.item.id}>
+                      <ItemLink id={b.item.id} withTitle />
+                      <span className="field"> blocked by </span>
+                      {b.by.map((x, i) => (
+                        <span key={x.id}>
+                          {i > 0 && ', '}
+                          <ItemLink id={x.id} />
+                          {x.item ? <span className="field"> ({x.item.status ?? 'not done'})</span> : <span className="field"> (not in this Toil project, so its status is unknown)</span>}
                         </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
 
-              {card.reviews.length > 0 && (
-                <>
-                  <h4>Reviews waiting on them</h4>
-                  <ul className="plain">
-                    {card.reviews.map((r) => (
-                      <li key={r.change.id}>
-                        <PrLink change={r.change} withTitle />
-                        <span className="field"> {r.days === null ? 'opened at an unknown time' : `open ${daysText(r.days)}`}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+            {card.activity.length > 0 && <RecentActivity card={card} />}
 
-              {card.blocked.length > 0 && (
-                <>
-                  <h4>Blocked</h4>
-                  <ul className="plain">
-                    {card.blocked.map((b) => (
-                      <li key={b.item.id}>
-                        <ItemLink id={b.item.id} withTitle />
-                        <span className="field"> blocked by </span>
-                        {b.by.map((x, i) => (
-                          <span key={x.id}>
-                            {i > 0 && ', '}
-                            <ItemLink id={x.id} />
-                            {x.item ? <span className="field"> ({x.item.status ?? 'not done'})</span> : <span className="field"> (not in this Toil project, so its status is unknown)</span>}
-                          </span>
-                        ))}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-
-              {card.activity.length > 0 && <RecentActivity card={card} />}
-
-              <Empties none={none} unread={unread} />
-            </Stack>
-          </DisclosureBody>
-        </details>
-      </Stack>
-    </Card>
+            <Empties none={none} unread={unread} />
+          </Stack>
+        </DisclosureBody>
+      </details>
+      {!who.mapped && who.identities[0] && (
+        <div className="person-row__map">
+          <MapIdentity account={who.identities[0]} />
+        </div>
+      )}
+    </article>
   );
 }
 

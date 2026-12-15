@@ -134,11 +134,11 @@ describe('controls and headings read the real word alone, in every theme (princi
     expect(document.querySelector('.sprint-chip')!.textContent).toMatch(/^Sprint 42: day \d+ of \d+$/);
   });
 
-  it('keeps the card\'s epic as the real word in Realm', async () => {
+  it('draws a board card in Realm with the same data as in Plain: no epic line of its own (a theme changes flavour, never data)', async () => {
     await open('#/project/card-payments/board', 'realm', 'light');
     const board = screen.getByRole('region', { name: /board/ });
     expect(within(board).queryAllByText(/^Campaign/)).toHaveLength(0);
-    expect(within(board).getAllByText(/^Epic: /).length).toBeGreaterThan(0);
+    expect(within(board).queryAllByText(/^Epic: /)).toHaveLength(0);
   });
 
   it('names the builds, people, analyses and an item\'s fields by the real words in Realm (#415)', async () => {

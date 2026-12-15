@@ -12,8 +12,9 @@
  * Ticket rules open the Backlog's sections where those AI agent runs start; they
  * only navigate, and start nothing. Analyze writes it when its latest answer is current;
  * otherwise code does, and the page says which (principle 4). Get a briefing is
- * here, beside the briefing it replaces, and the new one lands in this place
- * (#567); earlier ones are a step in, at `…/summary/briefings`. The Stand-up
+ * on the headline's own row, beside the briefing it replaces, and the new one lands
+ * in this place (#567); the latest and earlier ones are a step in, at the top of the
+ * full briefing and at `…/summary/briefings`. The Stand-up
  * card and three small charts (views/summary-charts.tsx), each a link to its
  * full page, wait behind "Stand-up and charts" (UI-9, UI-10), closed until someone opens
  * it and remembered in this browser; red alerts and what couldn't be read stay
@@ -77,7 +78,6 @@ export function Overview() {
   const view = useBriefing();
   const prefs = useBriefingPrefs();
   const plain = usePlain();
-  const viewedAt = useViewedAt();
   // Closed on every visit: the Summary's focus is the status and what needs attention. Only a finished Get a briefing, or a red line's jump, opens it.
   const [fullOpen, setFullOpen] = useState(false);
   // The stand-up and the charts are a step in (UI-9, UI-10): closed until someone opens them, then as they left it.
@@ -110,9 +110,14 @@ export function Overview() {
   const tuned = toilProject.analyze && Object.keys(toilProject.analyze).length ? toilProject.origin : null;
   return (
     <section className="briefing" aria-label="Briefing" data-rec-source={view.by === 'analyze' ? 'analysis' : 'code'}>
-      {/* Who worked it out is a badge on the headline, by code or by an AI agent, the whole sentence in its tooltip, so the source
-          never leaves the screen (principle 4). The latest briefing is one button, who wrote it and when a hover away (#714). */}
-      <AnswerHero answer={answer} badge={view.by === 'analyze' ? { text: 'By an AI agent', title: briefingSource(view, plain.on), by: 'analyze' } : { text: plain.on ? 'No AI agent used' : 'No agent used', title: briefingSource(view, plain.on) }} />
+      {/* Who worked it out is muted words after the line on why, by code or by an AI agent, the whole sentence in its tooltip, so
+          the source never leaves the screen (principle 4). Get a briefing shares the row of "How was this worked out?"; the
+          latest and earlier briefings are a step in, inside the full briefing, and the palette and their own address reach them too. */}
+      <AnswerHero
+        answer={answer}
+        badge={view.by === 'analyze' ? { text: 'By an AI agent', title: briefingSource(view, plain.on), by: 'analyze' } : { text: plain.on ? 'No AI agent used' : 'No agent used', title: briefingSource(view, plain.on) }}
+        actions={<GetBriefing view={view} onWritten={() => setFullOpen(true)} />}
+      />
       {/* A sprint not read yet sits beside the action that reads it (principle 12). */}
       {unsynced && sync && (
         <div className="sum-drill" data-sync-first="">
@@ -124,23 +129,6 @@ export function Overview() {
           <span className="briefing__by source">{view.stale}</span>
         </p>
       )}
-      <BriefingActions
-        view={view}
-        onWritten={() => setFullOpen(true)}
-        latest={
-          view.analysis && (
-            <NavButton
-              href={analysisHref(toilProject.name, view.analysis.id)}
-              kind="secondary"
-              size="sm"
-              data-rec-analysis=""
-              title={`Written by an AI agent, ${whoText(view.analysis)}, ${relativeTime(view.analysis.at, viewedAt)}.`}
-            >
-              View latest briefing
-            </NavButton>
-          )
-        }
-      />
       {/* A briefing that didn't parse, or named items this toil project lacks, is said up here: a layout fold never hides it. */}
       {view.problems.map((p) => (
         <p key={p} className="briefing__warning" role="note">
@@ -244,6 +232,7 @@ export function Overview() {
       <div className="briefing__full" data-full-briefing="">
         {/* Hidden, not left out of the page: it renders as a closed details did, and an item shown from a line outside it can open it. */}
         <div id="full-briefing-body" className="briefing__full-body" hidden={!fullOpen}>
+        <BriefingLinks view={view} />
         {tuned && (
           <p className="briefing__meta">
             <span className="source" data-focus-from="">
@@ -368,17 +357,14 @@ function TicketRulesCard() {
 }
 
 /**
- * Get a briefing, where the briefing is (#567): the button beside the one it replaces, and the result landing here. Pressing it asks
+ * Get a briefing, where the briefing is (#567): the button on the headline's own row, and the result landing here. Pressing it asks
  * the agent (the same Analyze the Ask bar runs); when the answer is kept the briefing above is the new one, the full briefing opens (the only time it opens by itself)
- * on it, and the status beside the button is a two-word confirmation (the hero above says when and by whom). A run that fails says so here, not only in the chat. Earlier ones are a
- * quiet link a step in. One button, and no tab to look for the result in.
+ * on it, and the status beside the button is a two-word confirmation (the line on why says by whom). A run that fails says so here, not only in the chat.
+ * One button, and no tab to look for the result in.
  */
-/** Get a briefing and Earlier briefings, led by the way to the latest one (`latest`) where there is one: one row, not three (#714). */
-function BriefingActions({ view, onWritten, latest }: { view: ReturnType<typeof useBriefing>; onWritten: () => void; latest?: ReactNode }) {
+function GetBriefing({ view, onWritten }: { view: ReturnType<typeof useBriefing>; onWritten: () => void }) {
   const chat = useChatScope();
   const plain = usePlain();
-  const { toilProject } = useData();
-  const list = chat?.history.list ?? null;
   const running = chat?.turns.find((t) => t.analyze && !t.done) ?? null;
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   // The analysis on screen when it was asked, so the one that replaces it is known when it arrives.
@@ -391,7 +377,7 @@ function BriefingActions({ view, onWritten, latest }: { view: ReturnType<typeof 
     if (ask && id && id !== ask.was) {
       asked.current = null;
       onWritten();
-      // The hero already says when it was written and by whom; this is only the confirmation, read aloud.
+      // The line on why already says who wrote it; this is only the confirmation, read aloud.
       setSaid({ ok: true, text: 'Briefing updated' });
       // The fold opens on the next paint; the briefing is then brought into view and the keyboard put on it.
       setTimeout(() => {
@@ -410,35 +396,60 @@ function BriefingActions({ view, onWritten, latest }: { view: ReturnType<typeof 
       setSaid({ ok: false, text: failed.error });
     }
   }, [failed]);
-  const earlier = list ? list.length - (view.by === 'analyze' ? 1 : 0) : 0;
-  if (!chat && earlier <= 0 && !latest) return null;
+  if (!chat) return null;
   return (
-    <p className="briefing__actions" data-briefing-actions="">
-      {latest}
-      {chat && (
-        <Button
-          className="btn btn--secondary btn--sm"
-          isDisabled={chat.busy}
-          onPress={() => {
-            asked.current = { was: seen.current };
-            setSaid(null);
-            void chat.ask(ANALYZE, plain.pw('Analyze', 'Get a briefing'));
-          }}
-          data-get-briefing=""
-        >
-          <AgentMark />
-          {running ? 'Writing the briefing…' : label}
-        </Button>
-      )}
-      {earlier > 0 && (
-        <NavButton href={analysesHref(toilProject.name)} kind="secondary" size="sm" data-earlier-briefings="">
-          {plain.pw('Earlier analyses', 'Earlier briefings')} ({earlier})
-        </NavButton>
-      )}
+    <span className="briefing__actions" data-briefing-actions="">
+      <Button
+        className="btn btn--secondary btn--sm"
+        isDisabled={chat.busy}
+        onPress={() => {
+          asked.current = { was: seen.current };
+          setSaid(null);
+          void chat.ask(ANALYZE, plain.pw('Analyze', 'Get a briefing'));
+        }}
+        data-get-briefing=""
+      >
+        <AgentMark />
+        {running ? 'Writing the briefing…' : label}
+      </Button>
       {said && (
         <span className={said.ok ? 'note' : 'failure'} role="status" data-briefing-said="">
           {said.text}
         </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The latest briefing an AI agent wrote, and the earlier ones, a step in at the top of the full briefing (#714): one row of
+ * quiet links, not a row of buttons over the headline. Each is also in the command palette and at its own address.
+ */
+function BriefingLinks({ view }: { view: ReturnType<typeof useBriefing> }) {
+  const chat = useChatScope();
+  const plain = usePlain();
+  const viewedAt = useViewedAt();
+  const { toilProject } = useData();
+  const list = chat?.history.list ?? null;
+  const earlier = list ? list.length - (view.by === 'analyze' ? 1 : 0) : 0;
+  if (!view.analysis && earlier <= 0) return null;
+  return (
+    <p className="briefing__history" data-briefing-history="">
+      {view.analysis && (
+        <NavButton
+          href={analysisHref(toilProject.name, view.analysis.id)}
+          kind="quiet"
+          size="sm"
+          data-rec-analysis=""
+          title={`Written by an AI agent, ${whoText(view.analysis)}, ${relativeTime(view.analysis.at, viewedAt)}.`}
+        >
+          View latest briefing
+        </NavButton>
+      )}
+      {earlier > 0 && (
+        <NavButton href={analysesHref(toilProject.name)} kind="quiet" size="sm" data-earlier-briefings="">
+          {plain.pw('Earlier analyses', 'Earlier briefings')} ({earlier})
+        </NavButton>
       )}
     </p>
   );

@@ -27,7 +27,7 @@ import { Sources } from '../components/panel.tsx';
 import { Help } from '../components/help.tsx';
 import { FirstRun, firstRunShows } from '../components/first-run.tsx';
 import type { ConfigApi } from '../config.ts';
-import { dateTime, relativeTime, sourceLabel, toilProjectEditHref, toilProjectHref } from '../format.ts';
+import { dateTime, day, relativeTime, sourceLabel, toilProjectEditHref, toilProjectHref } from '../format.ts';
 import type { ArchivedToilProject, ToilProjectData, ToilProjectSummary } from '../load.ts';
 import { lastOpened, lookedSince } from '../looked.ts';
 import { drillClick } from '../motion.ts';
@@ -146,7 +146,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export const MAX_AVATARS = 6;
 
 /** One figure in a row: the number, or a dash for one nobody read (principle 12), with its words beside it for a reader and a narrow screen. */
-function Fig({ value, label, tone }: { value: number | null; label: string; tone?: 'warn' | undefined }) {
+function Fig({ value, label, tone }: { value: number | null; label: string; tone?: 'danger' | undefined }) {
   return (
     <li className={`project-row__fig${tone ? ` project-row__fig--${tone}` : ''}`}>
       {value === null ? <Unread className="project-row__num project-row__num--unknown" /> : <span className="project-row__num">{value}</span>} <span className="project-row__label">{label}</span>
@@ -267,7 +267,7 @@ function ToilProjectRow({
         <p className="project-row__sprint">{sprint}</p>
         <ul className="project-row__figs" aria-label="Counts">
           <Fig value={figure(preview?.inProgress)} label="in progress" />
-          <Fig value={figure(preview?.blocked)} label="blocked" tone={read && preview?.blocked ? 'warn' : undefined} />
+          <Fig value={figure(preview?.blocked)} label="blocked" tone={read && preview?.blocked ? 'danger' : undefined} />
           <Fig value={figure(preview?.awaitingReview)} label={read && preview?.awaitingReview === 1 ? 'code review waiting' : 'code reviews waiting'} />
         </ul>
         <p className="project-row__read">
@@ -287,7 +287,13 @@ function ToilProjectRow({
 
 /** When the row's data was read, said as the toil project's own header says it, the exact time on hover. */
 function ReadWhen({ synced, now }: { synced: SyncedAt | null | undefined; now: string }) {
-  if (synced === undefined) return <span className="project-row__when">Sample data</span>;
+  // Sample data has no sync: it was read at the app's own clock, so that day sits beside its source and the exact time on hover.
+  if (synced === undefined)
+    return (
+      <span className="project-row__when" title={`Read ${dateTime(now)}`}>
+        Sample data, <span className="project-row__at">read {day(now)}</span>
+      </span>
+    );
   // The views show the last sync that saved data; a later one that failed is said beside it.
   const at = synced === null ? null : synced.savedAt === undefined ? synced.at : synced.savedAt;
   if (synced === null || at === null) return <span className="project-row__when">Not read yet</span>;

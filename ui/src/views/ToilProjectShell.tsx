@@ -378,14 +378,9 @@ function AgentsButton({ wide }: { wide: boolean }) {
           and a separate ", 5 waiting on you" read as "AI agents 5 , 5 waiting on you", and a name set whole no longer
           matched the visible text (WCAG 2.5.3). */}
       <Button className="btn btn--secondary agents-open" onPress={() => (wide ? setSide(!side) : setOpen(true))} aria-expanded={wide ? side : undefined} data-agents-open="">
-        {/* On a phone the label shrinks to "AI" and the rest stays for a screen reader, so the name is still "AI agents". */}
+        {/* Its whole word at every width: on a phone it takes a row of its own under Ask, rather than shrinking to "AI". */}
         <AgentMark />
         <span className="agents-open__label">{plain.pw('Agents', 'AI agents')}</span>
-        {plain.on && (
-          <span className="agents-open__short" aria-hidden="true">
-            AI
-          </span>
-        )}
         {summary.needsYou > 0 && (
           <>
             {/* The spaces are for the name only: a flex row draws no space-only text, and the gap already sets the count apart. */}

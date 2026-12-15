@@ -132,6 +132,16 @@
 .attention-item--w2 { border-color: var(--edge-warn); background: var(--tint-warn); }
 .rank { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
 
+/* A panel with no box (OpenPanel, ui/DESIGN.md): the board's and the Backlog's, whose columns, cards and rows are the
+   boxes. Its heading with space under it, no frame, fill or padding, so the content gets the panel's whole width. */
+.panel--open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-content: start; min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
+/* Its heading sits on the content's own edge. A theme that tucks a panel's heading into its frame's corner (Frontier's
+   and Realm's tab, a negative margin the frame's padding absorbs) would push it past that edge here, with no frame to
+   tuck into; :root outranks the theme's rule, so the tab stands as a label instead. */
+:root .panel.panel--open > h2 { margin: 0 0 0.25rem; max-width: 100%; }
+/* A theme's frame corners (Starship's brackets, Sprawl's notch) dress a frame, and this panel has none. */
+.panel--open > .hud-corners, .panel--open > .sprawl-notch { display: none; }
+
 /* The board. */
 .board { display: grid; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.25rem; }
 .column { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem; display: grid; gap: 0.6rem; align-content: start; min-height: 10rem; min-width: 0; }

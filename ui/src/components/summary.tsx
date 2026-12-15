@@ -64,20 +64,13 @@ export function Shape({ tone }: { tone: Status | Card['tone'] }) {
 
 /**
  * The status sentence, its estimate label, the one line on why, and the sums one step in. `badge` says who worked it out
- * ("No AI agent used") right on the headline, with the whole sentence in its tooltip, so the source never leaves the screen
- * (principle 4) and costs one word, not a line.
+ * ("No AI agent used") as muted words after the line on why, with the whole sentence in its tooltip, so the source never
+ * leaves the screen (principle 4) and isn't drawn as a chip, which is for status alone. `actions` sit on the row of "How was
+ * this worked out?" (the Summary's Get a briefing), so the controls over the headline are one row, not two.
  */
-export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: string; title: string; by?: 'code' | 'analyze' } }) {
+export function AnswerHero({ answer, badge, actions }: { answer: Answer; badge?: { text: string; title: string; by?: 'code' | 'analyze' }; actions?: ReactNode }) {
   return (
     <div className="sum-hero" data-status={answer.status}>
-      {badge && (
-        <p className="sum-badge-row">
-          <span className="sum-badge" title={badge.title} data-briefing-by={badge.by ?? 'code'}>
-            <span aria-hidden="true">{badge.text}</span>
-            <span className="sr-only">{badge.title}</span>
-          </span>
-        </p>
-      )}
       <h2 className="sum-answer" data-answer="">
         {answer.bare ? (
           <span className="sum-status">
@@ -96,8 +89,17 @@ export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: 
           </>
         )}
       </h2>
-      <p className="sum-why" data-why="">
-        {answer.why}
+      <p className="sum-why">
+        <span data-why="">{answer.why}</span>
+        {badge && (
+          <>
+            {' '}
+            <span className="sum-by" title={badge.title} data-briefing-by={badge.by ?? 'code'}>
+              <span aria-hidden="true">{badge.text}</span>
+              <span className="sr-only">{badge.title}</span>
+            </span>
+          </>
+        )}
       </p>
       <div className="sum-howrow">
         <details className="sum-how">
@@ -113,6 +115,7 @@ export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: 
           </DisclosureBody>
         </details>
         <Help topic="status" />
+        {actions}
       </div>
     </div>
   );

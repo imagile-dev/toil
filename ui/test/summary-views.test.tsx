@@ -83,14 +83,20 @@ describe('the answer first', () => {
     const actions = region.querySelector('.briefing__actions')!;
     expect(fold.contains(actions)).toBe(false);
     expect(actions.textContent).not.toContain('day 7 of 10');
-    // Who wrote it is the headline's badge (#714), outside the fold, and the latest briefing one button whose hover says who and when.
+    // Who wrote it is muted words after the line on why (#714), never a chip, outside the fold.
     const by = region.querySelector('[data-briefing-by="analyze"]')!;
     expect(fold.contains(by)).toBe(false);
+    expect(by.closest('.sum-why')).toBeTruthy();
+    expect(by.classList.contains('sum-badge')).toBe(false);
     expect(by.getAttribute('title')).toMatch(/^Written by an AI agent, /);
-    // One row: the latest briefing first, then Get a briefing and Earlier briefings.
-    const latest = actions.querySelector('a[data-rec-analysis]')!;
+    // Get a briefing shares the row of "How was this worked out?": one row of controls over the cards, not four.
+    expect(actions.closest('.sum-howrow')).toBeTruthy();
+    expect(actions.querySelector('[data-get-briefing]')).toBeTruthy();
+    // The latest briefing and the earlier ones are a step in, at the top of the full briefing, with a hover that says who and when.
+    const latest = fold.querySelector('a[data-rec-analysis]')!;
     expect(latest.textContent).toBe('View latest briefing');
-    expect(actions.firstElementChild).toBe(latest);
+    expect(fold.querySelector('[data-briefing-history]')!.firstElementChild).toBe(latest);
+    expect(actions.querySelector('[data-rec-analysis], [data-earlier-briefings]')).toBeNull();
     expect(latest.getAttribute('title')).toMatch(/^Written by an AI agent, .+, (a few moments ago|\d+ minutes ago|an hour ago|\d+ hours ago|yesterday|[A-Z][a-z]+day|\d+ [A-Z][a-z]{2}( \d{4})?)\.$/);
     expect(fold.contains(region.querySelector('nav.briefing__links'))).toBe(false);
   });
@@ -122,7 +128,7 @@ describe('the answer first', () => {
 
   it("says who wrote the briefing when it is the code's, outside the fold too", async () => {
     const region = await open('card-payments', false);
-    // A badge on the headline (#657): two words to the eye, the whole sentence in its tooltip and to a screen reader.
+    // Muted words after the line on why (#657): two words to the eye, the whole sentence in its tooltip and to a screen reader.
     const by = region.querySelector('[data-briefing-by]')!;
     expect(by.getAttribute('title')).toBe("By Toil UI, no AI agent");
     expect(by.textContent).toBe("No AI agent usedBy Toil UI, no AI agent");

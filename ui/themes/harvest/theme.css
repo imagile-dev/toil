@@ -111,6 +111,13 @@
   letter-spacing: 0.02em;
 }
 
+/* The Summary's headline is a sentence of two lines, not a label: it reads in the body face, which the pixel face at
+   that size is not. */
+[data-theme="harvest"] h2.sum-answer {
+  font-family: var(--font-body);
+  letter-spacing: normal;
+}
+
 /* The sky: a strip across the top of every view. The sun rises on the
    sprint's first day and sets on its last (`--sprint-progress`, 0 to 1, from
    the dashboard); away from a sprint it stands at midday. Decoration only:

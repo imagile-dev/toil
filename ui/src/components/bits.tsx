@@ -6,13 +6,15 @@
  * lanyard.
  */
 
+import type { ReactNode } from 'react';
 import { Button, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { groupInsights, INSIGHT_LABEL, type Insight, type InsightCode, type InsightGroup } from '../model/insights.ts';
 import { STATUS_CATEGORY_LABEL } from '../format.ts';
 import { usePlain } from '../plain-words.ts';
 import { useSkins } from '../skins.tsx';
-import type { ChangeRef, StatusCategory } from '../toil.ts';
+import type { Call, ChangeRef, StatusCategory, WorkItem } from '../toil.ts';
 import type { AvatarProps } from './avatar.tsx';
+import { Sources } from './panel.tsx';
 
 export { hueOf, initials } from './avatar.tsx';
 
@@ -55,6 +57,13 @@ const INSIGHT_ICON: Record<InsightCode, string> = {
 };
 
 /**
+ * The chips that say more than Stale does (#709's review): an item blocked, blocking, failing its build or open a long
+ * time has gone quiet for that reason, so beside one of these a card folds Stale into "+N more". Where Stale is the
+ * card's only flag it stays, since it is then the one signal.
+ */
+const OUTRANKS_STALE: ReadonlySet<InsightCode> = new Set(['blocked', 'failing-build', 'blocking', 'aging']);
+
+/**
  * An item's insights, most pressing first, up to `max` chips. One chip per
  * insight code: an item blocking two others shows "Blocking 2", not two
  * identical chips (#541), and `max` and "+N more" count chips. `titles` names
@@ -62,14 +71,17 @@ const INSIGHT_ICON: Record<InsightCode, string> = {
  * form: the icon and a short word, both on the card, since a newcomer can't be
  * expected to read pictures (#709). Its tooltip only says what the card's word
  * leaves out (each item of a group, or the long form of a short word), never the
- * label over again.
+ * label over again; and it folds Stale away beside a stronger chip.
  */
 export function InsightChips({ insights, max = 3, compact = false, titles }: { insights: Insight[]; max?: number; compact?: boolean; titles?: ReadonlyMap<string, { title: string }> }) {
   const plain = usePlain();
   if (!insights.length) return null;
   const groups = groupInsights(insights);
-  const shown = groups.slice(0, max);
-  const rest = groups.slice(max);
+  // On a card, Stale beside a stronger chip is one hover in, not a second flag saying less (OUTRANKS_STALE).
+  const fold = compact && groups.some((g) => OUTRANKS_STALE.has(g.code));
+  const kept = fold ? groups.filter((g) => g.code !== 'stale') : groups;
+  const shown = kept.slice(0, max);
+  const rest = [...kept.slice(max), ...(fold ? groups.filter((g) => g.code === 'stale') : [])];
   return (
     <ul className={`insight-chips${compact ? ' insight-chips--compact' : ''}`} aria-label="Insights">
       {shown.map((g) => {
@@ -148,5 +160,40 @@ export function SourceTip({ source }: { source: string }) {
         Source: <code>{source}</code>
       </Tooltip>
     </TooltipTrigger>
+  );
+}
+
+/** Each work item list's trackers, worked out once per list: a board of 25 cards asks 25 times. */
+const trackers = new WeakMap<readonly WorkItem[], number>();
+
+/**
+ * Whether these items come from more than one tracker. Only then does a card or a row name its item's tracker: where
+ * every item is Jira's, "Jira" on each of them says one fact 25 times, and the panel's own line already names it
+ * (principle 4, "From Jira").
+ */
+export function mixedTrackers(items: readonly WorkItem[]): boolean {
+  let n = trackers.get(items);
+  if (n === undefined) {
+    n = new Set(items.map((i) => i.source.area)).size;
+    trackers.set(items, n);
+  }
+  return n > 1;
+}
+
+/**
+ * A panel with no box around it (ui/DESIGN.md: never a box around a box), for one whose content draws its own boxes,
+ * the board's columns and cards or the Backlog's table: its heading with space under it, what it holds, and the line
+ * saying where that came from. A phone gets the frame's width back. The theme's Panel skin still runs inside it.
+ */
+export function OpenPanel({ id, title, calls, alerts = true, children }: { id: string; title: string; calls: Call[]; alerts?: boolean; children: ReactNode }) {
+  const { Panel: Skin } = useSkins();
+  return (
+    <section className="panel panel--open" aria-labelledby={id} data-card="" data-panel-open="">
+      <Skin id={id}>
+        <h2 id={id}>{title}</h2>
+        {children}
+        <Sources calls={calls} alerts={alerts} />
+      </Skin>
+    </section>
   );
 }

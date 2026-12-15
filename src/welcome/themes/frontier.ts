@@ -21,7 +21,7 @@ export const frontier: TerminalTheme = {
       accent: '#e2a23f',
       link: '#8ec3d6',
       ok: '#8cc46a',
-      danger: '#f08a72',
+      danger: '#f58a80',
     },
   },
   terms: { agent: 'Operator', blocked: 'Busted axle' },

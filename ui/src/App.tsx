@@ -756,7 +756,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
   ];
   const top = useRef<HTMLDivElement>(null);
   const narrow = useMediaQuery(COMPACT_HEADER);
-  // On a phone the beta notice and the "Sample data read …" line are one line: the source and the time stay, the long sentence goes.
+  // On a phone the beta notice is one short line: the source and the time stay, the long sentence goes.
   const phoneBanner = useMediaQuery('(max-width: 599px)');
   const crowded = useCrowded(top, !narrow, links.map((l) => l.label).join('|'));
   const compact = narrow || crowded;
@@ -860,7 +860,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
           )}
           {preview && !phoneBanner && (
             <p className="banner" role="note">
-              <strong>{plain.pw('Toil UI beta, on sample data.', 'Toil UI beta, showing sample data.')}</strong> {plain.pw('Nothing here connects to a tracker.', 'Nothing here connects to your real tools.')}{onLeaveSample && <LeaveSample onLeave={onLeaveSample} />}
+              <strong>{plain.pw('Toil UI beta, on sample data.', 'Toil UI beta, showing sample data.')}</strong> Read {dateTime(now)}. {plain.pw('Nothing here connects to a tracker.', 'Nothing here connects to your real tools.')}{onLeaveSample && <LeaveSample onLeave={onLeaveSample} />}
             </p>
           )}
           <div className="top" data-one-row="" ref={top}>
@@ -902,7 +902,8 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
           </div>
           <ServerStale load={serverStatus} />
           <Notices />
-          {!(preview && phoneBanner) && !(inShell && changedSince === 0) && (
+          {/* On sample data the banner already says what was read and when, so this line waits for a change applied since. */}
+          {!(preview && (phoneBanner || changedSince === 0)) && !(inShell && changedSince === 0) && (
             <p className="sync">
               {changedSince > 0 ? (
                 <>
@@ -916,7 +917,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
                 </>
               ) : (
                 <>
-                  {preview ? 'Sample data' : 'Data'} read {dateTime(now)} {plain.pw('through toil, changing nothing.', 'without changing anything.')}
+                  Data read {dateTime(now)} {plain.pw('through toil, changing nothing.', 'without changing anything.')}
                 </>
               )}
             </p>

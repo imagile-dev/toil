@@ -70,6 +70,32 @@ describe('the people view (#292)', () => {
     expect(unassigned.querySelector('summary')!.textContent).toMatch(/^Show (the item|the \d+ items)$/);
   });
 
+  it('is a list, not boxes: the Team figures under a heading with no panel round them, and people as rows (DESIGN.md)', async () => {
+    await open('#/project/checkout-web/people');
+    const team = panel('Team');
+    // Never a box around a box: the section holding the three figures is no card itself.
+    expect(team.matches('.l-card, [data-card]')).toBe(false);
+    expect(team.querySelectorAll('.team-tile')).toHaveLength(3);
+    // Each person is a row in a list, not a card in a grid.
+    const lists = [...document.querySelectorAll('ul.people-rows')];
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) expect(list.matches('.l-card-grid')).toBe(false);
+    for (const row of screen.getAllByRole('article')) expect(row.matches('.l-card, [data-card]')).toBe(false);
+  });
+
+  it('says everyone is mapped in one line with its action, with no illustration: a real zero, not an empty page', async () => {
+    await open('#/project/sample-team/people');
+    const line = await waitFor(() => {
+      const l = document.querySelector<HTMLElement>('[data-people-none]');
+      if (!l) throw new Error('not yet');
+      return l;
+    });
+    expect(line.textContent).toContain('Every account with work on its plate is mapped to someone.');
+    expect(within(line).getByRole('link', { name: 'Add a person' })).toBeTruthy();
+    const section = line.closest('section')!;
+    expect(section.querySelector('img, svg:not([data-icon]):not(.icon)')).toBeNull();
+  });
+
   it('collapses what a card has nothing in into one muted line, with a dash read aloud as none', async () => {
     await open('#/project/checkout-web/people');
     for (const card of screen.getAllByRole('article')) {

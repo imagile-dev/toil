@@ -62,7 +62,7 @@ import {
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Header, Menu, MenuItem, MenuSection, Popover } from 'react-aria-components';
-import { Avatar, InsightChips, StatusChip } from '../components/bits.tsx';
+import { Avatar, InsightChips, StatusChip, mixedTrackers } from '../components/bits.tsx';
 import { CategoryChip, hasCategory } from '../components/category-chip.tsx';
 import { MixBar } from '../components/chartkit/index.ts';
 import { BlockedMove } from '../components/blocked-move.tsx';
@@ -82,7 +82,7 @@ import { boardLanes, mixOfItems, type Lane } from '../model/lanes.ts';
 import { useWorkInsights } from '../insights-data.ts';
 import { labelOfDimension } from '../model/work-insights.ts';
 import './lanes.css';
-import { flagsActionNow, flagsAttention, insights, type Prepared } from '../model/insights.ts';
+import { flagsActionNow, insights, type Prepared } from '../model/insights.ts';
 import type { Proposal } from '../proposal.ts';
 import { ariaKeys, matches } from '../shortcuts.ts';
 import { useSkins, useWords } from '../skins.tsx';
@@ -224,7 +224,7 @@ type Notice =
 /**
  * ` card--attention` on a card that needs action now (#394, narrowed #709), for its edge: the tint only where
  * something must happen (blocked, failing, aging), so it still means something on a busy board. Cards that
- * only need a look keep their flag, untinted.
+ * only need a look keep their chips, untinted.
  */
 const attentionClass = (item: WorkItem, p: Prepared) => (flagsActionNow(insights(item, p)) ? ' card--attention' : '');
 
@@ -253,21 +253,13 @@ function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
             <span className="key">{key}</span>
           </span>
         )}
-        {/* Needs attention (#394): the flag the board's filter keys on, a shape as well as a colour. */}
-        {flagsAttention(found) && (
-          <span className="card-flag" title="Needs attention">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-              <path d="M4 14V2.5M4 3h7.5l-1.8 2.8L11.5 8.5H4" />
-            </svg>
-            <span className="sr-only">Needs attention</span>
-          </span>
-        )}
         <StatusChip category={item.statusCategory} status={item.status} inColumn />
       </div>
       <p id={ids && `${ids}-title`} className="card-title">
         {item.title}
       </p>
-      {/* The flags, each its icon and its word (#709), on a row of their own: two at most, the rest one hover into "+N more". */}
+      {/* The flags, each its icon and its word (#709), on a row of their own: two at most, the rest one hover into "+N more".
+          They are what says a card needs attention: a separate flag icon beside them said it again with no word. */}
       <InsightChips insights={flags} max={2} compact titles={prepared.byId} />
       <div className="card-foot">
         <span className="who">
@@ -283,7 +275,13 @@ function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
                 <CategoryChip ins={ins} itemId={item.id} compact skipTab suggestion={suggestion} /> ·{' '}
               </>
             )}
-            <span className="source">{sourceLabel(item.source.area)}</span> · {estimateText(item)}
+            {/* The tracker only where the board mixes them: one tracker is named once, in the board's "From" line. */}
+            {mixedTrackers(toilProject.items) && (
+              <>
+                <span className="source">{sourceLabel(item.source.area)}</span> ·{' '}
+              </>
+            )}
+            {estimateText(item)}
           </span>
         </span>
       </div>

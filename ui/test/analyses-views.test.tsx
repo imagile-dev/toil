@@ -118,6 +118,9 @@ describe("the Toil project's briefing (#494)", () => {
     const b = await screen.findByRole('region', { name: 'Briefing' });
     await waitFor(() => expect(b.dataset.recSource).toBe('analysis'));
     expect(b.textContent).toContain('Written by an AI agent, the scripted preview, not a model, 13 Oct 2026, 07:30 UTC');
+    // The latest briefing is a step in, at the top of the full briefing.
+    expect(within(b).queryByRole('link', { name: 'View latest briefing' })).toBeNull();
+    await userEvent.click(b.querySelector<HTMLElement>('[data-full-toggle]')!);
     expect(within(b).getByRole('link', { name: 'View latest briefing' }).getAttribute('href')).toBe('#/project/card-payments/summary/briefings/sample-analysis-2');
     expect(b.querySelector('.briefing__head')!.textContent).toContain('Fix');
     // The first reason is open, the rest folded.
@@ -146,7 +149,15 @@ describe("the Toil project's briefing (#494)", () => {
     expect(source.getAttribute('aria-label')).toMatch(/^Source: Read from Jira \(corp-jira\) with toil jira issue \w+\. Last changed there \d+ \w+ 2026, \d\d:\d\d UTC\.$/);
     expect(drawer.querySelector('p.source')).toBeNull();
     expect(within(drawer).getByRole('region', { name: 'Next step' }).textContent).toContain('Fix the failing test in the tokeniser');
-    expect(within(drawer).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('#/project/card-payments/item/corp-jira%3APAY-101');
+    // Every way out sits in the header and says where it goes: the item's page here, the item in its tracker, and Close.
+    const top = drawer.querySelector<HTMLElement>('.drawer__head')!;
+    expect(within(top).getByRole('link', { name: 'Open full page' }).getAttribute('href')).toBe('#/project/card-payments/item/corp-jira%3APAY-101');
+    expect(within(top).getByRole('link', { name: 'Open in Jira (opens a new tab)' }).getAttribute('target')).toBe('_blank');
+    expect(within(drawer).queryByRole('link', { name: 'Open' })).toBeNull();
+    // The meta line is facts only, each kept whole, with no button inside the sentence.
+    const facts = drawer.querySelector<HTMLElement>('.drawer__facts')!;
+    expect(facts.querySelector('a')).toBeNull();
+    expect([...facts.querySelectorAll('.drawer__seg')].map((s) => s.textContent)).toContain('5 points');
     expect(within(drawer).getByRole('link', { name: 'Close the drawer' }).getAttribute('href')).toBe('#/project/card-payments');
     // The view behind it stays where it was.
     expect(screen.getByRole('region', { name: 'Briefing' })).toBeTruthy();
@@ -162,6 +173,7 @@ describe("the Toil project's briefing (#494)", () => {
     await waitFor(() => expect(b.textContent).toContain('The latest briefing by an AI agent is older than the data.'));
     expect(b.dataset.recSource).toBe('code');
     expect(b.textContent).toContain("By Toil UI, no AI agent");
+    await userEvent.click(b.querySelector<HTMLElement>('[data-full-toggle]')!);
     expect(within(b).getByRole('link', { name: 'View latest briefing' }).getAttribute('href')).toBe('#/project/card-payments/summary/briefings/sample-analysis-2');
   });
 

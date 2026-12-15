@@ -14,8 +14,8 @@ export function ProvenanceBadge({ label, detail, ...data }: { label: string; det
   return (
     <DialogTrigger>
       <TooltipTrigger delay={300} closeDelay={150}>
-        {/* The tag look is .source-tip's (views.css): a quiet grey tag with a border, since a border means it can be pressed. */}
-        <Button className="source-tip provenance-badge" aria-label={`${label}: ${detail}`} {...data}>
+        {/* Muted words with a dotted underline (provenance.css), never a chip: a chip is for status only. */}
+        <Button className="provenance-badge" aria-label={`${label}: ${detail}`} {...data}>
           {label}
         </Button>
         <Tooltip className="cite-tooltip" offset={6}>

@@ -83,6 +83,8 @@ export function Settings({ page, at = [], config, agent, modelUsage = null, cach
           <strong>Changes are turned off.</strong> {config.disabled}
         </p>
       )}
+      {/* Each setting is a heading and space on the page, not a box inside it (DESIGN.md: never a box around a box, settings.css). */}
+      <div className="settings-body" data-settings-body="">
       {page === 'appearance' ? (
         <>
           <ThemeSetting />
@@ -109,6 +111,7 @@ export function Settings({ page, at = [], config, agent, modelUsage = null, cach
       ) : page === 'projects' ? (
         <ToilProjectSetup config={config} classify={classify} loadItems={loadItems} assignments={assignments} {...(form ? { toForm: true } : at[0] ? { at: { toilProject: at[0], section: at[1] ?? null } } : {})} />
       ) : null}
+      </div>
     </>
   );
 }

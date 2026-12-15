@@ -50,6 +50,9 @@ describe('the Toil project list', () => {
     expect(within(pay!).getByRole('list', { name: 'Counts' }).textContent).toBe('3 in progress2 blocked1 code review waiting');
     expect(within(settle!).getByRole('list', { name: 'Counts' }).textContent).toBe('3 in progress1 blocked0 code reviews waiting');
     expect(within(web!).getByRole('list', { name: 'Counts' }).textContent).toBe('2 in progress0 blocked2 code reviews waiting');
+    // Blocked is drawn in the danger hue when there is any; a zero stays plain.
+    expect(pay!.querySelector('.project-row__fig--danger')!.textContent).toBe('2 blocked');
+    expect(web!.querySelector('.project-row__fig--danger')).toBeNull();
     expect(within(pay!).queryByRole('img', { name: 'Burn-up: 3 of 21 points done' })).toBeNull();
     const more = details(pay!);
     expect(more.textContent).toContain('Sprint 42: 3 working days left of 10, 3 of 21 points done');
@@ -58,7 +61,8 @@ describe('the Toil project list', () => {
     expect(within(more).getByRole('list', { name: /^People: / }).getAttribute('aria-label')).toContain('J. Smith');
     expect(within(more).getByRole('img', { name: 'J. Smith' })).toBeTruthy();
     // The preview syncs nothing, and this browser has never opened a dashboard.
-    expect(pay!.querySelector('.project-row__read')!.textContent).toBe('Sample data');
+    expect(pay!.querySelector('.project-row__read')!.textContent).toBe('Sample data, read 13 Oct 2026');
+    expect(pay!.querySelector('.project-row__when')!.getAttribute('title')).toBe('Read 13 Oct 2026, 08:00 UTC');
     expect(pay!.textContent).not.toContain('since you last looked');
   });
 

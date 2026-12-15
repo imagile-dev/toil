@@ -91,6 +91,40 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
   briefing" instead.
 - **A hover that only repeats its label is gone** (eight "In toil: …" hovers whose old
   name was the screen's new one). Icon-only buttons keep theirs, since it is the label.
+- **Red is blocked in every theme.** Crate's and Sprawl's failure colour was an orange
+  beside their amber, so a blocked item hid among the ones needing a look; Crate,
+  Sprawl, Frontier's dark and Realm's dark now use a red at 5:1 or better, and the
+  terminal's copies of those colours follow. Home draws a blocked count in that red
+  only when it isn't zero.
+- **A theme changes the look, never the data.** Realm's cards had an "Epic:" line no
+  other theme showed; it is gone. Plain's agent mark was a sparkle, which DESIGN.md
+  rules out for AI, and is now a plain robot face. Overworld's and Harvest's Summary
+  headline is set in their readable face, not the pixel one.
+- **Sample data is said once.** The banner carries the read time, the line under the
+  header shows only after a change, and Home's Read column says "Sample data, read 13
+  Oct 2026", the time on hover.
+- **Board cards drop what the rest of the board already says.** The separate attention
+  flag is gone (the chips say why), Stale folds into "+N more" beside a stronger flag,
+  and the tracker word shows only when the Toil project reads from more than one.
+- **No box around a box.** The board, the Backlog's items, Team's figures and the
+  Settings sections lost their outer frame; a heading with space under it does the
+  grouping. Frontier's and Realm's heading tabs stand as labels there.
+- **Backlog rows open the item in the app**, so they are quiet row buttons, not links,
+  and the Status column uses the board's chip.
+- **On a phone, AI agents gets a row of its own** with its whole word and its count
+  (in a menu, "waiting on you" would hide), and the Backlog's four sections are a 2 by
+  2 grid.
+- **The item panel reads as a page header, then facts.** Key, Source and Close on one
+  line; Open full page and Open in Jira on the next; the facts line holds no button and
+  never splits a key or "5 points". Provenance is muted text that opens its detail,
+  Next step sits on the plain surface (green means done), and labels are sentence case.
+- **The Summary has one row of briefing controls.** Get a briefing sits beside How was
+  this worked out?; View latest briefing and Earlier briefings open from inside Full
+  briefing (and the palette and their addresses still reach them); who wrote the
+  answer is muted text after the why line, not a chip.
+- **Team is a list.** People are rows, not a grid of mostly empty cards, and "every
+  account is mapped" is one line with its action, no illustration, since it is a real
+  zero.
 - **Every theme stays; Crate stays the default.** Making Crate the only theme (UI-1)
   was proposed to cut the warehouse voice and the cost of eight looks. Themed wording
   now starts off, so Crate already reads plain, and this pass polishes all eight in

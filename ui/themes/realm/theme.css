@@ -340,15 +340,6 @@
   border-color: var(--realm-rivet);
 }
 
-/* The campaign a card serves. */
-[data-theme="realm"] .realm-campaign {
-  font-style: italic;
-  font-size: 0.875rem;
-  color: var(--muted);
-  border-top: 1px solid var(--line);
-  padding-top: 0.35rem;
-}
-
 /* The sprint panel as a page of the ledger: an embossed double rule under its tab. */
 [data-theme="realm"] section[aria-labelledby="sprint"] > h2 + * {
   border-top: 3px double var(--realm-iron);

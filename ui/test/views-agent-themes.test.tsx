@@ -183,13 +183,25 @@ describe('how deep the theme goes (#283)', () => {
 
   it('never changes a control, a heading or a figure: the same buttons, links and headings with wording on and off', async () => {
     const names = () => ['button', 'link', 'heading', 'checkbox', 'textbox'].flatMap((role) => screen.queryAllByRole(role).map((el) => `${role}: ${el.textContent}`));
+    // The page settles in steps (the briefings list, the agents' count): read each side once nothing has changed for a beat,
+    // so a slow machine compares two finished pages, not a finished one with one half-loaded.
+    const settled = async () => {
+      let last = names();
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        const now = names();
+        if (now.join('\n') === last.join('\n')) return now;
+        last = now;
+      }
+      return last;
+    };
     setTheme('realm', { wording: false });
     await open('#/project/card-payments');
-    const off = names();
+    const off = await settled();
     cleanupView();
     setTheme('realm');
     await open('#/project/card-payments');
-    expect(names()).toEqual(off.map((n) => n.replace(/^heading: Sprint 42(?=:)/, 'heading: Ledger (Sprint 42').replace(/^(heading: Ledger \(Sprint 42: day \d+ of \d+)$/, '$1)').replace(/^heading: Dependencies$/, 'heading: War table (Dependencies)')));
+    expect(await settled()).toEqual(off.map((n) => n.replace(/^heading: Sprint 42(?=:)/, 'heading: Ledger (Sprint 42').replace(/^(heading: Ledger \(Sprint 42: day \d+ of \d+)$/, '$1)').replace(/^heading: Dependencies$/, 'heading: War table (Dependencies)')));
   });
 
   it('has wording and the voice off by default under the theme picker (#552, the copy review of 2026-12-14), switches each, and disables both, with a note, for Plain', async () => {

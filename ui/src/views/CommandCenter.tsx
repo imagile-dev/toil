@@ -33,10 +33,9 @@
 
 import { useMemo, useState } from 'react';
 import { Button } from 'react-aria-components';
-import { ItemLink, ItemRow } from '../components/items.tsx';
+import { ItemRow } from '../components/items.tsx';
 import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { Card, DataTable, type Column } from '../components/layout.tsx';
-import { Panel } from '../components/panel.tsx';
 import { Help, InfoTip } from '../components/help.tsx';
 import { FilterBar } from '../components/filter-bar.tsx';
 import { VerdictText, WhyNot, whyRows } from '../components/readiness.tsx';
@@ -47,7 +46,7 @@ import { asMapped } from '../model/people.ts';
 import { NO_FILTERS, toWhere, writeFilters } from '../filters.ts';
 import { useAddress, useWorkInsights } from '../insights-data.ts';
 import { joinHash, splitHash } from '../address.ts';
-import { backlogHref, boardHref, dateTime, dependenciesHref, toilProjectHref, personText, STATUS_CATEGORY_LABEL, type BacklogSection } from '../format.ts';
+import { backlogHref, boardHref, dateTime, dependenciesHref, itemHref, toilProjectHref, personText, shortKey, sourceLabel, type BacklogSection } from '../format.ts';
 import { NavButton } from '../components/nav-button.tsx';
 import { useFocusArrival } from '../motion.ts';
 import { usePlain } from '../plain-words.ts';
@@ -59,6 +58,7 @@ import { Empty, EmptyLink } from '../components/empty.tsx';
 import type { Person, WorkItem } from '../toil.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { Classify } from './Classify.tsx';
+import { OpenPanel, StatusChip, mixedTrackers } from '../components/bits.tsx';
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -79,11 +79,26 @@ export function planId(items: WorkItem[]): string {
   return h.toString(16).padStart(8, '0');
 }
 
-/** An item's status once (#657): the tracker's own word, with the category it falls in one hover away. */
-export function StatusText({ item }: { item: WorkItem }) {
-  const category = STATUS_CATEGORY_LABEL[item.statusCategory];
-  if (!item.status) return <>{category}</>;
-  return item.status.toLowerCase() === category.toLowerCase() ? <>{item.status}</> : <span title={`Counted as ${category.toLowerCase()}`}>{item.status}</span>;
+/**
+ * The item a row is about (#709's review), as the row's quiet button to its page in Toil UI: it doesn't leave the app,
+ * so it isn't drawn as a link (principle 11). Its tracker is named only where the list mixes trackers; one tracker is
+ * named once, in the list's own "From" line (principle 4).
+ */
+function BacklogItem({ item, tracker }: { item: WorkItem; tracker: boolean }) {
+  const { toilProject } = useData();
+  return (
+    <NavButton href={itemHref(toilProject.name, item.id)} kind="quiet" size="sm" row className="item-row backlog-item" data-item-row={item.id}>
+      <span className="key">
+        {tracker && (
+          <>
+            <span className="source">{sourceLabel(item.source.area)}</span>{' '}
+          </>
+        )}
+        {shortKey(item)}
+      </span>{' '}
+      <span className="title">{item.title}</span>
+    </NavButton>
+  );
 }
 
 /** The Backlog's sections, in the order its segmented control shows them. A label is the section's one name (#709); only Rules has a longer one, Ticket rules, one hover away. */
@@ -128,12 +143,13 @@ function WhyCell({ readiness, ruleRef }: { readiness: Readiness; ruleRef: string
 }
 
 /** The list's columns; with a ticket rule filtered on, its line leads each item's "Why not ready". */
-const columnsFor = (ruleRef: string | null): Array<Column<Line>> => [
-  { header: 'Item', label: 'Item', rowHeader: true, cell: (l) => <ItemLink id={l.item.id} withTitle /> },
+const columnsFor = (ruleRef: string | null, tracker: boolean): Array<Column<Line>> => [
+  { header: 'Item', label: 'Item', rowHeader: true, cell: (l) => <BacklogItem item={l.item} tracker={tracker} /> },
   { header: 'Verdict', label: 'Verdict', cell: (l) => <VerdictText verdict={l.readiness.verdict} /> },
   { header: 'Why not ready', label: 'Why not ready', cell: (l) => <WhyCell readiness={l.readiness} ruleRef={ruleRef} /> },
   { header: 'Assignee', label: 'Assignee', cell: (l) => personText(l.assignee) },
-  { header: 'Status', label: 'Status', cell: (l) => <StatusText item={l.item} /> },
+  // The board's own chip, so a state looks the same on both: the tracker's word, and the category where it says more.
+  { header: 'Status', label: 'Status', cell: (l) => <StatusChip category={l.item.statusCategory} status={l.item.status} /> },
 ];
 
 /** What each verdict in the tally means, its button's hover. Ready claims every check only for the items that pass every one: one whose rules weren't read is its own (principle 12). */
@@ -352,7 +368,8 @@ function ReadyCheck({ lines, open }: { lines: Line[]; open: Line[] }) {
         )}
       </section>
 
-      <Panel id="cc-items" title="Items" calls={calls}>
+      {/* No box around the table: its rows are the structure (ui/DESIGN.md), and a phone gets the width back. */}
+      <OpenPanel id="cc-items" title="Items" calls={calls}>
         {/* The count, the filter bar and the verdicts share one row above the table (#709): the count on the left, what
             narrows it on the right, wrapping under the count where the page is narrow. */}
         <div className="backlog-toolbar" data-backlog-toolbar="">
@@ -403,11 +420,11 @@ function ReadyCheck({ lines, open }: { lines: Line[]; open: Line[] }) {
           </p>
         )}
         {shown.length ? (
-          <DataTable label="Items and their readiness" caption={`${toilProject.name}'s items and their readiness`} columns={columnsFor(ruleRef)} rows={shown} rowKey={(l) => l.item.id} wide className="readiness-list" />
+          <DataTable label="Items and their readiness" caption={`${toilProject.name}'s items and their readiness`} columns={columnsFor(ruleRef, mixedTrackers(toilProject.items))} rows={shown} rowKey={(l) => l.item.id} wide className="readiness-list" />
         ) : (
           <Empty message="No item matches these filters." action={<EmptyLink href={everything}>Show every item</EmptyLink>} />
         )}
-      </Panel>
+      </OpenPanel>
     </>
   );
 }

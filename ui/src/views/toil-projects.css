@@ -63,12 +63,15 @@
 .project-row__figs { list-style: none; margin: 0; padding: 0; }
 .project-row__num { color: var(--ink); font-size: 0.9375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .project-row__num--unknown { color: var(--muted); font-weight: 400; }
-.project-row__fig--warn .project-row__num { color: var(--warn); }
+/* Blocked is red, the status hue for blocked (ui/DESIGN.md); a zero stays plain ink. */
+.project-row__fig--danger .project-row__num { color: var(--danger); }
 /* Wide, the column names say what each figure counts; the words stay for a screen reader. */
 .project-row__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .project-row__read { grid-area: read; display: grid; margin: 0; min-width: 0; color: var(--muted); font-size: 0.8125rem; }
 .project-row__since { color: var(--ink); }
+/* The read day stays whole when the cell wraps, so the date never breaks across lines. */
+.project-row__at { white-space: nowrap; }
 .project-row__sync--warn { color: var(--warn); }
 .project-row__sync--danger { color: var(--danger); }
 

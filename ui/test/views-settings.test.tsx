@@ -23,6 +23,18 @@ describe('settings', () => {
     expect(document.body.textContent).toContain('Changes are turned off.');
   });
 
+  it("lays General's settings out as headings and space inside one page body, so the stylesheet can take their frames off (DESIGN.md: never a box around a box)", async () => {
+    await open('#/settings/general');
+    const body = document.querySelector<HTMLElement>('[data-settings-body]')!;
+    expect(body).toBeTruthy();
+    // Each section a direct child of the body, its heading first.
+    const sections = [...body.querySelectorAll<HTMLElement>(':scope > section')];
+    expect(sections.length).toBeGreaterThanOrEqual(3);
+    for (const s of sections) expect(s.firstElementChild?.matches('h2, .edit-head') || s.querySelector(':scope > * > h2, :scope > h2')).toBeTruthy();
+    // No section sits inside another one's frame.
+    for (const s of sections) expect(s.querySelector('section.l-card')).toBeNull();
+  });
+
   it('keeps #/settings/toil as an alias of General, and opens the connection form only when the address asks', async () => {
     await open('#/settings/general');
     expect(screen.getByRole('link', { name: 'General' }).getAttribute('aria-current')).toBe('page');

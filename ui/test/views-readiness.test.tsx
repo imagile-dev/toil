@@ -123,8 +123,18 @@ describe('the readiness gate (#307)', () => {
     // The verdict once a row: a dot and the word, never a chip beside "3 checks missed".
     expect(table.querySelector('.verdict')).toBeNull();
     expect(table.querySelector('.verdict-text .verdict-dot')).not.toBeNull();
-    // The status once: the tracker's word, its category one hover away, never "In Review (In progress)".
+    // The status once, as the board's own chip: the tracker's word, never "In Review (In progress)".
     expect(table.textContent).not.toMatch(/\((To do|In progress|Done)\)/);
+    expect(table.querySelectorAll('tbody tr .chip').length).toBe(6);
+    // Each item is a quiet button to its page in the app, not drawn as a link, and with every item Jira's no row says
+    // "Jira": the list's From line says it once (#709's review).
+    const first = table.querySelector<HTMLAnchorElement>('tbody [data-item-row]')!;
+    expect(first.classList.contains('btn--quiet')).toBe(true);
+    expect(first.getAttribute('href')).toMatch(/^#\/project\/card-payments\/item\//);
+    for (const cell of table.querySelectorAll('tbody th')) expect(cell.querySelector('.item-link, .source')).toBeNull();
+    // The table has no box around it: the panel is a heading with space under it.
+    expect(panel('Items').classList.contains('panel--open')).toBe(true);
+    expect(panel('Items').classList.contains('l-card')).toBe(false);
     // No live read, and nothing beyond what the dashboard already loaded.
     expect(fixture.calls.filter((c) => c.command === 'jira issue transitions')).toEqual([]);
   });

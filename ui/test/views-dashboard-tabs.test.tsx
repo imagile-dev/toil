@@ -19,7 +19,12 @@ describe('the views on a dashboard (#252, #253)', () => {
     const flagged = () => cards().filter((li) => li.classList.contains('card--attention'));
     const keys = () => flagged().map((li) => within(li).getAllByRole('link')[0]!.textContent).sort();
     expect(keys()).toEqual(['PAY-101', 'PAY-102', 'PAY-103', 'PAY-104']);
-    expect(flagged()[0]!.querySelector('.card-flag')!.textContent).toBe('Needs attention');
+    // What needs attention is said by the card's chips, each an icon and its word; no separate flag icon says it again (#709's review).
+    for (const card of flagged()) expect(card.querySelector('.insight-chips .insight-word')!.textContent).not.toBe('');
+    expect(board.querySelector('.card-flag')).toBeNull();
+    // The board's columns and cards are the boxes, so the panel around them has none of its own (ui/DESIGN.md).
+    expect(board.classList.contains('panel--open')).toBe(true);
+    expect(board.classList.contains('l-card')).toBe(false);
     expect(cards().length).toBeGreaterThan(4);
     await userEvent.click(within(board).getByRole('checkbox', { name: 'Needs attention only (4)' }));
     expect(cards()).toHaveLength(4);
@@ -47,9 +52,12 @@ describe('the views on a dashboard (#252, #253)', () => {
     expect(card.textContent).toContain('Active');
     expect(card.textContent).not.toContain('Active · In progress');
     expect(card.textContent).toContain('M. Lind');
-    // The category, the source and the estimate share the foot line as plain words (chips are for status only, ui/DESIGN.md);
-    // each insight is an icon and its word, on the card (#709), with no tooltip that only says the word again.
-    expect(card.querySelector('.card-meta .field')!.textContent).toMatch(/Azure DevOps · /);
+    // The category and the estimate share the foot line as plain words (chips are for status only, ui/DESIGN.md); the
+    // tracker isn't on each card, since every item here is Azure DevOps's and the board's "From" line names it once.
+    // Each insight is an icon and its word, on the card (#709), with no tooltip that only says the word again.
+    expect(card.querySelector('.card-meta .field')!.textContent).toBe('Keep the lights on · 2 points');
+    expect(board.querySelector('.card-meta .source')).toBeNull();
+    expect(within(board).getByText('From Azure DevOps')).toBeTruthy();
     // A card says it short; the everyday words are its tooltip.
     const aging = within(card).getByText('Old').closest('li')!;
     expect(aging.getAttribute('title')).toBe('Open a long time');
