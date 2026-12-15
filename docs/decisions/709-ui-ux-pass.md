@@ -508,3 +508,33 @@ agent (Claude Code, Codex) runs the same steps from toil's workflow pages. What 
   description, with the generated one (`JOBS` in `src/skills/bundled.ts`), now names "refine or build a ticket", so a
   coding agent reaches for the skill on "refine PAY-107".
 - **`docs/bounds.md`**: no new row; `steps set` is one more edit under `projects.replace`.
+
+## Check, Refine and Answer are one step; Find items to refine for a whole backlog
+
+The maintainer's call (2026-12-15) set the shape; these are the defaults an agent chose inside it.
+
+- **Where the check runs**: in the page, before the Refine starts, reusing the ticket rules' own judging
+  (`rules.judge`, the judge prompt in `ui/server/standards.ts`), on the agent the Toil project last used, else Settings'
+  default (`ui/src/assign/check-first.ts`). It is one call with no tools, only for items not judged on their current
+  text. The queue and the Refine prompt are unchanged.
+- **When nothing can check** (no agent picked for the Toil project, the rules not read, a view with no judge), the
+  Refine starts without the check, and the Refine itself judges the rules nobody has, as its prompt already says. A
+  check that fails starts nothing, and says so in the judge's words.
+- **Only Ready skips the interview.** Blocked and rules-not-known items go on to Refine as before.
+- **The Ready screen** ("PAY-107 is Ready") offers Done and Plan it, and no "Refine anyway": a person who wants one
+  more pass still has Send to AI agent, where Refine reads "Not needed" but can be picked.
+- **On the item page**, Refine with AI agent shows beside the verdict for Needs more detail and Rules not known yet
+  (not Blocked or Ready); the button stays mounted while its dialog is open, so the Ready screen can show after the
+  item turns Ready. Fix with AI agent rows stay only where no Refine is offered.
+- **The rewrite's own re-check** (under a Refine's proposal) keeps its button, renamed Judge it again (and Judge the
+  rewrite before it has run), so no button is called Check. "Check the workflow live" is the Done state's live read,
+  not the ticket rules, and keeps its name.
+- **The Backlog**: Checked's press is Find items to refine over the items not checked yet; its result ("Checked 3: 2
+  need more detail, 1 ready") stays once nothing is left to check, and the press goes. The Rules section keeps one
+  Find items to refine over every open item. Needs more detail offers Label to refine for every item there that isn't
+  labelled or waiting already (through the existing label screen), and Refine with AI agent once any is picked, else
+  Pick from the list. The picked bar keeps both.
+- **The sample**: sample-team now names the three recommended rule sets, with four backlog stories not checked yet
+  (three need more detail, Gift receipts reads Ready), so Find items to refine and a Refine that ends Ready both show.
+  The deliberately unsure demo verdict stays on the hand-made Toil projects only. The palette gains Find items to
+  refine, which opens the Backlog's Ready check.
