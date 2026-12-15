@@ -5,7 +5,8 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
 
 - **The home page is a list, not a wall of cards.** `ui/src/views/ToilProjects.tsx`
   draws one row per Toil project: its name, its sprint line ("Sprint 42, 3 working days
-  left, 3 of 21 points") and its next step. The count strip and the per-card trend
+  and 18 of 21 points left", what is left, as the Summary's headline says it) and its
+  next step. The count strip and the per-card trend
   figures came off; they are a click away on the Toil project's Summary. Working days,
   not calendar days, so the list says what the Summary says.
 - **The Summary leads with what to do, and folds the rest.** `ui/src/views/Overview.tsx`
@@ -40,9 +41,10 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
   agent voice are each one switch in Settings, Appearance (`ui/src/theme-choice.ts`).
   The layout check and smoke turn wording on (`wording=on`) so every theme's words are
   still held to the layout.
-- **Setup's first step says what a link allows.** "Nothing changes in your tools
-  without you. A link you make allows changes, each on your press; Make read only
-  turns them off." That keeps principle 2's first-run promise in one short line.
+- **Setup's first step says what a link allows.** "Toil UI changes your tools only
+  when you press a button. A link you make allows that; Make read only turns it off at
+  any time." That keeps principle 2's first-run promise (a link allows changes, and the
+  switch is named) in words a reader parses on the first pass.
 - **Shorter copy everywhere a person reads to act.** Setup's welcome and second step,
   the agent settings, the duplicates note and every game theme's ledes were trimmed.
 - **The header's views fold into a Menu when they don't fit**, measured again once the
@@ -51,6 +53,14 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
 - **`ui/DESIGN.md` is the one page of visual rules**: surfaces, spacing, type, the
   shape of small things, and what a hover does (a card's border darkens; nothing
   lifts). The README links it.
+- **Team's lede names unmatched accounts only when there are some**, and the review
+  queue reads "Code reviews waiting", the everyday word (principle 11).
+- **A board card's status chip shows only when the tracker's word adds to the column**
+  ("In Review" under In progress); "To Do" under To do said nothing.
+- **Left out of this change, from the screen review:** the board's icon chips spelled
+  out as words, the item panel's source lines shrunk to badges, and the Backlog's
+  stacked header (filter, legend, count) folded into one line. Each is a real
+  improvement but touches enough tests and themes to deserve its own review.
 - **Left out of this change:** making Crate the only theme (the review's UI-1), since
   every theme stays first-class here; and the lockfile fix (UI-16, #723), which is its
   own PR.

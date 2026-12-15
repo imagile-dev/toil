@@ -222,8 +222,12 @@ function ToilProjectRow({
       <>
         <span className="project-row__sprint-name">{s.name}</span>{' '}
         <span className="project-row__sprint-days">
-          {/* "Working days", as the Summary says it, so the two figures read as the same figure. */}
-          {plural(s.daysLeft, 'working day')} left, {s.scope === null ? 'no points read' : `${s.done} of ${plural(s.scope, 'point')}`}
+          {/* What is left, in the Summary's own words ("working days", "points left"), so the two screens state one fact one way. */}
+          {s.scope === null
+            ? `${plural(s.daysLeft, 'working day')} left, no points read`
+            : s.done === null
+              ? `${plural(s.daysLeft, 'working day')} left, ${plural(s.scope, 'point')} in all, how many done not read`
+              : `${plural(s.daysLeft, 'working day')} and ${s.scope - s.done} of ${plural(s.scope, 'point')} left`}
         </span>
       </>
     );
@@ -244,17 +248,20 @@ function ToilProjectRow({
               <EditDetails toilProject={d.name} name={d.name} description={d.description} config={config} onSaved={onDescribed} onClose={() => setEditing(false)} />
             </>
           ) : (
-            // The description is cut to one line; the page this opens shows it whole, and keyboard focus opens it in place.
-            <a className="project-row__open" href={toilProjectHref(d.name)} aria-labelledby={heading} data-press="" onClick={drillClick}>
-              <h2 id={heading} className="project-row__title">
-                {d.name}
-              </h2>
+            // The link holds the name alone, so its name is the text it shows; it still covers the row (its ::after). The
+            // description is cut to one line beside it; the page the link opens shows it whole, and keyboard focus opens it in place.
+            <>
+              <a className="project-row__open" href={toilProjectHref(d.name)} data-press="" onClick={drillClick}>
+                <h2 id={heading} className="project-row__title">
+                  {d.name}
+                </h2>
+              </a>
               {d.description && (
                 <Truncate className="project-row__desc" title={d.description}>
                   {d.description}
                 </Truncate>
               )}
-            </a>
+            </>
           )}
         </div>
         <p className="project-row__sprint">{sprint}</p>

@@ -258,7 +258,7 @@ function Welcome() {
       )}
       {/* Principle 2 (#697): the first run says a link made here allows changes and names the switch; the link step shows it beside the button. */}
       <p className="note" data-setup-promise="">
-        Nothing changes in your tools without you. A link you make allows changes, each on your press; Make read only turns them off.
+        Toil UI changes your tools only when you press a button. A link you make allows that; Make read only turns it off at any time.
       </p>
     </>
   );

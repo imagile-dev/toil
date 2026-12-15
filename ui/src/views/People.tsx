@@ -74,7 +74,7 @@ export function People() {
         </p>
         <p className="lede">
           {view.people.length
-            ? `${[humans ? count(humans, 'person', 'people') : '', agents ? count(agents, 'agent') : ''].filter(Boolean).join(' and ')}, and ${count(view.unmapped.length, 'account')} not mapped.`
+            ? `${[humans ? count(humans, 'person', 'people') : '', agents ? count(agents, 'agent') : ''].filter(Boolean).join(' and ')}${view.unmapped.length ? `, and ${count(view.unmapped.length, 'account')} not matched to anyone` : ''}.`
             : `Nobody is listed yet, so each account its data names has a card of its own (${view.unmapped.length}).`}{' '}
           Read {dateTime(now)}.{' '}
           <Help topic="people" note="Work in progress counts work items, not the epics and features that hold them." />
@@ -229,7 +229,7 @@ function TeamStrip({ view }: { view: ReturnType<typeof people> }) {
           <p className="note">
             {oldest ? (
               <>
-                Open pull requests waiting on a review. Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
+                Code reviews waiting. Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
               </>
             ) : (
               'No open pull request waits on a review.'

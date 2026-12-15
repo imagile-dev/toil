@@ -53,12 +53,12 @@ describe('the answer first', () => {
     expect(first.textContent! + why).not.toMatch(KEY);
   });
 
-  it('says the same working days left as the Toil projects list', async () => {
+  it('says the same working days and points left as the Toil projects list', async () => {
     window.location.hash = '#/';
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview />);
     const card = (await screen.findByRole('link', { name: 'settlement' })).closest('li')!;
     // The rows read their Toil projects one after another, so the figure arrives after the link does.
-    await waitFor(() => expect(card.textContent).toContain('2 working days left'));
+    await waitFor(() => expect(card.textContent).toContain('2 working days and 15 of 16 points left'));
     cleanup();
     const region = await open('settlement', false);
     expect(region.querySelector('[data-answer]')!.textContent).toContain('15 of 16 points are left, and 2 working days remain.');

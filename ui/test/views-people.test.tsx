@@ -99,7 +99,7 @@ describe('the people view (#292)', () => {
   it('keeps the first line to the counts and the read time, with the explanation in the (i)', async () => {
     await open('#/project/checkout-web/people');
     const lede = document.querySelector('.view-head .lede')!;
-    expect(lede.textContent).toMatch(/^\d+ people? and \d+ agents?, and \d+ accounts? not mapped\. Read /);
+    expect(lede.textContent).toMatch(/^\d+ people? and \d+ agents?(, and \d+ accounts? not matched to anyone)?\. Read /);
     expect(lede.textContent).not.toContain('epics');
     await userEvent.click(within(lede as HTMLElement).getByRole('button', { name: 'About the People view' }));
     expect((await screen.findByRole('dialog')).textContent).toContain('not the epics and features that hold them');

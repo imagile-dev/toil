@@ -46,7 +46,7 @@ describe('the Toil project list', () => {
   it("previews each Toil project's sprint and counts on its row, and its burn-up, trends and people one press in", async () => {
     await open('#/');
     const [, pay, settle, web] = await cards();
-    expect(pay!.querySelector('.project-row__sprint')!.textContent).toBe('Sprint 42 3 working days left, 3 of 21 points');
+    expect(pay!.querySelector('.project-row__sprint')!.textContent).toBe('Sprint 42 3 working days and 18 of 21 points left');
     expect(within(pay!).getByRole('list', { name: 'Counts' }).textContent).toBe('3 in progress2 blocked1 code review waiting');
     expect(within(settle!).getByRole('list', { name: 'Counts' }).textContent).toBe('3 in progress1 blocked0 code reviews waiting');
     expect(within(web!).getByRole('list', { name: 'Counts' }).textContent).toBe('2 in progress0 blocked2 code reviews waiting');

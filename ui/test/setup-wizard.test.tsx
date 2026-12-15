@@ -93,7 +93,7 @@ describe('the setup wizard', () => {
   it('welcomes in plain words and promises nothing changes without you', async () => {
     await open(emptyMachine().config);
     expect(progress()).toContain('Step 1 of 7');
-    expect(document.querySelector('[data-setup-promise]')!.textContent).toBe('Nothing changes in your tools without you. A link you make allows changes, each on your press; Make read only turns them off.');
+    expect(document.querySelector('[data-setup-promise]')!.textContent).toBe('Toil UI changes your tools only when you press a button. A link you make allows that; Make read only turns it off at any time.');
     // Principle 2 (#697): the first page says a link allows changes and names the switch; the link step shows the switch itself.
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
