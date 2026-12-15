@@ -169,10 +169,13 @@ h2 .rule-badge { font-size: 0.75rem; }
 .funnel__pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .funnel__action .check-rules { justify-content: flex-end; }
 @container funnel (max-width: 36rem) {
-  .funnel__step { grid-template-columns: minmax(0, 1fr) auto; padding: 0.5rem 0; }
+  /* One column: the step's name, its words, then its action, so a long action never squeezes the name (a wider
+     theme face made "Checked" overflow beside "Check the rest with AI agent"). */
+  .funnel__step { grid-template-columns: minmax(0, 1fr); padding: 0.5rem 0; }
   .funnel__name { grid-column: 1; }
-  .funnel__figure { grid-column: 1 / -1; grid-row: 2; }
-  .funnel__action { grid-column: 2; grid-row: 1; }
+  .funnel__figure { grid-column: 1; grid-row: 2; }
+  .funnel__action { grid-column: 1; grid-row: 3; justify-self: start; flex-wrap: wrap; }
+  .funnel__action .check-rules { justify-content: flex-start; }
   .funnel__action:empty { display: none; }
 }
 
