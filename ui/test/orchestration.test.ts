@@ -428,6 +428,8 @@ describe("a run's sandbox", () => {
     expect(programEntry([join(person, 'tool')], join(person, 'tool'))).toEqual([]);
     expect(programEntry([join(person, 'to')], join(person, 'tool', 'bin'))).toEqual([]);
     expect(programEntry([join(person, 'tool')], join(person, 'tool', 'bin'))).toEqual([join(person, 'tool', 'bin')]);
+    // An entry whose name merely starts with two dots is inside, not above.
+    expect(programEntry([join(person, 'tool')], join(person, 'tool', '..bin', 'codex'))).toEqual([join(person, 'tool', '..bin')]);
     // Codex is told so in its profile, after the refusal, and Claude in its sandbox's own list.
     const profile = codexProfile(codex).join('\n');
     const quoted = (p: string) => JSON.stringify(p);

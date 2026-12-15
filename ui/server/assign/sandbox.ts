@@ -140,7 +140,8 @@ export function programEntry(deny: readonly string[], program: string | null | u
   const file = real(program);
   for (const folder of deny) {
     const rest = relative(folder, file);
-    if (rest && !rest.startsWith('..') && !isAbsolute(rest)) return [join(folder, rest.split(sep)[0]!)];
+    const first = rest.split(sep)[0]!;
+    if (rest && first !== '..' && !isAbsolute(rest)) return [join(folder, first)];
   }
   return [];
 }

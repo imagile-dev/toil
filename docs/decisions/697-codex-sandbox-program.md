@@ -38,3 +38,10 @@ sandbox repository). A safety-layer edit: it changes what a task's sandbox lets 
   connection's `writes` stayed off, and nothing was applied, committed or pushed.
 - **Not checked.** Codex installed through npm (nothing is opened then, so it behaves as
   before), and any OS but macOS (no other OS runs a sandboxed task yet).
+- **Left as they are, from the review.** The match runs against every refused folder,
+  not only the agent homes: it matters only when a CLI path a person set in Settings
+  points inside one (say `~/.ssh`), only a person sets that path, and still only the one
+  entry holding the program opens. And `cliPath` is read when the workspace is built,
+  while the run finds its CLI again a moment later: a Settings change between the two
+  opens a program folder the run doesn't start, which reads nothing secret. Neither is
+  worth the code it would take.
