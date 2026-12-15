@@ -90,7 +90,7 @@ export interface Row {
    * it looked. Absent, the reason is short already. The full reason stays on the item's page and in the line's hover.
    */
   short?: string;
-  /** A ticket rule's row: which rule it is, for "Fix with AI agent" and "Check with AI agent". */
+  /** A ticket rule's row: which rule it is, for "Fix with AI agent" and the check a Refine makes first. */
   rule?: { standard: string; rule: string };
   /** A judged ticket rule's row: the AI agent's verdict as it gave it, with who and when (principle 4). */
   judged?: Pick<RuleVerdict, 'verdict' | 'by' | 'at' | 'quote' | 'note'>;

@@ -46,7 +46,7 @@ const DRILL_INS: ReadonlyArray<{ id: string; label: string; plain: string; words
   { id: 'prs', label: 'Pull requests', plain: 'Code reviews', words: 'pull requests prs code reviews queue', href: prsHref },
   // The Backlog's sections a step past its Ready check, each by its own address.
   { id: 'classify', label: 'Classify', plain: 'Backlog: Sort', words: 'classify categories ktlo feature sort work into categories', href: classifyHref },
-  { id: 'rules', label: 'Ticket rules', plain: 'Backlog: Rules', words: 'ticket rules standards check with ai agent', href: (d) => backlogHref(d, 'rules') },
+  { id: 'rules', label: 'Ticket rules', plain: 'Backlog: Rules', words: 'ticket rules standards find items to refine check', href: (d) => backlogHref(d, 'rules') },
   { id: 'hidden-blockers', label: 'Hidden blockers', plain: 'Backlog: Hidden blockers', words: 'hidden blockers find suggested links waits on', href: (d) => backlogHref(d, 'hidden-blockers') },
   { id: 'people', label: 'People', plain: 'People', words: 'people team who load', href: peopleHref },
   { id: 'standup', label: 'Stand-up', plain: 'Stand-up', words: 'stand-up standup daily', href: (d) => standupHref(d) },
@@ -148,10 +148,12 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     out.push({ id: 'cmd:job:ship', group: 'commands', label: pw('Ship: answer a review', 'Answer the review of my code change'), detail: FACE.ship.gist, text: 'ship answer review pull request job author', go: { href: jobHref(here, 'ship') } });
     out.push({ id: 'cmd:diagram', group: 'commands', label: `Architecture diagram of ${here}`, detail: 'Open the saved architecture diagram', text: 'architecture diagram c4 picture saved system containers', go: { href: diagramHref(here) } });
     out.push({ id: 'cmd:job:diagram', group: 'commands', label: pw(`Diagram ${here}`, `Draw the architecture of ${here}`), detail: FACE['map-codebase'].gist, text: 'diagram draw architecture c4 map codebase job', go: { href: jobHref(here, 'map-codebase') } });
+    // Find items to refine (the maintainer's call, 2026-12-15): the Backlog's Ready check, where its press is, on the Checked line.
+    out.push({ id: 'cmd:find-refine', group: 'commands', label: 'Find items to refine', detail: `Check ${here}'s backlog against the ticket rules`, text: 'find items to refine check ticket rules backlog ready needs more detail label to-refine', go: { href: backlogHref(here) } });
     out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Classify ${here}`, `Sort the backlog of ${here}`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job backlog', go: { href: classifyHref(here) } });
     const item = x.focused ? current.value.items.find((i) => i.id === x.focused) : undefined;
     if (item && x.canAssign) out.push({ id: 'cmd:assign', group: 'commands', label: `Send ${shortKey(item)} to AI agent`, detail: item.title, go: { command: { kind: 'assign', id: item.id } } });
-    if (item && x.canAssign && item.statusCategory !== 'DONE') out.push({ id: 'cmd:refine', group: 'commands', label: `Refine ${shortKey(item)} with AI agent`, detail: 'Asks what it leaves out, then rewrites it', text: 'refine acceptance criteria story interview rewrite thin', go: { command: { kind: 'assign', id: item.id, mode: 'refine' } } });
+    if (item && x.canAssign && item.statusCategory !== 'DONE') out.push({ id: 'cmd:refine', group: 'commands', label: `Refine ${shortKey(item)} with AI agent`, detail: 'Checks it against the ticket rules, then asks what it leaves out and rewrites it', text: 'refine check ticket rules acceptance criteria story interview rewrite thin', go: { command: { kind: 'assign', id: item.id, mode: 'refine' } } });
     for (const o of x.adapters?.options ?? []) {
       if (!o.ready) continue;
       const label = o.model ? `${o.label} (${o.model})` : o.label;

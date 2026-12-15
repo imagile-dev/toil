@@ -70,7 +70,7 @@ export const ADAPTER_NAME: Record<AssignAdapter, string> = { claude: 'Claude', c
 export const MODE_INFO: Record<AssignMode, { label: string; does: string; changes: string }> = {
   refine: {
     label: 'Refine',
-    does: 'Asks you up to five questions, then rewrites the item for you to approve.',
+    does: 'Checks the item against your ticket rules first. One that meets them is Ready, with nothing to ask; otherwise it asks you up to five questions, then rewrites the item for you to approve.',
     changes: 'Nothing directly: the rewrite comes back as a proposal for you to apply. With the build plan in the same run, the plan is kept where the Toil project says.',
   },
   plan: {
@@ -102,7 +102,7 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
 const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: string }> = {
   refine: {
     label: 'Refine',
-    does: 'Asks you up to five questions, then rewrites the item for you to approve.',
+    does: 'Checks the item against your ticket rules first. One that meets them is Ready, with nothing to ask; otherwise it asks you up to five questions, then rewrites the item for you to approve.',
     changes: 'Nothing directly: the rewrite comes back as a suggestion for you to apply. With the build plan in the same run, the plan is kept where the Toil project says.',
   },
   plan: {

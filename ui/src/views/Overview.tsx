@@ -320,7 +320,7 @@ export function Overview() {
  * to the Backlog's Ready check filtered to those items, and Fix with AI agent for the first of them, a small secondary button: the card is
  * already a button, so it never carries a second primary (#657). Absent while no verdict says an item misses a rule; a
  * read that failed says so on the card (principle 4); rules not read or not judged yet show nothing here, and the
- * Backlog's Rules section says so beside Check with AI agent.
+ * Backlog's Rules section says so beside Find items to refine.
  */
 function TicketRulesCard() {
   const { toilProject, rules } = useData();

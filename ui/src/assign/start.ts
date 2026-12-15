@@ -27,6 +27,7 @@ import type { StartReady } from '../data.ts';
 import { bulkResult, type BulkResult, type LeftAlone } from '../model/bulk-start.ts';
 import { journey, STAND_MARK, standOf, type Stand } from './journey.ts';
 import { pending, type Assignment, type AssignmentsApi } from './model.ts';
+import type { Checked } from './check-first.ts';
 
 /** Each item's newest run that wasn't renewed, of the modes asked for (all when none is named). */
 function newestBy(assignments: readonly Assignment[], mode?: Assignment['mode']): Map<string, Assignment> {
@@ -132,8 +133,12 @@ export function standsOf(assignments: readonly Assignment[], items: readonly str
  * starts on, never on one nobody picked (#666). Each interview then waits for the person in the AI agents panel, and the
  * queue runs them as its limits allow. An item whose newest Refine still has a step to go (`refineWaits`) is left
  * alone, as its own page's Refine button is, so nobody is interviewed twice, and the result offers that run to open.
+ *
+ * The rest are checked against the ticket rules first, all in one cheap pass (`check`, ./check-first.ts, the
+ * maintainer's call, 2026-12-15): one that reads Ready then gets no interview, and the result says how many were
+ * ready already. A check that fails starts nothing, and says why.
  */
-export function refineManyWith(api: AssignmentsApi, toilProject: string): (items: readonly string[]) => Promise<BulkResult> {
+export function refineManyWith(api: AssignmentsApi, toilProject: string, check?: (items: readonly string[]) => Promise<Pick<Checked, 'ready' | 'rest'>>): (items: readonly string[]) => Promise<BulkResult> {
   return async (items) => {
     const { list, adapter } = await pickAgent(api, toilProject, 'Refine one item from its page and pick an agent there, or choose a default under Settings, AI agent.');
     const waits = refineWaits(list.assignments);
@@ -147,10 +152,9 @@ export function refineManyWith(api: AssignmentsApi, toilProject: string): (items
       return s && s.kind !== 'to-start' ? [{ item, assignment: s.run.id, why: STAND_MARK[s.kind] }] : [];
     });
     const leftAlone = new Set(skipped.map((x) => x.item));
-    const { started, failed } = await queueEach(
-      items.filter((id) => !leftAlone.has(id)),
-      (item) => api.assign({ toilProject, item, mode: 'refine', adapter: adapter.name }),
-    );
+    const toRefine = items.filter((id) => !leftAlone.has(id));
+    const checked = check && toRefine.length ? await check(toRefine) : { ready: [], rest: toRefine };
+    const { started, failed } = await queueEach(checked.rest, (item) => api.assign({ toilProject, item, mode: 'refine', adapter: adapter.name }));
     const n = (k: number) => (k === 1 ? 'one item' : `${k} items`);
     return bulkResult({
       done: `Asked ${adapter.label} to refine ${n(started.length)}`,
@@ -159,6 +163,8 @@ export function refineManyWith(api: AssignmentsApi, toilProject: string): (items
       failed,
       skipped,
       skippedWords: (k) => `leaving ${k} whose Refine is already under way or waiting on you, or that an AI agent took further`,
+      ready: checked.ready,
+      readyWords: (k) => (k === 1 ? '1 already met the ticket rules, so it is Ready with nothing to ask.' : `${k} already met the ticket rules, so they are Ready with nothing to ask.`),
     });
   };
 }

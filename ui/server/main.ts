@@ -198,7 +198,7 @@ async function main(): Promise<number> {
         ...(fingerprints ? { fingerprints } : {}),
       })
     : undefined;
-  // The agent a "Check with AI agent" press asks (#657), with no tool at all: the one the Toil project last used, else
+  // The agent the ticket rules' check asks (#657), before a Refine and on Find items to refine, with no tool at all: the one the Toil project last used, else
   // Settings' default, whichever can answer, as every other task picks it (#666).
   const judgeChoice = (toilProject: string) => {
     if (!host) return null;

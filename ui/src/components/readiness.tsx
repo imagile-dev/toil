@@ -1,9 +1,10 @@
 /**
  * The readiness gate's pieces (#307): the verdict chip, the five rows and the
  * ticket rules' rows (#657), why an item isn't ready, and the item page's
- * panel, where "Check with AI agent" asks the person's agent to judge the
- * rules, and a rule it judged missed offers "Fix with AI agent" (or a standard
- * with several misses offers "Fix all"). A rule's row always says it is the
+ * panel, where "Refine with AI agent" checks the item against the rules first
+ * and interviews only when it needs more detail (src/assign/check-first.ts),
+ * and, on an item no Refine is offered for, a rule judged missed offers "Fix
+ * with AI agent" (or a standard with several misses offers "Fix all"). A rule's row always says it is the
  * agent's reading, with which agent and when (principle 4). The item page and the Command Center
  * both draw from here, over src/model/readiness.ts, so a verdict reads the
  * same wherever it shows. A rubber stamp, but one that says which box it
@@ -18,7 +19,6 @@ import { usePlain } from '../plain-words.ts';
 import { liveWorkflow, readiness, VERDICT_LABEL, VERDICT_PLAIN, withRules, workflowRead, type LiveWorkflow, type Readiness, type Row, type Verdict } from '../model/readiness.ts';
 import { RefineButton, FixRuleButton, type RuleToFix } from '../assign/views.tsx';
 import { JUDGEMENT_WORD, noteTag, standardTitle } from '../rules.ts';
-import { CheckRulesButton } from './check-rules.tsx';
 import { CALL_OPTIONS, type WorkItem } from '../toil.ts';
 import { Help, InfoTip } from './help.tsx';
 import { SummaryChevron, DisclosureBody } from './disclosure.tsx';
@@ -197,11 +197,6 @@ export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false,
           <h3 className="readiness-subhead" id="readiness-rules-head">
             Ticket rules <Help topic="ticket-rules" />
           </h3>
-          {item && (
-            <p className="readiness-rules__check">
-              <CheckRulesButton items={[item.id]} scope="item" />
-            </p>
-          )}
           <div data-rule-rows="">
             {byStandard(lead).map((g) => {
               const missed = item && !refine ? g.rows.filter(missedRule) : [];
@@ -332,7 +327,10 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
   const [reading, setReading] = useState(false);
   const r = readiness({ item, settings, byId, ...(live ? { live: live.result } : {}) });
   const read = item.statusCategory === 'DONE' ? null : workflowRead(item);
-  const refine = r.verdict === 'thin' && item.statusCategory !== 'DONE' && Boolean(assignments);
+  // Needs more detail, or its rules aren't known yet: Refine checks the rules first, so one button covers both (the maintainer's call, 2026-12-15).
+  // Its dialog is held here, so a Refine that finds the item Ready can say so after the verdict above it turns Ready.
+  const [refining, setRefining] = useState(false);
+  const refine = ((r.verdict === 'thin' || r.verdict === 'unread') && item.statusCategory !== 'DONE' && Boolean(assignments)) || refining;
   const check = async () => {
     if (!execute || !read) return;
     setReading(true);
@@ -351,11 +349,11 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
         <InfoTip label={VERDICT_PLAIN[r.verdict]} tip={MEANING[r.verdict]} triggerProps={{ 'data-verdict-help': r.verdict }}>
           <p>{MEANING[r.verdict]}</p>
         </InfoTip>
-        {/* Needs more detail: the one thing to do about it, beside the verdict that says so. */}
+        {/* Needs more detail, or not known yet: the one thing to do about it, beside the verdict that says so. */}
         {refine && (
           <>
             {' '}
-            <RefineButton item={item} primary />
+            <RefineButton item={item} primary open={refining} onOpenChange={setRefining} />
           </>
         )}
       </p>

@@ -48,7 +48,7 @@ export function RulesCheckLine({ a, check, toilProject, busy, onCheck }: { a: Pi
     if (a.state === 'working' || a.state === 'queued') return null;
     return (
       <p className="note rules-check" data-rules-check="unread">
-        Ticket rules: <Unread titled /> not checked yet. {again('Check against the ticket rules')}
+        Ticket rules: <Unread titled /> not checked yet. {again('Judge the rewrite')}
       </p>
     );
   }
@@ -70,7 +70,7 @@ export function RulesCheckLine({ a, check, toilProject, busy, onCheck }: { a: Pi
   if (check.state === 'failed')
     return (
       <p className="failure rules-check" role="status" data-rules-check="failed">
-        Ticket rules: <Unread titled /> the rewrite couldn't be checked against them. {check.message} {again('Check again')}
+        Ticket rules: <Unread titled /> the rewrite couldn't be checked against them. {check.message} {again('Judge it again')}
       </p>
     );
   const t = rulesCheckTally(check);
@@ -98,7 +98,7 @@ export function RulesCheckLine({ a, check, toilProject, busy, onCheck }: { a: Pi
         </ul>
       )}
       {check.message && <p className="note">{check.message}</p>}
-      <p>{again('Check again')}</p>
+      <p>{again('Judge it again')}</p>
     </div>
   );
 }

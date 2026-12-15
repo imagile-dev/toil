@@ -157,6 +157,8 @@ export const ROUTES = [
   '#/project/settlement/command-center/rules',
   '#/project/sample-team/command-center/hidden-blockers',
   item('card-payments', 'corp-jira:PAY-102'),
+  // Refine checks first (the maintainer's call, 2026-12-15): a well-written story nobody checked yet, which Refine finds Ready with nothing to ask.
+  item('sample-team', 'sample-jira:SHOP-134'),
   '#/project/card-payments/worklog',
   '#/project/card-payments/worklog/2026-10-12',
   '#/project/checkout-web/worklog/2026-10-11',
@@ -603,6 +605,13 @@ function states(route, width, sample = true) {
   if (/\/item\/corp-(jira|ado)%3A/.test(route)) out.push({ name: 'workflow-live', setup: clickUntil(clickAll('.readiness-live button', '/Check the workflow live|Read the workflow again/'), "(() => { const b = document.querySelector('.readiness-live button'); return b && !b.disabled && !/Reading the workflow/.test(b.textContent ?? ''); })()", 'the live workflow read') });
   // Tickets filters through one bar (#657): the verdict is a tile, every other dimension the filter bar's Add filter, held open here.
   if (/\/command-center$/.test(route)) out.push({ name: 'items-filter', setup: afterClick(clickAll('[data-filter-add]'), '.filter-popover__dialog'), undo: 'Escape' });
+  // Find items to refine and Label to refine (the maintainer's call, 2026-12-15), on the sample's Toil project with an item
+  // not checked yet. The page stays loaded across widths, so a later width finds the press spent and checks its result line.
+  if (sample && route === '#/project/card-payments/command-center') {
+    const found = `(() => /^(Checked|Nothing new)/.test(document.querySelector('[data-find-refine-status]')?.textContent ?? ''))()`;
+    out.push({ name: 'find-to-refine', setup: `(async () => { const b = document.querySelector('[data-find-refine-button]:not([disabled])'); if (b) b.click(); else if (!${found}) return 0; const deadline = Date.now() + 8000; while (!${found} && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); return ${found} ? 1 : 'Find items to refine never said what it found'; })()` });
+    out.push({ name: 'label-all', setup: afterClick(clickAll('[data-label-all]'), '[role="dialog"] [data-label-step]'), undo: 'Escape' });
+  }
   // An answered question (#295): its usage footer, and the chat's running total and context meter in the pane's head.
   // Then, once a question has its answer, the Suggestions menu the starters fold into (#343).
   // Analyze (#343) on the next toil project: its pulse check, pressed in the bar, in the focused view.
@@ -636,6 +645,10 @@ function states(route, width, sample = true) {
   // The sample's own Toil project: on real data that route names a Toil project the home doesn't have, so there is no editor to open.
   if (sample && route === '#/settings/projects/sample-team/classification') out.push({ name: 'editor-open', setup: `(async () => { const group = document.querySelector('[data-edit-group="classification"]'); if (group && !group.open) group.querySelector('summary')?.click(); const deadline = Date.now() + 15000; while (!document.querySelector('[data-classification-editor]') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); const e = document.querySelector('[data-classification-editor]'); if (!e) return 0; e.querySelectorAll('details').forEach((d) => (d.open = true)); const add = e.querySelector('[data-add-rule]'); if (add) add.click(); return 1; })()` });
   if (route.includes('/item/')) out.push({ name: 'assign-open', setup: afterClick(clickAll('[data-assign-open]'), '.assign-form'), undo: 'Escape', undoJs: closeAssign });
+  // Refine on an item that meets the ticket rules ends as Ready with nothing to ask. Its own Refine button goes once it
+  // reads Ready, so a later width starts the same Refine from Send to AI agent.
+  if (sample && /\/item\/sample-jira%3ASHOP-134$/.test(route))
+    out.push({ name: 'refine-ready', clearOverlays: true, setup: `(async () => { const wait = async (sel) => { const deadline = Date.now() + 5000; while (!document.querySelector(sel) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); return document.querySelector(sel); }; const own = document.querySelector('[data-refine-open]'); if (own) own.click(); else { const send = document.querySelector('[data-assign-open]'); if (!send) return 0; send.click(); const r = await wait('.assign-form input[type=radio][value=refine]'); if (!r) return 'Send to AI agent offered no Refine'; r.click(); } const start = await wait('[data-assign-start]:not([disabled])'); if (!start) return 'the start screen had no Start'; start.click(); return (await wait('[data-refine-ready]')) ? 1 : 'Refine never said the item is Ready'; })()`, undoJs: clickAll('[data-refine-ready-done]', null, 0) });
   // The Agents panel (#394, #552) is closed at every width until its button is pressed: a drawer below 1200px (SIDEBAR_WIDE in
   // src/views/ToilProjectShell.tsx), a column beside the view from there up, which the same button closes again.
   const sidebarWide = width >= 1200;

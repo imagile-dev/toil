@@ -8,8 +8,9 @@
  * its answers go through the same reader a real answer does (src/rules.ts, `readJudgement`), quote check
  * included. The sample opens with most of card-payments judged, one verdict
  * held to unsure because its quote isn't in the item, and the last open item
- * not judged yet, so every state shows; pressing Check with AI agent judges the
- * rest. A rule file the sample can't read (anything not built in) is a warning,
+ * (PAY-107) not judged yet, and sample-team with every item judged but four of
+ * its backlog stories (fixtures/sample-team.ts, `UNCHECKED_AT_START`), so every
+ * state shows; Find items to refine, or a Refine, judges the rest. A rule file the sample can't read (anything not built in) is a warning,
  * never a guess. A rehearsal, with a script, in front of nobody.
  */
 
@@ -21,6 +22,7 @@ import type { Execute, WorkItem } from '../toil.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
 import { TOIL_PROJECTS } from './toil-projects.ts';
 import { keepRewriteVerdicts, rewriteVerdicts, sampleWriteVersion } from './sample-writes.ts';
+import { UNCHECKED_AT_START } from './sample-team.ts';
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -169,10 +171,12 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
           }),
         );
         const l: Loaded = { writes: sampleWriteVersion(), standards, warnings, items, texts };
-        // Seeded: every open item judged but the last, and the second open story's "met" held to unsure for a quote it can't show.
+        // Seeded: every open item judged but the last (sample-team: but the stories it names), and the second open story's
+        // "met" held to unsure for a quote it can't show, on the hand-made Toil projects only.
         const open = items.filter((i) => i.statusCategory !== 'DONE');
-        const seeded = open.slice(0, Math.max(0, open.length - 1));
-        const tampered = seeded.filter((i) => i.type === 'STORY')[1]?.id;
+        const team = tp === 'sample-team';
+        const seeded = team ? open.filter((i) => !UNCHECKED_AT_START.includes(i.title)) : open.slice(0, Math.max(0, open.length - 1));
+        const tampered = team ? undefined : seeded.filter((i) => i.type === 'STORY')[1]?.id;
         if (standards.length) judgeWith(tp, l, seeded, SEEDED_AT, (id) => id === tampered);
         return l;
       })();

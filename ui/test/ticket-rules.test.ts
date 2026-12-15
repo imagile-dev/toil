@@ -564,7 +564,7 @@ describe('Fix with AI agent in the queue (#657)', () => {
     await expect(ask(queue(async () => found(verdict('met'))).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('already meets') });
     await expect(ask(queue(async () => found(verdict('na'))).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("doesn't apply") });
     await expect(ask(queue(async () => found(verdict('unsure'))).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('was unsure') });
-    await expect(ask(queue(async () => found(null)).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("isn't judged"), fix: expect.stringContaining('Check with AI agent') });
+    await expect(ask(queue(async () => found(null)).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("isn't judged"), fix: expect.stringContaining('Refine with AI agent') });
     await expect(ask(queue(async () => null).q)).rejects.toMatchObject({ status: 409 });
     await expect(ask(queue().q, 'scenarios', 'investigate')).rejects.toThrow('is a Refine');
     await expect(ask(queue().q, 'scenarios', 'plan')).rejects.toThrow('is a Refine');

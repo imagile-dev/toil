@@ -252,6 +252,7 @@ describe("the Backlog's start (#307)", () => {
       started: ['corp-jira:PAY-105'],
       failed: [{ item: 'corp-jira:PAY-106', why: 'That item left the cache.' }],
       skipped: [],
+      ready: [],
       fix: null,
     });
     expect((await api.list('card-payments')).assignments.filter((a) => a.item === 'corp-jira:PAY-105' && a.id.startsWith('sample-new-')).map((a) => a.mode)).toEqual(['plan']);

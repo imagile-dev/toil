@@ -858,7 +858,8 @@ Before a work item goes to an agent, Toil UI checks whether it is ready for one.
 five checks use no model and no premium request: only the item's cached OWI record, the
 Toil project's other items, and at most one live read, made when you press for it
 (`ui/src/model/readiness.ts`). The Toil project's ticket rules come after them, and those
-are your AI agent's reading, asked for on a press (Ticket rules, below). The verdict is
+are your AI agent's reading, asked for on a press: **Refine with AI agent** on one item, or
+**Find items to refine** on a whole backlog (Ticket rules, below). The verdict is
 **ready**, **thin**, **blocked** or **rules unknown**, with one row per check:
 
 | Check | Passes when | Otherwise |
@@ -939,20 +940,26 @@ The Ready check opens on a funnel of the items not started yet that the filter b
 four steps on one line each, each with at most one action:
 
 - **Checked**: how many were checked against the ticket rules ("9 of 12 checked against
-  the ticket rules; 3 not checked yet"), with **Check the rest with AI agent** for the
-  ones nobody judged. Until the rules are read the count is a dash, never a zero, and a
-  failed read says why. With no ticket rules, it says the five built-in checks read every
-  item, and offers **Choose ticket rules** as a button.
+  the ticket rules; 3 not checked yet"), with **Find items to refine** for the ones nobody
+  checked. It asks your AI agent to check them all in one pass, with no tools and nothing
+  changed, and each comes back **Ready** or **Needs more detail**, with the rule it misses
+  in its row's **Why not ready**. One compact figure then says what it found ("Checked 3:
+  2 need more detail, 1 ready"), the sentence in its tooltip, and stays once nothing is
+  left to check. Until the rules are read the count is a dash, never a zero, and a failed
+  read says why. With no ticket rules, it says the five built-in checks read every item,
+  and offers **Choose ticket rules** as a button.
 - **Needs more detail**: how many need more detail, the figure the list's own tally
   gives, and of those how many wait on you or are labelled already ("19 need more detail,
   1 has a rewrite to apply, 3 already labelled"). **Open the rewrite** (or **Answer the
   questions**) opens the waiting Refine in the AI agents drawer, the way the AI agents
-  panel does, and **Pick from the list** filters the list to them and brings it into view.
+  panel does. **Label to refine** labels every one that isn't waiting or labelled already,
+  after the screen below, and **Refine with AI agent** refines the ones you picked; until
+  you pick any, **Pick from the list** filters the list to them and brings it into view.
   A row whose Refine waits says so under its verdict ("Rewrite to apply", "Waiting on
   your answers", "Being refined"), as a small button that opens it, and has no checkbox. Each
   other row that needs more detail has a checkbox (the header's picks them all); with any
   picked, one bar under the list offers **Label to refine** and **Refine with AI
-  agent**, never a button on every row.
+  agent** for them too, never a button on every row.
 - **Handed off**: how many carry the refinement label. Where some of them read Ready
   now, **Remove the label** takes it off them all on one press. The step's menu changes
   the label.
@@ -970,11 +977,15 @@ issue unlabel` at a terminal, since toil serves no delete to a program, and the 
 gives the line. An item carrying the label says "Labelled to refine" under its
 verdict in the list, or "Still labelled to refine" once it reads Ready.
 
-**Refine with AI agent** starts a Refine for each picked item, on the AI agent the Toil
-project starts on, as one press: the queue runs them as many at a time as Settings, AI
-agent allows, and each interview waits for your answers under AI agents. An item whose
-Refine already waits is left as it is, and the line under the funnel offers **Open it**
-for it. An item's own page keeps its one **Refine with AI agent**.
+**Refine with AI agent** checks the picked items against the ticket rules first, all in
+one pass, then starts a Refine for each that still needs more detail, on the AI agent the
+Toil project starts on, as one press: the queue runs them as many at a time as Settings, AI
+agent allows, and each interview waits for your answers under AI agents. One the check
+finds Ready gets no interview, and the line under the funnel says how many were ready
+already ("1 already met the ticket rules, so it is Ready with nothing to ask."). A check
+that fails starts nothing and says why. An item whose Refine already waits is left as it
+is, and the line under the funnel offers **Open it** for it. An item's own page keeps its
+one **Refine with AI agent**, which checks first the same way.
 
 The label is `to-refine` unless the Toil project names another, from the
 Handed off step's menu or the label screen's **Change**. It is kept with the Toil
@@ -1020,11 +1031,13 @@ no formats of its own.
   "Editing" says. `#/settings/rules/<Toil project>` opens the page on that Toil project, and
   `…/+add` (Refine's **Add a rule**) with a new set of rules for it open, one rule ready to
   write; once saved, the set is ticked for that Toil project, to keep with **Use these rules**.
-- **Check with AI agent** carries the theme's agent mark, and its tooltip says what it does
-  and what it reads: each rule's text and each item's title, type, labels, description,
-  acceptance criteria and repro steps as last synced, in its own fence, with no tool. It judges one item on
-  its page, or the open items listed on the Backlog, at most 60 a press and 8 to one agent call,
-  within the assignments' time limit; items whose verdicts still hold are skipped. For every
+- **The check** is what **Refine with AI agent** does first on one item, and what **Find items
+  to refine** does for the items the Backlog lists; there is no button for it of its own (the
+  maintainer's call, 2026-12-15). Both carry the theme's agent mark, and their tooltips say
+  what they read: each rule's text and each item's title, type, labels, description,
+  acceptance criteria and repro steps as last synced, in its own fence, with no tool. It
+  checks at most 60 items a press and 8 to one agent call, within the assignments' time
+  limit; items whose verdicts still hold are skipped. For every
   rule on every item the agent says **met**, **missed**, **unsure** or **doesn't apply**,
   with a one-line reason and a short quote from the item. The server looks for every quote,
   in full, in the item's own words (its title, labels, description and field values, never
@@ -1033,17 +1046,18 @@ no formats of its own.
   "doesn't apply" may instead name the item's type or a label. A verdict whose quote isn't
   there, or a "met" with no quote or one too short, is kept as unsure, with a note saying so.
   A "doesn't apply" with no evidence is kept as the agent said it, and counts as not known.
-  After a press, one compact figure says what came of it ("Judged 1 · 5 unchanged"), the
-  sentence in its tooltip; with no AI agent set up, **Choose an AI agent** opens Settings, AI
-  agent.
+  After a Find items to refine press, one compact figure says what it found ("Checked 3: 2
+  need more detail, 1 ready"), the sentence in its tooltip; with no AI agent set up,
+  **Choose an AI agent** opens Settings, AI agent.
 - **Readings are kept** in the cache (`rule_verdicts`, one per item and rule), keyed on the
   hash of the item's text as the agent read it and the rule's text, so an item is judged
   again only when one of those changes (an edited acceptance field, a description read
   later, a reworded rule); a verdict that no longer holds reads as
   not judged yet. Each says which agent judged it and when.
 - **On each item's page**, under the five rows, a **Ticket rules** heading starts a group of
-  its own, with **Check with AI agent** and one block a standard, one row a rule the Toil
-  project names: **Met**, **Missed**, **Unsure** or **Doesn't apply**, with the agent's
+  its own, with one block a standard, one row a rule the Toil project names (an item that
+  needs more detail, or whose rules nobody has checked yet, has **Refine with AI agent**
+  beside its verdict, which checks them first): **Met**, **Missed**, **Unsure** or **Doesn't apply**, with the agent's
   reason and "(Claude (sonnet)'s reading, 19 Nov 14:02 UTC)" on the row itself (principle
   4). Missed and unsure rows lead; met and doesn't-apply rows fold into one line ("3 rules
   don't apply"), opened on a press. Where Toil UI changed or discounted what the agent said, a
@@ -1110,7 +1124,7 @@ no formats of its own.
   sync never read), then Apply; the command, its shell and any advice for running it by hand
   are under a closed **Show the command**.
 - **The Backlog's Rules section** is the **Ticket rules** card, marked with an **AI agent's reading** badge beside
-  its heading (what that means is in its (i)): **Check with AI agent** for the open items listed,
+  its heading (what that means is in its (i)): **Find items to refine** for the open items listed,
   then one line a standard, the figure first, such as "**2** items miss Acceptance criteria as
   Given/When/Then, 1 unsure, 3 not judged yet", counting open items as the agent judged them;
   a standard with several rules is one line ("Steps to reproduce, expected result or actual
@@ -1549,8 +1563,8 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   Toil project name, Toil UI's own state, never in the Toil project file), and each starts on that
   agent if it can still answer, else on the default from Settings, AI agent (Claude, GitHub Copilot
   or Codex). With neither able to answer, nothing runs until you pick one: no task stands in an
-  agent nobody chose. The ticket rules' **Check with AI agent** starts on the same agent, and records
-  nothing, since it has no picker of its own. A few words beside **Answered by** say which: "last used on this Toil project",
+  agent nobody chose. The ticket rules' check (before a Refine, and on **Find items to refine**) starts on
+  the same agent, and records nothing, since it has no picker of its own. A few words beside **Answered by** say which: "last used on this Toil project",
   "your default", "pick one to start" or "picked for this chat". Picking another agent and asking
   updates the memory; a question that names no agent, or an answer that fails, is stopped or comes back empty, doesn't. Renaming a Toil project moves its
   memory, and a Toil project toil no longer has is forgotten on the next full sync. The sample
@@ -1744,7 +1758,14 @@ the run started on. An older link to an assignment's page opens the drawer.
 The steps are called the same thing everywhere: **Refine**, **Plan**, **Implement**,
 **Verify** and **Investigate**, on the screen, in these docs and in the agent's own
 prompts. Refine is the first: one press starts it, one form answers it, and one proposal
-applies it.
+applies it. Check, Refine and Answer are one step (the maintainer's call, 2026-12-15): a Refine
+first checks the item against the Toil project's ticket rules, in the one cheap call **Find items
+to refine** makes, wherever it is started (the item's page, a card's menu, the drawer, the
+command palette). An item that meets them, and passes the five checks, ends there: the start
+screen says **PAY-107 is Ready**, who checked it and that there is nothing to ask, with **Done**
+and **Plan it**, and no interview starts. Otherwise the interview and the rewrite follow. Where
+no AI agent can check yet (none picked for the Toil project), nothing is checked first: the
+Refine itself reads each rule with its verdict and judges the ones nobody has.
 
 **Where an item stands.** The item's page leads its AI agents part with one strip of the
 four steps, each in one state: not started, waiting for Start (a renewed step that runs code), queued,
@@ -1784,7 +1805,7 @@ asks**, which opens the settings below.
 
 | Step | What the agent does | What it can change |
 |---|---|---|
-| **Refine** | Asks you up to five questions, then rewrites the item for you to approve. It reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks its questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the form the ticket rules ask for. By default it goes on to the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
+| **Refine** | Checks the item against the ticket rules first; one that meets them is Ready, with nothing to ask. Otherwise it asks you up to five questions, then rewrites the item for you to approve. It reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks its questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the form the ticket rules ask for. By default it goes on to the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
 | **Plan** | Sizes the item, splits it if it is too big, checks for duplicates, and writes the build plan. Where Refine hasn't settled the acceptance criteria, it drafts them too (where it has, it builds on its rewrite instead). This step took in what Refine did | Nothing directly: the plan is kept where the Toil project says (below), and every change to the item is a proposal |
 | **Implement** | Finds the plan, takes its latest version, and builds it in the task's own folder: changes the code, and builds and tests it with the project's own commands | Files in the task's folder only. Committing, pushing and opening a pull request each wait for your press |
 | **Verify** | Reads what the branch changed against the plan and the item, runs the project's tests, and tries the change the way a person would (for a web app, in a browser) | Nothing: it reports what it found, and is told not to fix it |
@@ -1811,12 +1832,12 @@ asks**, which opens the settings below.
   placeholder in the rewrite.
 - **The rewrite is checked against the ticket rules before you apply it.** Once the run ends,
   Toil UI lays the proposed text over the item as last synced and asks your AI agent to judge
-  it against the Toil project's rules, in a call of its own (the judging Check with AI agent
+  it against the Toil project's rules, in a call of its own (the judging Find items to refine
   uses), so the agent that wrote it never grades it. Under the proposal one line says
   "Meets 4 of 4 ticket rules", or which rules it misses and why, labelled as that agent's
   reading with when; each rule it misses is also listed under **Still unknown**. Before the
-  check has run, while it runs, or when it failed, the line says so with a dash and **Check
-  again**, never "meets 0" (principle 12). A Toil project with no rules says it was checked
+  check has run, while it runs, or when it failed, the line says so with a dash and **Judge
+  it again** (or **Judge the rewrite**), never "meets 0" (principle 12). A Toil project with no rules says it was checked
   against none, with **Choose ticket rules**. Nothing is stored in the Backlog's verdicts: the
   check is about a proposal, not the item. A fix held to one rule is checked the same way.
 - **The rewrite** is a proposal with a **Not applied yet** chip, under the heading **Rewrite to

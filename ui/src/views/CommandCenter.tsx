@@ -53,7 +53,7 @@ import { drillClick, motionWelcome, useFocusArrival } from '../motion.ts';
 import { usePlain } from '../plain-words.ts';
 import { BLOCKED_WHY, notStarted, readinessAll, tally, THIN_WHY, VERDICT_PLAIN, VERDICTS, withRules, type Readiness, type ReadinessSettings, type Row, type RulesReading, type Verdict } from '../model/readiness.ts';
 import { lineWhat, matchesRef, missing, ruleLines, ruleName, unjudged } from '../rules.ts';
-import { CheckRulesButton } from '../components/check-rules.tsx';
+import { FindToRefineButton, type FoundSaid } from '../components/find-to-refine.tsx';
 import { Unread } from '../components/unread.tsx';
 import { Empty, EmptyLink } from '../components/empty.tsx';
 import type { Person, WorkItem } from '../toil.ts';
@@ -61,7 +61,7 @@ import { AgentMark } from '../components/agent-mark.tsx';
 import { Classify } from './Classify.tsx';
 import { RecommendRules } from './recommend-rules.tsx';
 import { OpenPanel, StatusChip, mixedTrackers } from '../components/bits.tsx';
-import { BulkResultLine, FunnelStep, LabelDialog, LabelMenu, PickBox, PickedBar, saidOf, useRefineLabel, type Said } from '../components/refine-funnel.tsx';
+import { BulkResultLine, FunnelStep, LabelDialog, LabelMenu, PickBox, PickedBar, RefinePickedButton, saidOf, useRefineLabel, useRefinePicked, type Said } from '../components/refine-funnel.tsx';
 import { useAssignments } from '../assign/live.ts';
 import { assignmentHref } from '../assign/views.tsx';
 import { REFINE_WAIT_WORDS, refineWaits, standsOf, type RefineWait } from '../assign/start.ts';
@@ -414,6 +414,10 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   const handed = scope.filter((l) => handedOff(l.item));
   const readyHanded = handed.filter((l) => l.readiness.verdict === 'ready');
   const [removing, setRemoving] = useState<WorkItem[] | null>(null);
+  // What Find items to refine came to, kept here so it stays on the Checked line once nothing is left to check.
+  const [found, setFound] = useState<FoundSaid | null>(null);
+  // Label to refine on the Needs more detail line: every item that needs more detail and isn't waiting or labelled yet.
+  const [labellingAll, setLabellingAll] = useState<WorkItem[] | null>(null);
   // Picking: a checkbox on each row that needs more detail, and one bar for what the picked ones get (principle 11).
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const now = (l: Line) => asWritten(toilProject.name, label, l.item);
@@ -421,6 +425,8 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   const pickable = shown.filter((l) => l.readiness.verdict === 'thin' && l.item.statusCategory !== 'DONE' && !waitingOn(l) && !(stands.get(l.item.id) && stands.get(l.item.id)!.kind !== 'to-start'));
   // Only what the list shows can be acted on: a pick the filters have since hidden is left out of the bar.
   const pickedLines = pickable.filter((l) => picked.has(l.item.id));
+  // Refine with AI agent for the picked items, from the Needs more detail line or the picked bar: one press either way.
+  const refining = useRefinePicked(setRefineSaid, () => setPicked(new Set()));
   const pickOne = (id: string, on: boolean) =>
     setPicked((p) => {
       const next = new Set(p);
@@ -470,8 +476,8 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
             name="Checked"
             help={<Help topic="ready-funnel" />}
             action={
-              rulesNamed && unchecked.length > 0 ? (
-                <CheckRulesButton items={unchecked.map((l) => l.item.id)} scope="list" label="Check the rest with AI agent" />
+              rulesNamed && (unchecked.length > 0 || found) ? (
+                <FindToRefineButton items={unchecked.map((l) => l.item.id)} said={found} onSaid={setFound} />
               ) : !rulesNamed && scope.length > 0 ? (
                 <NavButton href={`#/settings/rules/${encodeURIComponent(toilProject.name)}`} size="sm" data-choose-rules="">
                   Choose ticket rules
@@ -504,9 +510,19 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
                     </NavButton>
                   )}
                   {toRefine.length > 0 && (
-                    <NavButton href={verdictHref('thin')} size="sm" onClick={(e) => (setToList((n) => n + 1), drillClick(e))} data-show-thin="">
-                      Pick from the list
-                    </NavButton>
+                    <Button className="btn btn--sm" onPress={() => setLabellingAll(toRefine.map(now))} data-label-all="">
+                      Label to refine
+                    </Button>
+                  )}
+                  {/* Refine with AI agent is for the ones a person picks: with some picked, it starts them; else the list is where to pick. */}
+                  {pickedLines.length > 0 && refining.offered ? (
+                    <RefinePickedButton picked={pickedLines.map(now)} refining={refining} />
+                  ) : (
+                    toRefine.length > 0 && (
+                      <NavButton href={verdictHref('thin')} size="sm" onClick={(e) => (setToList((n) => n + 1), drillClick(e))} data-show-thin="">
+                        Pick from the list
+                      </NavButton>
+                    )
                   )}
                 </span>
               ) : undefined
@@ -557,7 +573,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
                         setSaid(null);
                         try {
                           const r = await startReady(plan);
-                          setSaid(typeof r === 'string' ? { line: r, tone: 'ok', started: plan.items, failed: [], skipped: [], fix: null } : r);
+                          setSaid(typeof r === 'string' ? { line: r, tone: 'ok', started: plan.items, failed: [], skipped: [], ready: [], fix: null } : r);
                         } catch (e) {
                           setSaid(saidOf(e));
                         } finally {
@@ -636,6 +652,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
           </p>
         )}
         <LabelDialog action="remove" items={removing ?? []} isOpen={removing !== null} onOpenChange={(o) => !o && setRemoving(null)} />
+        <LabelDialog action="add" items={labellingAll ?? []} isOpen={labellingAll !== null} onOpenChange={(o) => !o && setLabellingAll(null)} />
       </section>
 
       {/* No box around the table: its rows are the structure (ui/DESIGN.md), and a phone gets the width back. */}
@@ -716,7 +733,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
           <Empty message="No item matches these filters." action={<EmptyLink href={everything}>Show every item</EmptyLink>} />
         )}
         {/* What the picked items get, from one bar under the list (principle 11), never a button on every row. */}
-        <PickedBar picked={pickedLines.map(now)} onClear={() => setPicked(new Set())} onSaid={setRefineSaid} />
+        <PickedBar picked={pickedLines.map(now)} onClear={() => setPicked(new Set())} refining={refining} />
         {/* The started items, one quiet press under the list rather than mixed into it (principle 11). */}
         {startedCount > 0 && (
           <p className="backlog-started">
@@ -732,7 +749,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
 
 /**
  * The Rules section: the Ticket rules card (#657), one line a standard, each a button to the Ready check filtered to
- * the items that miss it, and "Check with AI agent" to judge the open items. Where the Toil project names no rules,
+ * the items that miss it, and "Find items to refine" to check the open items not checked yet. Where the Toil project names no rules,
  * the way to choose some.
  */
 function RulesSection({ open, settings, reading }: { open: WorkItem[]; settings: ReadinessSettings; reading: RulesReading | null }) {
@@ -779,7 +796,7 @@ function RulesSection({ open, settings, reading }: { open: WorkItem[]; settings:
       ) : (
         <>
           <p className="readiness-rules__check">
-            <CheckRulesButton items={open.map((i) => i.id)} scope="list" />
+            <FindToRefineButton items={open.map((i) => i.id)} />
           </p>
           {missed.length > 0 && (
             <ul className="plain readiness-rules__lines">

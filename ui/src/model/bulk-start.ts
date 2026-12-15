@@ -26,6 +26,8 @@ export interface BulkResult {
   failed: Array<{ item: string; why: string }>;
   /** The items left alone, each with the run to open. */
   skipped: LeftAlone[];
+  /** The items a Refine's check found Ready, so nothing was asked about them: no run, nothing to open. */
+  ready: string[];
   /** The action that fixes every failure at once, where one does: a sync of the Toil project. */
   fix: 'sync' | null;
 }
@@ -38,17 +40,26 @@ const firstSentence = (s: string) => /^.*?[.!?](?=\s|$)/.exec(s.trim())?.[0] ?? 
  * gives the same reason, the line says it once ("None started: Toil UI hasn't synced sample-team yet, so the agent has
  * no item to work on."), and a reason that names Sync now offers it beside the line.
  */
-export function bulkResult(o: { done: string; rest: string; started: string[]; failed: Array<{ item: string; why: string }>; skipped: LeftAlone[]; skippedWords: (n: number) => string }): BulkResult {
+export function bulkResult(o: { done: string; rest: string; started: string[]; failed: Array<{ item: string; why: string }>; skipped: LeftAlone[]; skippedWords: (n: number) => string; ready?: string[]; readyWords?: (n: number) => string }): BulkResult {
   const { started, failed, skipped } = o;
+  const ready = o.ready ?? [];
   const reasons = new Set(failed.map((f) => firstSentence(f.why)));
   const one = reasons.size === 1 ? [...reasons][0]! : null;
   const fix = failed.length > 0 && failed.every((f) => /\bSync now\b/.test(f.why)) ? 'sync' : null;
   const left = skipped.length ? `${o.skippedWords(skipped.length)}` : '';
+  // Items a check found Ready are said once, in a sentence of their own after the rest: nothing was asked about them.
+  const already = ready.length && o.readyWords ? ` ${o.readyWords(ready.length)}` : '';
   if (!failed.length) {
-    const line = started.length ? `${o.done}${left ? `, ${left}` : ''}.${o.rest ? ` ${o.rest}` : ''}` : left ? `Nothing new started: ${left}.` : `${o.done}.`;
-    return { line, tone: 'ok', started, failed, skipped, fix };
+    const line = started.length
+      ? `${o.done}${left ? `, ${left}` : ''}.${o.rest ? ` ${o.rest}` : ''}${already}`
+      : left
+        ? `Nothing new started: ${left}.${already}`
+        : already
+          ? already.trim()
+          : `${o.done}.`;
+    return { line, tone: 'ok', started, failed, skipped, ready, fix };
   }
   const why = one ?? 'each for its own reason, listed below.';
-  if (!started.length) return { line: `None started: ${why}`, tone: 'failed', started, failed, skipped, fix };
-  return { line: `${o.done}; ${failed.length === 1 ? '1 couldn\'t start' : `${failed.length} couldn't start`}: ${why}`, tone: 'partial', started, failed, skipped, fix };
+  if (!started.length) return { line: `None started: ${why}${already}`, tone: 'failed', started, failed, skipped, ready, fix };
+  return { line: `${o.done}; ${failed.length === 1 ? '1 couldn\'t start' : `${failed.length} couldn't start`}: ${why}${already}`, tone: 'partial', started, failed, skipped, ready, fix };
 }

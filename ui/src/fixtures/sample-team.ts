@@ -21,8 +21,15 @@ export { SAMPLE_AS_OF };
 
 export const SAMPLE_TEAM = sampleTeam(SAMPLE_AS_OF);
 
-/** The toil project file, as `~/.toil/projects/sample-team.json` would hold it. */
-export const SAMPLE_PROJECT_FILE = { ...SAMPLE_TEAM.toilProject, description: 'A whole sample team: two squads, six sprints, three releases and an AI agent. Nothing to set up.' };
+/**
+ * The toil project file, as `~/.toil/projects/sample-team.json` would hold it, with the three ticket rules Toil UI
+ * recommends (#657), so the Backlog's funnel can be walked from Find items to refine to Ready.
+ */
+export const SAMPLE_PROJECT_FILE = {
+  ...SAMPLE_TEAM.toilProject,
+  description: 'A whole sample team: two squads, six sprints, three releases and an AI agent. Nothing to set up.',
+  standards: { use: ['user-story', 'acceptance-checklist', 'bug-repro'] },
+};
 
 /**
  * A few backlog stories written the way a team means to write all of them: who it is for, what done means, and what
@@ -82,6 +89,13 @@ export const WELL_WRITTEN: Record<string, string> = {
     'Out of scope: comparing across categories.',
   ].join('\n'),
 };
+
+/**
+ * Backlog stories nobody has checked against the ticket rules when the sample opens, by title as above, so Find items to
+ * refine has work to do (the maintainer's call, 2026-12-15): three that need more detail, and one well written, which
+ * Refine on its own page finds Ready with nothing to ask. Every other item opens judged by the sample's scripted agent.
+ */
+export const UNCHECKED_AT_START: readonly string[] = ['Gift receipts for orders with a gift message', 'Birthday rewards for loyalty members', 'Dark mode for the storefront', 'Faster product images on slow connections'];
 
 /**
  * Backlog stories someone already handed back to their owner with the refinement label, by title as above: three

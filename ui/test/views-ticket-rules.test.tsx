@@ -50,17 +50,22 @@ describe('the rule rows on an item (#657)', () => {
     expect(within(box).getByRole('button', { name: 'Fix with AI agent: Acceptance criteria as a checklist' })).toBeTruthy();
   });
 
-  it('shows a rule not judged yet as a dash beside Check with AI agent, and judges it only on the press', async () => {
+  it('shows a rule not judged yet as a dash, with no Check button of its own: Refine with AI agent checks it first', async () => {
     await open(item('card-payments', 'corp-jira:PAY-107'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await waitFor(() => expect(document.querySelector('[data-rule-rows]')).not.toBeNull());
     expect(ruleRows()[0]).toMatch(/^–Written as a user story Not judged yetFrom Written as a user story/);
     expect(ruleRows()[1]).toMatch(/^–Acceptance criteria as a checklist Not judged yetFrom Acceptance criteria as a checklist/);
     expect(document.querySelector('[data-rule-state="unjudged"]')).not.toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Check with AI agent' }));
-    await waitFor(() => expect(ruleRows()[0]).toMatch(/Missed: .*scripted agent's reading/));
-    // The item needs more detail, so the panel offers one Refine, which reads every rule it misses, rather than a Fix on the row.
-    expect(within(panel('Ready for an agent?')).getByRole('button', { name: 'Refine with AI agent' })).toBeTruthy();
+    // Check, Refine and Answer are one step (the maintainer's call, 2026-12-15): no button checks the rules on its own
+    // (Check the workflow live is the Done state's live read, not the ticket rules).
+    expect(screen.queryAllByRole('button', { name: /^Check/ }).map((b) => b.textContent)).toEqual(['Check the workflow live']);
     expect(screen.queryByRole('button', { name: /^Fix with AI agent/ })).toBeNull();
+    // Rules not known yet: the panel offers Refine, whose start checks the rules first and goes on, since PAY-107 misses some.
+    await userEvent.click(within(panel('Ready for an agent?')).getByRole('button', { name: 'Refine with AI agent' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Start/ }));
+    await waitFor(() => expect(ruleRows()[0]).toMatch(/Missed: .*scripted agent's reading/));
+    expect(document.querySelector('[data-refine-ready]')).toBeNull();
   });
 
   it('tags a verdict Toil UI kept as unsure in a few words, with the full sentence one press in', async () => {
@@ -262,15 +267,15 @@ describe("the Backlog's Rules section (#657)", () => {
     expect(within(document.querySelector<HTMLElement>('[data-rule-filter]')!).getByRole('link', { name: /^Clear/ }).getAttribute('href')).not.toContain('rule=');
   });
 
-  it('judges the open items listed on a press, never on load, and the line then counts them', async () => {
+  it('finds the items to refine among the open items listed on a press, never on load, and the line then counts them', async () => {
     await open(RULES, { rules: fixtureStandards() });
-    const button = await screen.findByRole('button', { name: 'Check with AI agent' });
+    const button = await screen.findByRole('button', { name: 'Find items to refine' });
     expect(button.querySelector('[data-agent-mark]')).not.toBeNull();
-    expect(document.querySelector('[data-check-rules-status]')!.textContent).toBe('1 item not judged yet.');
+    expect(document.querySelector('[data-find-refine-status]')!.textContent).toBe('');
     await userEvent.click(button);
     // A compact figure, with the sentence in its title.
-    await waitFor(() => expect(document.querySelector('[data-check-rules-status]')!.textContent).toMatch(/^Judged 1 · \d+ unchanged$/));
-    expect(document.querySelector('[data-check-rules-status]')!.getAttribute('title')).toMatch(/judged 1 item\. \d+ items already judged/);
+    await waitFor(() => expect(document.querySelector('[data-find-refine-status]')!.textContent).toBe('Checked 1: 1 needs more detail, 0 ready'));
+    expect(document.querySelector('[data-find-refine-status]')!.getAttribute('title')).toMatch(/checked 1 item against the ticket rules/);
     expect(within(document.querySelector<HTMLElement>('[data-ticket-rules]')!).getByRole('link', { name: '2 items miss Acceptance criteria as a checklist, 1 unsure' })).toBeTruthy();
   });
 
@@ -280,7 +285,7 @@ describe("the Backlog's Rules section (#657)", () => {
     await open(RULES, { rules });
     const go = await screen.findByRole('link', { name: 'Choose an AI agent' });
     expect(go.getAttribute('href')).toBe('#/settings/agent');
-    expect(document.querySelector('[data-check-rules-status]')!.textContent).toBe('No AI agent is set up yet.');
+    expect(document.querySelector('[data-find-refine-status]')!.textContent).toBe('No AI agent is set up yet.');
   });
 
   it("marks the card as the AI agent's reading with a badge, and a rule leading Why not ready says so too", async () => {

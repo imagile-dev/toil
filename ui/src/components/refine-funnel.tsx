@@ -1,12 +1,15 @@
 /**
  * The Ready check as a funnel: every item not started yet is checked against the team's rules, the ones that need
  * more detail are handed back to their owner with a label or refined with an AI agent, and what is ready is
- * started. Four steps, one line each, each with at most one action (principle 11): **Checked** ("Check the rest with
- * AI agent" while some aren't), **Needs more detail** (pick them in the list), **Handed off** (the items carrying the
- * refinement label, and "Remove the label" for the ones that read Ready now) and **Ready** (Start N).
+ * started. Four steps, one line each, each with the actions its line needs and no more (principle 11): **Checked**
+ * ("Find items to refine" while some aren't, the maintainer's call, 2026-12-15), **Needs more detail** ("Label to
+ * refine" for every one of them, and "Refine with AI agent" for the ones picked in the list, else "Pick from the
+ * list"), **Handed off** (the items carrying the refinement label, and "Remove the label" for the ones that read Ready
+ * now) and **Ready** (Plan N).
  *
  * Picking is the list's own: a checkbox a row that needs more detail, and one bar for what the picked ones get,
- * "Label to refine" or "Refine with AI agent". A label is written only on a press after a screen that shows
+ * "Label to refine" or "Refine with AI agent", which checks them against the rules first and interviews only the
+ * ones that still need more detail. A label is written only on a press after a screen that shows
  * exactly what goes to which item (`LabelDialog`), through toil's write gate on the server (ui/server/labels.ts); the
  * sample shows the same screen and writes nothing. The label is a setting of the Toil project's, changed where it is
  * used: the Handed off step's menu, or the label screen's Change. Unknown is not zero: rules nobody has read are a
@@ -15,7 +18,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Checkbox, Dialog, Heading, Input, Label, Modal, ModalOverlay, TextField } from 'react-aria-components';
+import { Button, Checkbox, Dialog, Heading, Input, Label, Modal, ModalOverlay, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { useData } from '../data.ts';
 import { noteApplied } from '../applied.ts';
 import { commandLine } from '../proposal.ts';
@@ -25,6 +28,7 @@ import { refineLabelOf, DEFAULT_REFINE_LABEL, labelPlan, labelProblem, MAX_LABEL
 import { noteLabelled } from '../labelled.ts';
 import { useAssignments } from '../assign/live.ts';
 import { refineManyWith, NoAgentError } from '../assign/start.ts';
+import { useCheckFirst } from '../assign/check-first.ts';
 import { assignmentHref } from '../assign/views.tsx';
 import type { BulkResult } from '../model/bulk-start.ts';
 import { NavButton } from './nav-button.tsx';
@@ -419,30 +423,56 @@ export function BulkResultLine({ said }: { said: Said | null }) {
 }
 
 /**
- * The bar for the items a person picked: how many, and the two things they can get. "Refine with AI agent" starts a
- * Refine for each on the agent the Toil project starts on, which the queue runs as its limits allow; each interview
- * then waits under AI agents. What came of it is the Backlog's to show (`onSaid`), in the page's flow, since this bar
- * floats over the list.
+ * "Refine with AI agent" for the items a person picked: their check against the ticket rules in one pass, then a Refine
+ * for each that still needs more detail, on the agent the Toil project starts on, which the queue runs as its limits
+ * allow; each interview then waits under AI agents. What came of it is the Backlog's to show (`onSaid`), in the page's
+ * flow. The Needs more detail line and the picked bar both press it, so it is one press wherever it is made.
  */
-export function PickedBar({ picked, onClear, onSaid }: { picked: WorkItem[]; onClear: () => void; onSaid: (said: Said | null) => void }) {
+export function useRefinePicked(onSaid: (said: Said | null) => void, onClear: () => void): { refine: (items: readonly WorkItem[]) => Promise<void>; starting: boolean; offered: boolean; disabled: boolean } {
   const { toilProject, assignments: api } = useData();
-  // The items the label screen is about, kept as they were when it opened: the picks are cleared once they are labelled.
-  const [labelling, setLabelling] = useState<WorkItem[] | null>(null);
+  const check = useCheckFirst();
   const [starting, setStarting] = useState(false);
-  const refine = async () => {
+  const refine = async (items: readonly WorkItem[]) => {
     if (!api || api.disabled) return;
     setStarting(true);
     onSaid(null);
     try {
-      const r = await refineManyWith(api, toilProject.name)(picked.map((i) => i.id));
+      const r = await refineManyWith(api, toilProject.name, check)(items.map((i) => i.id));
       onSaid(r);
-      if (r.started.length || r.skipped.length) onClear();
+      if (r.started.length || r.skipped.length || r.ready.length) onClear();
     } catch (e) {
       onSaid(saidOf(e));
     } finally {
       setStarting(false);
     }
   };
+  return { refine, starting, offered: Boolean(api), disabled: starting || Boolean(api?.disabled) };
+}
+
+/** The button the picked items get, with the agent mark, from the Needs more detail line or the picked bar. */
+export function RefinePickedButton({ picked, refining, accent = false }: { picked: readonly WorkItem[]; refining: ReturnType<typeof useRefinePicked>; accent?: boolean }) {
+  if (!refining.offered) return null;
+  return (
+    <TooltipTrigger delay={300} closeDelay={150}>
+      <Button className={accent ? 'btn btn--accent btn--sm' : 'btn btn--sm'} onPress={() => void refining.refine(picked)} isDisabled={refining.disabled || picked.length === 0} data-refine-many="">
+        <AgentMark />
+        {refining.starting ? 'Starting…' : 'Refine with AI agent'}
+      </Button>
+      <Tooltip className="help-tooltip" offset={6}>
+        {`Checks the ${count(picked.length, 'picked item')} against the ticket rules first, in one pass. One that meets them is Ready, with nothing to ask; each of the others gets a Refine, which asks you up to five questions and rewrites it for you to apply.`}
+      </Tooltip>
+    </TooltipTrigger>
+  );
+}
+
+/**
+ * The bar for the items a person picked: how many, and the two things they can get, "Label to refine" and "Refine with
+ * AI agent" (`refining`, the Backlog's one `useRefinePicked`, so the press is the same one the Needs more detail line
+ * makes). What came of it is the Backlog's to show, in the page's flow, since this bar floats over the list.
+ */
+export function PickedBar({ picked, onClear, refining }: { picked: WorkItem[]; onClear: () => void; refining: ReturnType<typeof useRefinePicked> }) {
+  // The items the label screen is about, kept as they were when it opened: the picks are cleared once they are labelled.
+  const [labelling, setLabelling] = useState<WorkItem[] | null>(null);
   return (
     <div className="picked-bar" role="region" aria-label="Picked items" data-picked-bar="">
       {picked.length > 0 && (
@@ -454,12 +484,7 @@ export function PickedBar({ picked, onClear, onSaid }: { picked: WorkItem[]; onC
             <Button className="btn btn--sm" onPress={() => setLabelling(picked)} data-label-open="">
               Label to refine
             </Button>
-            {api && (
-              <Button className="btn btn--accent btn--sm" onPress={refine} isDisabled={starting || Boolean(api.disabled)} data-refine-many="">
-                <AgentMark />
-                {starting ? 'Starting…' : 'Refine with AI agent'}
-              </Button>
-            )}
+            <RefinePickedButton picked={picked} refining={refining} accent />
             <Button className="btn btn--quiet btn--sm" onPress={onClear} data-picked-clear="">
               Clear
             </Button>

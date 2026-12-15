@@ -121,7 +121,7 @@ describe("a Refine's rewrite in the drawer", () => {
     }, { timeout: 4000 });
     expect(check.textContent).toContain('Meets 2 of 2 ticket rules.');
     expect(check.textContent).toMatch(/'s reading, /);
-    expect(within(check).getByRole('button', { name: /Check again/ }).querySelector('.agent-mark, [data-agent-mark]')).not.toBeNull();
+    expect(within(check).getByRole('button', { name: /Judge it again/ }).querySelector('.agent-mark, [data-agent-mark]')).not.toBeNull();
     // While the rewrite waits, Apply and Dismiss settle the run.
     expect(screen.queryByRole('button', { name: 'Mark reviewed' })).toBeNull();
     // What became of the build plan, under Apply, with the press that shows it.
@@ -142,7 +142,7 @@ describe('the start dialog, opened on a step', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Refine with AI agent' }, { timeout: 4000 }));
     const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
     const step = dialog.querySelector<HTMLElement>('[data-assign-step="refine"]')!;
-    expect(step.textContent).toContain('Asks you up to five questions, then rewrites the item for you to approve.');
+    expect(step.textContent).toContain('Checks the item against your ticket rules first. One that meets them is Ready, with nothing to ask; otherwise it asks you up to five questions, then rewrites the item for you to approve.');
     // What it may change is its (i), which ends with the way to how Refine asks.
     expect(step.textContent).not.toContain('Nothing directly');
     expect(within(step).getByRole('button', { name: 'About Refine' })).toBeTruthy();
@@ -211,8 +211,11 @@ describe('How items are refined, in settings', () => {
 
 describe("the sample's backlog", () => {
   it('reads the well-written stories Ready, and leaves the thin ones for Refine', async () => {
-    await open('#/project/sample-team/command-center');
+    // sample-team names the recommended ticket rules; one well-written story nobody checked yet waits on Find items to refine.
+    await open('#/project/sample-team/command-center', { rules: fixtureStandards() });
     const tally = await screen.findByRole('group', { name: 'Open items by verdict' }, { timeout: 4000 });
+    await waitFor(() => expect(tally.querySelector('[data-verdict-tile="ready"] .readiness-tally-line__n')!.textContent).toBe('4'));
+    await userEvent.click(screen.getByRole('button', { name: /Find items to refine/ }));
     await waitFor(() => expect(tally.querySelector('[data-verdict-tile="ready"] .readiness-tally-line__n')!.textContent).toBe('5'));
     expect(Number(tally.querySelector('[data-verdict-tile="thin"] .readiness-tally-line__n')!.textContent)).toBeGreaterThan(5);
   }, 20_000);
@@ -225,7 +228,6 @@ describe('the Refine button on an item that needs more detail', () => {
     const view = async () => {
       await open(item('card-payments', 'corp-jira:PAY-107'), { rules, assignments: api });
       await waitFor(() => expect(document.querySelector('[data-rule-rows]')).not.toBeNull());
-      if (screen.queryByRole('button', { name: 'Check with AI agent' })) await userEvent.click(screen.getByRole('button', { name: 'Check with AI agent' }));
     };
     const note = async () =>
       waitFor(() => {

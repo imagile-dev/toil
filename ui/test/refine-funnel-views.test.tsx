@@ -36,19 +36,16 @@ describe("the Ready check's funnel", () => {
     await ready();
     expect(document.documentElement.dataset.theme).toBe('crate');
     expect([...funnel().querySelectorAll('.funnel__name')].map((n) => n.firstChild!.textContent)).toEqual(['Checked', 'Needs more detail', 'Handed off', 'Ready']);
-    // sample-team names no ticket rules: the five built-in checks read every item, and the step offers to choose some.
-    expect(step('checked').textContent).toContain('All 25 checked by the five built-in checks. No ticket rules yet.');
-    const choose = within(step('checked')).getByRole('link', { name: 'Choose ticket rules' });
-    expect(choose.getAttribute('href')).toBe('#/settings/rules/sample-team');
-    // Drawn as a button, since it is one: never a bare link in a line of text.
-    expect(choose.classList.contains('btn')).toBe(true);
-    expect(choose.classList.contains('btn--quiet')).toBe(false);
+    // sample-team names the recommended ticket rules, and opens with four of its backlog stories not checked yet.
+    expect(step('checked').textContent).toContain('21 of 25 checked against the ticket rules; 4 not checked yet.');
+    expect(within(step('checked')).getByRole('button', { name: /Find items to refine/ })).toBeTruthy();
     // Three of the sample's stories that need more detail carry the label already, so they are handed off, not counted again.
     // Every item that needs more detail is counted, as the list's own tally counts it; the ones handed off are said apart.
     expect(step('detail').textContent).toContain('19 need more detail, 3 already labelled.');
     expect(document.querySelector('[data-verdict-tile="thin"] .readiness-tally-line__n')!.textContent).toBe('19');
     expect(step('handed-off').textContent).toContain('to-refine on 4 items; 1 of them reads Ready now.');
-    expect(step('ready').textContent).toContain('5 ready to start');
+    // The well-written story nobody checked yet isn't counted ready: its rules aren't known (principle 12).
+    expect(step('ready').textContent).toContain('4 ready to start');
     expect(row('SHOP-132').querySelector('[data-handed-off]')!.textContent).toBe('Labelled to refine');
     expect(row('SHOP-135').querySelector('[data-handed-off]')!.textContent).toBe('Still labelled to refine');
     // A checkbox on each row that needs more detail, none on the rest: never a button on every row.
@@ -57,12 +54,63 @@ describe("the Ready check's funnel", () => {
     expect(row('SHOP-133').querySelector('button[data-label-open], button[data-refine-many]')).toBeNull();
   });
 
-  it("offers to check the rest with an AI agent where some items aren't checked against the ticket rules", async () => {
+  it('offers Choose ticket rules, as a button, where the Toil project names none', async () => {
+    await open('#/project/checkout-web/command-center', { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
+    await waitFor(() => expect(step('checked').textContent).toContain('All 2 checked by the five built-in checks. No ticket rules yet.'), { timeout: 4000 });
+    const choose = within(step('checked')).getByRole('link', { name: 'Choose ticket rules' });
+    expect(choose.getAttribute('href')).toBe('#/settings/rules/checkout-web');
+    // Drawn as a button, since it is one: never a bare link in a line of text.
+    expect(choose.classList.contains('btn')).toBe(true);
+    expect(choose.classList.contains('btn--quiet')).toBe(false);
+    expect(within(step('checked')).queryByRole('button', { name: /Find items to refine/ })).toBeNull();
+  });
+
+  it("finds the items to refine where some aren't checked against the ticket rules, and keeps what it found once none is left", async () => {
+    const user = userEvent.setup();
     await open('#/project/card-payments/command-center', { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
     await ready();
     expect(step('checked').textContent).toContain('2 of 3 checked against the ticket rules; 1 not checked yet.');
-    const check = within(step('checked')).getByRole('button', { name: /Check the rest with AI agent/ });
-    expect(check.querySelector('.agent-mark')).not.toBeNull();
+    const find = within(step('checked')).getByRole('button', { name: /Find items to refine/ });
+    expect(find.querySelector('.agent-mark')).not.toBeNull();
+    // No button of the funnel is called Check: the word only says what Find items to refine and Refine do.
+    expect(within(funnel()).queryAllByRole('button').filter((b) => /^Check\b/.test(b.textContent ?? ''))).toEqual([]);
+    await user.click(find);
+    await waitFor(() => expect(step('checked').querySelector('[data-find-refine-status]')!.textContent).toBe('Checked 1: 1 needs more detail, 0 ready'));
+    // Nothing left to check: the result stays, and the press goes.
+    expect(step('checked').textContent).toContain('All 3 checked against the ticket rules.');
+    expect(within(step('checked')).queryByRole('button', { name: /Find items to refine/ })).toBeNull();
+    expect(step('checked').querySelector('[data-find-refine-status]')!.getAttribute('title')).toMatch(/^The sample's scripted agent checked 1 item against the ticket rules: 1 needs more detail, 0 ready\./);
+    // PAY-107 reads Needs more detail, with the rules it misses in its row.
+    expect(row('PAY-107').querySelector('[data-verdict]')!.getAttribute('data-verdict')).toBe('thin');
+  });
+
+  it('labels every item that needs more detail from its line, after the screen that shows what will be written', async () => {
+    const user = userEvent.setup();
+    await open('#/project/sample-team/command-center', { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
+    await ready();
+    await user.click(within(step('detail')).getByRole('button', { name: 'Label to refine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Label to refine' });
+    // The 16 that need more detail and aren't labelled or waiting already: nothing written before the press.
+    const writes = [...dialog.querySelectorAll('[data-label-step][data-label-state="write"]')];
+    expect(writes.length).toBe(16);
+    expect(writes.every((tr) => tr.lastElementChild!.textContent === '+ to-refine')).toBe(true);
+    expect(dialog.querySelector('[data-sample-cannot-write]')!.textContent).toMatch(/^This is sample data/);
+  });
+
+  it('refines the picked items from the Needs more detail line, where Pick from the list was', async () => {
+    const user = userEvent.setup();
+    const api = fixtureAssignments({ delay: 1 });
+    await open('#/project/card-payments/command-center', { rules: fixtureStandards(), assignments: api });
+    await ready();
+    expect(within(step('detail')).getByRole('link', { name: 'Pick from the list' })).toBeTruthy();
+    const box = await waitFor(() => screen.getByRole('table').querySelector<HTMLElement>('[data-pick]')!);
+    await user.click(within(box).getByRole('checkbox'));
+    expect(within(step('detail')).queryByRole('link', { name: 'Pick from the list' })).toBeNull();
+    await user.click(within(step('detail')).getByRole('button', { name: /Refine with AI agent/ }));
+    // The check judged PAY-107 first, then its Refine started, since it still needs more detail.
+    expect((await within(step('detail')).findByText(/^Asked Codex to refine one item\./)).textContent).toMatch(/each waits for your answers under AI agents\.$/);
+    expect((await api.list('card-payments')).assignments.filter((a) => a.mode === 'refine' && a.id.startsWith('sample-new-'))).toHaveLength(1);
+    expect(step('checked').textContent).toContain('All 3 checked against the ticket rules.');
   });
 
   it('says the count is not known, never zero, until the ticket rules are read', async () => {

@@ -36,6 +36,7 @@ import { usePlain } from '../plain-words.ts';
 import './assign.css';
 import { homeShort } from '../home-path.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
+import { checkFirst, readyWords, type Checked } from './check-first.ts';
 
 /**
  * Where one agent's work opens (#697): its drawer, over the page the person is on when that is one of the toil project's
@@ -234,7 +235,7 @@ export function stepNote(j: Journey, m: AssignMode, now: string): string | null 
  * With `start`, it starts an assignment that waits for Start (a renewed step that runs code), whose item and step are fixed.
  */
 export function AssignForm({ item, list, start, mode: first, repo: firstRepo, direct = false, close, onDone }: { item: Pick<WorkItem, 'id' | 'title'>; list: AssignmentList; start?: Assignment; /** The step the form opens on ("Implement it" after a plan). */ mode?: AssignMode | undefined; /** The repository the form opens on, where the list has it: the one the step before worked in. */ repo?: string | null | undefined; /** Open on the consent screen, for a step that runs commands, when the step, agent and repository are settled. */ direct?: boolean; close: () => void; onDone: (a: Assignment) => void }) {
-  const { assignments: api, toilProject, byId, classification, now } = useData();
+  const { assignments: api, toilProject, byId, classification, now, rules } = useData();
   const plain = usePlain();
   const usable = list.adapters.filter((a) => !a.problem);
   const j = journey(list.assignments, item.id, { ready: useReadsReady(item.id) });
@@ -256,6 +257,10 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const workIn = verifyIn ?? repo;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // A Refine checks the item against the ticket rules first (./check-first.ts): while it does, and what it found when
+  // the item reads Ready, which ends the Refine with nothing to ask.
+  const [checking, setChecking] = useState(false);
+  const [readyAfter, setReadyAfter] = useState<Checked | null>(null);
   const code = worksInCode(mode);
   const info = modeInfo(mode, plain.on);
   const choice = list.adapters.find((a) => a.name === adapter);
@@ -296,6 +301,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const waiting = Boolean(api?.findings) && !checked && !findingsError;
   const canSend = Boolean(api && !api.disabled && adapter !== null && !choice?.problem && !codeOff && !sandboxOff && !stopped && !waiting && !busy && (!code || workIn !== null));
   const whole = byId.get(item.id);
+  const key = whole ? shortKey(whole) : item.id;
   const folder = folderOf(list, item.id, code ? workIn : null, start);
   const branch = branchOf(list, item.id, code ? workIn : null, start);
   // The consent screen takes the form's place, so focus goes to its heading: a keyboard or a screen reader lands on what changed, not on a button that is gone.
@@ -309,6 +315,20 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
     setBusy(true);
     setProblem(null);
     try {
+      // A new Refine checks first: an item that meets the ticket rules is Ready, and nobody is interviewed about it.
+      if (!start && mode === 'refine') {
+        setChecking(true);
+        let c: Checked;
+        try {
+          c = await checkFirst({ ids: [item.id], rules, settings: toilProject.readiness, byId });
+        } catch (e) {
+          setProblem(`Couldn't check ${key} against the ticket rules first, so nothing started: ${e instanceof Error ? e.message : String(e)}`);
+          return;
+        } finally {
+          setChecking(false);
+        }
+        if (c.ready.includes(item.id)) return setReadyAfter(c);
+      }
       const a = start
         ? await api.start(start.id, adapter, code ? true : undefined, code && workIn ? workIn : undefined)
         : await api.assign({ toilProject: toilProject.name, item: item.id, mode, adapter, ...(code && workIn ? { repo: workIn } : {}), ...(code ? { consent: true } : {}), ...(mode === 'refine' ? { withPlan } : {}) });
@@ -353,6 +373,34 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
       )}
     </>
   );
+
+  if (readyAfter) {
+    return (
+      <div className="assign-form" data-refine-ready="">
+        <Heading slot="title" level={2} id="assign-title">
+          {key} is Ready
+        </Heading>
+        <p className="note">
+          <ItemLink id={item.id} /> {item.title}
+        </p>
+        <p role="status">{readyWords(readyAfter)}</p>
+        {readyAfter.judged?.notes.map((n) => (
+          <p key={n} className="note" role="note">
+            {n}
+          </p>
+        ))}
+        <div className="assign-actions assign-actions--sticky">
+          <Button className="btn btn--accent" onPress={close} data-refine-ready-done="">
+            Done
+          </Button>
+          {/* The next step for a ready item is its plan: the same form, on Plan. */}
+          <Button className="btn" onPress={() => (setReadyAfter(null), setMode('plan'), setPickStep(false))} data-refine-ready-plan="">
+            Plan it
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (asking && code) {
     return (
@@ -424,7 +472,6 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
     );
   }
 
-  const key = whole ? shortKey(whole) : item.id;
   const nothingFound = checked && !sandboxOff && shown.length === 0 && !findingsError && !cloneSaid;
   // Where each step stands on this item, as the strip says it: a step done says so with its time, so running it again is a
   // choice rather than an accident; one that waits on the person says what waits (#709).
@@ -578,6 +625,11 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
       </p>
       {list.settings.problem && <p className="failure">{list.settings.problem}</p>}
       {api?.disabled && <p className="failure">{api.disabled}</p>}
+      {checking && (
+        <p className="note" role="status" data-refine-checking="">
+          Checking {key} against the ticket rules first…
+        </p>
+      )}
       {problem && (
         <p role="alert" className="failure">
           {problem}
@@ -592,7 +644,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         ) : (
           <Button type="submit" className="btn btn--accent" isDisabled={!canSend} data-assign-start="">
             <AgentMark />
-            {busy ? 'Sending…' : start || chosen ? 'Start' : 'Send to AI agent'}
+            {checking ? 'Checking…' : busy ? 'Sending…' : start || chosen ? 'Start' : 'Send to AI agent'}
           </Button>
         )}
         <Button className="btn" onPress={close}>
@@ -666,11 +718,13 @@ export function AssignButton({ item }: { item: Pick<WorkItem, 'id' | 'title'> })
 }
 
 /**
- * "Refine with AI agent" for one item that needs more detail: the start screen, on Refine. One button where the
- * item's Ready check says what is missing, instead of one a row (principle 11): a Refine reads every check and rule
- * the item misses, so a second button for one rule would only ask for half of the same rewrite.
+ * "Refine with AI agent" for one item that needs more detail, or whose ticket rules nobody has judged yet: the start
+ * screen, on Refine. Its Start checks the item against the rules first (./check-first.ts), so it is the only button an
+ * item needs (the maintainer's call, 2026-12-15): one that meets them ends Ready with nothing to ask. One button where
+ * the item's Ready check says what is missing, instead of one a row (principle 11): a Refine reads every check and
+ * rule the item misses, so a second button for one rule would only ask for half of the same rewrite.
  */
-export function RefineButton({ item, primary = false }: { item: Pick<WorkItem, 'id' | 'title'>; primary?: boolean }) {
+export function RefineButton({ item, primary = false, open, onOpenChange }: { item: Pick<WorkItem, 'id' | 'title'>; primary?: boolean; /** Its dialog, held by the page, so the screen that says the item is Ready stays up once the item reads Ready and the page would hide the button. */ open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const { assignments: api, toilProject } = useData();
   const { list } = useAssignments(toilProject.name);
   if (!api) return null;
@@ -689,7 +743,7 @@ export function RefineButton({ item, primary = false }: { item: Pick<WorkItem, '
       </p>
     );
   return (
-    <DialogTrigger>
+    <DialogTrigger {...(onOpenChange ? { isOpen: open ?? false, onOpenChange } : {})}>
       <Button className={primary ? 'btn btn--accent btn--sm' : 'btn btn--sm'} data-refine-open="">
         <AgentMark />
         Refine with AI agent
