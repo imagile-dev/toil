@@ -215,7 +215,8 @@ The request it sent was
   toil project came from, a checked-in one included, as a repository's own notes for agents
   do; they bring no tool, write or permission. Read them with `toil projects show
   <toil-project> --select toilProject.steps`. Only a person saves them, in Toil UI's settings
-  or with `toil projects steps set <toil-project>` in their own terminal: `--instructions` or
+  or with `toil projects steps set <toil-project>` in their own terminal (an agent's
+  `projects import` of a toil project with `steps` is refused for the same reason): `--instructions` or
   `--refine-guide` chooses a text, given with `--input-file <file>` or `--text`, or removed
   with `--clear`; `--plan-storage <repo|item|private|default>`, `--refine-with-plan
   <true|false>` and `--refine-label <label>` set the rest. `toil projects steps plan

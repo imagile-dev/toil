@@ -282,7 +282,9 @@ TOIL_CONN_OCP_PROD_TOKEN=...
   instructions and the guide reach an agent as its instructions wherever the toil project
   comes from, a checked-in one included (the maintainer's call, 2026-12-15, CLAUDE.md
   principle 2). A person sets it with `toil projects steps set`, on the CLI or in Toil UI's
-  settings; it is never served over MCP. Toil UI's sandbox switch is not here: it governs only
+  settings; it is never served over MCP, and over MCP (or the API with no person answering)
+  `projects import` refuses a toil project that brings a `steps` key into your folder or
+  replaces one of yours that holds one. Toil UI's sandbox switch is not here: it governs only
   Toil UI's own runs, so it stays in Toil UI's data folder.
 - **Remotes are only for matching.** toil never contacts a remote URL. Before storing,
   comparing or printing one, toil strips any userinfo
