@@ -81,6 +81,37 @@ describe('the label commands', () => {
   });
 });
 
+// The sample plays Apply (#709's follow-up): the one write it keeps is a Clarify's rewrite, sent as `jira issue update`
+// with allowWrite. That rewrite names a write command execute() serves, with input its schema accepts, and the sample
+// answers it only as a write.
+describe("the sample's kept write", () => {
+  it("is a Clarify rewrite toil's registry accepts, answered only as a write", async () => {
+    const { sampleQueue } = await import('../src/fixtures/assignments.ts');
+    const { keepsAsSampleWrite, resetSampleWrites } = await import('../src/fixtures/sample-writes.ts');
+    const s = sampleQueue(undefined, { delay: 0 });
+    await s.ready;
+    const queue = s.queue;
+    const until = async (id: string) => {
+      for (let i = 0; i < 400 && ['queued', 'working'].includes(queue.get(id).state); i++) await new Promise((r) => setTimeout(r, 5));
+      return queue.get(id);
+    };
+    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'clarify', adapter: 'codex' });
+    await until(a.id);
+    queue.interview(a.id, [{ kind: 'edit', text: 'A customer, so that the sale holds' }, { kind: 'edit', text: 'It goes through once, and a receipt' }, { kind: 'edit', text: 'Saved cards' }]);
+    const p = (await until(a.id)).proposals.find((x) => x.id.endsWith(':clarify'))!;
+    expect(p.command).toBe('jira issue update');
+    expect(keepsAsSampleWrite(p.command!, p.input!)).toBe(true);
+    const def = byName.get(p.command!)!;
+    expect(def.writes).toBe(true);
+    const result = new Validator(def.inputSchema as object, '2020-12', false).validate({ ...p.input, allowWrite: true });
+    expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+    const { execute: fixture } = fixtureExecute();
+    expect((await fixture(p.command!, p.input!, { readOnly: true, caller: 'toil-ui' })).ok).toBe(false);
+    expect((await fixture(p.command!, { ...p.input, allowWrite: true }, { caller: 'toil-ui' })).ok).toBe(true);
+    resetSampleWrites();
+  });
+});
+
 describe('the dashboards', () => {
   it('ask only for calls the fixture answers, all read-only, and ask for every one', async () => {
     const fixture = fixtureExecute();

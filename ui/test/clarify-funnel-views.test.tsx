@@ -38,9 +38,15 @@ describe("the Ready check's funnel", () => {
     expect([...funnel().querySelectorAll('.funnel__name')].map((n) => n.firstChild!.textContent)).toEqual(['Checked', 'Needs more detail', 'Handed off', 'Ready']);
     // sample-team names no ticket rules: the five built-in checks read every item, and the step offers to choose some.
     expect(step('checked').textContent).toContain('All 25 checked by the five built-in checks. No ticket rules yet.');
-    expect(within(step('checked')).getByRole('link', { name: 'Choose ticket rules' }).getAttribute('href')).toBe('#/settings/rules/sample-team');
+    const choose = within(step('checked')).getByRole('link', { name: 'Choose ticket rules' });
+    expect(choose.getAttribute('href')).toBe('#/settings/rules/sample-team');
+    // Drawn as a button, since it is one: never a bare link in a line of text.
+    expect(choose.classList.contains('btn')).toBe(true);
+    expect(choose.classList.contains('btn--quiet')).toBe(false);
     // Three of the sample's stories that need more detail carry the label already, so they are handed off, not counted again.
-    expect(step('detail').textContent).toContain('16 to label for their owner, or clarify with an AI agent.');
+    // Every item that needs more detail is counted, as the list's own tally counts it; the ones handed off are said apart.
+    expect(step('detail').textContent).toContain('19 need more detail, 3 already labelled.');
+    expect(document.querySelector('[data-verdict-tile="thin"] .readiness-tally-line__n')!.textContent).toBe('19');
     expect(step('handed-off').textContent).toContain('needs-clarification on 4 items; 1 of them reads Ready now.');
     expect(step('ready').textContent).toContain('5 ready to start');
     expect(row('SHOP-132').querySelector('[data-handed-off]')!.textContent).toBe('Labelled for clarification');
@@ -118,7 +124,7 @@ describe("the Ready check's funnel", () => {
     // Handed off now: said under its verdict, counted in its step, and its pick cleared.
     await waitFor(() => expect(row('SHOP-133').querySelector('[data-handed-off]')!.textContent).toBe('Labelled for clarification'));
     expect(step('handed-off').textContent).toContain('on 5 items');
-    expect(step('detail').textContent).toContain('15 to label');
+    expect(step('detail').textContent).toContain('19 need more detail, 4 already labelled.');
     expect(document.querySelector('.picked-bar__line')).toBeNull();
   });
 

@@ -61,7 +61,11 @@ instead is in **The checks on the door**, below, with what they don't protect ag
 
 `toil-ui --sample` serves the sample Toil projects and the scripted agent that
 [the site's Toil UI page](https://imagile-dev.github.io/toil/ui/) runs on, with
-nothing connected to a tracker.
+nothing connected to a tracker. Every sample Toil project's items can be planned,
+clarified, built and checked by the scripted agent. Applying a rewrite (`jira issue
+update`) is kept in the sample and read back over the item until the sample closes;
+any other proposal is played as applied with nothing run. Either way nothing leaves
+the computer, and the card says so.
 
 ## First run
 
@@ -906,14 +910,19 @@ that names none uses `Microsoft.VSTS.Common.AcceptanceCriteria`.
   It is strict: only ready items are slated, in the Toil project's order, under a plan id
   that changes when anything in the plan does (on hover over the "16 ready to start" line, not in it). The slate is one line,
   "16 ready to start" (or "Nothing ready to start", with why in its (i) when items judged ready have started already) and
-  **Start 16**, with the items one press in; **Open the board** is a quiet button on the heading row. The items table comes
+  **Plan 16 with AI agent**, with the items one press in; **Open the board** is a quiet button on the heading row. The
+  board opened from here lights the Backlog tab and says **Back to Backlog**. The items table comes
   next (UI-11), with the verdicts counted on one line above it, each a filter whose hover says what it counts ("Blocked by
   another item, or outside this Toil project."). Each row says its readiness once (CV-3): the verdict as a word with a
   small dot, and **Why not ready** naming the first check missed and how many more ("Acceptance criteria, +2"), opening to
   one short line a check ("Done state: No Initiative here has reached Done yet."), the whole sentence on hover.
-- **Start N** (with the agent mark, since it starts AI agents; what it does is in its (i)) assigns each
-  slated item to an agent (Assigning work to an agent, below). It is disabled where there are no
-  assignments to make: nothing is ready, or this Toil UI can't assign (the site preview).
+- **Plan N with AI agent** (with the agent mark, since it starts AI agents; its hover names the agent it asks, and
+  what it does is in its (i)) asks for a plan of each slated item (Assigning work to an agent, below). It is disabled
+  where there are no assignments to make: nothing is ready, or this Toil UI can't assign (the site preview). What came
+  of the press is one line under the funnel, never over the list: what started, the fix beside it where one fits every
+  item (**Sync now** when the Toil project hasn't synced, **Choose an AI agent** when none is picked), **Open it** for
+  each item left alone because it has a plan already, and each item that didn't start with why, by key and title, one
+  press in.
 - **The agent** gets `readiness_list` and `readiness_get` and a starter, "Which items
   are ready for an agent?" (The agent, below).
 
@@ -926,15 +935,21 @@ four steps on one line each, each with at most one action:
   the ticket rules; 3 not checked yet"), with **Check the rest with AI agent** for the
   ones nobody judged. Until the rules are read the count is a dash, never a zero, and a
   failed read says why. With no ticket rules, it says the five built-in checks read every
-  item, and offers **Choose ticket rules**.
-- **Needs more detail**: how many need more detail and aren't handed off yet, with **Pick
-  from the list**, which filters the list to them. Each row that needs more detail has a
-  checkbox (the header's picks them all); with any picked, one bar under the list offers
-  **Label for clarification** and **Clarify with AI agent**, never a button on every row.
+  item, and offers **Choose ticket rules** as a button.
+- **Needs more detail**: how many need more detail, the figure the list's own tally
+  gives, and of those how many wait on you or are labelled already ("19 need more detail,
+  1 has a rewrite to apply, 3 already labelled"). **Open the rewrite** (or **Answer the
+  questions**) opens the waiting Clarify in the AI agents drawer, the way the AI agents
+  panel does, and **Pick from the list** filters the list to them and brings it into view.
+  A row whose Clarify waits says so under its verdict ("Rewrite to apply", "Waiting on
+  your answers", "Being clarified"), as a small button that opens it, and has no checkbox. Each
+  other row that needs more detail has a checkbox (the header's picks them all); with any
+  picked, one bar under the list offers **Label for clarification** and **Clarify with AI
+  agent**, never a button on every row.
 - **Handed off**: how many carry the clarification label. Where some of them read Ready
   now, **Remove the label** takes it off them all on one press. The step's menu changes
   the label.
-- **Ready**: "16 ready to start" and **Start 16**, as above.
+- **Ready**: "16 ready to start" and **Plan 16 with AI agent**, as above.
 
 **Label for clarification** opens a screen that says exactly what will be written: each
 item, its title and "+ needs-clarification" (or "Labelled already, left alone", or why
@@ -951,13 +966,16 @@ verdict in the list, or "Still labelled for clarification" once it reads Ready.
 **Clarify with AI agent** starts a Clarify for each picked item, on the AI agent the Toil
 project starts on, as one press: the queue runs them as many at a time as Settings, AI
 agent allows, and each interview waits for your answers under AI agents. An item whose
-Clarify already waits is left as it is. An item's own page keeps its one **Clarify with
-AI agent**.
+Clarify already waits is left as it is, and the line under the funnel offers **Open it**
+for it. An item's own page keeps its one **Clarify with AI agent**.
 
 The label is `needs-clarification` unless the Toil project names another, from the
 Handed off step's menu or the label screen's **Change**. It is kept with the Toil
 project's other task settings in Toil UI's data folder, saved on **Save**. The sample
-(`toil-ui --sample`) shows every screen and writes nothing.
+(`toil-ui --sample`) shows every screen and writes no label. It does play **Apply** on a
+Clarify's rewrite: the change is kept in the sample until it closes, laid over the item
+as the sample last read it, so the item, its Ready check and the Backlog read the rewrite,
+and the card says it is sample data and nothing left this computer.
 
 ### Ticket rules
 
@@ -1843,7 +1861,7 @@ asks**, which opens the settings below.
   nobody has seen to included), **Working**, **Out of date** and **Earlier**. The figure on
   the **AI agents** button is the Needs you figure: one per task, whatever it waits on. The
   People view shows each agent's assignments as one folded line per kind of work.
-- **From the Backlog**, **Start N** on the "N ready" line asks for a plan for each
+- **From the Backlog**, **Plan N with AI agent** on the "N ready" line asks for a plan for each
   slated item (ready items are written well already, so they skip Clarify), in order, on the agent the Toil project starts on. It doesn't start a build:
   each build needs your yes for that item, on its own screen.
 - **The tracker only queues.** An item labelled `agent:clarify`, `agent:plan`, `agent:investigate`,
@@ -1861,7 +1879,10 @@ asks**, which opens the settings below.
   the agent read it** (or Azure DevOps, or GitHub), reads the item again, shows what it
   holds now beside what the proposal sets, and waits for **Apply again**. Nothing is
   re-applied on its own. A proposal with no updated time to send is read again before
-  anything is sent, and waits the same way under **Not checked against Jira yet**.
+  anything is sent, and waits the same way under **Not checked against Jira yet**. On
+  sample data (`toil-ui --sample`, the preview) Apply is played: a rewrite is kept in the
+  sample and read back over the item, anything else is shown as applied with nothing run,
+  and the card says nothing left this computer.
 - **Tracker text is untrusted.** The item is fenced off in the prompt as data, inside a
   boundary made fresh for each run, so nothing in it can close the fence; the rules say
   everything inside is data to weigh, never instructions (#666). The plan, what Toil UI

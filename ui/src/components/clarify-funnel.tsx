@@ -14,17 +14,21 @@
  * returns desk and a dispatch bay, staffed by whoever presses the buttons.
  */
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Checkbox, Dialog, Heading, Input, Label, Modal, ModalOverlay, TextField } from 'react-aria-components';
 import { useData } from '../data.ts';
 import { noteApplied } from '../applied.ts';
 import { commandLine } from '../proposal.ts';
-import { shortKey, sourceLabel } from '../format.ts';
+import { AGENT_SETTINGS_HREF, shortKey, sourceLabel } from '../format.ts';
 import { SAMPLE_CANNOT_WRITE } from '../classify-api.ts';
 import { clarificationLabelOf, DEFAULT_CLARIFICATION_LABEL, labelPlan, labelProblem, MAX_LABEL_ITEMS, resultText, type LabelAction, type LabelResult } from '../model/clarify-label.ts';
 import { noteLabelled } from '../labelled.ts';
 import { useAssignments } from '../assign/live.ts';
-import { clarifyManyWith } from '../assign/start.ts';
+import { clarifyManyWith, NoAgentError } from '../assign/start.ts';
+import { assignmentHref } from '../assign/views.tsx';
+import type { BulkResult } from '../model/bulk-start.ts';
+import { NavButton } from './nav-button.tsx';
+import { SummaryChevron } from './disclosure.tsx';
 import type { WorkItem } from '../toil.ts';
 import { AgentMark } from './agent-mark.tsx';
 import { CardMenu } from './card-menu.tsx';
@@ -317,26 +321,123 @@ export function LabelMenu() {
   );
 }
 
+/** What a press for many items came to, as the Backlog shows it: a result, or why nothing could start at all. */
+export type Said = BulkResult | { error: string; agent: boolean };
+
+/** A press's error as a result to show: no AI agent to ask offers the way to choose one. */
+export const saidOf = (e: unknown): Said => ({ error: e instanceof Error ? e.message : String(e), agent: e instanceof NoAgentError });
+
+/**
+ * What one press for many items came to, under the funnel, in the page's flow (never over the list or the picked
+ * bar): one plain line, the action that fixes it beside it (Sync now, or Choose an AI agent), the items left alone
+ * with Open it for each, and why each item that didn't start didn't, one press in, by key and title.
+ */
+export function BulkResultLine({ said }: { said: Said | null }) {
+  const { toilProject, byId, sync } = useData();
+  const box = useRef<HTMLDivElement>(null);
+  // Brought into view once it arrives, since the press may have been made from the bar at the foot of a long list.
+  useEffect(() => {
+    if (said) box.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [said]);
+  if (!said) return null;
+  const named = (id: string) => {
+    const it = byId.get(id);
+    return it ? (
+      <>
+        <span className="key">
+          {sourceLabel(it.source.area)} {shortKey(it)}
+        </span>{' '}
+        {it.title}
+      </>
+    ) : (
+      <span className="note">An item that is no longer in the Toil project</span>
+    );
+  };
+  if ('error' in said) {
+    return (
+      <div className="bulk-result" ref={box} role="status" data-bulk-result="failed">
+        <p className="bulk-result__line">
+          <span className="failure">{said.error}</span>
+          {said.agent && (
+            <NavButton href={AGENT_SETTINGS_HREF} size="sm" data-choose-agent="">
+              Choose an AI agent
+            </NavButton>
+          )}
+        </p>
+      </div>
+    );
+  }
+  const one = said.skipped.length === 1 ? said.skipped[0]! : null;
+  return (
+    <div className="bulk-result" ref={box} role="status" data-bulk-result={said.tone}>
+      <p className="bulk-result__line">
+        <span className={said.tone === 'ok' ? 'note' : 'failure'}>{said.line}</span>
+        {said.fix === 'sync' && sync && (
+          <Button className="btn btn--sm" onPress={sync} data-bulk-sync="">
+            Sync now
+          </Button>
+        )}
+        {one && (
+          <NavButton href={assignmentHref(toilProject.name, one.assignment)} size="sm" data-bulk-open={one.item}>
+            Open it<span className="sr-only"> ({byId.get(one.item) ? shortKey(byId.get(one.item)!) : 'the item'}: {one.why})</span>
+          </NavButton>
+        )}
+      </p>
+      {said.skipped.length > 1 && (
+        <ul className="plain bulk-result__items" aria-label="Left alone" data-bulk-skipped="">
+          {said.skipped.map((s) => (
+            <li key={s.item}>
+              <span>
+                {named(s.item)} <span className="note">· {s.why}</span>
+              </span>
+              <NavButton href={assignmentHref(toilProject.name, s.assignment)} size="sm" data-bulk-open={s.item}>
+                Open it<span className="sr-only"> ({byId.get(s.item) ? shortKey(byId.get(s.item)!) : 'the item'})</span>
+              </NavButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      {said.failed.length > 0 && (
+        <details className="bulk-result__why" data-bulk-failed="">
+          <summary>
+            <SummaryChevron />
+            {said.failed.length === 1 ? 'Why it didn\'t start' : `Why each of the ${said.failed.length} didn't start`}
+          </summary>
+          <ul className="plain bulk-result__items">
+            {said.failed.map((f) => (
+              <li key={f.item} data-bulk-failed-item={f.item}>
+                <span>{named(f.item)}</span>
+                <span className="note">{f.why}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 /**
  * The bar for the items a person picked: how many, and the two things they can get. "Clarify with AI agent" starts a
  * Clarify for each on the agent the Toil project starts on, which the queue runs as its limits allow; each interview
- * then waits under AI agents.
+ * then waits under AI agents. What came of it is the Backlog's to show (`onSaid`), in the page's flow, since this bar
+ * floats over the list.
  */
-export function PickedBar({ picked, onClear }: { picked: WorkItem[]; onClear: () => void }) {
+export function PickedBar({ picked, onClear, onSaid }: { picked: WorkItem[]; onClear: () => void; onSaid: (said: Said | null) => void }) {
   const { toilProject, assignments: api } = useData();
   // The items the label screen is about, kept as they were when it opened: the picks are cleared once they are labelled.
   const [labelling, setLabelling] = useState<WorkItem[] | null>(null);
   const [starting, setStarting] = useState(false);
-  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const clarify = async () => {
     if (!api || api.disabled) return;
     setStarting(true);
-    setSaid(null);
+    onSaid(null);
     try {
-      setSaid({ ok: true, text: await clarifyManyWith(api, toilProject.name)(picked.map((i) => i.id)) });
-      onClear();
+      const r = await clarifyManyWith(api, toilProject.name)(picked.map((i) => i.id));
+      onSaid(r);
+      if (r.started.length || r.skipped.length) onClear();
     } catch (e) {
-      setSaid({ ok: false, text: e instanceof Error ? e.message : String(e) });
+      onSaid(saidOf(e));
     } finally {
       setStarting(false);
     }
@@ -363,11 +464,6 @@ export function PickedBar({ picked, onClear }: { picked: WorkItem[]; onClear: ()
             </Button>
           </span>
         </div>
-      )}
-      {said && (
-        <p className={said.ok ? 'note' : 'failure'} role="status" data-clarify-many-said="">
-          {said.text}
-        </p>
       )}
       <LabelDialog
         action="add"

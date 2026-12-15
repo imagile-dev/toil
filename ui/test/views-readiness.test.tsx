@@ -86,7 +86,7 @@ describe('the readiness gate (#307)', () => {
     // The Command Center is the Backlog tab (#657), its Ready check the section it opens on, and the board a drill-in from it.
     expect(within(tabs('card-payments')).getByRole('link', { name: /^Backlog/ }).getAttribute('aria-current')).toBe('page');
     expect(document.querySelector('[data-backlog-section="ready"]')!.getAttribute('aria-current')).toBe('page');
-    expect(document.querySelector('[data-open-board]')!.getAttribute('href')).toBe('#/project/card-payments/board');
+    expect(document.querySelector('[data-open-board]')!.getAttribute('href')).toBe('#/project/card-payments/board?from=backlog');
     const tally = screen.getByRole('group', { name: 'Open items by verdict' });
     // Until the ticket rules are read an item that passes the rest is "rules not read yet", never ready (principle 12).
     // The figures count the list as it opens, the items not started yet, so each is the rows its button keeps.
@@ -104,7 +104,7 @@ describe('the readiness gate (#307)', () => {
     expect(slate.querySelector('details > summary')!.textContent).toBe("Which one, in the Toil project's order");
     // The plan's id is a hover away, never in the sentence.
     expect(slate.querySelector('[title^="Plan "]')!.getAttribute('title')).toMatch(/^Plan [0-9a-f]{8}$/);
-    const start = within(slate).getByRole('button', { name: 'Start 1 ready item' });
+    const start = within(slate).getByRole('button', { name: 'Plan 1 ready item with AI agent' });
     expect(start.hasAttribute('disabled')).toBe(true);
     expect(slate.textContent).toContain('This view has no AI agent runs, so it shows the plan it would start.');
     const table = screen.getByRole('table');
@@ -240,8 +240,8 @@ describe('the readiness gate (#307)', () => {
     // What Start does is its (i), not a paragraph beside it, and Start carries the agent mark (#657).
     expect(slate.textContent).not.toContain('Asks an AI agent to try a fix for each ready item, in order');
     expect(slate.querySelector('[data-help="start-ready"]')).toBeTruthy();
-    expect(within(slate).getByRole('button', { name: 'Start 1 ready item' }).querySelector('.agent-mark')).toBeTruthy();
-    await userEvent.click(within(slate).getByRole('button', { name: 'Start 1 ready item' }));
+    expect(within(slate).getByRole('button', { name: 'Plan 1 ready item with AI agent' }).querySelector('.agent-mark')).toBeTruthy();
+    await userEvent.click(within(slate).getByRole('button', { name: 'Plan 1 ready item with AI agent' }));
     expect(started).toEqual([{ id: shownId, items: ['corp-jira:PAY-101'] }]);
     expect(await within(slate).findByText('Queued.')).toBeTruthy();
   });

@@ -31,8 +31,8 @@
  * is three fewer cabinets than the filing policy asked for.
  */
 
-import { useMemo, useState } from 'react';
-import { Button } from 'react-aria-components';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { ChevronRightIcon } from '../components/icons.tsx';
 import { ItemRow } from '../components/items.tsx';
 import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
@@ -49,7 +49,7 @@ import { useAddress, useWorkInsights } from '../insights-data.ts';
 import { joinHash, splitHash } from '../address.ts';
 import { backlogHref, boardHref, dateTime, dependenciesHref, itemHref, toilProjectHref, personText, shortKey, sourceLabel, type BacklogSection } from '../format.ts';
 import { NavButton } from '../components/nav-button.tsx';
-import { useFocusArrival } from '../motion.ts';
+import { drillClick, motionWelcome, useFocusArrival } from '../motion.ts';
 import { usePlain } from '../plain-words.ts';
 import { BLOCKED_WHY, notStarted, readinessAll, tally, THIN_WHY, VERDICT_PLAIN, VERDICTS, withRules, type Readiness, type ReadinessSettings, type Row, type RulesReading, type Verdict } from '../model/readiness.ts';
 import { lineWhat, matchesRef, missing, ruleLines, ruleName, unjudged } from '../rules.ts';
@@ -61,7 +61,10 @@ import { AgentMark } from '../components/agent-mark.tsx';
 import { Classify } from './Classify.tsx';
 import { RecommendRules } from './recommend-rules.tsx';
 import { OpenPanel, StatusChip, mixedTrackers } from '../components/bits.tsx';
-import { FunnelStep, LabelDialog, LabelMenu, PickBox, PickedBar, useClarificationLabel } from '../components/clarify-funnel.tsx';
+import { BulkResultLine, FunnelStep, LabelDialog, LabelMenu, PickBox, PickedBar, saidOf, useClarificationLabel, type Said } from '../components/clarify-funnel.tsx';
+import { useAssignments } from '../assign/live.ts';
+import { assignmentHref } from '../assign/views.tsx';
+import { CLARIFY_WAIT_WORDS, clarifyWaits, type ClarifyWait } from '../assign/start.ts';
 import { asWritten, useCarries } from '../labelled.ts';
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -171,22 +174,33 @@ function WhyCell({ readiness, ruleRef }: { readiness: Readiness; ruleRef: string
  * checkbox column, first, where the list holds items that need more detail; `handedOff` says which items carry the
  * clarification label, which the verdict's cell says under the verdict, as the item's place in the funnel.
  */
-const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Line) => boolean, pick: Column<Line> | null): Array<Column<Line>> => [
+const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Line) => boolean, waitOf: (l: Line) => (ClarifyWait & { href: string }) | null, pick: Column<Line> | null): Array<Column<Line>> => [
   ...(pick ? [pick] : []),
   { header: 'Item', label: 'Item', rowHeader: true, cell: (l) => <BacklogItem item={l.item} tracker={tracker} /> },
   {
     header: 'Verdict',
     label: 'Verdict',
-    cell: (l) => (
-      <span className="verdict-cell">
-        <VerdictText verdict={l.readiness.verdict} />
-        {handedOff(l) && (
-          <span className="handed-off" data-handed-off={l.readiness.verdict === 'ready' ? 'ready' : 'waiting'}>
-            {l.readiness.verdict === 'ready' ? 'Still labelled for clarification' : 'Labelled for clarification'}
-          </span>
-        )}
-      </span>
-    ),
+    cell: (l) => {
+      const wait = waitOf(l);
+      return (
+        <span className="verdict-cell">
+          <VerdictText verdict={l.readiness.verdict} />
+          {/* Its Clarify waits on the person: said where it is, as the button that opens that run (principle 11). */}
+          {wait ? (
+            <NavButton href={wait.href} size="sm" className="clarify-wait" data-clarify-wait={wait.kind}>
+              {CLARIFY_WAIT_WORDS[wait.kind]}
+              <span className="sr-only"> for {shortKey(l.item)}</span>
+            </NavButton>
+          ) : (
+            handedOff(l) && (
+              <span className="handed-off" data-handed-off={l.readiness.verdict === 'ready' ? 'ready' : 'waiting'}>
+                {l.readiness.verdict === 'ready' ? 'Still labelled for clarification' : 'Labelled for clarification'}
+              </span>
+            )
+          )}
+        </span>
+      );
+    },
   },
   { header: 'Why not ready', label: 'Why not ready', cell: (l) => <WhyCell readiness={l.readiness} ruleRef={ruleRef} /> },
   { header: 'Assignee', label: 'Assignee', cell: (l) => personText(l.assignee) },
@@ -249,7 +263,7 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
         <div className="view-head__row">
           {/* Backlog is the tab's only name: Command Center was a screen, not one of toil's terms, so no hover names it. */}
           <h1 tabIndex={-1}>Backlog</h1>
-          <NavButton href={boardHref(toilProject.name)} kind="secondary" size="sm" data-open-board="">
+          <NavButton href={`${boardHref(toilProject.name)}?from=backlog`} kind="secondary" size="sm" data-open-board="">
             Open the board
           </NavButton>
         </div>
@@ -301,8 +315,13 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
 function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; settings: ReadinessSettings }) {
   const { toilProject, startReady, rules } = useData();
   const plain = usePlain();
-  const [started, setStarted] = useState<{ ok: boolean; text: string } | null>(null);
+  // What the last press for many items came to (Plan N, or Clarify with AI agent from the picked bar): one place, in the flow.
+  const [said, setSaid] = useState<Said | null>(null);
   const [starting, setStarting] = useState(false);
+  // The Toil project's runs, for the items whose Clarify waits on the person, and the agent Plan N would ask.
+  const { list: assigned } = useAssignments(toilProject.name);
+  const waits = useMemo(() => (assigned ? clarifyWaits(assigned.assignments) : new Map<string, ClarifyWait>()), [assigned]);
+  const planner = assigned ? (assigned.adapters.find((a) => a.name === assigned.preferred && !a.problem)?.label ?? null) : null;
   const { filters, query, hrefWith } = useAddress();
   // A ticket rule's line drills here: the list keeps only the items that miss it.
   const ruleRef = query.get('rule');
@@ -355,14 +374,22 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   // Checked means every rule the Toil project names was judged on it: unknown until the rules are read, never zero (principle 12).
   const unchecked = rulesNamed && reading ? scope.filter((l) => unjudged(reading, l.item.id) > 0) : [];
   const checked = !rulesNamed ? scope.length : reading ? scope.length - unchecked.length : null;
-  const toClarify = scope.filter((l) => l.readiness.verdict === 'thin' && !handedOff(l.item));
+  // Needs more detail (#709's follow-up): every item not started that reads thin, the figure the list's own tally gives; of
+  // those, the ones whose Clarify waits on the person or is under way, and the ones handed off with the label, said apart.
+  const thin = scope.filter((l) => l.readiness.verdict === 'thin');
+  const waitingOn = (l: Line) => waits.get(l.item.id) ?? null;
+  const waiting = thin.filter((l) => waitingOn(l));
+  const onYou = waiting.filter((l) => waitingOn(l)!.kind !== 'working');
+  const labelled = thin.filter((l) => !waitingOn(l) && handedOff(l.item));
+  const toClarify = thin.filter((l) => !waitingOn(l) && !handedOff(l.item));
   const handed = scope.filter((l) => handedOff(l.item));
   const readyHanded = handed.filter((l) => l.readiness.verdict === 'ready');
   const [removing, setRemoving] = useState<WorkItem[] | null>(null);
   // Picking: a checkbox on each row that needs more detail, and one bar for what the picked ones get (principle 11).
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const now = (l: Line) => asWritten(toilProject.name, label, l.item);
-  const pickable = shown.filter((l) => l.readiness.verdict === 'thin' && l.item.statusCategory !== 'DONE');
+  // An item whose Clarify waits is opened, not clarified or labelled again, so it has no checkbox.
+  const pickable = shown.filter((l) => l.readiness.verdict === 'thin' && l.item.statusCategory !== 'DONE' && !waitingOn(l));
   // Only what the list shows can be acted on: a pick the filters have since hidden is left out of the bar.
   const pickedLines = pickable.filter((l) => picked.has(l.item.id));
   const pickOne = (id: string, on: boolean) =>
@@ -382,6 +409,29 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
       }
     : null;
 
+  // Pick from the list filters it to the items that need more detail, then brings the list into view and focus.
+  const [toList, setToList] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!toList || verdict !== 'thin' || !list.current) return;
+    // The top of the list, not its middle: the first row to pick is the one to read first.
+    list.current.scrollIntoView?.({ block: 'start', behavior: motionWelcome() ? 'smooth' : 'auto' });
+    list.current.focus({ preventScroll: true });
+    setToList(0);
+  }, [toList, verdict]);
+  const waitWords = (n: number, kind: ClarifyWait['kind']) =>
+    kind === 'rewrite' ? `${n} ${n === 1 ? 'has a rewrite' : 'have rewrites'} to apply` : kind === 'answers' ? `${n} waiting on your answers` : `${n} being clarified`;
+  const detailParts = [
+    ...(['rewrite', 'answers', 'working'] as const).flatMap((k) => {
+      const n = waiting.filter((l) => waitingOn(l)!.kind === k).length;
+      return n ? [waitWords(n, k)] : [];
+    }),
+    ...(labelled.length ? [`${labelled.length} already labelled`] : []),
+  ];
+  const firstOnYou = onYou[0] ? waitingOn(onYou[0])! : null;
+  const openWords = onYou.length > 1 ? 'Open the next' : firstOnYou?.kind === 'answers' ? 'Answer the questions' : 'Open the rewrite';
+  const planTip = `Asks ${planner ?? 'the AI agent this Toil project starts on'} for a plan of each of the ${count(slated.length, 'ready item')}, in the Toil project's order. Nothing is built or changed in the tracker: each plan waits on its card, and the build is yours to start.`;
+
   return (
     <>
       <section className="funnel" aria-label="From checked to ready" data-funnel="">
@@ -394,7 +444,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
               rulesNamed && unchecked.length > 0 ? (
                 <CheckRulesButton items={unchecked.map((l) => l.item.id)} scope="list" label="Check the rest with AI agent" />
               ) : !rulesNamed && scope.length > 0 ? (
-                <NavButton href={`#/settings/rules/${encodeURIComponent(toilProject.name)}`} kind="quiet" size="sm" data-choose-rules="">
+                <NavButton href={`#/settings/rules/${encodeURIComponent(toilProject.name)}`} size="sm" data-choose-rules="">
                   Choose ticket rules
                 </NavButton>
               ) : undefined
@@ -416,14 +466,29 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
             step="detail"
             name="Needs more detail"
             action={
-              toClarify.length > 0 && verdict !== 'thin' ? (
-                <NavButton href={verdictHref('thin')} kind="quiet" size="sm" data-show-thin="">
-                  Pick from the list
-                </NavButton>
+              toClarify.length > 0 || firstOnYou ? (
+                <span className="funnel__pair">
+                  {firstOnYou && (
+                    <NavButton href={assignmentHref(toilProject.name, firstOnYou.assignment)} size="sm" data-open-waiting={firstOnYou.kind}>
+                      {openWords}
+                    </NavButton>
+                  )}
+                  {toClarify.length > 0 && (
+                    <NavButton href={verdictHref('thin')} size="sm" onClick={(e) => (setToList((n) => n + 1), drillClick(e))} data-show-thin="">
+                      Pick from the list
+                    </NavButton>
+                  )}
+                </span>
               ) : undefined
             }
           >
-            <span data-to-clarify={toClarify.length}>{toClarify.length ? `${toClarify.length} to label for their owner, or clarify with an AI agent.` : checked === null || (checked !== null && checked < scope.length) ? 'None so far.' : 'None.'}</span>
+            <span data-to-clarify={toClarify.length} data-thin={thin.length}>
+              {thin.length
+                ? `${thin.length} need${thin.length === 1 ? 's' : ''} more detail${detailParts.length ? `, ${detailParts.join(', ')}` : ''}.`
+                : checked === null || (checked !== null && checked < scope.length)
+                  ? 'None so far.'
+                  : 'None.'}
+            </span>
           </FunnelStep>
           <FunnelStep
             step="handed-off"
@@ -450,27 +515,35 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
             action={
               slated.length > 0 ? (
                 <span className="funnel__pair">
-                  <Button
-                    className="btn btn--sm"
-                    isDisabled={!startReady || starting}
-                    onPress={async () => {
-                      if (!startReady) return;
-                      setStarting(true);
-                      try {
-                        setStarted({ ok: true, text: await startReady(plan) });
-                      } catch (e) {
-                        setStarted({ ok: false, text: e instanceof Error ? e.message : String(e) });
-                      } finally {
-                        setStarting(false);
-                      }
-                    }}
-                    aria-label={`Start ${count(slated.length, 'ready item')}`}
-                    {...(startReady ? {} : { 'aria-describedby': 'slate-note' })}
-                    data-start-ready=""
-                  >
-                    <AgentMark />
-                    Start {slated.length}
-                  </Button>
+                  {/* It plans each ready item, so it says Plan (#709's follow-up); the agent it asks is named in its tooltip. */}
+                  <TooltipTrigger delay={300} closeDelay={150}>
+                    <Button
+                      className="btn btn--sm"
+                      isDisabled={!startReady || starting}
+                      onPress={async () => {
+                        if (!startReady) return;
+                        setStarting(true);
+                        setSaid(null);
+                        try {
+                          const r = await startReady(plan);
+                          setSaid(typeof r === 'string' ? { line: r, tone: 'ok', started: plan.items, failed: [], skipped: [], fix: null } : r);
+                        } catch (e) {
+                          setSaid(saidOf(e));
+                        } finally {
+                          setStarting(false);
+                        }
+                      }}
+                      aria-label={`Plan ${count(slated.length, 'ready item')} with AI agent`}
+                      {...(startReady ? {} : { 'aria-describedby': 'slate-note' })}
+                      data-start-ready=""
+                    >
+                      <AgentMark />
+                      {starting ? 'Starting…' : `Plan ${slated.length} with AI agent`}
+                    </Button>
+                    <Tooltip className="help-tooltip" offset={6} data-plan-tip="">
+                      {planTip}
+                    </Tooltip>
+                  </TooltipTrigger>
                   {startReady && <Help topic="start-ready" />}
                 </span>
               ) : undefined
@@ -510,11 +583,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
             {plain.text('This view has no agent runs, so it shows the plan it would start.')}
           </p>
         )}
-        {started && (
-          <p className={started.ok ? 'note' : 'failure'} role="status">
-            {started.text}
-          </p>
-        )}
+        <BulkResultLine said={said} />
         <LabelDialog action="remove" items={removing ?? []} isOpen={removing !== null} onOpenChange={(o) => !o && setRemoving(null)} />
       </section>
 
@@ -574,12 +643,26 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
           </p>
         )}
         {shown.length ? (
-          <DataTable label="Items and their readiness" caption={`${toilProject.name}'s items and their readiness`} columns={columnsFor(ruleRef, mixedTrackers(toilProject.items), (l) => handedOff(l.item), pickColumn)} rows={shown} rowKey={(l) => l.item.id} wide className={pickColumn ? 'readiness-list readiness-list--pick' : 'readiness-list'} />
+          // The list as one place to land on, for Pick from the list: brought into view and focused, its rows next in the tab order.
+          <div ref={list} tabIndex={-1} className="backlog-list" data-backlog-list="">
+            <DataTable
+              label="Items and their readiness"
+              caption={`${toilProject.name}'s items and their readiness`}
+              columns={columnsFor(ruleRef, mixedTrackers(toilProject.items), (l) => handedOff(l.item), (l) => {
+                const w = waitingOn(l);
+                return w && l.readiness.verdict === 'thin' ? { ...w, href: assignmentHref(toilProject.name, w.assignment) } : null;
+              }, pickColumn)}
+              rows={shown}
+              rowKey={(l) => l.item.id}
+              wide
+              className={pickColumn ? 'readiness-list readiness-list--pick' : 'readiness-list'}
+            />
+          </div>
         ) : (
           <Empty message="No item matches these filters." action={<EmptyLink href={everything}>Show every item</EmptyLink>} />
         )}
         {/* What the picked items get, from one bar under the list (principle 11), never a button on every row. */}
-        <PickedBar picked={pickedLines.map(now)} onClear={() => setPicked(new Set())} />
+        <PickedBar picked={pickedLines.map(now)} onClear={() => setPicked(new Set())} onSaid={setSaid} />
         {/* The started items, one quiet press under the list rather than mixed into it (principle 11). */}
         {startedCount > 0 && (
           <p className="backlog-started">

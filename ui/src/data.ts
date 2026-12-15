@@ -10,6 +10,7 @@ import type { Agent } from './agent.ts';
 import type { ClassifyApi, LedgerView } from './classify-api.ts';
 import type { AnalysesApi } from './analyses.ts';
 import type { AssignmentsApi } from './assign/model.ts';
+import type { BulkResult } from './model/bulk-start.ts';
 import type { ConfigApi } from './config.ts';
 import type { Described } from './components/toil-project-head.tsx';
 import type { ToilProjectData } from './load.ts';
@@ -25,10 +26,10 @@ import type { LabelsApi } from './model/clarify-label.ts';
  * order they were slated, and the plan's id, which changes when anything in
  * the plan does (the Command Center shows it beside the list). The items are
  * what starts: the page sends exactly the list on screen. It resolves with
- * what it did, in words, and throws saying what it couldn't do, naming
- * anything it queued first.
+ * what it did (a line, or a `BulkResult` naming each item that didn't start
+ * and why), and throws only where nothing could start at all.
  */
-export type StartReady = (plan: { id: string; items: string[] }) => Promise<string>;
+export type StartReady = (plan: { id: string; items: string[] }) => Promise<string | BulkResult>;
 
 /** The person's classification ledger as the page last read it (#566), and how to read it again. */
 export interface ClassificationState {

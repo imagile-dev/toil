@@ -16,6 +16,7 @@ import { AssignError, AssignmentQueue, RunStopped, type QueueOptions, type RunCo
 import { sampleQueue, SAMPLE_INBOX } from '../src/fixtures/assignments.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
+import { resetSampleWrites } from '../src/fixtures/sample-writes.ts';
 import type { Envelope } from '../src/toil.ts';
 import type { Proposal } from '../src/proposal.ts';
 import { assignSettingsFile, checkAssignSettings, fileKeeper, loadAssignSettings, memoryKeeper, queueSettings } from '../server/assign/files.ts';
@@ -510,7 +511,7 @@ describe("the sample's assignments", () => {
     expect(list.assignments.filter((a) => a.item === SAMPLE_INBOX.item)).toHaveLength(1);
   });
 
-  it('runs a new assignment through the scripted runner, and refuses to apply', async () => {
+  it('runs a new assignment through the scripted runner, and plays Apply as a sample write that leaves this computer untouched', async () => {
     const s = sampleQueue(fixtureExecute().execute, { delay: 1 });
     await s.ready;
     const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' });
@@ -518,7 +519,8 @@ describe("the sample's assignments", () => {
     const done = s.queue.get(a.id);
     expect(done.state).toBe('needs-you');
     const tried = await s.queue.apply(a.id, done.proposals[0]!.id);
-    expect(tried.proposals[0]).toMatchObject({ status: 'failed', outcome: { message: expect.stringMatching(/This is sample data/) } });
+    expect(tried.proposals[0]).toMatchObject({ status: 'applied', outcome: { ok: true } });
+    resetSampleWrites();
   });
 });
 

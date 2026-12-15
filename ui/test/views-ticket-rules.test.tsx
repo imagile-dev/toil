@@ -208,7 +208,7 @@ describe('the rule rows on an item (#657)', () => {
     // the lede says where the change went, and the outcome names the item and the time, with the way to it.
     await waitFor(() => expect(document.querySelector('.item-meta .assign-state')!.textContent).toBe('Applied'));
     expect(card.classList.contains('proposal--applied')).toBe(true);
-    expect(document.querySelector('[data-proposals-lede]')!.textContent).toMatch(/^The applied change is in Jira\. $/);
+    expect(document.querySelector('[data-proposals-lede]')!.textContent).toMatch(/^The change is applied in this sample\. $/);
     expect(document.body.textContent).not.toContain('Nothing changes in Jira');
     expect(document.querySelector('[data-assignment-lead]')).toBeNull();
     const line = card.querySelector('[data-applied-line]')!;
