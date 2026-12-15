@@ -12,7 +12,7 @@
  */
 
 import type { WorkItem } from '../toil.ts';
-import { clock, plannedByClarify } from './journey.ts';
+import { clock, plannedByRefine } from './journey.ts';
 import { ADAPTER_NAME, pending, rewriteOf, stepWord, worksInCode, type Assignment, type AssignMode, type Finding } from './model.ts';
 
 /** An estimate past this many points, or this many days, is more than one run should take on. */
@@ -128,7 +128,7 @@ export function findingsFor(o: CheckInput): Finding[] {
 }
 
 /** What a Refine still waits on, as a finding says it; null when it waits on nothing. */
-function clarifyWaitsOn(a: Assignment): string | null {
+function refineWaitsOn(a: Assignment): string | null {
   if (a.state === 'queued') return 'still queued';
   if (a.state === 'working') return 'still working';
   if (a.state !== 'needs-you') return null;
@@ -148,20 +148,20 @@ export function stepFindings(o: { item: WorkItem; mode: AssignMode; withPlan?: b
   const out: Finding[] = [];
   const live = o.runs.filter((a) => a.item === o.item.id && !a.renewedBy);
   const at = (a: Assignment) => clock(a.endedAt ?? a.createdAt, o.now);
-  const clarify = live.find((a) => a.mode === 'clarify' && !a.rules?.length);
-  if (o.mode === 'clarify') {
-    const waits = clarify ? clarifyWaitsOn(clarify) : null;
-    if (clarify && waits) out.push({ kind: 'replaces', level: 'warn', text: `This replaces the Refine from ${clock(clarify.createdAt, o.now)}, which is ${waits}: starting this one takes it off.`, fix: 'Open that one instead to carry on with it.', items: [o.item.id], run: clarify.id });
+  const refine = live.find((a) => a.mode === 'refine' && !a.rules?.length);
+  if (o.mode === 'refine') {
+    const waits = refine ? refineWaitsOn(refine) : null;
+    if (refine && waits) out.push({ kind: 'replaces', level: 'warn', text: `This replaces the Refine from ${clock(refine.createdAt, o.now)}, which is ${waits}: starting this one takes it off.`, fix: 'Open that one instead to carry on with it.', items: [o.item.id], run: refine.id });
     const queued = o.withPlan ? live.find((a) => a.mode === 'plan' && a.state === 'queued') : undefined;
     if (queued) out.push({ kind: 'planned', level: 'warn', text: `A Plan is queued for ${o.item.source.key}${queued.waiting === 'start' ? ', waiting for Start' : ''}. This Refine writes the plan in the same run, so the queued Plan would write it twice.`, fix: 'Take it off the queue below, or leave it.', items: [o.item.id], run: queued.id });
   }
   if (o.mode === 'plan') {
-    const planned = live.find((a) => plannedByClarify(a) || (a.mode === 'plan' && a.state !== 'failed' && Boolean(a.plan)));
-    if (planned) out.push({ kind: 'planned', level: 'warn', text: planned.mode === 'clarify' ? `A plan was already written by Refine ${at(planned)}.` : `${o.item.source.key} already has a plan, written ${at(planned)}.`, fix: 'Plan again only to replace it.', items: [o.item.id], run: planned.id });
+    const planned = live.find((a) => plannedByRefine(a) || (a.mode === 'plan' && a.state !== 'failed' && Boolean(a.plan)));
+    if (planned) out.push({ kind: 'planned', level: 'warn', text: planned.mode === 'refine' ? `A plan was already written by Refine ${at(planned)}.` : `${o.item.source.key} already has a plan, written ${at(planned)}.`, fix: 'Plan again only to replace it.', items: [o.item.id], run: planned.id });
   }
   if (o.mode === 'implement') {
-    const r = clarify ? rewriteOf(clarify) : null;
-    if (clarify && r && pending(r)) out.push({ kind: 'unapplied', level: 'warn', text: "The rewrite isn't applied to the item yet: apply it first, or implement from the plan anyway.", fix: 'Its Refine has Apply.', items: [o.item.id], run: clarify.id });
+    const r = refine ? rewriteOf(refine) : null;
+    if (refine && r && pending(r)) out.push({ kind: 'unapplied', level: 'warn', text: "The rewrite isn't applied to the item yet: apply it first, or implement from the plan anyway.", fix: 'Its Refine has Apply.', items: [o.item.id], run: refine.id });
     const built = live.find((a) => a.mode === 'implement' && (a.state === 'done' || a.state === 'needs-you') && Boolean(a.branch?.files.length));
     if (built) {
       const n = built.branch!.files.length;

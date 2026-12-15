@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useSyncExternalStore } from 'react';
-import { carries } from './model/clarify-label.ts';
+import { carries } from './model/refine-label.ts';
 import type { WorkItem } from './toil.ts';
 
 const written = new Map<string, boolean>();

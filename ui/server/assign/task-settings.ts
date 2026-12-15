@@ -17,52 +17,54 @@
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_CLARIFY, DEFAULT_TASK_SETTINGS, MAX_CLARIFY_GUIDE, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, defaultPlanStorage, type ClarifySettings, type PlanStorage, type TaskSettings } from '../../src/assign/model.ts';
+import { DEFAULT_REFINE, DEFAULT_TASK_SETTINGS, MAX_REFINE_GUIDE, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, defaultPlanStorage, type RefineSettings, type PlanStorage, type TaskSettings } from '../../src/assign/model.ts';
 import { AssignError } from '../../src/assign/queue.ts';
-import { labelProblem } from '../../src/model/clarify-label.ts';
+import { labelProblem } from '../../src/model/refine-label.ts';
 
 const FILE = 'toil-project-tasks.json';
 const TOIL_PROJECT = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 export const taskSettingsFile = (dataDir: string) => join(dataDir, FILE);
 
-const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "instructions": "<text>" | null, "clarify": { … }, "clarificationLabel": "<label>" | null.';
-const clarifyShape = 'Send "clarify": { "guide": "<text>" | null, "withPlan": true | false }, either of them.';
+const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "instructions": "<text>" | null, "refine": { … }, "refineLabel": "<label>" | null.';
+const refineShape = 'Send "refine": { "guide": "<text>" | null, "withPlan": true | false }, either of them.';
 
 /**
  * Refine's settings from a file: anything that doesn't fit is the default, and nothing over its length is kept. A file
  * from before the ticket rules became Refine's one definition of a good item also holds `story`, `criteria` and
  * `always`; they are read past, and dropped at the next save.
  */
-function readClarify(v: unknown): ClarifySettings {
+function readRefine(v: unknown): RefineSettings {
   const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
-  const guide = typeof o.guide === 'string' && o.guide.trim() ? o.guide.trim().slice(0, MAX_CLARIFY_GUIDE) : null;
+  const guide = typeof o.guide === 'string' && o.guide.trim() ? o.guide.trim().slice(0, MAX_REFINE_GUIDE) : null;
   return {
     guide,
-    withPlan: typeof o.withPlan === 'boolean' ? o.withPlan : DEFAULT_CLARIFY.withPlan,
+    withPlan: typeof o.withPlan === 'boolean' ? o.withPlan : DEFAULT_REFINE.withPlan,
     at: typeof o.at === 'string' ? o.at : null,
   };
 }
 
 /** Refine's settings as a page sent them, over what is saved: refused, never trimmed to fit, when one is wrong. */
-function setClarify(current: ClarifySettings, input: unknown, at: string): ClarifySettings {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new AssignError('clarify is an object of Refine settings.', clarifyShape);
+function setRefine(current: RefineSettings, input: unknown, at: string): RefineSettings {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new AssignError('refine is an object of Refine settings.', refineShape);
   const i = input as Record<string, unknown>;
   // Only guide and withPlan are kept: the formats and always-ask questions moved to the ticket rules, so a page from
   // before that sends them changes nothing it can't see.
-  const next: ClarifySettings = { guide: current.guide, withPlan: current.withPlan, at: current.at };
+  const next: RefineSettings = { guide: current.guide, withPlan: current.withPlan, at: current.at };
   if ('guide' in i) {
-    if (i.guide !== null && typeof i.guide !== 'string') throw new AssignError('guide is text, or null for none.', clarifyShape);
+    if (i.guide !== null && typeof i.guide !== 'string') throw new AssignError('guide is text, or null for none.', refineShape);
     const text = typeof i.guide === 'string' ? i.guide.trim() : '';
-    if (text.length > MAX_CLARIFY_GUIDE) throw new AssignError(`The interview guide is at most ${MAX_CLARIFY_GUIDE.toLocaleString('en-US')} characters, and this is ${text.length.toLocaleString('en-US')}.`, 'Shorten it: say what to ask about and how, and leave the rest to the defaults.');
+    if (text.length > MAX_REFINE_GUIDE) throw new AssignError(`The interview guide is at most ${MAX_REFINE_GUIDE.toLocaleString('en-US')} characters, and this is ${text.length.toLocaleString('en-US')}.`, 'Shorten it: say what to ask about and how, and leave the rest to the defaults.');
     next.guide = text || null;
   }
   if ('withPlan' in i) {
-    if (typeof i.withPlan !== 'boolean') throw new AssignError('withPlan is true or false.', clarifyShape);
+    if (typeof i.withPlan !== 'boolean') throw new AssignError('withPlan is true or false.', refineShape);
     next.withPlan = i.withPlan;
   }
   next.at = at;
   return next;
 }
+
+const labelOf = (v: unknown): string | null => (typeof v === 'string' && !labelProblem(v) ? v : null);
 
 /** One toil project's settings from whatever a file or a page sent: anything that doesn't fit is the default. */
 function read(v: unknown): TaskSettings {
@@ -74,9 +76,11 @@ function read(v: unknown): TaskSettings {
     sandbox: o.sandbox === true,
     instructions,
     instructionsAt: instructions && typeof o.instructionsAt === 'string' ? o.instructionsAt : null,
-    clarify: readClarify(o.clarify),
+    // A file saved before Refine's id was refine (2026-12-15) keeps these as clarify and clarificationLabel. They are
+    // read once here, and the next save writes only the new names.
+    refine: readRefine(o.refine ?? o.clarify),
     // A label that doesn't fit is the default: a hand-edited file never hands a tracker a label it would refuse.
-    clarificationLabel: typeof o.clarificationLabel === 'string' && !labelProblem(o.clarificationLabel) ? o.clarificationLabel : null,
+    refineLabel: labelOf(o.refineLabel ?? o.clarificationLabel),
   };
 }
 
@@ -126,15 +130,15 @@ export class TaskSettingsStore {
       next.instructions = text || null;
       next.instructionsAt = text ? this.now() : null;
     }
-    if ('clarificationLabel' in input) {
-      const label = input.clarificationLabel;
-      if (label !== null && typeof label !== 'string') throw new AssignError('clarificationLabel is text, or null for the default.', shape);
+    if ('refineLabel' in input) {
+      const label = input.refineLabel;
+      if (label !== null && typeof label !== 'string') throw new AssignError('refineLabel is text, or null for the default.', shape);
       const text = typeof label === 'string' ? label.trim() : '';
       const problem = text ? labelProblem(text) : null;
       if (problem) throw new AssignError(problem, 'Type the label as your tracker shows it, such as to-refine.');
-      next.clarificationLabel = text || null;
+      next.refineLabel = text || null;
     }
-    if ('clarify' in input) next.clarify = setClarify(next.clarify ?? DEFAULT_CLARIFY, input.clarify, this.now());
+    if ('refine' in input) next.refine = setRefine(next.refine ?? DEFAULT_REFINE, input.refine, this.now());
     this.projects.set(toilProject, next);
     this.save();
     return { ...next };

@@ -3,24 +3,24 @@
  * the settings it is built from, and the sample running it end to end. Form 27-B, in triplicate, with the carbons kept.
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEFAULT_CLARIFY, DEFAULT_TASK_SETTINGS, MAX_INTERVIEW_QUESTIONS, MAX_INTERVIEW_ROUNDS, rulesCheckTally, settledState, stepOf, writesPlan, type Assignment, type InterviewQuestion } from '../src/assign/model.ts';
+import { DEFAULT_REFINE, DEFAULT_TASK_SETTINGS, MAX_INTERVIEW_QUESTIONS, MAX_INTERVIEW_ROUNDS, rulesCheckTally, settledState, writesPlan, type Assignment, type InterviewQuestion } from '../src/assign/model.ts';
 import { stepLabel, nextStep } from '../src/assign/card.ts';
 import { AssignmentQueue, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import type { RewriteJudgement } from '../src/rules.ts';
-import { clarifyPreview, clarifyPrompt, modePromptText } from '../src/assign/prompts.ts';
+import { refinePreview, refinePrompt, modePromptText } from '../src/assign/prompts.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
-import { clarifyQuestions, clarifyRewrite, fixtureAssignments } from '../src/fixtures/assignments.ts';
+import { refineQuestions, refineRewrite, fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { feedbackTools } from '../server/assign/feedback.ts';
 import { memoryKeeper } from '../server/assign/files.ts';
 import { TaskSettingsStore, taskSettingsFile } from '../server/assign/task-settings.ts';
 import type { Envelope } from '../src/toil.ts';
 
-const folder = mkdtempSync(join(tmpdir(), 'toil-ui-clarify-'));
+const folder = mkdtempSync(join(tmpdir(), 'toil-ui-refine-'));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
 const cards = await loadToilProject(fixtureExecute().execute, 'card-payments');
@@ -85,7 +85,7 @@ describe("the queue's interview loop", () => {
       repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }],
       apply: async (_a, p) => ok(p.command!),
       settings: () => ({ concurrent: 2, timeLimitMinutes: 20 }),
-      task: async () => ({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, storage: 'private' as const, clarify: { ...DEFAULT_CLARIFY, withPlan: false } }),
+      task: async () => ({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, storage: 'private' as const, refine: { ...DEFAULT_REFINE, withPlan: false } }),
       now: () => new Date((clock += 1000)).toISOString(),
       newId: () => `test-${String(++n).padStart(8, '0')}`,
       setTimer: () => 0,
@@ -98,17 +98,17 @@ describe("the queue's interview loop", () => {
 
   it("takes Also write the build plan from the Toil project's setting, unless the run says otherwise", async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex' });
     expect(a.withPlan).toBe(false);
     expect(writesPlan(a)).toBe(false);
-    const b = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex', withPlan: true });
+    const b = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex', withPlan: true });
     expect(writesPlan(b)).toBe(true);
-    await expect(h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex', withPlan: 'yes' as unknown as boolean })).rejects.toThrow(/withPlan/);
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex', withPlan: 'yes' as unknown as boolean })).rejects.toThrow(/withPlan/);
   });
 
   it('waits at needs you on the questions, and the answers start the same run again, an accepted suggestion kept in its words', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex' });
     h.runs[0]!.resolve(h.result({ interview: QUESTIONS }));
     await h.tick();
     const waiting = h.queue.get(a.id);
@@ -137,9 +137,9 @@ describe("the queue's interview loop", () => {
     ];
     const seen: string[] = [];
     const h = harness({ checkRewrite: async (_tp, item) => (seen.push(String(item.body?.content ?? '')), answers.shift()!()) });
-    const proposal = { id: 'agent:x:clarify', item: PAY107.id, title: 'Rewrite PAY-107', command: 'jira issue update', input: { key: 'PAY-107', description: 'As a merchant, I want one retry.' }, status: 'proposed' as const };
+    const proposal = { id: 'agent:x:refine', item: PAY107.id, title: 'Rewrite PAY-107', command: 'jira issue update', input: { key: 'PAY-107', description: 'As a merchant, I want one retry.' }, status: 'proposed' as const };
     const run = async () => {
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex' });
       h.runs.at(-1)!.resolve(h.result({ proposals: [proposal as never] }));
       await h.tick();
       await h.tick();
@@ -158,26 +158,25 @@ describe("the queue's interview loop", () => {
     expect(rulesCheckTally(read).missed.map((v) => v.rule)).toEqual(['scenarios']);
   });
 
-  it("hands a later Plan of the item what Refine settled, and reads an old plan held to rules as a Refine", async () => {
+  it('hands a later Plan of the item what Refine settled, and calls a Refine held to ticket rules a Fix', async () => {
     const h = harness();
-    const c = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex' });
-    const proposal = { id: `agent:${c.id}:clarify`, item: PAY107.id, title: 'Rewrite PAY-107', command: 'jira issue update', input: { key: 'PAY-107', description: 'As a merchant, I want one retry, so that a blip does not lose a sale.' }, status: 'proposed' as const };
+    const c = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex' });
+    const proposal = { id: `agent:${c.id}:refine`, item: PAY107.id, title: 'Rewrite PAY-107', command: 'jira issue update', input: { key: 'PAY-107', description: 'As a merchant, I want one retry, so that a blip does not lose a sale.' }, status: 'proposed' as const };
     h.runs[0]!.resolve(h.result({ proposals: [proposal as never] }));
     await h.tick();
     await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', adapter: 'codex' });
     await h.tick();
-    expect(h.runs.at(-1)!.ctx.clarified).toContain('As a merchant, I want one retry');
-    const old = { mode: 'plan', rules: [{ standard: 's', rule: 'r', name: 'n', text: 't', reason: 'x' }] } as unknown as Assignment;
-    expect(stepOf(old)).toBe('clarify');
-    expect(stepLabel({ ...old, mode: 'clarify' } as Assignment, true)).toBe('Fix');
+    expect(h.runs.at(-1)!.ctx.refined).toContain('As a merchant, I want one retry');
+    const fix = { mode: 'refine', rules: [{ standard: 's', rule: 'r', name: 'n', text: 't', reason: 'x' }] } as unknown as Assignment;
+    expect(stepLabel(fix, true)).toBe('Fix');
   });
 });
 
 describe("Refine's prompt", () => {
-  const base = { settings: DEFAULT_CLARIFY, withPlan: true, checks: ['No acceptance criteria'], rules: [] };
+  const base = { settings: DEFAULT_REFINE, withPlan: true, checks: ['No acceptance criteria'], rules: [] };
 
   it('fences the checks, the rules and the answers as data, and asks one question a missed rule', () => {
-    const p = clarifyPrompt('card-payments', PAY107, '2026-12-14T08:00:00.000Z', B, { ...base, rules: [{ standard: 'gherkin', rule: 'gwt', name: 'Given/When/Then', text: 'State scenarios.', verdict: 'missed', reason: 'none given' }], interviewed: [{ questions: QUESTIONS, at: 'x', answers: { items: [{ kind: 'accept', text: 'Merchants' }, { kind: 'unknown', text: '' }, { kind: 'edit', text: 'No refunds' }], at: 'y' } }] });
+    const p = refinePrompt('card-payments', PAY107, '2026-12-14T08:00:00.000Z', B, { ...base, rules: [{ standard: 'gherkin', rule: 'gwt', name: 'Given/When/Then', text: 'State scenarios.', verdict: 'missed', reason: 'none given' }], interviewed: [{ questions: QUESTIONS, at: 'x', answers: { items: [{ kind: 'accept', text: 'Merchants' }, { kind: 'unknown', text: '' }, { kind: 'edit', text: 'No refunds' }], at: 'y' } }] });
     expect(p.system).toContain('call interview, not ask');
     expect(p.system).toContain('once more');
     expect(p.prompt).toContain(`<<<READINESS_${B}`);
@@ -196,26 +195,26 @@ describe("Refine's prompt", () => {
   });
 
   it("follows the team's settings: the guide after the rules, and no plan when it's off", () => {
-    const settings = { ...DEFAULT_CLARIFY, guide: 'Ask about accessibility.' };
-    const p = clarifyPrompt('card-payments', PAY107, 'now', B, { ...base, settings, withPlan: false, interviewed: [1, 2].map(() => ({ questions: QUESTIONS, at: 'x', answers: { items: [], at: 'y' } })) });
+    const settings = { ...DEFAULT_REFINE, guide: 'Ask about accessibility.' };
+    const p = refinePrompt('card-payments', PAY107, 'now', B, { ...base, settings, withPlan: false, interviewed: [1, 2].map(() => ({ questions: QUESTIONS, at: 'x', answers: { items: [], at: 'y' } })) });
     expect(p.prompt).toContain("Don't write a plan");
     expect(p.system.indexOf('Ask about accessibility.')).toBeGreaterThan(p.system.indexOf('9. The person has answered every interview round'));
     expect(p.system).toContain('the rules win');
   });
 
   it('with no ticket rules, holds the rewrite to the checks alone and says the recommended rules are one press away', () => {
-    const p = clarifyPrompt('card-payments', PAY107, 'now', B, base);
+    const p = refinePrompt('card-payments', PAY107, 'now', B, base);
     expect(p.prompt).toContain('no ticket rules chosen');
     expect(p.prompt).toContain('User story, Acceptance criteria as a checklist, Bug repro');
     expect(p.prompt).not.toContain('TICKET_RULES');
   });
 
   it('shows the settings page the prompt from the same code, and fingerprints it', () => {
-    const shown = clarifyPreview('card-payments', { ...DEFAULT_CLARIFY, guide: 'Ask about money.' }, true, { rules: [{ standard: 'gherkin', rule: 'scenarios', name: 'Acceptance criteria as Given/When/Then', text: 'State scenarios.', verdict: null, reason: null }] });
+    const shown = refinePreview('card-payments', { ...DEFAULT_REFINE, guide: 'Ask about money.' }, true, { rules: [{ standard: 'gherkin', rule: 'scenarios', name: 'Acceptance criteria as Given/When/Then', text: 'State scenarios.', verdict: null, reason: null }] });
     expect(shown.system).toContain('Ask about money.');
     expect(shown.prompt).toContain('Acceptance criteria as Given/When/Then');
     expect(shown.prompt).toContain('[[jira:ITEM-1]]');
-    expect(modePromptText('clarify')).toContain('call interview, not ask');
+    expect(modePromptText('refine')).toContain('call interview, not ask');
     expect(modePromptText('plan')).toContain('<refined rewrite>');
   });
 });
@@ -223,21 +222,33 @@ describe("Refine's prompt", () => {
 describe("a toil project's Refine settings", () => {
   it('start on the defaults, read a broken file as them, and save only what is valid', () => {
     const dataDir = mkdtempSync(join(folder, 'task-'));
-    expect(new TaskSettingsStore(dataDir).get('card-payments').clarify).toEqual(DEFAULT_CLARIFY);
-    expect(DEFAULT_TASK_SETTINGS.clarify).toEqual({ guide: null, withPlan: true, at: null });
+    expect(new TaskSettingsStore(dataDir).get('card-payments').refine).toEqual(DEFAULT_REFINE);
+    expect(DEFAULT_TASK_SETTINGS.refine).toEqual({ guide: null, withPlan: true, at: null });
     // Settings kept before the ticket rules took over the formats still load: their story, criteria and always-ask keys are ignored.
-    writeFileSync(taskSettingsFile(dataDir), JSON.stringify({ version: 1, projects: { 'card-payments': { clarify: { story: 'poem', criteria: 'gherkin', withPlan: 'yes', always: ['  Who?  ', 3], guide: ' Be brief. ' } } } }));
-    expect(new TaskSettingsStore(dataDir).get('card-payments').clarify).toEqual({ guide: 'Be brief.', withPlan: true, at: null });
+    writeFileSync(taskSettingsFile(dataDir), JSON.stringify({ version: 1, projects: { 'card-payments': { refine: { story: 'poem', criteria: 'gherkin', withPlan: 'yes', always: ['  Who?  ', 3], guide: ' Be brief. ' } } } }));
+    expect(new TaskSettingsStore(dataDir).get('card-payments').refine).toEqual({ guide: 'Be brief.', withPlan: true, at: null });
     const store = new TaskSettingsStore(dataDir, () => '2026-12-14T09:00:00.000Z');
-    expect(store.set('card-payments', { clarify: { story: 'free', always: ['Which markets?'], guide: '  Ask about money.  ', withPlan: false } }).clarify).toEqual({ guide: 'Ask about money.', withPlan: false, at: '2026-12-14T09:00:00.000Z' });
-    expect(() => store.set('card-payments', { clarify: { withPlan: 'no' } })).toThrow('withPlan is true or false.');
+    expect(store.set('card-payments', { refine: { story: 'free', always: ['Which markets?'], guide: '  Ask about money.  ', withPlan: false } }).refine).toEqual({ guide: 'Ask about money.', withPlan: false, at: '2026-12-14T09:00:00.000Z' });
+    expect(() => store.set('card-payments', { refine: { withPlan: 'no' } })).toThrow('withPlan is true or false.');
+  });
+
+  it('read a file saved before the id was refine, and write it back under the new names only', () => {
+    const dataDir = mkdtempSync(join(folder, 'task-'));
+    writeFileSync(taskSettingsFile(dataDir), JSON.stringify({ version: 1, projects: { 'card-payments': { clarify: { guide: 'Ask about money.', withPlan: false }, clarificationLabel: 'needs-detail' } } }));
+    const store = new TaskSettingsStore(dataDir, () => '2026-12-14T09:00:00.000Z');
+    expect(store.get('card-payments')).toMatchObject({ refine: { guide: 'Ask about money.', withPlan: false }, refineLabel: 'needs-detail' });
+    store.set('card-payments', { sandbox: true });
+    const saved = JSON.parse(readFileSync(taskSettingsFile(dataDir), 'utf8')).projects['card-payments'];
+    expect(saved).toMatchObject({ refine: { guide: 'Ask about money.', withPlan: false }, refineLabel: 'needs-detail' });
+    expect(Object.keys(saved)).not.toContain('clarify');
+    expect(Object.keys(saved)).not.toContain('clarificationLabel');
   });
 });
 
 describe('the sample runs Refine end to end', () => {
   it('interviews once on the missed rules, then proposes one rewrite in their form, checked against them, and the plan', async () => {
     const api = fixtureAssignments({ delay: 0 });
-    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex' });
+    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex' });
     expect(stepLabel(a, true)).toBe('Refine and plan');
     const waitFor = async (test: (x: Assignment) => boolean) => {
       for (let i = 0; i < 200; i++) {
@@ -257,7 +268,7 @@ describe('the sample runs Refine end to end', () => {
     expect(qs[1]!.why).toContain('"Acceptance criteria as a checklist"');
     await api.interview!(a.id, qs.map((q) => (q.suggestion ? { kind: 'accept', text: '' } : { kind: 'unknown', text: '' })));
     const done = await waitFor((x) => x.proposals.length > 0 && settledState(x) !== 'working' && x.state !== 'queued');
-    const rewrite = done.proposals.find((p) => p.id.endsWith(':clarify'))!;
+    const rewrite = done.proposals.find((p) => p.id.endsWith(':refine'))!;
     expect(rewrite.command).toBe('jira issue update');
     const text = JSON.stringify(rewrite.input);
     // The accepted suggestion said who and why, so the story has both; card-payments keeps criteria as a checklist.
@@ -277,7 +288,7 @@ describe('the sample runs Refine end to end', () => {
 
   it('checks a rewrite whose criteria nobody knew as missing the rule, and says so rather than meeting 0 before it ran', async () => {
     const api = fixtureAssignments({ delay: 0 });
-    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex', withPlan: false });
+    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex', withPlan: false });
     const waitFor = async (test: (x: Assignment) => boolean) => {
       for (let i = 0; i < 200; i++) {
         const now = await api.get(a.id);
@@ -296,8 +307,8 @@ describe('the sample runs Refine end to end', () => {
   });
 
   it('asks why rather than inventing a "so that" when the answer names only who', () => {
-    const qs = clarifyQuestions(PAY107, ['user-story', 'acceptance-checklist']);
-    const r = clarifyRewrite('card-payments', PAY107, { questions: qs, at: 'x', answers: { items: [{ kind: 'edit', text: 'A merchant' }, { kind: 'unknown', text: '' }, { kind: 'unknown', text: '' }], at: 'y' } }, 'customfield_10500');
+    const qs = refineQuestions(PAY107, ['user-story', 'acceptance-checklist']);
+    const r = refineRewrite('card-payments', PAY107, { questions: qs, at: 'x', answers: { items: [{ kind: 'edit', text: 'A merchant' }, { kind: 'unknown', text: '' }, { kind: 'unknown', text: '' }], at: 'y' } }, 'customfield_10500');
     expect(r.proposal.input).toMatchObject({ description: 'As a merchant, I want this: retry declined charges once.' });
     expect(r.questions[0]).toContain('Why does this matter to them?');
   });

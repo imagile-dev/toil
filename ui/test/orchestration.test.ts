@@ -12,7 +12,7 @@ import { basename, dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registry } from '@imagile-dev/toil/api';
 import { findingsFor, tooBig } from '../src/assign/checks.ts';
-import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, askedModeOf, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, stepOf, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
+import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
 import { AssignmentQueue, MAX_TRANSCRIPT, PLAN_PROPOSAL, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
@@ -43,20 +43,14 @@ const B = 'b0undary00000000';
 const fwd = (paths: readonly string[]): string[] => paths.map((p) => p.split('\\').join('/'));
 
 describe('the steps', () => {
-  it('are clarify (shown as Refine), plan, implement, verify and investigate; a stored refine reads as plan, an asked-for refine as Refine, and an old fix as clarify', () => {
-    expect(MODES).toEqual(['clarify', 'plan', 'implement', 'verify', 'investigate']);
-    expect(STEPS).toEqual(['clarify', 'plan', 'implement', 'verify']);
+  it('are refine (shown as Refine), plan, implement, verify and investigate; a record stored as clarify reads as refine', () => {
+    expect(MODES).toEqual(['refine', 'plan', 'implement', 'verify', 'investigate']);
+    expect(STEPS).toEqual(['refine', 'plan', 'implement', 'verify']);
     expect(STEPS.map(stepWord)).toEqual(['Refine', 'Plan', 'Implement', 'Verify']);
-    // A record stored before #697 says refine for a plan; a label or a request says it for Refine, the step's name now.
-    expect(modeOf('refine')).toBe('plan');
-    expect(stepOf({ mode: 'refine' })).toBe('plan');
-    expect(askedModeOf('refine')).toBe('clarify');
-    expect(askedModeOf('clarify')).toBe('clarify');
-    expect(askedModeOf('plan')).toBe('plan');
-    expect(askedModeOf('deploy')).toBeNull();
-    // A plan held to ticket rules, stored before Refine took "Fix with AI agent" in, reads as the Refine it is now.
-    expect(stepOf({ mode: 'plan', rules: [{}] })).toBe('clarify');
-    expect(stepOf({ mode: 'plan' })).toBe('plan');
+    // Refine's id was clarify before 2026-12-15, and a record saved then still says so.
+    expect(modeOf('clarify')).toBe('refine');
+    expect(modeOf('refine')).toBe('refine');
+    expect(modeOf('plan')).toBe('plan');
     expect(modeOf('deploy')).toBeNull();
     expect(MODES.filter(worksInCode)).toEqual(['implement', 'verify']);
   });
@@ -525,11 +519,11 @@ describe('the check for a copy of the code', () => {
 
   it("checks for a copy where a Refine plans in the same run, by the run's own choice before the Toil project's default", async () => {
     const remoteOnly = [{ name: 'payments-core', path: '', cloned: false, offer: WEB }];
-    const clarify = (withPlan?: boolean) => actions(remoteOnly).findings({ toilProject: 'card-payments', item: PAY107, mode: 'clarify', repo: null, others: [], ...(withPlan !== undefined ? { withPlan } : {}) });
+    const refine = (withPlan?: boolean) => actions(remoteOnly).findings({ toilProject: 'card-payments', item: PAY107, mode: 'refine', repo: null, others: [], ...(withPlan !== undefined ? { withPlan } : {}) });
     // The default plans in the same run, so the plan needs somewhere to go; a run that won't plan needs no copy.
-    expect((await clarify()).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
-    expect((await clarify(true)).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
-    expect((await clarify(false)).filter((f) => f.kind === 'no-clone')).toEqual([]);
+    expect((await refine()).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
+    expect((await refine(true)).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
+    expect((await refine(false)).filter((f) => f.kind === 'no-clone')).toEqual([]);
   });
 });
 

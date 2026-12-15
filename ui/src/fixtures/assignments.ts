@@ -22,7 +22,7 @@
 import { loadToilProject, type ToilProjectData } from '../load.ts';
 import type { Proposal } from '../proposal.ts';
 import type { Envelope, Execute, WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, answerWords, branchName, DEFAULT_CLARIFY, defaultPlanStorage, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
+import { ADAPTER_NAME, answerWords, branchName, DEFAULT_REFINE, defaultPlanStorage, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
 import { AssignmentQueue, type Keeper, type RunContext, type RunResult, type Runner } from '../assign/queue.ts';
 import { findingsFor } from '../assign/checks.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
@@ -367,7 +367,7 @@ const criteriaShape = (use: readonly string[]): 'scenario' | 'checklist' => (use
  * why it matters and a suggestion with its source, and one it has nothing to suggest for, so "I don't know" has a use.
  * Each serves a ticket rule the item misses, named in its why, or one of the ready checks where no rule speaks to it.
  */
-export function clarifyQuestions(item: WorkItem, use: readonly string[] = [], toilProject = 'card-payments'): InterviewQuestion[] {
+export function refineQuestions(item: WorkItem, use: readonly string[] = [], toilProject = 'card-payments'): InterviewQuestion[] {
   const f = flavourOf(toilProject);
   const criteriaRule = use.includes('acceptance-checklist') ? 'acceptance-checklist' : use.includes('gherkin') ? 'gherkin' : null;
   return [
@@ -402,7 +402,7 @@ export function clarifyQuestions(item: WorkItem, use: readonly string[] = [], to
  * ticket rules ask for (Given/When/Then for gherkin, a checklist otherwise), and what it leaves out. Toil UI's rules
  * check then judges it: criteria nobody could give leave the criteria rule missed, which the card says.
  */
-export function clarifyRewrite(toilProject: string, item: WorkItem, round: Interview, criteriaField: string | null): { proposal: Proposal; questions: string[] } {
+export function refineRewrite(toilProject: string, item: WorkItem, round: Interview, criteriaField: string | null): { proposal: Proposal; questions: string[] } {
   const key = item.source.key;
   const said = round.questions.map((q, i) => ({ q, a: round.answers?.items[i] ?? { kind: 'unknown' as const, text: '' } }));
   const known = (i: number) => (said[i] && said[i].a.kind !== 'unknown' ? answerWords(said[i].q, said[i].a).replace(/\.$/, '') : null);
@@ -435,7 +435,7 @@ export function clarifyRewrite(toilProject: string, item: WorkItem, round: Inter
   ];
   return {
     proposal: {
-      id: `agent:${item.id}:clarify`,
+      id: `agent:${item.id}:refine`,
       from: 'agent',
       item: item.id,
       title: `Rewrite ${key}: ${[who ? 'the story' : null, criteria.length ? 'acceptance criteria' : null, out ? 'what is out of scope' : null].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1') || 'the description'}`,
@@ -481,7 +481,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
   const p104 = item('corp-jira:PAY-104');
   // PAY-102's Refine: its interview, answered, and the rewrite drafted from the answers, as a run of it ends today.
   const use = sampleRuleSets('card-payments');
-  const questions = clarifyQuestions(p102, use, 'card-payments');
+  const questions = refineQuestions(p102, use, 'card-payments');
   const round: Interview = {
     questions,
     at: minutes(53),
@@ -494,7 +494,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
       at: minutes(50),
     },
   };
-  const rewrite = clarifyRewrite('card-payments', p102, round, cards.readiness.areas.jira?.acceptanceField ?? null);
+  const rewrite = refineRewrite('card-payments', p102, round, cards.readiness.areas.jira?.acceptanceField ?? null);
   const rewritten = { ...rewrite.proposal, status: 'pending' as const, diff: proposalDiff(rewrite.proposal, p102) };
   /** A finished Plan, kept in the repository: what the build on the same item started from. */
   const donePlan = (id: string, it: WorkItem, ago: number, adapter: AssignAdapter, said: string) =>
@@ -611,7 +611,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
     }),
     // A Refine whose interview was answered and whose rewrite waits to be applied: the Plan step comes after it.
     base(SAMPLE_IDS.proposals, 'corp-jira:PAY-102', {
-      mode: 'clarify',
+      mode: 'refine',
       withPlan: false,
       state: 'needs-you',
       createdAt: minutes(55),
@@ -629,7 +629,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
       usage: sampleAnswerUsage(SAMPLE_IDS.proposals, 1, 'card-payments', minutes(48)),
       startedOn: startedOn('corp-jira:PAY-102', 'codex', minutes(54), [...READ_TOOLS, 'code_files', 'code_search', 'code_read'], SAMPLE_FINGERPRINT_BEFORE),
       transcript: [
-        { at: minutes(55), kind: 'note', title: assignedLine('codex', 'clarify') },
+        { at: minutes(55), kind: 'note', title: assignedLine('codex', 'refine') },
         { at: minutes(54), kind: 'note', title: 'Started on Codex, with a time limit of 20 minutes.' },
         { at: minutes(53), kind: 'tool', title: 'Called: owi_similar', detail: '{"id":"corp-jira:PAY-102"}' },
         { at: minutes(53), kind: 'note', title: `The agent asked ${questions.length} questions and stopped until they are answered.` },
@@ -694,7 +694,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
 
 /** What the sample's scripted run says it is doing, step by step, for the card's live line. */
 const STEPS_SAID: Record<AssignmentRecord['mode'], string[]> = {
-  clarify: ['Reading the item and what it links to', 'Checking for duplicates and reading the code', 'Writing the questions'],
+  refine: ['Reading the item and what it links to', 'Checking for duplicates and reading the code', 'Writing the questions'],
   plan: ['Reading the item and what it links to', 'Checking for duplicates', 'Writing the plan'],
   investigate: ['Reading the item and what it links to', 'Reading its code reviews and builds', 'Writing the report'],
   implement: ['Reading the plan and the code', 'Making the change and adding a test', 'Running the build and the tests'],
@@ -732,12 +732,12 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
       const cite = `[[${item.id}]]`;
       const key = item.source.key;
       const usage = sampleAnswerUsage(a.id, 1, a.toilProject);
-      if (a.mode === 'clarify' && !a.rules?.length) {
+      if (a.mode === 'refine' && !a.rules?.length) {
         const answered = a.interviewed?.filter((r) => r.answers) ?? [];
         const ran = { usage, startedOn: startedOn(item.id, a.adapter!, FIXTURE_NOW, [...READ_TOOLS, 'code_files', 'code_search', 'code_read']), branch: null };
         // The first run reads and asks; the one the answers start drafts.
-        if (!answered.length) return { report: { parts: [{ text: `Asked three questions about ${cite}: who it is for, how anyone would know it works, and what it leaves out. The sample's canned interview; a real run asks only what the item, its neighbours and the code don't settle.` }], citations: [item.id], unverified: [], warnings: [] }, proposals: [], questions: [], interview: clarifyQuestions(item, sampleRuleSets(a.toilProject), a.toilProject), ...ran };
-        const rewrite = clarifyRewrite(a.toilProject, item, answered.at(-1)!, criteriaField(a.toilProject, item.source.area));
+        if (!answered.length) return { report: { parts: [{ text: `Asked three questions about ${cite}: who it is for, how anyone would know it works, and what it leaves out. The sample's canned interview; a real run asks only what the item, its neighbours and the code don't settle.` }], citations: [item.id], unverified: [], warnings: [] }, proposals: [], questions: [], interview: refineQuestions(item, sampleRuleSets(a.toilProject), a.toilProject), ...ran };
+        const rewrite = refineRewrite(a.toilProject, item, answered.at(-1)!, criteriaField(a.toilProject, item.source.area));
         const planned = writesPlan(a);
         return {
           report: { parts: [{ text: `${cite} rewritten from its own words and your answers: the story, its acceptance criteria and what it leaves out.${planned ? ' Then the plan, built on that rewrite.' : ' The Plan step comes next.'}` }], citations: [item.id], unverified: [], warnings: [] },
@@ -841,7 +841,7 @@ export interface SampleQueue {
 /** What the sample keeps for a toil project's agent work: the sandbox on, so its consent screen can be seen, and plans where the default puts them. */
 export function sampleTask(toilProject: string, repos: number): TaskSettings & { storage: PlanStorage } {
   const mine = toilProject === 'card-payments';
-  return { planStorage: null, sandbox: true, instructions: mine ? SAMPLE_INSTRUCTIONS : null, instructionsAt: mine ? minutes(1440) : null, clarify: DEFAULT_CLARIFY, storage: defaultPlanStorage(repos) };
+  return { planStorage: null, sandbox: true, instructions: mine ? SAMPLE_INSTRUCTIONS : null, instructionsAt: mine ? minutes(1440) : null, refine: DEFAULT_REFINE, storage: defaultPlanStorage(repos) };
 }
 
 /** The sample's queue: the real one, on the sample's items, its seeds and the scripted runner. */

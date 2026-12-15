@@ -42,7 +42,7 @@ describe("the item page's strip", () => {
     const { container } = await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: fixtureAssignments({ delay: 0 }) });
     const { part, steps } = await strip();
     // Nothing ran on it: every step is still to start, and Refine leads.
-    expect(states(steps)).toEqual(['clarify:Not started', 'plan:Not started', 'implement:Not started', 'verify:Not started']);
+    expect(states(steps)).toEqual(['refine:Not started', 'plan:Not started', 'implement:Not started', 'verify:Not started']);
     // One accent control, the next step, with the agent mark; Send to AI agent stays for any other step.
     const accents = part.querySelectorAll('.btn--accent');
     expect(accents).toHaveLength(1);
@@ -59,7 +59,7 @@ describe("the item page's strip", () => {
     const cancelled: string[] = [];
     // A Plan queued behind another run, as a person's press leaves one while the slots are full.
     const planned = { kind: 'planned' as const, level: 'warn' as const, text: 'A Plan is queued for PAY-107. This Refine writes the plan in the same run, so the queued Plan would write it twice.', fix: 'Take it off the queue below, or leave it.', items: ['corp-jira:PAY-107'], run: 'queued-plan-0001' };
-    const api: AssignmentsApi = { ...base, findings: async (r, e) => (r.mode === 'clarify' ? [planned, ...(await base.findings!(r, e))] : base.findings!(r, e)), cancel: async (id) => (cancelled.push(id), base.get(SAMPLE_IDS.plan)) };
+    const api: AssignmentsApi = { ...base, findings: async (r, e) => (r.mode === 'refine' ? [planned, ...(await base.findings!(r, e))] : base.findings!(r, e)), cancel: async (id) => (cancelled.push(id), base.get(SAMPLE_IDS.plan)) };
     await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: api });
     const { part } = await strip();
     await userEvent.click(within(part).getByRole('button', { name: /^Refine it/ }));
@@ -122,18 +122,18 @@ describe('a Refine on an item that reads Ready, and a rewrite once applied (#709
     // Ready by every check and the ticket rules, read: until the rules are read, nobody can say it was not needed.
     await open(item('card-payments', 'corp-jira:PAY-101'), { assignments: fixtureAssignments({ delay: 0 }), rules: fixtureStandards() });
     const { steps } = await strip();
-    const clarify = await waitFor(() => {
-      const c = steps.querySelector<HTMLElement>('[data-journey-step="clarify"]')!;
+    const refine = await waitFor(() => {
+      const c = steps.querySelector<HTMLElement>('[data-journey-step="refine"]')!;
       expect(c.className).toContain('journey__step--not-needed');
       return c;
     });
-    expect(clarify.querySelector('.journey__state')!.textContent).toMatch(/^Not needed/);
-    expect(within(clarify).getByRole('button', { name: /a step not needed/i })).toBeTruthy();
+    expect(refine.querySelector('.journey__state')!.textContent).toMatch(/^Not needed/);
+    expect(within(refine).getByRole('button', { name: /a step not needed/i })).toBeTruthy();
   }, 20_000);
 
   it('says the rewrite was applied once it is, and drops what to read before applying it', async () => {
     const api = fixtureAssignments({ delay: 0 });
-    const c = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'clarify', adapter: 'codex' });
+    const c = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
     await settle(api, c.id);
     await api.interview!(c.id, [{ kind: 'accept', text: '' }, { kind: 'accept', text: '' }, { kind: 'edit', text: 'Refunds' }]);
     await settle(api, c.id);

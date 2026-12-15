@@ -61,10 +61,10 @@ import { AgentMark } from '../components/agent-mark.tsx';
 import { Classify } from './Classify.tsx';
 import { RecommendRules } from './recommend-rules.tsx';
 import { OpenPanel, StatusChip, mixedTrackers } from '../components/bits.tsx';
-import { BulkResultLine, FunnelStep, LabelDialog, LabelMenu, PickBox, PickedBar, saidOf, useClarificationLabel, type Said } from '../components/clarify-funnel.tsx';
+import { BulkResultLine, FunnelStep, LabelDialog, LabelMenu, PickBox, PickedBar, saidOf, useRefineLabel, type Said } from '../components/refine-funnel.tsx';
 import { useAssignments } from '../assign/live.ts';
 import { assignmentHref } from '../assign/views.tsx';
-import { CLARIFY_WAIT_WORDS, clarifyWaits, standsOf, type ClarifyWait } from '../assign/start.ts';
+import { REFINE_WAIT_WORDS, refineWaits, standsOf, type RefineWait } from '../assign/start.ts';
 import { STAND_MARK, STAND_ORDER, standCount, type Stand, type StandKind } from '../assign/journey.ts';
 import { asWritten, useCarries } from '../labelled.ts';
 
@@ -175,7 +175,7 @@ function WhyCell({ readiness, ruleRef }: { readiness: Readiness; ruleRef: string
  * checkbox column, first, where the list holds items that need more detail; `handedOff` says which items carry the
  * refinement label, which the verdict's cell says under the verdict, as the item's place in the funnel.
  */
-const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Line) => boolean, waitOf: (l: Line) => (ClarifyWait & { href: string }) | null, standAt: (l: Line) => (Stand & { href: string }) | null, pick: Column<Line> | null): Array<Column<Line>> => [
+const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Line) => boolean, waitOf: (l: Line) => (RefineWait & { href: string }) | null, standAt: (l: Line) => (Stand & { href: string }) | null, pick: Column<Line> | null): Array<Column<Line>> => [
   ...(pick ? [pick] : []),
   { header: 'Item', label: 'Item', rowHeader: true, cell: (l) => <BacklogItem item={l.item} tracker={tracker} /> },
   {
@@ -190,12 +190,12 @@ const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Lin
           {/* Its Refine waits on the person, or an AI agent took it further: said where it is, as the button that opens
               that run, the route the AI agents panel takes (principle 11). */}
           {wait ? (
-            <NavButton href={wait.href} size="sm" className="clarify-wait" data-clarify-wait={wait.kind}>
-              {CLARIFY_WAIT_WORDS[wait.kind]}
+            <NavButton href={wait.href} size="sm" className="refine-wait" data-refine-wait={wait.kind}>
+              {REFINE_WAIT_WORDS[wait.kind]}
               <span className="sr-only"> for {shortKey(l.item)}</span>
             </NavButton>
           ) : stand ? (
-            <NavButton href={stand.href} size="sm" className="clarify-wait" data-agent-stand={stand.kind}>
+            <NavButton href={stand.href} size="sm" className="refine-wait" data-agent-stand={stand.kind}>
               {STAND_MARK[stand.kind]}
               <span className="sr-only"> for {shortKey(l.item)}</span>
             </NavButton>
@@ -327,11 +327,11 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   // Each is said under the stage that was pressed: Refine's under Needs more detail, Plan's under Ready (#709).
   const [said, setSaidAt] = useState<{ stage: 'detail' | 'ready'; said: Said } | null>(null);
   const setSaid = (next: Said | null) => setSaidAt(next ? { stage: 'ready', said: next } : null);
-  const setClarifySaid = (next: Said | null) => setSaidAt(next ? { stage: 'detail', said: next } : null);
+  const setRefineSaid = (next: Said | null) => setSaidAt(next ? { stage: 'detail', said: next } : null);
   const [starting, setStarting] = useState(false);
   // The Toil project's runs, for the items whose Refine waits on the person, and the agent Plan N would ask.
   const { list: assigned, error: assignedError } = useAssignments(toilProject.name);
-  const waits = useMemo(() => (assigned ? clarifyWaits(assigned.assignments) : new Map<string, ClarifyWait>()), [assigned]);
+  const waits = useMemo(() => (assigned ? refineWaits(assigned.assignments) : new Map<string, RefineWait>()), [assigned]);
   // Where each open item stands with the AI agents (./assign/journey.ts): planned, built, a change to commit, pushed. Until
   // the runs are read nobody knows, so no item is claimed ready to start (principle 12); with no agent runs at all, none has one.
   const agentsOn = Boolean(agentsApi && !agentsApi.disabled);
@@ -396,7 +396,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   // The funnel (#709's follow-up): the items not started yet that the filter bar keeps, whatever verdict or rule narrows the
   // rows, checked, handed off or ready. Its label is the Toil project's, and an item carries it by its last sync or by
   // what toil wrote this session (src/labelled.ts).
-  const { label } = useClarificationLabel();
+  const { label } = useRefineLabel();
   const handedOff = useCarries(toilProject.name, label);
   const scope = lines.filter((l) => l.item.statusCategory !== 'DONE' && notStarted(l.item));
   const rulesNamed = settings.standards.length > 0 || (reading?.standards.length ?? 0) > 0;
@@ -410,7 +410,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   const waiting = thin.filter((l) => waitingOn(l));
   const onYou = waiting.filter((l) => waitingOn(l)!.kind !== 'working');
   const labelled = thin.filter((l) => !waitingOn(l) && handedOff(l.item));
-  const toClarify = thin.filter((l) => !waitingOn(l) && !handedOff(l.item));
+  const toRefine = thin.filter((l) => !waitingOn(l) && !handedOff(l.item));
   const handed = scope.filter((l) => handedOff(l.item));
   const readyHanded = handed.filter((l) => l.readiness.verdict === 'ready');
   const [removing, setRemoving] = useState<WorkItem[] | null>(null);
@@ -448,7 +448,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
     list.current.focus({ preventScroll: true });
     setToList(0);
   }, [toList, verdict]);
-  const waitWords = (n: number, kind: ClarifyWait['kind']) =>
+  const waitWords = (n: number, kind: RefineWait['kind']) =>
     kind === 'rewrite' ? `${n} ${n === 1 ? 'has a rewrite' : 'have rewrites'} to apply` : kind === 'answers' ? `${n} waiting on your answers` : `${n} being refined`;
   const detailParts = [
     ...(['rewrite', 'answers', 'working'] as const).flatMap((k) => {
@@ -496,14 +496,14 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
             below={said?.stage === 'detail' ? <BulkResultLine said={said.said} /> : null}
             name="Needs more detail"
             action={
-              toClarify.length > 0 || firstOnYou ? (
+              toRefine.length > 0 || firstOnYou ? (
                 <span className="funnel__pair">
                   {firstOnYou && (
                     <NavButton href={assignmentHref(toilProject.name, firstOnYou.assignment)} size="sm" data-open-waiting={firstOnYou.kind}>
                       {openWords}
                     </NavButton>
                   )}
-                  {toClarify.length > 0 && (
+                  {toRefine.length > 0 && (
                     <NavButton href={verdictHref('thin')} size="sm" onClick={(e) => (setToList((n) => n + 1), drillClick(e))} data-show-thin="">
                       Pick from the list
                     </NavButton>
@@ -512,7 +512,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
               ) : undefined
             }
           >
-            <span data-to-clarify={toClarify.length} data-thin={thin.length}>
+            <span data-to-refine={toRefine.length} data-thin={thin.length}>
               {thin.length
                 ? `${thin.length} need${thin.length === 1 ? 's' : ''} more detail${detailParts.length ? `, ${detailParts.join(', ')}` : ''}.`
                 : checked === null || (checked !== null && checked < scope.length)
@@ -716,7 +716,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
           <Empty message="No item matches these filters." action={<EmptyLink href={everything}>Show every item</EmptyLink>} />
         )}
         {/* What the picked items get, from one bar under the list (principle 11), never a button on every row. */}
-        <PickedBar picked={pickedLines.map(now)} onClear={() => setPicked(new Set())} onSaid={setClarifySaid} />
+        <PickedBar picked={pickedLines.map(now)} onClear={() => setPicked(new Set())} onSaid={setRefineSaid} />
         {/* The started items, one quiet press under the list rather than mixed into it (principle 11). */}
         {startedCount > 0 && (
           <p className="backlog-started">

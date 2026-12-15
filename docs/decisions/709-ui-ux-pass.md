@@ -445,3 +445,23 @@ The maintainer's call, 2026-12-15: steps and buttons, not things people have to 
   investigation of PAY-98 whose comment was applied. PAY-107 and every sample-team item have no run, so the journey can
   be walked from the first press. The sample's Plan proposes nothing of its own any more: a rewrite of the item is
   Refine's. The layout check's `inbox-start` state is removed with the inbox.
+
+## Refine's internal id is refine
+
+The maintainer's call, 2026-12-15, overturning "The internal id stays `clarify`" above: one name for the step,
+inside and out.
+
+- **`clarify` is `refine` everywhere in Toil UI**: the `AssignMode` value and `MODES`/`STEPS`, the task setting
+  (`refine`, and `refineLabel` for what was `clarificationLabel`), the TypeScript names, the files
+  (`refine-funnel.tsx`, `model/refine-label.ts`, `RefineTask.tsx` and their tests), CSS classes, `data-refine-*`
+  hooks, help topic ids (`refine`, `refine-label`, `refine-interview`), the sample's fixtures, the prompts and the
+  server's errors. The command palette no longer matches "clarify".
+- **What was stored under the old names is read in two places, and written only under the new ones.** An assignment
+  whose mode is `clarify` reads as `refine` (`modeOf` in `ui/src/assign/model.ts`, applied as the queue loads). A
+  task-settings file's `clarify` and `clarificationLabel` read as `refine` and `refineLabel`
+  (`ui/server/assign/task-settings.ts`), and the next save writes the new keys.
+- **The older readings are dropped.** A stored `refine` no longer reads as a plan, a stored plan held to ticket rules
+  no longer reads as a Refine (`stepOf` is gone), a request's `refine` needs no alias now that it is the id
+  (`askedModeOf` is gone), and a request for a plan held to a ticket rule is refused like any step but Refine rather
+  than turned into one. Those records and requests predate #735 and were only ever local to a beta install; a stored
+  run in one of those shapes now reads as the step its mode says.

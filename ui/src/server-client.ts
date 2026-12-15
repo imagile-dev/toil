@@ -26,7 +26,7 @@ import type { MoveOutcome } from './board-api.ts';
 import type { JudgeResult, RulesApi, RulesView } from './rules.ts';
 import type { WorkItem } from './toil.ts';
 import type { HiddenBlockersApi, HiddenView } from './model/hidden-blockers.ts';
-import type { LabelResult, LabelsApi } from './model/clarify-label.ts';
+import type { LabelResult, LabelsApi } from './model/refine-label.ts';
 import { categoryNative } from '../../src/core/classify/existing.ts';
 import { WORKLOG_SAMPLE_DISABLED, type WorklogApi, type WorklogDay, type WorklogExport, type WorklogMonth, type WorklogRebuilt, type WorklogStandup } from './worklog.ts';
 

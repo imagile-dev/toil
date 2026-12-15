@@ -152,7 +152,7 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .agent-task__sandbox { display: grid; gap: 0.15rem; margin: 0; }
 .agent-task textarea { width: 100%; font-family: var(--font-mono); font-size: 0.875rem; }
 /* Refine's questions and guide are sentences a person writes, not commands: they read in the body face (DESIGN.md: mono is for keys and code). */
-.agent-task [data-clarify-settings] textarea { font-family: var(--font-body); font-size: 1rem; }
+.agent-task [data-refine-settings] textarea { font-family: var(--font-body); font-size: 1rem; }
 /* An on/off switch: a track and a thumb, with the state in words beside it, so colour is never the only sign. */
 .toggle { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; font-weight: 600; }
 .toggle[data-disabled] { cursor: not-allowed; opacity: 0.75; }
@@ -189,9 +189,9 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .settings-body > .note, .settings-body > details { margin-top: 1rem; }
 
 /* Refine's "What a ready item holds": the line, then its two buttons on one baseline. */
-.clarify-holds { display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
-.clarify-holds p { margin: 0; }
-.clarify-holds .control-row__group { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.refine-holds { display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
+.refine-holds p { margin: 0; }
+.refine-holds .control-row__group { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 
 /* The recommended ticket rules, above the sets: one press, then what it chooses. */
 .rules-recommend { display: grid; gap: 0.25rem; margin: 0.5rem 0 0; }

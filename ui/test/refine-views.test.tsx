@@ -19,7 +19,7 @@ beforeEach(() => {
 
 /** A Refine of PAY-107 in the sample, run until it stops on its questions. */
 async function interviewing(api: AssignmentsApi): Promise<Assignment> {
-  const a = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'clarify', adapter: 'codex' });
+  const a = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
   for (let i = 0; i < 200; i++) {
     const now = await api.get(a.id);
     if (now.interview) return now;
@@ -141,7 +141,7 @@ describe('the start dialog, opened on a step', () => {
     await open(item('card-payments', 'corp-jira:PAY-107'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await userEvent.click(await screen.findByRole('button', { name: 'Refine with AI agent' }, { timeout: 4000 }));
     const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
-    const step = dialog.querySelector<HTMLElement>('[data-assign-step="clarify"]')!;
+    const step = dialog.querySelector<HTMLElement>('[data-assign-step="refine"]')!;
     expect(step.textContent).toContain('Asks you up to five questions, then rewrites the item for you to approve.');
     // What it may change is its (i), which ends with the way to how Refine asks.
     expect(step.textContent).not.toContain('Nothing directly');
@@ -174,7 +174,7 @@ describe('How items are refined, in settings', () => {
   it('starts on the defaults and shows the prompt change as the settings do, saving nothing where nothing can be saved', async () => {
     await open('#/settings/projects/card-payments/agents', { assignments: fixtureAssignments({ delay: 0 }) });
     const part = await waitFor(() => {
-      const p = document.querySelector<HTMLElement>('[data-clarify-settings]');
+      const p = document.querySelector<HTMLElement>('[data-refine-settings]');
       expect(p).not.toBeNull();
       return p!;
     }, { timeout: 4000 });
@@ -183,7 +183,7 @@ describe('How items are refined, in settings', () => {
     expect(within(part).queryAllByRole('radio')).toHaveLength(0);
     expect(within(part).queryByRole('textbox', { name: 'Questions we always ask' })).toBeNull();
     const holds = await waitFor(() => {
-      const h = part.querySelector<HTMLElement>('[data-clarify-holds]');
+      const h = part.querySelector<HTMLElement>('[data-refine-holds]');
       expect(h?.textContent).toContain('Written as a user story');
       return h!;
     });
@@ -192,7 +192,7 @@ describe('How items are refined, in settings', () => {
     expect(within(holds).getByRole('link', { name: 'Ticket rules' }).getAttribute('href')).toBe('#/settings/rules/card-payments');
     expect(within(holds).getByRole('link', { name: 'Add a rule' }).getAttribute('href')).toBe('#/settings/rules/card-payments/+add');
     expect((within(part).getByRole('textbox', { name: 'How we like items written' }) as HTMLTextAreaElement).placeholder).toBe('Always name the customer. Keep criteria to five or fewer.');
-    const preview = () => part.querySelector('[data-clarify-preview] pre')!.textContent!;
+    const preview = () => part.querySelector('[data-refine-preview] pre')!.textContent!;
     // The preview carries the Toil project's own rules, fenced as data, and the plan block.
     await waitFor(() => expect(preview()).toContain('Acceptance criteria as a checklist'));
     expect(preview()).toContain('```plan');
@@ -204,8 +204,8 @@ describe('How items are refined, in settings', () => {
     expect(preview()).toContain('Invent nothing');
     expect((within(part).getByRole('button', { name: /^Save/ }) as HTMLButtonElement).disabled).toBe(true);
     // Where nothing can be saved, that is said once, beside Save.
-    expect(part.querySelector('[data-clarify-preview-note]')).toBeNull();
-    expect(part.querySelector('[data-clarify-saved]')!.textContent).toContain('nothing is saved here');
+    expect(part.querySelector('[data-refine-preview-note]')).toBeNull();
+    expect(part.querySelector('[data-refine-saved]')!.textContent).toContain('nothing is saved here');
   }, 20_000);
 });
 
@@ -229,20 +229,20 @@ describe('the Refine button on an item that needs more detail', () => {
     };
     const note = async () =>
       waitFor(() => {
-        const n = document.querySelector<HTMLElement>('[data-clarify-running]');
+        const n = document.querySelector<HTMLElement>('[data-refine-running]');
         expect(n).not.toBeNull();
         return n!;
       }, { timeout: 4000 });
     await view();
-    await waitFor(() => expect(document.querySelector('[data-clarify-open]')).not.toBeNull(), { timeout: 4000 });
-    expect(document.querySelector('[data-clarify-running]')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-refine-open]')).not.toBeNull(), { timeout: 4000 });
+    expect(document.querySelector('[data-refine-running]')).toBeNull();
     cleanupView();
     const a = await interviewing(api);
     await view();
     let said = await note();
     expect(said.textContent).toContain('waiting on your answers');
-    expect(said.dataset.clarifyRunning).toBe('answers');
-    expect(document.querySelector('[data-clarify-open]')).toBeNull();
+    expect(said.dataset.refineRunning).toBe('answers');
+    expect(document.querySelector('[data-refine-open]')).toBeNull();
     cleanupView();
     await api.interview!(a.id, a.interview!.questions.map(() => ({ kind: 'edit', text: '' })));
     for (let i = 0; i < 200 && !(await api.get(a.id)).proposals.length; i++) await new Promise((r) => setTimeout(r, 5));
@@ -254,8 +254,8 @@ describe('the Refine button on an item that needs more detail', () => {
     const r = await api.get(a.id);
     await api.dismiss(a.id, r.proposals[0]!.id);
     await view();
-    await waitFor(() => expect(document.querySelector('[data-clarify-open]')).not.toBeNull(), { timeout: 4000 });
-    expect(document.querySelector('[data-clarify-running]')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-refine-open]')).not.toBeNull(), { timeout: 4000 });
+    expect(document.querySelector('[data-refine-running]')).toBeNull();
     cleanupView();
   }, 20_000);
 });

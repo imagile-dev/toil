@@ -113,7 +113,7 @@ describe('the rule rows on an item (#657)', () => {
     await userEvent.click(within(box).getByRole('button', { name: 'Refine with AI agent' }));
     // The press named the step: the dialog is titled for it, with the step as one line.
     const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-104' });
-    expect(dialog.querySelector('[data-assign-step="clarify"]')).not.toBeNull();
+    expect(dialog.querySelector('[data-assign-step="refine"]')).not.toBeNull();
   });
 
   it("leads a fix's drawer with what to do, and puts the change and Apply before the command", async () => {

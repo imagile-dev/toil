@@ -457,7 +457,7 @@ describe('the assign form', () => {
   it('offers Refine, Plan, Implement, Verify and Investigate in that order, on the next unfinished step with where each stands, and shows what Toil UI found before Start', async () => {
     const dialog = await formOn(fixtureAssignments({ delay: 0 }), 'PAY-103');
     const steps = within(dialog).getByRole('radiogroup', { name: /What should it do|Step/ });
-    expect(within(steps).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['clarify', 'plan', 'implement', 'verify', 'investigate']);
+    expect(within(steps).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['refine', 'plan', 'implement', 'verify', 'investigate']);
     // PAY-103's build waits on an answer, so the start screen opens on Implement and says so (#709).
     expect((within(steps).getByRole('radio', { name: /^Implement/ }) as HTMLInputElement).checked).toBe(true);
     expect(dialog.querySelector('[data-step-choice="implement"]')!.hasAttribute('data-step-next')).toBe(true);

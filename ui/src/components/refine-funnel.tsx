@@ -21,10 +21,10 @@ import { noteApplied } from '../applied.ts';
 import { commandLine } from '../proposal.ts';
 import { AGENT_SETTINGS_HREF, shortKey, sourceLabel } from '../format.ts';
 import { SAMPLE_CANNOT_WRITE } from '../classify-api.ts';
-import { clarificationLabelOf, DEFAULT_CLARIFICATION_LABEL, labelPlan, labelProblem, MAX_LABEL_ITEMS, resultText, type LabelAction, type LabelResult } from '../model/clarify-label.ts';
+import { refineLabelOf, DEFAULT_REFINE_LABEL, labelPlan, labelProblem, MAX_LABEL_ITEMS, resultText, type LabelAction, type LabelResult } from '../model/refine-label.ts';
 import { noteLabelled } from '../labelled.ts';
 import { useAssignments } from '../assign/live.ts';
-import { clarifyManyWith, NoAgentError } from '../assign/start.ts';
+import { refineManyWith, NoAgentError } from '../assign/start.ts';
 import { assignmentHref } from '../assign/views.tsx';
 import type { BulkResult } from '../model/bulk-start.ts';
 import { NavButton } from './nav-button.tsx';
@@ -46,14 +46,14 @@ const unsaved = new Map<string, string>();
  * The Toil project's refinement label, and how to change it: saved in Toil UI's own settings for the Toil project
  * where the server keeps them, else kept for this page only, and the screen says so.
  */
-export function useClarificationLabel(): { label: string; savable: boolean; save: (next: string) => Promise<void> } {
+export function useRefineLabel(): { label: string; savable: boolean; save: (next: string) => Promise<void> } {
   const { toilProject, assignments: api } = useData();
   const { list, reload } = useAssignments(toilProject.name);
   const [, bump] = useState(0);
-  const label = unsaved.get(toilProject.name) ?? clarificationLabelOf(list?.task);
+  const label = unsaved.get(toilProject.name) ?? refineLabelOf(list?.task);
   const savable = Boolean(api?.saveTask && !api.disabled);
   const save = async (next: string) => {
-    if (savable) await api!.saveTask!(toilProject.name, { clarificationLabel: next === DEFAULT_CLARIFICATION_LABEL ? null : next });
+    if (savable) await api!.saveTask!(toilProject.name, { refineLabel: next === DEFAULT_REFINE_LABEL ? null : next });
     unsaved.set(toilProject.name, next);
     reload();
     bump((n) => n + 1);
@@ -84,7 +84,7 @@ export function LabelSettingDialog({ isOpen, onOpenChange }: { isOpen: boolean; 
 }
 
 function LabelSettingBody({ close }: { close: () => void }) {
-  const { label, savable, save } = useClarificationLabel();
+  const { label, savable, save } = useRefineLabel();
   const [text, setText] = useState(label);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -134,9 +134,9 @@ function LabelSettingBody({ close }: { close: () => void }) {
         <Button type="submit" className="btn btn--accent" isDisabled={Boolean(problem) || busy || trimmed === label} data-label-save="">
           {busy ? 'Saving…' : 'Save'}
         </Button>
-        {trimmed !== DEFAULT_CLARIFICATION_LABEL && (
-          <Button className="btn btn--quiet" onPress={() => setText(DEFAULT_CLARIFICATION_LABEL)}>
-            Use {DEFAULT_CLARIFICATION_LABEL}
+        {trimmed !== DEFAULT_REFINE_LABEL && (
+          <Button className="btn btn--quiet" onPress={() => setText(DEFAULT_REFINE_LABEL)}>
+            Use {DEFAULT_REFINE_LABEL}
           </Button>
         )}
         <Button className="btn btn--quiet" onPress={close}>
@@ -165,7 +165,7 @@ export function LabelDialog({ action, items, isOpen, onOpenChange, onDone }: { a
 
 function LabelBody({ action, items, close, onDone }: { action: LabelAction; items: WorkItem[]; close: () => void; onDone?: (r: LabelResult) => void }) {
   const { toilProject, labels: api, preview } = useData();
-  const { label } = useClarificationLabel();
+  const { label } = useRefineLabel();
   const shell = useShell();
   const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -210,7 +210,7 @@ function LabelBody({ action, items, close, onDone }: { action: LabelAction; item
             Change<span className="sr-only"> the label</span>
           </Button>
         )}
-        <Help topic="clarify-label" />
+        <Help topic="refine-label" />
       </p>
       <table className="apply__table label-confirm__table" data-label-plan="">
         <caption className="sr-only">What will be written to each item</caption>
@@ -429,12 +429,12 @@ export function PickedBar({ picked, onClear, onSaid }: { picked: WorkItem[]; onC
   // The items the label screen is about, kept as they were when it opened: the picks are cleared once they are labelled.
   const [labelling, setLabelling] = useState<WorkItem[] | null>(null);
   const [starting, setStarting] = useState(false);
-  const clarify = async () => {
+  const refine = async () => {
     if (!api || api.disabled) return;
     setStarting(true);
     onSaid(null);
     try {
-      const r = await clarifyManyWith(api, toilProject.name)(picked.map((i) => i.id));
+      const r = await refineManyWith(api, toilProject.name)(picked.map((i) => i.id));
       onSaid(r);
       if (r.started.length || r.skipped.length) onClear();
     } catch (e) {
@@ -455,7 +455,7 @@ export function PickedBar({ picked, onClear, onSaid }: { picked: WorkItem[]; onC
               Label to refine
             </Button>
             {api && (
-              <Button className="btn btn--accent btn--sm" onPress={clarify} isDisabled={starting || Boolean(api.disabled)} data-clarify-many="">
+              <Button className="btn btn--accent btn--sm" onPress={refine} isDisabled={starting || Boolean(api.disabled)} data-refine-many="">
                 <AgentMark />
                 {starting ? 'Starting…' : 'Refine with AI agent'}
               </Button>

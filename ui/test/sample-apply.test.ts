@@ -33,8 +33,8 @@ const settled = async (queue: AssignmentQueue, id: string) => {
 const PAY107 = 'corp-jira:PAY-107';
 
 /** Refines PAY-107 to its rewrite: the interview, answers that leave no gap, and the run they start. */
-async function clarified(queue: AssignmentQueue) {
-  const first = await queue.assign({ toilProject: 'card-payments', item: PAY107, mode: 'clarify', adapter: 'codex' });
+async function refined(queue: AssignmentQueue) {
+  const first = await queue.assign({ toilProject: 'card-payments', item: PAY107, mode: 'refine', adapter: 'codex' });
   const asked = await settled(queue, first.id);
   expect(asked.interview?.questions.length).toBe(3);
   queue.interview(asked.id, [
@@ -43,7 +43,7 @@ async function clarified(queue: AssignmentQueue) {
     { kind: 'edit', text: 'Retries for saved cards' },
   ]);
   const done = await settled(queue, asked.id);
-  const rewrite = done.proposals.find((p) => p.id.endsWith(':clarify'));
+  const rewrite = done.proposals.find((p) => p.id.endsWith(':refine'));
   expect(rewrite?.status).toBe('pending');
   return { a: done, rewrite: rewrite! };
 }
@@ -51,7 +51,7 @@ async function clarified(queue: AssignmentQueue) {
 describe('the sample plays Apply', () => {
   it('keeps the rewrite and lays it over the item, so the item and its Ready check read it', async () => {
     const queue = await ready();
-    const { a, rewrite } = await clarified(queue);
+    const { a, rewrite } = await refined(queue);
     const before = (await loadToilProject(fixtureExecute().execute, 'card-payments')).items.find((i) => i.id === PAY107)!;
     const after = await queue.apply(a.id, rewrite.id);
     const applied = after.proposals.find((p) => p.id === rewrite.id)!;
@@ -96,13 +96,13 @@ describe('the sample plays Apply', () => {
 });
 
 describe("the sample's other Toil projects", () => {
-  it('sends a sample-team item to an agent, as card-payments does: a plan, a clarify, a build and a check', async () => {
+  it('sends a sample-team item to an agent, as card-payments does: a plan, a refine, a build and a check', async () => {
     const queue = await ready();
     const items = (await loadToilProject(fixtureExecute().execute, 'sample-team')).items.filter((i) => i.statusCategory === 'TODO');
     const plan = await queue.assign({ toilProject: 'sample-team', item: items[0]!.id, mode: 'plan', adapter: 'codex' });
     expect((await settled(queue, plan.id)).state).not.toBe('failed');
-    const clarify = await queue.assign({ toilProject: 'sample-team', item: items[1]!.id, mode: 'clarify', adapter: 'codex' });
-    expect((await settled(queue, clarify.id)).interview?.questions.length).toBe(3);
+    const refine = await queue.assign({ toilProject: 'sample-team', item: items[1]!.id, mode: 'refine', adapter: 'codex' });
+    expect((await settled(queue, refine.id)).interview?.questions.length).toBe(3);
     const build = await queue.assign({ toilProject: 'sample-team', item: items[0]!.id, mode: 'implement', adapter: 'codex', consent: true });
     const built = await settled(queue, build.id);
     expect(built).toMatchObject({ state: 'done', branch: { repo: 'shop', remote: expect.stringContaining('/shop.git') } });

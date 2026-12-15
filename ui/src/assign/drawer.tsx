@@ -78,7 +78,7 @@ import { DrawerJourney } from "./journey-strip.tsx";
 import {
   clock,
   journey,
-  plannedByClarify,
+  plannedByRefine,
   remoteHost,
   reviewUrl,
   stepStateText,
@@ -118,7 +118,7 @@ import { RulesCheckLine, checkFor, missedRuleLines } from "./rules-check.tsx";
 import { markSeen } from "./seen.ts";
 import {
   AssignModal,
-  ClarifySettingsButton,
+  RefineSettingsButton,
   Findings,
   StateChip,
   assignmentHref,
@@ -286,7 +286,7 @@ export function AgentDrawer({ id }: { id: string }) {
 
 /** A step that ran, as the line that points to it says it. */
 const PAST: Record<AssignMode, string> = {
-  clarify: "Refined",
+  refine: "Refined",
   plan: "Planned",
   implement: "Implemented",
   verify: "Verified",
@@ -294,7 +294,7 @@ const PAST: Record<AssignMode, string> = {
 };
 /** What the next-step button starts, for its tooltip. */
 const NEXT_TIP: Record<AssignMode, string> = {
-  clarify: "An agent reads the item and asks what it leaves open.",
+  refine: "An agent reads the item and asks what it leaves open.",
   plan: "An agent writes the build plan from the item, its links and the code.",
   implement:
     "An agent builds it from this plan, in a copy of the code of its own.",
@@ -413,13 +413,13 @@ function Loaded({
   // A proposal still to apply or dismiss: Apply and Dismiss settle the run, so Mark reviewed waits until none is left.
   const unsettled = a.proposals.some(pending);
   // A Refine (not a fix held to rules): what nobody could answer is "still unknown", and refining again can settle it.
-  const clarifying = a.mode === "clarify" && !a.rules?.length;
+  const refining = a.mode === "refine" && !a.rules?.length;
   // Every proposal applied: the change is made, and the drawer says so rather than how to make it.
   const everyApplied =
     a.proposals.length > 0 && appliedOnes.length === a.proposals.length;
   // A plan or a rule fix ends in the change to review, so its proposals lead, above the questions and what the agent said; elsewhere the report leads.
   const proposalsFirst =
-    a.mode === "plan" || a.mode === "clarify" || Boolean(a.rules?.length);
+    a.mode === "plan" || a.mode === "refine" || Boolean(a.rules?.length);
   const area = item?.source.area;
   const tracker = area ? sourceLabel(area) : "the tracker";
   const who = a.adapter ? ADAPTER_NAME[a.adapter] : "the agent";
@@ -452,7 +452,7 @@ function Loaded({
           (x) =>
             x.item === a.item &&
             x.id !== a.id &&
-            (plannedByClarify(x) ||
+            (plannedByRefine(x) ||
               (x.mode === "plan" && Boolean(x.plan) && x.state !== "failed")),
         ) ?? null)
       : null;
@@ -658,7 +658,7 @@ function Loaded({
 
         {planned && (
           <p className="assign-lead" data-already-planned={planned.id}>
-            {planned.mode === "clarify"
+            {planned.mode === "refine"
               ? "A plan was already written by Refine"
               : "A plan was already written"}{" "}
             {clock(planned.endedAt ?? planned.createdAt, now)}. Take this one
@@ -822,11 +822,11 @@ function Loaded({
             <p>
               {/* A Refine that came back with its rewrite did its job: what it couldn't settle is listed below as still unknown, not a partial failure. */}
               {/* Once applied, the item itself changed, so the outcome says so rather than that a rewrite is ready (#709). */}
-              {clarifying && rewrite?.status === "applied" ? (
+              {refining && rewrite?.status === "applied" ? (
                 <strong className="agent-outcome agent-outcome--ready" data-rewrite-applied="">
                   Rewrite applied.
                 </strong>
-              ) : clarifying && rewrite && a.summary.outcome === "partial" ? (
+              ) : refining && rewrite && a.summary.outcome === "partial" ? (
                 <strong className="agent-outcome agent-outcome--ready">
                   Rewrite ready.
                 </strong>
@@ -840,7 +840,7 @@ function Loaded({
             </p>
             <AnswerText text={a.summary.text} chips />
             {/* A Refine's checks are what to read before applying; once the rewrite is applied, they have been. */}
-            {a.summary.toCheck.length > 0 && !(clarifying && rewrite?.status === "applied") && (
+            {a.summary.toCheck.length > 0 && !(refining && rewrite?.status === "applied") && (
               <>
                 <h4 className="agent-check">Check by hand</h4>
                 <ul className="agent-check-list" data-agent-to-check="">
@@ -930,7 +930,7 @@ function Loaded({
           unknowns.length > 0 && (
             <section className="agent-part" aria-labelledby="assign-questions">
               <h3 id="assign-questions">
-                {clarifying ||
+                {refining ||
                 (missedRules.length > 0 && a.questions.length === 0)
                   ? "Still unknown"
                   : "Questions for you"}
@@ -943,7 +943,7 @@ function Loaded({
                 ))}
               </ul>
               <p className="note">
-                {clarifying
+                {refining
                   ? `Refine the item again to answer them, or answer them in ${tracker}.`
                   : proposalsFirst
                     ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length ? "rewrite" : "plan"}.`
@@ -1506,12 +1506,12 @@ const typed = (q: InterviewQuestion, text: string): InterviewAnswer =>
 
 /** The interview's (i): what the form does, the docs, and the way to how Refine asks (principle 13). */
 function InterviewTip() {
-  const t = HELP["clarify-interview"];
+  const t = HELP["refine-interview"];
   return (
     <InfoTip
       label={t.title}
       tip={t.text}
-      triggerProps={{ "data-help": "clarify-interview" }}
+      triggerProps={{ "data-help": "refine-interview" }}
     >
       <p>{t.text}</p>
       <p>
@@ -1520,7 +1520,7 @@ function InterviewTip() {
         </ExternalLink>
       </p>
       <p>
-        <ClarifySettingsButton />
+        <RefineSettingsButton />
       </p>
     </InfoTip>
   );

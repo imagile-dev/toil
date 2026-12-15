@@ -32,7 +32,7 @@ const ITEM = 'corp-jira:PAY-103';
 /** The sample's assignments with one rule fix on PAY-103, its proposal applied. */
 async function appliedFix(): Promise<{ api: AssignmentsApi; id: string }> {
   const real = fixtureAssignments({ delay: 0 });
-  const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'plan', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
+  const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'refine', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
   let r: AssignmentRecord | null = null;
   await waitFor(async () => {
     r = structuredClone(await real.get(a.id));
@@ -235,7 +235,7 @@ describe('Sync and judge again (#657, round 4)', () => {
 describe('a rewrite that still has gaps (#657)', () => {
   it('says how many gaps and what each asks for, and keeps Apply off', async () => {
     const real = fixtureAssignments({ delay: 0 });
-    const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'plan', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
+    const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'refine', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
     let r: AssignmentRecord | null = null;
     await waitFor(async () => {
       r = structuredClone(await real.get(a.id));

@@ -48,7 +48,7 @@ export function cardAssignment(assignments: readonly Assignment[], item: string,
  * and plan" for a Refine that went on to the plan in the same run, so the card says honestly that one run did both.
  */
 export const stepLabel = (a: Pick<Assignment, 'mode' | 'rules'> & Partial<Pick<Assignment, 'withPlan'>>, plain: boolean) =>
-  a.rules?.length ? 'Fix' : a.mode === 'clarify' && writesPlan(a) ? `${modeInfo('clarify', plain).label} and ${modeInfo('plan', plain).label.toLowerCase()}` : modeInfo(a.mode, plain).label;
+  a.rules?.length ? 'Fix' : a.mode === 'refine' && writesPlan(a) ? `${modeInfo('refine', plain).label} and ${modeInfo('plan', plain).label.toLowerCase()}` : modeInfo(a.mode, plain).label;
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -72,7 +72,7 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
     const n = a.proposals.filter(pending).length;
     if (n) return `Waiting for you: ${n} to apply`;
     // What a Refine couldn't settle is still unknown: nobody is being asked anything.
-    if (a.questions.length) return a.mode === 'clarify' ? `${a.questions.length} still unknown` : `Waiting for you: ${count(a.questions.length, 'question', 'questions')}`;
+    if (a.questions.length) return a.mode === 'refine' ? `${a.questions.length} still unknown` : `Waiting for you: ${count(a.questions.length, 'question', 'questions')}`;
     return 'Waiting for you.';
   }
   if (a.state === 'failed') return a.stop?.message ?? 'It failed.';
@@ -93,7 +93,7 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
 export function nextStep(a: Pick<Assignment, 'mode' | 'state' | 'rules' | 'ask' | 'branch' | 'stop'> & Partial<Pick<Assignment, 'interview' | 'withPlan' | 'plan'>>): { mode: AssignMode; label: string } | null {
   if (a.rules?.length || a.stop || (a.ask && !a.ask.answer) || (a.interview && !a.interview.answers) || (a.state !== 'done' && a.state !== 'needs-you')) return null;
   const planned = Boolean(a.plan);
-  if (a.mode === 'clarify') return !writesPlan(a) ? { mode: 'plan', label: 'Plan it' } : planned ? { mode: 'implement', label: 'Implement it' } : { mode: 'plan', label: 'Write the plan' };
+  if (a.mode === 'refine') return !writesPlan(a) ? { mode: 'plan', label: 'Plan it' } : planned ? { mode: 'implement', label: 'Implement it' } : { mode: 'plan', label: 'Write the plan' };
   if (a.mode === 'plan') return planned ? { mode: 'implement', label: 'Implement it' } : { mode: 'plan', label: 'Write the plan' };
   if (a.mode === 'implement' && a.branch && (a.branch.files.length > 0 || (a.branch.commits?.length ?? 0) > 0)) return { mode: 'verify', label: 'Verify it' };
   return null;

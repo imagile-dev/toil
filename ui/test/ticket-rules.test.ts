@@ -14,8 +14,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execute as toilExecute } from '@imagile-dev/toil/api';
 import { fixtureAgent } from '../server/agent.ts';
-import { clarifyPrompt, judgePrompt, judgeSystem, modePromptText, readPrompt } from '../server/assign/prompts.ts';
-import { DEFAULT_CLARIFY } from '../src/assign/model.ts';
+import { refinePrompt, judgePrompt, judgeSystem, modePromptText, readPrompt } from '../server/assign/prompts.ts';
+import { DEFAULT_REFINE } from '../src/assign/model.ts';
 import { memoryKeeper } from '../server/assign/files.ts';
 import { createUiServer } from '../server/server.ts';
 import { memoryVerdicts, StandardsService, type JudgeAgents } from '../server/standards.ts';
@@ -550,44 +550,45 @@ describe('Fix with AI agent in the queue (#657)', () => {
 
   it("queues a refine held to a rule judged missed, with its name, text, and the agent's reason and quote", async () => {
     const { q } = queue();
-    const a = await q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
+    const a = await q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'refine', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
     const f = ruleIn(reading, 'corp-jira:PAY-103', 'acceptance-checklist', 'checklist')!;
     expect(a.rules).toEqual([{ standard: 'acceptance-checklist', rule: 'checklist', name: 'Acceptance criteria as a checklist', text: f.text, reason: f.verdict!.reason, quote: f.verdict!.quote, by: SAMPLE_JUDGE }]);
     expect(q.get(a.id).transcript[0]!.title).toContain('to meet the ticket rule "Acceptance criteria as a checklist"');
     // Asked for as a plan, from a page written before Refine took the fix in, it is a Refine, and plans nothing.
-    expect(a.mode).toBe('clarify');
+    expect(a.mode).toBe('refine');
     expect(a.withPlan).toBeUndefined();
   });
 
-  it('refuses a rule judged met, not applying, unsure or not judged yet, and a step that is not clarify', async () => {
-    const ask = (q: AssignmentQueue, rule = 'scenarios', mode: 'plan' | 'investigate' = 'plan') => q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode, adapter: 'codex', standard: { standard: 'gherkin', rule } });
+  it('refuses a rule judged met, not applying, unsure or not judged yet, and a step that is not refine', async () => {
+    const ask = (q: AssignmentQueue, rule = 'scenarios', mode: 'refine' | 'plan' | 'investigate' = 'refine') => q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode, adapter: 'codex', standard: { standard: 'gherkin', rule } });
     await expect(ask(queue(async () => found(verdict('met'))).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('already meets') });
     await expect(ask(queue(async () => found(verdict('na'))).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("doesn't apply") });
     await expect(ask(queue(async () => found(verdict('unsure'))).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('was unsure') });
     await expect(ask(queue(async () => found(null)).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("isn't judged"), fix: expect.stringContaining('Check with AI agent') });
     await expect(ask(queue(async () => null).q)).rejects.toMatchObject({ status: 409 });
     await expect(ask(queue().q, 'scenarios', 'investigate')).rejects.toThrow('is a Refine');
+    await expect(ask(queue().q, 'scenarios', 'plan')).rejects.toThrow('is a Refine');
     const none = new AssignmentQueue({ keeper: memoryKeeper(), runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }], preferred: () => 'codex', run: () => new Promise<RunResult>(() => undefined) }, items: () => cards.items, repos: async () => [], apply: async () => ({}) as never, settings: () => ({ concurrent: 0, timeLimitMinutes: 20 }), now: () => 'x', newId: () => 'fix-none-0001' });
     await expect(ask(none)).rejects.toMatchObject({ status: 404 });
   });
 
   it('queues one refine for several rules of one standard ("Fix all"), keeping only the ones judged missed', async () => {
     const { q } = queue();
-    const a = await q.assign({ toilProject: 'card-payments', item: BUG, mode: 'plan', adapter: 'codex', standard: { standard: 'bug-repro', rules: ['steps', 'expected', 'actual'] } });
+    const a = await q.assign({ toilProject: 'card-payments', item: BUG, mode: 'refine', adapter: 'codex', standard: { standard: 'bug-repro', rules: ['steps', 'expected', 'actual'] } });
     expect(a.rules!.map((r) => r.rule)).toEqual(['steps', 'expected', 'actual']);
     expect(q.get(a.id).transcript[0]!.title).toContain('to meet the ticket rules "Steps to reproduce", "Expected result" and "Actual result"');
-    const some = await queue(async (_p, _i, _s, rule) => found(verdict(rule === 'a' ? 'met' : 'missed', rule), rule)).q.assign({ toilProject: 'card-payments', item: BUG, mode: 'plan', adapter: 'codex', standard: { standard: 'gherkin', rules: ['a', 'b'] } });
+    const some = await queue(async (_p, _i, _s, rule) => found(verdict(rule === 'a' ? 'met' : 'missed', rule), rule)).q.assign({ toilProject: 'card-payments', item: BUG, mode: 'refine', adapter: 'codex', standard: { standard: 'gherkin', rules: ['a', 'b'] } });
     expect(some.rules!.map((r) => r.rule)).toEqual(['b']);
-    await expect(queue(async (_p, _i, _s, rule) => found(verdict('met', rule), rule)).q.assign({ toilProject: 'card-payments', item: BUG, mode: 'plan', adapter: 'codex', standard: { standard: 'gherkin', rules: ['a', 'b'] } })).rejects.toMatchObject({ status: 409 });
+    await expect(queue(async (_p, _i, _s, rule) => found(verdict('met', rule), rule)).q.assign({ toilProject: 'card-payments', item: BUG, mode: 'refine', adapter: 'codex', standard: { standard: 'gherkin', rules: ['a', 'b'] } })).rejects.toMatchObject({ status: 409 });
     for (const bad of [{ standard: 'bug-repro', rules: [] }, { standard: 'bug-repro', rules: ['steps', 'steps'] }, { standard: 'bug-repro', rule: 'steps', rules: ['expected'] }, { standard: 'bug-repro', rules: ['../x'] }, { standard: 'bug-repro' }]) {
-      await expect(queue().q.assign({ toilProject: 'card-payments', item: BUG, mode: 'plan', adapter: 'codex', standard: bad as never })).rejects.toThrow('names ticket rules');
+      await expect(queue().q.assign({ toilProject: 'card-payments', item: BUG, mode: 'refine', adapter: 'codex', standard: bad as never })).rejects.toThrow('names ticket rules');
     }
   });
 
   it("the sample's scripted run answers with one proposal that rewrites the criteria field, and asks about the gaps", async () => {
     const s = sampleQueue(fixtureExecute().execute, { delay: 0 });
     await s.ready;
-    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
+    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'refine', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
     for (let i = 0; i < 50 && s.queue.get(a.id).state !== 'needs-you'; i++) await new Promise((r) => setTimeout(r, 10));
     const done = s.queue.get(a.id);
     expect(done.proposals).toHaveLength(1);
@@ -600,7 +601,7 @@ describe('the prompts (#657)', () => {
   const rule: AssignedRule = { standard: 'gherkin', rule: 'scenarios', name: 'Acceptance criteria as Given/When/Then', text: 'This rule is for stories.\nState the criteria as Given, When, Then lines.', reason: 'No scenarios in the description.', quote: 'Refunds should appear.', by: 'Codex' };
   const p103: WorkItem = item('corp-jira:PAY-103');
   // A fix is a Refine held to the rules the item missed.
-  const fix = (rules: AssignedRule[]) => clarifyPrompt('card-payments', p103, 'now', 'b0undary', { settings: DEFAULT_CLARIFY, withPlan: false, checks: [], rules: [], held: rules });
+  const fix = (rules: AssignedRule[]) => refinePrompt('card-payments', p103, 'now', 'b0undary', { settings: DEFAULT_REFINE, withPlan: false, checks: [], rules: [], held: rules });
 
   it("tells the fixing agent the rule's name, text, and the agent's reason and quote, asks for exactly one proposal, and to invent nothing", () => {
     const { prompt } = fix([rule]);
@@ -647,13 +648,13 @@ describe('the prompts (#657)', () => {
   });
 
   it("is in Refine's fingerprint with placeholders only, so a team's rule never moves the hash", () => {
-    expect(modePromptText('clarify')).toContain('name: <rule name 1>');
-    expect(modePromptText('clarify')).toContain('name: <rule name 2>');
-    expect(modePromptText('clarify')).toContain('Invent nothing');
+    expect(modePromptText('refine')).toContain('name: <rule name 1>');
+    expect(modePromptText('refine')).toContain('name: <rule name 2>');
+    expect(modePromptText('refine')).toContain('Invent nothing');
     // A gap is asked about on a QUESTION: line, never left in the text as a placeholder (#657).
-    expect(modePromptText('clarify')).toContain('Never put a placeholder in the proposed text');
-    expect(modePromptText('clarify')).not.toContain('leave a clear gap in the text');
-    expect(modePromptText('clarify')).toMatch(/citing the item as \[\[[^\]]+\]\] there too/);
+    expect(modePromptText('refine')).toContain('Never put a placeholder in the proposed text');
+    expect(modePromptText('refine')).not.toContain('leave a clear gap in the text');
+    expect(modePromptText('refine')).toMatch(/citing the item as \[\[[^\]]+\]\] there too/);
     expect(modePromptText('plan')).not.toContain('<rule name');
     expect(modePromptText('investigate')).not.toContain('<rule name');
   });

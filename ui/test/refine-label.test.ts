@@ -10,23 +10,23 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TaskSettingsStore } from '../server/assign/task-settings.ts';
 import { LabelRefusal, LabelService, readRequest, sampleLabels } from '../server/labels.ts';
-import { clarifyManyWith } from '../src/assign/start.ts';
+import { refineManyWith } from '../src/assign/start.ts';
 import type { AssignmentsApi } from '../src/assign/model.ts';
 import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
 import { loadToilProject } from '../src/load.ts';
-import { carries, clarificationLabelOf, DEFAULT_CLARIFICATION_LABEL, labelCall, labelPlan, labelProblem, resultText } from '../src/model/clarify-label.ts';
+import { carries, refineLabelOf, DEFAULT_REFINE_LABEL, labelCall, labelPlan, labelProblem, resultText } from '../src/model/refine-label.ts';
 import type { WorkItem } from '../src/toil.ts';
 
 const item = (area: string, key: string, labels: string[] = []): WorkItem => ({ id: `${area}:${key}`, title: `Item ${key}`, labels, source: { area, key } }) as unknown as WorkItem;
 
 describe('the refinement label', () => {
   it('defaults to to-refine, and takes only a label every tracker reads as one', () => {
-    expect(DEFAULT_CLARIFICATION_LABEL).toBe('to-refine');
-    expect(clarificationLabelOf(null)).toBe('to-refine');
-    expect(clarificationLabelOf({ clarificationLabel: 'ask-owner' })).toBe('ask-owner');
+    expect(DEFAULT_REFINE_LABEL).toBe('to-refine');
+    expect(refineLabelOf(null)).toBe('to-refine');
+    expect(refineLabelOf({ refineLabel: 'ask-owner' })).toBe('ask-owner');
     expect(labelProblem('to-refine')).toBeNull();
-    expect(labelProblem('team/clarify:v2')).toBeNull();
+    expect(labelProblem('team/refine:v2')).toBeNull();
     expect(labelProblem('')).toBe('Type a label.');
     expect(labelProblem('needs detail')).toMatch(/no spaces/);
     expect(labelProblem('a,b')).toMatch(/letters, digits/);
@@ -122,31 +122,31 @@ describe("the server's label service", () => {
 describe('the label setting', () => {
   it("is kept with the Toil project's task settings, the default where none is saved, and refused when no tracker could take it", () => {
     const store = new TaskSettingsStore(mkdtempSync(join(tmpdir(), 'label-')));
-    expect(clarificationLabelOf(store.get('card-payments'))).toBe('to-refine');
-    expect(store.set('card-payments', { clarificationLabel: '  ask-owner ' }).clarificationLabel).toBe('ask-owner');
-    expect(() => store.set('card-payments', { clarificationLabel: 'ask owner' })).toThrow(/no spaces/);
-    expect(() => store.set('card-payments', { clarificationLabel: 7 })).toThrow('clarificationLabel is text, or null for the default.');
-    expect(store.set('card-payments', { clarificationLabel: null }).clarificationLabel).toBeNull();
+    expect(refineLabelOf(store.get('card-payments'))).toBe('to-refine');
+    expect(store.set('card-payments', { refineLabel: '  ask-owner ' }).refineLabel).toBe('ask-owner');
+    expect(() => store.set('card-payments', { refineLabel: 'ask owner' })).toThrow(/no spaces/);
+    expect(() => store.set('card-payments', { refineLabel: 7 })).toThrow('refineLabel is text, or null for the default.');
+    expect(store.set('card-payments', { refineLabel: null }).refineLabel).toBeNull();
   });
 });
 
 describe('Refine with AI agent, for several items', () => {
   it('queues a Refine for each on the agent the Toil project starts on, and leaves one whose Refine already waits', async () => {
     const api = fixtureAssignments({ delay: 1 });
-    const first = await clarifyManyWith(api, 'card-payments')(['corp-jira:PAY-107']);
+    const first = await refineManyWith(api, 'card-payments')(['corp-jira:PAY-107']);
     expect(first).toMatchObject({ tone: 'ok', started: ['corp-jira:PAY-107'], failed: [], skipped: [], fix: null });
     expect(first.line).toMatch(/^Asked Codex to refine one item\. They run \d at a time; each waits for your answers under AI agents\.$/);
-    const again = await clarifyManyWith(api, 'card-payments')(['corp-jira:PAY-107', 'corp-jira:PAY-105']);
+    const again = await refineManyWith(api, 'card-payments')(['corp-jira:PAY-107', 'corp-jira:PAY-105']);
     expect(again.line).toMatch(/^Asked Codex to refine one item, leaving 1 whose Refine is already under way or waiting on you, or that an AI agent took further\./);
     // The one left alone comes with its run, so the Backlog can offer to open it.
     expect(again.skipped).toEqual([{ item: 'corp-jira:PAY-107', assignment: expect.any(String), why: expect.stringMatching(/^(Being refined|Waiting on your answers|Rewrite to apply)$/) }]);
-    const clarifies = (await api.list('card-payments')).assignments.filter((a) => a.mode === 'clarify' && a.id.startsWith('sample-new-'));
-    expect(clarifies.map((a) => a.item).sort()).toEqual(['corp-jira:PAY-105', 'corp-jira:PAY-107']);
+    const refines = (await api.list('card-payments')).assignments.filter((a) => a.mode === 'refine' && a.id.startsWith('sample-new-'));
+    expect(refines.map((a) => a.item).sort()).toEqual(['corp-jira:PAY-105', 'corp-jira:PAY-107']);
   });
 
   it('starts nothing, and says why, where no AI agent is picked', async () => {
     const base = fixtureAssignments({ delay: 1 });
     const api: AssignmentsApi = { ...base, list: async (d) => ({ ...(await base.list(d)), preferred: null }) };
-    await expect(clarifyManyWith(api, 'card-payments')(['corp-jira:PAY-107'])).rejects.toThrow(/No AI agent is picked for card-payments yet, so nothing was started/);
+    await expect(refineManyWith(api, 'card-payments')(['corp-jira:PAY-107'])).rejects.toThrow(/No AI agent is picked for card-payments yet, so nothing was started/);
   });
 });

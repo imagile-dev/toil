@@ -23,14 +23,14 @@ import { SummaryChevron } from '../../components/disclosure.tsx';
 import { Unread } from '../../components/unread.tsx';
 import { dateTime } from '../../format.ts';
 import type { ConfigApi } from '../../config.ts';
-import { MAX_CLARIFY_GUIDE, clarifyOf, type ClarifySettings, type TaskSettings } from '../../assign/model.ts';
-import { clarifyPreview, type ClarifyRule } from '../../assign/prompts.ts';
+import { MAX_REFINE_GUIDE, refineOf, type RefineSettings, type TaskSettings } from '../../assign/model.ts';
+import { refinePreview, type RefineRule } from '../../assign/prompts.ts';
 import { listed, standardTitle, type StandardSummary } from '../../rules.ts';
 import { AreaField, OutcomeLine, type Outcome } from './parts.tsx';
 
 /** The settings a person can change, without when they were saved: what a save compares and sends. */
-type Fields = Omit<ClarifySettings, 'at'>;
-const fieldsOf = (s: ClarifySettings): Fields => ({ guide: s.guide, withPlan: s.withPlan });
+type Fields = Omit<RefineSettings, 'at'>;
+const fieldsOf = (s: RefineSettings): Fields => ({ guide: s.guide, withPlan: s.withPlan });
 
 /** Where Ticket rules opens on this toil project, and where it opens with a new rule to write. */
 export const rulesHref = (toilProject: string) => `#/settings/rules/${encodeURIComponent(toilProject)}`;
@@ -56,7 +56,7 @@ function useRuleSets(config: ConfigApi | null | undefined, toilProject: string):
   return sets;
 }
 
-export function ClarifyTask({
+export function RefineTask({
   toilProject,
   task,
   config,
@@ -75,28 +75,28 @@ export function ClarifyTask({
   /** Saves the whole of Refine's settings; resolves to what was saved, or null when it failed. */
   onSave: (next: Fields) => Promise<TaskSettings | null>;
 }) {
-  const [saved, setSaved] = useState<ClarifySettings>(() => clarifyOf(task));
+  const [saved, setSaved] = useState<RefineSettings>(() => refineOf(task));
   const [guide, setGuide] = useState(saved.guide ?? '');
   const [withPlan, setWithPlan] = useState(saved.withPlan);
   const sets = useRuleSets(config, toilProject);
 
   const next: Fields = { guide: guide.trim() || null, withPlan };
   const changed = JSON.stringify(next) !== JSON.stringify(fieldsOf(saved));
-  const problem = guide.trim().length > MAX_CLARIFY_GUIDE ? `The guide is ${(guide.trim().length - MAX_CLARIFY_GUIDE).toLocaleString('en')} characters over the ${MAX_CLARIFY_GUIDE.toLocaleString('en')} it keeps.` : null;
+  const problem = guide.trim().length > MAX_REFINE_GUIDE ? `The guide is ${(guide.trim().length - MAX_REFINE_GUIDE).toLocaleString('en')} characters over the ${MAX_REFINE_GUIDE.toLocaleString('en')} it keeps.` : null;
   // The prompt as Refine would send it now, from the same code the server sends it with, on a placeholder item, with this toil project's rules.
-  const rules: ClarifyRule[] = sets.state === 'read' ? sets.standards.flatMap((s) => s.rules.map((r) => ({ standard: s.name, rule: r.id, name: r.name, text: r.text }))) : [];
-  const p = clarifyPreview(toilProject, { ...next, at: null }, withPlan, { instructions: task.instructions, rules });
+  const rules: RefineRule[] = sets.state === 'read' ? sets.standards.flatMap((s) => s.rules.map((r) => ({ standard: s.name, rule: r.id, name: r.name, text: r.text }))) : [];
+  const p = refinePreview(toilProject, { ...next, at: null }, withPlan, { instructions: task.instructions, rules });
   const preview = `${p.system}\n\n${p.prompt}`;
 
   return (
-    <section className="agent-task__part" aria-labelledby="agent-task-clarify" data-clarify-settings="">
+    <section className="agent-task__part" aria-labelledby="agent-task-refine" data-refine-settings="">
       <div className="edit-head">
-        <h4 id="agent-task-clarify">How items are refined</h4>
-        <Help topic="clarify" />
+        <h4 id="agent-task-refine">How items are refined</h4>
+        <Help topic="refine" />
       </div>
       <p className="explain">Refine asks about each ticket rule an item misses, then rewrites it to meet them.</p>
-      <div className="clarify-holds" data-clarify-holds={sets.state === 'read' ? String(sets.standards.length) : sets.state}>
-        <p className="clarify-holds__line">
+      <div className="refine-holds" data-refine-holds={sets.state === 'read' ? String(sets.standards.length) : sets.state}>
+        <p className="refine-holds__line">
           <strong>What a ready item holds:</strong>{' '}
           {sets.state === 'reading' ? (
             <>
@@ -107,35 +107,35 @@ export function ClarifyTask({
               <Unread /> couldn't read the ticket rules: {sets.message}
             </span>
           ) : sets.standards.length ? (
-            <span data-clarify-rule-sets="">{listed(sets.standards.map((s) => `“${standardTitle(s.name)}”`))}.</span>
+            <span data-refine-rule-sets="">{listed(sets.standards.map((s) => `“${standardTitle(s.name)}”`))}.</span>
           ) : (
-            <span data-clarify-rule-sets="">no ticket rules yet, so Refine asks about the five readiness checks alone.</span>
+            <span data-refine-rule-sets="">no ticket rules yet, so Refine asks about the five readiness checks alone.</span>
           )}
         </p>
         <p className="control-row__group">
-          <NavButton href={rulesHref(toilProject)} size="sm" data-clarify-to-rules="">
+          <NavButton href={rulesHref(toilProject)} size="sm" data-refine-to-rules="">
             Ticket rules
           </NavButton>
-          <NavButton href={addRuleHref(toilProject)} size="sm" kind="quiet" data-clarify-add-rule="">
+          <NavButton href={addRuleHref(toilProject)} size="sm" kind="quiet" data-refine-add-rule="">
             Add a rule
           </NavButton>
         </p>
       </div>
       <AreaField label="How we like items written" value={guide} onChange={setGuide} rows={4} placeholder="Always name the customer. Keep criteria to five or fewer." hint="In your words. The agent follows it; the ticket rules and its safety rules still win." />
-      <Checkbox className="check" isSelected={withPlan} onChange={setWithPlan} data-clarify-with-plan="">
+      <Checkbox className="check" isSelected={withPlan} onChange={setWithPlan} data-refine-with-plan="">
         <span className="box" aria-hidden="true">
           {withPlan ? <CheckIcon size={14} /> : null}
         </span>
         Also write the build plan
       </Checkbox>
-      <details className="analyze-preview" data-clarify-preview="">
+      <details className="analyze-preview" data-refine-preview="">
         <summary>
           <SummaryChevron />
           The prompt Refine will send
         </summary>
         {/* Where nothing can be saved, the line beside Save already says so; once is enough. */}
         {canSave && (
-          <p className="note" data-clarify-preview-note="">
+          <p className="note" data-refine-preview-note="">
             The prompt updates as you edit. Nothing is saved until you press Save.
           </p>
         )}
@@ -156,14 +156,14 @@ export function ClarifyTask({
           disabled={!canSave || busy || !changed || problem !== null}
           onClick={async () => {
             const after = await onSave(next);
-            if (after) setSaved(clarifyOf(after));
+            if (after) setSaved(refineOf(after));
           }}
-          data-save-clarify=""
+          data-save-refine=""
         >
           {busy ? 'Saving…' : 'Save'}
           <span className="sr-only"> how items are refined</span>
         </button>
-        <span className="note" data-clarify-saved="">
+        <span className="note" data-refine-saved="">
           {!canSave ? 'Try a setting to see the prompt change; nothing is saved here.' : changed ? '' : saved.at ? `Saved ${dateTime(saved.at)}.` : 'The defaults.'}
         </span>
       </div>

@@ -3,7 +3,7 @@
  * press, after a screen that showed exactly what goes to which item. The page names a Toil project, items by OWI id,
  * the label and whether it goes on or comes off. It never sends a command, a connection or a path: each item is read
  * from the last sync, and its tracker's own command is worked out here by the same plan the page showed
- * (src/model/clarify-label.ts). Each call runs through toil's `execute()` with `allowWrite`, as `caller: 'toil-ui'`, so
+ * (src/model/refine-label.ts). Each call runs through toil's `execute()` with `allowWrite`, as `caller: 'toil-ui'`, so
  * the connection's `writes` still decides and toil's audit log records it; a refusal comes back in toil's own words,
  * with its fix (principle 4). The sample answers every press with what it would have done and writes nothing.
  *
@@ -11,7 +11,7 @@
  * a receipt for every envelope.
  */
 
-import { MAX_LABEL_ITEMS, labelPlan, labelProblem, type LabelAction, type LabelOutcome, type LabelRequest, type LabelResult } from '../src/model/clarify-label.ts';
+import { MAX_LABEL_ITEMS, labelPlan, labelProblem, type LabelAction, type LabelOutcome, type LabelRequest, type LabelResult } from '../src/model/refine-label.ts';
 import { SAMPLE_CANNOT_WRITE } from '../src/classify-api.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { CALLER } from './store.ts';

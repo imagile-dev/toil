@@ -1,6 +1,6 @@
 /**
  * What Toil UI keeps for one toil project's agent work (#697), on that toil project's settings page: how its items are
- * refined (ClarifyTask.tsx), where its plans are kept, whether an agent may build and test it in a sandbox at all, and
+ * refined (RefineTask.tsx), where its plans are kept, whether an agent may build and test it in a sandbox at all, and
  * the project instructions an agent follows (how to build, test, lint and try the project out).
  *
  * None of this is toil's config: it holds no secret, no host and no `writes`, and it is saved through Toil UI's own
@@ -25,7 +25,7 @@ import { AGENT_SETTINGS_HREF, dateTime } from '../../format.ts';
 import { usePlain } from '../../plain-words.ts';
 import { MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, defaultPlanStorage, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type TaskSettings } from '../../assign/model.ts';
 import { AreaField, ChoiceRadios, OutcomeLine, SelectField, failedOutcome, type Outcome } from './parts.tsx';
-import { ClarifyTask } from './ClarifyTask.tsx';
+import { RefineTask } from './RefineTask.tsx';
 import type { ConfigApi } from '../../config.ts';
 
 /** The sandbox, in short: what the consent screen says in full before each run. */
@@ -159,14 +159,14 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
         </p>
       )}
 
-      <ClarifyTask
+      <RefineTask
         toilProject={toilProject}
         task={task}
         config={config}
         canSave={canSave}
-        busy={busy === 'clarify'}
-        outcome={outcome?.part === 'clarify' ? outcome.outcome : null}
-        onSave={(next) => save('clarify', { clarify: { ...next, at: null } }, `Saved. Refine on ${toilProject} works this way from its next run.`)}
+        busy={busy === 'refine'}
+        outcome={outcome?.part === 'refine' ? outcome.outcome : null}
+        onSave={(next) => save('refine', { refine: { ...next, at: null } }, `Saved. Refine on ${toilProject} works this way from its next run.`)}
       />
 
       <section className="agent-task__part" aria-labelledby="agent-task-plans">

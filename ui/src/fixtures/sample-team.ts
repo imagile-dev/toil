@@ -88,7 +88,7 @@ export const WELL_WRITTEN: Record<string, string> = {
  * that still need more detail, and one written up since, which reads Ready and still carries the label, so the
  * Backlog's funnel has something to take it off.
  */
-export const LABELLED_FOR_CLARIFICATION: readonly string[] = ['Saved baskets with a shareable link', 'Subscription orders for repeat purchases', 'Gift card purchase flow', 'Wishlist for guests'];
+export const LABELLED_TO_REFINE: readonly string[] = ['Saved baskets with a shareable link', 'Subscription orders for repeat purchases', 'Gift card purchase flow', 'Wishlist for guests'];
 
 type JiraIssue = { fields?: Record<string, unknown> };
 
@@ -98,7 +98,7 @@ export const SAMPLE_JIRA_SEARCH = {
   issues: (SAMPLE_TEAM.jira.issues as JiraIssue[]).map((issue) => {
     const title = issue.fields?.summary as string;
     const text = WELL_WRITTEN[title];
-    const labelled = LABELLED_FOR_CLARIFICATION.includes(title);
+    const labelled = LABELLED_TO_REFINE.includes(title);
     if (!text && !labelled) return issue;
     return { ...issue, fields: { ...issue.fields, ...(text ? { description: text } : {}), ...(labelled ? { labels: [...((issue.fields?.labels as string[] | undefined) ?? []), 'to-refine'] } : {}) } };
   }),

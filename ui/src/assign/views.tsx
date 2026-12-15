@@ -24,7 +24,7 @@ import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { ADAPTER_LABEL, addUp, usageParts } from '../model-usage.ts';
 import type { PersonEntry } from '../model/people.ts';
 import type { WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, clarifyOf, pending, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, stepWord, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
+import { ADAPTER_NAME, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, refineOf, pending, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, stepWord, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
 import { HELP, helpHref } from '../help.ts';
 import { ExternalLink } from '../components/external-link.tsx';
 import { stepLabel } from './card.ts';
@@ -142,10 +142,10 @@ export function Findings({ findings, onPlanFirst, clone }: { findings: readonly 
  * refined" is the first part. Moving within the app, so a button (principle 11), quiet so it reads as a way on, not
  * a step of the flow. `onLeave` closes a dialog it sits in.
  */
-export function ClarifySettingsButton({ onLeave }: { onLeave?: (() => void) | undefined }) {
+export function RefineSettingsButton({ onLeave }: { onLeave?: (() => void) | undefined }) {
   const { toilProject } = useData();
   return (
-    <NavButton href={toilProjectEditHref(toilProject.name, 'agents')} kind="quiet" size="sm" data-clarify-settings-link="" {...(onLeave ? { onClick: () => onLeave() } : {})}>
+    <NavButton href={toilProjectEditHref(toilProject.name, 'agents')} kind="quiet" size="sm" data-refine-settings-link="" {...(onLeave ? { onClick: () => onLeave() } : {})}>
       Change how Refine asks
     </NavButton>
   );
@@ -162,9 +162,9 @@ export function StepTip({ mode, plain, onLeave }: { mode: AssignMode; plain: boo
           Read more<span className="sr-only"> about the steps in the docs</span>
         </ExternalLink>
       </p>
-      {mode === 'clarify' && (
+      {mode === 'refine' && (
         <p>
-          <ClarifySettingsButton onLeave={onLeave} />
+          <RefineSettingsButton onLeave={onLeave} />
         </p>
       )}
     </InfoTip>
@@ -203,13 +203,13 @@ export function stepNote(j: Journey, m: AssignMode, now: string): string | null 
   if (!s?.run) return s?.state === 'not-needed' ? 'Not needed: it reads Ready' : null;
   switch (s.state) {
     case 'done':
-      return s.at ? `${s.byClarify ? 'Done by Refine' : 'Done'} ${clock(s.at, now)} · run again` : null;
+      return s.at ? `${s.byRefine ? 'Done by Refine' : 'Done'} ${clock(s.at, now)} · run again` : null;
     case 'failed':
       return `Failed${s.at ? ` ${clock(s.at, now)}` : ''} · try again`;
     case 'needs-you':
       if (s.newer) return `A newer ${stepWord(m).toLowerCase()} waits for you`;
       if ((s.run.interview && !s.run.interview.answers) || (s.run.ask && !s.run.ask.answer)) return 'Waiting on your answer';
-      if (m === 'clarify') return 'A rewrite waits for you';
+      if (m === 'refine') return 'A rewrite waits for you';
       return m === 'plan' ? 'A plan waits for you' : `${stepWord(m)} waits for you`;
     case 'working':
       return 'Working now';
@@ -241,14 +241,14 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const suggested = pickedStep(j);
   const [adapter, setAdapter] = useState<AssignAdapter | null>(start?.adapter ?? usable.find((a) => a.name === list.preferred)?.name ?? null);
   // The item's next step is the form's default, else Refine, the first step: a thin item gets understood before anyone plans it (principle 13).
-  const [mode, setMode] = useState<AssignMode>(start?.mode ?? first ?? suggested ?? 'clarify');
+  const [mode, setMode] = useState<AssignMode>(start?.mode ?? first ?? suggested ?? 'refine');
   // A press that already named the step (Refine, a card's menu, the next step) opens on it as one line; Change opens every step.
   const chosen = !start && first !== undefined;
   const [pickStep, setPickStep] = useState(!chosen);
   // The agent is one line only where someone chose it before: the Toil project's last, else Settings' default. With neither, the person picks (#666).
   const [pickAgent, setPickAgent] = useState(!chosen || adapter === null);
   // "Also write the build plan" starts where the toil project's setting says, and this run may differ.
-  const [withPlan, setWithPlan] = useState<boolean>(clarifyOf(list.task).withPlan);
+  const [withPlan, setWithPlan] = useState<boolean>(refineOf(list.task).withPlan);
   // Verify works where Implement did: its copy of the code and its branch, so it never asks which repository.
   const built = j.steps.find((s) => s.step === 'implement')?.run ?? null;
   const verifyIn = mode === 'verify' && built?.repo ? built.repo : null;
@@ -262,7 +262,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   // Straight to the yes where a next-step button already settled the rest; `skipped` says the findings weren't on screen yet.
   const [asking, setAsking] = useState(() => direct && !start && code && adapter !== null && !choice?.problem && !choice?.implement && workIn !== null);
   const [skipped, setSkipped] = useState(asking);
-  const { findings, error: findingsError, checked, again } = useFindings(item.id, mode, code ? workIn : null, start, mode === 'clarify' ? withPlan : undefined);
+  const { findings, error: findingsError, checked, again } = useFindings(item.id, mode, code ? workIn : null, start, mode === 'refine' ? withPlan : undefined);
   // Clone, from a finding that offers it: the same call the Classify view's offer makes, then the findings are read again.
   const [cloning, setCloning] = useState<string | null>(null);
   const [cloneSaid, setCloneSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -290,7 +290,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const shown = findings?.filter((f) => !(sandboxOff && f.kind === 'sandbox-off')) ?? [];
   const stopped = shown.some((f) => f.level === 'stop');
   // A Plan already queued for the item, which a Refine that plans would make needless: offered to take off, on by default.
-  const queuedPlan = mode === 'clarify' && withPlan && !start ? (shown.find((f) => f.kind === 'planned' && f.run)?.run ?? null) : null;
+  const queuedPlan = mode === 'refine' && withPlan && !start ? (shown.find((f) => f.kind === 'planned' && f.run)?.run ?? null) : null;
   const [dropPlan, setDropPlan] = useState(true);
   const codeOff = code ? (choice?.implement ?? (list.repos.length ? null : `${toilProject.name} lists no repository Toil UI can copy, so there is no code to work in. Add one under Settings, Toil projects.`)) : null;
   const waiting = Boolean(api?.findings) && !checked && !findingsError;
@@ -311,7 +311,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
     try {
       const a = start
         ? await api.start(start.id, adapter, code ? true : undefined, code && workIn ? workIn : undefined)
-        : await api.assign({ toilProject: toilProject.name, item: item.id, mode, adapter, ...(code && workIn ? { repo: workIn } : {}), ...(code ? { consent: true } : {}), ...(mode === 'clarify' ? { withPlan } : {}) });
+        : await api.assign({ toilProject: toilProject.name, item: item.id, mode, adapter, ...(code && workIn ? { repo: workIn } : {}), ...(code ? { consent: true } : {}), ...(mode === 'refine' ? { withPlan } : {}) });
       if (queuedPlan && dropPlan) {
         try {
           await api.cancel(queuedPlan);
@@ -470,7 +470,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           ))}
         </RadioGroup>
       )}
-      {!start && mode === 'clarify' && (
+      {!start && mode === 'refine' && (
         <Checkbox className="check" isSelected={withPlan} onChange={setWithPlan} data-with-plan="">
           <span className="box" aria-hidden="true">
             {withPlan ? <CheckIcon size={14} /> : null}
@@ -670,16 +670,16 @@ export function AssignButton({ item }: { item: Pick<WorkItem, 'id' | 'title'> })
  * item's Ready check says what is missing, instead of one a row (principle 11): a Refine reads every check and rule
  * the item misses, so a second button for one rule would only ask for half of the same rewrite.
  */
-export function ClarifyButton({ item, primary = false }: { item: Pick<WorkItem, 'id' | 'title'>; primary?: boolean }) {
+export function RefineButton({ item, primary = false }: { item: Pick<WorkItem, 'id' | 'title'>; primary?: boolean }) {
   const { assignments: api, toilProject } = useData();
   const { list } = useAssignments(toilProject.name);
   if (!api) return null;
   // The item's latest Refine says what it waits on; a second Refine would only interview the person twice.
-  const latest = (list?.assignments ?? []).filter((a) => a.item === item.id && a.mode === 'clarify' && !a.renewedBy).reduce<Assignment | null>((n, a) => (!n || a.createdAt > n.createdAt ? a : n), null);
-  const said = latest ? clarifyWaits(latest) : null;
+  const latest = (list?.assignments ?? []).filter((a) => a.item === item.id && a.mode === 'refine' && !a.renewedBy).reduce<Assignment | null>((n, a) => (!n || a.createdAt > n.createdAt ? a : n), null);
+  const said = latest ? refineWaits(latest) : null;
   if (latest && said)
     return (
-      <p className="note clarify-note" data-clarify-running={said.kind}>
+      <p className="note refine-note" data-refine-running={said.kind}>
         <span>
           <AgentMark /> {said.text}
         </span>
@@ -690,11 +690,11 @@ export function ClarifyButton({ item, primary = false }: { item: Pick<WorkItem, 
     );
   return (
     <DialogTrigger>
-      <Button className={primary ? 'btn btn--accent btn--sm' : 'btn btn--sm'} data-clarify-open="">
+      <Button className={primary ? 'btn btn--accent btn--sm' : 'btn btn--sm'} data-refine-open="">
         <AgentMark />
         Refine with AI agent
       </Button>
-      <AssignModal item={item} mode="clarify" />
+      <AssignModal item={item} mode="refine" />
     </DialogTrigger>
   );
 }
@@ -704,7 +704,7 @@ export function ClarifyButton({ item, primary = false }: { item: Pick<WorkItem, 
  * or dismissed yet. Null once there is nothing to wait on (applied, dismissed, failed, or only questions left), and the
  * Refine button comes back.
  */
-export function clarifyWaits(a: Pick<Assignment, 'state' | 'proposals'> & Partial<Pick<Assignment, 'interview' | 'ask'>>): { kind: 'working' | 'answers' | 'rewrite'; text: string; open: string } | null {
+export function refineWaits(a: Pick<Assignment, 'state' | 'proposals'> & Partial<Pick<Assignment, 'interview' | 'ask'>>): { kind: 'working' | 'answers' | 'rewrite'; text: string; open: string } | null {
   if (a.state === 'queued' || a.state === 'working') return { kind: 'working', text: 'An AI agent is refining this item.', open: 'Open it' };
   if (a.state === 'failed') return null;
   if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return { kind: 'answers', text: 'Refine is waiting on your answers.', open: 'Answer the questions' };
@@ -753,7 +753,7 @@ function FixRuleForm({ item, rules, list, close }: { item: FixItem; rules: reado
     setProblem(null);
     try {
       const standard = one ? { standard: rules[0]!.standard, rule: rules[0]!.rule } : { standard: rules[0]!.standard, rules: rules.map((r) => r.rule) };
-      const a = await api.assign({ toilProject: toilProject.name, item: item.id, mode: 'clarify', adapter, standard });
+      const a = await api.assign({ toilProject: toilProject.name, item: item.id, mode: 'refine', adapter, standard });
       close();
       window.location.hash = assignmentHref(a.toilProject, a.id);
     } catch (err) {

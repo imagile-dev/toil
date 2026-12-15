@@ -418,8 +418,8 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
   const onAction = (k: UniqueIdentifier) => {
     closeMenu(false);
     if (k === 'open') window.location.hash = href;
-    else if (k === 'assign' || k === 'clarify') {
-      setAssignMode(k === 'clarify' ? 'clarify' : undefined);
+    else if (k === 'assign' || k === 'refine') {
+      setAssignMode(k === 'refine' ? 'refine' : undefined);
       setAssigning(true);
     }
     else if (k === 'category') setReclassifying(true);
@@ -477,7 +477,7 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
           ) : null}
           {/* The first step a card can take: Refine, before anyone plans an item that isn't started. */}
           {assignments && item.statusCategory === 'TODO' ? (
-            <MenuItem id="clarify" className="menu-item">
+            <MenuItem id="refine" className="menu-item">
               Refine with AI agent…
             </MenuItem>
           ) : null}

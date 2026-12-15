@@ -36,19 +36,19 @@ function newestBy(assignments: readonly Assignment[], mode?: Assignment['mode'])
 }
 
 /** How an item's Refine stands, where it still has a step to go: under way, waiting on the person's answers, or a rewrite to apply. */
-export type ClarifyWait = { kind: 'working' | 'answers' | 'rewrite'; assignment: string };
+export type RefineWait = { kind: 'working' | 'answers' | 'rewrite'; assignment: string };
 
 /** The words a Refine that waits goes by, in a row of the list and in a press's result. */
-export const CLARIFY_WAIT_WORDS: Record<ClarifyWait['kind'], string> = { working: 'Being refined', answers: 'Waiting on your answers', rewrite: 'Rewrite to apply' };
+export const REFINE_WAIT_WORDS: Record<RefineWait['kind'], string> = { working: 'Being refined', answers: 'Waiting on your answers', rewrite: 'Rewrite to apply' };
 
 /**
  * The items whose newest Refine still has a step to go: under way (queued or working), waiting on the person's
  * answers (an interview or a question not answered), or a rewrite nobody has applied or dismissed. Such an item isn't
  * refined a second time; its run is opened instead.
  */
-export function clarifyWaits(assignments: readonly Assignment[]): Map<string, ClarifyWait> {
-  const out = new Map<string, ClarifyWait>();
-  for (const [item, a] of newestBy(assignments, 'clarify')) {
+export function refineWaits(assignments: readonly Assignment[]): Map<string, RefineWait> {
+  const out = new Map<string, RefineWait>();
+  for (const [item, a] of newestBy(assignments, 'refine')) {
     const kind = a.state === 'queued' || a.state === 'working' ? 'working' : (a.interview && !a.interview.answers) || (a.ask && !a.ask.answer) ? 'answers' : a.proposals.some(pending) ? 'rewrite' : null;
     if (kind) out.set(item, { kind, assignment: a.id });
   }
@@ -130,26 +130,26 @@ export function standsOf(assignments: readonly Assignment[], items: readonly str
 /**
  * The Ready check's "Refine with AI agent" for the items a person picked: a Refine each, on the agent the Toil project
  * starts on, never on one nobody picked (#666). Each interview then waits for the person in the AI agents panel, and the
- * queue runs them as its limits allow. An item whose newest Refine still has a step to go (`clarifyWaits`) is left
+ * queue runs them as its limits allow. An item whose newest Refine still has a step to go (`refineWaits`) is left
  * alone, as its own page's Refine button is, so nobody is interviewed twice, and the result offers that run to open.
  */
-export function clarifyManyWith(api: AssignmentsApi, toilProject: string): (items: readonly string[]) => Promise<BulkResult> {
+export function refineManyWith(api: AssignmentsApi, toilProject: string): (items: readonly string[]) => Promise<BulkResult> {
   return async (items) => {
     const { list, adapter } = await pickAgent(api, toilProject, 'Refine one item from its page and pick an agent there, or choose a default under Settings, AI agent.');
-    const waits = clarifyWaits(list.assignments);
+    const waits = refineWaits(list.assignments);
     // An item an agent took past Refine (a plan, a build, a branch) is opened too: refining it again would only
     // rewrite what the work already started from. A run still waiting for Start isn't work under way.
     const past = standsOf(list.assignments, items, false);
     const skipped: LeftAlone[] = items.flatMap((item) => {
       const w = waits.get(item);
-      if (w) return [{ item, assignment: w.assignment, why: CLARIFY_WAIT_WORDS[w.kind] }];
+      if (w) return [{ item, assignment: w.assignment, why: REFINE_WAIT_WORDS[w.kind] }];
       const s = past.get(item);
       return s && s.kind !== 'to-start' ? [{ item, assignment: s.run.id, why: STAND_MARK[s.kind] }] : [];
     });
     const leftAlone = new Set(skipped.map((x) => x.item));
     const { started, failed } = await queueEach(
       items.filter((id) => !leftAlone.has(id)),
-      (item) => api.assign({ toilProject, item, mode: 'clarify', adapter: adapter.name }),
+      (item) => api.assign({ toilProject, item, mode: 'refine', adapter: adapter.name }),
     );
     const n = (k: number) => (k === 1 ? 'one item' : `${k} items`);
     return bulkResult({

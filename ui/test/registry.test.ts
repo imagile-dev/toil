@@ -95,10 +95,10 @@ describe("the sample's kept write", () => {
       for (let i = 0; i < 400 && ['queued', 'working'].includes(queue.get(id).state); i++) await new Promise((r) => setTimeout(r, 5));
       return queue.get(id);
     };
-    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'clarify', adapter: 'codex' });
+    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
     await until(a.id);
     queue.interview(a.id, [{ kind: 'edit', text: 'A customer, so that the sale holds' }, { kind: 'edit', text: 'It goes through once, and a receipt' }, { kind: 'edit', text: 'Saved cards' }]);
-    const p = (await until(a.id)).proposals.find((x) => x.id.endsWith(':clarify'))!;
+    const p = (await until(a.id)).proposals.find((x) => x.id.endsWith(':refine'))!;
     expect(p.command).toBe('jira issue update');
     expect(keepsAsSampleWrite(p.command!, p.input!)).toBe(true);
     const def = byName.get(p.command!)!;

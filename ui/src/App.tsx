@@ -31,7 +31,7 @@ import { CommandCenter } from './views/CommandCenter.tsx';
 import { ClassifyProvider } from './classify-state.tsx';
 import type { ClassifyApi, LedgerView } from './classify-api.ts';
 import type { HiddenBlockersApi } from './model/hidden-blockers.ts';
-import type { LabelsApi } from './model/clarify-label.ts';
+import type { LabelsApi } from './model/refine-label.ts';
 import { HiddenBlockersScope } from './components/hidden-blockers.tsx';
 import { readingOf, type JudgeResult, type RulesApi, type RulesState, type RulesView } from './rules.ts';
 import { Dashboard } from './views/Dashboard.tsx';

@@ -57,7 +57,7 @@ describe("the funnel's waiting stage", () => {
   it('says the items whose Refine waits on your answers, opens the run, marks the row and offers no second Refine', async () => {
     const api = fixtureAssignments({ delay: 1 });
     const item = await idOf('SHOP-133');
-    const a = await api.assign({ toilProject: 'sample-team', item, mode: 'clarify', adapter: 'codex' });
+    const a = await api.assign({ toilProject: 'sample-team', item, mode: 'refine', adapter: 'codex' });
     expect((await settled(api, a.id)).interview?.answers ?? null).toBeNull();
     await open(BACKLOG, { rules: fixtureStandards(), assignments: api });
     await ready();
@@ -68,8 +68,8 @@ describe("the funnel's waiting stage", () => {
     expect(answer.getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
     expect(answer.classList.contains('btn')).toBe(true);
     // The row says so, as the step that opens it, and has no checkbox: it is opened, not refined again.
-    const mark = row('SHOP-133').querySelector<HTMLAnchorElement>('[data-clarify-wait]')!;
-    expect(mark.dataset.clarifyWait).toBe('answers');
+    const mark = row('SHOP-133').querySelector<HTMLAnchorElement>('[data-refine-wait]')!;
+    expect(mark.dataset.refineWait).toBe('answers');
     expect(mark.textContent).toBe('Waiting on your answers for SHOP-133');
     expect(mark.getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
     expect(row('SHOP-133').querySelector('[data-pick]')).toBeNull();
@@ -80,7 +80,7 @@ describe("the funnel's waiting stage", () => {
   it('says a rewrite to apply once the answers are in, with Open the rewrite', async () => {
     const api = fixtureAssignments({ delay: 1 });
     const item = await idOf('SHOP-133');
-    const a = await api.assign({ toilProject: 'sample-team', item, mode: 'clarify', adapter: 'codex' });
+    const a = await api.assign({ toilProject: 'sample-team', item, mode: 'refine', adapter: 'codex' });
     await settled(api, a.id);
     await api.interview!(a.id, [
       { kind: 'edit', text: 'A shopper, so that they finish the order' },
@@ -92,14 +92,14 @@ describe("the funnel's waiting stage", () => {
     await ready();
     await waitFor(() => expect(step('detail').textContent).toContain('1 has a rewrite to apply'));
     expect(within(step('detail')).getByRole('link', { name: 'Open the rewrite' }).getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
-    expect(row('SHOP-133').querySelector('[data-clarify-wait]')!.textContent).toMatch(/^Rewrite to apply/);
+    expect(row('SHOP-133').querySelector('[data-refine-wait]')!.textContent).toMatch(/^Rewrite to apply/);
   }, 20_000);
 
   it('offers Open it for an item a bulk Refine left alone, by its key', async () => {
     const user = userEvent.setup();
     const base = fixtureAssignments({ delay: 1 });
     // Its Refine started elsewhere (another tab, the item's own page) after it was picked here, before this page heard.
-    const a = await base.assign({ toilProject: 'sample-team', item: await idOf('SHOP-133'), mode: 'clarify', adapter: 'codex' });
+    const a = await base.assign({ toilProject: 'sample-team', item: await idOf('SHOP-133'), mode: 'refine', adapter: 'codex' });
     let heard = false;
     const api: AssignmentsApi = { ...base, list: async (d) => {
       const l = await base.list(d);

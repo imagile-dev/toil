@@ -31,14 +31,13 @@ import {
   ADAPTERS,
   ADAPTER_NAME,
   MODES,
+  modeOf,
   stepWord,
   STEPS,
   answerWords,
-  clarifyOf,
+  refineOf,
   MAX_INTERVIEW_ANSWER,
-  askedModeOf,
   pending,
-  stepOf,
   writesPlan,
   proposalDiff,
   proposalGaps,
@@ -149,7 +148,7 @@ export interface RunContext {
   /** The task's worktree, kept as soon as it is made, so a run that then fails still shows where its work is. */
   worktree?(w: TaskWorktree): void;
   /** Plan: the rewrite the newest Refine of the item proposed, so the plan builds on it instead of drafting criteria again. */
-  clarified?: string | null;
+  refined?: string | null;
 }
 
 /** What a finished run hands back. */
@@ -283,9 +282,8 @@ export class AssignmentQueue {
 
   constructor(private readonly o: QueueOptions) {
     for (const r of o.keeper.load()) {
-      // A record from before Plan took refine in (#697) reads as a plan, and a plan held to ticket rules from before
-      // Refine took "Fix with AI agent" in reads as the Refine it is now.
-      r.mode = stepOf(r) ?? r.mode;
+      // A record from before Refine's id was refine says clarify (model.ts, modeOf).
+      r.mode = modeOf(r.mode) ?? r.mode;
       // A request the tracker queued, from when a label could ask for a step, starts nothing now: only a press does.
       if (r.state === 'queued' && (r as { origin?: unknown }).origin === 'tracker') {
         r.state = 'failed';
@@ -408,7 +406,7 @@ export class AssignmentQueue {
 
   /** What Toil UI finds before a run of this step on this item would start (#697): the Assign form shows it first. */
   async findings(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'withPlan'>, except?: string): Promise<Finding[]> {
-    const mode = askedModeOf(request?.mode);
+    const mode = MODES.includes(request?.mode) ? request.mode : null;
     if (typeof request?.toilProject !== 'string' || typeof request.item !== 'string' || !mode) throw new AssignError('Name the Toil project, the item and the step.', 'Send { "toilProject": "<name>", "item": "<owi id>", "mode": "plan" }.');
     const item = this.item(request.toilProject, request.item);
     return this.found(request.toilProject, item, mode, typeof request.repo === 'string' ? request.repo : null, except, typeof request.withPlan === 'boolean' ? request.withPlan : undefined);
@@ -437,8 +435,8 @@ export class AssignmentQueue {
    */
   private supersede(r: AssignmentRecord) {
     const mine = [...this.records.values()].filter((x) => x.toilProject === r.toilProject && x.item === r.item && x.id !== r.id && !x.renewedBy);
-    if (r.mode === 'clarify' && !r.rules?.length) {
-      for (const x of mine.filter((m) => m.mode === 'clarify' && !m.rules?.length)) {
+    if (r.mode === 'refine' && !r.rules?.length) {
+      for (const x of mine.filter((m) => m.mode === 'refine' && !m.rules?.length)) {
         const why = `Replaced by a newer Refine, ${r.id}.`;
         if (x.state === 'queued') this.end(x, 'failed', { reason: 'cancelled', message: why, fix: null });
         else if (x.state === 'working') this.running.get(x.id)?.abort('cancelled');
@@ -452,7 +450,7 @@ export class AssignmentQueue {
       }
     }
     if (r.mode === 'implement') {
-      for (const x of mine.filter((m) => (m.mode === 'clarify' || m.mode === 'plan') && m.state === 'needs-you' && !m.proposals.some(pending) && !(m.ask && !m.ask.answer) && !(m.interview && !m.interview.answers) && m.stop?.reason !== 'injection')) {
+      for (const x of mine.filter((m) => (m.mode === 'refine' || m.mode === 'plan') && m.state === 'needs-you' && !m.proposals.some(pending) && !(m.ask && !m.ask.answer) && !(m.interview && !m.interview.answers) && m.stop?.reason !== 'injection')) {
         const why = `Its plan was taken up by Implement, ${r.id}.`;
         this.note(x, 'note', why);
         x.state = 'done';
@@ -528,7 +526,7 @@ export class AssignmentQueue {
     const req = this.check(request);
     const item = this.item(req.toilProject, req.item);
     const rules = req.standard ? await this.rulesToFix(req.toilProject, item, req.standard) : null;
-    const withPlan = req.mode === 'clarify' && !rules ? (req.withPlan ?? (await this.clarifyPlans(req.toilProject))) : undefined;
+    const withPlan = req.mode === 'refine' && !rules ? (req.withPlan ?? (await this.refinePlans(req.toilProject))) : undefined;
     const repo = await this.repoOf(req.toilProject, req.mode, req.repo, Boolean(rules), withPlan);
     const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true, undefined, withPlan);
     const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(worksInCode(req.mode) ? { consent: { at: this.o.now() } } : {}) });
@@ -538,9 +536,9 @@ export class AssignmentQueue {
   }
 
   /** Whether a Refine in this toil project goes on to the plan, unless the person says otherwise for the run (principle 13). */
-  private async clarifyPlans(toilProject: string): Promise<boolean> {
+  private async refinePlans(toilProject: string): Promise<boolean> {
     const task = this.o.task ? await this.o.task(toilProject).catch(() => null) : null;
-    return clarifyOf(task).withPlan;
+    return refineOf(task).withPlan;
   }
 
   /**
@@ -654,9 +652,9 @@ export class AssignmentQueue {
    * The rewrite the newest Refine of an item proposed, as text, for a Plan of the same item: the plan builds on it rather
    * than drafting acceptance criteria again. A dismissed rewrite was turned down, so it counts for nothing.
    */
-  private clarifiedText(r: AssignmentRecord): string | null {
+  private refinedText(r: AssignmentRecord): string | null {
     const last = [...this.records.values()]
-      .filter((o) => o.id !== r.id && o.toilProject === r.toilProject && o.item === r.item && o.mode === 'clarify' && !o.rules?.length)
+      .filter((o) => o.id !== r.id && o.toilProject === r.toilProject && o.item === r.item && o.mode === 'refine' && !o.rules?.length)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .find((o) => o.proposals.some((p) => p.item === r.item && p.status !== 'dismissed' && !p.id.endsWith(PLAN_PROPOSAL)));
     const p = last?.proposals.find((x) => x.item === r.item && x.status !== 'dismissed' && !x.id.endsWith(PLAN_PROPOSAL));
@@ -922,11 +920,6 @@ export class AssignmentQueue {
   private check(input: AssignRequest): AssignRequest {
     const r = (typeof input === 'object' && input !== null ? input : {}) as Partial<AssignRequest>;
     const shape = 'Send { "toilProject": "<name>", "item": "<owi id>", "mode": "refine", "adapter": "codex" }, with "repo" and "consent": true for implement and verify.';
-    // refine is the Refine step, whose id is clarify (model.ts, AssignMode). A stored record's refine is a plan, but a
-    // request is asked now, and Refine is what the word names now.
-    if (r.mode === ('refine' as never)) r.mode = 'clarify';
-    // A fix asked for as a plan, from a page or a script written before Refine took it in, is a Refine.
-    if (r.mode === 'plan' && r.standard !== undefined) r.mode = 'clarify';
     if (r.withPlan !== undefined && typeof r.withPlan !== 'boolean') throw new AssignError('withPlan is true or false.', shape);
     if (typeof r.toilProject !== 'string' || !r.toilProject) throw new AssignError('An assignment needs a Toil project.', shape);
     if (typeof r.item !== 'string' || !r.item) throw new AssignError('An assignment needs the OWI id of a work item.', shape);
@@ -936,7 +929,7 @@ export class AssignmentQueue {
     if (r.standard !== undefined) {
       const ruleShape = 'Send "standard": { "standard": "<name>", "rule": "<id>" } for one ticket rule, or "rules": ["<id>", …] for several of one standard, with mode refine.';
       if (!ruleIds(r.standard)) throw new AssignError('standard names ticket rules by their standard and rule ids.', ruleShape);
-      if (r.mode !== 'clarify') throw new AssignError('Fixing an item to meet a ticket rule is a Refine.', ruleShape);
+      if (r.mode !== 'refine') throw new AssignError('Fixing an item to meet a ticket rule is a Refine.', ruleShape);
     }
     this.usable(r.adapter!, r.mode!);
     return r as AssignRequest;
@@ -1155,7 +1148,7 @@ export class AssignmentQueue {
         },
         found: (findings) => void (r.findings = findings),
         worktree: (w) => void ((r.worktree = w), this.o.keeper.save(r)),
-        ...(r.mode === 'plan' ? { clarified: this.clarifiedText(r) } : {}),
+        ...(r.mode === 'plan' ? { refined: this.refinedText(r) } : {}),
       });
       if (controller.signal.aborted) throw controller.signal.reason;
       r.live = null;

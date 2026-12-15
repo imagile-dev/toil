@@ -19,7 +19,7 @@ import { health, type Health } from './model/sprint.ts';
 import type { Change, Execute, WorkItem } from './toil.ts';
 import type { WorklogApi } from './worklog.ts';
 import type { RulesState } from './rules.ts';
-import type { LabelsApi } from './model/clarify-label.ts';
+import type { LabelsApi } from './model/refine-label.ts';
 
 /**
  * What the Command Center hands #293's start action: the ready items in the

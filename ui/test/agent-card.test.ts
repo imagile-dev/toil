@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { cardAssignment, doingNow, firstSentence, leftToDo, nextStep, stepLabel, tellsOnCard } from '../src/assign/card.ts';
 import type { Assignment, AssignmentEvent, Branch } from '../src/assign/model.ts';
-import { SAMPLE_IDS, SAMPLE_REMOTE, clarifyQuestions, fixtureAssignments, sampleBranch, sampleFiles, samplePlanText, sampleQueue } from '../src/fixtures/assignments.ts';
+import { SAMPLE_IDS, SAMPLE_REMOTE, refineQuestions, fixtureAssignments, sampleBranch, sampleFiles, samplePlanText, sampleQueue } from '../src/fixtures/assignments.ts';
 import type { WorkItem } from '../src/toil.ts';
 
 /**
@@ -154,7 +154,7 @@ describe('the sample', () => {
     expect(by.get(SAMPLE_IDS.ask)).toMatchObject({ state: 'needs-you', mode: 'implement', ask: { question: expect.any(String), options: expect.any(Array) }, consent: { at: expect.any(String) } });
     expect(by.get(SAMPLE_IDS.plan)).toMatchObject({ state: 'done', mode: 'plan', plan: { storage: 'repo', name: 'plans/PAY-101.md', text: expect.stringContaining('# Plan for PAY-101') }, summary: { outcome: 'done' } });
     expect(by.get(SAMPLE_IDS.built)).toMatchObject({ state: 'done', mode: 'implement', branch: { name: 'toil/PAY-104', remote: SAMPLE_REMOTE, commits: [] } });
-    expect(by.get(SAMPLE_IDS.proposals)).toMatchObject({ state: 'needs-you', mode: 'clarify', withPlan: false, proposals: [expect.objectContaining({ status: 'pending' })] });
+    expect(by.get(SAMPLE_IDS.proposals)).toMatchObject({ state: 'needs-you', mode: 'refine', withPlan: false, proposals: [expect.objectContaining({ status: 'pending' })] });
     expect(by.get(SAMPLE_IDS.askPlan)).toMatchObject({ state: 'done', mode: 'plan', item: 'corp-jira:PAY-103', proposals: [] });
     expect(by.get(SAMPLE_IDS.builtPlan)).toMatchObject({ state: 'done', mode: 'plan', item: 'corp-jira:PAY-104', proposals: [] });
     expect(by.get(SAMPLE_IDS.failed)).toMatchObject({ state: 'failed', mode: 'implement' });
@@ -234,8 +234,8 @@ describe('the sample', () => {
     const plan = samplePlanText(wishlist, 'sample-team');
     expect(plan).toContain('src/wishlist/wishlist-guests.ts');
     expect(plan).not.toMatch(/gateway|card/);
-    expect(clarifyQuestions(wishlist, [], 'sample-team')[1]!.source).toBe('shop/src/wishlist');
-    expect(JSON.stringify(clarifyQuestions(wishlist, [], 'sample-team'))).not.toMatch(/card|payment/i);
+    expect(refineQuestions(wishlist, [], 'sample-team')[1]!.source).toBe('shop/src/wishlist');
+    expect(JSON.stringify(refineQuestions(wishlist, [], 'sample-team'))).not.toMatch(/card|payment/i);
     const b = sampleBranch('sample-team', 'shop', wishlist);
     expect(b.files.map((f) => f.path)).toEqual(['src/wishlist/wishlist-guests.ts', 'test/wishlist/wishlist-guests.test.ts']);
     expect(b.diff).not.toMatch(/refund/);

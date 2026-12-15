@@ -4,7 +4,7 @@
  * SDK loading, environment allowlist and usage ledger as a question in the
  * Ask pane (#295). Per step:
  *
- * - **clarify** (Refine), **plan** and **investigate** read. They get the toil project's read-only
+ * - **refine**, **plan** and **investigate** read. They get the toil project's read-only
  *   tools (the cache's owi_* and pr_* tools, toil's live reads,
  *   proposal_fields) and, where Toil UI has its own copy of the code, the
  *   read-only code tools over it; no shell, no file writes. Plan's ```plan
@@ -33,7 +33,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, actorOf, clarifyOf, commitMessage, stepWord, worksInCode, writesPlan, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
+import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, actorOf, refineOf, commitMessage, stepWord, worksInCode, writesPlan, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
 import { findingsFor } from '../../src/assign/checks.ts';
 import { AssignError, RunStopped, type RunContext, type RunResult, type Runner } from '../../src/assign/queue.ts';
 import type { Proposal } from '../../src/proposal.ts';
@@ -51,7 +51,7 @@ import { CALLER } from '../store.ts';
 import { endedBy, feedbackTools } from './feedback.ts';
 import { findPlan, keepPrivately, storagePlace, storePlan } from './plans.ts';
 import { readiness, readReadiness, withRules } from '../../src/model/readiness.ts';
-import { clarifyPrompt, draftInstructionsPrompt, draftedInstructions, modePromptText, newBoundary, readPrompt, splitLines, splitPlan, withContext, withEarlierRun, workPrompt, type ClarifyRule } from './prompts.ts';
+import { refinePrompt, draftInstructionsPrompt, draftedInstructions, modePromptText, newBoundary, readPrompt, splitLines, splitPlan, withContext, withEarlierRun, workPrompt, type RefineRule } from './prompts.ts';
 import { workspaceFor } from './sandbox.ts';
 
 export interface HostRunnerOptions {
@@ -278,7 +278,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         progress: (line) => ctx.progress?.(line),
         note: (title, detail) => ctx.record({ kind: 'note', title, ...(detail ? { detail } : {}) }),
         stop: () => inner.abort('settled'),
-        ...(a.mode === 'clarify' ? { interviewRounds: a.interviewed?.filter((r) => r.answers).length ?? 0 } : {}),
+        ...(a.mode === 'refine' ? { interviewRounds: a.interviewed?.filter((r) => r.answers).length ?? 0 } : {}),
       });
       const reads = recorded([...cacheTools(a.toilProject, data, ledger), ...prTools(a.toilProject, data, ledger), proposalTool(o.registry), ...liveTools(a.toilProject, o.registry, execute, o.mapIds, ledger), ...codeTools(clones)], ledger);
       const tools = [...endedBy(feedback, traced(reads, ctx)), ...feedback.tools];
@@ -307,11 +307,11 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       let modePrompt =
         code && tree
           ? workPrompt(a.mode as 'implement' | 'verify', a.toilProject, item, now(), { repo: a.repo ?? '', branch: tree.branch, base: tree.base, instructions }, boundary)
-          : a.mode === 'clarify'
-            ? clarifyPrompt(a.toilProject, item, now(), boundary, { settings: clarifyOf(task), withPlan: planning, ...(await clarifyReading(item, shown.ok ? ((shown.data as { toilProject?: unknown } | null)?.toilProject ?? null) : null, data)), held: a.rules ?? null, interviewed: a.interviewed ?? [] }, readOpts)
+          : a.mode === 'refine'
+            ? refinePrompt(a.toilProject, item, now(), boundary, { settings: refineOf(task), withPlan: planning, ...(await refineReading(item, shown.ok ? ((shown.data as { toilProject?: unknown } | null)?.toilProject ?? null) : null, data)), held: a.rules ?? null, interviewed: a.interviewed ?? [] }, readOpts)
             : readPrompt(a.mode as 'plan' | 'investigate', a.toilProject, item, now(), boundary, readOpts);
       const earlier = (a.answered?.length || a.interviewed?.length) && a.report ? a.report.parts.map((p) => p.text).join('\n\n') : null;
-      modePrompt = { ...modePrompt, prompt: withContext(modePrompt.prompt, { findings, ...(plan !== undefined ? { plan } : {}), planNote, answered: a.answered ?? [], earlier, clarified: ctx.clarified ?? null }, boundary) };
+      modePrompt = { ...modePrompt, prompt: withContext(modePrompt.prompt, { findings, ...(plan !== undefined ? { plan } : {}), planNote, answered: a.answered ?? [], earlier, refined: ctx.refined ?? null }, boundary) };
       // A renewal (#305) carries what the run it renews left, fenced as data.
       modePrompt = { ...modePrompt, prompt: withEarlierRun(modePrompt.prompt, a.history, boundary) };
       const fingerprint = o.fingerprints ? await o.fingerprints.origin(a.toilProject, assignmentPrompts(a.mode)).catch(() => null) : null;
@@ -429,7 +429,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         startedOn,
         branch: branchInfo,
         ask: asked,
-        ...(a.mode === 'clarify' ? { interview: interviewed } : {}),
+        ...(a.mode === 'refine' ? { interview: interviewed } : {}),
         summary: finished,
         ...(plan !== undefined ? { plan } : {}),
         ...(plan === null && unread ? { planUnread: unread } : {}),
@@ -444,7 +444,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
  * rules with the AI agent's verdict on this item where there is one. Both are worked out from tracker text, so both reach
  * the agent fenced as data. Rules that couldn't be read are left out rather than guessed at (principle 12).
  */
-async function clarifyReading(item: WorkItem, toilProject: unknown, data: AgentData): Promise<{ checks: string[]; rules: ClarifyRule[] }> {
+async function refineReading(item: WorkItem, toilProject: unknown, data: AgentData): Promise<{ checks: string[]; rules: RefineRule[] }> {
   const base = readReadiness(toilProject);
   const reading = data.rules && base.standards.length ? await data.rules().catch(() => undefined) : undefined;
   const settings = withRules(base, reading);
@@ -489,7 +489,7 @@ export function taskActions(o: TaskActionOptions) {
       const out = findingsFor({ item, mode, items: o.items(toilProject) ?? [item], others, repo });
       const task = await o.task(toilProject);
       // A Refine that goes on to the plan keeps it where a Plan would: the run's own choice, else the Toil project's default.
-      const needsTree = worksInCode(mode) || ((mode === 'plan' || (mode === 'clarify' && (withPlan ?? clarifyOf(task).withPlan))) && task.storage === 'repo');
+      const needsTree = worksInCode(mode) || ((mode === 'plan' || (mode === 'refine' && (withPlan ?? refineOf(task).withPlan))) && task.storage === 'repo');
       const repos = needsTree ? await o.code.taskRepos(toilProject) : [];
       const mine = repos.find((r) => r.name === repo) ?? (repo === null && repos.length === 1 ? repos[0] : undefined);
       // No copy yet, and none Toil UI can make without a press: the card offers the press, with the address it would copy from.

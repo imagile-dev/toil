@@ -1,7 +1,7 @@
 /**
  * The refinement label: how the Backlog's Ready check hands an item that needs more detail back to whoever owns
  * it, in the tracker they already read. One label, `to-refine` unless the Toil project's AI agent settings
- * name another (`TaskSettings.clarificationLabel`), added or taken off with the tracker's own command: `jira issue
+ * name another (`TaskSettings.refineLabel`), added or taken off with the tracker's own command: `jira issue
  * label` / `unlabel`, `github issue label`, `ado work-item tag` / `untag`. Each write runs on a person's press, after a
  * screen that shows exactly what goes to which item, through toil's write gate (ui/server/labels.ts), so the
  * connection's `writes` still decides.
@@ -16,7 +16,7 @@
 import type { WorkItem } from '../toil.ts';
 
 /** The label an item gets when nobody has chosen another (principle 13): plain words a tracker shows as they are. */
-export const DEFAULT_CLARIFICATION_LABEL = 'to-refine';
+export const DEFAULT_REFINE_LABEL = 'to-refine';
 /** The longest label kept. */
 export const MAX_LABEL = 50;
 /**
@@ -36,7 +36,7 @@ export function labelProblem(label: string): string | null {
 }
 
 /** The Toil project's label: the one its settings name, or the default. */
-export const clarificationLabelOf = (task: { clarificationLabel?: string | null } | null | undefined): string => task?.clarificationLabel || DEFAULT_CLARIFICATION_LABEL;
+export const refineLabelOf = (task: { refineLabel?: string | null } | null | undefined): string => task?.refineLabel || DEFAULT_REFINE_LABEL;
 
 /** Whether the item carries the label, ignoring case as every tracker does. */
 export const carries = (item: Pick<WorkItem, 'labels'>, label: string): boolean => (item.labels ?? []).some((l) => l.toLowerCase() === label.toLowerCase());

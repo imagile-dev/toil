@@ -277,11 +277,13 @@ describe('the assignment queue', () => {
     await expect(h.queue.start(old.id, 'codex')).rejects.toThrow(/isn't waiting for Start/);
   });
 
-  it('reads refine in a request as the Refine step, whose id is clarify, not as the plan a stored refine record was', async () => {
-    const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine' as never, adapter: 'codex' });
-    expect(a.mode).toBe('clarify');
-    expect(await h.queue.findings({ toilProject: 'card-payments', item: 'corp-jira:PAY-105', mode: 'refine' as never })).toEqual(await h.queue.findings({ toilProject: 'card-payments', item: 'corp-jira:PAY-105', mode: 'clarify' }));
+  it('reads a Refine stored before its id was refine, and takes the old id from no request', async () => {
+    const at = '2026-12-14T08:00:00.000Z';
+    const old = { id: 'refine-00000001', toilProject: 'card-payments', item: 'corp-jira:PAY-102', itemTitle: 'Store tokens in the vault', mode: 'clarify', adapter: 'codex', state: 'done', waiting: null, repo: null, createdAt: at, startedAt: at, endedAt: at, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null, transcript: [] } as unknown as AssignmentRecord;
+    const h = harness({ keeper: memoryKeeper([old]) });
+    expect(h.queue.get(old.id).mode).toBe('refine');
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'clarify' as never, adapter: 'codex' })).rejects.toThrow(/isn't a step/);
+    await expect(h.queue.findings({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'clarify' as never })).rejects.toThrow(/Name the Toil project, the item and the step/);
   });
 
   it('refuses what it cannot run: an unknown mode, an adapter not set up, implement on an adapter without the sandbox, an unsynced Toil project', async () => {

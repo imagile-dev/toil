@@ -27,7 +27,7 @@ export interface StepView {
   /** When it finished, for a done or failed step. */
   at: string | null;
   /** The Plan step, done by a Refine that wrote the plan in the same run. */
-  byClarify: boolean;
+  byRefine: boolean;
   /** A run of an earlier step that waits on the person and is newer than the furthest step reached: "A newer plan waits". */
   newer?: boolean;
 }
@@ -59,17 +59,17 @@ const withdrawn = (a: Pick<Assignment, 'state' | 'stop'>) => a.state === 'failed
 const newestFirst = (a: Assignment, b: Assignment) => b.createdAt.localeCompare(a.createdAt);
 
 /** Whether a Refine finished with a plan it wrote in the same run. */
-export const plannedByClarify = (a: Assignment) => a.mode === 'clarify' && writesPlan(a) && Boolean(a.plan) && (a.state === 'done' || a.state === 'needs-you');
+export const plannedByRefine = (a: Assignment) => a.mode === 'refine' && writesPlan(a) && Boolean(a.plan) && (a.state === 'done' || a.state === 'needs-you');
 
 /** The run a step stands on among its candidates, newest first. */
 function standing(candidates: readonly Assignment[]): Assignment | null {
   const live = candidates.filter((a) => !withdrawn(a));
-  const done = live.find((a) => a.state === 'done' || plannedByClarify(a));
+  const done = live.find((a) => a.state === 'done' || plannedByRefine(a));
   return live.find((a) => !(waitingStart(a) && done && done.createdAt < a.createdAt)) ?? null;
 }
 
-function stateOf(a: Assignment, byClarify: boolean): StepState {
-  if (byClarify) return 'done';
+function stateOf(a: Assignment, byRefine: boolean): StepState {
+  if (byRefine) return 'done';
   if (waitingStart(a)) return 'waiting-start';
   return a.state === 'needs-you' ? 'needs-you' : a.state === 'queued' ? 'queued' : a.state;
 }
@@ -107,19 +107,19 @@ const opens = (run: Assignment, label: string, press?: DrawerPress): NextAction 
 export function journey(all: readonly Assignment[], item: string, o: JourneyOptions = {}): Journey {
   const runs = all.filter((a) => a.item === item).sort(newestFirst);
   const live = runs.filter((a) => !a.renewedBy);
-  const pick = (s: Step) => standing(live.filter((a) => stepFor(a) === s || (s === 'plan' && plannedByClarify(a))));
+  const pick = (s: Step) => standing(live.filter((a) => stepFor(a) === s || (s === 'plan' && plannedByRefine(a))));
   const steps: StepView[] = STEPS.map((step) => {
     const run = pick(step);
     // A Refine nobody ran on an item that reads Ready is a step it never needed, drawn apart from one still to come.
-    if (!run) return { step, state: step === 'clarify' && o.ready ? 'not-needed' : 'not-started', run: null, at: null, byClarify: false };
-    const byClarify = step === 'plan' && run.mode === 'clarify';
-    const state = stateOf(run, byClarify);
-    return { step, state, run, at: state === 'done' || state === 'failed' ? run.endedAt : null, byClarify };
+    if (!run) return { step, state: step === 'refine' && o.ready ? 'not-needed' : 'not-started', run: null, at: null, byRefine: false };
+    const byRefine = step === 'plan' && run.mode === 'refine';
+    const state = stateOf(run, byRefine);
+    return { step, state, run, at: state === 'done' || state === 'failed' ? run.endedAt : null, byRefine };
   });
   // A Verify of an earlier change says nothing of the one Implement made since: it is history, and Verify starts again.
   const impl = steps[2]!;
   const verify = steps[3]!;
-  if (verify.run && impl.run && verify.run.createdAt < impl.run.createdAt) steps[3] = { step: 'verify', state: 'not-started', run: null, at: null, byClarify: false };
+  if (verify.run && impl.run && verify.run.createdAt < impl.run.createdAt) steps[3] = { step: 'verify', state: 'not-started', run: null, at: null, byRefine: false };
   // A run of an earlier step that waits on the person, newer than the furthest step reached (a Plan asked for again after
   // Verify): it is what is new, so its tile says so and the next action names it.
   const far = furthest(steps);
@@ -154,13 +154,13 @@ function nextAction(steps: readonly StepView[]): NextAction | null {
     // Refine is the first step, or Plan where the item reads Ready; where a renewed run of it waits for Start, its Start is the press.
     const first = steps[0]!.state === 'not-needed' ? steps[1]! : steps[0]!;
     if (first.state === 'waiting-start' && first.run) return opens(first.run, 'Start it', 'start');
-    return first.step === 'plan' ? { kind: 'start', mode: 'plan', label: 'Plan it', after: null } : { kind: 'start', mode: 'clarify', label: 'Refine it', after: null };
+    return first.step === 'plan' ? { kind: 'start', mode: 'plan', label: 'Plan it', after: null } : { kind: 'start', mode: 'refine', label: 'Refine it', after: null };
   }
   const at = steps[i]!;
   const run = at.run!;
   if (at.state === 'failed') return { kind: 'start', mode: at.step, label: `Try ${stepWord(at.step)} again`, after: steps.slice(0, i).reverse().find((s) => s.run)?.run ?? null };
   switch (at.step) {
-    case 'clarify':
+    case 'refine':
       return { kind: 'start', mode: 'plan', label: 'Plan it', after: run };
     case 'plan':
       // A Plan that wrote no plan leaves nothing to implement from: the next step is the plan itself.
@@ -198,7 +198,7 @@ export function stepStateText(s: StepView, now: string): string {
     case 'failed':
       return 'Failed';
     case 'done':
-      return `${s.byClarify ? 'Done by Refine' : 'Done'}${s.at ? ` ${clock(s.at, now)}` : ''}`;
+      return `${s.byRefine ? 'Done by Refine' : 'Done'}${s.at ? ` ${clock(s.at, now)}` : ''}`;
   }
 }
 
@@ -257,7 +257,7 @@ export const remoteHost = (remote: string): string => {
  */
 export type StandKind =
   | 'to-start'
-  | 'clarifying'
+  | 'refining'
   | 'answers'
   | 'rewrite'
   | 'planning'
@@ -282,12 +282,12 @@ export interface Stand {
 }
 
 /** The kinds in the order an item goes through them, so a line that counts them reads as the journey does. */
-export const STAND_ORDER: readonly StandKind[] = ['to-start', 'clarifying', 'answers', 'rewrite', 'planning', 'plan-waits', 'planned', 'building', 'build-waits', 'build-failed', 'built', 'verifying', 'verify-waits', 'verify-failed', 'verified', 'to-commit', 'to-push', 'pushed'];
+export const STAND_ORDER: readonly StandKind[] = ['to-start', 'refining', 'answers', 'rewrite', 'planning', 'plan-waits', 'planned', 'building', 'build-waits', 'build-failed', 'built', 'verifying', 'verify-waits', 'verify-failed', 'verified', 'to-commit', 'to-push', 'pushed'];
 
 /** A row's mark: where the item stands, in words, never an id. */
 export const STAND_MARK: Record<StandKind, string> = {
   'to-start': 'Waiting for you to start it',
-  clarifying: 'Being refined',
+  refining: 'Being refined',
   answers: 'Waiting on your answers',
   rewrite: 'Rewrite to apply',
   planning: 'Being planned',
@@ -312,7 +312,7 @@ export function standCount(kind: StandKind, n: number): string {
   switch (kind) {
     case 'to-start':
       return `${n} waiting for Start`;
-    case 'clarifying':
+    case 'refining':
       return `${n} being refined`;
     case 'answers':
       return `${n} waiting on your answers`;
@@ -354,11 +354,11 @@ function waitingKind(step: Step, a: Assignment): StandKind | null {
   // What waits is said by what it is, whichever step it came from: answers, then a rewrite of the item, then the step.
   if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return 'answers';
   if (rewriteWaits(a)) return 'rewrite';
-  if (step === 'clarify') return a.proposals.some(pending) ? 'rewrite' : null;
+  if (step === 'refine') return a.proposals.some(pending) ? 'rewrite' : null;
   return step === 'plan' ? 'plan-waits' : step === 'implement' ? 'build-waits' : 'verify-waits';
 }
 
-const RUNNING: Record<Step, StandKind> = { clarify: 'clarifying', plan: 'planning', implement: 'building', verify: 'verifying' };
+const RUNNING: Record<Step, StandKind> = { refine: 'refining', plan: 'planning', implement: 'building', verify: 'verifying' };
 
 /** Where an item stands, from its journey; null where it is still to start (see `StandKind`). */
 export function standOf(j: Journey): Stand | null {
@@ -377,7 +377,7 @@ export function standOf(j: Journey): Stand | null {
   const at = j.steps[i]!;
   const run = at.run!;
   switch (at.step) {
-    case 'clarify':
+    case 'refine':
       return null;
     case 'plan':
       // A failed Plan, or one that wrote no plan, leaves the item to be planned again.

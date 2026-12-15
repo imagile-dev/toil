@@ -3,7 +3,7 @@
  * board and the preview share, and the pure rules they all apply. A person
  * picks an item, an adapter (Claude, Copilot or Codex) and one step:
  *
- * - **clarify**, which every screen calls Refine, gets the item understood before anyone plans it: it reads the
+ * - **refine** gets the item understood before anyone plans it: it reads the
  *   item, its parent, links, likely duplicates and the code, finds what the
  *   team's ticket rules and the readiness checks say is missing, asks the
  *   person up to five questions in one form (its `interview` tool), and drafts
@@ -43,38 +43,23 @@ import { textOf } from '../../../src/core/standards/text.ts';
 import { toolWords } from '../tool-words.ts';
 import type { RuleVerdict } from '../rules.ts';
 
-/**
- * The steps by id. `clarify` is the step every screen, doc and tracker label calls Refine (the maintainer's call,
- * 2026-12-15): the id stays `clarify` because it is stored in assignments and task settings in Toil UI's data folder,
- * and a stored `refine` already means something else (a plan, from before #697), so renaming it would read old records
- * wrong and need a migration for a word nobody sees.
- */
-export type AssignMode = 'clarify' | 'plan' | 'investigate' | 'implement' | 'verify';
-export const MODES: readonly AssignMode[] = ['clarify', 'plan', 'implement', 'verify', 'investigate'];
+/** The steps by id. */
+export type AssignMode = 'refine' | 'plan' | 'investigate' | 'implement' | 'verify';
+export const MODES: readonly AssignMode[] = ['refine', 'plan', 'implement', 'verify', 'investigate'];
 /** The steps a board card walks, in order. Investigate is a side errand, not a step. */
-export const STEPS = ['clarify', 'plan', 'implement', 'verify'] as const;
+export const STEPS = ['refine', 'plan', 'implement', 'verify'] as const;
 export type Step = (typeof STEPS)[number];
 /** The steps that change code: they run in the task's worktree, inside the adapter's sandbox. */
 export const worksInCode = (mode: AssignMode) => mode === 'implement' || mode === 'verify';
-/** A mode as a stored record wrote it: `refine`, from before Plan took it in (#697), reads as plan. */
-export const modeOf = (v: unknown): AssignMode | null => (v === 'refine' ? 'plan' : MODES.includes(v as AssignMode) ? (v as AssignMode) : null);
 /**
- * A mode as someone asks for it now, on a tracker label (`agent:refine`) or in a request to the server: `refine` is the
- * Refine step (`clarify`), unlike a stored record's `refine` (`modeOf`), which was written before Refine had the name.
+ * A mode as a stored record wrote it. Refine's id was `clarify` until the step took its screen name (2026-12-15), and
+ * an assignment saved in Toil UI's data folder before then still says so: it reads as `refine`. Nothing writes it.
  */
-export const askedModeOf = (v: unknown): AssignMode | null => (v === 'refine' ? 'clarify' : MODES.includes(v as AssignMode) ? (v as AssignMode) : null);
-/**
- * The step a stored assignment is, read as today's: a plan held to ticket rules ("Fix with AI agent" before Refine took
- * it in) is a Refine held to them, as `modeOf` reads refine as plan. It never planned, so it plans nothing now either.
- */
-export const stepOf = (a: { mode: unknown; rules?: readonly unknown[] | null | undefined }): AssignMode | null => {
-  const mode = modeOf(a.mode);
-  return mode === 'plan' && a.rules?.length ? 'clarify' : mode;
-};
+export const modeOf = (v: unknown): AssignMode | null => (v === 'clarify' ? 'refine' : MODES.includes(v as AssignMode) ? (v as AssignMode) : null);
 /** Whether a run writes a plan: a Plan, or a Refine that goes on to the plan in the same run. A fix never does. */
-export const writesPlan = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): boolean => !a.rules?.length && (a.mode === 'plan' || (a.mode === 'clarify' && a.withPlan === true));
+export const writesPlan = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): boolean => !a.rules?.length && (a.mode === 'plan' || (a.mode === 'refine' && a.withPlan === true));
 /** The steps one run covers, in order: a Refine with the plan in the same run is both, and the board counts both as its. */
-export const stepsOf = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): AssignMode[] => (a.mode === 'clarify' && writesPlan(a) ? ['clarify', 'plan'] : [a.mode]);
+export const stepsOf = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): AssignMode[] => (a.mode === 'refine' && writesPlan(a) ? ['refine', 'plan'] : [a.mode]);
 
 export type AssignAdapter = 'claude' | 'copilot' | 'codex';
 export const ADAPTERS: readonly AssignAdapter[] = ['claude', 'copilot', 'codex'];
@@ -82,7 +67,7 @@ export const ADAPTER_NAME: Record<AssignAdapter, string> = { claude: 'Claude', c
 
 /** What each mode does and what it may change, as the dialog and the drawer say it. */
 export const MODE_INFO: Record<AssignMode, { label: string; does: string; changes: string }> = {
-  clarify: {
+  refine: {
     label: 'Refine',
     does: 'Asks you up to five questions, then rewrites the item for you to approve.',
     changes: 'Nothing directly: the rewrite comes back as a proposal for you to apply. With the build plan in the same run, the plan is kept where the Toil project says.',
@@ -114,7 +99,7 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
  * same way. Only the words differ; every mode still writes nothing by itself.
  */
 const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: string }> = {
-  clarify: {
+  refine: {
     label: 'Refine',
     does: 'Asks you up to five questions, then rewrites the item for you to approve.',
     changes: 'Nothing directly: the rewrite comes back as a suggestion for you to apply. With the build plan in the same run, the plan is kept where the Toil project says.',
@@ -277,7 +262,7 @@ export const defaultPlanStorage = (repos: number): PlanStorage => (repos === 1 ?
  * settings file from before kept a story format, a criteria format and questions always asked; they are read past.
  * None of it loosens a rule: the fences, writes on a press and inventing nothing stay.
  */
-export interface ClarifySettings {
+export interface RefineSettings {
   /** How to interview, in a person's words: it reaches the agent as instructions, after the rules, which win. */
   guide: string | null;
   /** Whether a Refine goes on to the plan in the same run, unless the person changes it for one run. */
@@ -285,9 +270,9 @@ export interface ClarifySettings {
   /** When a person last saved any of it; null for the defaults. */
   at: string | null;
 }
-export const DEFAULT_CLARIFY: ClarifySettings = { guide: null, withPlan: true, at: null };
+export const DEFAULT_REFINE: RefineSettings = { guide: null, withPlan: true, at: null };
 /** The longest interview guide a toil project keeps, in characters. */
-export const MAX_CLARIFY_GUIDE = 4000;
+export const MAX_REFINE_GUIDE = 4000;
 
 /** What Toil UI itself keeps for one toil project's agent work (#697): never a secret, a host or `writes`. */
 export interface TaskSettings {
@@ -300,15 +285,15 @@ export interface TaskSettings {
   /** When they were last saved. */
   instructionsAt: string | null;
   /** How items are refined; absent from a server older than Refine, which reads as the defaults. */
-  clarify?: ClarifySettings;
-  /** The label the Backlog's Ready check hands an item back with (src/model/clarify-label.ts); absent or null, `to-refine`. */
-  clarificationLabel?: string | null;
+  refine?: RefineSettings;
+  /** The label the Backlog's Ready check hands an item back with (src/model/refine-label.ts); absent or null, `to-refine`. */
+  refineLabel?: string | null;
 }
-export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, clarify: DEFAULT_CLARIFY };
+export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE };
 /** A toil project's Refine settings, or the defaults where nobody has saved any (or the server is older than Refine). */
-export const clarifyOf = (task: Pick<TaskSettings, 'clarify'> | null | undefined): ClarifySettings => {
-  const c = task?.clarify;
-  return { guide: c?.guide ?? DEFAULT_CLARIFY.guide, withPlan: c?.withPlan ?? DEFAULT_CLARIFY.withPlan, at: c?.at ?? DEFAULT_CLARIFY.at };
+export const refineOf = (task: Pick<TaskSettings, 'refine'> | null | undefined): RefineSettings => {
+  const c = task?.refine;
+  return { guide: c?.guide ?? DEFAULT_REFINE.guide, withPlan: c?.withPlan ?? DEFAULT_REFINE.withPlan, at: c?.at ?? DEFAULT_REFINE.at };
 };
 /** The most project instructions a toil project keeps, in characters. */
 export const MAX_PROJECT_INSTRUCTIONS = 8000;
@@ -506,7 +491,7 @@ export interface RulesCheck {
 
 /** The proposal a Refine (or a fix) rewrites its own item with: what the rules check reads. Null when it proposed none Toil UI can read. */
 export function rewriteOf(a: Pick<Assignment, 'item' | 'mode' | 'proposals'>): AssignedProposal | null {
-  if (a.mode !== 'clarify') return null;
+  if (a.mode !== 'refine') return null;
   return a.proposals.find((p) => p.item === a.item && !p.id.endsWith(':plan') && Boolean(p.command && p.input) && !/\bcreate$/.test(p.command!.trim()) && p.diff.length > 0) ?? null;
 }
 

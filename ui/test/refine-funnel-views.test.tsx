@@ -15,7 +15,7 @@ import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { resetLabelled } from '../src/labelled.ts';
-import type { LabelRequest, LabelsApi } from '../src/model/clarify-label.ts';
+import type { LabelRequest, LabelsApi } from '../src/model/refine-label.ts';
 import { open, resetBrowserState } from './views-kit.tsx';
 
 beforeEach(() => {
@@ -54,7 +54,7 @@ describe("the Ready check's funnel", () => {
     // A checkbox on each row that needs more detail, none on the rest: never a button on every row.
     expect(row('SHOP-133').querySelector('[data-pick]')).not.toBeNull();
     expect(row('SHOP-135').querySelector('[data-pick]')).toBeNull();
-    expect(row('SHOP-133').querySelector('button[data-label-open], button[data-clarify-many]')).toBeNull();
+    expect(row('SHOP-133').querySelector('button[data-label-open], button[data-refine-many]')).toBeNull();
   });
 
   it("offers to check the rest with an AI agent where some items aren't checked against the ticket rules", async () => {
@@ -128,7 +128,7 @@ describe("the Ready check's funnel", () => {
     expect(document.querySelector('.picked-bar__line')).toBeNull();
   });
 
-  it('clarifies the picked items with an AI agent as one press, each waiting under AI agents', async () => {
+  it('refines the picked items with an AI agent as one press, each waiting under AI agents', async () => {
     const user = userEvent.setup();
     const api = fixtureAssignments({ delay: 1 });
     await open('#/project/card-payments/command-center', { rules: fixtureStandards(), assignments: api });
@@ -137,7 +137,7 @@ describe("the Ready check's funnel", () => {
     await user.click(within(box).getByRole('checkbox'));
     await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: /Refine with AI agent/ }));
     expect((await screen.findByText(/^Asked Codex to refine one item\./)).textContent).toMatch(/each waits for your answers under AI agents\.$/);
-    expect((await api.list('card-payments')).assignments.filter((a) => a.mode === 'clarify' && a.id.startsWith('sample-new-'))).toHaveLength(1);
+    expect((await api.list('card-payments')).assignments.filter((a) => a.mode === 'refine' && a.id.startsWith('sample-new-'))).toHaveLength(1);
   });
 
   it("changes the label from the step's menu, saved with the Toil project's settings", async () => {
@@ -170,7 +170,7 @@ describe("the Ready check's funnel", () => {
     await user.clear(field);
     await user.type(field, 'ask-owner');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(saved).toEqual([{ clarificationLabel: 'ask-owner' }]);
+    expect(saved).toEqual([{ refineLabel: 'ask-owner' }]);
     await waitFor(() => expect(step('handed-off').textContent).toContain('ask-owner on no item.'));
   });
 });

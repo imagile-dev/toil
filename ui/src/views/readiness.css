@@ -213,7 +213,7 @@ h2 .rule-badge { font-size: 0.75rem; }
 .bulk-result__why .bulk-result__items li { display: grid; justify-content: start; gap: 0.1rem; }
 
 /* A row whose Refine waits on the person: the step that opens its run, a small button under the verdict. */
-.verdict-cell .clarify-wait { justify-self: start; margin-top: 0.25rem; }
+.verdict-cell .refine-wait { justify-self: start; margin-top: 0.25rem; }
 
 /* The list as a place Pick from the list lands on: focused without a ring, since the rows hold the next stop. */
 .backlog-list:focus { outline: none; }
