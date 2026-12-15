@@ -306,7 +306,7 @@ export function clarifyRewrite(toilProject: string, item: WorkItem, round: Inter
       from: 'agent',
       item: item.id,
       title: `Rewrite ${key}: ${[who ? 'the story' : null, criteria.length ? 'acceptance criteria' : null, out ? 'what is out of scope' : null].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1') || 'the description'}`,
-      reason: `Rewrites [[${item.id}]] from what it says, the person's answers and the code it touches, so anyone can tell who it is for and when it is done.`,
+      reason: `Rewrites [[${item.id}]] from what it says, your answers and the code it touches, so anyone can tell who it is for and when it is done.`,
       command: jira ? 'jira issue update' : null,
       input: jira ? { toilProject, key, description, ...(criteriaField && criteria.length ? { field: [`${criteriaField}=${criteria.join('\n')}`] } : {}) } : null,
       note: jira ? (criteriaField && criteria.length ? 'Replaces the description and the acceptance criteria.' : 'Replaces the description.') : 'The sample proposes this for Jira items only; make the change by hand.',

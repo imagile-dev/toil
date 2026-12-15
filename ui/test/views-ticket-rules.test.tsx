@@ -81,13 +81,17 @@ describe('the rule rows on an item (#657)', () => {
   it("asks the AI agent, then opens the assignment's drawer over the item, with its one proposal and its questions", async () => {
     await open(item('card-payments', 'corp-jira:PAY-103'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await userEvent.click(await screen.findByRole('button', { name: /Fix with AI agent/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Fix with AI agent' });
+    const dialog = await screen.findByRole('dialog', { name: 'Fix PAY-103' });
     // The rule's own words are its (i) beside its name (#657), not a sentence in the dialog.
     expect(dialog.textContent).not.toContain('State the acceptance criteria as scenarios');
     expect(within(dialog).getByRole('button', { name: 'About Acceptance criteria as Given/When/Then' }).hasAttribute('data-rule-text')).toBe(true);
     expect(dialog.textContent).toContain("What's missing");
     expect(dialog.textContent).toContain('Nothing changes in Jira until you apply it.');
     expect(dialog.textContent).not.toMatch(/approve/i);
+    // The Toil project's own agent is one line, with Change for the others; nobody has to pick it again.
+    expect(dialog.querySelector('[data-assign-agent="codex"]')).not.toBeNull();
+    expect(within(dialog).queryByRole('radiogroup', { name: 'Which AI agent' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change the AI agent' }));
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for a rewrite' }));
     await waitFor(() => expect(window.location.hash).toMatch(/#\/project\/card-payments\/item\/[^?]+\?agent=/));
@@ -103,15 +107,15 @@ describe('the rule rows on an item (#657)', () => {
     const box = panel('Ready for an agent?');
     expect(box.querySelector('.readiness-verdict')!.textContent).toContain('Needs more detail');
     await userEvent.click(within(box).getByRole('button', { name: 'Clarify with AI agent' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
-    expect((within(dialog).getByRole('radio', { name: /^Clarify/ }) as HTMLInputElement).checked).toBe(true);
+    // The press named the step: the dialog is titled for it, with the step as one line.
+    const dialog = await screen.findByRole('dialog', { name: 'Clarify PAY-104' });
+    expect(dialog.querySelector('[data-assign-step="clarify"]')).not.toBeNull();
   });
 
   it("leads a fix's drawer with what to do, and puts the change and Apply before the command", async () => {
     await open(item('card-payments', 'corp-jira:PAY-103'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await userEvent.click(await screen.findByRole('button', { name: /Fix with AI agent/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Fix with AI agent' });
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Fix PAY-103' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for a rewrite' }));
     await waitFor(() => expect(window.location.hash).toMatch(/[?&]agent=/));
     await go(window.location.hash);
@@ -123,7 +127,9 @@ describe('the rule rows on an item (#657)', () => {
     // Under the title: the field table, by its plain name, then Apply; the command and its advice are in a closed disclosure, never in red.
     const order = [...card.querySelectorAll('h3, table, .proposal-actions, details')].map((e) => e.tagName.toLowerCase() + (e.classList.contains('proposal-actions') ? '.actions' : ''));
     expect(order).toEqual(['h3', 'table', 'div.actions', 'details']);
-    expect(within(card).getByRole('rowheader').textContent).toMatch(/Acceptance criteria$/);
+    // The field holds nothing now, so its row has no Now column and its name says so.
+    expect(within(card).getByRole('rowheader').textContent).toMatch(/Acceptance criteria \(empty now\)$/);
+    expect(within(card).queryByRole('columnheader', { name: 'Now' })).toBeNull();
     expect(card.textContent).toContain('Replaces the acceptance criteria.');
     expect(within(card).getByRole('cell', { name: /Given a customer with a saved card token/ })).toBeTruthy();
     const command = card.querySelector<HTMLDetailsElement>('details[data-proposal-command]')!;
@@ -141,11 +147,11 @@ describe('the rule rows on an item (#657)', () => {
     expect(document.body.textContent).not.toContain('Nothing changes in Jira');
     expect(card.querySelector('.proposal-reason')).toBeNull();
     expect(document.querySelector('section[aria-labelledby="assign-report"]')!.textContent).toContain('so that is asked as a question.');
-    // The criteria field was read and holds nothing: empty, not unknown.
-    expect(within(card).getAllByRole('cell')[0]!.textContent).toMatch(/empty$/);
+    // Given/When/Then lines are not a "- " list, so they stay lines.
+    expect(card.querySelector('.assign-after__list')).toBeNull();
   });
 
-  it('says a writes-off refusal in plain words with toil\'s own error one press in, puts Mark reviewed under the proposals, and reads Before and After once applied', async () => {
+  it('says a writes-off refusal in plain words with toil\'s own error one press in, offers no Mark reviewed while the rewrite waits, and reads After once applied', async () => {
     const real = fixtureAssignments({ delay: 0 });
     // Each Apply answers as toil would: first the write gate's refusal, then a success.
     const off = 'jira issue update changes data in jira, and writes are off for connection corp-jira. To allow writes, set "writes": true on connection "corp-jira" in your toil config (or TOIL_JIRA_WRITES=true), then pass --allow-write.';
@@ -166,15 +172,13 @@ describe('the rule rows on an item (#657)', () => {
     };
     await open(item('card-payments', 'corp-jira:PAY-103'), { rules: fixtureStandards(), assignments: api });
     await userEvent.click(await screen.findByRole('button', { name: /Fix with AI agent/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Fix with AI agent' });
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Fix PAY-103' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for a rewrite' }));
     await waitFor(() => expect(window.location.hash).toMatch(/[?&]agent=/));
     await go(window.location.hash);
     const card = await waitFor(() => screen.getByRole('article', { name: /Proposal: Rewrite the acceptance criteria of PAY-103/ }), { timeout: 4000 });
-    // Mark reviewed sits below the proposals, never beside the page's first step.
-    const mark = screen.getByRole('button', { name: 'Mark reviewed' });
-    expect(card.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // While the rewrite waits, Apply and Dismiss settle the run: no Mark reviewed beside them.
+    expect(screen.queryByRole('button', { name: 'Mark reviewed' })).toBeNull();
     expect(document.querySelector('section[aria-labelledby="assign-questions"] p.note')?.textContent ?? 'Answer these in Jira, then ask for a new rewrite.').toBe('Answer these in Jira, then ask for a new rewrite.');
 
     await userEvent.click(within(card).getByRole('button', { name: /^Apply/ }));
@@ -188,11 +192,13 @@ describe('the rule rows on an item (#657)', () => {
     expect(details.open).toBe(false);
     expect(details.querySelector('summary')!.textContent).toBe('Details');
     expect(details.querySelector('code')!.textContent).toBe(off);
-    expect(within(card).getByRole('columnheader', { name: 'Now' })).toBeTruthy();
+    expect(within(card).getByRole('rowheader').textContent).toMatch(/\(empty now\)$/);
+    // Refused, it is still unapplied, so still no Mark reviewed.
+    expect(screen.queryByRole('button', { name: 'Mark reviewed' })).toBeNull();
 
     await userEvent.click(within(card).getByRole('button', { name: /^Apply/ }));
-    await waitFor(() => expect(within(card).getByRole('columnheader', { name: 'Before' })).toBeTruthy());
-    expect(within(card).getByRole('columnheader', { name: 'After' })).toBeTruthy();
+    await waitFor(() => expect(within(card).getByRole('columnheader', { name: 'After' })).toBeTruthy());
+    expect(within(card).getByRole('rowheader').textContent).toMatch(/\(was empty\)$/);
     expect(card.querySelector('.assign-before, [data-diff="del"].diff-line--del')).toBeNull();
     // Round 4: the page reads as done. The chip says Applied, the card is a record with a solid border and no pre-apply note,
     // the lede says where the change went, and the outcome names the item and the time, with the way to it.
@@ -215,7 +221,7 @@ describe('the rule rows on an item (#657)', () => {
     const none: AssignmentsApi = { ...real, list: async (p, o) => ({ ...(await real.list(p, o)), adapters: (await real.list(p, o)).adapters.map((a) => ({ ...a, problem: `${a.label} isn't signed in.` })) }) };
     await open(item('card-payments', 'corp-jira:PAY-103'), { rules: fixtureStandards(), assignments: none });
     await userEvent.click(await screen.findByRole('button', { name: /Fix with AI agent/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Fix with AI agent' });
+    const dialog = await screen.findByRole('dialog', { name: 'Fix PAY-103' });
     await waitFor(() => expect(dialog.querySelector('[data-no-agent]')).not.toBeNull());
     expect(within(dialog).getByRole('link', { name: 'Set up an AI agent' }).getAttribute('href')).toBe('#/settings/agent');
     expect(within(dialog).queryByRole('button', { name: 'Ask for a rewrite' })).toBeNull();

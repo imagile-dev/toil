@@ -96,7 +96,7 @@ describe("the queue's interview loop", () => {
     return { queue, runs, result, tick };
   }
 
-  it("takes Plan in the same run from the Toil project's setting, unless the run says otherwise", async () => {
+  it("takes Also write the build plan from the Toil project's setting, unless the run says otherwise", async () => {
     const h = harness();
     const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex' });
     expect(a.withPlan).toBe(false);

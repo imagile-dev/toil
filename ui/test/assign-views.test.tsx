@@ -113,7 +113,12 @@ describe("the agent drawer, where the assignment page's work went", () => {
     expect(questions.textContent).not.toContain('[[');
     expect(within(questions as HTMLElement).getByRole('link', { name: /PAY-103/ })).toBeTruthy();
     const card = screen.getByRole('article', { name: /Add acceptance criteria to PAY-102/ });
-    expect(within(card).getByRole('region', { name: /What Add acceptance criteria to PAY-102 changes/ })).toBeTruthy();
+    // The criteria field is empty now, so its row has no Now column and says so by its name.
+    const fills = within(card).getByRole('region', { name: /What Add acceptance criteria to PAY-102 fills in/ });
+    expect(fills.textContent).toContain('(empty now)');
+    expect(within(fills).queryByRole('columnheader', { name: 'Now' })).toBeNull();
+    // A proposal's status is a chip, not a caption.
+    expect(card.querySelector('[data-proposal-status]')!.textContent).toBe('Not applied yet');
     expect(await violations(container)).toEqual([]);
     const user = userEvent.setup();
     await user.click(within(card).getByRole('button', { name: /^Apply/ }));

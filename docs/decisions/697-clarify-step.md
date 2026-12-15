@@ -73,3 +73,49 @@ because Clarify extends that issue's steps; it has no issue of its own yet.
   card-payments is untouched, so its "Nothing ready to start" stays.
 - **To fit the skill's 4 KB index, four lines of `skills/toil/SKILL.md` got shorter**,
   with nothing taken out.
+
+## The polish pass
+
+- **A start screen opened on a step shows it as one line.** Only when a press chose the
+  step (Clarify with AI agent, a next step's button, a card's menu item for one step):
+  the dialog is titled for the action (`Clarify PAY-107`), the step and the agent are one
+  line each with **Change**, and Start says **Start**. **Send to agent…** and a tracker's
+  queued start keep the full picker. Implement and Verify still go on to the sandbox
+  consent screen, unchanged.
+- **The agent line collapses only where an agent was chosen** (`list.preferred`, the Toil
+  project's last agent else Settings' default, and usable now). Otherwise the agent radios
+  stay open with nothing picked, and Start waits (#666). The same holds in the Fix dialog,
+  now titled `Fix <key>`.
+- **A step's (i) carries what it may change and where its plan is kept.** It replaces the
+  agent-steps help beside the picker. Clarify's (i), and the interview heading's (i), end
+  with **Change how Clarify asks**, a quiet button (not a link: it moves within the app)
+  that closes the dialog and opens the Toil project's AI agents settings, whose first part
+  is how items are clarified.
+- **Nothing found before the start is one line, without a heading.** The heading stays
+  where there is something to read.
+- **The interview is one field per question.** The `InterviewAnswer` kinds the server
+  reads are unchanged: a field that still holds the suggestion sends `accept`, any other
+  text `edit`, and an empty field `edit` with no text, which the queue already reads as
+  "I don't know". **I don't know** is a button only on a question with a suggestion (with
+  none, the empty field already says it), and Undo restores what the field held. The
+  source line shows only while the suggestion is kept, since an edited answer is yours.
+  Other suggested answers stay as small buttons that fill the field.
+- **Mark reviewed waits while a proposal is pending or failed.** Apply and Dismiss settle
+  the run then; Mark reviewed comes back once nothing waits on them, on every step.
+- **"Still unknown" is Clarify's word only.** A fix keeps "Questions for you" and its own
+  line, since asking for a new rewrite is how a fix moves on.
+- **The build plan line sits under the first proposal's Apply only**, on a run that
+  writes a plan: written (with Open the plan, which focuses the plan below), not kept
+  yet, or not written by this run.
+- **A field empty now goes in a two-column table of its own**, named "(empty now)", or
+  "(was empty)" once applied, so a row never shows an empty Now cell. A run of "- " lines
+  reads as a list, for every step's proposals.
+- **The status chip is the drawer's only.** The Board's and Tidy's approval cards keep
+  their "Proposed change, not applied" caption, which DESIGN.md names as the approval
+  card's exception.
+- **The rewrite's reason says "your answers".** Clarify's rule 5 tells the agent the person
+  who answered reads the reason; the sample's reason says it too.
+- **Compact radios are round.** DESIGN.md has one radius, but a radio dot is a circle by
+  convention, and a square one reads as a checkbox.
+- **The preview's note shows only where Save works.** In the sample the line beside Save
+  already says nothing is saved, so it is said once.

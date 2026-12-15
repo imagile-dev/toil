@@ -7,7 +7,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Assignment, AssignmentsApi } from '../src/assign/model.ts';
+import type { Assignment, AssignmentsApi, InterviewAnswer } from '../src/assign/model.ts';
 import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { cleanupView, item, open, resetBrowserState } from './views-kit.tsx';
@@ -28,9 +28,23 @@ async function interviewing(api: AssignmentsApi): Promise<Assignment> {
   throw new Error('The sample never asked.');
 }
 
+/** A Clarify of PAY-107 in the sample, answered with each suggestion kept, run until its rewrite waits. */
+async function rewritten(api: AssignmentsApi): Promise<Assignment> {
+  const a = await interviewing(api);
+  await api.interview!(a.id, a.interview!.questions.map((q) => (q.suggestion ? { kind: 'accept', text: q.suggestion } : { kind: 'edit', text: '' })));
+  for (let i = 0; i < 200; i++) {
+    const now = await api.get(a.id);
+    if (now.proposals.length) return now;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  throw new Error('The sample never rewrote.');
+}
+
 describe("Clarify's interview in the drawer", () => {
-  it('asks every question in one form, each with why and its suggestion kept by default, and the answers bring back one rewrite', async () => {
-    const api = fixtureAssignments({ delay: 0 });
+  it('asks every question in one form, a field each with its suggestion in it, and the answers bring back one rewrite', async () => {
+    const base = fixtureAssignments({ delay: 0 });
+    const sent: InterviewAnswer[][] = [];
+    const api: AssignmentsApi = { ...base, interview: async (id, answers) => (sent.push(answers), base.interview!(id, answers)) };
     const a = await interviewing(api);
     await open(`#/project/card-payments/board?agent=${a.id}`, { assignments: api });
     expect(document.documentElement.dataset.theme).toBe('crate');
@@ -39,22 +53,109 @@ describe("Clarify's interview in the drawer", () => {
       expect(f).not.toBeNull();
       return f!;
     }, { timeout: 4000 });
+    // The heading says what the form is for, with the agent's name muted, and its (i) leads to how Clarify asks.
+    expect(within(form).getByRole('heading', { level: 3 }).textContent).toBe('3 questions before the rewrite from Codex');
+    expect(within(form).getByRole('button', { name: "About Clarify's questions" })).toBeTruthy();
+    // What the agent said is a press away while the questions wait.
+    expect(document.querySelector<HTMLDetailsElement>('[data-agent-report-fold]')!.open).toBe(false);
     const questions = form.querySelectorAll<HTMLElement>('[data-interview-question]');
     expect(questions.length).toBe(a.interview!.questions.length);
-    // A question with a suggestion starts on keeping it, and says where it came from.
+    const field = (q: HTMLElement) => within(q).getByRole('textbox') as HTMLTextAreaElement;
+    // A question with a suggestion has it in its field already, says where it came from under it, and why it is asked is its (i).
     const first = questions[0]!;
-    expect((within(first).getAllByRole('radio')[0] as HTMLInputElement).checked).toBe(true);
-    expect(first.textContent).toContain('From ');
-    // One with none starts on "I don't know", never on an empty answer.
-    const bare = [...questions].find((q, i) => !a.interview!.questions[i]!.suggestion)!;
-    expect((within(bare).getByRole('radio', { name: "I don't know" }) as HTMLInputElement).checked).toBe(true);
+    expect(field(first).value).toBe(a.interview!.questions[0]!.suggestion);
+    expect(first.querySelector('[data-interview-source]')!.textContent).toMatch(/^From Jira PAY-/);
+    expect(first.textContent).not.toContain(a.interview!.questions[0]!.why);
+    expect(within(first).getByRole('button', { name: 'About why question 1 is asked' })).toBeTruthy();
+    // No selectable box holds a link: the answers are fields, not radios.
+    expect(form.querySelectorAll('[role="radio"], input[type="radio"]')).toHaveLength(0);
+    // "I don't know" clears and greys the field, and Undo gives it back.
+    await userEvent.click(within(first).getByRole('button', { name: "I don't know the answer to question 1" }));
+    expect(field(first).disabled).toBe(true);
+    expect(field(first).value).toBe('');
+    await userEvent.click(within(first).getByRole('button', { name: 'Undo "I don\'t know" for question 1' }));
+    expect(field(first).value).toBe(a.interview!.questions[0]!.suggestion);
+    // Changing an answer is typing in its field.
+    const second = questions[1]!;
+    await userEvent.clear(field(second));
+    await userEvent.type(field(second), 'The receipt shows once.');
+    // One with none is an empty field, and empty is "I don't know" on send.
+    const bareAt = a.interview!.questions.findIndex((q) => !q.suggestion);
+    const bare = questions[bareAt]!;
+    expect(field(bare).value).toBe('');
+    expect(field(bare).placeholder).toBe("Leave empty if you don't know");
     // Every control that starts the agent again carries its mark.
     const send = within(form).getByRole('button', { name: /Send answers/ });
     expect(send.querySelector('.agent-mark, [data-agent-mark]')).not.toBeNull();
     await userEvent.click(send);
+    expect(sent[0]![0]).toEqual({ kind: 'accept', text: a.interview!.questions[0]!.suggestion });
+    expect(sent[0]![1]).toEqual({ kind: 'edit', text: 'The receipt shows once.' });
+    expect(sent[0]![bareAt]).toEqual({ kind: 'edit', text: '' });
     await waitFor(() => expect(screen.getByRole('article', { name: /Proposal: / })).toBeTruthy(), { timeout: 4000 });
     expect(document.querySelector('[data-agent-interview]')).toBeNull();
-    expect(document.querySelector('[data-agent-interviewed]')).not.toBeNull();
+    expect(document.querySelector('[data-agent-interviewed]')!.textContent).toContain("I don't know.");
+    cleanupView();
+  }, 20_000);
+});
+
+describe("a Clarify's rewrite in the drawer", () => {
+  it('settles on Apply or Dismiss, says what is still unknown and what became of the build plan, and draws the criteria as a list', async () => {
+    const api = fixtureAssignments({ delay: 0 });
+    const a = await rewritten(api);
+    await open(`#/project/card-payments/board?agent=${a.id}`, { assignments: api });
+    const card = await screen.findByRole('article', { name: /Proposal: Rewrite PAY-107/ }, { timeout: 4000 });
+    expect(card.querySelector('[data-proposal-status]')!.textContent).toBe('Not applied yet');
+    expect(card.querySelector('.proposal-kind')).toBeNull();
+    // Every field is empty now, so there is no Now column, and each name says so.
+    expect(within(card).queryByRole('columnheader', { name: 'Now' })).toBeNull();
+    expect(within(card).getAllByRole('rowheader')[0]!.textContent).toMatch(/Description \(empty now\)$/);
+    // The checklist reads as a list.
+    expect(card.querySelectorAll('.assign-after__list li').length).toBeGreaterThan(1);
+    expect(card.textContent).toContain('your answers');
+    // While the rewrite waits, Apply and Dismiss settle the run.
+    expect(screen.queryByRole('button', { name: 'Mark reviewed' })).toBeNull();
+    // What became of the build plan, under Apply, with the press that shows it.
+    const line = card.querySelector<HTMLElement>('[data-plan-line]')!;
+    expect(line.textContent).toMatch(/^Build plan: written, kept /);
+    await userEvent.click(within(line).getByRole('button', { name: 'Open the plan' }));
+    expect(document.activeElement).toBe(document.getElementById('agent-plan'));
+    // What nobody knew is still unknown, and clarifying again can settle it.
+    expect(screen.getByRole('heading', { name: 'Still unknown' })).toBeTruthy();
+    expect(document.querySelector('section[aria-labelledby="assign-questions"] p.note')!.textContent).toBe('Clarify the item again to answer them, or answer them in Jira.');
+    cleanupView();
+  }, 20_000);
+});
+
+describe('the start dialog, opened on a step', () => {
+  it('is titled for the action, shows the step and the agent as one line each, and Change opens every choice', async () => {
+    await open(item('card-payments', 'corp-jira:PAY-107'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
+    await userEvent.click(await screen.findByRole('button', { name: 'Clarify with AI agent' }, { timeout: 4000 }));
+    const dialog = await screen.findByRole('dialog', { name: 'Clarify PAY-107' });
+    const step = dialog.querySelector<HTMLElement>('[data-assign-step="clarify"]')!;
+    expect(step.textContent).toContain('Asks you up to five questions, then rewrites the item for you to approve.');
+    // What it may change is its (i), which ends with the way to how Clarify asks.
+    expect(step.textContent).not.toContain('Nothing directly');
+    expect(within(step).getByRole('button', { name: 'About Clarify' })).toBeTruthy();
+    expect((within(dialog).getByRole('checkbox', { name: 'Also write the build plan (this run only)' }) as HTMLInputElement).checked).toBe(true);
+    expect(dialog.querySelector('[data-assign-agent="codex"]')).not.toBeNull();
+    expect(within(dialog).queryByRole('radiogroup')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: /^Start/ })).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change the step' }));
+    expect(within(dialog).getByRole('radiogroup', { name: /What should it do|Step/ })).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change the AI agent' }));
+    expect(within(dialog).getByRole('radiogroup', { name: 'Which AI agent' })).toBeTruthy();
+    cleanupView();
+  }, 20_000);
+
+  it('keeps the agent picker open where nobody chose an agent for this Toil project and Settings has no default (#666)', async () => {
+    const base = fixtureAssignments({ delay: 0 });
+    const api: AssignmentsApi = { ...base, list: async (p, o) => ({ ...(await base.list(p, o)), preferred: null }) };
+    await open(item('card-payments', 'corp-jira:PAY-107'), { rules: fixtureStandards(), assignments: api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Clarify with AI agent' }, { timeout: 4000 }));
+    const dialog = await screen.findByRole('dialog', { name: 'Clarify PAY-107' });
+    const agents = within(dialog).getByRole('radiogroup', { name: 'Which AI agent' });
+    expect(within(agents).getAllByRole('radio').some((r) => (r as HTMLInputElement).checked)).toBe(false);
+    expect((within(dialog).getByRole('button', { name: /^Start/ }) as HTMLButtonElement).disabled).toBe(true);
     cleanupView();
   }, 20_000);
 });
@@ -69,19 +170,28 @@ describe('How items are clarified, in settings', () => {
     }, { timeout: 4000 });
     expect((within(part).getByRole('radio', { name: /^User story/ }) as HTMLInputElement).checked).toBe(true);
     expect((within(part).getByRole('radio', { name: /^Checklist/ }) as HTMLInputElement).checked).toBe(true);
-    expect((within(part).getByRole('checkbox', { name: 'Plan in the same run' }) as HTMLInputElement).checked).toBe(true);
+    expect((within(part).getByRole('checkbox', { name: 'Also write the build plan' }) as HTMLInputElement).checked).toBe(true);
+    // Short choices with a default are compact rows: the default is said in muted words, not in the name.
+    expect(part.querySelectorAll('.choice-row').length).toBe(4);
+    expect(part.textContent).not.toContain('(the default)');
+    expect(within(part).getByRole('radio', { name: /^Short paragraph/ })).toBeTruthy();
+    expect((within(part).getByRole('textbox', { name: 'How we like items written' }) as HTMLTextAreaElement).placeholder).toBe('Always name the customer. Keep criteria to five or fewer.');
+    expect((within(part).getByRole('textbox', { name: 'Questions we always ask' }) as HTMLTextAreaElement).placeholder).toBe('Does this need a feature flag?');
+    expect(part.textContent).toContain('The rewrite follows your ticket rules.');
     const preview = () => part.querySelector('[data-clarify-preview] pre')!.textContent!;
     expect(preview()).toContain('as a checklist');
     expect(preview()).toContain('```plan');
     await userEvent.click(within(part).getByRole('radio', { name: /^Given\/When\/Then/ }));
-    await userEvent.click(within(part).getByRole('checkbox', { name: 'Plan in the same run' }));
+    await userEvent.click(within(part).getByRole('checkbox', { name: 'Also write the build plan' }));
     await userEvent.type(within(part).getByRole('textbox', { name: 'Questions we always ask' }), 'Which markets?');
     expect(preview()).toContain('as Given/When/Then scenarios');
     expect(preview()).toContain("Don't write a plan");
     expect(preview()).toContain('- Which markets?');
     // The rules are in the prompt and in no field.
     expect(preview()).toContain('Invent nothing');
-    expect((within(part).getByRole('button', { name: 'Save how items are clarified' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(part).getByRole('button', { name: /^Save/ }) as HTMLButtonElement).disabled).toBe(true);
+    // Where nothing can be saved, that is said once, beside Save.
+    expect(part.querySelector('[data-clarify-preview-note]')).toBeNull();
     expect(part.querySelector('[data-clarify-saved]')!.textContent).toContain('nothing is saved here');
     expect(within(part).getByRole('link', { name: 'Ticket rules' }).getAttribute('href')).toBe('#/settings/rules');
   }, 20_000);
@@ -97,7 +207,7 @@ describe("the sample's backlog", () => {
 });
 
 describe('the Clarify button on an item that needs more detail', () => {
-  it('offers Clarify, and says so instead while a Clarify of that item is under way', async () => {
+  it('offers Clarify, says what an under-way Clarify waits on instead, and comes back once its rewrite is settled', async () => {
     const api = fixtureAssignments({ delay: 0 });
     const rules = fixtureStandards();
     const view = async () => {
@@ -105,19 +215,35 @@ describe('the Clarify button on an item that needs more detail', () => {
       await waitFor(() => expect(document.querySelector('[data-rule-rows]')).not.toBeNull());
       if (screen.queryByRole('button', { name: 'Check with AI agent' })) await userEvent.click(screen.getByRole('button', { name: 'Check with AI agent' }));
     };
+    const note = async () =>
+      waitFor(() => {
+        const n = document.querySelector<HTMLElement>('[data-clarify-running]');
+        expect(n).not.toBeNull();
+        return n!;
+      }, { timeout: 4000 });
     await view();
     await waitFor(() => expect(document.querySelector('[data-clarify-open]')).not.toBeNull(), { timeout: 4000 });
     expect(document.querySelector('[data-clarify-running]')).toBeNull();
     cleanupView();
-    await interviewing(api);
+    const a = await interviewing(api);
     await view();
-    const note = await waitFor(() => {
-      const n = document.querySelector<HTMLElement>('[data-clarify-running]');
-      expect(n).not.toBeNull();
-      return n!;
-    }, { timeout: 4000 });
-    expect(note.textContent).toContain('waiting on your answers');
+    let said = await note();
+    expect(said.textContent).toContain('waiting on your answers');
+    expect(said.dataset.clarifyRunning).toBe('answers');
     expect(document.querySelector('[data-clarify-open]')).toBeNull();
+    cleanupView();
+    await api.interview!(a.id, a.interview!.questions.map(() => ({ kind: 'edit', text: '' })));
+    for (let i = 0; i < 200 && !(await api.get(a.id)).proposals.length; i++) await new Promise((r) => setTimeout(r, 5));
+    await view();
+    said = await note();
+    expect(said.textContent).toContain('Rewrite ready to apply.');
+    expect(within(said).getByRole('link', { name: 'Open the rewrite' }).getAttribute('href')).toContain(`agent=${a.id}`);
+    cleanupView();
+    const r = await api.get(a.id);
+    await api.dismiss(a.id, r.proposals[0]!.id);
+    await view();
+    await waitFor(() => expect(document.querySelector('[data-clarify-open]')).not.toBeNull(), { timeout: 4000 });
+    expect(document.querySelector('[data-clarify-running]')).toBeNull();
     cleanupView();
   }, 20_000);
 });

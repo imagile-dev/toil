@@ -385,6 +385,17 @@
 .agent-adapters > .agent-choice[data-selected] { padding-right: 2.25rem; }
 .agent-adapters > .agent-choice[data-selected]::after { content: ""; position: absolute; right: 1rem; top: 50%; width: 0.35rem; height: 0.7rem; margin-top: -0.45rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .agent-choice[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* A short choice that already has a default, as compact rows: a radio dot, the name, and its example in muted words. A radio's dot is round, as every radio's is, so it never reads as a checkbox. */
+.choice-rows { display: grid; gap: 0; min-width: 0; }
+.choice-rows > .agent-label { margin-bottom: 0.15rem; }
+.choice-row { display: grid; grid-template-columns: 1rem minmax(0, 1fr); align-items: start; gap: 0 0.6rem; min-height: 44px; padding: 0.35rem 0; color: var(--ink); cursor: pointer; }
+.choice-row__dot { box-sizing: border-box; width: 1rem; height: 1rem; margin-top: 0.2rem; border: 2px solid var(--muted); border-radius: 50%; background: var(--raised); }
+.choice-row[data-selected] .choice-row__dot { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 0.2rem, var(--raised) 0.25rem); }
+.choice-row[data-focus-visible] .choice-row__dot { outline: 3px solid var(--focus); outline-offset: 2px; }
+.choice-row[data-hovered] .choice-row__dot { border-color: var(--ink); }
+.choice-row__text { min-width: 0; overflow-wrap: anywhere; }
+.choice-row__name { font-weight: 500; }
+.choice-row__note { display: block; font-size: 0.8125rem; }
 /* A choice that can't be made looks it: dimmed, with no pointer to press it by. Its reason is the note's title. */
 .agent-choice[data-disabled] { opacity: 0.6; cursor: not-allowed; }
 .agent-choice .note, .agent-missing { font-size: 0.875rem; overflow-wrap: anywhere; }

@@ -976,7 +976,8 @@ never on a page load. A Toil project names the rules its work is held to in
   makes it Blocked. Unsure, not judged, or doesn't apply with no evidence keeps it from Ready. Until the rules have been read, one row says they are not
   read yet.
 - **Fix with AI agent**, at the end of a row the agent judged missed (under it on a phone),
-  opens a dialog with the rule, what's missing and which AI, and **Ask for a rewrite** asks
+  opens a dialog titled **Fix <key>** with the rule, what's missing and the AI agent (one line
+  with **Change**, where the Toil project already has one), and **Ask for a rewrite** asks
   an AI agent for a Clarify held to that rule: given the rule's name and instructions and the
   judging agent's reason and quote, it interviews you about what the item doesn't say, in
   one form, then proposes exactly one rewrite of the description or the acceptance criteria
@@ -999,7 +1000,7 @@ never on a page load. A Toil project names the rules its work is held to in
   proposals applied and some still waiting, does the lede add "Nothing changes in Jira until
   you press Apply." (the item's own tracker), and once every proposal is applied it reads
   "The applied change is in Jira." instead. **Mark reviewed** sits below the proposals there, so it doesn't compete
-  with Apply, and the questions end "Answer these in Jira, then ask for a new rewrite." A
+  with Apply, once nothing waits on Apply or Dismiss, and the questions end "Answer these in Jira, then ask for a new rewrite." A
   question is asked once: a proposal's note that only asks a question again is left off the
   card. Once every proposal is applied, the questions card gives way to one quiet line per
   question, "Still to confirm with the team: <question>", with nothing to ask for. A
@@ -1665,10 +1666,19 @@ The steps are called the same thing everywhere: **Clarify**, **Plan**, **Impleme
 prompts. Clarify is the first: one press starts it, one form answers it, and one proposal
 applies it.
 
+Opened on a step already chosen (**Clarify with AI agent**, a next step's button, a card's
+menu item for one step), the start screen is titled for the action (**Clarify PAY-107**) and
+shows the step and the AI agent as one line each, with **Change** opening every choice;
+**Start** stays in view at 1440 by 900 and on a phone. Where nobody has chosen an agent for
+the Toil project and Settings names none, the agent choice stays open and nothing starts
+until you pick. Opened from **Send to agent…**, it shows every step. What a step may change
+and where its plan is kept are its (i); on Clarify that (i) ends with **Change how Clarify
+asks**, which opens the settings below.
+
 | Step | What the agent does | What it can change |
 |---|---|---|
-| **Clarify** | Reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks you up to five questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the team's formats. By default it goes on to the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
-| **Plan** | Checks for duplicates, drafts acceptance criteria (or, where Clarify already ran on the item, builds on its rewrite instead) and an estimate, splits the item where it is too big, and writes a plan for building it. This step took in what Refine did | Nothing directly: the plan is kept where the Toil project says (below), and every change to the item is a proposal |
+| **Clarify** | Asks you up to five questions, then rewrites the item for you to approve. It reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks its questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the team's formats. By default it goes on to the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
+| **Plan** | Sizes the item, splits it if it is too big, checks for duplicates, and writes the build plan. Where Clarify hasn't settled the acceptance criteria, it drafts them too (where it has, it builds on its rewrite instead). This step took in what Refine did | Nothing directly: the plan is kept where the Toil project says (below), and every change to the item is a proposal |
 | **Implement** | Finds the plan, takes its latest version, and builds it in the task's own folder: changes the code, and builds and tests it with the project's own commands | Files in the task's folder only. Committing, pushing and opening a pull request each wait for your press |
 | **Verify** | Reads what the branch changed against the plan and the item, runs the project's tests, and tries the change the way a person would (for a web app, in a browser) | Nothing: it reports what it found, and is told not to fix it |
 | **Investigate** | Reads the item, its parent, children, links, likely duplicates, pull requests and toil's live reads, and writes a report that cites each source | Nothing: the report is kept with the assignment, and posting it as a comment is a proposal |
@@ -1678,12 +1688,27 @@ applies it.
   has its own copy of the Toil project's repositories, they also get read-only code tools
   over that copy.
 - **Clarify's interview** stops the run on up to five questions, shown in the drawer as one
-  form. For each, keep the suggestion (the default), change it, or say **I don't know**;
-  **Send answers** starts the same run again with them, fenced as your own words. A run
-  interviews at most twice, then drafts with what it has. What nobody knows yet is a
-  question under the rewrite, never a blank or a placeholder in it.
-- **Clarify and plan.** With **Plan in the same run** on (the default, a setting of the
-  Toil project, changeable for one run on the start screen), Clarify writes the plan from
+  form headed "3 questions before the rewrite", with the agent's name muted and what it
+  said folded away while the form is open. Each question is one field with the suggestion
+  already in it, to keep or edit; where it came from is a muted line under it (a link only
+  to the item in its tracker), and why it is asked is the (i) beside it. **I don't know**
+  clears and greys the field, and **Undo** gives the suggestion back. A question with no
+  suggestion is an empty field, and empty means "I don't know". **Send answers** starts the
+  same run again with them, fenced as your own words. A run interviews at most twice, then
+  drafts with what it has. What nobody knows yet is listed under **Still unknown** beside
+  the rewrite, with one line saying that clarifying again can settle it, never a blank or a
+  placeholder in the rewrite.
+- **The rewrite** is a proposal with a **Not applied yet** chip. A field empty now has no
+  Now column: its name says "(empty now)", and acceptance criteria written as a "- " list
+  read as a list. Under Apply, one line says what became of the build plan ("Build plan:
+  written, kept in the repository.", with **Open the plan**), or that the run didn't write
+  one. **Mark reviewed** isn't offered while a proposal waits on Apply or Dismiss.
+- **On the item's page**, while a Clarify waits on you, the Clarify button gives way to one
+  line saying what for, with the press that opens the run: "Clarify is waiting on your
+  answers." or "Rewrite ready to apply." The button comes back once the rewrite is applied
+  or dismissed, or the run failed.
+- **Clarify and plan.** With **Also write the build plan** on (the default, a setting of
+  the Toil project, changeable for one run on the start screen), Clarify writes the plan from
   the clarified text after its rewrite, and its card and drawer say **Clarify and plan**:
   the Plan step is done by that run, and the next step offered is Implement. With it off,
   the next step offered is Plan.
@@ -1867,20 +1892,23 @@ button says so.
 Clarify works well with nothing set. Under the Toil project's settings, **AI agents**, a
 team can change what it asks for:
 
-- **The story**: a user story ("As a …, I want …, so that …", the default) or free text.
+Short choices are compact rows, each with a one-line example and the default marked.
+
+- **The story**: a user story ("As a …, I want …, so that …", the default) or a short
+  paragraph.
 - **Acceptance criteria**: a checklist of testable statements (the default) or
   Given/When/Then scenarios.
 - **Questions we always ask**: up to ten lines, asked whenever the item doesn't already
   answer them.
-- **Interview guide**: how your team wants items clarified, in your words. It reaches the
-  agent as instructions, after the rules Toil UI gives every run, which win.
-- **Plan in the same run**: on by default.
+- **How we like items written**: how your team wants items clarified, in your words. It
+  reaches the agent as instructions, after the rules Toil UI gives every run, which win.
+- **Also write the build plan**: on by default.
 
 Beside them, **The prompt Clarify will send** shows the whole prompt, composed as you edit,
 before you save. Its rules (the item and your answers fenced as data, every change a
-proposal you apply, nothing invented) are part of it and can't be changed. Which ticket
-rules the rewrite meets stays with the ticket rules, one press away. A setting is saved on
-your press, in `<data folder>/toil-project-tasks.json`, never in a repository.
+proposal you apply, nothing invented) are part of it and can't be changed. The rewrite
+follows your ticket rules, which are set with the ticket rules, one press away. A setting is
+saved when you press **Save**, in `<data folder>/toil-project-tasks.json`, never in a repository.
 
 ### Project instructions
 

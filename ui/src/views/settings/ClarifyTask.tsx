@@ -21,6 +21,7 @@ import { SummaryChevron } from '../../components/disclosure.tsx';
 import { dateTime } from '../../format.ts';
 import {
   CRITERIA_FORMATS,
+  DEFAULT_CLARIFY,
   CRITERIA_FORMAT_INFO,
   MAX_ALWAYS,
   MAX_ALWAYS_LINE,
@@ -95,27 +96,29 @@ export function ClarifyTask({
       <ChoiceRadios
         label="The story"
         field="clarify-story"
+        compact
         selected={story}
-        options={STORY_FORMATS.map((f) => ({ key: f, label: `${STORY_FORMAT_INFO[f].label}${f === 'user-story' ? ' (the default)' : ''}`, note: STORY_FORMAT_INFO[f].does }))}
+        options={STORY_FORMATS.map((f) => ({ key: f, label: STORY_FORMAT_INFO[f].label, aside: f === DEFAULT_CLARIFY.story ? 'default' : undefined, note: STORY_FORMAT_INFO[f].does }))}
         onChange={(k) => setStory(k as StoryFormat)}
       />
       <ChoiceRadios
         label="Acceptance criteria"
         field="clarify-criteria"
+        compact
         selected={criteria}
-        options={CRITERIA_FORMATS.map((f) => ({ key: f, label: `${CRITERIA_FORMAT_INFO[f].label}${f === 'checklist' ? ' (the default)' : ''}`, note: CRITERIA_FORMAT_INFO[f].does }))}
+        options={CRITERIA_FORMATS.map((f) => ({ key: f, label: CRITERIA_FORMAT_INFO[f].label, aside: f === DEFAULT_CLARIFY.criteria ? 'default' : undefined, note: CRITERIA_FORMAT_INFO[f].does }))}
         onChange={(k) => setCriteria(k as CriteriaFormat)}
       />
-      <AreaField label="Questions we always ask" value={always} onChange={setAlways} rows={3} hint={`One a line, asked whenever the item doesn't already answer it. ${lines.length} of ${MAX_ALWAYS}.`} />
-      <AreaField label="Interview guide" value={guide} onChange={setGuide} rows={4} hint="How your team wants items clarified, in your words. The agent follows it; its safety rules still win." />
+      <AreaField label="Questions we always ask" value={always} onChange={setAlways} rows={3} placeholder="Does this need a feature flag?" hint={`One a line, asked whenever the item doesn't already answer it. ${lines.length} of ${MAX_ALWAYS}.`} />
+      <AreaField label="How we like items written" value={guide} onChange={setGuide} rows={4} placeholder="Always name the customer. Keep criteria to five or fewer." hint="In your words. The agent follows it; its safety rules still win." />
       <Checkbox className="check" isSelected={withPlan} onChange={setWithPlan} data-clarify-with-plan="">
         <span className="box" aria-hidden="true">
           {withPlan ? <CheckIcon size={14} /> : null}
         </span>
-        Plan in the same run
+        Also write the build plan
       </Checkbox>
-      <p className="note">
-        Which ticket rules the rewrite meets is set with the ticket rules.{' '}
+      <p className="note clarify-rules">
+        The rewrite follows your ticket rules.{' '}
         <NavButton href="#/settings/rules" size="sm">
           Ticket rules
         </NavButton>
@@ -125,6 +128,12 @@ export function ClarifyTask({
           <SummaryChevron />
           The prompt Clarify will send
         </summary>
+        {/* Where nothing can be saved, the line beside Save already says so; once is enough. */}
+        {canSave && (
+          <p className="note" data-clarify-preview-note="">
+            The prompt updates as you edit. Nothing is saved until you press Save.
+          </p>
+        )}
         <pre className="analyze-preview__text" tabIndex={0} aria-label="The prompt Clarify will send">
           {preview}
         </pre>
@@ -146,7 +155,8 @@ export function ClarifyTask({
           }}
           data-save-clarify=""
         >
-          {busy ? 'Saving…' : 'Save how items are clarified'}
+          {busy ? 'Saving…' : 'Save'}
+          <span className="sr-only"> how items are clarified</span>
         </button>
         <span className="note" data-clarify-saved="">
           {!canSave ? 'Try a setting to see the prompt change; nothing is saved here.' : changed ? '' : saved.at ? `Saved ${dateTime(saved.at)}.` : 'The defaults.'}

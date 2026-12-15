@@ -521,7 +521,7 @@ export class AssignmentQueue {
     if (!chosen) throw new AssignError('Choose an agent to start this run.', 'Pick Claude, Copilot or Codex in the dialog, then press Start.');
     if (!ADAPTERS.includes(chosen)) throw new AssignError(`${String(chosen)} isn't an adapter.`, 'Choose claude, copilot or codex.');
     this.usable(chosen, r.mode);
-    // A Clarify the tracker queued takes the toil project's "Plan in the same run" as it is when a person starts it.
+    // A Clarify the tracker queued takes the toil project's "Also write the build plan" as it is when a person starts it.
     if (r.mode === 'clarify' && !r.rules?.length && r.withPlan === undefined) r.withPlan = await this.clarifyPlans(r.toilProject);
     // The repository the person picked on the Start form, where the tracker's request named none.
     r.repo = await this.repoOf(r.toilProject, r.mode, r.repo ?? repo, Boolean(r.rules?.length), r.withPlan);

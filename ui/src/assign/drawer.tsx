@@ -24,12 +24,14 @@
  */
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
-import { Button, Input, Label, Radio, RadioGroup, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { Button, Input, Label, TextArea, TextField, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { currentQuery } from '../address.ts';
 import { noteApplied } from '../applied.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
-import { EditLink, Help } from '../components/help.tsx';
+import { EditLink, Help, InfoTip } from '../components/help.tsx';
+import { ExternalLink } from '../components/external-link.tsx';
+import { HELP, helpHref } from '../help.ts';
 import { AnswerText, Cited, ItemHrefContext, ItemLink } from '../components/items.tsx';
 import { Path, Scroller, Url } from '../components/layout.tsx';
 import { NavButton } from '../components/nav-button.tsx';
@@ -41,10 +43,10 @@ import { usePlain } from '../plain-words.ts';
 import { matches, typingIn } from '../shortcuts.ts';
 import { nextStep, stepLabel } from './card.ts';
 import { useAssignmentRecord, useAssignments } from './live.ts';
-import { ADAPTER_NAME, MAX_INTERVIEW_ANSWER, OUTCOME_LABEL, PLAN_STORAGE_INFO, answerWords, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, renewRefusal, runMs, runText, worksInCode, writesPlan, type Assignment, type AssignmentRecord, type AssignMode, type Branch, type InterviewAnswer, type InterviewAnswerKind, type InterviewQuestion, type Plan, type TranscriptEntry } from './model.ts';
+import { ADAPTER_NAME, MAX_INTERVIEW_ANSWER, OUTCOME_LABEL, PLAN_STORAGE_INFO, answerWords, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, pending, renewRefusal, runMs, runText, worksInCode, writesPlan, type Assignment, type AssignmentRecord, type AssignMode, type Branch, type InterviewAnswer, type InterviewQuestion, type Plan, type TranscriptEntry } from './model.ts';
 import { AssignedCard, CheckAgain } from './proposals.tsx';
 import { markSeen } from './seen.ts';
-import { AssignModal, Findings, StateChip, assignmentHref, usageText } from './views.tsx';
+import { AssignModal, ClarifySettingsButton, Findings, StateChip, assignmentHref, usageText } from './views.tsx';
 import './assign.css';
 
 const when = (iso: string | null) => (iso ? dateTime(iso) : 'not yet');
@@ -206,6 +208,10 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
   const open = a.proposals.filter((p) => p.status === 'pending');
   const appliedOnes = a.proposals.filter((p) => p.status === 'applied');
   const waitsOnYou = open.length > 0 && appliedOnes.length === 0;
+  // A proposal still to apply or dismiss: Apply and Dismiss settle the run, so Mark reviewed waits until none is left.
+  const unsettled = a.proposals.some(pending);
+  // A Clarify (not a fix held to rules): what nobody could answer is "still unknown", and clarifying again can settle it.
+  const clarifying = a.mode === 'clarify' && !a.rules?.length;
   // Every proposal applied: the change is made, and the drawer says so rather than how to make it.
   const everyApplied = a.proposals.length > 0 && appliedOnes.length === a.proposals.length;
   // A plan or a rule fix ends in the change to review, so its proposals lead, above the questions and what the agent said; elsewhere the report leads.
@@ -260,6 +266,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
             }
             onDismiss={() => act(`proposal:${p.id}`, `Dismissed: ${p.title}.`, () => api.dismiss(a.id, p.id))}
             recheck={a.rules?.length && p.id === appliedOnes[0]?.id ? <CheckAgain a={a} /> : null}
+            after={p.id === a.proposals[0]!.id && writesPlan(a) && !inRun ? <PlanLine a={a} /> : null}
           />
         </Fragment>
       ))}
@@ -331,7 +338,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
               {a.state === 'working' ? 'Stop' : 'Take off the queue'}
             </Button>
           )}
-          {a.state === 'needs-you' && !proposalsFirst && !asked && !interview && markReviewed('head')}
+          {a.state === 'needs-you' && !proposalsFirst && !asked && !interview && !unsettled && markReviewed('head')}
           {/* The head's own presses are said here; a press further down the drawer is said beside its control. */}
           <span className={said?.at === 'head' && !said.ok ? 'failure' : 'note'} role="status" data-agent-said="">
             {said?.at === 'head' ? said.text : ''}
@@ -415,7 +422,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
         )}
 
         {proposalsFirst && proposals}
-        {proposalsFirst && a.state === 'needs-you' && !asked && !interview && <div className="assign-actions assign-actions--after">{markReviewed('reviewed')}</div>}
+        {proposalsFirst && a.state === 'needs-you' && !asked && !interview && !unsettled && <div className="assign-actions assign-actions--after">{markReviewed('reviewed')}</div>}
         <Outcome said={said} at="reviewed" />
 
         {a.questions.length > 0 && everyApplied ? (
@@ -430,7 +437,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
         ) : (
           a.questions.length > 0 && (
             <section className="agent-part" aria-labelledby="assign-questions">
-              <h3 id="assign-questions">Questions for you</h3>
+              <h3 id="assign-questions">{clarifying ? 'Still unknown' : 'Questions for you'}</h3>
               <ul className="rows">
                 {a.questions.map((q, i) => (
                   <li key={i}>
@@ -438,27 +445,26 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
                   </li>
                 ))}
               </ul>
-              <p className="note">{proposalsFirst ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length || a.mode === 'clarify' ? 'rewrite' : 'plan'}.` : `Answer these in ${tracker}, then send it to an agent again.`}</p>
+              <p className="note">{clarifying ? `Clarify the item again to answer them, or answer them in ${tracker}.` : proposalsFirst ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length ? 'rewrite' : 'plan'}.` : `Answer these in ${tracker}, then send it to an agent again.`}</p>
             </section>
           )
         )}
 
-        {a.report && (
+        {a.report && (interview ? (
+          // While the questions wait, the form is the one focus: what the agent said is a press away.
+          <details className="assign-run agent-said-fold" data-agent-report-fold="">
+            <summary>
+              <SummaryChevron />
+              What the agent said
+            </summary>
+            <ReportBody a={a} report={a.report} />
+          </details>
+        ) : (
           <section className="agent-part" aria-labelledby="assign-report">
             <h3 id="assign-report">{a.mode === 'investigate' ? 'Report' : 'What the agent said'}</h3>
-            {(a.report.warnings.length > 0 || a.report.unverified.length > 0) && (
-              <div className="answer-checks" role="note">
-                {a.report.warnings.map((w, i) => (
-                  <p key={i}>{w}</p>
-                ))}
-              </div>
-            )}
-            {a.report.parts.map((p, i) => (
-              <AnswerText key={i} text={p.text} chips />
-            ))}
-            {a.usage && <UsageFooter usage={a.usage} />}
+            <ReportBody a={a} report={a.report} />
           </section>
-        )}
+        ))}
 
         {!proposalsFirst && proposals}
 
@@ -657,6 +663,53 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
   );
 }
 
+/** What the agent said: its warnings, its words, and what the run used. */
+function ReportBody({ a, report }: { a: AssignmentRecord; report: NonNullable<AssignmentRecord['report']> }) {
+  return (
+    <>
+      {(report.warnings.length > 0 || report.unverified.length > 0) && (
+        <div className="answer-checks" role="note">
+          {report.warnings.map((w, i) => (
+            <p key={i}>{w}</p>
+          ))}
+        </div>
+      )}
+      {report.parts.map((p, i) => (
+        <AnswerText key={i} text={p.text} chips />
+      ))}
+      {a.usage && <UsageFooter usage={a.usage} />}
+    </>
+  );
+}
+
+/**
+ * One line under a planning run's Apply: what became of its build plan, whichever is true, and the press that brings
+ * the plan into view. A run that doesn't plan gets no line.
+ */
+function PlanLine({ a }: { a: AssignmentRecord }) {
+  const plan = a.plan ?? null;
+  if (!plan)
+    return (
+      <p className="note" data-plan-line="none">
+        Build plan: not written by this run.
+      </p>
+    );
+  const where = PLAN_STORAGE_INFO[plan.storage].label.toLowerCase();
+  const show = () => {
+    const heading = document.getElementById('agent-plan');
+    heading?.scrollIntoView?.({ block: 'start' });
+    heading?.focus();
+  };
+  return (
+    <p className="note" data-plan-line={plan.waiting ? 'waiting' : 'kept'}>
+      Build plan: written, {plan.waiting ? `not kept ${where} yet` : `kept ${where}`}.{' '}
+      <Button className="btn btn--sm" onPress={show} data-open-plan="">
+        Open the plan
+      </Button>
+    </p>
+  );
+}
+
 /**
  * The session as it happens: what the agent says it is doing, then the transcript's latest lines, newest last. A new
  * line keeps the list at its end unless the person scrolled up to read; the jump is instant, so nothing moves under
@@ -756,21 +809,63 @@ function AskForm({ a, busy, who, code, canSend, said, onSend }: { a: AssignmentR
   );
 }
 
-/** Where an interview's suggestion came from: an item as its chip, anything else (a file) as code. */
-function SourceOf({ source }: { source: string }) {
-  return /^[a-z][\w-]*:[^\s/]+$/i.test(source) ? <Cited text={`[[${source}]]`} chips /> : <code className="any-break">{source}</code>;
+/**
+ * Where an interview's suggestion came from, as a muted line under its field: an item by its tracker and key, a link
+ * only where it leaves for that tracker (principle 11); anything else (a file) as code.
+ */
+function SourceLine({ source }: { source: string }) {
+  const { byId } = useData();
+  if (!/^[a-z][\w-]*:[^\s/]+$/i.test(source))
+    return (
+      <p className="note agent-interview__source" data-interview-source="">
+        From <code className="any-break">{source}</code>
+      </p>
+    );
+  const it = byId.get(source);
+  const name = it ? `${sourceLabel(it.source.area)} ${shortKey(it)}` : source.slice(source.indexOf(':') + 1);
+  return (
+    <p className="note agent-interview__source" data-interview-source="">
+      From {it?.url ? <ExternalLink href={it.url}>{name}</ExternalLink> : name}
+    </p>
+  );
 }
 
-/** One answer's starting point: the suggestion where there is one, else "I don't know" until the person says otherwise. */
-const firstAnswer = (q: InterviewQuestion): InterviewAnswer => (q.suggestion ? { kind: 'accept', text: q.suggestion } : { kind: 'unknown', text: '' });
+/**
+ * One answer's starting point: the suggestion where there is one, else an empty field, which is sent as "I don't know"
+ * (the queue reads an empty answer so, `AssignmentQueue.interview`).
+ */
+const firstAnswer = (q: InterviewQuestion): InterviewAnswer => (q.suggestion ? { kind: 'accept', text: q.suggestion } : { kind: 'edit', text: '' });
+/** The answer a field's text makes: the suggestion as it was is keeping it, anything else is the person's own words. */
+const typed = (q: InterviewQuestion, text: string): InterviewAnswer => (q.suggestion && text === q.suggestion ? { kind: 'accept', text } : { kind: 'edit', text });
+
+/** The interview's (i): what the form does, the docs, and the way to how Clarify asks (principle 13). */
+function InterviewTip() {
+  const t = HELP['clarify-interview'];
+  return (
+    <InfoTip label={t.title} tip={t.text} triggerProps={{ 'data-help': 'clarify-interview' }}>
+      <p>{t.text}</p>
+      <p>
+        <ExternalLink href={helpHref(t)}>
+          Read more<span className="sr-only"> about {t.title} in the docs</span>
+        </ExternalLink>
+      </p>
+      <p>
+        <ClarifySettingsButton />
+      </p>
+    </InfoTip>
+  );
+}
 
 /**
- * A Clarify's interview, as one form: each question with why it matters and the answer the agent suggests from what it
- * read, with where that came from. Each takes the suggestion, the person's own words, or "I don't know", and one press
- * sends them all. The suggestion is the default, so a person who agrees with everything presses once.
+ * A Clarify's interview, as one form: a field a question, holding the answer the agent suggests from what it read, so
+ * keeping it is doing nothing and changing it is typing. Where the suggestion came from is a muted line under it, why
+ * the question is asked is its (i), and "I don't know" clears and greys the field until pressed again. A question with
+ * no suggestion is an empty field, and empty is sent as "I don't know". One press sends them all.
  */
 function InterviewForm({ a, questions, busy, who, canSend, said, onSend }: { a: AssignmentRecord; questions: InterviewQuestion[]; busy: boolean; who: string; canSend: boolean; said: Said | null; onSend: (answers: InterviewAnswer[]) => void }) {
   const [answers, setDraft] = useState<InterviewAnswer[]>(() => interviewDrafts.get(a.id) ?? questions.map(firstAnswer));
+  // What a field held before "I don't know", so the second press gives it back.
+  const [held, setHeld] = useState<Record<number, InterviewAnswer>>({});
   const set = (i: number, next: InterviewAnswer) => {
     const all = questions.map((q, n) => (n === i ? next : (answers[n] ?? firstAnswer(q))));
     interviewDrafts.set(a.id, all);
@@ -781,57 +876,64 @@ function InterviewForm({ a, questions, busy, who, canSend, said, onSend }: { a: 
     e.preventDefault();
     if (canSend && !busy && !tooLong) onSend(questions.map((q, i) => answers[i] ?? firstAnswer(q)));
   };
+  const n = questions.length;
   return (
     <form className="agent-ask agent-interview" onSubmit={submit} aria-labelledby="agent-interview" data-agent-interview="" noValidate>
-      <h3 id="agent-interview" className="drawer__label">
-        {who} asks {questions.length === 1 ? 'one question' : `${questions.length} questions`} <Help topic="agent-questions" />
-      </h3>
+      <div className="agent-interview__head">
+        <h3 id="agent-interview">
+          {n === 1 ? 'One question' : `${n} questions`} before the rewrite <span className="note">from {who}</span>
+        </h3>
+        <InterviewTip />
+      </div>
       <ol className="agent-interview__list">
         {questions.map((q, i) => {
           const ans = answers[i] ?? firstAnswer(q);
+          const unknown = ans.kind === 'unknown';
+          const id = `agent-interview-q${i}`;
           return (
-            <li key={i} className="agent-interview__q" data-interview-question={i}>
-              <p className="agent-interview__question">
-                <Cited text={q.question} chips />
-              </p>
-              {q.why && <p className="note">{q.why}</p>}
-              <RadioGroup className="agent-interview__choices" aria-label={`Your answer to question ${i + 1}`} value={ans.kind} onChange={(v) => set(i, { kind: v as InterviewAnswerKind, text: v === 'edit' ? (ans.kind === 'edit' ? ans.text : (q.suggestion ?? '')) : v === 'accept' ? (q.suggestion ?? '') : '' })}>
-                {q.suggestion && (
-                  <Radio value="accept" className="agent-choice" data-interview-accept="">
-                    <span>
-                      {q.suggestion}
-                      {q.source && (
-                        <span className="note">
-                          {' '}
-                          From <SourceOf source={q.source} />
-                        </span>
-                      )}
-                    </span>
-                  </Radio>
+            <li key={i} className="agent-interview__q" data-interview-question={i} data-interview-answer={ans.kind}>
+              <div className="agent-interview__ask">
+                <p className="agent-interview__question" id={id}>
+                  <Cited text={q.question} chips />
+                </p>
+                {q.why && (
+                  <InfoTip label={`why question ${i + 1} is asked`} tip={q.why} placement="bottom end" triggerProps={{ 'data-interview-why': String(i) }}>
+                    <p>{q.why}</p>
+                  </InfoTip>
                 )}
-                <Radio value="edit" className="agent-choice" data-interview-edit="">
-                  {q.suggestion ? 'Change it' : 'Answer it'}
-                </Radio>
-                <Radio value="unknown" className="agent-choice" data-interview-unknown="">
-                  I don't know
-                </Radio>
-              </RadioGroup>
-              {ans.kind === 'edit' && (
-                <>
-                  {q.choices.length > 0 && (
-                    <div className="agent-ask__options" role="group" aria-label={`Answers it offered for question ${i + 1}`}>
-                      {q.choices.map((c) => (
-                        <Button key={c} className="btn btn--sm" aria-pressed={ans.text === c} onPress={() => set(i, { kind: 'edit', text: c })} data-interview-choice="">
-                          {c}
-                        </Button>
-                      ))}
-                    </div>
+              </div>
+              <TextField className="field-text field-text--area" aria-labelledby={id} value={unknown ? '' : ans.text} onChange={(v) => set(i, typed(q, v))} isDisabled={unknown}>
+                <TextArea rows={2} placeholder={unknown ? "I don't know" : q.suggestion ? undefined : "Leave empty if you don't know"} data-interview-field="" />
+              </TextField>
+              {(q.choices.some((c) => c !== ans.text) && !unknown) && (
+                <div className="agent-ask__options" role="group" aria-label={`Answers it offered for question ${i + 1}`}>
+                  {q.choices
+                    .filter((c) => c !== ans.text)
+                    .map((c) => (
+                      <Button key={c} className="btn btn--sm" onPress={() => set(i, typed(q, c))} data-interview-choice="">
+                        {c}
+                      </Button>
+                    ))}
+                </div>
+              )}
+              {(q.suggestion || (q.source && ans.kind === 'accept')) && (
+                <div className="agent-interview__under">
+                  {q.source && ans.kind === 'accept' ? <SourceLine source={q.source} /> : <span />}
+                  {q.suggestion && (
+                    <Button
+                      className="btn btn--sm btn--quiet"
+                      onPress={() => {
+                        if (unknown) return set(i, held[i] ?? firstAnswer(q));
+                        setHeld((h) => ({ ...h, [i]: ans }));
+                        set(i, { kind: 'unknown', text: '' });
+                      }}
+                      aria-label={unknown ? `Undo "I don't know" for question ${i + 1}` : `I don't know the answer to question ${i + 1}`}
+                      data-interview-unknown={unknown ? 'on' : 'off'}
+                    >
+                      {unknown ? 'Undo' : "I don't know"}
+                    </Button>
                   )}
-                  <TextField className="field-text field-text--area" value={ans.text} onChange={(v) => set(i, { kind: 'edit', text: v })} autoFocus>
-                    <Label>Your answer</Label>
-                    <TextArea rows={2} />
-                  </TextField>
-                </>
+                </div>
               )}
             </li>
           );
@@ -839,7 +941,7 @@ function InterviewForm({ a, questions, busy, who, canSend, said, onSend }: { a: 
       </ol>
       {tooLong && <p className="failure">An answer is at most {MAX_INTERVIEW_ANSWER.toLocaleString('en-US')} characters.</p>}
       <div className="assign-actions">
-        <Tipped tip={`Sending your answers starts ${who} again: it drafts the rewrite from them. An answer you changed to nothing counts as "I don't know".`}>
+        <Tipped tip={`Sending your answers starts ${who} again: it drafts the rewrite from them. An empty answer counts as "I don't know".`}>
           <Button type="submit" className="btn btn--accent" isDisabled={busy || !canSend || tooLong} data-interview-send="">
             <AgentMark />
             Send answers
@@ -876,7 +978,7 @@ function PlanPart({ a, busy, said, onKeep }: { a: AssignmentRecord; busy: boolea
   const where = PLAN_STORAGE_INFO[plan.storage].label.toLowerCase();
   return (
     <section className="agent-part" aria-labelledby="agent-plan" data-agent-plan={plan.storage}>
-      <h3 id="agent-plan">{wrote ? 'The plan' : 'The plan it was given'}</h3>
+      <h3 id="agent-plan" tabIndex={-1}>{wrote ? 'The build plan' : 'The plan it was given'}</h3>
       {plan.waiting ? (
         <div className="assign-warn" data-plan-waiting="">
           <p>

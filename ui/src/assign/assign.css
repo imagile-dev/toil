@@ -142,3 +142,32 @@
 .agent-files { padding-left: 0; list-style: none; overflow-wrap: anywhere; }
 .agent-where { display: grid; gap: 0.25rem; }
 .agent-where p { margin: 0; }
+
+/* A proposal's status is a chip, as a run's state is; a field's new text reads as lines, a checklist as a list. */
+.proposal-status { margin: 0; }
+[data-after-text] { display: grid; gap: 0.35rem; }
+.assign-after__text { white-space: pre-wrap; }
+.assign-after__text:empty { display: none; }
+.assign-after__list { margin: 0; padding-left: 1.25rem; white-space: normal; }
+.assign-diff-table--new thead th.assign-diff-value { width: calc(100% - 9rem); }
+
+/* The start dialog's chosen step and agent, each one line: its name, its (i), and Change at the right. */
+.assign-pick { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: 0 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
+.assign-pick__label { color: var(--muted); font-size: 0.875rem; }
+.assign-pick__value { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; overflow-wrap: anywhere; }
+.assign-pick__note { grid-column: 2 / -1; margin: 0 0 0.25rem; }
+@media (max-width: 30rem) { .assign-pick { grid-template-columns: minmax(0, 1fr) auto; } .assign-pick__label { grid-column: 1 / -1; } .assign-pick__note { grid-column: 1 / -1; } }
+
+/* The item page's note while a Clarify of the item is under way, or its rewrite waits: the note and the way into its drawer. */
+.clarify-note { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; }
+
+/* A Clarify's interview: a field a question, the suggestion already in it; where it came from and "I don't know" under it. */
+.agent-interview__head { display: flex; align-items: flex-start; gap: 0.25rem; }
+.agent-interview__head h3 { flex: 0 1 auto; min-width: 0; }
+.agent-interview__ask { display: flex; align-items: flex-start; gap: 0.25rem; }
+.agent-interview__ask .agent-interview__question { flex: 1 1 auto; min-width: 0; padding-top: 0.35rem; }
+.agent-interview .field-text--area textarea { min-height: 2.75rem; field-sizing: content; resize: vertical; }
+.agent-interview .field-text--area textarea[data-disabled] { color: var(--muted); background: var(--surface); border-style: dashed; cursor: not-allowed; }
+.agent-interview__under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; min-height: 2rem; }
+.agent-interview__under .btn { margin-left: auto; }
+.agent-interview__source { margin: 0; overflow-wrap: anywhere; }

@@ -208,8 +208,10 @@ describe('a finished plan', () => {
     // The task's folder is one step in, under Run details.
     expect(aside.querySelector('[data-assignment-run]:not([open]) [data-agent-folder]')!.textContent).toMatch(/^The task's own folder on this computer:/);
     await userEvent.click(build);
-    const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
-    expect((within(dialog).getByRole('radio', { name: /^(Build|Implement)/ }) as HTMLInputElement).checked).toBe(true);
+    // The press named the step, so the dialog is titled for it and shows it as one line, with Change for the rest.
+    const dialog = await screen.findByRole('dialog', { name: 'Implement PAY-101' });
+    expect(dialog.querySelector('[data-assign-step="implement"]')).not.toBeNull();
+    expect(within(dialog).queryByRole('radiogroup', { name: /What should it do|Step/ })).toBeNull();
     // Opening it once is having seen it: the card goes quiet, since nothing is left to do on a plan that is kept.
     expect(document.querySelector(`[data-card-agent][data-agent-open="${SAMPLE_IDS.plan}"]`)).toBeNull();
   }, 20_000);
@@ -269,7 +271,7 @@ describe('the step after a plan', () => {
     await open(drawerAt(SAMPLE_IDS.plan), { assignments: api });
     const aside = await drawer('Tokenise card numbers at the edge');
     await userEvent.click(within(aside.querySelector<HTMLElement>('[data-agent-next="implement"]')!).getByRole('button', { name: /^Implement it/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
+    const dialog = await screen.findByRole('dialog', { name: 'Implement PAY-101' });
     const repos = within(dialog).getByRole('radiogroup', { name: 'Repository to work in' });
     expect(within(repos).getAllByRole('radio').map((r) => [(r as HTMLInputElement).value, (r as HTMLInputElement).checked])).toEqual([['payments-core', false], ['ledger-api', true]]);
   }, 20_000);
@@ -445,7 +447,7 @@ describe('the assign form', () => {
     expect(within(steps).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['clarify', 'plan', 'implement', 'verify', 'investigate']);
     expect((within(steps).getByRole('radio', { name: /^Clarify/ }) as HTMLInputElement).checked).toBe(true);
     // Clarify goes on to the plan unless this run says otherwise (principle 13: the default is on, and changeable here).
-    expect((within(dialog).getByRole('checkbox', { name: 'Plan in the same run' }) as HTMLInputElement).checked).toBe(true);
+    expect((within(dialog).getByRole('checkbox', { name: 'Also write the build plan (this run only)' }) as HTMLInputElement).checked).toBe(true);
     // PAY-103 waits on PAY-102, which isn't done.
     const found = await waitFor(() => {
       const f = dialog.querySelector<HTMLElement>('[data-finding="blocked"]');

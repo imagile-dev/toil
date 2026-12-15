@@ -73,13 +73,13 @@ export const ADAPTER_NAME: Record<AssignAdapter, string> = { claude: 'Claude', c
 export const MODE_INFO: Record<AssignMode, { label: string; does: string; changes: string }> = {
   clarify: {
     label: 'Clarify',
-    does: "Reads the item, its parent, links, likely duplicates and the code, asks you up to five questions in one form, then drafts the story, its acceptance criteria and what is out of scope in the team's format.",
-    changes: 'Nothing directly: the rewrite comes back as a proposal for you to apply. With the plan in the same run, the plan is kept where the Toil project says.',
+    does: 'Asks you up to five questions, then rewrites the item for you to approve.',
+    changes: 'Nothing directly: the rewrite comes back as a proposal for you to apply. With the build plan in the same run, the plan is kept where the Toil project says.',
   },
   plan: {
     label: 'Plan',
-    does: 'Checks for duplicates, drafts acceptance criteria (or builds on what Clarify settled) and an estimate, splits the item where it is too big, and writes a plan for building it.',
-    changes: 'Nothing directly: the plan is kept where the Toil project says, and every change to the item comes back as a proposal for you to apply.',
+    does: 'Sizes the item, splits it if it is too big, checks for duplicates, and writes the build plan.',
+    changes: "Nothing directly: the build plan is kept where the Toil project says. An estimate, a split, and acceptance criteria where Clarify hasn't settled them each come back as a proposal for you to apply.",
   },
   investigate: {
     label: 'Investigate',
@@ -105,13 +105,13 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
 const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: string }> = {
   clarify: {
     label: 'Clarify',
-    does: 'Reads the item and everything around it, asks you up to five questions in one form, then rewrites the item: who it is for, what "done" means, and what it leaves out.',
-    changes: 'Nothing directly: the rewrite comes back as a suggestion for you to apply. With the plan in the same run, the plan is kept where the Toil project says.',
+    does: 'Asks you up to five questions, then rewrites the item for you to approve.',
+    changes: 'Nothing directly: the rewrite comes back as a suggestion for you to apply. With the build plan in the same run, the plan is kept where the Toil project says.',
   },
   plan: {
     label: 'Plan',
-    does: 'Writes clearer "done when" criteria, suggests a size, splits the item if it is too big, checks for duplicates, and writes a plan for building it.',
-    changes: 'Nothing directly: the plan is kept where the Toil project says, and every change to the item comes back as a suggestion for you to apply.',
+    does: 'Sizes the item, splits it if it is too big, checks for duplicates, and writes the build plan.',
+    changes: "Nothing directly: the build plan is kept where the Toil project says. An estimate, a split, and \"done when\" criteria where Clarify hasn't settled them each come back as a suggestion for you to apply.",
   },
   investigate: {
     label: 'Investigate',
@@ -264,7 +264,7 @@ export type StoryFormat = 'user-story' | 'free';
 export const STORY_FORMATS: readonly StoryFormat[] = ['user-story', 'free'];
 export const STORY_FORMAT_INFO: Record<StoryFormat, { label: string; does: string }> = {
   'user-story': { label: 'User story', does: 'One line: As a <who>, I want <what>, so that <why>.' },
-  free: { label: 'Free', does: 'A short paragraph saying who it is for, what they get and why.' },
+  free: { label: 'Short paragraph', does: 'Who it is for, what they get and why, in a few sentences.' },
 };
 /** How a Clarify writes acceptance criteria: a checklist of testable statements, or Given/When/Then scenarios. */
 export type CriteriaFormat = 'checklist' | 'gherkin';
