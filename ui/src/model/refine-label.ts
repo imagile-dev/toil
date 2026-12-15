@@ -14,26 +14,13 @@
  */
 
 import type { WorkItem } from '../toil.ts';
+import { DEFAULT_REFINE_LABEL } from '../../../src/core/steps.ts';
 
-/** The label an item gets when nobody has chosen another (principle 13): plain words a tracker shows as they are. */
-export const DEFAULT_REFINE_LABEL = 'to-refine';
-/** The longest label kept. */
-export const MAX_LABEL = 50;
 /**
- * A label every tracker takes as one label: a letter or digit first, then letters, digits, `.`, `_`, `-`, `/` or `:`.
- * No space (Jira refuses one in a label), and no comma or semicolon (Jira's and Azure DevOps' commands read either as
- * two labels).
+ * The default label, its longest form and the rule a label is held to are toil's (src/core/steps.ts), since the label
+ * is saved in the Toil project's `steps` and a coding agent labels with it too.
  */
-const LABEL_FORM = /^[A-Za-z0-9][A-Za-z0-9._/:-]*$/;
-
-/** Why a label can't be used, in words a person reads beside the field; null when it can. */
-export function labelProblem(label: string): string | null {
-  if (!label) return 'Type a label.';
-  if (label.length > MAX_LABEL) return `A label is at most ${MAX_LABEL} characters.`;
-  if (/\s/.test(label)) return 'A label has no spaces, since Jira refuses them. Use a hyphen instead.';
-  if (!LABEL_FORM.test(label)) return 'Use letters, digits and - _ . / : only, starting with a letter or digit.';
-  return null;
-}
+export { DEFAULT_REFINE_LABEL, labelProblem, MAX_LABEL } from '../../../src/core/steps.ts';
 
 /** The Toil project's label: the one its settings name, or the default. */
 export const refineLabelOf = (task: { refineLabel?: string | null } | null | undefined): string => task?.refineLabel || DEFAULT_REFINE_LABEL;

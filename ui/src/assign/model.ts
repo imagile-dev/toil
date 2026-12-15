@@ -42,6 +42,7 @@ import type { Fingerprint, Staleness } from '../fingerprint.ts';
 import { textOf } from '../../../src/core/standards/text.ts';
 import { toolWords } from '../tool-words.ts';
 import type { RuleVerdict } from '../rules.ts';
+import type { PlanStorage } from '../../../src/core/plans.ts';
 
 /** The steps by id. */
 export type AssignMode = 'refine' | 'plan' | 'investigate' | 'implement' | 'verify';
@@ -244,16 +245,14 @@ export interface Branch {
   remote?: string | null;
 }
 
-/** Where a toil project keeps its plans (#697). */
-export type PlanStorage = 'repo' | 'item' | 'private';
-export const PLAN_STORAGES: readonly PlanStorage[] = ['repo', 'item', 'private'];
+/** Where a toil project keeps its plans (#697), and what a plan is called there: toil's own, so a coding agent's plan is found too. */
+export { defaultPlanStorage, latestPlanComment, latestPlanName, nextPlanName, planCommentHead, planFileName, planPath, PLAN_STORAGES, type PlanStorage } from '../../../src/core/plans.ts';
+export { MAX_PROJECT_INSTRUCTIONS, MAX_REFINE_GUIDE } from '../../../src/core/steps.ts';
 export const PLAN_STORAGE_INFO: Record<PlanStorage, { label: string; does: string }> = {
   repo: { label: 'In the repository', does: 'A file in the repository\'s plans folder, on the task\'s branch, so the plan is reviewed and merged with the code.' },
   item: { label: 'On the work item', does: 'A dated attachment on a Jira or Azure DevOps item, or a dated comment on a GitHub issue. Each version is a new one.' },
   private: { label: 'Private to Toil UI', does: 'A dated file in Toil UI\'s own data folder on this computer. Nothing is written to a tracker or a repository.' },
 };
-/** The storage a toil project gets until a person picks one: its repository when it has exactly one, else the work item. */
-export const defaultPlanStorage = (repos: number): PlanStorage => (repos === 1 ? 'repo' : 'item');
 
 /**
  * How a toil project's items are refined (principle 13): a guide a person wrote, and whether Refine goes on to the
@@ -271,8 +270,6 @@ export interface RefineSettings {
   at: string | null;
 }
 export const DEFAULT_REFINE: RefineSettings = { guide: null, withPlan: true, at: null };
-/** The longest interview guide a toil project keeps, in characters. */
-export const MAX_REFINE_GUIDE = 4000;
 
 /** What Toil UI itself keeps for one toil project's agent work (#697): never a secret, a host or `writes`. */
 export interface TaskSettings {
@@ -295,8 +292,6 @@ export const refineOf = (task: Pick<TaskSettings, 'refine'> | null | undefined):
   const c = task?.refine;
   return { guide: c?.guide ?? DEFAULT_REFINE.guide, withPlan: c?.withPlan ?? DEFAULT_REFINE.withPlan, at: c?.at ?? DEFAULT_REFINE.at };
 };
-/** The most project instructions a toil project keeps, in characters. */
-export const MAX_PROJECT_INSTRUCTIONS = 8000;
 
 /** One plan of one item: where it is kept, and its text as Toil UI last read or wrote it. */
 export interface Plan {
@@ -314,35 +309,6 @@ export interface Plan {
   waiting?: string | null;
 }
 
-/** What `plan-YYYY-MM-DD.md` is called for a day, and for a later version the same day (`-2`, `-3`). */
-export const planFileName = (date: string, version = 1) => (version > 1 ? `plan-${date}-${version}.md` : `plan-${date}.md`);
-const PLAN_FILE = /^plan-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.md$/;
-/** The newest plan among attachment or file names: by date, then by version; null when none is a plan. */
-export function latestPlanName(names: readonly string[]): string | null {
-  const plans = names.flatMap((n) => {
-    const m = PLAN_FILE.exec(n);
-    return m ? [{ n, key: `${m[1]}-${String(m[2] ?? 1).padStart(6, '0')}` }] : [];
-  });
-  return plans.sort((a, b) => b.key.localeCompare(a.key))[0]?.n ?? null;
-}
-/** The next free plan file name for a day, given the ones already there. */
-export function nextPlanName(names: readonly string[], date: string): string {
-  for (let v = 1; ; v++) if (!names.includes(planFileName(date, v))) return planFileName(date, v);
-}
-/** A plan's place in a repository: `plans/<item key>.md`, the key in characters every file system takes. */
-export const planPath = (key: string) => `plans/${key.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'item'}.md`;
-/** The first line of a plan kept as a GitHub comment: how the latest one is found again. */
-export const planCommentHead = (key: string, date: string) => `Plan for ${key}, ${date} (kept by Toil UI)`;
-const PLAN_COMMENT = /^Plan for .+, (\d{4}-\d{2}-\d{2}) \(kept by Toil UI\)\s*$/;
-/** The newest plan among comment bodies (oldest first, as trackers list them): the last one that starts with the plan line. */
-export function latestPlanComment(bodies: readonly string[]): { date: string; text: string } | null {
-  for (let i = bodies.length - 1; i >= 0; i--) {
-    const [first = '', ...rest] = bodies[i]!.split(/\r?\n/);
-    const m = PLAN_COMMENT.exec(first);
-    if (m) return { date: m[1]!, text: rest.join('\n').trim() };
-  }
-  return null;
-}
 
 /** Something Toil UI found before a run starts (#697): shown on the card first, and told to the agent as data. */
 export interface Finding {
