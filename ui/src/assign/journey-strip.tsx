@@ -1,5 +1,5 @@
 /**
- * Where an item stands, as one strip of four steps (Clarify, Plan, Implement, Verify), and the one next action beside
+ * Where an item stands, as one strip of four steps (Refine, Plan, Implement, Verify), and the one next action beside
  * it (./journey.ts has the rules). The item page leads its AI agents part with it, and the agent drawer carries it
  * compact under its title, so a person always sees which step they are on and what comes after it. A step with a run
  * is the way into that run's drawer; the next action is the screen's one accent control (principle 11). The earlier
@@ -24,8 +24,8 @@ import { Card } from '../components/layout.tsx';
 import { Help, InfoTip } from '../components/help.tsx';
 import './assign.css';
 
-/** Why Clarify is not needed on an item nobody clarified. */
-const NOT_NEEDED = 'It reads Ready: every check passes, so there is nothing for Clarify to ask. Plan is the first step.';
+/** Why Refine is not needed on an item nobody refined. */
+const NOT_NEEDED = 'It reads Ready: every check passes, so there is nothing for Refine to ask. Plan is the first step.';
 
 /** The four steps, each a way into its run where it has one; `current` marks the run the drawer is open on. */
 export function JourneySteps({ j, compact = false, current }: { j: Journey; compact?: boolean; current?: string }) {

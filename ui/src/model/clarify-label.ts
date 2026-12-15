@@ -1,6 +1,6 @@
 /**
- * The clarification label: how the Backlog's Ready check hands an item that needs more detail back to whoever owns
- * it, in the tracker they already read. One label, `needs-clarification` unless the Toil project's AI agent settings
+ * The refinement label: how the Backlog's Ready check hands an item that needs more detail back to whoever owns
+ * it, in the tracker they already read. One label, `to-refine` unless the Toil project's AI agent settings
  * name another (`TaskSettings.clarificationLabel`), added or taken off with the tracker's own command: `jira issue
  * label` / `unlabel`, `github issue label`, `ado work-item tag` / `untag`. Each write runs on a person's press, after a
  * screen that shows exactly what goes to which item, through toil's write gate (ui/server/labels.ts), so the
@@ -16,7 +16,7 @@
 import type { WorkItem } from '../toil.ts';
 
 /** The label an item gets when nobody has chosen another (principle 13): plain words a tracker shows as they are. */
-export const DEFAULT_CLARIFICATION_LABEL = 'needs-clarification';
+export const DEFAULT_CLARIFICATION_LABEL = 'to-refine';
 /** The longest label kept. */
 export const MAX_LABEL = 50;
 /**

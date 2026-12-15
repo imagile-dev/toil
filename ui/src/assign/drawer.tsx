@@ -286,7 +286,7 @@ export function AgentDrawer({ id }: { id: string }) {
 
 /** A step that ran, as the line that points to it says it. */
 const PAST: Record<AssignMode, string> = {
-  clarify: "Clarified",
+  clarify: "Refined",
   plan: "Planned",
   implement: "Implemented",
   verify: "Verified",
@@ -412,7 +412,7 @@ function Loaded({
   const waitsOnYou = open.length > 0 && appliedOnes.length === 0;
   // A proposal still to apply or dismiss: Apply and Dismiss settle the run, so Mark reviewed waits until none is left.
   const unsettled = a.proposals.some(pending);
-  // A Clarify (not a fix held to rules): what nobody could answer is "still unknown", and clarifying again can settle it.
+  // A Refine (not a fix held to rules): what nobody could answer is "still unknown", and refining again can settle it.
   const clarifying = a.mode === "clarify" && !a.rules?.length;
   // Every proposal applied: the change is made, and the drawer says so rather than how to make it.
   const everyApplied =
@@ -445,7 +445,7 @@ function Loaded({
     after.state !== "failed"
       ? after
       : null;
-  // A Plan still queued for an item that has a plan already (a Clarify wrote it): taking it off is the likely press.
+  // A Plan still queued for an item that has a plan already (a Refine wrote it): taking it off is the likely press.
   const planned =
     a.mode === "plan" && a.state === "queued"
       ? (list?.assignments.find(
@@ -663,7 +663,7 @@ function Loaded({
         {planned && (
           <p className="assign-lead" data-already-planned={planned.id}>
             {planned.mode === "clarify"
-              ? "A plan was already written by Clarify"
+              ? "A plan was already written by Refine"
               : "A plan was already written"}{" "}
             {clock(planned.endedAt ?? planned.createdAt, now)}. Take this one
             off the queue, unless you want the plan written again.
@@ -824,7 +824,7 @@ function Loaded({
               How {who} says it went
             </h3>
             <p>
-              {/* A Clarify that came back with its rewrite did its job: what it couldn't settle is listed below as still unknown, not a partial failure. */}
+              {/* A Refine that came back with its rewrite did its job: what it couldn't settle is listed below as still unknown, not a partial failure. */}
               {/* Once applied, the item itself changed, so the outcome says so rather than that a rewrite is ready (#709). */}
               {clarifying && rewrite?.status === "applied" ? (
                 <strong className="agent-outcome agent-outcome--ready" data-rewrite-applied="">
@@ -843,7 +843,7 @@ function Loaded({
               )}
             </p>
             <AnswerText text={a.summary.text} chips />
-            {/* A Clarify's checks are what to read before applying; once the rewrite is applied, they have been. */}
+            {/* A Refine's checks are what to read before applying; once the rewrite is applied, they have been. */}
             {a.summary.toCheck.length > 0 && !(clarifying && rewrite?.status === "applied") && (
               <>
                 <h4 className="agent-check">Check by hand</h4>
@@ -948,7 +948,7 @@ function Loaded({
               </ul>
               <p className="note">
                 {clarifying
-                  ? `Clarify the item again to answer them, or answer them in ${tracker}.`
+                  ? `Refine the item again to answer them, or answer them in ${tracker}.`
                   : proposalsFirst
                     ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length ? "rewrite" : "plan"}.`
                     : `Answer these in ${tracker}, then send it to an agent again.`}
@@ -1508,7 +1508,7 @@ const typed = (q: InterviewQuestion, text: string): InterviewAnswer =>
     ? { kind: "accept", text }
     : { kind: "edit", text };
 
-/** The interview's (i): what the form does, the docs, and the way to how Clarify asks (principle 13). */
+/** The interview's (i): what the form does, the docs, and the way to how Refine asks (principle 13). */
 function InterviewTip() {
   const t = HELP["clarify-interview"];
   return (
@@ -1531,7 +1531,7 @@ function InterviewTip() {
 }
 
 /**
- * A Clarify's interview, as one form: a field a question, holding the answer the agent suggests from what it read, so
+ * A Refine's interview, as one form: a field a question, holding the answer the agent suggests from what it read, so
  * keeping it is doing nothing and changing it is typing. Where the suggestion came from is a muted line under it, why
  * the question is asked is its (i), and "I don't know" clears and greys the field until pressed again. A question with
  * no suggestion is an empty field, and empty is sent as "I don't know". One press sends them all.
@@ -1724,7 +1724,7 @@ function PlanPart({
   onKeep?: () => void;
 }) {
   const plan: Plan | null = a.plan ?? null;
-  // A Plan wrote it, and so did a Clarify that planned in the same run: either way the plan is this run's own.
+  // A Plan wrote it, and so did a Refine that planned in the same run: either way the plan is this run's own.
   const wrote = writesPlan(a);
   if (!plan) {
     if (wrote) return null;

@@ -1,6 +1,6 @@
 /**
  * What Toil UI keeps for one toil project's agent work (#697), on that toil project's settings page: how its items are
- * clarified (ClarifyTask.tsx), where its plans are kept, whether an agent may build and test it in a sandbox at all, and
+ * refined (ClarifyTask.tsx), where its plans are kept, whether an agent may build and test it in a sandbox at all, and
  * the project instructions an agent follows (how to build, test, lint and try the project out).
  *
  * None of this is toil's config: it holds no secret, no host and no `writes`, and it is saved through Toil UI's own
@@ -33,7 +33,7 @@ const SANDBOX_SHORT = ['It runs commands on this computer.', 'It can change file
 
 type Read = { state: 'reading' } | { state: 'read'; list: AssignmentList } | { state: 'failed'; message: string };
 
-export function AgentTaskSettings({ assignments: api, toilProject, titleId, config = null }: { assignments: AssignmentsApi | null; toilProject: string; titleId: string; /** toil's config commands, for the ticket rules Clarify's settings name. */ config?: ConfigApi | null }) {
+export function AgentTaskSettings({ assignments: api, toilProject, titleId, config = null }: { assignments: AssignmentsApi | null; toilProject: string; titleId: string; /** toil's config commands, for the ticket rules Refine's settings name. */ config?: ConfigApi | null }) {
   const [read, setRead] = useState<Read>({ state: 'reading' });
   const load = useCallback(() => {
     if (!api || api.disabled) return;
@@ -166,7 +166,7 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
         canSave={canSave}
         busy={busy === 'clarify'}
         outcome={outcome?.part === 'clarify' ? outcome.outcome : null}
-        onSave={(next) => save('clarify', { clarify: { ...next, at: null } }, `Saved. Clarify on ${toilProject} works this way from its next run.`)}
+        onSave={(next) => save('clarify', { clarify: { ...next, at: null } }, `Saved. Refine on ${toilProject} works this way from its next run.`)}
       />
 
       <section className="agent-task__part" aria-labelledby="agent-task-plans">

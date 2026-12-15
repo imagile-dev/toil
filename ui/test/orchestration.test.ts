@@ -12,7 +12,7 @@ import { basename, dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registry } from '@imagile-dev/toil/api';
 import { findingsFor, tooBig } from '../src/assign/checks.ts';
-import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, stepOf, planCommentHead, planPath, settledState, worksInCode, type Assignment, type Plan } from '../src/assign/model.ts';
+import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, askedModeOf, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, stepOf, planCommentHead, planPath, settledState, worksInCode, type Assignment, type Plan } from '../src/assign/model.ts';
 import { AssignmentQueue, MAX_TRANSCRIPT, PLAN_PROPOSAL, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
@@ -43,11 +43,18 @@ const B = 'b0undary00000000';
 const fwd = (paths: readonly string[]): string[] => paths.map((p) => p.split('\\').join('/'));
 
 describe('the steps', () => {
-  it('are clarify, plan, implement, verify and investigate, an old refine reads as plan, and an old fix as clarify', () => {
+  it('are clarify (shown as Refine), plan, implement, verify and investigate; a stored refine reads as plan, an asked-for refine as Refine, and an old fix as clarify', () => {
     expect(MODES).toEqual(['clarify', 'plan', 'implement', 'verify', 'investigate']);
     expect(STEPS).toEqual(['clarify', 'plan', 'implement', 'verify']);
+    expect(STEPS.map(stepWord)).toEqual(['Refine', 'Plan', 'Implement', 'Verify']);
+    // A record stored before #697 says refine for a plan; a label or a request says it for Refine, the step's name now.
     expect(modeOf('refine')).toBe('plan');
-    // A plan held to ticket rules, stored before Clarify took "Fix with AI agent" in, reads as the Clarify it is now.
+    expect(stepOf({ mode: 'refine' })).toBe('plan');
+    expect(askedModeOf('refine')).toBe('clarify');
+    expect(askedModeOf('clarify')).toBe('clarify');
+    expect(askedModeOf('plan')).toBe('plan');
+    expect(askedModeOf('deploy')).toBeNull();
+    // A plan held to ticket rules, stored before Refine took "Fix with AI agent" in, reads as the Refine it is now.
     expect(stepOf({ mode: 'plan', rules: [{}] })).toBe('clarify');
     expect(stepOf({ mode: 'plan' })).toBe('plan');
     expect(modeOf('deploy')).toBeNull();
@@ -77,7 +84,7 @@ describe("the steps' prompts", () => {
     }
   });
 
-  it('has plan write its plan in a block Toil UI keeps, and fold what refine did into it', () => {
+  it('has plan write its plan in a block Toil UI keeps, and fold what Refine did into it', () => {
     const p = readPrompt('plan', 'card-payments', PAY107, 'now', B, { code: true, place: 'in the repository at plans/PAY-107.md' });
     expect(p.prompt).toContain('```plan');
     expect(p.prompt).toContain('Toil UI keeps the plan in the repository at plans/PAY-107.md');
@@ -516,7 +523,7 @@ describe('the check for a copy of the code', () => {
     expect(none.clone).toBeUndefined();
   });
 
-  it("checks for a copy where a Clarify plans in the same run, by the run's own choice before the Toil project's default", async () => {
+  it("checks for a copy where a Refine plans in the same run, by the run's own choice before the Toil project's default", async () => {
     const remoteOnly = [{ name: 'payments-core', path: '', cloned: false, offer: WEB }];
     const clarify = (withPlan?: boolean) => actions(remoteOnly).findings({ toilProject: 'card-payments', item: PAY107, mode: 'clarify', repo: null, others: [], ...(withPlan !== undefined ? { withPlan } : {}) });
     // The default plans in the same run, so the plan needs somewhere to go; a run that won't plan needs no copy.

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Clarify on screen, in Crate: the interview as one form in the drawer, the settings page with the prompt composed as
+ * Refine on screen, in Crate: the interview as one form in the drawer, the settings page with the prompt composed as
  * it is edited, and the sample's backlog with a few stories written well enough to read Ready. Reviewed and initialled.
  */
 
@@ -17,7 +17,7 @@ beforeEach(() => {
   localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'crate' }));
 });
 
-/** A Clarify of PAY-107 in the sample, run until it stops on its questions. */
+/** A Refine of PAY-107 in the sample, run until it stops on its questions. */
 async function interviewing(api: AssignmentsApi): Promise<Assignment> {
   const a = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'clarify', adapter: 'codex' });
   for (let i = 0; i < 200; i++) {
@@ -28,7 +28,7 @@ async function interviewing(api: AssignmentsApi): Promise<Assignment> {
   throw new Error('The sample never asked.');
 }
 
-/** A Clarify of PAY-107 in the sample, answered with each suggestion kept, run until its rewrite waits. */
+/** A Refine of PAY-107 in the sample, answered with each suggestion kept, run until its rewrite waits. */
 async function rewritten(api: AssignmentsApi): Promise<Assignment> {
   const a = await interviewing(api);
   await api.interview!(a.id, a.interview!.questions.map((q) => (q.suggestion ? { kind: 'accept', text: q.suggestion } : { kind: 'edit', text: '' })));
@@ -40,7 +40,7 @@ async function rewritten(api: AssignmentsApi): Promise<Assignment> {
   throw new Error('The sample never rewrote.');
 }
 
-describe("Clarify's interview in the drawer", () => {
+describe("Refine's interview in the drawer", () => {
   it('asks every question in one form, a field each with its suggestion in it, and the answers bring back one rewrite', async () => {
     const base = fixtureAssignments({ delay: 0 });
     const sent: InterviewAnswer[][] = [];
@@ -53,9 +53,9 @@ describe("Clarify's interview in the drawer", () => {
       expect(f).not.toBeNull();
       return f!;
     }, { timeout: 4000 });
-    // The heading says what the form is for, with the agent's name muted, and its (i) leads to how Clarify asks.
+    // The heading says what the form is for, with the agent's name muted, and its (i) leads to how Refine asks.
     expect(within(form).getByRole('heading', { level: 3 }).textContent).toBe('3 questions before the rewrite from Codex');
-    expect(within(form).getByRole('button', { name: "About Clarify's questions" })).toBeTruthy();
+    expect(within(form).getByRole('button', { name: "About Refine's questions" })).toBeTruthy();
     // What the agent said is a press away while the questions wait.
     expect(document.querySelector<HTMLDetailsElement>('[data-agent-report-fold]')!.open).toBe(false);
     const questions = form.querySelectorAll<HTMLElement>('[data-interview-question]');
@@ -98,7 +98,7 @@ describe("Clarify's interview in the drawer", () => {
   }, 20_000);
 });
 
-describe("a Clarify's rewrite in the drawer", () => {
+describe("a Refine's rewrite in the drawer", () => {
   it('settles on Apply or Dismiss, says how it stands against the ticket rules, what is still unknown and what became of the build plan', async () => {
     const api = fixtureAssignments({ delay: 0 });
     const a = await rewritten(api);
@@ -129,9 +129,9 @@ describe("a Clarify's rewrite in the drawer", () => {
     expect(line.textContent).toMatch(/^Build plan: written, kept /);
     await userEvent.click(within(line).getByRole('button', { name: 'Open the plan' }));
     expect(document.activeElement).toBe(document.getElementById('agent-plan'));
-    // What nobody knew is still unknown, and clarifying again can settle it.
+    // What nobody knew is still unknown, and refining again can settle it.
     expect(screen.getByRole('heading', { name: 'Still unknown' })).toBeTruthy();
-    expect(document.querySelector('section[aria-labelledby="assign-questions"] p.note')!.textContent).toBe('Clarify the item again to answer them, or answer them in Jira.');
+    expect(document.querySelector('section[aria-labelledby="assign-questions"] p.note')!.textContent).toBe('Refine the item again to answer them, or answer them in Jira.');
     cleanupView();
   }, 20_000);
 });
@@ -139,13 +139,13 @@ describe("a Clarify's rewrite in the drawer", () => {
 describe('the start dialog, opened on a step', () => {
   it('is titled for the action, shows the step and the agent as one line each, and Change opens every choice', async () => {
     await open(item('card-payments', 'corp-jira:PAY-107'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
-    await userEvent.click(await screen.findByRole('button', { name: 'Clarify with AI agent' }, { timeout: 4000 }));
-    const dialog = await screen.findByRole('dialog', { name: 'Clarify PAY-107' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Refine with AI agent' }, { timeout: 4000 }));
+    const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
     const step = dialog.querySelector<HTMLElement>('[data-assign-step="clarify"]')!;
     expect(step.textContent).toContain('Asks you up to five questions, then rewrites the item for you to approve.');
-    // What it may change is its (i), which ends with the way to how Clarify asks.
+    // What it may change is its (i), which ends with the way to how Refine asks.
     expect(step.textContent).not.toContain('Nothing directly');
-    expect(within(step).getByRole('button', { name: 'About Clarify' })).toBeTruthy();
+    expect(within(step).getByRole('button', { name: 'About Refine' })).toBeTruthy();
     expect((within(dialog).getByRole('checkbox', { name: 'Also write the build plan (this run only)' }) as HTMLInputElement).checked).toBe(true);
     expect(dialog.querySelector('[data-assign-agent="codex"]')).not.toBeNull();
     expect(within(dialog).queryByRole('radiogroup')).toBeNull();
@@ -161,8 +161,8 @@ describe('the start dialog, opened on a step', () => {
     const base = fixtureAssignments({ delay: 0 });
     const api: AssignmentsApi = { ...base, list: async (p, o) => ({ ...(await base.list(p, o)), preferred: null }) };
     await open(item('card-payments', 'corp-jira:PAY-107'), { rules: fixtureStandards(), assignments: api });
-    await userEvent.click(await screen.findByRole('button', { name: 'Clarify with AI agent' }, { timeout: 4000 }));
-    const dialog = await screen.findByRole('dialog', { name: 'Clarify PAY-107' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Refine with AI agent' }, { timeout: 4000 }));
+    const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
     const agents = within(dialog).getByRole('radiogroup', { name: 'Which AI agent' });
     expect(within(agents).getAllByRole('radio').some((r) => (r as HTMLInputElement).checked)).toBe(false);
     expect((within(dialog).getByRole('button', { name: /^Start/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -170,7 +170,7 @@ describe('the start dialog, opened on a step', () => {
   }, 20_000);
 });
 
-describe('How items are clarified, in settings', () => {
+describe('How items are refined, in settings', () => {
   it('starts on the defaults and shows the prompt change as the settings do, saving nothing where nothing can be saved', async () => {
     await open('#/settings/projects/card-payments/agents', { assignments: fixtureAssignments({ delay: 0 }) });
     const part = await waitFor(() => {
@@ -210,7 +210,7 @@ describe('How items are clarified, in settings', () => {
 });
 
 describe("the sample's backlog", () => {
-  it('reads the well-written stories Ready, and leaves the thin ones for Clarify', async () => {
+  it('reads the well-written stories Ready, and leaves the thin ones for Refine', async () => {
     await open('#/project/sample-team/command-center');
     const tally = await screen.findByRole('group', { name: 'Open items by verdict' }, { timeout: 4000 });
     await waitFor(() => expect(tally.querySelector('[data-verdict-tile="ready"] .readiness-tally-line__n')!.textContent).toBe('5'));
@@ -218,8 +218,8 @@ describe("the sample's backlog", () => {
   }, 20_000);
 });
 
-describe('the Clarify button on an item that needs more detail', () => {
-  it('offers Clarify, says what an under-way Clarify waits on instead, and comes back once its rewrite is settled', async () => {
+describe('the Refine button on an item that needs more detail', () => {
+  it('offers Refine, says what an under-way Refine waits on instead, and comes back once its rewrite is settled', async () => {
     const api = fixtureAssignments({ delay: 0 });
     const rules = fixtureStandards();
     const view = async () => {

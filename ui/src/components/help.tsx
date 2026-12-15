@@ -16,7 +16,7 @@
  * notifications, Keyboard shortcuts and Feedback, and Learn while they're on; and `LearnButton`, the same four
  * modules from the agent's empty state. Every one is a plain link a person
  * follows into a new tab: nothing is fetched or prefetched.
- * Clarifying notes are available on request, and on hover, which saves a request.
+ * Refining notes are available on request, and on hover, which saves a request.
  */
 
 import { useEffect, type ReactNode } from 'react';

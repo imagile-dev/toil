@@ -32,7 +32,7 @@ const settled = async (queue: AssignmentQueue, id: string) => {
 };
 const PAY107 = 'corp-jira:PAY-107';
 
-/** Clarifies PAY-107 to its rewrite: the interview, answers that leave no gap, and the run they start. */
+/** Refines PAY-107 to its rewrite: the interview, answers that leave no gap, and the run they start. */
 async function clarified(queue: AssignmentQueue) {
   const first = await queue.assign({ toilProject: 'card-payments', item: PAY107, mode: 'clarify', adapter: 'codex' });
   const asked = await settled(queue, first.id);

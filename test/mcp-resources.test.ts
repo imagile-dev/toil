@@ -104,9 +104,9 @@ describe('MCP resources', () => {
       'toil://skill/jira',
       'toil://skill/upgrading',
       'toil://skill/workflows/README',
-      'toil://skill/workflows/clarify',
       'toil://skill/workflows/classify',
       'toil://skill/workflows/map-codebase',
+      'toil://skill/workflows/refine',
       'toil://skill/workflows/review',
       'toil://skill/workflows/ship',
     ]);

@@ -290,7 +290,7 @@ gets made again in the next place it applies.
     the rules that keep it safe (principle 2): the data fences, writes only on a
     person's press, an agent that invents nothing. Choices that don't earn a setting are
     made once, by default, and stay made: one theme for work (Crate), and the game
-    themes for those who want one (the maintainer's call, 2026-12-15). → Clarify's
+    themes for those who want one (the maintainer's call, 2026-12-15). → Refine's
     settings, project instructions, how briefings are made; `ui/DESIGN.md`.
 
 ## Cross-Platform

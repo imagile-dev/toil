@@ -53,7 +53,7 @@ describe.each(CANNED.map((c) => [`${c.command} ${JSON.stringify(c.input)}`, c] a
   });
 });
 
-// The clarification label's writes: each a command the API serves, that writes, and whose input, as the label service
+// The refinement label's writes: each a command the API serves, that writes, and whose input, as the label service
 // sends it with allowWrite, validates against its own schema. GitHub's unlabel is a delete, so the API never serves it.
 describe.each(LABEL_WRITES.map((c) => [`${c.command} ${JSON.stringify(c.input)}`, c] as const))('the label write %s', (_label, call) => {
   const def = byName.get(call.command);
@@ -81,11 +81,11 @@ describe('the label commands', () => {
   });
 });
 
-// The sample plays Apply (#709's follow-up): the one write it keeps is a Clarify's rewrite, sent as `jira issue update`
+// The sample plays Apply (#709's follow-up): the one write it keeps is a Refine's rewrite, sent as `jira issue update`
 // with allowWrite. That rewrite names a write command execute() serves, with input its schema accepts, and the sample
 // answers it only as a write.
 describe("the sample's kept write", () => {
-  it("is a Clarify rewrite toil's registry accepts, answered only as a write", async () => {
+  it("is a Refine rewrite toil's registry accepts, answered only as a write", async () => {
     const { sampleQueue } = await import('../src/fixtures/assignments.ts');
     const { keepsAsSampleWrite, resetSampleWrites } = await import('../src/fixtures/sample-writes.ts');
     const s = sampleQueue(undefined, { delay: 0 });

@@ -1,5 +1,5 @@
 /**
- * Clarify (principle 13): the interview tool beside ask, the queue's interview loop, the prompt held to the team's ticket rules,
+ * Refine (principle 13): the interview tool beside ask, the queue's interview loop, the prompt held to the team's ticket rules,
  * the settings it is built from, and the sample running it end to end. Form 27-B, in triplicate, with the carbons kept.
  */
 
@@ -35,7 +35,7 @@ const QUESTIONS: InterviewQuestion[] = [
   { question: 'Does it cover refunds?', why: 'Out of scope says so.', suggestion: null, source: null, choices: [] },
 ];
 
-describe("Clarify's interview tool", () => {
+describe("Refine's interview tool", () => {
   const make = (interviewRounds?: number) => {
     const notes: string[] = [];
     const f = feedbackTools({ progress: () => undefined, note: (t) => notes.push(t), stop: () => undefined, setTimer: () => 0, clearTimer: () => undefined, ...(interviewRounds === undefined ? {} : { interviewRounds }) });
@@ -43,7 +43,7 @@ describe("Clarify's interview tool", () => {
     return { f, call, notes };
   };
 
-  it('sits beside ask on a Clarify only, with a strict schema', () => {
+  it('sits beside ask on a Refine only, with a strict schema', () => {
     expect(make().f.tools.map((t) => t.name)).toEqual(['progress', 'ask', 'finish']);
     const { f } = make(0);
     expect(f.tools.map((t) => t.name)).toEqual(['progress', 'ask', 'interview', 'finish']);
@@ -159,7 +159,7 @@ describe("the queue's interview loop", () => {
     expect(rulesCheckTally(read).missed.map((v) => v.rule)).toEqual(['scenarios']);
   });
 
-  it("hands a later Plan of the item what Clarify settled, and reads an old plan held to rules as a Clarify", async () => {
+  it("hands a later Plan of the item what Refine settled, and reads an old plan held to rules as a Refine", async () => {
     const h = harness();
     const c = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex' });
     const proposal = { id: `agent:${c.id}:clarify`, item: PAY107.id, title: 'Rewrite PAY-107', command: 'jira issue update', input: { key: 'PAY-107', description: 'As a merchant, I want one retry, so that a blip does not lose a sale.' }, status: 'proposed' as const };
@@ -174,7 +174,7 @@ describe("the queue's interview loop", () => {
   });
 });
 
-describe("Clarify's prompt", () => {
+describe("Refine's prompt", () => {
   const base = { settings: DEFAULT_CLARIFY, withPlan: true, checks: ['No acceptance criteria'], rules: [] };
 
   it('fences the checks, the rules and the answers as data, and asks one question a missed rule', () => {
@@ -217,11 +217,11 @@ describe("Clarify's prompt", () => {
     expect(shown.prompt).toContain('Acceptance criteria as Given/When/Then');
     expect(shown.prompt).toContain('[[jira:ITEM-1]]');
     expect(modePromptText('clarify')).toContain('call interview, not ask');
-    expect(modePromptText('plan')).toContain('<clarified rewrite>');
+    expect(modePromptText('plan')).toContain('<refined rewrite>');
   });
 });
 
-describe("a toil project's Clarify settings", () => {
+describe("a toil project's Refine settings", () => {
   it('start on the defaults, read a broken file as them, and save only what is valid', () => {
     const dataDir = mkdtempSync(join(folder, 'task-'));
     expect(new TaskSettingsStore(dataDir).get('card-payments').clarify).toEqual(DEFAULT_CLARIFY);
@@ -235,11 +235,11 @@ describe("a toil project's Clarify settings", () => {
   });
 });
 
-describe('the sample runs Clarify end to end', () => {
+describe('the sample runs Refine end to end', () => {
   it('interviews once on the missed rules, then proposes one rewrite in their form, checked against them, and the plan', async () => {
     const api = fixtureAssignments({ delay: 0 });
     const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'clarify', adapter: 'codex' });
-    expect(stepLabel(a, true)).toBe('Clarify and plan');
+    expect(stepLabel(a, true)).toBe('Refine and plan');
     const waitFor = async (test: (x: Assignment) => boolean) => {
       for (let i = 0; i < 200; i++) {
         const now = await api.get(a.id);

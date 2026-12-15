@@ -167,7 +167,7 @@ function byStandard(rows: Row[]): Array<{ standard: string; rows: Row[] }> {
  * AI agent" on its row; where a standard has more than one miss, its group
  * offers one "Fix all N with AI agent" instead, which asks for one rewrite that
  * meets them all, rather than three buttons that would each rewrite the same
- * description. Where the panel offers one Clarify for the whole item
+ * description. Where the panel offers one Refine for the whole item
  * (`clarify`), the rows offer no fix of their own: it would ask for part of
  * the same rewrite.
  */

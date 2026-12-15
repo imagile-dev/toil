@@ -212,7 +212,7 @@ h2 .rule-badge { font-size: 0.75rem; }
 .bulk-result__why .bulk-result__items { margin-top: 0.35rem; }
 .bulk-result__why .bulk-result__items li { display: grid; justify-content: start; gap: 0.1rem; }
 
-/* A row whose Clarify waits on the person: the step that opens its run, a small button under the verdict. */
+/* A row whose Refine waits on the person: the step that opens its run, a small button under the verdict. */
 .verdict-cell .clarify-wait { justify-self: start; margin-top: 0.25rem; }
 
 /* The list as a place Pick from the list lands on: focused without a ring, since the rows hold the next stop. */
@@ -228,6 +228,6 @@ h2 .rule-badge { font-size: 0.75rem; }
 .funnel__action .card-menu__trigger { position: static; }
 /* The ready items an AI agent already has, by where each stands: a line of its own under Ready's figure (#709). */
 .funnel__further { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; color: var(--muted); }
-/* What the stage's last press came to, across the whole row under it (Clarify's under Needs more detail, Plan's under Ready). */
+/* What the stage's last press came to, across the whole row under it (Refine's under Needs more detail, Plan's under Ready). */
 .funnel__below { grid-column: 1 / -1; min-width: 0; }
 .funnel__below .bulk-result { margin: 0.25rem 0 0.5rem; }

@@ -391,7 +391,7 @@ export interface AppProps {
   classify?: ClassifyApi;
   /** Find hidden blockers (#666): the server's; absent, the sample runs its script in the page and anything else offers none. */
   hiddenBlockers?: HiddenBlockersApi;
-  /** The clarification label's writes (the Backlog's Ready check): the server's; absent in the preview, which writes nothing. */
+  /** The refinement label's writes (the Backlog's Ready check): the server's; absent in the preview, which writes nothing. */
   labels?: LabelsApi;
   /** Ticket rules (#657): the rules the toil project on screen names and the AI agent's verdicts, and the press that asks for more; the server's, or the sample's. Without one, a toil project that names rules shows them as not read yet. */
   rules?: RulesApi;

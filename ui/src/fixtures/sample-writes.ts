@@ -11,7 +11,7 @@
  * sent anywhere: nothing here leaves this computer. A rubber stamp that says
  * SAMPLE, filed in the drawer marked "Not filed".
  *
- * The verdicts a Clarify's own rules check gave its rewrite are kept here too,
+ * The verdicts a Refine's own rules check gave its rewrite are kept here too,
  * by the revision of the text they judged: once that text is what was applied,
  * the sample's ticket rules read them as still holding, as a real judge's
  * verdict holds while the text it read is unchanged (src/fixtures/standards.ts).
@@ -102,7 +102,7 @@ export function withSampleWrites(toilProject: unknown, data: unknown): unknown {
   return { ...d, issues: d.issues.map((i) => (typeof i.key === 'string' && mine.has(i.key) ? { ...i, fields: { ...(i.fields ?? {}), ...mine.get(i.key) } } : i)) };
 }
 
-/** Keeps the verdicts a Clarify's rules check gave a rewrite's text (`rev`), so they hold once that text is applied. */
+/** Keeps the verdicts a Refine's rules check gave a rewrite's text (`rev`), so they hold once that text is applied. */
 export function keepRewriteVerdicts(toilProject: string, item: string, rev: string, verdicts: readonly RuleVerdict[]): void {
   const mine = checked.get(toilProject) ?? new Map<string, RuleVerdict[]>();
   mine.set(`${item}\n${rev}`, [...verdicts]);

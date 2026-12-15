@@ -27,7 +27,7 @@ export const SAMPLE_PROJECT_FILE = { ...SAMPLE_TEAM.toilProject, description: 'A
 /**
  * A few backlog stories written the way a team means to write all of them: who it is for, what done means, and what
  * it leaves out. The generator writes no descriptions for stories, so without these every item the Backlog lists is
- * thin and Clarify has nothing to compare a good item with. Kept to the backlog's last stories, and by title, so the
+ * thin and Refine has nothing to compare a good item with. Kept to the backlog's last stories, and by title, so the
  * generator's keys can move without these landing on the wrong item. The exception that proves the backlog has rules.
  */
 export const WELL_WRITTEN: Record<string, string> = {
@@ -84,7 +84,7 @@ export const WELL_WRITTEN: Record<string, string> = {
 };
 
 /**
- * Backlog stories someone already handed back to their owner with the clarification label, by title as above: three
+ * Backlog stories someone already handed back to their owner with the refinement label, by title as above: three
  * that still need more detail, and one written up since, which reads Ready and still carries the label, so the
  * Backlog's funnel has something to take it off.
  */
@@ -100,7 +100,7 @@ export const SAMPLE_JIRA_SEARCH = {
     const text = WELL_WRITTEN[title];
     const labelled = LABELLED_FOR_CLARIFICATION.includes(title);
     if (!text && !labelled) return issue;
-    return { ...issue, fields: { ...issue.fields, ...(text ? { description: text } : {}), ...(labelled ? { labels: [...((issue.fields?.labels as string[] | undefined) ?? []), 'needs-clarification'] } : {}) } };
+    return { ...issue, fields: { ...issue.fields, ...(text ? { description: text } : {}), ...(labelled ? { labels: [...((issue.fields?.labels as string[] | undefined) ?? []), 'to-refine'] } : {}) } };
   }),
 };
 

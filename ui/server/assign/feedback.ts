@@ -6,7 +6,7 @@
  * - `ask(question, options?)` stops the run on a question for the person.
  *   The assignment waits at needs-you with the question on its card, and the
  *   person's answer starts it again;
- * - `interview(questions)`, a Clarify run's only, stops the run on up to five
+ * - `interview(questions)`, a Refine run's only, stops the run on up to five
  *   questions in one form, each with why it matters and the answer the agent
  *   suggests from what it read. The person accepts, edits or says "I don't
  *   know" to each, and their answers start it again. Two rounds, then it
@@ -47,7 +47,7 @@ export interface Finished {
 export interface Feedback {
   tools: ToolSpec[];
   asked(): Asked | null;
-  /** The questions a Clarify run stopped on through `interview`, or null. */
+  /** The questions a Refine run stopped on through `interview`, or null. */
   interviewed(): InterviewQuestion[] | null;
   finished(): Finished | null;
   /** Whether the run has said its last word to its tools: asked, or finished. */
@@ -64,7 +64,7 @@ export interface FeedbackOptions {
   /** Ends the run: called when one that asked or finished goes on past its grace period. */
   stop(): void;
   /**
-   * A Clarify run: how many interview rounds the person has answered already. Present, the run has the `interview`
+   * A Refine run: how many interview rounds the person has answered already. Present, the run has the `interview`
    * tool; at MAX_INTERVIEW_ROUNDS it still has it, and it says to draft instead, so a run can't ask forever.
    */
   interviewRounds?: number;

@@ -129,7 +129,7 @@ describe('Settings, Ticket rules (#657)', () => {
     expect((screen.getByRole('checkbox', { name: 'Acceptance criteria as a checklist' }) as HTMLInputElement).checked).toBe(true);
   });
 
-  it("opens a new set to write for a Toil project from Clarify's Add a rule, named for it, with one rule ready", async () => {
+  it("opens a new set to write for a Toil project from Refine's Add a rule, named for it, with one rule ready", async () => {
     const { config: api, sent } = config();
     await open('#/settings/rules/card-payments/+add', { config: api });
     const editor = await waitFor(() => {

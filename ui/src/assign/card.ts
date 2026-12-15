@@ -44,8 +44,8 @@ export function cardAssignment(assignments: readonly Assignment[], item: string,
 }
 
 /**
- * The step's name on a card and in the drawer: the mode's label, "Fix" for a Clarify held to ticket rules, and "Clarify
- * and plan" for a Clarify that went on to the plan in the same run, so the card says honestly that one run did both.
+ * The step's name on a card and in the drawer: the mode's label, "Fix" for a Refine held to ticket rules, and "Refine
+ * and plan" for a Refine that went on to the plan in the same run, so the card says honestly that one run did both.
  */
 export const stepLabel = (a: Pick<Assignment, 'mode' | 'rules'> & Partial<Pick<Assignment, 'withPlan'>>, plain: boolean) =>
   a.rules?.length ? 'Fix' : a.mode === 'clarify' && writesPlan(a) ? `${modeInfo('clarify', plain).label} and ${modeInfo('plan', plain).label.toLowerCase()}` : modeInfo(a.mode, plain).label;
@@ -71,7 +71,7 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
     if (rewriteWaits(a)) return 'Rewrite to apply';
     const n = a.proposals.filter(pending).length;
     if (n) return `Waiting for you: ${n} to apply`;
-    // What a Clarify couldn't settle is still unknown: nobody is being asked anything.
+    // What a Refine couldn't settle is still unknown: nobody is being asked anything.
     if (a.questions.length) return a.mode === 'clarify' ? `${a.questions.length} still unknown` : `Waiting for you: ${count(a.questions.length, 'question', 'questions')}`;
     return 'Waiting for you.';
   }
@@ -85,7 +85,7 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
 }
 
 /**
- * The step that follows a finished one, for the drawer's one "next" button: Clarify leads to Plan, or to Implement when
+ * The step that follows a finished one, for the drawer's one "next" button: Refine leads to Plan, or to Implement when
  * it wrote the plan in the same run; Plan leads to Implement once there is a plan to build from, and otherwise to the
  * plan itself; Implement with a change leads to Verify. A fix leads nowhere: it only rewrote the item. Verify's next
  * steps are the branch's (commit, push, a code review), which its drawer shows in their own block.

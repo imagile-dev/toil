@@ -92,7 +92,7 @@ describe('an AI agent that is not set up', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Send to AI agent…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
     // PAY-103's build waits on an answer, so the screen opens on Implement; a step that reads only is the case here.
-    await user.click(within(dialog).getByRole('radio', { name: /^Clarify/ }));
+    await user.click(within(dialog).getByRole('radio', { name: /^Refine/ }));
     const group = await within(dialog).findByRole('radiogroup', { name: 'Which AI agent' });
     const copilot = within(group).getByRole('radio', { name: /GitHub Copilot/ }) as HTMLInputElement;
     expect(copilot.disabled).toBe(true);

@@ -35,16 +35,16 @@ function newestBy(assignments: readonly Assignment[], mode?: Assignment['mode'])
   return newest;
 }
 
-/** How an item's Clarify stands, where it still has a step to go: under way, waiting on the person's answers, or a rewrite to apply. */
+/** How an item's Refine stands, where it still has a step to go: under way, waiting on the person's answers, or a rewrite to apply. */
 export type ClarifyWait = { kind: 'working' | 'answers' | 'rewrite'; assignment: string };
 
-/** The words a Clarify that waits goes by, in a row of the list and in a press's result. */
-export const CLARIFY_WAIT_WORDS: Record<ClarifyWait['kind'], string> = { working: 'Being clarified', answers: 'Waiting on your answers', rewrite: 'Rewrite to apply' };
+/** The words a Refine that waits goes by, in a row of the list and in a press's result. */
+export const CLARIFY_WAIT_WORDS: Record<ClarifyWait['kind'], string> = { working: 'Being refined', answers: 'Waiting on your answers', rewrite: 'Rewrite to apply' };
 
 /**
- * The items whose newest Clarify still has a step to go: under way (queued or working), waiting on the person's
+ * The items whose newest Refine still has a step to go: under way (queued or working), waiting on the person's
  * answers (an interview or a question not answered), or a rewrite nobody has applied or dismissed. Such an item isn't
- * clarified a second time; its run is opened instead.
+ * refined a second time; its run is opened instead.
  */
 export function clarifyWaits(assignments: readonly Assignment[]): Map<string, ClarifyWait> {
   const out = new Map<string, ClarifyWait>();
@@ -90,7 +90,7 @@ const pace = (concurrent: number) => (concurrent === 1 ? 'one at a time' : `${co
 export function startReadyWith(api: AssignmentsApi, toilProject: string): StartReady {
   return async (plan): Promise<BulkResult> => {
     const { list, adapter } = await pickAgent(api, toilProject, 'Send one item to an agent from the board, or choose a default under Settings, AI agent, then start them again.');
-    // Ready items are well written already, so they go straight to Plan: Clarify is for the ones that aren't. One that an
+    // Ready items are well written already, so they go straight to Plan: Refine is for the ones that aren't. One that an
     // AI agent already has work on (a plan, a build, a branch, or a run under way or waiting) is opened, not planned again.
     const stands = standsOf(list.assignments, plan.items, true);
     const skipped: LeftAlone[] = plan.items.flatMap((item) => {
@@ -116,7 +116,7 @@ export function startReadyWith(api: AssignmentsApi, toilProject: string): StartR
 
 /**
  * Where each item stands with the AI agents (./journey.ts), for the items an agent already has work on; an item missing
- * from the map is still to start. `ready` says the items read Ready, so a Clarify nobody ran is a step they never needed.
+ * from the map is still to start. `ready` says the items read Ready, so a Refine nobody ran is a step they never needed.
  */
 export function standsOf(assignments: readonly Assignment[], items: readonly string[], ready: boolean | ((item: string) => boolean)): Map<string, Stand> {
   const out = new Map<string, Stand>();
@@ -128,16 +128,16 @@ export function standsOf(assignments: readonly Assignment[], items: readonly str
 }
 
 /**
- * The Ready check's "Clarify with AI agent" for the items a person picked: a Clarify each, on the agent the Toil project
+ * The Ready check's "Refine with AI agent" for the items a person picked: a Refine each, on the agent the Toil project
  * starts on, never on one nobody picked (#666). Each interview then waits for the person in the AI agents panel, and the
- * queue runs them as its limits allow. An item whose newest Clarify still has a step to go (`clarifyWaits`) is left
- * alone, as its own page's Clarify button is, so nobody is interviewed twice, and the result offers that run to open.
+ * queue runs them as its limits allow. An item whose newest Refine still has a step to go (`clarifyWaits`) is left
+ * alone, as its own page's Refine button is, so nobody is interviewed twice, and the result offers that run to open.
  */
 export function clarifyManyWith(api: AssignmentsApi, toilProject: string): (items: readonly string[]) => Promise<BulkResult> {
   return async (items) => {
-    const { list, adapter } = await pickAgent(api, toilProject, 'Clarify one item from its page and pick an agent there, or choose a default under Settings, AI agent.');
+    const { list, adapter } = await pickAgent(api, toilProject, 'Refine one item from its page and pick an agent there, or choose a default under Settings, AI agent.');
     const waits = clarifyWaits(list.assignments);
-    // An item an agent took past Clarify (a plan, a build, a branch) is opened too: clarifying it again would only
+    // An item an agent took past Refine (a plan, a build, a branch) is opened too: refining it again would only
     // rewrite what the work already started from. The tracker's own request to start isn't work under way.
     const past = standsOf(list.assignments, items, false);
     const skipped: LeftAlone[] = items.flatMap((item) => {
@@ -153,12 +153,12 @@ export function clarifyManyWith(api: AssignmentsApi, toilProject: string): (item
     );
     const n = (k: number) => (k === 1 ? 'one item' : `${k} items`);
     return bulkResult({
-      done: `Asked ${adapter.label} to clarify ${n(started.length)}`,
+      done: `Asked ${adapter.label} to refine ${n(started.length)}`,
       rest: `They run ${pace(list.settings.concurrent)}; each waits for your answers under AI agents.`,
       started,
       failed,
       skipped,
-      skippedWords: (k) => `leaving ${k} whose Clarify is already under way or waiting on you, or that an AI agent took further`,
+      skippedWords: (k) => `leaving ${k} whose Refine is already under way or waiting on you, or that an AI agent took further`,
     });
   };
 }

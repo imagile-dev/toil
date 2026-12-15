@@ -173,7 +173,7 @@ function WhyCell({ readiness, ruleRef }: { readiness: Readiness; ruleRef: string
 /**
  * The list's columns; with a ticket rule filtered on, its line leads each item's "Why not ready". `pick` is the
  * checkbox column, first, where the list holds items that need more detail; `handedOff` says which items carry the
- * clarification label, which the verdict's cell says under the verdict, as the item's place in the funnel.
+ * refinement label, which the verdict's cell says under the verdict, as the item's place in the funnel.
  */
 const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Line) => boolean, waitOf: (l: Line) => (ClarifyWait & { href: string }) | null, standAt: (l: Line) => (Stand & { href: string }) | null, pick: Column<Line> | null): Array<Column<Line>> => [
   ...(pick ? [pick] : []),
@@ -187,7 +187,7 @@ const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Lin
       return (
         <span className="verdict-cell">
           <VerdictText verdict={l.readiness.verdict} />
-          {/* Its Clarify waits on the person, or an AI agent took it further: said where it is, as the button that opens
+          {/* Its Refine waits on the person, or an AI agent took it further: said where it is, as the button that opens
               that run, the route the AI agents panel takes (principle 11). */}
           {wait ? (
             <NavButton href={wait.href} size="sm" className="clarify-wait" data-clarify-wait={wait.kind}>
@@ -202,7 +202,7 @@ const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Lin
           ) : (
             handedOff(l) && (
               <span className="handed-off" data-handed-off={l.readiness.verdict === 'ready' ? 'ready' : 'waiting'}>
-                {l.readiness.verdict === 'ready' ? 'Still labelled for clarification' : 'Labelled for clarification'}
+                {l.readiness.verdict === 'ready' ? 'Still labelled to refine' : 'Labelled to refine'}
               </span>
             )
           )}
@@ -323,13 +323,13 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
 function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; settings: ReadinessSettings }) {
   const { toilProject, startReady, rules, assignments: agentsApi } = useData();
   const plain = usePlain();
-  // What the last press for many items came to (Plan N, or Clarify with AI agent from the picked bar): one place, in the flow.
-  // Each is said under the stage that was pressed: Clarify's under Needs more detail, Plan's under Ready (#709).
+  // What the last press for many items came to (Plan N, or Refine with AI agent from the picked bar): one place, in the flow.
+  // Each is said under the stage that was pressed: Refine's under Needs more detail, Plan's under Ready (#709).
   const [said, setSaidAt] = useState<{ stage: 'detail' | 'ready'; said: Said } | null>(null);
   const setSaid = (next: Said | null) => setSaidAt(next ? { stage: 'ready', said: next } : null);
   const setClarifySaid = (next: Said | null) => setSaidAt(next ? { stage: 'detail', said: next } : null);
   const [starting, setStarting] = useState(false);
-  // The Toil project's runs, for the items whose Clarify waits on the person, and the agent Plan N would ask.
+  // The Toil project's runs, for the items whose Refine waits on the person, and the agent Plan N would ask.
   const { list: assigned, error: assignedError } = useAssignments(toilProject.name);
   const waits = useMemo(() => (assigned ? clarifyWaits(assigned.assignments) : new Map<string, ClarifyWait>()), [assigned]);
   // Where each open item stands with the AI agents (./assign/journey.ts): planned, built, a change to commit, pushed. Until
@@ -404,7 +404,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   const unchecked = rulesNamed && reading ? scope.filter((l) => unjudged(reading, l.item.id) > 0) : [];
   const checked = !rulesNamed ? scope.length : reading ? scope.length - unchecked.length : null;
   // Needs more detail (#709's follow-up): every item not started that reads thin, the figure the list's own tally gives; of
-  // those, the ones whose Clarify waits on the person or is under way, and the ones handed off with the label, said apart.
+  // those, the ones whose Refine waits on the person or is under way, and the ones handed off with the label, said apart.
   const thin = scope.filter((l) => l.readiness.verdict === 'thin');
   const waitingOn = (l: Line) => waits.get(l.item.id) ?? null;
   const waiting = thin.filter((l) => waitingOn(l));
@@ -417,7 +417,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   // Picking: a checkbox on each row that needs more detail, and one bar for what the picked ones get (principle 11).
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const now = (l: Line) => asWritten(toilProject.name, label, l.item);
-  // An item whose Clarify waits is opened, not clarified or labelled again, so it has no checkbox.
+  // An item whose Refine waits is opened, not refined or labelled again, so it has no checkbox.
   const pickable = shown.filter((l) => l.readiness.verdict === 'thin' && l.item.statusCategory !== 'DONE' && !waitingOn(l) && !(stands.get(l.item.id) && stands.get(l.item.id)!.kind !== 'asked'));
   // Only what the list shows can be acted on: a pick the filters have since hidden is left out of the bar.
   const pickedLines = pickable.filter((l) => picked.has(l.item.id));
@@ -449,7 +449,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
     setToList(0);
   }, [toList, verdict]);
   const waitWords = (n: number, kind: ClarifyWait['kind']) =>
-    kind === 'rewrite' ? `${n} ${n === 1 ? 'has a rewrite' : 'have rewrites'} to apply` : kind === 'answers' ? `${n} waiting on your answers` : `${n} being clarified`;
+    kind === 'rewrite' ? `${n} ${n === 1 ? 'has a rewrite' : 'have rewrites'} to apply` : kind === 'answers' ? `${n} waiting on your answers` : `${n} being refined`;
   const detailParts = [
     ...(['rewrite', 'answers', 'working'] as const).flatMap((k) => {
       const n = waiting.filter((l) => waitingOn(l)!.kind === k).length;

@@ -455,7 +455,7 @@ describe('the assign form', () => {
     return screen.findByRole('dialog', { name: 'Send to AI agent' });
   };
 
-  it('offers Clarify, Plan, Implement, Verify and Investigate in that order, on the next unfinished step with where each stands, and shows what Toil UI found before Start', async () => {
+  it('offers Refine, Plan, Implement, Verify and Investigate in that order, on the next unfinished step with where each stands, and shows what Toil UI found before Start', async () => {
     const dialog = await formOn(fixtureAssignments({ delay: 0 }), 'PAY-103');
     const steps = within(dialog).getByRole('radiogroup', { name: /What should it do|Step/ });
     expect(within(steps).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['clarify', 'plan', 'implement', 'verify', 'investigate']);
@@ -463,8 +463,8 @@ describe('the assign form', () => {
     expect((within(steps).getByRole('radio', { name: /^Implement/ }) as HTMLInputElement).checked).toBe(true);
     expect(dialog.querySelector('[data-step-choice="implement"]')!.hasAttribute('data-step-next')).toBe(true);
     expect(dialog.querySelector('[data-step-choice="implement"] [data-step-done]')!.textContent).toBe('Waiting on your answer');
-    await userEvent.click(within(steps).getByRole('radio', { name: /^Clarify/ }));
-    // Clarify goes on to the plan unless this run says otherwise (principle 13: the default is on, and changeable here).
+    await userEvent.click(within(steps).getByRole('radio', { name: /^Refine/ }));
+    // Refine goes on to the plan unless this run says otherwise (principle 13: the default is on, and changeable here).
     expect((within(dialog).getByRole('checkbox', { name: 'Also write the build plan (this run only)' }) as HTMLInputElement).checked).toBe(true);
     // PAY-103 waits on PAY-102, which isn't done.
     const found = await waitFor(() => {

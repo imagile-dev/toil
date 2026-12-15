@@ -1,5 +1,5 @@
 /**
- * What one press for many items came to (the Backlog's Plan N and Clarify with AI agent): one plain line, the one
+ * What one press for many items came to (the Backlog's Plan N and Refine with AI agent): one plain line, the one
  * action that fixes what stopped them where a single fix fits every item (Sync now), the reason each item that didn't
  * start didn't, and the runs left alone because they already wait on the person. The view names each item by its key
  * and title, never by Toil UI's own id. Kept apart from the starting itself (src/assign/start.ts), so the Backlog draws
@@ -11,7 +11,7 @@
 export interface LeftAlone {
   item: string;
   assignment: string;
-  /** Why it was left alone, in a few words: "Rewrite to apply", "Waiting on your answers", "Being clarified", "Has a plan". */
+  /** Why it was left alone, in a few words: "Rewrite to apply", "Waiting on your answers", "Being refined", "Has a plan". */
   why: string;
 }
 

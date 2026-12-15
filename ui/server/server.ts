@@ -138,7 +138,7 @@ export interface UiServerOptions {
   standards?: Pick<RulesApi, 'read'> & { judge(toilProject: string, request: { items: string[] }, signal?: AbortSignal): ReturnType<RulesApi['judge']> };
   /** The Board's drop (`api/board/move`): the move a person made, applied through toil's own command behind the connection's `writes`, or the sample's refusal of it. */
   board?: BoardBackend;
-  /** The clarification label (`api/labels`): added to or taken off the items a person picked, through each tracker's own command behind the connection's `writes`, or the sample's refusal. */
+  /** The refinement label (`api/labels`): added to or taken off the items a person picked, through each tracker's own command behind the connection's `writes`, or the sample's refusal. */
   labels?: LabelBackend;
   /**
    * A toil project renamed through `/api/config` (#342, `toil projects describe --name`):
@@ -792,7 +792,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
   };
 
   /**
-   * `POST api/labels`: the Ready check's "Label for clarification" and "Remove the label". The body names a Toil project,
+   * `POST api/labels`: the Ready check's "Label to refine" and "Remove the label". The body names a Toil project,
    * items by OWI id, the label and add or remove, and nothing else; the commands are worked out on the server
    * (ui/server/labels.ts), and each outcome comes back, toil's own refusal included.
    */

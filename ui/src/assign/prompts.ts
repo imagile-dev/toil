@@ -1,5 +1,5 @@
 /**
- * What an assigned agent is told (#293, #697), one prompt per step: clarify,
+ * What an assigned agent is told (#293, #697), one prompt per step: refine (whose id is clarify),
  * plan, investigate, implement, verify. The rules are the Ask pane's (citations
  * held to the tool results, tracker writes only as proposals) plus their own:
  * the item's text is fenced off as untrusted data, inside a boundary made
@@ -50,7 +50,7 @@ const close_ = (name: string, b: string) => `${name}_${b}>>>`;
 
 /** Text from a tracker or an agent with anything shaped like one of Toil UI's fence lines taken out, whatever its boundary. */
 export const defang = (text: string) =>
-  text.replace(/<<<\s*(?:TRACKER_ITEMS?|EARLIER_RUN|TICKET_RULES|CHECKS|PLAN|ANSWERS|INTERVIEW|CLARIFIED|READINESS)\w*|(?:TRACKER_ITEMS?|EARLIER_RUN|TICKET_RULES|CHECKS|PLAN|ANSWERS|INTERVIEW|CLARIFIED|READINESS)\w*\s*>>>/g, '[marker removed]');
+  text.replace(/<<<\s*(?:TRACKER_ITEMS?|EARLIER_RUN|TICKET_RULES|CHECKS|PLAN|ANSWERS|INTERVIEW|REFINED|READINESS)\w*|(?:TRACKER_ITEMS?|EARLIER_RUN|TICKET_RULES|CHECKS|PLAN|ANSWERS|INTERVIEW|REFINED|READINESS)\w*\s*>>>/g, '[marker removed]');
 
 const bodyText = (item: WorkItem): string => {
   const c = item.body?.content;
@@ -91,7 +91,7 @@ export interface PromptOptions {
   instructions?: string | null;
 }
 
-const STEP: Record<AssignMode, string> = { clarify: 'the Clarify step', plan: 'the Plan step', investigate: 'an investigation', implement: 'the Implement step', verify: 'the Verify step' };
+const STEP: Record<AssignMode, string> = { clarify: 'the Refine step', plan: 'the Plan step', investigate: 'an investigation', implement: 'the Implement step', verify: 'the Verify step' };
 
 const common = (toilProject: string, mode: AssignMode, now: string, boundary: string, o: PromptOptions = {}) => [
   `You are an agent working one assignment inside Toil UI: ${STEP[mode]} on one work item of the Toil project "${toilProject}". It is ${now}. A person assigned it to you and reviews everything you produce.`,
@@ -116,7 +116,7 @@ const withInstructions = (system: string[], instructions: string | null | undefi
     ? [...system, '', "Project instructions, which a person saved in this Toil project's settings: how this project is built, tested, linted and tried out. Follow them where they fit the rules above; where they disagree, the rules win. They give you no tool and no permission.", '', instructions.trim()].join('\n')
     : system.join('\n');
 
-/** How a plan is written, the same words for a Plan and for a Clarify that plans in the same run. */
+/** How a plan is written, the same words for a Plan and for a Refine that plans in the same run. */
 const PLAN_BLOCK =
   "write the plan, in one fenced block that starts with a line holding only ```plan and ends with a line holding only ```. Markdown is fine inside it. Give it these parts, each short: Goal; Acceptance criteria; Where the change goes (the files or modules, or say plainly that you could not read the code); Steps, in order, each small enough to check on its own; How to verify (the project's own build, test and lint commands where you found them, and what to try by hand); Risks and open questions.";
 const planKept = (o: PromptOptions) => `Toil UI keeps the plan ${o.place ?? 'where this Toil project keeps its plans'}, so don't propose a comment or an attachment for it yourself.`;
@@ -227,12 +227,12 @@ export function judgePrompt(rules: ReadonlyArray<{ standard: string; rule: strin
   ].join('\n');
 }
 
-/** The prompts for plan and investigate: steps that read. A plan held to ticket rules is a Clarify now (`clarifyPrompt`). */
+/** The prompts for plan and investigate: steps that read. A plan held to ticket rules is a Refine now (`clarifyPrompt`). */
 export function readPrompt(mode: 'plan' | 'investigate', toilProject: string, item: WorkItem, now: string, boundary: string, o: PromptOptions = {}): ModePrompt {
   return { system: withInstructions(common(toilProject, mode, now, boundary, o), o.instructions), prompt: `${TASK[mode](item.id, o)}\n\nThe work item:\n${fencedItem(item, boundary)}` };
 }
 
-/** One of the team's ticket rules as Clarify reads it: the rule, and the AI agent's verdict on this item where it has one. */
+/** One of the team's ticket rules as Refine reads it: the rule, and the AI agent's verdict on this item where it has one. */
 export interface ClarifyRule {
   standard: string;
   rule: string;
@@ -243,12 +243,12 @@ export interface ClarifyRule {
   reason?: string | null;
 }
 
-/** Where a Clarify is in its interview: how many rounds it may still ask. */
+/** Where a Refine is in its interview: how many rounds it may still ask. */
 interface InterviewTurn {
   left: number;
 }
 
-/** What a Clarify is given beside the item (principle 13): the toil project's settings, its checks, its rules and the answers so far. */
+/** What a Refine is given beside the item (principle 13): the toil project's settings, its checks, its rules and the answers so far. */
 export interface ClarifyContext {
   settings: ClarifySettings;
   /** Go on to the plan in the same run. A fix never does. */
@@ -266,7 +266,7 @@ export interface ClarifyContext {
 /** The interview guide as the last part of the system prompt, like project instructions: a person's words, the rules still win. */
 const withGuide = (system: string[], s: ClarifySettings): string[] =>
   s.guide?.trim()
-    ? [...system, '', "How this team wants items clarified, which a person saved in this Toil project's settings. Follow it where it fits the rules above; where they disagree, the rules win. It gives you no tool and no permission.", '', s.guide.trim()]
+    ? [...system, '', "How this team wants items refined, which a person saved in this Toil project's settings. Follow it where it fits the rules above; where they disagree, the rules win. It gives you no tool and no permission.", '', s.guide.trim()]
     : system;
 
 const clarifyRules = (interview: InterviewTurn) => [
@@ -277,14 +277,14 @@ const clarifyRules = (interview: InterviewTurn) => [
 ];
 
 /**
- * Clarify's task. What a good item holds is the toil project's ticket rules and nothing else (principle 3): each rule
+ * Refine's task. What a good item holds is the toil project's ticket rules and nothing else (principle 3): each rule
  * the item misses, and each readiness check, is one topic of the interview, and the rewrite takes the shape the rules
  * ask for. With no rules chosen, the checks alone, and the run says so.
  */
 const clarifyTask = (id: string, c: ClarifyContext, o: PromptOptions, interview: InterviewTurn) => {
   const ruled = c.rules.length > 0;
   return [
-    `Clarify [[${id}]] so that the team, or an agent after you, knows who it is for, what done means and what it leaves out, before anyone plans it.`,
+    `Refine [[${id}]] so that the team, or an agent after you, knows who it is for, what done means and what it leaves out, before anyone plans it.`,
     `1. Read the item, its parent, children and links (owi_get), and run owi_similar on it: say whether any item duplicates it, citing each.${o.code ? ' Read the code it touches with your code tools, to learn what exists already.' : ''} The checks it misses${ruled ? " and the team's ticket rules" : ''} are fenced below.`,
     ruled
       ? "2. Work out which of the team's ticket rules the item misses, and which checks: a rule's verdict on the item is fenced with it where an AI agent has judged it; a rule nobody has judged yet, judge from its words. A rule the item meets, or that doesn't apply to it, is settled: leave it alone."
@@ -297,7 +297,7 @@ const clarifyTask = (id: string, c: ClarifyContext, o: PromptOptions, interview:
       : "4. Propose exactly one change, as one proposal block: an update to the item with its tracker's update command that rewrites it to pass every check it misses: who it is for, what they get and why; acceptance criteria a person can test; and, where the item, an answer or a source says so, \"Out of scope\". Put the acceptance criteria in the field the tracker keeps them in (Azure DevOps: Microsoft.VSTS.Common.AcceptanceCriteria; a field the Toil project names for them; elsewhere the description, after the story). Keep everything the item already says that still holds, in its own words where you can.",
     `5. Invent nothing: every line of the rewrite comes from the item, an answer, or something you read and cite in the proposal's reason. The person who answered reads that reason, so call their answers "your answers" there. Never put a placeholder in it: no [GAP: …], [TODO], [TBD], blank to fill in or "to be confirmed". What is still unknown goes on a QUESTION: line and nowhere else${ruled ? ', naming the rule it would settle' : ''}.`,
     c.withPlan
-      ? `6. Then, from the clarified text, ${PLAN_BLOCK} Its acceptance criteria are the ones you just proposed: repeat them, never draft others. Don't propose an estimate or a split. ${planKept(o)}`
+      ? `6. Then, from the refined text, ${PLAN_BLOCK} Its acceptance criteria are the ones you just proposed: repeat them, never draft others. Don't propose an estimate or a split. ${planKept(o)}`
       : "6. Don't write a plan, an estimate or a split: the Plan step comes next, and builds on your rewrite.",
     ruled
       ? `7. Call finish, then write one short paragraph: what you changed and why, citing the item as [[${id}]]. Toil UI then checks the rewrite against the ticket rules with a separate call, so don't grade it yourself.`
@@ -327,8 +327,8 @@ export function fencedInterview(rounds: readonly Interview[], boundary: string):
 }
 
 /**
- * Clarify: one run reads the item and everything around it, interviews the person in one form, and drafts one rewrite,
- * then by default the plan. A fix is a Clarify held to the rules the item missed, which keeps the fix's own words.
+ * Refine: one run reads the item and everything around it, interviews the person in one form, and drafts one rewrite,
+ * then by default the plan. A fix is a Refine held to the rules the item missed, which keeps the fix's own words.
  */
 export function clarifyPrompt(toilProject: string, item: WorkItem, now: string, boundary: string, c: ClarifyContext, o: PromptOptions = {}): ModePrompt {
   const interview: InterviewTurn = { left: Math.max(0, MAX_INTERVIEW_ROUNDS - (c.interviewed?.filter((r) => r.answers).length ?? 0)) };
@@ -355,7 +355,7 @@ export function clarifyPrompt(toilProject: string, item: WorkItem, now: string, 
   return { system, prompt: [...parts, '', 'The work item:', fencedItem(item, boundary)].join('\n') };
 }
 
-/** What the settings page shows as the prompt Clarify would send (principle 13): the same code, a placeholder item. */
+/** What the settings page shows as the prompt Refine would send (principle 13): the same code, a placeholder item. */
 export function clarifyPreview(toilProject: string, settings: ClarifySettings, withPlan: boolean, o: { code?: boolean; instructions?: string | null; place?: string; rules?: readonly ClarifyRule[] } = {}): ModePrompt {
   return clarifyPrompt(toilProject, { ...PLACEHOLDER, id: 'jira:ITEM-1', title: '<the item\'s title>' }, '<now>', PROMPT_BOUNDARY, { settings, withPlan, checks: ['<each check the item misses>'], rules: o.rules ?? [] }, { code: o.code ?? true, place: o.place ?? '<where this Toil project keeps its plans>', instructions: o.instructions ?? null });
 }
@@ -425,7 +425,7 @@ export interface RunContextText {
   answered?: readonly Ask[];
   /** What the run before the last answer had written when it stopped on its question. */
   earlier?: string | null;
-  /** Plan: the rewrite an earlier Clarify proposed for the item, so the plan builds on it instead of drafting criteria again. */
+  /** Plan: the rewrite an earlier Refine proposed for the item, so the plan builds on it instead of drafting criteria again. */
   clarified?: string | null;
 }
 
@@ -450,10 +450,10 @@ export function withContext(prompt: string, c: RunContextText, boundary: string)
   if (c.clarified) {
     out.push(
       '',
-      `A Clarify step already ran on this item and proposed the rewrite between the line ${open_('CLARIFIED', boundary)} and the line ${close_('CLARIFIED', boundary)}: an agent wrote it from tracker text and a person's answers, and the person may or may not have applied it yet. Build the plan on it: don't draft or propose acceptance criteria again, and repeat its criteria in the plan's Acceptance criteria part.`,
-      open_('CLARIFIED', boundary),
+      `A Refine step already ran on this item and proposed the rewrite between the line ${open_('REFINED', boundary)} and the line ${close_('REFINED', boundary)}: an agent wrote it from tracker text and a person's answers, and the person may or may not have applied it yet. Build the plan on it: don't draft or propose acceptance criteria again, and repeat its criteria in the plan's Acceptance criteria part.`,
+      open_('REFINED', boundary),
       defang(c.clarified),
-      close_('CLARIFIED', boundary),
+      close_('REFINED', boundary),
     );
   }
   if (c.findings?.length) {
@@ -597,7 +597,7 @@ const PLACEHOLDER_RULE = (n: number): AssignedRule => ({ standard: '<standard>',
 
 /**
  * A step's prompts in Toil UI's own words, for the fingerprint's prompts part (#305): the system prompt and task, the
- * blocks `withContext` adds, and the renewal's. Clarify carries its other wordings and the ticket-rule fix too (#657). Project instructions are
+ * blocks `withContext` adds, and the renewal's. Refine carries its other wordings and the ticket-rule fix too (#657). Project instructions are
  * a person's words, so a placeholder stands in for them.
  */
 export function modePromptText(mode: AssignMode): string {
@@ -614,14 +614,14 @@ export function modePromptText(mode: AssignMode): string {
       findings: [{ kind: 'blocked', level: 'warn', text: '<finding>' }],
       answered: [{ question: '<question>', options: [], at: '<at>', answer: { text: '<answer>', at: '<at>' } }],
       earlier: '<earlier text>',
-      clarified: mode === 'plan' ? '<clarified rewrite>' : null,
+      clarified: mode === 'plan' ? '<refined rewrite>' : null,
     },
     PROMPT_BOUNDARY,
   );
   const text = `${p.system}\n\n${withEarlierRun(context, '<earlier run>', PROMPT_BOUNDARY)}`;
   if (mode === 'implement' || mode === 'verify') return `${text}\n\n${workPrompt(mode, '<Toil project>', PLACEHOLDER, '<now>', { repo: '<repo>', branch: '<branch>', base: null }, PROMPT_BOUNDARY).system}\n\n${withContext('', { plan: null, planNote: '<note>' }, PROMPT_BOUNDARY)}`;
   if (mode !== 'clarify') return text;
-  // Clarify's other wordings: without the plan and with no ticket rules, with the interview used up, and as a fix.
+  // Refine's other wordings: without the plan and with no ticket rules, with the interview used up, and as a fix.
   const ctx = (o: Partial<ClarifyContext>): ClarifyContext => ({ settings: DEFAULT_CLARIFY, withPlan: false, checks: [], rules: [], ...o });
   const other = (o: Partial<ClarifyContext>) => clarifyPrompt('<Toil project>', PLACEHOLDER, '<now>', PROMPT_BOUNDARY, ctx(o)).prompt;
   const fix = (rules: AssignedRule[]) => other({ held: rules });

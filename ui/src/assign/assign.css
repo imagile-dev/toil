@@ -112,7 +112,7 @@
 .agent-ask__question { font-weight: 600; }
 .agent-ask__options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .agent-ask__options .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--tint-ok); }
-/* A Clarify's interview: one form, a question a block, each with its suggestion, "Change it" and "I don't know". */
+/* A Refine's interview: one form, a question a block, each with its suggestion, "Change it" and "I don't know". */
 .agent-interview__list { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .agent-interview__q { display: grid; gap: 0.5rem; min-width: 0; }
 .agent-interview__question { font-weight: 500; }
@@ -160,10 +160,10 @@
 .assign-pick__note { grid-column: 2 / -1; margin: 0 0 0.25rem; }
 @media (max-width: 30rem) { .assign-pick { grid-template-columns: minmax(0, 1fr) auto; } .assign-pick__label { grid-column: 1 / -1; } .assign-pick__note { grid-column: 1 / -1; } }
 
-/* The item page's note while a Clarify of the item is under way, or its rewrite waits: the note and the way into its drawer. */
+/* The item page's note while a Refine of the item is under way, or its rewrite waits: the note and the way into its drawer. */
 .clarify-note { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; }
 
-/* A Clarify's interview: a field a question, the suggestion already in it; where it came from and "I don't know" under it. */
+/* A Refine's interview: a field a question, the suggestion already in it; where it came from and "I don't know" under it. */
 .agent-interview__head { display: flex; align-items: flex-start; gap: 0.25rem; }
 .agent-interview__head h3 { flex: 0 1 auto; min-width: 0; }
 .agent-interview__ask { display: flex; align-items: flex-start; gap: 0.25rem; }
@@ -174,14 +174,14 @@
 .agent-interview__under .btn { margin-left: auto; }
 .agent-interview__source { margin: 0; overflow-wrap: anywhere; }
 
-/* A Clarify rewrite's rules check: one line, then each rule it misses. */
+/* A Refine rewrite's rules check: one line, then each rule it misses. */
 .rules-check { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; }
 .rules-check p { margin: 0; }
 p.rules-check { display: block; }
 .rules-check .btn { vertical-align: middle; }
 .rules-check__missed { margin: 0; }
 
-/* A Clarify that returned its rewrite did its job: the label reads plainly, in the text colour. */
+/* A Refine that returned its rewrite did its job: the label reads plainly, in the text colour. */
 .agent-outcome--ready { color: var(--ink); }
 /* Verify, then commit, then push: the step that is next carries the accent colour, the others stay quiet. */
 .agent-order { margin: 0; color: var(--muted); }
@@ -193,7 +193,7 @@ p.rules-check { display: block; }
 .assign-actions--sticky { position: sticky; bottom: -1px; background: var(--surface); padding-block: 0.5rem; z-index: 1; }
 
 /*
- * Where an item stands (journey-strip.tsx): four tiles in a row, Clarify to Verify, each filled whole by its state's
+ * Where an item stands (journey-strip.tsx): four tiles in a row, Refine to Verify, each filled whole by its state's
  * tint (never a coloured stroke on one side), two by two on a phone. The drawer's copy is smaller, with its own run
  * framed all round.
  */
@@ -207,7 +207,7 @@ a.journey__open:focus-visible { outline: 2px solid var(--focus); outline-offset:
 .journey__state { font-size: 0.85rem; }
 .journey__step--not-started .journey__open { border-style: dashed; background: transparent; }
 .journey__step--not-started .journey__state { color: var(--muted); }
-/* A step the item never needed (Clarify on an item that reads Ready): no frame at all, so it never reads as one still to come. */
+/* A step the item never needed (Refine on an item that reads Ready): no frame at all, so it never reads as one still to come. */
 .journey__step--not-needed .journey__open { border-color: transparent; background: transparent; color: var(--muted); }
 .journey__step--not-needed .journey__state { overflow-wrap: normal; word-break: keep-all; }
 .journey__step--not-needed .journey__state .info-trigger { vertical-align: middle; }

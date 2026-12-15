@@ -1,5 +1,5 @@
 /**
- * The clarification labels Toil UI wrote in this session, so the Ready check shows an item as handed off the moment
+ * The refinement labels Toil UI wrote in this session, so the Ready check shows an item as handed off the moment
  * toil says the label went on, rather than after the next sync reads it back. Kept outside React, because the App
  * remounts after every sync and this mustn't, and keyed by Toil project, item and label, so changing the label
  * starts afresh. What the last sync read wins once it agrees; until then, toil's own word that it wrote the label is

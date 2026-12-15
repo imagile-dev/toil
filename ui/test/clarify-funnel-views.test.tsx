@@ -47,10 +47,10 @@ describe("the Ready check's funnel", () => {
     // Every item that needs more detail is counted, as the list's own tally counts it; the ones handed off are said apart.
     expect(step('detail').textContent).toContain('19 need more detail, 3 already labelled.');
     expect(document.querySelector('[data-verdict-tile="thin"] .readiness-tally-line__n')!.textContent).toBe('19');
-    expect(step('handed-off').textContent).toContain('needs-clarification on 4 items; 1 of them reads Ready now.');
+    expect(step('handed-off').textContent).toContain('to-refine on 4 items; 1 of them reads Ready now.');
     expect(step('ready').textContent).toContain('5 ready to start');
-    expect(row('SHOP-132').querySelector('[data-handed-off]')!.textContent).toBe('Labelled for clarification');
-    expect(row('SHOP-135').querySelector('[data-handed-off]')!.textContent).toBe('Still labelled for clarification');
+    expect(row('SHOP-132').querySelector('[data-handed-off]')!.textContent).toBe('Labelled to refine');
+    expect(row('SHOP-135').querySelector('[data-handed-off]')!.textContent).toBe('Still labelled to refine');
     // A checkbox on each row that needs more detail, none on the rest: never a button on every row.
     expect(row('SHOP-133').querySelector('[data-pick]')).not.toBeNull();
     expect(row('SHOP-135').querySelector('[data-pick]')).toBeNull();
@@ -80,14 +80,14 @@ describe("the Ready check's funnel", () => {
     await user.click(within(row('SHOP-132')).getByRole('checkbox'));
     const bar = screen.getByRole('region', { name: 'Picked items' });
     expect(bar.querySelector('.picked-bar__count')!.textContent).toBe('2 items picked');
-    await user.click(within(bar).getByRole('button', { name: 'Label for clarification' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Label for clarification' });
+    await user.click(within(bar).getByRole('button', { name: 'Label to refine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Label to refine' });
     const plan = [...dialog.querySelectorAll('[data-label-step]')].map((tr) => [tr.querySelector('.key')!.textContent, tr.lastElementChild!.textContent]);
     expect(plan).toEqual([
       ['Jira SHOP-132', 'Labelled already, left alone'],
-      ['Jira SHOP-133', '+ needs-clarification'],
+      ['Jira SHOP-133', '+ to-refine'],
     ]);
-    expect(dialog.querySelector('.apply__command code')!.textContent).toBe("toil jira issue label 'SHOP-133' --toil-project 'sample-team' --labels 'needs-clarification' --allow-write");
+    expect(dialog.querySelector('.apply__command code')!.textContent).toBe("toil jira issue label 'SHOP-133' --toil-project 'sample-team' --labels 'to-refine' --allow-write");
     // The sample writes nothing, and says so beside the button that would.
     expect(dialog.querySelector('[data-sample-cannot-write]')!.textContent).toMatch(/^This is sample data/);
     expect(within(dialog).getByRole('button', { name: 'Label 1 item' }).hasAttribute('disabled')).toBe(true);
@@ -99,7 +99,7 @@ describe("the Ready check's funnel", () => {
     await ready();
     await user.click(within(step('handed-off')).getByRole('button', { name: 'Remove the label' }));
     const dialog = await screen.findByRole('dialog', { name: 'Remove the label' });
-    expect([...dialog.querySelectorAll('[data-label-step]')].map((tr) => [tr.querySelector('.key')!.textContent, tr.lastElementChild!.textContent])).toEqual([['Jira SHOP-135', '− needs-clarification']]);
+    expect([...dialog.querySelectorAll('[data-label-step]')].map((tr) => [tr.querySelector('.key')!.textContent, tr.lastElementChild!.textContent])).toEqual([['Jira SHOP-135', '− to-refine']]);
     expect(within(dialog).getByRole('button', { name: 'Take it off 1 item' })).toBeTruthy();
   });
 
@@ -113,16 +113,16 @@ describe("the Ready check's funnel", () => {
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview rules={fixtureStandards()} assignments={fixtureAssignments({ delay: 1 })} labels={labels} />);
     await ready();
     await user.click(within(row('SHOP-133')).getByRole('checkbox'));
-    await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: 'Label for clarification' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Label for clarification' });
+    await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: 'Label to refine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Label to refine' });
     expect(dialog.querySelector('[data-sample-cannot-write]')).toBeNull();
     expect(dialog.textContent).toContain('Nothing is written until you press Label 1 item.');
     await user.click(within(dialog).getByRole('button', { name: 'Label 1 item' }));
     expect((await within(dialog).findByRole('status')).textContent).toBe('Labelled 1 item. The next sync reads it back.');
-    expect(sent).toEqual([{ items: [expect.stringContaining('SHOP-133')], label: 'needs-clarification', action: 'add' }]);
+    expect(sent).toEqual([{ items: [expect.stringContaining('SHOP-133')], label: 'to-refine', action: 'add' }]);
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
     // Handed off now: said under its verdict, counted in its step, and its pick cleared.
-    await waitFor(() => expect(row('SHOP-133').querySelector('[data-handed-off]')!.textContent).toBe('Labelled for clarification'));
+    await waitFor(() => expect(row('SHOP-133').querySelector('[data-handed-off]')!.textContent).toBe('Labelled to refine'));
     expect(step('handed-off').textContent).toContain('on 5 items');
     expect(step('detail').textContent).toContain('19 need more detail, 4 already labelled.');
     expect(document.querySelector('.picked-bar__line')).toBeNull();
@@ -135,8 +135,8 @@ describe("the Ready check's funnel", () => {
     await ready();
     const box = await waitFor(() => screen.getByRole('table').querySelector<HTMLElement>('[data-pick]')!);
     await user.click(within(box).getByRole('checkbox'));
-    await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: /Clarify with AI agent/ }));
-    expect((await screen.findByText(/^Asked Codex to clarify one item\./)).textContent).toMatch(/each waits for your answers under AI agents\.$/);
+    await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: /Refine with AI agent/ }));
+    expect((await screen.findByText(/^Asked Codex to refine one item\./)).textContent).toMatch(/each waits for your answers under AI agents\.$/);
     expect((await api.list('card-payments')).assignments.filter((a) => a.mode === 'clarify' && a.id.startsWith('sample-new-'))).toHaveLength(1);
   });
 
@@ -159,9 +159,9 @@ describe("the Ready check's funnel", () => {
     };
     await open('#/project/sample-team/command-center', { rules: fixtureStandards(), assignments: api });
     await ready();
-    await user.click(within(step('handed-off')).getByRole('button', { name: 'Menu for the clarification label' }));
+    await user.click(within(step('handed-off')).getByRole('button', { name: 'Menu for the refinement label' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Change the label…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'The clarification label' });
+    const dialog = await screen.findByRole('dialog', { name: 'The refinement label' });
     const field = within(dialog).getByRole('textbox', { name: 'Label' });
     await user.clear(field);
     await user.type(field, 'ask owner');

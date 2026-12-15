@@ -4,12 +4,12 @@
  * SDK loading, environment allowlist and usage ledger as a question in the
  * Ask pane (#295). Per step:
  *
- * - **clarify**, **plan** and **investigate** read. They get the toil project's read-only
+ * - **clarify** (Refine), **plan** and **investigate** read. They get the toil project's read-only
  *   tools (the cache's owi_* and pr_* tools, toil's live reads,
  *   proposal_fields) and, where Toil UI has its own copy of the code, the
  *   read-only code tools over it; no shell, no file writes. Plan's ```plan
- *   block, and a Clarify's that plans in the same run, goes where the toil
- *   project keeps plans (plans.ts). Clarify also has `interview`, and is told
+ *   block, and a Refine's that plans in the same run, goes where the toil
+ *   project keeps plans (plans.ts). Refine also has `interview`, and is told
  *   the readiness checks the item misses and the team's ticket rules, each
  *   fenced as data. Investigate's
  *   report becomes a "post as a comment" proposal.
@@ -396,7 +396,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       const interviewed = feedback.interviewed();
       if (a.mode === 'investigate' && report.parts.length && !asked) proposals.push(commentProposal(a.toilProject, item, commentText(report.parts, by), writes));
 
-      // Plan, and a Clarify that plans: the plan goes where the toil project keeps plans, as far as Toil UI may on its own.
+      // Plan, and a Refine that plans: the plan goes where the toil project keeps plans, as far as Toil UI may on its own.
       if (planning) {
         if (planned.plan) {
           const stored = await storePlan({ storage, dataDir: o.dataDir, toilProject: a.toilProject, item, text: planned.plan, date, worktree: tree?.folder ?? null, noWorktree: noTree, writes, run });
@@ -440,7 +440,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
 }
 
 /**
- * What a Clarify is told about the item beside its text: the readiness checks it misses, and the toil project's ticket
+ * What a Refine is told about the item beside its text: the readiness checks it misses, and the toil project's ticket
  * rules with the AI agent's verdict on this item where there is one. Both are worked out from tracker text, so both reach
  * the agent fenced as data. Rules that couldn't be read are left out rather than guessed at (principle 12).
  */
@@ -488,7 +488,7 @@ export function taskActions(o: TaskActionOptions) {
     async findings({ toilProject, item, mode, repo, others, withPlan }: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[]; withPlan?: boolean }): Promise<Finding[]> {
       const out = findingsFor({ item, mode, items: o.items(toilProject) ?? [item], others, repo });
       const task = await o.task(toilProject);
-      // A Clarify that goes on to the plan keeps it where a Plan would: the run's own choice, else the Toil project's default.
+      // A Refine that goes on to the plan keeps it where a Plan would: the run's own choice, else the Toil project's default.
       const needsTree = worksInCode(mode) || ((mode === 'plan' || (mode === 'clarify' && (withPlan ?? clarifyOf(task).withPlan))) && task.storage === 'repo');
       const repos = needsTree ? await o.code.taskRepos(toilProject) : [];
       const mine = repos.find((r) => r.name === repo) ?? (repo === null && repos.length === 1 ? repos[0] : undefined);

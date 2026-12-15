@@ -9,7 +9,7 @@
  *
  * A call it has no answer for gets the envelope a real refusal would be
  * (`ok: false`, a message and a fix), never a throw, and so does any call that
- * isn't read-only, but two kinds of write: the clarification label's
+ * isn't read-only, but two kinds of write: the refinement label's
  * (`LABEL_WRITES`), and a proposal's `jira issue update`, which the sample keeps
  * and lays over every Jira search after it (fixtures/sample-writes.ts). Every call is recorded, which is how
  * the tests know each panel asked only for what it shows. It returns exactly
@@ -168,17 +168,17 @@ function refusal(command: string, code: 'INVALID_INPUT' | 'WRITE_DISABLED', mess
 }
 
 /**
- * The clarification label's writes (the Backlog's funnel): one of each command Toil UI's server runs to label an item
+ * The refinement label's writes (the Backlog's funnel): one of each command Toil UI's server runs to label an item
  * or take the label off, with the data each returns. The preview never sends them (its label screen shows the plan and
  * writes nothing), so `fixtureExecute` answers these only to a call that passes `allowWrite` and not `readOnly`, as the
  * server's label service does; its tests run on them, and test/registry.test.ts holds each to the real command.
  */
 export const LABEL_WRITES: Canned[] = [
-  { command: 'jira issue label', input: { toilProject: team, key: 'SHOP-133', labels: 'needs-clarification' }, data: { updated: 'SHOP-133', labelsAdded: ['needs-clarification'] }, ...at(team, 'jira') },
-  { command: 'jira issue unlabel', input: { toilProject: team, key: 'SHOP-135', labels: 'needs-clarification' }, data: { updated: 'SHOP-135', labelsRemoved: ['needs-clarification'] }, ...at(team, 'jira') },
-  { command: 'github issue label', input: { toilProject: checkout, owner: GH.owner, repo: GH.repo, number: '41', label: ['needs-clarification'] }, data: [{ name: 'needs-clarification' }], ...at(checkout, 'github') },
-  { command: 'ado work-item tag', input: { toilProject: settle, id: '153', tags: 'needs-clarification' }, data: { id: 153, fields: { 'System.Tags': 'needs-clarification' } }, ...at(settle, 'ado') },
-  { command: 'ado work-item untag', input: { toilProject: settle, id: '153', tags: 'needs-clarification' }, data: { id: 153, fields: {} }, ...at(settle, 'ado') },
+  { command: 'jira issue label', input: { toilProject: team, key: 'SHOP-133', labels: 'to-refine' }, data: { updated: 'SHOP-133', labelsAdded: ['to-refine'] }, ...at(team, 'jira') },
+  { command: 'jira issue unlabel', input: { toilProject: team, key: 'SHOP-135', labels: 'to-refine' }, data: { updated: 'SHOP-135', labelsRemoved: ['to-refine'] }, ...at(team, 'jira') },
+  { command: 'github issue label', input: { toilProject: checkout, owner: GH.owner, repo: GH.repo, number: '41', label: ['to-refine'] }, data: [{ name: 'to-refine' }], ...at(checkout, 'github') },
+  { command: 'ado work-item tag', input: { toilProject: settle, id: '153', tags: 'to-refine' }, data: { id: 153, fields: { 'System.Tags': 'to-refine' } }, ...at(settle, 'ado') },
+  { command: 'ado work-item untag', input: { toilProject: settle, id: '153', tags: 'to-refine' }, data: { id: 153, fields: {} }, ...at(settle, 'ado') },
 ];
 
 export interface FixtureExecute {
@@ -195,7 +195,7 @@ export function fixtureExecute(canned: Canned[] = CANNED, writes: Canned[] = LAB
     const hit = answers.get(callKey(command, input));
     const asWrite = options.readOnly !== true && input.allowWrite === true;
     const write = asWrite ? written.get(callKey(command, input)) : undefined;
-    // A proposal's own write (a Clarify's rewrite, a rule fix): kept by the sample, never sent anywhere (fixtures/sample-writes.ts).
+    // A proposal's own write (a Refine's rewrite, a rule fix): kept by the sample, never sent anywhere (fixtures/sample-writes.ts).
     const kept = asWrite && !write ? sampleWrite(command, input, VERSION) : null;
     const result = write
       ? envelope(write)

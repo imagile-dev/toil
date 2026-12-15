@@ -392,3 +392,31 @@ the drawer and the AI agents panel. Each finding, and the default taken where th
   the funnel's figures already carried their words.
 - **A bulk press's result sits under the stage pressed**: Plan's under Ready, Clarify's under Needs more detail. Plan's
   line says each plan "waits under AI agents".
+
+## Clarify is called Refine, and the label is to-refine
+
+The maintainer's call, 2026-12-15: shorter names.
+
+- **The first agent step is called Refine** in everything a person reads or types: the step strip (Refine, Plan,
+  Implement, Verify), the start screen and its picker, the panel and card lines, the command palette, the Backlog's
+  funnel ("Refine with AI agent", "Label to refine", "Done by Refine", "Being refined"), the help topics, the settings
+  ("How items are refined", "Change how Refine asks"), the agent's prompt that settings shows, and the docs. Where the
+  old word was a noun for the label it became "the refinement label". Classify is a different feature and keeps its
+  name; "Needs more detail" stays the funnel stage's name.
+- **The internal id stays `clarify`**: the `AssignMode` value, assignments and task settings stored in Toil UI's data
+  folder, the `clarify` key in task settings, the TypeScript names and file names, CSS classes, test hooks and help
+  topic ids. A stored `refine` already means a plan (records from before #697), so renaming the id would read those
+  records wrong, and it would force a migration of stored data for a word nobody sees. `ui/src/assign/model.ts` says
+  so where `AssignMode` and `MODES` are defined.
+- **`refine` is read two ways, by where it comes from.** A stored record whose mode is `refine` still reads as a plan
+  (`modeOf`, `stepOf`). What someone asks for now reads `refine` as the Refine step (`askedModeOf`): a tracker label
+  `agent:refine` queues Refine, and `agent:clarify` keeps queueing it too; a request to the server (the page or a
+  script) with mode `refine` starts Refine, not a plan. The server's fixes name the steps as `refine, plan, implement,
+  verify or investigate`.
+- **The label the Backlog hands an item back with defaults to `to-refine`** (it was `needs-clarification`). The
+  setting is still `clarificationLabel`, and a label a person saved is kept. An item labelled with the old default
+  before this change no longer reads as handed off unless the Toil project's label is set back to
+  `needs-clarification`; Toil UI is beta, and nothing migrates a tracker's labels on its own.
+- **The shipped skill's workflow page is `workflows/refine.md`** (`job: refine`, "Refine a work item"), renamed from
+  `workflows/clarify.md`, so its MCP resource is `toil://skill/workflows/refine`. Toil UI runs the same job as its
+  Refine step, and has no job page for it.

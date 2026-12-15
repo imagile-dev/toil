@@ -98,7 +98,7 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
     branchWaits(a) === 'commit' ? 'change to commit' : branchWaits(a) === 'push' ? 'branch to push' : '',
     a.state === 'needs-you' && rewrite ? 'rewrite to apply' : '',
     a.state === 'needs-you' && pendingN ? `${pendingN} ${noun(pendingN, 'change', 'changes')} to apply` : '',
-    // What a Clarify couldn't settle is still unknown; nobody is being asked.
+    // What a Refine couldn't settle is still unknown; nobody is being asked.
     a.state === 'needs-you' && a.questions.length ? (a.mode === 'clarify' ? `${a.questions.length} still unknown` : `${a.questions.length} ${noun(a.questions.length, 'question', 'questions')}`) : '',
   ].filter(Boolean);
   const canRenew = Boolean(a.stale && api && !api.disabled && !renewRefusal(a));

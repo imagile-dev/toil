@@ -9,7 +9,7 @@ import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { item, open, resetBrowserState, violations } from './views-kit.tsx';
 
 /**
- * Clarify, Plan, Implement, Verify as one journey (#709): the item page's strip and its one next action, the start
+ * Refine, Plan, Implement, Verify as one journey (#709): the item page's strip and its one next action, the start
  * screen that opens on the item's next step and straight on the yes where the rest is settled, the drawer's next step
  * that points to a run already made rather than offer it twice, and Verify's What's next (commit, push, code review).
  * In Crate, the theme for work.
@@ -46,7 +46,7 @@ describe("the item page's strip", () => {
     // One accent control, the next step, with the agent mark; Send to AI agent stays for any other step.
     const accents = part.querySelectorAll('.btn--accent');
     expect(accents).toHaveLength(1);
-    expect(accents[0]!.textContent).toBe('Clarify it…');
+    expect(accents[0]!.textContent).toBe('Refine it…');
     expect(accents[0]!.querySelector('[data-agent-mark]')).not.toBeNull();
     expect(within(part).getByRole('button', { name: 'Send to AI agent' })).toBeTruthy();
     // No toil id anywhere in the part.
@@ -54,12 +54,12 @@ describe("the item page's strip", () => {
     expect(await violations(container)).toEqual([]);
   }, 20_000);
 
-  it('starts Clarify from the next step, and offers to take the queued Plan off, since this Clarify writes the plan', async () => {
+  it('starts Refine from the next step, and offers to take the queued Plan off, since this Refine writes the plan', async () => {
     const api = fixtureAssignments({ delay: 0 });
     await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: api });
     const { part } = await strip();
-    await userEvent.click(within(part).getByRole('button', { name: /^Clarify it/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Clarify PAY-107' });
+    await userEvent.click(within(part).getByRole('button', { name: /^Refine it/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
     const drop = await within(dialog).findByRole('checkbox', { name: 'Take the queued Plan off the queue' }, { timeout: 4000 });
     expect((drop as HTMLInputElement).checked).toBe(true);
     expect(dialog.querySelector('[data-findings] , .assign-found')!.textContent).toContain('A Plan is queued for PAY-107, asked for by the tracker.');
@@ -115,8 +115,8 @@ describe('the strip on the item page, once a step ran (#709)', () => {
   }, 20_000);
 });
 
-describe('a Clarify on an item that reads Ready, and a rewrite once applied (#709)', () => {
-  it('reads Clarify as not needed, apart from not started, with why one hover away', async () => {
+describe('a Refine on an item that reads Ready, and a rewrite once applied (#709)', () => {
+  it('reads Refine as not needed, apart from not started, with why one hover away', async () => {
     // Ready by every check and the ticket rules, read: until the rules are read, nobody can say it was not needed.
     await open(item('card-payments', 'corp-jira:PAY-101'), { assignments: fixtureAssignments({ delay: 0 }), rules: fixtureStandards() });
     const { steps } = await strip();

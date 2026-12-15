@@ -1,8 +1,8 @@
 /**
  * What Toil UI keeps for one toil project's agent work (#697): where its
  * plans go, whether an agent may build and test in a sandbox there, the
- * project instructions a person saved, how its items are clarified (an
- * interview guide, and whether Clarify plans in the same run; what a good
+ * project instructions a person saved, how its items are refined (an
+ * interview guide, and whether Refine plans in the same run; what a good
  * item holds is the toil project's ticket rules, never a setting here), and
  * the label the Backlog hands an item back with. One file in Toil UI's own data folder,
  * `toil-project-tasks.json`, never in a toil project and never in a
@@ -29,8 +29,8 @@ const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "s
 const clarifyShape = 'Send "clarify": { "guide": "<text>" | null, "withPlan": true | false }, either of them.';
 
 /**
- * Clarify's settings from a file: anything that doesn't fit is the default, and nothing over its length is kept. A file
- * from before the ticket rules became Clarify's one definition of a good item also holds `story`, `criteria` and
+ * Refine's settings from a file: anything that doesn't fit is the default, and nothing over its length is kept. A file
+ * from before the ticket rules became Refine's one definition of a good item also holds `story`, `criteria` and
  * `always`; they are read past, and dropped at the next save.
  */
 function readClarify(v: unknown): ClarifySettings {
@@ -43,9 +43,9 @@ function readClarify(v: unknown): ClarifySettings {
   };
 }
 
-/** Clarify's settings as a page sent them, over what is saved: refused, never trimmed to fit, when one is wrong. */
+/** Refine's settings as a page sent them, over what is saved: refused, never trimmed to fit, when one is wrong. */
 function setClarify(current: ClarifySettings, input: unknown, at: string): ClarifySettings {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new AssignError('clarify is an object of Clarify settings.', clarifyShape);
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new AssignError('clarify is an object of Refine settings.', clarifyShape);
   const i = input as Record<string, unknown>;
   // Only guide and withPlan are kept: the formats and always-ask questions moved to the ticket rules, so a page from
   // before that sends them changes nothing it can't see.
@@ -131,7 +131,7 @@ export class TaskSettingsStore {
       if (label !== null && typeof label !== 'string') throw new AssignError('clarificationLabel is text, or null for the default.', shape);
       const text = typeof label === 'string' ? label.trim() : '';
       const problem = text ? labelProblem(text) : null;
-      if (problem) throw new AssignError(problem, 'Type the label as your tracker shows it, such as needs-clarification.');
+      if (problem) throw new AssignError(problem, 'Type the label as your tracker shows it, such as to-refine.');
       next.clarificationLabel = text || null;
     }
     if ('clarify' in input) next.clarify = setClarify(next.clarify ?? DEFAULT_CLARIFY, input.clarify, this.now());

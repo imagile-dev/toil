@@ -427,7 +427,7 @@ describe('the server (#657)', () => {
     expect((await service.judge('card-payments', { items: ['corp-jira:PAY-107'] })).judged).toBe(1);
   });
 
-  it("checks a Clarify's rewrite laid over the item, in one call that stores nothing, and refuses an answer it can't read", async () => {
+  it("checks a Refine's rewrite laid over the item, in one call that stores nothing, and refuses an answer it can't read", async () => {
     const prompts: string[] = [];
     const keeper = memoryVerdicts();
     const service = new StandardsService({ execute: toil(() => ['gherkin']), items: () => cards.items, keeper, agents: agent(prompts), timeLimitMs: () => 60_000, now: () => '2026-10-13T09:00:00.000Z' });
@@ -555,7 +555,7 @@ describe('Fix with AI agent in the queue (#657)', () => {
     const f = ruleIn(reading, 'corp-jira:PAY-103', 'acceptance-checklist', 'checklist')!;
     expect(a.rules).toEqual([{ standard: 'acceptance-checklist', rule: 'checklist', name: 'Acceptance criteria as a checklist', text: f.text, reason: f.verdict!.reason, quote: f.verdict!.quote, by: SAMPLE_JUDGE }]);
     expect(q.get(a.id).transcript[0]!.title).toContain('to meet the ticket rule "Acceptance criteria as a checklist"');
-    // Asked for as a plan, from a page written before Clarify took the fix in, it is a Clarify, and plans nothing.
+    // Asked for as a plan, from a page written before Refine took the fix in, it is a Refine, and plans nothing.
     expect(a.mode).toBe('clarify');
     expect(a.withPlan).toBeUndefined();
   });
@@ -567,7 +567,7 @@ describe('Fix with AI agent in the queue (#657)', () => {
     await expect(ask(queue(async () => found(verdict('unsure'))).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('was unsure') });
     await expect(ask(queue(async () => found(null)).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("isn't judged"), fix: expect.stringContaining('Check with AI agent') });
     await expect(ask(queue(async () => null).q)).rejects.toMatchObject({ status: 409 });
-    await expect(ask(queue().q, 'scenarios', 'investigate')).rejects.toThrow('is a Clarify');
+    await expect(ask(queue().q, 'scenarios', 'investigate')).rejects.toThrow('is a Refine');
     const none = new AssignmentQueue({ keeper: memoryKeeper(), runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }], preferred: () => 'codex', run: () => new Promise<RunResult>(() => undefined) }, items: () => cards.items, people: async () => [], repos: async () => [], apply: async () => ({}) as never, settings: () => ({ concurrent: 0, timeLimitMinutes: 20 }), now: () => 'x', newId: () => 'fix-none-0001' });
     await expect(ask(none)).rejects.toMatchObject({ status: 404 });
   });
@@ -600,7 +600,7 @@ describe('Fix with AI agent in the queue (#657)', () => {
 describe('the prompts (#657)', () => {
   const rule: AssignedRule = { standard: 'gherkin', rule: 'scenarios', name: 'Acceptance criteria as Given/When/Then', text: 'This rule is for stories.\nState the criteria as Given, When, Then lines.', reason: 'No scenarios in the description.', quote: 'Refunds should appear.', by: 'Codex' };
   const p103: WorkItem = item('corp-jira:PAY-103');
-  // A fix is a Clarify held to the rules the item missed.
+  // A fix is a Refine held to the rules the item missed.
   const fix = (rules: AssignedRule[]) => clarifyPrompt('card-payments', p103, 'now', 'b0undary', { settings: DEFAULT_CLARIFY, withPlan: false, checks: [], rules: [], held: rules });
 
   it("tells the fixing agent the rule's name, text, and the agent's reason and quote, asks for exactly one proposal, and to invent nothing", () => {
@@ -647,7 +647,7 @@ describe('the prompts (#657)', () => {
     expect(system).not.toContain('reads like an instruction');
   });
 
-  it("is in Clarify's fingerprint with placeholders only, so a team's rule never moves the hash", () => {
+  it("is in Refine's fingerprint with placeholders only, so a team's rule never moves the hash", () => {
     expect(modePromptText('clarify')).toContain('name: <rule name 1>');
     expect(modePromptText('clarify')).toContain('name: <rule name 2>');
     expect(modePromptText('clarify')).toContain('Invent nothing');

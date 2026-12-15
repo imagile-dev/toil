@@ -16,7 +16,7 @@
  * story, Acceptance criteria as a checklist, Bug repro) as one press, which runs
  * the same `projects standards set` (principle 13): toil itself never picks
  * them. `#/settings/rules/<toil project>` opens the page on that Toil project,
- * and `…/+add` with a new set of rules open to write, which is where Clarify's
+ * and `…/+add` with a new set of rules open to write, which is where Refine's
  * "Add a rule" lands.
  * Whether an item meets a rule is the person's AI agent's reading, on its own
  * press on Tickets or an item's page; nothing here asks it. The page never
@@ -268,7 +268,7 @@ function UseRules({ config, standards, initial = null, added = null }: { config:
 }
 
 /** The library of sets, one press in: "Your rule sets", with New set of rules at its top, then each set. */
-function Library({ config, list, onSaved, addFor = null }: { config: ConfigApi; list: StandardSummary[]; onSaved: (name?: string) => void; /** Opened from Clarify's Add a rule: a new set for this Toil project, with one rule to write. */ addFor?: string | null }) {
+function Library({ config, list, onSaved, addFor = null }: { config: ConfigApi; list: StandardSummary[]; onSaved: (name?: string) => void; /** Opened from Refine's Add a rule: a new set for this Toil project, with one rule to write. */ addFor?: string | null }) {
   const [drafting, setDrafting] = useState<Draft | null>(() => (addFor === null ? null : { name: setNameFor(addFor), description: '', rules: [{ id: 'new-rule', name: '', text: '' }], fresh: true, unsaved: ['new-rule'] }));
   const editor = useRef<HTMLDivElement>(null);
   // Opened to write a rule, the editor is the one focus: brought into view, with its first field ready.
@@ -365,7 +365,7 @@ function StandardCard({ config, standard, onSaved }: { config: ConfigApi; standa
 }
 
 /** Editing a set: its name (new ones only), description, and each rule's name and instructions, with rules added from a starter or blank. */
-function Editor({ config, draft: start, copyOf = null, onCancel, onSaved, forProject = null }: { config: ConfigApi; draft: Draft; copyOf?: string | null; onCancel: () => void; onSaved: (name: string) => void; /** Written for this Toil project (Clarify's Add a rule): the lede says what happens after Save. */ forProject?: string | null }) {
+function Editor({ config, draft: start, copyOf = null, onCancel, onSaved, forProject = null }: { config: ConfigApi; draft: Draft; copyOf?: string | null; onCancel: () => void; onSaved: (name: string) => void; /** Written for this Toil project (Refine's Add a rule): the lede says what happens after Save. */ forProject?: string | null }) {
   const [d, setD] = useState<Draft>({ ...start, unsaved: start.unsaved ?? [] });
   const [starter, setStarter] = useState('');
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -417,7 +417,7 @@ function Editor({ config, draft: start, copyOf = null, onCancel, onSaved, forPro
       </h3>
       {forProject && d.fresh && (
         <p className="note" data-rules-edit-for={forProject}>
-          A rule Clarify should always ask about goes here, such as "Says whether it ships behind a feature flag". Once saved, it is ticked for {forProject} above: press Use these rules to hold its items to it.
+          A rule Refine should always ask about goes here, such as "Says whether it ships behind a feature flag". Once saved, it is ticked for {forProject} above: press Use these rules to hold its items to it.
         </p>
       )}
       {d.fresh && <TextField label="Name" value={d.name} onChange={(v) => set({ name: v.trim() })} required placeholder="team-stories" hint="Lowercase letters, digits and hyphens. A Toil project names the set by it." />}

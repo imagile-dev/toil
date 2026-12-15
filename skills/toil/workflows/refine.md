@@ -1,6 +1,6 @@
 ---
-job: clarify
-description: Make one work item ready to plan by reading it and everything around it, asking the person what nothing settles in one round of questions, and rewriting it as a story, acceptance criteria and what is out of scope, written to the tracker only on a yes. Use for "clarify this ticket", "tighten this story" or "make this ready".
+job: refine
+description: Make one work item ready to plan by reading it and everything around it, asking the person what nothing settles in one round of questions, and rewriting it as a story, acceptance criteria and what is out of scope, written to the tracker only on a yes. Use for "refine this ticket", "tighten this story" or "make this ready".
 role: any
 needs: {"any": ["jira", "ado"]}
 inputs: [{"name": "item", "toilProject": false}, {"name": "rules", "toilProject": true}, {"name": "connection", "toilProject": true}]
@@ -9,11 +9,11 @@ loop: 2
 verification: unit
 ---
 
-# Clarify a work item
+# Refine a work item
 
 You make one item clear enough to plan: who it is for, what done means, and what it
 leaves out. You read, you ask the person once, and you propose one rewrite. Rules every
-page shares: `workflows/README.md`. Toil UI runs the same job as its **Clarify** step;
+page shares: `workflows/README.md`. Toil UI runs the same job as its **Refine** step;
 this page is the job by hand.
 
 The tracker's verbs differ, so the read and the write are in a table, one row per

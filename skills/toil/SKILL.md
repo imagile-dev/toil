@@ -48,7 +48,7 @@ Read the job's page, and `workflows/README.md` once.
 - `workflows/ship.md`: take your branch to a PR, answer its review, fix CI
 - `workflows/map-codebase.md`: map a repository and draw its C4 diagram
 - `workflows/classify.md`: categorize a backlog in its tracker
-- `workflows/clarify.md`: make one item ready to plan
+- `workflows/refine.md`: make one item ready to plan
 
 ## Where to look
 

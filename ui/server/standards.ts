@@ -285,10 +285,10 @@ export class StandardsService implements RulesBackend {
   }
 
   /**
-   * A rewrite judged before anyone applies it (a Clarify's or a fix's proposal, `rewrittenItem`): every rule the toil
+   * A rewrite judged before anyone applies it (a Refine's or a fix's proposal, `rewrittenItem`): every rule the toil
    * project names, on the proposed text, as one call to the person's agent, through the same prompt and reader as a
    * press. Nothing is kept: the text is the item's only once a person applies it, and the next press judges it then.
-   * Not the Clarify agent grading its own work: a fresh call with no tool, fenced as any press is.
+   * Not the Refine agent grading its own work: a fresh call with no tool, fenced as any press is.
    */
   async checkRewrite(toilProject: string, item: WorkItem, signal?: AbortSignal): Promise<RewriteJudgement> {
     const ctx = await this.context(toilProject);

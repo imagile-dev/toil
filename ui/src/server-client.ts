@@ -648,7 +648,7 @@ export function httpHiddenBlockers(base = './'): HiddenBlockersApi {
   };
 }
 
-/** The clarification label over the server: a Toil project, the items by id, the label and add or remove, nothing else. */
+/** The refinement label over the server: a Toil project, the items by id, the label and add or remove, nothing else. */
 export function httpLabels(base = './'): LabelsApi {
   return {
     apply: async (toilProject, request) => {

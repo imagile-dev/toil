@@ -376,7 +376,7 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
   const can = canMove(item);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: dragId(lane, item.id), disabled: !can.ok || moving, attributes: { role: 'group', ...(can.ok ? { roleDescription: 'draggable card' } : {}) } });
   const [assigning, setAssigning] = useState(false);
-  // The step the start screen opens on: Clarify from the card's first step, else the form's own default.
+  // The step the start screen opens on: Refine from the card's first step, else the form's own default.
   const [assignMode, setAssignMode] = useState<AssignMode | undefined>(undefined);
   const [reclassifying, setReclassifying] = useState(false);
   const { api: classifyApi } = useClassify();
@@ -475,10 +475,10 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
               Change its category…
             </MenuItem>
           ) : null}
-          {/* The first step a card can take: Clarify, before anyone plans an item that isn't started. */}
+          {/* The first step a card can take: Refine, before anyone plans an item that isn't started. */}
           {assignments && item.statusCategory === 'TODO' ? (
             <MenuItem id="clarify" className="menu-item">
-              Clarify with AI agent…
+              Refine with AI agent…
             </MenuItem>
           ) : null}
           {assignments ? (

@@ -58,8 +58,8 @@ describe('the rule rows on an item (#657)', () => {
     expect(document.querySelector('[data-rule-state="unjudged"]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Check with AI agent' }));
     await waitFor(() => expect(ruleRows()[0]).toMatch(/Missed: .*scripted agent's reading/));
-    // The item needs more detail, so the panel offers one Clarify, which reads every rule it misses, rather than a Fix on the row.
-    expect(within(panel('Ready for an agent?')).getByRole('button', { name: 'Clarify with AI agent' })).toBeTruthy();
+    // The item needs more detail, so the panel offers one Refine, which reads every rule it misses, rather than a Fix on the row.
+    expect(within(panel('Ready for an agent?')).getByRole('button', { name: 'Refine with AI agent' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Fix with AI agent/ })).toBeNull();
   });
 
@@ -103,16 +103,16 @@ describe('the rule rows on an item (#657)', () => {
     await waitFor(() => expect(document.body.textContent).toContain('Rewrite the acceptance criteria of PAY-103 to meet "Acceptance criteria as a checklist"'), { timeout: 4000 });
   });
 
-  it('offers one Clarify on an item that needs more detail, in place of a Fix on each rule it misses, and starts it on Clarify', async () => {
+  it('offers one Refine on an item that needs more detail, in place of a Fix on each rule it misses, and starts it on Refine', async () => {
     await open(item('card-payments', 'corp-jira:PAY-104'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await waitFor(() => expect(document.querySelector('[data-rule-group="bug-repro"]')).not.toBeNull());
     const group = document.querySelector<HTMLElement>('[data-rule-group="bug-repro"]')!;
     expect(within(group).queryAllByRole('button', { name: /Fix/ })).toEqual([]);
     const box = panel('Ready for an agent?');
     expect(box.querySelector('.readiness-verdict')!.textContent).toContain('Needs more detail');
-    await userEvent.click(within(box).getByRole('button', { name: 'Clarify with AI agent' }));
+    await userEvent.click(within(box).getByRole('button', { name: 'Refine with AI agent' }));
     // The press named the step: the dialog is titled for it, with the step as one line.
-    const dialog = await screen.findByRole('dialog', { name: 'Clarify PAY-104' });
+    const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-104' });
     expect(dialog.querySelector('[data-assign-step="clarify"]')).not.toBeNull();
   });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * From Clarify to Plan on the Backlog, in Crate (#709's follow-up): the items whose Clarify waits on the person said in
- * the funnel and marked in their row, never offered a second Clarify; Needs more detail counted as the list's tally
+ * From Refine to Plan on the Backlog, in Crate (#709's follow-up): the items whose Refine waits on the person said in
+ * the funnel and marked in their row, never offered a second Refine; Needs more detail counted as the list's tally
  * counts it; Plan N with AI agent, the agent named on hover; a bulk result as one line, its fix beside it and each
  * item's reason one press in; Pick from the list landing on the list; and the board opened from the Backlog going back
  * there. A flow chart with no swim lanes, signed off by everyone it passes through.
@@ -54,7 +54,7 @@ async function settled(api: AssignmentsApi, id: string) {
 }
 
 describe("the funnel's waiting stage", () => {
-  it('says the items whose Clarify waits on your answers, opens the run, marks the row and offers no second Clarify', async () => {
+  it('says the items whose Refine waits on your answers, opens the run, marks the row and offers no second Refine', async () => {
     const api = fixtureAssignments({ delay: 1 });
     const item = await idOf('SHOP-133');
     const a = await api.assign({ toilProject: 'sample-team', item, mode: 'clarify', adapter: 'codex' });
@@ -67,7 +67,7 @@ describe("the funnel's waiting stage", () => {
     const answer = within(step('detail')).getByRole('link', { name: 'Answer the questions' });
     expect(answer.getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
     expect(answer.classList.contains('btn')).toBe(true);
-    // The row says so, as the step that opens it, and has no checkbox: it is opened, not clarified again.
+    // The row says so, as the step that opens it, and has no checkbox: it is opened, not refined again.
     const mark = row('SHOP-133').querySelector<HTMLAnchorElement>('[data-clarify-wait]')!;
     expect(mark.dataset.clarifyWait).toBe('answers');
     expect(mark.textContent).toBe('Waiting on your answers for SHOP-133');
@@ -95,10 +95,10 @@ describe("the funnel's waiting stage", () => {
     expect(row('SHOP-133').querySelector('[data-clarify-wait]')!.textContent).toMatch(/^Rewrite to apply/);
   }, 20_000);
 
-  it('offers Open it for an item a bulk Clarify left alone, by its key', async () => {
+  it('offers Open it for an item a bulk Refine left alone, by its key', async () => {
     const user = userEvent.setup();
     const base = fixtureAssignments({ delay: 1 });
-    // Its Clarify started elsewhere (another tab, the item's own page) after it was picked here, before this page heard.
+    // Its Refine started elsewhere (another tab, the item's own page) after it was picked here, before this page heard.
     const a = await base.assign({ toilProject: 'sample-team', item: await idOf('SHOP-133'), mode: 'clarify', adapter: 'codex' });
     let heard = false;
     const api: AssignmentsApi = { ...base, list: async (d, o) => {
@@ -109,9 +109,9 @@ describe("the funnel's waiting stage", () => {
     await ready();
     await user.click(within(row('SHOP-133')).getByRole('checkbox'));
     heard = true;
-    await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: /Clarify with AI agent/ }));
+    await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: /Refine with AI agent/ }));
     const result = await found('[data-bulk-result]');
-    expect(result.querySelector('.bulk-result__line')!.textContent).toMatch(/^Nothing new started: leaving 1 whose Clarify is already under way or waiting on you, or that an AI agent took further\./);
+    expect(result.querySelector('.bulk-result__line')!.textContent).toMatch(/^Nothing new started: leaving 1 whose Refine is already under way or waiting on you, or that an AI agent took further\./);
     const openIt = within(result).getByRole('link', { name: /^Open it ?\(SHOP-133: Waiting on your answers\)$/ });
     expect(openIt.getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
     // In the page's flow, never inside the bar that floats over the list.

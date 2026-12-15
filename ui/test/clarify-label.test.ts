@@ -1,6 +1,6 @@
 /**
- * The clarification label off screen: the plan the page shows and the server runs, the server's label service over the
- * fixture's execute, the setting kept with the Toil project's task settings, and the batch Clarify. One label, four
+ * The refinement label off screen: the plan the page shows and the server runs, the server's label service over the
+ * fixture's execute, the setting kept with the Toil project's task settings, and the batch Refine. One label, four
  * trackers' worth of paperwork about it.
  */
 
@@ -20,12 +20,12 @@ import type { WorkItem } from '../src/toil.ts';
 
 const item = (area: string, key: string, labels: string[] = []): WorkItem => ({ id: `${area}:${key}`, title: `Item ${key}`, labels, source: { area, key } }) as unknown as WorkItem;
 
-describe('the clarification label', () => {
-  it('defaults to needs-clarification, and takes only a label every tracker reads as one', () => {
-    expect(DEFAULT_CLARIFICATION_LABEL).toBe('needs-clarification');
-    expect(clarificationLabelOf(null)).toBe('needs-clarification');
+describe('the refinement label', () => {
+  it('defaults to to-refine, and takes only a label every tracker reads as one', () => {
+    expect(DEFAULT_CLARIFICATION_LABEL).toBe('to-refine');
+    expect(clarificationLabelOf(null)).toBe('to-refine');
     expect(clarificationLabelOf({ clarificationLabel: 'ask-owner' })).toBe('ask-owner');
-    expect(labelProblem('needs-clarification')).toBeNull();
+    expect(labelProblem('to-refine')).toBeNull();
     expect(labelProblem('team/clarify:v2')).toBeNull();
     expect(labelProblem('')).toBe('Type a label.');
     expect(labelProblem('needs detail')).toMatch(/no spaces/);
@@ -33,8 +33,8 @@ describe('the clarification label', () => {
     expect(labelProblem('-x')).toMatch(/starting with a letter or digit/);
     expect(labelProblem('x'.repeat(51))).toMatch(/at most 50/);
     // Every tracker matches labels ignoring case.
-    expect(carries({ labels: ['Needs-Clarification'] }, 'needs-clarification')).toBe(true);
-    expect(carries({ labels: [] }, 'needs-clarification')).toBe(false);
+    expect(carries({ labels: ['To-Refine'] }, 'to-refine')).toBe(true);
+    expect(carries({ labels: [] }, 'to-refine')).toBe(false);
   });
 
   it("plans each tracker's own command, and leaves a GitHub label's removal to a terminal with its line", () => {
@@ -89,17 +89,17 @@ describe("the server's label service", () => {
     });
     const shop = (key: string) => items.find((i) => i.source.key === key)!.id;
     // SHOP-133 has no label yet, SHOP-132 already carries it.
-    const r = await service.apply('sample-team', { items: [shop('SHOP-133'), shop('SHOP-132')], label: 'needs-clarification', action: 'add' });
+    const r = await service.apply('sample-team', { items: [shop('SHOP-133'), shop('SHOP-132')], label: 'to-refine', action: 'add' });
     expect(r.outcomes.map((o) => [o.key, o.state])).toEqual([['SHOP-133', 'changed'], ['SHOP-132', 'unchanged']]);
-    expect(fixture.calls.filter((c) => /^jira issue (un)?label$/.test(c.command)).map((c) => [c.command, c.input])).toEqual([['jira issue label', { toilProject: 'sample-team', key: 'SHOP-133', labels: 'needs-clarification', allowWrite: true }]]);
+    expect(fixture.calls.filter((c) => /^jira issue (un)?label$/.test(c.command)).map((c) => [c.command, c.input])).toEqual([['jira issue label', { toilProject: 'sample-team', key: 'SHOP-133', labels: 'to-refine', allowWrite: true }]]);
     expect(options).toEqual([{ caller: 'toil-ui' }]);
     expect(written).toEqual([[shop('SHOP-133')]]);
     expect(r.at).toBe('2026-12-15T09:00:00.000Z');
     // Taking it off the one that reads Ready now.
-    const off = await service.apply('sample-team', { items: [shop('SHOP-135')], label: 'needs-clarification', action: 'remove' });
+    const off = await service.apply('sample-team', { items: [shop('SHOP-135')], label: 'to-refine', action: 'remove' });
     expect(off.outcomes.map((o) => [o.key, o.state])).toEqual([['SHOP-135', 'changed']]);
     // A refusal comes back in toil's own words with its fix, and the rest still run.
-    const refused = await service.apply('sample-team', { items: [shop('SHOP-137'), shop('SHOP-133')], label: 'needs-clarification', action: 'add' });
+    const refused = await service.apply('sample-team', { items: [shop('SHOP-137'), shop('SHOP-133')], label: 'to-refine', action: 'add' });
     expect(refused.outcomes[0]).toMatchObject({ key: 'SHOP-137', state: 'failed' });
     expect(refused.outcomes[0]!.message).toMatch(/didn't pass readOnly/);
     expect(refused.outcomes[0]!.fix).toBeTruthy();
@@ -122,7 +122,7 @@ describe("the server's label service", () => {
 describe('the label setting', () => {
   it("is kept with the Toil project's task settings, the default where none is saved, and refused when no tracker could take it", () => {
     const store = new TaskSettingsStore(mkdtempSync(join(tmpdir(), 'label-')));
-    expect(clarificationLabelOf(store.get('card-payments'))).toBe('needs-clarification');
+    expect(clarificationLabelOf(store.get('card-payments'))).toBe('to-refine');
     expect(store.set('card-payments', { clarificationLabel: '  ask-owner ' }).clarificationLabel).toBe('ask-owner');
     expect(() => store.set('card-payments', { clarificationLabel: 'ask owner' })).toThrow(/no spaces/);
     expect(() => store.set('card-payments', { clarificationLabel: 7 })).toThrow('clarificationLabel is text, or null for the default.');
@@ -130,16 +130,16 @@ describe('the label setting', () => {
   });
 });
 
-describe('Clarify with AI agent, for several items', () => {
-  it('queues a Clarify for each on the agent the Toil project starts on, and leaves one whose Clarify already waits', async () => {
+describe('Refine with AI agent, for several items', () => {
+  it('queues a Refine for each on the agent the Toil project starts on, and leaves one whose Refine already waits', async () => {
     const api = fixtureAssignments({ delay: 1 });
     const first = await clarifyManyWith(api, 'card-payments')(['corp-jira:PAY-107']);
     expect(first).toMatchObject({ tone: 'ok', started: ['corp-jira:PAY-107'], failed: [], skipped: [], fix: null });
-    expect(first.line).toMatch(/^Asked Codex to clarify one item\. They run \d at a time; each waits for your answers under AI agents\.$/);
+    expect(first.line).toMatch(/^Asked Codex to refine one item\. They run \d at a time; each waits for your answers under AI agents\.$/);
     const again = await clarifyManyWith(api, 'card-payments')(['corp-jira:PAY-107', 'corp-jira:PAY-105']);
-    expect(again.line).toMatch(/^Asked Codex to clarify one item, leaving 1 whose Clarify is already under way or waiting on you, or that an AI agent took further\./);
+    expect(again.line).toMatch(/^Asked Codex to refine one item, leaving 1 whose Refine is already under way or waiting on you, or that an AI agent took further\./);
     // The one left alone comes with its run, so the Backlog can offer to open it.
-    expect(again.skipped).toEqual([{ item: 'corp-jira:PAY-107', assignment: expect.any(String), why: expect.stringMatching(/^(Being clarified|Waiting on your answers|Rewrite to apply)$/) }]);
+    expect(again.skipped).toEqual([{ item: 'corp-jira:PAY-107', assignment: expect.any(String), why: expect.stringMatching(/^(Being refined|Waiting on your answers|Rewrite to apply)$/) }]);
     const clarifies = (await api.list('card-payments')).assignments.filter((a) => a.mode === 'clarify' && a.id.startsWith('sample-new-'));
     expect(clarifies.map((a) => a.item).sort()).toEqual(['corp-jira:PAY-105', 'corp-jira:PAY-107']);
   });

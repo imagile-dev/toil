@@ -128,7 +128,7 @@ export function findingsFor(o: CheckInput): Finding[] {
   return out;
 }
 
-/** What a Clarify still waits on, as a finding says it; null when it waits on nothing. */
+/** What a Refine still waits on, as a finding says it; null when it waits on nothing. */
 function clarifyWaitsOn(a: Assignment): string | null {
   if (a.state === 'queued') return 'still queued';
   if (a.state === 'working') return 'still working';
@@ -140,8 +140,8 @@ function clarifyWaitsOn(a: Assignment): string | null {
 
 /**
  * What the item's own runs say before another step starts on it (finished ones included, which `findingsFor` never
- * sees): duplicate work a person would want to know about first. Starting Clarify again replaces the one that still
- * waits; a Clarify that plans makes a queued Plan needless; a plan already written; and, before Implement, a rewrite
+ * sees): duplicate work a person would want to know about first. Starting Refine again replaces the one that still
+ * waits; a Refine that plans makes a queued Plan needless; a plan already written; and, before Implement, a rewrite
  * nobody has applied or a finished Implement whose change nobody has committed. All warnings: the person may start
  * anyway. `runs` are the item's runs, newest first, without the one being started.
  */
@@ -152,17 +152,17 @@ export function stepFindings(o: { item: WorkItem; mode: AssignMode; withPlan?: b
   const clarify = live.find((a) => a.mode === 'clarify' && !a.rules?.length);
   if (o.mode === 'clarify') {
     const waits = clarify ? clarifyWaitsOn(clarify) : null;
-    if (clarify && waits) out.push({ kind: 'replaces', level: 'warn', text: `This replaces the Clarify from ${clock(clarify.createdAt, o.now)}, which is ${waits}: starting this one takes it off.`, fix: 'Open that one instead to carry on with it.', items: [o.item.id], run: clarify.id });
+    if (clarify && waits) out.push({ kind: 'replaces', level: 'warn', text: `This replaces the Refine from ${clock(clarify.createdAt, o.now)}, which is ${waits}: starting this one takes it off.`, fix: 'Open that one instead to carry on with it.', items: [o.item.id], run: clarify.id });
     const queued = o.withPlan ? live.find((a) => a.mode === 'plan' && a.state === 'queued') : undefined;
-    if (queued) out.push({ kind: 'planned', level: 'warn', text: `A Plan is queued for ${o.item.source.key}${queued.waiting === 'start' ? ', asked for by the tracker' : ''}. This Clarify writes the plan in the same run, so the queued Plan would write it twice.`, fix: 'Take it off the queue below, or leave it.', items: [o.item.id], run: queued.id });
+    if (queued) out.push({ kind: 'planned', level: 'warn', text: `A Plan is queued for ${o.item.source.key}${queued.waiting === 'start' ? ', asked for by the tracker' : ''}. This Refine writes the plan in the same run, so the queued Plan would write it twice.`, fix: 'Take it off the queue below, or leave it.', items: [o.item.id], run: queued.id });
   }
   if (o.mode === 'plan') {
     const planned = live.find((a) => plannedByClarify(a) || (a.mode === 'plan' && a.state !== 'failed' && Boolean(a.plan)));
-    if (planned) out.push({ kind: 'planned', level: 'warn', text: planned.mode === 'clarify' ? `A plan was already written by Clarify ${at(planned)}.` : `${o.item.source.key} already has a plan, written ${at(planned)}.`, fix: 'Plan again only to replace it.', items: [o.item.id], run: planned.id });
+    if (planned) out.push({ kind: 'planned', level: 'warn', text: planned.mode === 'clarify' ? `A plan was already written by Refine ${at(planned)}.` : `${o.item.source.key} already has a plan, written ${at(planned)}.`, fix: 'Plan again only to replace it.', items: [o.item.id], run: planned.id });
   }
   if (o.mode === 'implement') {
     const r = clarify ? rewriteOf(clarify) : null;
-    if (clarify && r && pending(r)) out.push({ kind: 'unapplied', level: 'warn', text: "The rewrite isn't applied to the item yet: apply it first, or implement from the plan anyway.", fix: 'Its Clarify has Apply.', items: [o.item.id], run: clarify.id });
+    if (clarify && r && pending(r)) out.push({ kind: 'unapplied', level: 'warn', text: "The rewrite isn't applied to the item yet: apply it first, or implement from the plan anyway.", fix: 'Its Refine has Apply.', items: [o.item.id], run: clarify.id });
     const built = live.find((a) => a.mode === 'implement' && (a.state === 'done' || a.state === 'needs-you') && Boolean(a.branch?.files.length));
     if (built) {
       const n = built.branch!.files.length;

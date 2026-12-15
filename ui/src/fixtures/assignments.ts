@@ -112,7 +112,7 @@ const day = (iso: string) => iso.slice(0, 10);
 const worktreeOf = (toilProject: string, repo: string, item: WorkItem) => `~/.toil-ui/cache/worktrees/${toilProject}/${repo}/${item.source.key}`;
 
 /**
- * What a sample Toil project's work is about, so its canned Clarify, Plan, Implement and Verify talk about its own code:
+ * What a sample Toil project's work is about, so its canned Refine, Plan, Implement and Verify talk about its own code:
  * card-payments is a payments gateway, sample-team a web shop, and the other two get words that fit any codebase.
  */
 interface Flavour {
@@ -293,10 +293,10 @@ const REFUND_DIFF = [
       '+  });',
 ].join('\n');
 
-/** The acceptance criteria, and an estimate where there is none, that the sample's refine proposes for one Jira item. */
-function refineProposals(toilProject: string, item: WorkItem): Proposal[] {
+/** The acceptance criteria, and an estimate where there is none, that the sample's Plan proposes for one Jira item. */
+function planProposals(toilProject: string, item: WorkItem): Proposal[] {
   const key = item.source.key;
-  // What the description already says stays, above the criteria the refine adds (card-payments' stories open with their user story).
+  // What the description already says stays, above the criteria the plan adds (card-payments' stories open with their user story).
   const said = typeof item.body?.content === 'string' ? item.body.content.trim() : '';
   const criteria = [said || `${item.title}.`, '', 'Acceptance criteria:', ...flavourOf(toilProject).criteria.map((c) => `- ${c}`)].join('\n');
   const out: Proposal[] = [
@@ -396,14 +396,14 @@ export function ruleFix(toilProject: string, item: WorkItem, rules: readonly Ass
   };
 }
 
-/** The ticket rule sets a sample Toil project names, in its order: what its Clarify asks about and writes to. */
+/** The ticket rule sets a sample Toil project names, in its order: what its Refine asks about and writes to. */
 export const sampleRuleSets = (toilProject: string): readonly string[] => TOIL_PROJECTS.find((d) => d.name === toilProject)?.standards?.use ?? [];
 
 /** How the sample writes acceptance criteria: in the form the Toil project's ticket rules ask for, else a checklist. */
 const criteriaShape = (use: readonly string[]): 'scenario' | 'checklist' => (use.includes('gherkin') && !use.includes('acceptance-checklist') ? 'scenario' : 'checklist');
 
 /**
- * The sample's Clarify interview: three questions a run that read the item, its parent and the code might ask, each with
+ * The sample's Refine interview: three questions a run that read the item, its parent and the code might ask, each with
  * why it matters and a suggestion with its source, and one it has nothing to suggest for, so "I don't know" has a use.
  * Each serves a ticket rule the item misses, named in its why, or one of the ready checks where no rule speaks to it.
  */
@@ -438,7 +438,7 @@ export function clarifyQuestions(item: WorkItem, use: readonly string[] = [], to
 }
 
 /**
- * The rewrite the sample's Clarify proposes from the answers: the story, the criteria in the form the Toil project's
+ * The rewrite the sample's Refine proposes from the answers: the story, the criteria in the form the Toil project's
  * ticket rules ask for (Given/When/Then for gherkin, a checklist otherwise), and what it leaves out. Toil UI's rules
  * check then judges it: criteria nobody could give leave the criteria rule missed, which the card says.
  */
@@ -518,7 +518,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
     ...over,
   });
   const p102 = item('corp-jira:PAY-102');
-  const refine = refineProposals('card-payments', p102).map((p) => ({ ...p, status: 'pending' as const, diff: proposalDiff(p, p102) }));
+  const refine = planProposals('card-payments', p102).map((p) => ({ ...p, status: 'pending' as const, diff: proposalDiff(p, p102) }));
   const p101 = item('corp-jira:PAY-101');
   const p103 = item('corp-jira:PAY-103');
   const p104 = item('corp-jira:PAY-104');
@@ -753,7 +753,7 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
           questions: rewrite.questions,
           ...ran,
           ...(planned ? { plan: samplePlan(item, a.repo, FIXTURE_NOW, a.toilProject) } : {}),
-          summary: { text: `The sample's canned Clarify of ${cite}: a rewrite of the item${planned ? ', and a plan built on it' : ''}. A real run writes it from the item, your answers and the code.`, outcome: rewrite.questions.length ? 'partial' : 'done', toCheck: ['Read the rewrite before you apply it.'] },
+          summary: { text: `The sample's canned Refine of ${cite}: a rewrite of the item${planned ? ', and a plan built on it' : ''}. A real run writes it from the item, your answers and the code.`, outcome: rewrite.questions.length ? 'partial' : 'done', toCheck: ['Read the rewrite before you apply it.'] },
         };
       }
       if (a.rules?.length) {
@@ -809,7 +809,7 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
       };
       const proposals: Proposal[] =
         suggests
-          ? refineProposals(a.toilProject, item)
+          ? planProposals(a.toilProject, item)
           : a.mode === 'investigate' && item.source.area === 'jira'
             ? [{ id: `agent:${item.id}:comment:report`, from: 'agent', item: item.id, title: `Post the report as a comment on ${key}`, reason: 'The investigation above, as one comment.', command: 'jira issue comment', input: { toilProject: a.toilProject, key, body: report.parts[0]!.text.replace(/\[\[([^\]]+)\]\]/g, '$1') }, note: null }]
             : [];

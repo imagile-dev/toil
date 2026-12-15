@@ -1381,7 +1381,7 @@ describe('assignments on the agent host (#293)', () => {
     return { result, stub, rec, lines, holder, dataDir };
   };
 
-  it('runs refine on the adapter the assignment names, read-only, with the read tools and the server checks', async () => {
+  it('runs a plan on the adapter the assignment names, read-only, with the read tools and the server checks', async () => {
     const { result, stub, rec, lines, holder } = await run();
     expect(stub.seen.thread).toMatchObject({ sandboxMode: 'read-only', approvalPolicy: 'never', networkAccessEnabled: false });
     expect(stub.seen.listed).toEqual(expect.arrayContaining(['owi_get', 'owi_similar', 'pr_query', 'proposal_fields']));

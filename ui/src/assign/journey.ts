@@ -1,11 +1,11 @@
 /**
- * Where one item stands on its way through the four steps (Clarify, Plan, Implement, Verify), read from its agent runs:
+ * Where one item stands on its way through the four steps (Refine, Plan, Implement, Verify), read from its agent runs:
  * the pure rules behind the item page's strip, the drawer's compact copy of it and the start screen's choice of step, so
  * all three say the same thing.
  *
  * Each step is in one state, read from the run it stands on: the newest run of that step, except that a request the
- * tracker queued and nobody started never hides a run that finished. A Clarify that wrote the plan in the same run is
- * the Plan step's run too, done by Clarify. A step nobody ran is "not started", never "done" (principle 12), and a run
+ * tracker queued and nobody started never hides a run that finished. A Refine that wrote the plan in the same run is
+ * the Plan step's run too, done by Refine. A step nobody ran is "not started", never "done" (principle 12), and a run
  * a person took off the queue or stopped is history, not where the step stands. Everything not standing for a step
  * (an investigation, a renewed run, an older attempt) is an earlier run, one disclosure away (principle 11).
  *
@@ -26,7 +26,7 @@ export interface StepView {
   run: Assignment | null;
   /** When it finished, for a done or failed step. */
   at: string | null;
-  /** The Plan step, done by a Clarify that wrote the plan in the same run. */
+  /** The Plan step, done by a Refine that wrote the plan in the same run. */
   byClarify: boolean;
   /** A run of an earlier step that waits on the person and is newer than the furthest step reached: "A newer plan waits". */
   newer?: boolean;
@@ -34,7 +34,7 @@ export interface StepView {
 
 /** What `journey` may be told about the item beyond its runs. */
 export interface JourneyOptions {
-  /** The item reads Ready, so a Clarify nobody ran is not needed, and Plan is the first step. */
+  /** The item reads Ready, so a Refine nobody ran is not needed, and Plan is the first step. */
   ready?: boolean;
 }
 
@@ -51,14 +51,14 @@ export interface Journey {
   earlier: Assignment[];
 }
 
-/** The step a run counts for: a fix is a Clarify held to rules; an investigation is no step. */
+/** The step a run counts for: a fix is a Refine held to rules; an investigation is no step. */
 const stepFor = (a: Pick<Assignment, 'mode'>): Step | null => (a.mode === 'investigate' ? null : a.mode);
 const waitingStart = (a: Pick<Assignment, 'state' | 'waiting'>) => a.state === 'queued' && a.waiting === 'start';
 /** A run a person took off the queue or stopped: history, not where its step stands. */
 const withdrawn = (a: Pick<Assignment, 'state' | 'stop'>) => a.state === 'failed' && a.stop?.reason === 'cancelled';
 const newestFirst = (a: Assignment, b: Assignment) => b.createdAt.localeCompare(a.createdAt);
 
-/** Whether a Clarify finished with a plan it wrote in the same run. */
+/** Whether a Refine finished with a plan it wrote in the same run. */
 export const plannedByClarify = (a: Assignment) => a.mode === 'clarify' && writesPlan(a) && Boolean(a.plan) && (a.state === 'done' || a.state === 'needs-you');
 
 /** The run a step stands on among its candidates, newest first. */
@@ -110,7 +110,7 @@ export function journey(all: readonly Assignment[], item: string, o: JourneyOpti
   const pick = (s: Step) => standing(live.filter((a) => stepFor(a) === s || (s === 'plan' && plannedByClarify(a))));
   const steps: StepView[] = STEPS.map((step) => {
     const run = pick(step);
-    // A Clarify nobody ran on an item that reads Ready is a step it never needed, drawn apart from one still to come.
+    // A Refine nobody ran on an item that reads Ready is a step it never needed, drawn apart from one still to come.
     if (!run) return { step, state: step === 'clarify' && o.ready ? 'not-needed' : 'not-started', run: null, at: null, byClarify: false };
     const byClarify = step === 'plan' && run.mode === 'clarify';
     const state = stateOf(run, byClarify);
@@ -143,7 +143,7 @@ function furthest(steps: readonly StepView[]): number {
 
 function nextAction(steps: readonly StepView[]): NextAction | null {
   const i = furthest(steps);
-  // What waits on the person leads, except a Clarify or Plan left waiting once the code has been built past it: a person
+  // What waits on the person leads, except a Refine or Plan left waiting once the code has been built past it: a person
   // who chose to implement anyway is shown what follows the build, and the waiting step keeps its own tile. A newer run
   // of that step, asked for since, is what is new, and leads.
   const needs = steps.find((s, n) => s.state === 'needs-you' && s.run && (s.newer || !(i >= 2 && n < i)));
@@ -151,10 +151,10 @@ function nextAction(steps: readonly StepView[]): NextAction | null {
   const running = steps.find((s) => (s.state === 'working' || s.state === 'queued') && s.run);
   if (running) return { kind: 'open', run: running.run!, label: running.state === 'working' ? 'See it work' : 'Open it' };
   if (i < 0) {
-    // Clarify is the first step, or Plan where the item reads Ready; where the tracker already asked for it, its Start is the press.
+    // Refine is the first step, or Plan where the item reads Ready; where the tracker already asked for it, its Start is the press.
     const first = steps[0]!.state === 'not-needed' ? steps[1]! : steps[0]!;
     if (first.state === 'waiting-start' && first.run) return opens(first.run, 'Start it', 'start');
-    return first.step === 'plan' ? { kind: 'start', mode: 'plan', label: 'Plan it', after: null } : { kind: 'start', mode: 'clarify', label: 'Clarify it', after: null };
+    return first.step === 'plan' ? { kind: 'start', mode: 'plan', label: 'Plan it', after: null } : { kind: 'start', mode: 'clarify', label: 'Refine it', after: null };
   }
   const at = steps[i]!;
   const run = at.run!;
@@ -198,7 +198,7 @@ export function stepStateText(s: StepView, now: string): string {
     case 'failed':
       return 'Failed';
     case 'done':
-      return `${s.byClarify ? 'Done by Clarify' : 'Done'}${s.at ? ` ${clock(s.at, now)}` : ''}`;
+      return `${s.byClarify ? 'Done by Refine' : 'Done'}${s.at ? ` ${clock(s.at, now)}` : ''}`;
   }
 }
 
@@ -252,8 +252,8 @@ export const remoteHost = (remote: string): string => {
 /**
  * Where an item stands once an AI agent has work on it, in one word the Backlog can count and a row can say: what waits
  * on the person, else the run under way, else how far it got (planned, built, verified, and then the branch: a change to
- * commit, a branch to push, pushed). Null where nothing is under way or reached past Clarify, so the item is still to
- * start: a Clarify that finished, or a Plan that failed and will be planned again, leaves it there.
+ * commit, a branch to push, pushed). Null where nothing is under way or reached past Refine, so the item is still to
+ * start: a Refine that finished, or a Plan that failed and will be planned again, leaves it there.
  */
 export type StandKind =
   | 'asked'
@@ -287,7 +287,7 @@ export const STAND_ORDER: readonly StandKind[] = ['asked', 'clarifying', 'answer
 /** A row's mark: where the item stands, in words, never an id. */
 export const STAND_MARK: Record<StandKind, string> = {
   asked: 'Asked for by the tracker · waiting for Start',
-  clarifying: 'Being clarified',
+  clarifying: 'Being refined',
   answers: 'Waiting on your answers',
   rewrite: 'Rewrite to apply',
   planning: 'Being planned',
@@ -313,7 +313,7 @@ export function standCount(kind: StandKind, n: number): string {
     case 'asked':
       return `${n} waiting for Start`;
     case 'clarifying':
-      return `${n} being clarified`;
+      return `${n} being refined`;
     case 'answers':
       return `${n} waiting on your answers`;
     case 'rewrite':

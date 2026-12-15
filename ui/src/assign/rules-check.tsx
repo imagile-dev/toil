@@ -1,5 +1,5 @@
 /**
- * The line under a Clarify's rewrite that says how it stands against the Toil project's ticket rules: the rewrite laid
+ * The line under a Refine's rewrite that says how it stands against the Toil project's ticket rules: the rewrite laid
  * over the item as last synced, judged by the person's AI agent in a call of its own, after the run (the same judging
  * Ticket rules uses, ui/server/standards.ts), so the agent that wrote it never grades its own work. One summary line,
  * "Meets 4 of 4 ticket rules", then each rule it misses with the agent's reason, labelled as that agent's reading.

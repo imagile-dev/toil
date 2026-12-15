@@ -294,7 +294,7 @@ export function useAssignmentRecord(id: string): { record: AssignmentRecord | nu
 
 /**
  * Whether an item reads Ready by the Toil project's checks and the ticket rules read so far, for the journey
- * (./journey.ts): a Clarify nobody ran on such an item is a step it never needed. An item this read doesn't hold isn't.
+ * (./journey.ts): a Refine nobody ran on such an item is a step it never needed. An item this read doesn't hold isn't.
  */
 export function useReadsReady(id: string): boolean {
   const { toilProject, byId, rules } = useData();

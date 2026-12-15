@@ -1,5 +1,5 @@
 /**
- * The clarification label, server side: the Backlog's "Label for clarification" and "Remove the label", on a person's
+ * The refinement label, server side: the Backlog's "Label to refine" and "Remove the label", on a person's
  * press, after a screen that showed exactly what goes to which item. The page names a Toil project, items by OWI id,
  * the label and whether it goes on or comes off. It never sends a command, a connection or a path: each item is read
  * from the last sync, and its tracker's own command is worked out here by the same plan the page showed

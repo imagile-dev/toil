@@ -1,11 +1,11 @@
 /**
- * How a toil project's items are clarified (principle 13), on its AI agents settings: a guide for the interview, and
- * whether Clarify goes on to the plan in the same run. What a ready item holds is the toil project's ticket rules, the
+ * How a toil project's items are refined (principle 13), on its AI agents settings: a guide for the interview, and
+ * whether Refine goes on to the plan in the same run. What a ready item holds is the toil project's ticket rules, the
  * one definition of a good item (principle 3): the page names the rule sets this toil project uses, with a button to
  * Ticket rules and one to add a rule there. A question the team always wants asked is a rule too ("Says whether it
- * ships behind a feature flag"), so Clarify keeps no list of its own.
+ * ships behind a feature flag"), so Refine keeps no list of its own.
  *
- * Beside the form is the prompt Clarify would send, composed live from the very code the server sends it with, the
+ * Beside the form is the prompt Refine would send, composed live from the very code the server sends it with, the
  * toil project's rules included, so a person sees what a change does before saving it. The rules part of the prompt
  * isn't a field: a setting changes what the team asks for, never the fences, the writes on a press, or the agent
  * inventing nothing (principle 2).
@@ -72,7 +72,7 @@ export function ClarifyTask({
   canSave: boolean;
   busy: boolean;
   outcome: Outcome | null;
-  /** Saves the whole of Clarify's settings; resolves to what was saved, or null when it failed. */
+  /** Saves the whole of Refine's settings; resolves to what was saved, or null when it failed. */
   onSave: (next: Fields) => Promise<TaskSettings | null>;
 }) {
   const [saved, setSaved] = useState<ClarifySettings>(() => clarifyOf(task));
@@ -83,7 +83,7 @@ export function ClarifyTask({
   const next: Fields = { guide: guide.trim() || null, withPlan };
   const changed = JSON.stringify(next) !== JSON.stringify(fieldsOf(saved));
   const problem = guide.trim().length > MAX_CLARIFY_GUIDE ? `The guide is ${(guide.trim().length - MAX_CLARIFY_GUIDE).toLocaleString('en')} characters over the ${MAX_CLARIFY_GUIDE.toLocaleString('en')} it keeps.` : null;
-  // The prompt as Clarify would send it now, from the same code the server sends it with, on a placeholder item, with this toil project's rules.
+  // The prompt as Refine would send it now, from the same code the server sends it with, on a placeholder item, with this toil project's rules.
   const rules: ClarifyRule[] = sets.state === 'read' ? sets.standards.flatMap((s) => s.rules.map((r) => ({ standard: s.name, rule: r.id, name: r.name, text: r.text }))) : [];
   const p = clarifyPreview(toilProject, { ...next, at: null }, withPlan, { instructions: task.instructions, rules });
   const preview = `${p.system}\n\n${p.prompt}`;
@@ -91,10 +91,10 @@ export function ClarifyTask({
   return (
     <section className="agent-task__part" aria-labelledby="agent-task-clarify" data-clarify-settings="">
       <div className="edit-head">
-        <h4 id="agent-task-clarify">How items are clarified</h4>
+        <h4 id="agent-task-clarify">How items are refined</h4>
         <Help topic="clarify" />
       </div>
-      <p className="explain">Clarify asks about each ticket rule an item misses, then rewrites it to meet them.</p>
+      <p className="explain">Refine asks about each ticket rule an item misses, then rewrites it to meet them.</p>
       <div className="clarify-holds" data-clarify-holds={sets.state === 'read' ? String(sets.standards.length) : sets.state}>
         <p className="clarify-holds__line">
           <strong>What a ready item holds:</strong>{' '}
@@ -109,7 +109,7 @@ export function ClarifyTask({
           ) : sets.standards.length ? (
             <span data-clarify-rule-sets="">{listed(sets.standards.map((s) => `“${standardTitle(s.name)}”`))}.</span>
           ) : (
-            <span data-clarify-rule-sets="">no ticket rules yet, so Clarify asks about the five readiness checks alone.</span>
+            <span data-clarify-rule-sets="">no ticket rules yet, so Refine asks about the five readiness checks alone.</span>
           )}
         </p>
         <p className="control-row__group">
@@ -131,7 +131,7 @@ export function ClarifyTask({
       <details className="analyze-preview" data-clarify-preview="">
         <summary>
           <SummaryChevron />
-          The prompt Clarify will send
+          The prompt Refine will send
         </summary>
         {/* Where nothing can be saved, the line beside Save already says so; once is enough. */}
         {canSave && (
@@ -139,7 +139,7 @@ export function ClarifyTask({
             The prompt updates as you edit. Nothing is saved until you press Save.
           </p>
         )}
-        <pre className="analyze-preview__text" tabIndex={0} aria-label="The prompt Clarify will send">
+        <pre className="analyze-preview__text" tabIndex={0} aria-label="The prompt Refine will send">
           {preview}
         </pre>
         <p className="note">Rules 1 to 9 are always sent and can't be changed: the item stays data, every change waits for your Apply, and nothing is invented.</p>
@@ -161,7 +161,7 @@ export function ClarifyTask({
           data-save-clarify=""
         >
           {busy ? 'Saving…' : 'Save'}
-          <span className="sr-only"> how items are clarified</span>
+          <span className="sr-only"> how items are refined</span>
         </button>
         <span className="note" data-clarify-saved="">
           {!canSave ? 'Try a setting to see the prompt change; nothing is saved here.' : changed ? '' : saved.at ? `Saved ${dateTime(saved.at)}.` : 'The defaults.'}

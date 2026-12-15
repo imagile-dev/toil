@@ -1,12 +1,12 @@
 /**
  * The Ready check as a funnel: every item not started yet is checked against the team's rules, the ones that need
- * more detail are handed back to their owner with a label or clarified with an AI agent, and what is ready is
+ * more detail are handed back to their owner with a label or refined with an AI agent, and what is ready is
  * started. Four steps, one line each, each with at most one action (principle 11): **Checked** ("Check the rest with
  * AI agent" while some aren't), **Needs more detail** (pick them in the list), **Handed off** (the items carrying the
- * clarification label, and "Remove the label" for the ones that read Ready now) and **Ready** (Start N).
+ * refinement label, and "Remove the label" for the ones that read Ready now) and **Ready** (Start N).
  *
  * Picking is the list's own: a checkbox a row that needs more detail, and one bar for what the picked ones get,
- * "Label for clarification" or "Clarify with AI agent". A label is written only on a press after a screen that shows
+ * "Label to refine" or "Refine with AI agent". A label is written only on a press after a screen that shows
  * exactly what goes to which item (`LabelDialog`), through toil's write gate on the server (ui/server/labels.ts); the
  * sample shows the same screen and writes nothing. The label is a setting of the Toil project's, changed where it is
  * used: the Handed off step's menu, or the label screen's Change. Unknown is not zero: rules nobody has read are a
@@ -43,7 +43,7 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 const unsaved = new Map<string, string>();
 
 /**
- * The Toil project's clarification label, and how to change it: saved in Toil UI's own settings for the Toil project
+ * The Toil project's refinement label, and how to change it: saved in Toil UI's own settings for the Toil project
  * where the server keeps them, else kept for this page only, and the screen says so.
  */
 export function useClarificationLabel(): { label: string; savable: boolean; save: (next: string) => Promise<void> } {
@@ -113,7 +113,7 @@ function LabelSettingBody({ close }: { close: () => void }) {
       data-label-setting=""
     >
       <Heading slot="title" level={2} id="label-setting-title">
-        The clarification label
+        The refinement label
       </Heading>
       <p className="note">An item that needs more detail gets this label in its tracker, so whoever owns it knows. It changes no label already written.</p>
       <TextField className="field-text" value={text} onChange={setText} isInvalid={Boolean(problem)} autoFocus>
@@ -200,7 +200,7 @@ function LabelBody({ action, items, close, onDone }: { action: LabelAction; item
   return (
     <div className="assign-form label-confirm" data-label-confirm={action}>
       <Heading slot="title" level={2} id="label-title">
-        {add ? 'Label for clarification' : 'Remove the label'}
+        {add ? 'Label to refine' : 'Remove the label'}
       </Heading>
       <p className="label-confirm__what">
         {add ? 'Adds' : 'Takes'} <code className="label-chip">{label}</code> {add ? 'to' : 'off'} each item in its tracker
@@ -316,7 +316,7 @@ export function LabelMenu() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <CardMenu name="the clarification label" items={[{ id: 'change-label', label: 'Change the label…' }]} onAction={() => setOpen(true)} />
+      <CardMenu name="the refinement label" items={[{ id: 'change-label', label: 'Change the label…' }]} onAction={() => setOpen(true)} />
       <LabelSettingDialog isOpen={open} onOpenChange={setOpen} />
     </>
   );
@@ -419,8 +419,8 @@ export function BulkResultLine({ said }: { said: Said | null }) {
 }
 
 /**
- * The bar for the items a person picked: how many, and the two things they can get. "Clarify with AI agent" starts a
- * Clarify for each on the agent the Toil project starts on, which the queue runs as its limits allow; each interview
+ * The bar for the items a person picked: how many, and the two things they can get. "Refine with AI agent" starts a
+ * Refine for each on the agent the Toil project starts on, which the queue runs as its limits allow; each interview
  * then waits under AI agents. What came of it is the Backlog's to show (`onSaid`), in the page's flow, since this bar
  * floats over the list.
  */
@@ -452,12 +452,12 @@ export function PickedBar({ picked, onClear, onSaid }: { picked: WorkItem[]; onC
           </span>
           <span className="picked-bar__actions">
             <Button className="btn btn--sm" onPress={() => setLabelling(picked)} data-label-open="">
-              Label for clarification
+              Label to refine
             </Button>
             {api && (
               <Button className="btn btn--accent btn--sm" onPress={clarify} isDisabled={starting || Boolean(api.disabled)} data-clarify-many="">
                 <AgentMark />
-                {starting ? 'Starting…' : 'Clarify with AI agent'}
+                {starting ? 'Starting…' : 'Refine with AI agent'}
               </Button>
             )}
             <Button className="btn btn--quiet btn--sm" onPress={onClear} data-picked-clear="">

@@ -285,9 +285,17 @@ describe('the assignment queue', () => {
     await expect(h.queue.start(inbox[0]!.id)).rejects.toThrow(/isn't waiting for Start/);
   });
 
+  it('reads refine in a request as the Refine step, whose id is clarify, not as the plan a stored refine record was', async () => {
+    const h = harness();
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine' as never, adapter: 'codex' });
+    expect(a.mode).toBe('clarify');
+    expect(await h.queue.findings({ toilProject: 'card-payments', item: 'corp-jira:PAY-105', mode: 'refine' as never })).toEqual(await h.queue.findings({ toilProject: 'card-payments', item: 'corp-jira:PAY-105', mode: 'clarify' }));
+  });
+
   it('refuses what it cannot run: an unknown mode, an adapter not set up, implement on an adapter without the sandbox, an unsynced Toil project', async () => {
     const h = harness();
     await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'deploy' as never, adapter: 'codex' })).rejects.toThrow(/isn't a step/);
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'deploy' as never, adapter: 'codex' })).rejects.toMatchObject({ fix: 'Choose refine, plan, implement, verify or investigate.' });
     await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'copilot' })).rejects.toThrow('Not installed.');
     await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'claude' })).rejects.toThrow('Claude cannot take implement mode.');
     await expect(h.queue.assign({ toilProject: 'settlement', item: 'corp-ado:2304', mode: 'plan', adapter: 'codex' })).rejects.toThrow(/hasn't synced/);
@@ -355,6 +363,9 @@ describe('the assignment model', () => {
     const base = item('corp-jira:PAY-107');
     expect(inboxMatch({ ...base, labels: ['Agent:Implement'] }, agents)).toEqual({ mode: 'implement', trigger: 'label Agent:Implement' });
     expect(inboxMatch({ ...base, assignee: { id: 'claude-bot', name: null, email: null } }, agents)).toEqual({ mode: 'plan', trigger: 'assignee Claude' });
+    // agent:refine queues the Refine step (its id is clarify), and so does agent:clarify, its older name.
+    expect(inboxMatch({ ...base, labels: ['agent:refine'] }, agents)).toEqual({ mode: 'clarify', trigger: 'label agent:refine' });
+    expect(inboxMatch({ ...base, labels: ['Agent:Clarify'] }, agents)).toEqual({ mode: 'clarify', trigger: 'label Agent:Clarify' });
     expect(inboxMatch({ ...base, labels: ['agent:refine'], statusCategory: 'DONE' }, agents)).toBeNull();
     expect(inboxMatch({ ...base, labels: ['agent:whatever'] }, agents)).toBeNull();
   });

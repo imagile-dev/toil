@@ -138,20 +138,20 @@ export function Findings({ findings, onPlanFirst, clone }: { findings: readonly 
 }
 
 /**
- * The way from Clarify to how it asks (principle 13): the Toil project's AI agents settings, where "How items are
- * clarified" is the first part. Moving within the app, so a button (principle 11), quiet so it reads as a way on, not
+ * The way from Refine to how it asks (principle 13): the Toil project's AI agents settings, where "How items are
+ * refined" is the first part. Moving within the app, so a button (principle 11), quiet so it reads as a way on, not
  * a step of the flow. `onLeave` closes a dialog it sits in.
  */
 export function ClarifySettingsButton({ onLeave }: { onLeave?: (() => void) | undefined }) {
   const { toilProject } = useData();
   return (
     <NavButton href={toilProjectEditHref(toilProject.name, 'agents')} kind="quiet" size="sm" data-clarify-settings-link="" {...(onLeave ? { onClick: () => onLeave() } : {})}>
-      Change how Clarify asks
+      Change how Refine asks
     </NavButton>
   );
 }
 
-/** A step's (i): what it may change and where a plan it writes is kept, the docs, and for Clarify the way to how it asks. */
+/** A step's (i): what it may change and where a plan it writes is kept, the docs, and for Refine the way to how it asks. */
 export function StepTip({ mode, plain, onLeave }: { mode: AssignMode; plain: boolean; onLeave?: (() => void) | undefined }) {
   const info = modeInfo(mode, plain);
   return (
@@ -187,7 +187,7 @@ function branchOf(list: AssignmentList, item: string, repo: string | null, start
 
 /**
  * The step the start screen opens on: the item's next step where that is one to start; else the step whose run the next
- * action opens (a plan that waits for you, a Verify whose change is to commit); else Clarify, the first.
+ * action opens (a plan that waits for you, a Verify whose change is to commit); else Refine, the first.
  */
 export function pickedStep(j: Journey): AssignMode | null {
   const n = j.next;
@@ -203,7 +203,7 @@ export function stepNote(j: Journey, m: AssignMode, now: string): string | null 
   if (!s?.run) return s?.state === 'not-needed' ? 'Not needed: it reads Ready' : null;
   switch (s.state) {
     case 'done':
-      return s.at ? `${s.byClarify ? 'Done by Clarify' : 'Done'} ${clock(s.at, now)} · run again` : null;
+      return s.at ? `${s.byClarify ? 'Done by Refine' : 'Done'} ${clock(s.at, now)} · run again` : null;
     case 'failed':
       return `Failed${s.at ? ` ${clock(s.at, now)}` : ''} · try again`;
     case 'needs-you':
@@ -223,10 +223,10 @@ export function stepNote(j: Journey, m: AssignMode, now: string): string | null 
 }
 
 /**
- * The Assign dialog's form (#293, #697): the agent, the step (Clarify, Plan, Implement, Verify, or Investigate), and for
+ * The Assign dialog's form (#293, #697): the agent, the step (Refine, Plan, Implement, Verify, or Investigate), and for
  * a step that works in the code, the repository. It opens on the item's next step (./journey.ts), and a step already
  * done says so with its time, so nobody runs it twice by accident. Before anything starts it shows what Toil UI found (a
- * blocker, another agent nearby, no plan, a Clarify this one replaces, a queued Plan this one makes needless). Implement
+ * blocker, another agent nearby, no plan, a Refine this one replaces, a queued Plan this one makes needless). Implement
  * and Verify run the project's own commands, so their Start is on a second screen: what the agent can and can't reach,
  * word for word what the server records the yes against, and the one button that gives it. Opened from a next-step
  * button (`direct`), it opens straight on that screen, with the step, the agent and the repository as one line and
@@ -240,9 +240,9 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const j = journey(list.assignments, item.id, { ready: useReadsReady(item.id) });
   const suggested = pickedStep(j);
   const [adapter, setAdapter] = useState<AssignAdapter | null>(start?.adapter ?? usable.find((a) => a.name === list.preferred)?.name ?? null);
-  // The item's next step is the form's default, else Clarify, the first step: a thin item gets understood before anyone plans it (principle 13).
+  // The item's next step is the form's default, else Refine, the first step: a thin item gets understood before anyone plans it (principle 13).
   const [mode, setMode] = useState<AssignMode>(start?.mode ?? first ?? suggested ?? 'clarify');
-  // A press that already named the step (Clarify, a card's menu, the next step) opens on it as one line; Change opens every step.
+  // A press that already named the step (Refine, a card's menu, the next step) opens on it as one line; Change opens every step.
   const chosen = !start && first !== undefined;
   const [pickStep, setPickStep] = useState(!chosen);
   // The agent is one line only where someone chose it before: the Toil project's last, else Settings' default. With neither, the person picks (#666).
@@ -289,7 +289,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const sandboxOff = code && (list.task ? !list.task.sandbox : Boolean(findings?.some((f) => f.kind === 'sandbox-off')));
   const shown = findings?.filter((f) => !(sandboxOff && f.kind === 'sandbox-off')) ?? [];
   const stopped = shown.some((f) => f.level === 'stop');
-  // A Plan already queued for the item, which a Clarify that plans would make needless: offered to take off, on by default.
+  // A Plan already queued for the item, which a Refine that plans would make needless: offered to take off, on by default.
   const queuedPlan = mode === 'clarify' && withPlan && !start ? (shown.find((f) => f.kind === 'planned' && f.run)?.run ?? null) : null;
   const [dropPlan, setDropPlan] = useState(true);
   const codeOff = code ? (choice?.implement ?? (list.repos.length ? null : `${toilProject.name} lists no repository Toil UI can copy, so there is no code to work in. Add one under Settings, Toil projects.`)) : null;
@@ -496,7 +496,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
             <Radio key={a.name} value={a.name} className="agent-choice" isDisabled={a.problem !== null || (code && a.implement !== null)}>
               <strong>{a.label}</strong>
               <span className={a.problem || (code && a.implement) ? 'agent-missing' : 'note'} title={a.problem ?? (code && a.implement ? a.implement : undefined)}>
-                {a.problem ? 'Not set up' : code && a.implement ? "Can't implement or verify on this computer yet." : a.implement ? 'Clarify, plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
+                {a.problem ? 'Not set up' : code && a.implement ? "Can't implement or verify on this computer yet." : a.implement ? 'Refine, plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
               </span>
             </Radio>
           ))}
@@ -666,15 +666,15 @@ export function AssignButton({ item }: { item: Pick<WorkItem, 'id' | 'title'> })
 }
 
 /**
- * "Clarify with AI agent" for one item that needs more detail: the start screen, on Clarify. One button where the
- * item's Ready check says what is missing, instead of one a row (principle 11): a Clarify reads every check and rule
+ * "Refine with AI agent" for one item that needs more detail: the start screen, on Refine. One button where the
+ * item's Ready check says what is missing, instead of one a row (principle 11): a Refine reads every check and rule
  * the item misses, so a second button for one rule would only ask for half of the same rewrite.
  */
 export function ClarifyButton({ item, primary = false }: { item: Pick<WorkItem, 'id' | 'title'>; primary?: boolean }) {
   const { assignments: api, toilProject } = useData();
   const { list } = useAssignments(toilProject.name);
   if (!api) return null;
-  // The item's latest Clarify says what it waits on; a second Clarify would only interview the person twice.
+  // The item's latest Refine says what it waits on; a second Refine would only interview the person twice.
   const latest = (list?.assignments ?? []).filter((a) => a.item === item.id && a.mode === 'clarify' && !a.renewedBy).reduce<Assignment | null>((n, a) => (!n || a.createdAt > n.createdAt ? a : n), null);
   const said = latest ? clarifyWaits(latest) : null;
   if (latest && said)
@@ -692,7 +692,7 @@ export function ClarifyButton({ item, primary = false }: { item: Pick<WorkItem, 
     <DialogTrigger>
       <Button className={primary ? 'btn btn--accent btn--sm' : 'btn btn--sm'} data-clarify-open="">
         <AgentMark />
-        Clarify with AI agent
+        Refine with AI agent
       </Button>
       <AssignModal item={item} mode="clarify" />
     </DialogTrigger>
@@ -700,14 +700,14 @@ export function ClarifyButton({ item, primary = false }: { item: Pick<WorkItem, 
 }
 
 /**
- * What an item's latest Clarify waits on, for the item page: under way, its questions, or a rewrite nobody has applied
+ * What an item's latest Refine waits on, for the item page: under way, its questions, or a rewrite nobody has applied
  * or dismissed yet. Null once there is nothing to wait on (applied, dismissed, failed, or only questions left), and the
- * Clarify button comes back.
+ * Refine button comes back.
  */
 export function clarifyWaits(a: Pick<Assignment, 'state' | 'proposals'> & Partial<Pick<Assignment, 'interview' | 'ask'>>): { kind: 'working' | 'answers' | 'rewrite'; text: string; open: string } | null {
-  if (a.state === 'queued' || a.state === 'working') return { kind: 'working', text: 'An AI agent is clarifying this item.', open: 'Open it' };
+  if (a.state === 'queued' || a.state === 'working') return { kind: 'working', text: 'An AI agent is refining this item.', open: 'Open it' };
   if (a.state === 'failed') return null;
-  if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return { kind: 'answers', text: 'Clarify is waiting on your answers.', open: 'Answer the questions' };
+  if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return { kind: 'answers', text: 'Refine is waiting on your answers.', open: 'Answer the questions' };
   if (a.proposals.some(pending)) return { kind: 'rewrite', text: 'Rewrite to apply.', open: 'Open the rewrite' };
   return null;
 }
@@ -725,7 +725,7 @@ export interface RuleToFix {
 type FixItem = Pick<WorkItem, 'id' | 'title' | 'source'>;
 
 /**
- * "Fix with AI agent" on a thin or failed ticket-rule row (#657): a Clarify held
+ * "Fix with AI agent" on a thin or failed ticket-rule row (#657): a Refine held
  * to that rule, or to every rule of one standard the item misses ("Fix all 3").
  * The agent suggests one rewrite and interviews the person about what the item
  * doesn't say, in one form;
