@@ -13,7 +13,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
 import { useData } from '../data.ts';
-import { dateTime } from '../format.ts';
+import { dateTime, shortKey, sourceLabel } from '../format.ts';
 import { usePlain } from '../plain-words.ts';
 import { liveWorkflow, readiness, VERDICT_LABEL, VERDICT_PLAIN, withRules, workflowRead, type LiveWorkflow, type Readiness, type Row, type Verdict } from '../model/readiness.ts';
 import { FixRuleButton, type RuleToFix } from '../assign/views.tsx';
@@ -43,6 +43,21 @@ export function VerdictChip({ verdict }: { verdict: Verdict }) {
   return (
     <span className={`verdict verdict--${verdict}`} title={plain.on && verdict === 'thin' ? plain.title('Thin') : undefined}>
       <span aria-hidden="true">{VERDICT_MARK[verdict]}</span> {(plain.on ? VERDICT_PLAIN : VERDICT_LABEL)[verdict]}
+    </span>
+  );
+}
+
+/**
+ * The verdict as a list shows it (CV-3): a small dot and the word, quieter than the chip, since the row says it once
+ * and "Why not ready" beside it says why. The word is the verdict whatever the colours, so a theme that can't tell the
+ * dots apart still reads it.
+ */
+export function VerdictText({ verdict }: { verdict: Verdict }) {
+  const plain = usePlain();
+  return (
+    <span className={`verdict-text verdict-text--${verdict}`} title={verdict === 'thin' ? plain.title('Thin') : undefined} data-verdict={verdict}>
+      <span className="verdict-dot" aria-hidden="true" />
+      {VERDICT_PLAIN[verdict]}
     </span>
   );
 }
@@ -256,21 +271,38 @@ function Passing({ rows }: { rows: Row[] }) {
   );
 }
 
+/** The rows that don't pass, worst first, with the ones `first` picks brought to the top. */
+export const whyRows = (readiness: Readiness, first?: (r: Row) => boolean): Row[] => (first ? [...readiness.why.filter(first), ...readiness.why.filter((r) => !first(r))] : readiness.why);
+
+/** A reason as plain text for a hover: an item written `[[id]]` reads as its tracker and key, as the link to it does. */
+const hoverText = (text: string, byId: ReadonlyMap<string, WorkItem>) =>
+  plainReason(text).replace(/\[\[([^\]]+)\]\]/g, (_, id: string) => {
+    const item = byId.get(id);
+    return item ? `${sourceLabel(item.source.area)} ${shortKey(item)}` : id;
+  });
+
 /**
- * Why an item isn't ready, in one line: the rows that don't pass, worst first.
- * `first` brings the rows it picks to the top, so a list filtered to a ticket
- * rule leads with that rule's line.
+ * Why an item isn't ready, one short line a row (CV-3): "Acceptance criteria: None found." The whole reason is the line's
+ * hover, and the item's page says it in full with where it looked, so nothing is lost, only shortened. A ticket rule says
+ * the AI agent's word and whose reading it is (principle 4), its reason in the hover; a read that failed is said in full.
+ * `first` brings the rows it picks to the top, so a list filtered to a ticket rule leads with that rule's line.
  */
 export function WhyNot({ readiness, first }: { readiness: Readiness; first?: (r: Row) => boolean }) {
+  const { byId } = useData();
   if (!readiness.why.length) return <span className="field">Every check passes.</span>;
-  const rows = first ? [...readiness.why.filter(first), ...readiness.why.filter((r) => !first(r))] : readiness.why;
   return (
     <ul className="why-not">
-      {rows.map((r) => (
-        <li key={r.check}>
-          <strong>{r.label}:</strong> {r.judged && <span className="readiness-state">{JUDGEMENT_WORD[r.judged.verdict]}. </span>}
-          <Cited text={plainReason(r.reason)} />
-          {r.judged && <span className="note"> ({r.judged.by}'s reading)</span>}
+      {whyRows(readiness, first).map((r) => (
+        <li key={r.check} title={hoverText(r.reason, byId)}>
+          <strong>{r.label}:</strong>{' '}
+          {r.judged ? (
+            <>
+              <span className="readiness-state">{JUDGEMENT_WORD[r.judged.verdict]}</span>
+              <span className="note"> ({r.judged.by}'s reading)</span>
+            </>
+          ) : (
+            <Cited text={plainReason(r.short ?? r.reason)} />
+          )}
         </li>
       ))}
     </ul>

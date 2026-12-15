@@ -82,17 +82,22 @@ describe('the readiness gate (#307)', () => {
     const fixture = fixtureExecute();
     // PAY-101, the one ready item, not started yet: only an item still to do is slated (#721).
     await open('#/project/card-payments/command-center', { execute: withStatus('PAY-101', 'todo', fixture.execute), rules: fixtureStandards() });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ready to start?');
-    // The Command Center is the Tickets tab (#657), and the board a drill-in from it.
-    expect(within(tabs('card-payments')).getByRole('link', { name: /^Tickets/ }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Backlog');
+    // The Command Center is the Backlog tab (#657), its Ready check the section it opens on, and the board a drill-in from it.
+    expect(within(tabs('card-payments')).getByRole('link', { name: /^Backlog/ }).getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('[data-backlog-section="ready"]')!.getAttribute('aria-current')).toBe('page');
     expect(document.querySelector('[data-open-board]')!.getAttribute('href')).toBe('#/project/card-payments/board');
-    const tally = screen.getByRole('list', { name: 'Open items by verdict' });
+    const tally = screen.getByRole('group', { name: 'Open items by verdict' });
     // Until the ticket rules are read an item that passes the rest is "rules not read yet", never ready (principle 12).
-    await waitFor(() => expect([...tally.querySelectorAll('.team-figure')].map((f) => f.textContent)).toEqual(['1', '3', '2']));
-    // A tile is the verdict filter, and the ready one claims every check only for the items that pass every one.
+    await waitFor(() => expect([...tally.querySelectorAll('.readiness-tally-line__n')].map((f) => f.textContent)).toEqual(['1', '3', '2']));
+    // The tally is one line inside the items panel, above the table, never three tiles pushing it down (UI-11).
+    expect(tally.closest('section')!.querySelector('table')).not.toBeNull();
+    // Each verdict is the verdict filter, and what it means is its hover.
     expect(tally.querySelector('[data-verdict-tile="ready"]')!.getAttribute('href')).toContain('verdict=ready');
+    expect(tally.querySelector('[data-verdict-tile="thin"]')!.getAttribute('title')).toBe('Missing acceptance criteria, a description or another detail.');
+    expect(tally.querySelector('[data-verdict-tile="blocked"]')!.getAttribute('title')).toBe('Blocked by another item, or outside this Toil project.');
     // One line, the count and its Start button (#657); the items are one press in.
-    const slate = panel('1 ready');
+    const slate = panel('1 ready to start');
     expect(within(slate).getByRole('list', { name: 'Slated items', hidden: true }).textContent).toContain('PAY-101');
     expect(slate.querySelector('details > summary')!.textContent).toBe("Which one, in the Toil project's order");
     // The plan's id is a hover away, never in the sentence.
@@ -102,10 +107,15 @@ describe('the readiness gate (#307)', () => {
     expect(slate.textContent).toContain('This view has no AI agent runs, so it shows the plan it would start.');
     const table = screen.getByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(7);
-    expect(table.textContent).toContain('Blocked by Jira PAY-102 (To Do).');
+    // Why not ready names the first check missed and how many more, one short line each one press in (CV-3).
+    expect(table.textContent).toContain('Blocked by Jira PAY-102.');
     expect(screen.getByText('Showing 6 items of 12, not done.')).toBeTruthy();
-    // Why not ready is a figure a cell, with the sentences one press in (#657).
-    expect(table.querySelector('[data-why-cell] > summary')!.textContent).toMatch(/^\d+ checks? missed/);
+    expect(table.querySelector('[data-why-cell] > summary')!.textContent).toMatch(/^[A-Z][a-z ]+(, \+\d+)?$/);
+    // The whole reason stays one hover away, with its status.
+    expect([...table.querySelectorAll<HTMLElement>('.why-not li')].some((li) => li.title === 'Blocked by Jira PAY-102 (To Do).')).toBe(true);
+    // The verdict once a row: a dot and the word, never a chip beside "3 checks missed".
+    expect(table.querySelector('.verdict')).toBeNull();
+    expect(table.querySelector('.verdict-text .verdict-dot')).not.toBeNull();
     // The status once: the tracker's word, its category one hover away, never "In Review (In progress)".
     expect(table.textContent).not.toMatch(/\((To do|In progress|Done)\)/);
     // No live read, and nothing beyond what the dashboard already loaded.
@@ -115,10 +125,11 @@ describe('the readiness gate (#307)', () => {
   it('slates only ready items not yet started: one already in progress has nothing to start (#721)', async () => {
     // The sample as it is: PAY-101, the one ready item, is In Progress.
     await open('#/project/card-payments/command-center', { rules: fixtureStandards() });
-    const tally = screen.getByRole('list', { name: 'Open items by verdict' });
-    // Still judged ready, but nothing is left to start, so there is no Start.
-    await waitFor(() => expect(tally.querySelector('[data-verdict-tile="ready"] .team-figure')!.textContent).toBe('1'));
-    expect(within(panel('Nothing ready')).queryByRole('button', { name: /^Start/ })).toBeNull();
+    const tally = screen.getByRole('group', { name: 'Open items by verdict' });
+    // Still judged ready, but nothing is left to start, so there is no Start, and the heading says "to start" so the two agree (UI-17).
+    await waitFor(() => expect(tally.querySelector('[data-verdict-tile="ready"] .readiness-tally-line__n')!.textContent).toBe('1'));
+    expect(within(panel('Nothing ready to start')).queryByRole('button', { name: /^Start/ })).toBeNull();
+    expect(panel('Nothing ready to start').querySelector('[data-nothing-ready]')!.getAttribute('aria-label')).toBe('About nothing ready to start');
   });
 
   it('filters by verdict from its tile and by status from the filter bar, all in the address (#657)', async () => {
@@ -149,16 +160,16 @@ describe('the readiness gate (#307)', () => {
   it('says plainly when nothing is ready, and starts the plan it showed once #293 provides a start', async () => {
     await open('#/project/settlement/command-center');
     // Why nothing is slated is the heading's (i), not a paragraph (#657).
-    expect(panel('Nothing ready').textContent).not.toContain('No open item is ready');
-    expect(panel('Nothing ready').querySelector('[data-nothing-ready]')).not.toBeNull();
+    expect(panel('Nothing ready to start').textContent).not.toContain('No open item is ready');
+    expect(panel('Nothing ready to start').querySelector('[data-nothing-ready]')).not.toBeNull();
     // A Start with nothing to start can do nothing, so it isn't there (principle 11, #721).
-    expect(within(panel('Nothing ready')).queryByRole('button', { name: /^Start/ })).toBeNull();
+    expect(within(panel('Nothing ready to start')).queryByRole('button', { name: /^Start/ })).toBeNull();
     cleanup();
     const started: Array<{ id: string; items: string[] }> = [];
     window.location.hash = '#/project/card-payments/command-center';
     render(<App execute={withStatus('PAY-101', 'todo')} agent={scriptedAgent()} now={FIXTURE_NOW} preview rules={fixtureStandards()} startReady={async (plan) => (started.push(plan), "Queued.")} />);
-    await screen.findByRole('heading', { level: 1, name: 'Ready to start?' });
-    const slate = panel('1 ready');
+    await screen.findByRole('heading', { level: 1, name: 'Backlog' });
+    const slate = panel('1 ready to start');
     const shownId = /^Plan ([0-9a-f]{8})$/.exec(slate.querySelector('[title^="Plan "]')!.getAttribute('title') ?? '')![1];
     // What Start does is its (i), not a paragraph beside it, and Start carries the agent mark (#657).
     expect(slate.textContent).not.toContain('Asks an AI agent to try a fix for each ready item, in order');

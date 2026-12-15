@@ -1,7 +1,7 @@
 /**
  * "Check with AI agent" (#657): the one press that asks the person's AI agent
  * to judge ticket rules, on one item (its page) or the open items a list shows
- * (Tickets). It never runs on a page load. It carries the theme's agent mark,
+ * (the Backlog's Rules section). It never runs on a page load. It carries the theme's agent mark,
  * like every control that starts an agent, and says in its tooltip what it does
  * and what it reads (principle 11); afterwards one line says what came of it,
  * and a failure stays on screen in the agent's words (principle 4). Items whose

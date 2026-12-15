@@ -259,8 +259,6 @@ function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
           </span>
         )}
         <StatusChip category={item.statusCategory} status={item.status} inColumn />
-        {/* The category, display-only and small; an Unsure item shows none, to keep cards quiet. */}
-        {hasCategory(ins, item.id) && <CategoryChip ins={ins} itemId={item.id} compact skipTab />}
       </div>
       <p id={ids && `${ids}-title`} className="card-title">
         {item.title}
@@ -271,7 +269,14 @@ function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
         </span>
         <span className="card-meta">
           <InsightChips insights={found} compact titles={prepared.byId} />
+          {/* The attributes as one line of plain grey words: a chip on a card is for its status and its flags (ui/DESIGN.md).
+              The category is display-only; an item nobody sorted shows none, to keep cards quiet. */}
           <span className="field">
+            {hasCategory(ins, item.id) && (
+              <>
+                <CategoryChip ins={ins} itemId={item.id} compact skipTab /> ·{' '}
+              </>
+            )}
             <span className="source">{sourceLabel(item.source.area)}</span> · {estimateText(item)}
           </span>
         </span>

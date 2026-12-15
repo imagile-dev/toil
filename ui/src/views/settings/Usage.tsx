@@ -1,5 +1,5 @@
 /**
- * Settings, Usage (#309): how Toil is used on this computer, from toil's own
+ * Settings, General, Advanced, Usage (#309): how Toil is used on this computer, from toil's own
  * local audit log, and what the AI agent's models used (ModelUsage). What a
  * person reads first is one short sentence: calls, failures and changes made,
  * with Toil UI's own background calls left out, since they aren't the person's

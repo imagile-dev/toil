@@ -38,9 +38,9 @@ afterEach(() => {
 });
 
 describe('how deep a theme goes, for someone who has not chosen (#552)', () => {
-  it('starts with themed wording on and the themed agent voice off (#561)', () => {
+  it('starts with themed wording and the themed agent voice both off (the copy review of 2026-12-14)', () => {
     const { wording, voice } = choiceAt('');
-    expect([wording, voice]).toEqual([true, false]);
+    expect([wording, voice]).toEqual([false, false]);
   });
 
   it('keeps a choice this browser saved, either way', () => {

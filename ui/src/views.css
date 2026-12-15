@@ -327,13 +327,14 @@
   .board { grid-template-columns: minmax(0, 1fr) !important; }
 }
 
-/* Motion, only where it's welcome: lines draw in, bars grow, cards lift. */
+/* Motion, only where it's welcome: lines draw in, bars grow. A board card says it can be picked up with a firmer edge, not a
+   shadow: shadows belong to what floats (menus, dialogs; ui/DESIGN.md). */
+.cards .card:hover:not(.card--dragging) { border-color: color-mix(in srgb, var(--ink) 28%, var(--line)); }
 @media (prefers-reduced-motion: no-preference) {
   .chart .line--done { stroke-dasharray: 1; stroke-dashoffset: 1; animation: toil-draw 0.9s ease-out forwards; }
   .chart .line--scope, .chart .bar, .chart .dot, .turn { animation: toil-fade 0.5s ease-out; }
   .aging-bar > span { animation: toil-grow 0.7s ease-out; transform-origin: left; }
-  .card { transition: box-shadow 0.15s ease; }
-  .card:hover:not(.card--dragging) { box-shadow: 0 4px 12px rgb(0 0 0 / 0.14); }
+  .card { transition: border-color 0.15s ease; }
   .card-ghost { animation: toil-fade 0.3s ease-out; }
 }
 @keyframes toil-draw { to { stroke-dashoffset: 0; } }

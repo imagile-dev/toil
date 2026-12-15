@@ -95,12 +95,12 @@ Settings, Appearance has the theme picker and, under it, these checkboxes:
 
 | Checkbox | Default | Off means |
 |---|---|---|
-| Themed wording | On | The plain text in every theme; with it on, a theme words only its flavour keys (see **Words**) |
+| Themed wording | Off | The plain text in every theme; with it on, a theme words only its flavour keys (see **Words**) |
 | Themed agent voice | Off | The agent answers in plain wording, whatever the theme |
 
 Particles follow **Motion** (below), not a checkbox of their own.
 
-Plain has no wording or voice of its own, so while Plain is chosen both boxes are off and can't be changed, and the page says why. Both are kept in this browser with the theme, like the motion settings, and never in toil's config. `?wording=off` or `?voice=off` in the address switches one off, and `=on` switches it back on; either is then remembered in this browser like a click on the box.
+Both start off: a theme changes the look, and the words stay plain until you tick **Themed wording**. Plain has no wording or voice of its own, so while Plain is chosen both boxes are off and can't be changed, and the page says why. Both are kept in this browser with the theme, like the motion settings, and never in toil's config. `?wording=off` or `?voice=off` in the address switches one off, and `=on` switches it back on; either is then remembered in this browser like a click on the box.
 
 ## How the agent's prompt is put together
 
@@ -318,4 +318,4 @@ A pull request that adds or changes a theme's moments measures them before it op
 
 ## Asking for a new theme
 
-Toil UI ships its themes and doesn't install themes from anywhere else. To ask for a new one, send a feature request: from the **Feedback** button in Toil UI's header, from [the feedback page](https://imagile-dev.github.io/toil/about/feedback/), or on the command line with `toil feedback feature`. Say what it should look like, and how it should talk.
+Toil UI ships its themes and doesn't install themes from anywhere else. To ask for a new one, send a feature request: from **Feedback** in the **Help** menu of Toil UI's header, from [the feedback page](https://imagile-dev.github.io/toil/about/feedback/), or on the command line with `toil feedback feature`. Say what it should look like, and how it should talk.

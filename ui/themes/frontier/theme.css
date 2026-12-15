@@ -114,7 +114,6 @@
 [data-theme="frontier"] .stat-value,
 [data-theme="frontier"] .big-number,
 [data-theme="frontier"] .metric__value,
-[data-theme="frontier"] .count__value,
 [data-theme="frontier"] .team-figure,
 [data-theme="frontier"] .aging-days,
 [data-theme="frontier"] .rank {
@@ -124,8 +123,7 @@
 
 [data-theme="frontier"] .stat-value,
 [data-theme="frontier"] .big-number,
-[data-theme="frontier"] .metric__value,
-[data-theme="frontier"] .count__value {
+[data-theme="frontier"] .metric__value {
   color: var(--accent);
 }
 

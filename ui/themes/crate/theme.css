@@ -195,7 +195,6 @@
 /* Figures read in the sans, at 600, in columns that line up. */
 [data-theme="crate"] .big-number,
 [data-theme="crate"] .stat-value,
-[data-theme="crate"] .count__value,
 [data-theme="crate"] .trend__total,
 [data-theme="crate"] .metric__value,
 [data-theme="crate"] .metric__mix b,

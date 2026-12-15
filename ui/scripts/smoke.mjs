@@ -159,11 +159,12 @@ try {
   check(all.every((r) => !Object.keys(r.headers).some((h) => h.startsWith('access-control-'))), 'a response carried a CORS header');
   steps.push(`--sample on ${origin}: plain URL, foreign Host 403 (page and API), foreign Origin 403, text/plain POST 415, no cookie 401, cross-site with the cookie 403, app and script 200 and the API answering to the navigation cookie alone, 4 Toil projects over the API, a write refused, no CORS header`);
 
-  // Every view in every theme, at 375, 768 and 1440, in real Chrome (scripts/layout-check.mjs).
+  // Every view in every theme, at 375, 768 and 1440, in real Chrome (scripts/layout-check.mjs),
+  // with themed wording on (it's off by default) so the theme's own lines are held to the layout too.
   if (layoutOn) {
     const layoutRuns = shardRuns(themeRuns(), ROUTES, shard);
     const layout = await checkLayout({
-      urlFor: (theme, scheme, route) => `${sampleUrl}?theme=${theme}&scheme=${scheme}${route}`,
+      urlFor: (theme, scheme, route) => `${sampleUrl}?theme=${theme}&scheme=${scheme}&wording=on${route}`,
       runs: layoutRuns,
       log: (line) => process.stderr.write(`  layout: ${line}\n`),
     });
@@ -174,7 +175,7 @@ try {
     // Motion on (#419): the views where the theme moments play, again, with the system allowing motion and Theme motion at full.
     const movingRuns = shardRuns(themeRuns(), MOTION_ROUTES, shard);
     const moving = await checkLayout({
-      urlFor: (theme, scheme, route) => `${sampleUrl}?theme=${theme}&scheme=${scheme}${route}`,
+      urlFor: (theme, scheme, route) => `${sampleUrl}?theme=${theme}&scheme=${scheme}&wording=on${route}`,
       runs: movingRuns,
       routes: MOTION_ROUTES,
       motion: 'no-preference',

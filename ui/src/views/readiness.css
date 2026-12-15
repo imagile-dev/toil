@@ -1,5 +1,5 @@
 /* The readiness gate (#307): the verdict chip, the five rows on an item's
-   page, and the Command Center's tally, start panel, filters and list.
+   page, and the Backlog's sections, tally line, start line, filters and list.
    Colours come from the theme's tokens, so every theme styles it; a verdict
    is always a word as well as a colour. */
 
@@ -19,13 +19,30 @@
 .readiness-state { font-weight: 600; }
 .readiness-live { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin-top: 0.75rem; }
 
-.readiness-tally { margin: 1rem 0; }
-.readiness-tally__head { margin: 0; font-size: 1rem; }
+/* The verdict in a list (CV-3): a small dot and the word, said once a row. The word carries it in any theme. */
+.verdict-text { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.verdict-dot { flex: none; width: 0.55rem; height: 0.55rem; border-radius: 999px; background: var(--muted); }
+.verdict-text--ready .verdict-dot { background: var(--ok); }
+.verdict-text--thin .verdict-dot { background: var(--warn); }
+.verdict-text--blocked .verdict-dot { background: var(--danger); }
+/* Not known yet is a ring, never a filled dot that could read as a result (principle 12). */
+.verdict-text--unread .verdict-dot { background: transparent; border: 1.5px solid var(--muted); }
+
+/* The Backlog's sections (#657's segmented control, as Team's): each with its count, quiet until it is the one shown. */
+.backlog-sections { margin: 0 0 1rem; }
+.segmented__count { margin-inline-start: 0.35rem; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+.backlog-section { display: grid; gap: 1rem; min-width: 0; }
+.backlog-section > * { margin-block: 0; }
+.backlog-section__also { margin: 0; }
+
+/* The tally on one line above the table (UI-11): each verdict a quiet button that filters the list to it. */
+.readiness-tally-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0.5rem 0; }
+.readiness-tally-line__item[aria-current="true"] { background: var(--tint-accent); border-color: var(--accent); }
+.readiness-tally-line__n { font-weight: 700; font-variant-numeric: tabular-nums; }
 .readiness-start { align-items: center; margin-top: 0.75rem; }
 .readiness-start .note { margin: 0; max-width: 60ch; }
 .readiness-filters { align-items: end; margin: 0.5rem 0 0.75rem; }
 .why-not { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.2rem; overflow-wrap: anywhere; }
-.readiness-slate { margin-bottom: 1.5rem; }
 
 /* Ticket rules (#657): a group of their own under the five rows, set in behind a rule line so they never read as more of
    the five; one block a standard; a dash for a rule nobody could check; each row's source one press in; and Fix with AI
@@ -57,20 +74,13 @@
 /* A quiet button, so .btn would centre it: it starts on the rows' own left edge instead (#657). */
 .readiness-passing > summary { list-style: none; justify-content: flex-start; width: fit-content; margin-inline-start: -0.6rem; cursor: pointer; }
 .readiness-passing > summary::-webkit-details-marker { display: none; }
-/* The ready items on one line (#657): "16 ready" and its Start button, the items one press in. */
+/* What would start on one line (#657): "16 ready to start" and its Start button, the items one press in. */
 .readiness-slate__line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .readiness-slate__line h2 { margin: 0; }
 .readiness-slate__items { margin-top: 0.5rem; }
 .readiness-slate__items > summary { min-height: 44px; margin-inline-start: -0.6rem; padding-inline: 0.6rem; border-radius: var(--radius); }
 .readiness-slate .note { margin: 0.5rem 0 0; max-width: 60ch; }
 
-/* The verdict tiles (#657): one height in a row, whatever their notes run to, and each a press that filters the list to its verdict. */
-.team-strip.readiness-tally { align-items: stretch; }
-.readiness-tally > li { display: grid; }
-.readiness-tile { display: block; height: 100%; color: inherit; text-decoration: none; cursor: pointer; }
-.readiness-tile:hover { border-color: var(--ink); }
-.readiness-tile[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--tint-accent); }
-.readiness-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* "Why not ready" as a figure with its sentences one press in: the reasons open under the figure, at the cell's width. */
 .cell-more.cell-more--block { display: block; margin: 0; }
 .cell-more--block > .why-not { margin-top: 0.35rem; }
@@ -88,8 +98,6 @@
 .check-rules { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 0.5rem); }
 .check-rules__note { flex-basis: 100%; }
 
-/* A small badge for what an AI agent read, not code (#657): the Tickets card's "AI agent's reading", a row's rule status
-   in "Why not ready", and the item page's short tag when Toil UI kept a verdict as unsure. Filled, never a side stroke. */
+/* A small badge for what an AI agent read, not code (#657): the Rules section's "AI agent's reading", and the item page's short tag when Toil UI kept a verdict as unsure. Filled, never a side stroke. */
 .rule-badge { display: inline-flex; align-items: center; padding: 0.05rem 0.5rem; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--muted); font-size: 0.75rem; font-weight: 600; white-space: nowrap; vertical-align: middle; }
-.readiness-rule-badge--missed { background: var(--tint-warn); border-color: var(--edge-warn); color: var(--ink); }
 h2 .rule-badge { font-size: 0.75rem; }

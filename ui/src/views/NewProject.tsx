@@ -217,7 +217,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
             )}
             {step === 'name' && (
               <>
-                <p>A Toil project is one body of work, such as a product or a team's backlog: the tools it reads from and the repositories it covers.</p>
+                <p>A Toil project groups the tools and repos for one body of work.</p>
                 <TextField label="Name" value={name} onChange={setName} required hint={problem ?? 'Lowercase letters, digits and single hyphens, e.g. payments.'} />
                 <TextField label="What is it? (optional)" value={description} onChange={setDescription} />
               </>
@@ -306,7 +306,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
                   <li>{toolLinks.length ? `Tools: ${toolLinks.map((l) => `${toolName(l.area)} through ${l.connection}${l.set?.length ? ` (${JIRA_KEY_LABEL} ${jiraKey.trim()})` : ''}`).join(', ')}.` : 'No tools linked yet.'}</li>
                 </ul>
                 <p className="note" data-new-project-writes="">
-                  Creating it saves one small file of your own on this computer. Nothing is saved in any folder or repository you list. Each link keeps its own rule on whether it may make changes: where they are allowed, every change still waits for your press, and Make read only, on the connection in Settings, turns them off.
+                  Creating it saves one small file on this computer, and nothing in the folders or repositories you list. Where a link allows changes, every change still waits for your press, and Make read only, in Settings, turns them off.
                 </p>
                 {running && (
                   <p role="status" className="note" data-new-project-progress="">

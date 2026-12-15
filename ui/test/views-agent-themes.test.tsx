@@ -130,9 +130,12 @@ describe('themes', () => {
     await openChat('card-payments');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // A Toil project's own header carries no theme picker; the home page's does, and Settings has it too.
+    // No header carries a theme picker (the team's review, 2026-12-14): Settings, Appearance has it, and the palette.
     expect(screen.queryByRole('button', { name: /Theme/ })).toBeNull();
     window.location.hash = '#/';
+    await screen.findByRole('heading', { name: 'Toil projects' });
+    expect(screen.queryByRole('button', { name: /Theme/ })).toBeNull();
+    window.location.hash = '#/settings/appearance';
     await userEvent.click(await screen.findByRole('button', { name: /Theme/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'Plain' }));
     expect(document.documentElement.dataset.theme).toBe('plain');
@@ -142,8 +145,8 @@ describe('themes', () => {
     await openChat('card-payments');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getAllByRole('button').map((b) => b.textContent).filter((t) => !/Plain|Crate|System|Show more/.test(t ?? ''))).toEqual(before.filter((t) => !/Plain|Crate|System|Show more/.test(t ?? '')));
-    expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toEqual({ theme: 'plain', scheme: 'system', wording: true, voice: false });
+    expect(screen.getAllByRole('button').map((b) => b.textContent).filter((t) => !/Plain|Crate|System|Stand-up and charts/.test(t ?? ''))).toEqual(before.filter((t) => !/Plain|Crate|System|Stand-up and charts/.test(t ?? '')));
+    expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toEqual({ theme: 'plain', scheme: 'system', wording: false, voice: false });
   });
 
   it('picks Appearance in Settings, not the header', async () => {
@@ -189,16 +192,16 @@ describe('how deep the theme goes (#283)', () => {
     expect(names()).toEqual(off.map((n) => n.replace(/^heading: Sprint 42(?=:)/, 'heading: Ledger (Sprint 42').replace(/^(heading: Ledger \(Sprint 42: day \d+ of \d+)$/, '$1)').replace(/^heading: Dependencies$/, 'heading: War table (Dependencies)')));
   });
 
-  it('has wording on and the voice off by default under the theme picker (#552, #561), switches each, and disables both, with a note, for Plain', async () => {
+  it('has wording and the voice off by default under the theme picker (#552, the copy review of 2026-12-14), switches each, and disables both, with a note, for Plain', async () => {
     await open('#/settings/appearance');
     const card = screen.getByRole('region', { name: 'Theme' });
     const wording = within(card).getByRole('checkbox', { name: 'Themed wording' }) as HTMLInputElement;
     const voice = within(card).getByRole('checkbox', { name: 'Themed agent voice' }) as HTMLInputElement;
-    expect([wording.checked, voice.checked]).toEqual([true, false]);
+    expect([wording.checked, voice.checked]).toEqual([false, false]);
     await userEvent.click(wording);
-    expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toMatchObject({ theme: 'crate', wording: false, voice: false });
+    expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toMatchObject({ theme: 'crate', wording: true, voice: false });
     await userEvent.click(voice);
-    expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toMatchObject({ theme: 'crate', wording: false, voice: true });
+    expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toMatchObject({ theme: 'crate', wording: true, voice: true });
     expect(within(card).getByRole('button', { name: 'About themed wording' })).toBeTruthy();
     cleanupView();
     setTheme('plain');
@@ -256,7 +259,7 @@ describe('how deep the theme goes (#283)', () => {
     setTheme('starship');
     const { container } = await open('#/settings/agent');
     const card = screen.getByRole('region', { name: 'Instructions' });
-    expect(card.textContent).toContain("Instructions can't widen what the AI agent can do.");
+    expect(card.textContent).toContain("Added to every answer. Toil's rules still apply, and instructions can't widen what the AI agent can do.");
     // An agent can build in a sandboxed copy of the code since #697, so the card no longer says it only reads.
     expect(card.textContent).not.toContain('can only read');
     expect(card.textContent).toContain('nothing is saved');

@@ -22,7 +22,7 @@ import type { Route } from '../App.tsx';
 import { sendCommand, type UiCommand } from '../commands.ts';
 import { useCurrentChart } from '../current-chart.ts';
 import type { ViewContext } from '../view-context.ts';
-import { analysesHref, analysisHref, boardHref, chartsHref, classifyHref, dateTime, dependenciesHref, diagramHref, toilProjectHref, itemHref, peopleHref, prsHref, shortKey, standupHref, STATUS_CATEGORY_LABEL, toilProjectEditHref, worklogHref } from '../format.ts';
+import { analysesHref, analysisHref, backlogHref, boardHref, chartsHref, classifyHref, dateTime, dependenciesHref, diagramHref, toilProjectHref, itemHref, peopleHref, prsHref, shortKey, standupHref, STATUS_CATEGORY_LABEL, toilProjectEditHref, worklogHref } from '../format.ts';
 import { DASHBOARDS } from '../views/charts/index.ts';
 import { exploreHref, viewSpec } from '../model/explore.ts';
 import { fuzzyRank } from '../fuzzy.ts';
@@ -35,6 +35,7 @@ import { jobHref } from './jobs.tsx';
 import { usePlain } from '../plain-words.ts';
 import type { SyncedAt } from '../views/ToilProjects.tsx';
 import { SETTINGS_PAGES } from '../views/Settings.tsx';
+import { USAGE_HREF } from '../views/settings/General.tsx';
 import { Help } from './help.tsx';
 import './palette.css';
 
@@ -44,7 +45,10 @@ const DRILL_INS: ReadonlyArray<{ id: string; label: string; plain: string; words
   { id: 'board', label: 'Board', plain: 'Sprint board', words: 'board sprint columns', href: (d) => boardHref(d) },
   { id: 'dependencies', label: 'Dependencies', plain: 'What blocks what', words: 'dependencies blocked blockers timeline', href: dependenciesHref },
   { id: 'prs', label: 'Pull requests', plain: 'Code reviews', words: 'pull requests prs code reviews queue', href: prsHref },
-  { id: 'classify', label: 'Classify', plain: 'Sort work into categories', words: 'classify categories ktlo feature sort', href: classifyHref },
+  // The Backlog's sections a step past its Ready check, each by its own address.
+  { id: 'classify', label: 'Classify', plain: 'Backlog: Sort', words: 'classify categories ktlo feature sort work into categories', href: classifyHref },
+  { id: 'rules', label: 'Ticket rules', plain: 'Backlog: Rules', words: 'ticket rules standards check with ai agent', href: (d) => backlogHref(d, 'rules') },
+  { id: 'hidden-blockers', label: 'Hidden blockers', plain: 'Backlog: Hidden blockers', words: 'hidden blockers find suggested links waits on', href: (d) => backlogHref(d, 'hidden-blockers') },
   { id: 'people', label: 'People', plain: 'People', words: 'people team who load', href: peopleHref },
   { id: 'standup', label: 'Stand-up', plain: 'Stand-up', words: 'stand-up standup daily', href: (d) => standupHref(d) },
   { id: 'worklog', label: 'Worklog', plain: 'What happened', words: 'worklog what happened history', href: (d) => worklogHref(d) },
@@ -58,7 +62,7 @@ const PLAIN_GROUP_LABEL: Partial<Record<PaletteGroup, string>> = { toilProjects:
 /** The order with nothing typed. With a query, the groups go in the order of their best match. */
 const GROUP_ORDER: PaletteGroup[] = ['commands', 'toilProjects', 'tabs', 'items', 'analyses', 'settings', 'themes'];
 /** The most results a group shows for a query: enough to choose from, few enough to read. */
-const GROUP_CAP: Record<PaletteGroup, number> = { commands: 8, toilProjects: 8, tabs: 10, items: 20, analyses: 8, settings: 8, themes: 12 };
+const GROUP_CAP: Record<PaletteGroup, number> = { commands: 8, toilProjects: 8, tabs: 12, items: 20, analyses: 8, settings: 8, themes: 12 };
 
 /** How old a toil project's cache may be before its results say how old. */
 export const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -145,7 +149,7 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     out.push({ id: 'cmd:job:ship', group: 'commands', label: pw('Ship: answer a review', 'Answer the review of my code change'), detail: FACE.ship.gist, text: 'ship answer review pull request job author', go: { href: jobHref(here, 'ship') } });
     out.push({ id: 'cmd:diagram', group: 'commands', label: `Architecture diagram of ${here}`, detail: 'Open the saved architecture diagram', text: 'architecture diagram c4 picture saved system containers', go: { href: diagramHref(here) } });
     out.push({ id: 'cmd:job:diagram', group: 'commands', label: pw(`Diagram ${here}`, `Draw the architecture of ${here}`), detail: FACE['map-codebase'].gist, text: 'diagram draw architecture c4 map codebase job', go: { href: jobHref(here, 'map-codebase') } });
-    out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Sort the work in ${here} into categories`, `Sort the work in ${here} into categories`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job', go: { href: jobHref(here, 'classify') } });
+    out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Sort the work in ${here} into categories`, `Sort the work in ${here} into categories`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job backlog', go: { href: classifyHref(here) } });
     const item = x.focused ? current.value.items.find((i) => i.id === x.focused) : undefined;
     if (item && x.canAssign) out.push({ id: 'cmd:assign', group: 'commands', label: `Send ${shortKey(item)} to agent`, detail: item.title, go: { command: { kind: 'assign', id: item.id } } });
     for (const o of x.adapters?.options ?? []) {
@@ -201,6 +205,8 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     }
   }
   for (const p of SETTINGS_PAGES) out.push({ id: `settings:${p.page}`, group: 'settings', label: p.label, detail: 'Settings', text: `settings ${p.label}`, go: { href: `#/settings/${p.page}` } });
+  // Usage is no tab of its own: it sits under General, Advanced, so the palette is one more way in, by its name.
+  out.push({ id: 'settings:usage', group: 'settings', label: 'Usage', detail: 'Settings, General, Advanced', text: 'settings usage audit tokens', go: { href: USAGE_HREF } });
   for (const t of x.themes) out.push({ id: `theme:${t.name}`, group: 'themes', label: `${t.label} theme`, ...(t.name === x.currentTheme ? { detail: 'The theme now' } : {}), go: { run: () => x.setTheme(t.name) } });
   for (const [id, name] of [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as const) out.push({ id: `scheme:${id}`, group: 'themes', label: `Appearance: ${name}`, ...(id === x.scheme ? { detail: 'The appearance now' } : {}), go: { run: () => x.setScheme(id) } });
   return out;

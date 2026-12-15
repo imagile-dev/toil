@@ -1,8 +1,8 @@
 /**
  * The Summary's charts (#567): the Charts tab folded into the page it was one click from. Three items in one quiet
  * section, each its dashboard's own headline sentence (the same `headline(ins)` its full page leads with) and one small
- * chart drawn by the same chart kit, the title a quiet button to the full page (#657). Work mix also carries "Sort into
- * categories", the way in to the page that sorts the work it counts. Work mix, Where we're working and Flow are what a
+ * chart drawn by the same chart kit, the title a quiet button to the full page (#657). Work mix also carries "Sort",
+ * the way in to the Backlog's Sort section, which sorts the work it counts. The Summary keeps them behind "Stand-up and charts". Work mix, Where we're working and Flow are what a
  * Summary needs; Releases, Sprints and Explore are not offered here and stay reachable by their own addresses and the
  * command palette. There are no controls on the Summary: splitting, filtering and drilling happen on the full page. An item
  * whose data was never read shows a dash and why, never an empty chart and never a zero (principle 12). Three small charts,
@@ -20,6 +20,7 @@ import { useWorkInsights } from '../insights-data.ts';
 import { EPIC, whereResult } from '../model/where.ts';
 import { mixOverview, periodOf } from '../model/work-insights.ts';
 import { useWords } from '../theme-context.ts';
+import { usePlain } from '../plain-words.ts';
 import type { PivotResult } from '../../../src/core/insights/index.ts';
 import { flowHeadline, flowThroughput } from './charts/flow.tsx';
 import { mixHeadline } from './charts/mix.tsx';
@@ -69,6 +70,7 @@ export function SummaryCharts() {
   const { toilProject, refresh } = useData();
   const ins = useWorkInsights();
   const words = useWords();
+  const plain = usePlain();
   // A view saved on Explore is in the file, not yet in this page's copy: read the toil project again when the Summary opens.
   useEffect(() => {
     if (takeSaved()) refresh?.();
@@ -93,8 +95,8 @@ export function SummaryCharts() {
           headline={mix}
           action={
             <p className="summary-chart__action">
-              <NavButton href={classifyHref(toilProject.name)} size="sm" data-open-classify="">
-                Sort into categories
+              <NavButton href={classifyHref(toilProject.name)} size="sm" title={plain.title('Classify: sort work into categories')} data-open-classify="">
+                Sort
               </NavButton>
             </p>
           }

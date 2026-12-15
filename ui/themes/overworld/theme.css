@@ -150,7 +150,6 @@
 [data-theme="overworld"] .stat-value,
 [data-theme="overworld"] .big-number,
 [data-theme="overworld"] .metric__value,
-[data-theme="overworld"] .count__value,
 [data-theme="overworld"] .team-figure,
 [data-theme="overworld"] .rank,
 [data-theme="overworld"] .aging-days {
@@ -168,7 +167,6 @@
 
 [data-theme="overworld"] .stat-value,
 [data-theme="overworld"] .metric__value,
-[data-theme="overworld"] .count__value,
 [data-theme="overworld"] .aging-days {
   font-size: 1.25rem;
 }

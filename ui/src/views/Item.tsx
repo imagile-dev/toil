@@ -23,7 +23,7 @@ import { usePlain } from '../plain-words.ts';
 import { ItemAssignments } from '../assign/views.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
 
-const DUPLICATES_HOW = "By shared words in titles and bodies, title trigrams, labels, parent and links: not by meaning, so a duplicate written in other words isn't found.";
+const DUPLICATES_HOW = 'Matched on shared words, labels and links, not meaning.';
 
 /** OWI's link type in words, by direction; the source's own wording is shown beside it. */
 const LINK_WORD: Record<string, [string, string]> = {

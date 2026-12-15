@@ -53,6 +53,11 @@
 
 
 
+/* "Stand-up and charts" (UI-9, UI-10): the stand-up and the charts a step in, opened from one row with the full briefing. */
+.summary-folds { margin-block: 1rem 0.5rem; }
+.briefing__more-body { display: grid; gap: 1.25rem; margin-top: 0.75rem; }
+.briefing__more-body[hidden] { display: none; }
+
 .briefing__full[open] > summary { margin-bottom: 0.5rem; }
 .briefing__full > .briefing__meta { margin-bottom: 0.9rem; }
 .briefing__full > * + * { margin-top: 1.25rem; }

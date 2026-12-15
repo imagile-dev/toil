@@ -2,7 +2,7 @@
  * The meter for the agent's model usage (#295): what each SDK reported a
  * chat used, one normalized record per model call or running total, and the
  * one rule for adding records up. The server's ledger, the chat's
- * footer and header, and Settings, Usage all read `addUp` here, so no
+ * footer and header, and Settings' Usage all read `addUp` here, so no
  * two places can disagree about a total.
  *
  * The rule: records with the same `id` are one report, seen more than once
@@ -174,7 +174,7 @@ export function costParts(t: UsageTotals, adapter: UsageAdapter): string[] {
   const out: string[] = [];
   if (t.costUsd['sdk-estimate'] !== undefined) out.push(`~${dollars(t.costUsd['sdk-estimate'])} (SDK estimate${t.plan ? ', API-equivalent: your plan is not billed per token' : ''})`);
   if (t.costUsd['your-rates'] !== undefined) out.push(`~${dollars(t.costUsd['your-rates'])} (computed from your rates)`);
-  if (!out.length) out.push(adapter === 'codex' ? 'no dollar figure (add your rates under Settings, Usage)' : 'cost not reported');
+  if (!out.length) out.push(adapter === 'codex' ? 'no dollar figure (add your rates under Settings, General, Advanced, Usage)' : 'cost not reported');
   return out;
 }
 
@@ -321,7 +321,7 @@ export interface UsageView {
   sample: boolean;
 }
 
-/** What Settings, Usage reads and saves: the server's `api/usage`, or the preview's sample. */
+/** What Settings' Usage reads and saves: the server's `api/usage`, or the preview's sample. */
 export interface ModelUsageApi {
   view(): Promise<UsageView>;
   save(settings: UsageSettings): Promise<UsageView>;

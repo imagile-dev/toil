@@ -46,7 +46,7 @@ describe('Work mix', () => {
     // Sources at 0% are left out (#709); a source never read stays, as a dash.
     expect(decided.textContent).toMatch(/Rules \d+%From the code –Labels on the items \d+%Not sorted yet \d+%/);
     expect(decided.textContent).not.toContain('Your AI agent');
-    expect(decided.querySelector('a[data-unsure-link]')!.getAttribute('href')).toBe('#/project/sample-team/board/classify');
+    expect(decided.querySelector('a[data-unsure-link]')!.getAttribute('href')).toBe('#/project/sample-team/command-center/sort');
     expect(screen.getAllByText(/Work mix by month/).length).toBeGreaterThan(0);
     expect(document.querySelector('[data-mix-lead]')!.textContent).toMatch(/Feature \d+% · Keep the lights on \d+% · Not sorted yet \d+%, last 90 days/);
     await go(`${TEAM}/summary/mix?split=team`);

@@ -84,13 +84,16 @@ const whyOf = async (row: Element) => {
 const press = async (name: string | RegExp) => act(async () => void fireEvent.click(await screen.findByRole('button', { name })));
 
 describe('the Classify view', () => {
-  it('is the Board\'s third view, named in plain words with toil\'s own term on hover, listing what needs a person', async () => {
-    open(`${TEAM}/board/classify`);
-    const h1 = await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' });
-    expect(h1.getAttribute('title')).toBe('In toil: Classify');
-    // A drill-in from the Summary's Work mix (#657): one way back, and the Summary's tab lit.
-    expect(document.querySelector('[data-back]')!.getAttribute('href')).toBe(TEAM);
-    expect(document.querySelector('[data-tab="overview"]')!.getAttribute('aria-current')).toBe('page');
+  it('is the Backlog\'s Sort section, named in plain words with toil\'s own term on hover, listing what needs a person', async () => {
+    open(`${TEAM}/command-center/sort`);
+    await screen.findByRole('heading', { level: 1, name: 'Backlog' });
+    const section = await until<HTMLElement>('[data-backlog-section="sort"]');
+    expect(section.getAttribute('aria-current')).toBe('page');
+    expect(section.textContent).toMatch(/^Sort \d+$/);
+    expect(section.getAttribute('title')).toBe('In toil: Classify: sort work into categories');
+    // A section of the Backlog tab, which is lit; no Back to Summary, since it is a tab's own page.
+    expect(document.querySelector('[data-back]')).toBeNull();
+    expect(document.querySelector('[data-tab="tickets"]')!.getAttribute('aria-current')).toBe('page');
     await waitFor(() => expect(rows().length).toBeGreaterThan(5));
     const first = rows()[0]!;
     expect(first.dataset.kind).toBe('unsure');
@@ -105,13 +108,14 @@ describe('the Classify view', () => {
     expect(document.body.textContent).not.toMatch(/signal:|~\/\.toil|classify correct|TOIL_/);
   });
 
-  it('is also reached by its short address, and is not mistaken for a person on the board', async () => {
-    open(`${TEAM}/classify`);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' })).toBeTruthy();
-    cleanup();
-    open(`${TEAM}/board/classify`);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' })).toBeTruthy();
-    expect(document.querySelector('#board-filter')).toBeNull();
+  it('is also reached by its old addresses, rewritten to the Sort section, and is not mistaken for a person on the board', async () => {
+    for (const old of ['classify', 'board/classify', 'job/classify']) {
+      open(`${TEAM}/${old}`);
+      await until('[data-backlog-shown="sort"]');
+      expect(window.location.hash, old).toBe(`${TEAM}/command-center/sort`);
+      expect(document.querySelector('#board-filter')).toBeNull();
+      cleanup();
+    }
   });
 
   it('answers on a press of K, F or U, with no Confirm: the row leaves, focus goes to the next row, and the line under the tabs says what changed with an undo', async () => {
@@ -780,7 +784,7 @@ describe('changing a category from where it is shown', () => {
   it('leaves the chip as it was, display-only, where there is no ledger to record in', async () => {
     window.location.hash = `${TEAM}/board/classify`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} now={FIXTURE_NOW} preview />);
-    await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' });
+    await until('[data-backlog-shown="sort"]');
     expect(document.querySelector('button.cat-chip--button')).toBeNull();
   });
 });
@@ -936,7 +940,7 @@ describe('cloning a repository from the Classify view (#692)', () => {
 
   it('offers nothing where there is nothing to clone', async () => {
     open(`${TEAM}/board/classify`);
-    await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' });
+    await until('[data-backlog-shown="sort"]');
     expect(document.querySelector('[data-code-offers]')).toBeNull();
   });
 });

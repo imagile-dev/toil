@@ -8,12 +8,16 @@
  * toil project's focus left out or the code flagged that Analyze didn't mention.
  * The numbers wait behind a fold. Every card is a drill-in (#657), and the
  * board is one "Open the board" button away: the tracker shows the board
- * already, so it is never this page's focus. Analyze writes it when its latest answer is current;
+ * already, so it is never this page's focus. Beside it, Hidden blockers and
+ * Ticket rules open the Backlog's sections where those AI agent runs start; they
+ * only navigate, and start nothing. Analyze writes it when its latest answer is current;
  * otherwise code does, and the page says which (principle 4). Get a briefing is
  * here, beside the briefing it replaces, and the new one lands in this place
- * (#567); earlier ones are a step in, at `…/summary/briefings`. Between the
- * cards and the fold sit three small charts (views/summary-charts.tsx), each a
- * link to its full page. Briefing notes, with the appendix stapled to the back
+ * (#567); earlier ones are a step in, at `…/summary/briefings`. The Stand-up
+ * card and three small charts (views/summary-charts.tsx), each a link to its
+ * full page, wait behind "Stand-up and charts" (UI-9, UI-10), closed until someone opens
+ * it and remembered in this browser; red alerts and what couldn't be read stay
+ * above it (principle 4). Briefing notes, with the appendix stapled to the back
  * rather than the front.
  */
 
@@ -36,7 +40,7 @@ import { parseRoute } from '../App.tsx';
 import { Help } from '../components/help.tsx';
 import { Cited, PrLink } from '../components/items.tsx';
 import { useData, useDerived } from '../data.ts';
-import { analysesHref, analysisHref, boardHref, commandCenterHref, itemHref, peekHref, personText, prsHref, relativeTime, shortKey, sourceLabel, toilProjectEditHref } from '../format.ts';
+import { analysesHref, analysisHref, backlogHref, boardHref, commandCenterHref, itemHref, peekHref, personText, prsHref, relativeTime, shortKey, sourceLabel, toilProjectEditHref } from '../format.ts';
 import { whoText } from '../components/analysis.tsx';
 import { useViewedAt } from '../components/relative-time.tsx';
 import { Empty, EmptyButton, TrackerAction } from '../components/empty.tsx';
@@ -56,6 +60,17 @@ import { SummaryChevron } from '../components/disclosure.tsx';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
+/** Where "Stand-up and charts" is remembered in this browser: open or closed, closed until someone opens it. */
+const MORE_KEY = 'toil-ui.summary-more';
+
+const moreRemembered = (): boolean => {
+  try {
+    return localStorage.getItem(MORE_KEY) === 'open';
+  } catch {
+    return false;
+  }
+};
+
 export function Overview() {
   const { toilProject, byId, now, worklog, sync, unsynced, rules } = useData();
   const { health: h, insights: p } = useDerived();
@@ -65,6 +80,17 @@ export function Overview() {
   const viewedAt = useViewedAt();
   // Closed on every visit: the Summary's focus is the status and what needs attention. Only a finished Get a briefing, or a red line's jump, opens it.
   const [fullOpen, setFullOpen] = useState(false);
+  // The stand-up and the charts are a step in (UI-9, UI-10): closed until someone opens them, then as they left it.
+  const [moreOpen, setMoreOpen] = useState(moreRemembered);
+  const toggleMore = () => {
+    const next = !moreOpen;
+    setMoreOpen(next);
+    try {
+      localStorage.setItem(MORE_KEY, next ? 'open' : 'closed');
+    } catch {
+      // Not remembered; it still holds for this visit.
+    }
+  };
   // Worked out once per briefing and clock, from the models the full briefing below reads, so the two can't disagree.
   const { answer, cards } = useMemo(() => {
     const c = contextOf({ d: toilProject, now, byId, h, p, view, plain: plain.on, unread: unsynced === true, ...(rules ? { rules: rules.reading } : {}) });
@@ -144,6 +170,13 @@ export function Overview() {
         <NavButton href={boardHref(toilProject.name)} kind="secondary" size="sm" data-open-board="">
           Open the board
         </NavButton>
+        {/* The two headline AI features each run on a Backlog section: these open it, and the agent starts only on a press there. */}
+        <NavButton href={backlogHref(toilProject.name, 'hidden-blockers')} kind="secondary" size="sm" data-open-hidden-blockers="">
+          Hidden blockers
+        </NavButton>
+        <NavButton href={backlogHref(toilProject.name, 'rules')} kind="secondary" size="sm" data-open-rules="">
+          Ticket rules
+        </NavButton>
       </div>
       {/* What principle 4 keeps on screen when the fold is closed: a red reason no card covers, and what couldn't be read. */}
       {(alerts.length > 0 || unchecked.length > 0 || view.partlyChecked.length > 0) && (
@@ -186,13 +219,29 @@ export function Overview() {
           )}
         </div>
       )}
-      {worklog && <StandupCard api={worklog} />}
-      <SummaryCharts />
-      <div className="briefing__full" data-full-briefing="">
+      {/* The two folds open from one row, named for what they hold; each opens its own body below, and says so with its chevron. */}
+      <div className="control-row summary-folds" data-folds="">
+        <Button className="btn btn--secondary btn--sm briefing__toggle" aria-expanded={moreOpen} aria-controls="summary-more-body" onPress={toggleMore} data-more-toggle="">
+          {moreOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
+          {worklog ? 'Stand-up and charts' : 'Charts'}
+        </Button>
         <Button className="btn btn--secondary btn--sm briefing__toggle" aria-expanded={fullOpen} aria-controls="full-briefing-body" onPress={() => setFullOpen((o) => !o)} data-full-toggle="">
           {fullOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
-          {fullOpen ? 'Hide the full briefing' : 'Show the full briefing'}
+          Full briefing
         </Button>
+      </div>
+      <div className="briefing__more" data-more="">
+        {/* Drawn only when open: the stand-up reads the worklog, and nobody asked for it yet. */}
+        <div id="summary-more-body" className="briefing__more-body" hidden={!moreOpen}>
+          {moreOpen && (
+            <>
+              {worklog && <StandupCard api={worklog} />}
+              <SummaryCharts />
+            </>
+          )}
+        </div>
+      </div>
+      <div className="briefing__full" data-full-briefing="">
         {/* Hidden, not left out of the page: it renders as a closed details did, and an item shown from a line outside it can open it. */}
         <div id="full-briefing-body" className="briefing__full-body" hidden={!fullOpen}>
         {tuned && (
@@ -278,15 +327,15 @@ export function Overview() {
 
 /**
  * The Ticket rules card (#657): the rule the AI agent judged the open items to miss most, as one line, the card a button
- * to Tickets filtered to those items, and Fix with AI agent for the first of them, a small secondary button: the card is
+ * to the Backlog's Ready check filtered to those items, and Fix with AI agent for the first of them, a small secondary button: the card is
  * already a button, so it never carries a second primary (#657). Absent while no verdict says an item misses a rule; a
- * read that failed says so on the card (principle 4); rules not read or not judged yet show nothing here, and Tickets
- * says so beside Check with AI agent.
+ * read that failed says so on the card (principle 4); rules not read or not judged yet show nothing here, and the
+ * Backlog's Rules section says so beside Check with AI agent.
  */
 function TicketRulesCard() {
   const { toilProject, rules } = useData();
   if (rules?.reading.state === 'failed') {
-    return <ExtraCard id="rules" tone="danger" kicker="Ticket rules" title="Couldn't read the ticket rules" why={rules.reading.message ?? 'The read failed.'} href={commandCenterHref(toilProject.name)} />;
+    return <ExtraCard id="rules" tone="danger" kicker="Ticket rules" title="Couldn't read the ticket rules" why={rules.reading.message ?? 'The read failed.'} href={backlogHref(toilProject.name, 'rules')} />;
   }
   const reading = rules?.reading.state === 'read' ? rules.reading : null;
   if (!reading) return null;
@@ -310,7 +359,7 @@ function TicketRulesCard() {
       tone="warn"
       kicker="Ticket rules"
       title={`${top.miss} ${top.miss === 1 ? 'item misses' : 'items miss'} ${lineWhat(top)}`}
-      why={item ? `As your AI agent judged them. The first is ${shortKey(item)} ${item.title}.` : 'As your AI agent judged them; Tickets lists them.'}
+      why={item ? `As your AI agent judged them. The first is ${shortKey(item)} ${item.title}.` : 'As your AI agent judged them; the Backlog lists them.'}
       {...(more > 0 ? { more: `and ${more} more ${more === 1 ? 'rule' : 'rules'} missed` } : {})}
       href={`${commandCenterHref(toilProject.name)}?rule=${encodeURIComponent(top.ref)}`}
       action={item && fix.length ? <FixRuleButton item={item} rules={fix} /> : undefined}

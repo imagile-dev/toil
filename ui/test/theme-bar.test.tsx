@@ -40,8 +40,8 @@ async function open(hash: string, theme: string, scheme: string) {
   const view = render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview />);
   await waitFor(() => expect(document.querySelector('h1, [data-tab-panel]')).toBeTruthy(), { timeout: 3000 });
   // The dashboard's graph loads on its own; wait for it, so every target is on the page.
-  // The Toil projects cards read their work on their own; wait for every card, so its trends (and any caution mark) are on the page.
-  if (hash === '#/') await waitFor(() => expect(document.querySelector('.toil-project-card__sprint[role="status"]')).toBeNull(), { timeout: 3000 });
+  // The Toil projects rows read their work on their own; wait for every row, so its figures are on the page.
+  if (hash === '#/') await waitFor(() => expect(document.querySelector('[data-row-loading]')).toBeNull(), { timeout: 3000 });
   if (hash.startsWith('#/project/') && !hash.includes('/item/')) await waitFor(() => expect(screen.queryByText('Drawing the graph…')).toBeNull(), { timeout: 3000 });
   return view;
 }
@@ -86,8 +86,8 @@ describe('every theme', { timeout: SLOW }, () => {
   });
 
   it('is listed in the theme picker, every theme once', async () => {
-    await open('#/', 'plain', 'light');
-    screen.getByRole('button', { name: /Theme/ }).click();
+    await open('#/settings/appearance', 'plain', 'light');
+    (await screen.findByRole('button', { name: /Theme/ })).click();
     const options = await screen.findAllByRole('option');
     expect(options.map((o) => o.textContent)).toEqual(['Plain', 'Crate', 'Harvest', 'Starship', 'Realm', 'Sprawl', 'Frontier', 'Overworld']);
   });
@@ -357,7 +357,7 @@ describe('the header (#277)', { timeout: SLOW }, () => {
     expect(brand.textContent).toBe('toil UI');
   });
 
-  it('folds the views, Feedback and the theme into a Menu below 1024px, marks the current page, and closes on Escape', async () => {
+  it('folds the views and Feedback into a Menu below 1024px, marks the current page, and closes on Escape', async () => {
     const real = window.matchMedia;
     window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
     try {
@@ -370,7 +370,8 @@ describe('the header (#277)', { timeout: SLOW }, () => {
       // The overview is in the project list at the top of the Menu, not among the views.
       expect(within(within(dialog).getByRole('navigation', { name: 'Views' })).queryByRole('link', { name: 'Toil projects' })).toBeNull();
       expect(await within(dialog).findByRole('link', { name: 'All Toil projects' })).toBeTruthy();
-      expect(within(dialog).getByRole('button', { name: /Theme/ })).toBeTruthy();
+      // The theme is chosen in Settings, Appearance, not from the header's Menu.
+      expect(within(dialog).queryByRole('button', { name: /Theme/ })).toBeNull();
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       // React Aria hands focus back to the trigger a tick after the popover unmounts.

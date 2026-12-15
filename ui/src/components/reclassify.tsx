@@ -26,7 +26,7 @@ import type { WorkItem } from '../toil.ts';
 import './classify.css';
 
 /** What the form says is true of a press: the record is the person's own, and the tracker waits for Apply. */
-export const RECLASSIFY_NOTE = 'This is saved in your own record on this computer. The tracker changes only when you apply it, from Sort work into categories.';
+export const RECLASSIFY_NOTE = 'This is saved in your own record on this computer. The tracker changes only when you apply it, from Sort, on the Backlog.';
 
 /** The form: every category by its plain name, Unsure, an optional reason and Confirm or Change. */
 export function ReclassifyForm({ item, onDone }: { item: WorkItem; onDone: () => void }) {

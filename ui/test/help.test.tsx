@@ -124,12 +124,19 @@ describe('edit links', () => {
   it('routes a settings page to the place an edit link names', () => {
     expect(parseRoute('#/settings/connections/corp-jira')).toEqual({ view: 'settings', page: 'connections', at: ['corp-jira'] });
     expect(parseRoute('#/settings/projects/card-payments/wip')).toEqual({ view: 'settings', page: 'projects', at: ['card-payments', 'wip'] });
-    expect(parseRoute('#/settings/usage/rates')).toEqual({ view: 'settings', page: 'usage', at: ['rates'] });
-    expect(parseRoute('#/settings/agent-usage/rates')).toEqual({ view: 'settings', page: 'usage', at: ['rates'] });
+    // Usage is under General, Advanced: its own addresses, and the old Usage and Agent usage tabs', land there.
+    const usage = { view: 'settings', page: 'general', at: ['usage'] };
+    const rates = { view: 'settings', page: 'general', at: ['usage', 'rates'] };
+    expect(parseRoute('#/settings/general/usage')).toEqual(usage);
+    expect(parseRoute('#/settings/general/usage/rates')).toEqual(rates);
+    expect(parseRoute('#/settings/usage')).toEqual(usage);
+    expect(parseRoute('#/settings/agent-usage')).toEqual(usage);
+    expect(parseRoute('#/settings/usage/rates')).toEqual(rates);
+    expect(parseRoute('#/settings/agent-usage/rates')).toEqual(rates);
     // The caps card held the rates, so its old addresses land on them.
-    expect(parseRoute('#/settings/usage/caps')).toEqual({ view: 'settings', page: 'usage', at: ['rates'] });
-    expect(parseRoute('#/settings/agent-usage/caps')).toEqual({ view: 'settings', page: 'usage', at: ['rates'] });
-    expect(parseRoute('#/settings/agent/caps')).toEqual({ view: 'settings', page: 'usage', at: ['rates'] });
+    expect(parseRoute('#/settings/usage/caps')).toEqual(rates);
+    expect(parseRoute('#/settings/agent-usage/caps')).toEqual(rates);
+    expect(parseRoute('#/settings/agent/caps')).toEqual(rates);
     expect(parseRoute('#/settings/agent')).toEqual({ view: 'settings', page: 'agent' });
     // General is first: the bare address, its own and the old one all open it.
     expect(parseRoute('#/settings')).toEqual({ view: 'settings', page: 'general' });
@@ -250,19 +257,21 @@ describe('learning links (#418)', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Help/ }));
     const menu = await screen.findByRole('menu', { name: 'Help' });
     const items = within(menu).getAllByRole('menuitem');
-    expect(items.map((i) => i.getAttribute('href'))).toEqual([helpHref(HELP.people), null, null, ...LEARN.map(learnHref)]);
+    expect(items.map((i) => i.getAttribute('href'))).toEqual([helpHref(HELP.people), null, null, null, ...LEARN.map(learnHref)]);
     expect(items[1]!.textContent).toBe("What's new");
-    expect(items[2]!.textContent).toBe('Keyboard shortcuts');
+    // The notification history is here too, for when nothing is unread and the bell is out of the header (UI-6).
+    expect(items[2]!.textContent).toBe('Notifications');
+    expect(items[3]!.textContent).toBe('Keyboard shortcuts');
     for (const i of items.filter((x) => x.getAttribute('href'))) {
       expect(i.getAttribute('target')).toBe('_blank');
       expect(i.getAttribute('rel')).toBe('noopener noreferrer');
     }
-    expect(items[5]!.textContent).toBe('The Autonomy SpectrumDeciding how much to hand an agent (opens in a new tab)');
+    expect(items[6]!.textContent).toBe('The Autonomy SpectrumDeciding how much to hand an agent (opens in a new tab)');
     await userEvent.keyboard('{Escape}');
     act(() => setLearningLinks(false));
     await userEvent.click(screen.getByRole('button', { name: /^Help/ }));
     const off = await screen.findByRole('menu', { name: 'Help' });
-    expect(within(off).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Help for this view (opens in a new tab)', "What's new", 'Keyboard shortcuts']);
+    expect(within(off).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Help for this view (opens in a new tab)', "What's new", 'Notifications', 'Keyboard shortcuts']);
     await userEvent.keyboard('{Escape}');
     expect(document.querySelector('a[href*="context-overflow"], [data-learn-link], [data-learn]')).toBeNull();
   });

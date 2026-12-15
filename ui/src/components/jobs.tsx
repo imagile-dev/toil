@@ -286,7 +286,7 @@ export function JobPage({ id, target }: { id: JobId; target: string | null }) {
       <details className="job-page__more">
         <summary>What it may ask you to approve</summary>
         <p className="note">
-          Every write below comes back as a card with its toil command. Toil UI applies none of them: the connection&apos;s writes setting and your own press decide.
+          Each write shows its toil command. Nothing runs until you press it.
         </p>
         <ul className="plain">
           {job.writes.map((w) => (

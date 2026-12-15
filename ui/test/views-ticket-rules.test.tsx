@@ -227,9 +227,10 @@ describe('the rule rows on an item (#657)', () => {
   });
 });
 
-describe("the Command Center's Ticket rules card (#657)", () => {
-  it('says how many open items miss each rule, and each line filters the list to them', async () => {
-    await open('#/project/card-payments/command-center', { rules: fixtureStandards() });
+describe("the Backlog's Rules section (#657)", () => {
+  const RULES = '#/project/card-payments/command-center/rules';
+  it('says how many open items miss each rule, and each line filters the Ready check to them', async () => {
+    await open(RULES, { rules: fixtureStandards() });
     const card = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-ticket-rules] ul');
       if (!el) throw new Error('not yet');
@@ -241,8 +242,10 @@ describe("the Command Center's Ticket rules card (#657)", () => {
     const repro = within(card).getByRole('link', { name: '1 item misses Steps to reproduce, expected result or actual result, 1 not judged yet' });
     expect(repro.getAttribute('href')).toContain('rule=bug-repro');
     expect(repro.getAttribute('href')).not.toContain('rule=bug-repro%2F');
+    expect(line.getAttribute('href')).toMatch(/^#\/project\/card-payments\/command-center\?rule=/);
     await go(line.getAttribute('href')!);
     await waitFor(() => expect(document.querySelector('[data-rule-filter]')).not.toBeNull());
+    expect(document.querySelector('[data-backlog-section="ready"]')!.getAttribute('aria-current')).toBe('page');
     expect(document.querySelector('[data-rule-filter]')!.textContent).toContain('Missing: Acceptance criteria as Given/When/Then');
     const table = screen.getByRole('table', { name: /items and their readiness/ });
     const keys = within(table).getAllByRole('rowheader').map((h) => /PAY-\d+/.exec(h.textContent ?? '')![0]);
@@ -253,7 +256,7 @@ describe("the Command Center's Ticket rules card (#657)", () => {
   });
 
   it('judges the open items listed on a press, never on load, and the line then counts them', async () => {
-    await open('#/project/card-payments/command-center', { rules: fixtureStandards() });
+    await open(RULES, { rules: fixtureStandards() });
     const button = await screen.findByRole('button', { name: 'Check with AI agent' });
     expect(button.querySelector('[data-agent-mark]')).not.toBeNull();
     expect(document.querySelector('[data-check-rules-status]')!.textContent).toBe('1 item not judged yet.');
@@ -267,14 +270,14 @@ describe("the Command Center's Ticket rules card (#657)", () => {
   it('offers to choose an AI agent when none is set up, rather than a sentence alone', async () => {
     const base = fixtureStandards();
     const rules = { ...base, read: async (tp: string) => ({ ...(await base.read(tp)), agent: null }) };
-    await open('#/project/card-payments/command-center', { rules });
+    await open(RULES, { rules });
     const go = await screen.findByRole('link', { name: 'Choose an AI agent' });
     expect(go.getAttribute('href')).toBe('#/settings/agent');
     expect(document.querySelector('[data-check-rules-status]')!.textContent).toBe('No AI agent is set up yet.');
   });
 
-  it("marks the Tickets card as the AI agent's reading with a badge, and its rule status apart from the checks' figure", async () => {
-    await open('#/project/card-payments/command-center', { rules: fixtureStandards() });
+  it("marks the card as the AI agent's reading with a badge, and a rule leading Why not ready says so too", async () => {
+    await open(RULES, { rules: fixtureStandards() });
     const card = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('[data-ticket-rules]');
       expect(el?.querySelector('ul')).toBeTruthy();
@@ -282,21 +285,27 @@ describe("the Command Center's Ticket rules card (#657)", () => {
     });
     expect(card.querySelector('[data-rules-by]')!.textContent).toBe("AI agent's reading");
     expect(card.textContent).not.toContain('Verdicts are your AI agent');
-    const badges = [...document.querySelectorAll('[data-why-rules]')].map((b) => b.textContent);
-    expect(badges.length).toBeGreaterThan(0);
-    expect(badges.every((b) => /^(\d+ rules? missed|Rules unknown)$/.test(b ?? ''))).toBe(true);
+    // The section's count is the open items the agent judged to miss a rule, the same reading.
+    expect(document.querySelector('[data-backlog-section="rules"] .segmented__count')!.textContent).toBe('2');
+    // Filtered to a rule, the Ready check leads each item's Why not ready with it, marked as the agent's reading.
+    await go(within(card).getAllByRole('link')[0]!.getAttribute('href')!);
+    await waitFor(() => expect(document.querySelector('[data-why-rules]')).not.toBeNull());
+    expect([...document.querySelectorAll('[data-why-rules]')].every((b) => b.textContent === "AI agent's reading")).toBe(true);
   });
 
   it('is a dash, not read yet, until the rules come back', async () => {
-    await open('#/project/card-payments/command-center');
+    await open(RULES);
     const card = await waitFor(() => document.querySelector<HTMLElement>('[data-ticket-rules]')!);
     expect(card.textContent).toContain('– not read yet');
+    // The section's count is a dash too, never 0 (principle 12).
+    expect(document.querySelector('[data-backlog-section="rules"] .segmented__count')!.textContent).toBe('–');
   });
 
-  it('is not there for a Toil project that names no rules', async () => {
-    await open('#/project/settlement/command-center', { rules: fixtureStandards() });
+  it('offers to choose ticket rules for a Toil project that names none', async () => {
+    await open('#/project/settlement/command-center/rules', { rules: fixtureStandards() });
     await screen.findByRole('heading', { level: 1 });
     expect(document.querySelector('[data-ticket-rules]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Choose ticket rules' }).getAttribute('href')).toBe('#/settings/rules');
   });
 });
 

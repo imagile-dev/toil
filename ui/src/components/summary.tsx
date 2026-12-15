@@ -5,7 +5,7 @@
  * src/model/summary.ts; this only draws them. A status is a word and a shape,
  * never a colour alone. Each card is one button, a drill-in (#657): the item, in the
  * drawer or on its page as the person chose under Customize, or the page behind the
- * card (what blocks what, code reviews, Tickets). A card says two lines and "and N
+ * card (what blocks what, code reviews, the Backlog). A card says two lines and "and N
  * more"; the rest is the page it opens. Nothing here sends or changes anything, bar
  * the Ticket rules card's Fix with AI agent, which only proposes. The executive summary, read aloud by the
  * summary itself. Words that name a toil concept are chosen where the sentence
@@ -118,7 +118,7 @@ export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: 
   );
 }
 
-/** Where a card's button goes: its item, or the page behind it. Stories that can't start open what blocks what, and stories not ready open Tickets. */
+/** Where a card's button goes: its item, or the page behind it. Stories that can't start open what blocks what, and stories not ready open the Backlog. */
 function cardHref(c: Card, toilProject: string, page: boolean): string | null {
   if (!c.action) return null;
   if (c.id === 'blocked') return dependenciesHref(toilProject);

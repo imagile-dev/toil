@@ -36,7 +36,7 @@
 // from the Ask bar (#343) with its (i) popover, its agent switcher, an answer, its Suggestions menu and
 // Analyze's pulse check, a help (i)'s tooltip and popover (#346), the Agent page's full prompt and its Install dialog shown (#344), a worklog day rebuilt and
 // the calendar on an earlier month, a stand-up written up, and every failing
-// command's recent audit lines open on the Usage page (the sample's; real data may have none), the bell's list and What's new (#417), and the theme moments' previews
+// command's recent audit lines open in Usage, under Settings, General, Advanced (the sample's; real data may have none), the bell's list and What's new (#417), and the theme moments' previews
 // (#419): a loading screen, the launch splash and the sprint recap card. Reduced motion
 // is on, so an animation caught mid-flight can't fail a run; `npm run smoke` then runs
 // MOTION_ROUTES again with motion on, where the moments play.
@@ -97,9 +97,8 @@ export const ROUTES = [
   '#/project/sample-team/prs',
   '#/project/sample-team/people',
   '#/project/sample-team/people?mix=release',
-  '#/project/sample-team/job/classify',
-  // Sorting work into categories (#566): the Board's third view with its rows, the reclassify form open on an item's page, and the Classification editor on a Toil project's edit page.
-  '#/project/sample-team/board/classify',
+  // Sorting work into categories (#566), now the Backlog's Sort section: its rows, the reclassify form open on an item's page, and the Classification editor on a Toil project's edit page.
+  '#/project/sample-team/command-center/sort',
   item('sample-team', 'sample-jira:SHOP-26'),
   '#/settings/projects/sample-team/classification',
   // The charts are items on the Summary (#567), each a full page under it with a breadcrumb: Work mix by month and split by team, Releases, a drill list open over a chart, and a filtered view.
@@ -153,6 +152,10 @@ export const ROUTES = [
   '#/project/card-payments/command-center',
   '#/project/settlement/command-center',
   '#/project/checkout-web/command-center',
+  // The Backlog's other sections: the ticket rules a Toil project names and one that names none, and Hidden blockers.
+  '#/project/card-payments/command-center/rules',
+  '#/project/settlement/command-center/rules',
+  '#/project/sample-team/command-center/hidden-blockers',
   item('card-payments', 'corp-jira:PAY-102'),
   '#/project/card-payments/worklog',
   '#/project/card-payments/worklog/2026-10-12',
@@ -183,8 +186,7 @@ export const ROUTES = [
   '#/settings/rules',
   '#/settings/general',
   '#/settings/appearance',
-  '#/settings/usage',
-  '#/settings/agent-usage',
+  '#/settings/general/usage',
   '#/settings/agent',
 ];
 export const WIDTHS = [375, 768, 1440];
@@ -518,8 +520,12 @@ function states(route, width, sample = true) {
   // The button toggles, so this state first closes any overlay an earlier width left open: its own click would close a leftover Menu, not open it (#486).
   const compact = width < 1024;
   if (compact) out.push({ name: 'menu', clearOverlays: true, setup: afterClick(clickAll('[data-menu-button]'), '.nav-menu__dialog'), undo: 'Escape' });
-  // Feedback is in the header, or in its Menu when the header folds, which it does below 1024px or when its row is full.
-  if (route === '#/') out.push({ name: 'feedback', setup: afterClick(inMenu('button.feedback-open'), '.feedback-dialog'), undo: 'Escape' });
+  // Feedback is in the header's Help menu, or in its Menu when the header folds, which it does below 1024px or when its row is full.
+  if (route === '#/') {
+    const folded = `[...document.querySelectorAll('[data-menu-button]')].some((b) => b.getClientRects().length)`;
+    const openFeedback = `(async () => { if (${folded}) return await ${inMenu('button.feedback-open')}; if (!(await ${clickAll('[data-help-link]')})) return 0; return (await ${clickAll('[data-feedback-open]')}) || 'Help has no Feedback'; })()`;
+    out.push({ name: 'feedback', clearOverlays: true, setup: afterClick(openFeedback, '.feedback-dialog'), undo: 'Escape' });
+  }
   // The command palette and the shortcuts sheet (#416): open, with an item search typed, and the sheet. Ctrl+K and ? are
   // dispatched, with Meta too, so the same press opens it on a Mac; a second Ctrl+K closes the palette if Escape only cleared it.
   // The checklist itself, in place of the empty view: three steps, and the sample-data command beside them.
@@ -534,11 +540,13 @@ function states(route, width, sample = true) {
     const sheet = `(async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true })); const deadline = Date.now() + 5000; while (!document.querySelector('[data-shortcuts]') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); return document.querySelector('[data-shortcuts]') ? 1 : 0; })()`;
     if (route === '#/' || route === FIRST_RUN_ROUTE) out.push({ name: 'shortcuts', clearOverlays: true, setup: sheet, undo: 'Escape', undoJs: clickAll('[data-shortcuts-close]', null, 0) });
   }
-  // The bell and What's new (#417): the bell's list open, from the header at every width, and What's new opened from
-  // Help, which is inside the Menu on a narrow screen. The list shows the latest releases when nothing is new.
+  // The bell and What's new (#417): the bell's list open at every width, from the bell while something is unread, else from
+  // Help, Notifications (the bell shows only then), and What's new opened from Help, which is inside the Menu on a narrow
+  // screen. The list shows the latest releases when nothing is new.
   if (route === '#/' || route === '#/project/card-payments') {
     const waitSel = (sel) => `(async () => { const deadline = Date.now() + 5000; while (!document.querySelector(${JSON.stringify(sel)}) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); return document.querySelector(${JSON.stringify(sel)}) ? 1 : 0; })()`;
-    out.push({ name: 'bell', clearOverlays: true, setup: `(async () => { if (!(await ${clickAll('[data-bell]')})) return 0; return await ${waitSel('[data-bell-list]')}; })()`, undo: 'Escape' });
+    const bell = `[...document.querySelectorAll('[data-bell]')].some((b) => b.getClientRects().length)`;
+    out.push({ name: 'bell', clearOverlays: true, setup: `(async () => { if (${bell}) { if (!(await ${clickAll('[data-bell]')})) return 0; } else { if ((await ${inMenu('[data-help-link]')}) < 1) return 0; if (!(await ${clickAll('[data-notifications-open]')})) return 'Help has no Notifications'; } return (await ${waitSel('[data-bell-list]')}) || 'the notification list never opened'; })()`, undo: 'Escape' });
     if (route === '#/') out.push({ name: 'whats-new', clearOverlays: true, setup: `(async () => { if ((await ${inMenu('[data-help-link]')}) < 1) return 0; if (!(await ${clickAll('[data-whats-new-open]')})) return 'Help has no What\\'s new'; return await ${waitSel('[data-whats-new]')}; })()`, undo: 'Escape', undoJs: clickAll('[data-whats-new-close]', null, 0) });
   }
   // Help (#346), checked before the Ask states so no overlay of theirs is still closing: the first (i) on the page with its tooltip showing, as a keyboard user who
@@ -613,7 +621,7 @@ function states(route, width, sample = true) {
   // state at the next width; its own Cancel or Close closes it for certain.
   const closeAssign = clickAll('[role="dialog"] button', '/^(Cancel|Close)$/', 0);
   // The Classify view's states (#566): How it's doing open, the AI agent's answers beside the rows, the approval card with every change, and the tune result with its scores.
-  if (route === '#/project/sample-team/board/classify') {
+  if (route === '#/project/sample-team/command-center/sort') {
     const until = (sel) => `(async () => { const deadline = Date.now() + 8000; while (!document.querySelector(${JSON.stringify(sel)}) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); return document.querySelector(${JSON.stringify(sel)}) ? 1 : 'no ' + ${JSON.stringify(sel)}; })()`;
     const openDoing = `(async () => { const deadline = Date.now() + 8000; while (!document.querySelector('[data-how-its-doing]') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); const d = document.querySelector('[data-how-its-doing]'); if (!d) return 0; d.open = true; return 1; })()`;
     // Asking changes nothing in the ledger, so every width and theme can ask again. Accepting does (a pick is recorded in the person's ledger, which the sample server keeps for its whole run), so no state accepts: a later width would find nothing left to ask about. The card shows the changes the sample's ledger already has waiting.
@@ -664,9 +672,9 @@ function states(route, width, sample = true) {
   // A box pressed, which opens its detail beside the picture or below it: what it was read from, as plain text.
   if (sample && /\/card-payments\/summary\/diagram\/containers$/.test(route)) out.push({ name: 'box-detail', undoJs: 'window.scrollTo(0, 0)', setup: `(async () => { const deadline = Date.now() + 5000; while (!document.querySelector('[data-c4-box="worker"]') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); const b = document.querySelector('[data-c4-box="worker"]'); if (!b) return 0; b.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 50)); return document.querySelector('[data-diagram-detail]') ? 1 : 0; })()` });
   if (route === '#/project/card-payments/board') out.push({ name: 'attention-only', setup: clickAll('[data-attention-only]'), undoJs: clickAll('[data-attention-only]') });
-  // A failing command's recent audit lines, opened under it on the Usage page (#309).
+  // A failing command's recent audit lines, opened under it in Usage, under Settings, General, Advanced (#309).
   // Real data may genuinely have no failed command, and a state that opens nothing is a problem, so only the sample (which always has some) is held to it.
-  if (sample && route === '#/settings/usage') out.push({ name: 'audit-lines', setup: clickUntil(clickAll('[data-usage-lines]', '/Show recent failures/'), "!document.querySelector('main .skin-loading, main [data-loading]')", 'the recent failures read'), undoJs: clickAll('[data-usage-lines]', '/Hide recent failures/') });
+  if (sample && route === '#/settings/general/usage') out.push({ name: 'audit-lines', setup: clickUntil(clickAll('[data-usage-lines]', '/Show recent failures/'), "!document.querySelector('main .skin-loading, main [data-loading]')", 'the recent failures read'), undoJs: clickAll('[data-usage-lines]', '/Hide recent failures/') });
   // The person's instructions are on the Agent page as it opens; the full prompt opens under them (#283).
   // The worklog (#308): a day rebuilt, which says how it compared, and an earlier month in the calendar.
   if (/\/worklog\/\d{4}-\d{2}-\d{2}$/.test(route)) out.push({ name: 'rebuilt', setup: clickUntil(clickAll('[data-worklog-rebuild]'), "!document.querySelector('[data-worklog-rebuild]')?.disabled", 'the rebuild') });
@@ -1054,6 +1062,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const u = new URL(base);
     u.searchParams.set('theme', theme);
     u.searchParams.set('scheme', scheme);
+    // Themed wording is off by default; on here, so the theme's longer lines are held to the layout too.
+    u.searchParams.set('wording', 'on');
     // A type pairing from Settings, Font (src/fonts.ts), to prove a wider face still fits (ui/docs/themes.md, Fonts).
     if (one('--font')) u.searchParams.set('font', one('--font'));
     u.hash = route;

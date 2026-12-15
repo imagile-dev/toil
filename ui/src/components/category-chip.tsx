@@ -87,7 +87,7 @@ export function CategoryName({ ins, id }: { ins: WorkInsights; id: string | null
 export interface CategoryChipProps {
   ins: WorkInsights;
   itemId: string;
-  /** A smaller chip with no "decided by" badge, for a board card. */
+  /** Plain words with no "decided by" and no chip of its own, for a board card's foot, where it is an attribute (lanes.css). */
   compact?: boolean;
   /** Left out of the tab order, for a chip inside a card that is itself the one thing to focus. */
   skipTab?: boolean;
@@ -126,5 +126,5 @@ export function CategoryChip({ ins, itemId, compact = false, skipTab = false, on
   );
 }
 
-/** Whether an item has a category to show: a board card shows a chip only for one that does. */
+/** Whether an item has a category to show: a board card shows its category only for one that does. */
 export const hasCategory = (ins: WorkInsights, itemId: string): boolean => (ins.verdicts.get(itemId)?.category ?? null) !== null;

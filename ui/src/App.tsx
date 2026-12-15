@@ -1,5 +1,5 @@
 /**
- * The app shell: the preview banner, the theme controls, the line every view
+ * The app shell: the preview banner, the header, the line every view
  * carries saying when and how its data was read, and the routes: the toil project
  * list, one dashboard per toil project, and an item page inside each. Each view's
  * data is loaded through `execute()` (src/load.ts) the first time it is
@@ -14,7 +14,7 @@ import { Button, Dialog, DialogTrigger, Popover } from 'react-aria-components';
 import type { Agent } from './agent.ts';
 import { Ambient } from './ambient/Ambient.tsx';
 import { DataContext, type Data, type StartReady } from './data.ts';
-import { dateTime, timeOnDay, toilProjectHref } from './format.ts';
+import { BACKLOG_SEGMENTS, dateTime, timeOnDay, toilProjectHref, type BacklogSection } from './format.ts';
 import { noteApplied, useAppliedSince } from './applied.ts';
 import { loadToilProject, loadToilProjects, type ArchivedToilProject, type ToilProjectData, type ToilProjectSummary } from './load.ts';
 import { canArchive, type ArchiveNotice } from './components/archive.tsx';
@@ -28,7 +28,6 @@ import { ServerStale } from './components/stale.tsx';
 import { Notices, NotifyProvider, remembering, useMine } from './components/notify.tsx';
 import type { ServerStatus } from './fingerprint.ts';
 import { CommandCenter } from './views/CommandCenter.tsx';
-import { Classify } from './views/Classify.tsx';
 import { ClassifyProvider } from './classify-state.tsx';
 import type { ClassifyApi, LedgerView } from './classify-api.ts';
 import type { HiddenBlockersApi } from './model/hidden-blockers.ts';
@@ -63,9 +62,8 @@ import type { AgentSettingsPanelProps } from './agent-settings.tsx';
 import type { CacheControl } from './views/settings/General.tsx';
 import type { ModelUsageApi } from './server-client.ts';
 import type { FeedbackApi } from './feedback.ts';
-import { FeedbackButton, FeedbackModal } from './feedback-dialog.tsx';
+import { FeedbackModal } from './feedback-dialog.tsx';
 import { useMediaQuery } from './components/layout.tsx';
-import { Choice } from './components/choice.tsx';
 import { ThemeChoiceProvider, wordingOn } from './theme-context.ts';
 import type { WordKey } from './wording.ts';
 import { useFontApplied } from './fonts.ts';
@@ -94,14 +92,14 @@ const ChartkitGallery = lazy(() => import('./components/chartkit/gallery.tsx'));
 const PowershellMan = lazy(() => import('./game/PowershellMan.tsx').then((module) => ({ default: module.PowershellMan })));
 const POWERSHELL_MAN_HASH = '#/powershell-man';
 
-export type SettingsPage = 'general' | 'connections' | 'projects' | 'rules' | 'appearance' | 'usage' | 'agent';
+export type SettingsPage = 'general' | 'connections' | 'projects' | 'rules' | 'appearance' | 'agent';
 type RouteOf =
   | { view: 'toilProjects' }
   /** The setup wizard (#561): `#/setup`. */
   | { view: 'setup' }
   /** The short wizard that creates one Toil project: `#/new-project`. */
   | { view: 'newProject' }
-  /** `at`: where an edit link lands on the page (#346): a connection's name, a toil project and its section, or `rates`. */
+  /** `at`: where an edit link lands on the page (#346): a connection's name, a toil project and its section, or General's `usage` (and its `rates`). */
   | { view: 'settings'; page: SettingsPage; at?: string[] }
   /**
    * A toil project's own tabs (#394): the Summary when `tab` is absent, else the Board or Dependencies.
@@ -114,10 +112,11 @@ type RouteOf =
   | { view: 'people'; toilProject: string }
   /** A chart's full page, under the Summary (#567): `…/summary/<dashboard>`. */
   | { view: 'charts'; toilProject: string; dashboard?: string }
-  /** Every work item with its readiness verdict (#307). */
-  | { view: 'command-center'; toilProject: string }
-  /** The Board's third view (#566): the items that need a person to say what category they are. */
-  | { view: 'classify'; toilProject: string }
+  /**
+   * The Backlog tab (#307's Command Center): its Ready check (every work item with its readiness verdict) at
+   * `…/command-center`, and its other sections, Sort (#566), Rules and Hidden blockers, at `…/command-center/<section>`.
+   */
+  | { view: 'command-center'; toilProject: string; section?: Exclude<BacklogSection, 'ready'> }
   | { view: 'worklog'; toilProject: string; day: string | null }
   /** The stand-up (#345): a range of days, or since the last working day when it names none. */
   /** `ignored`: what the URL named that isn't a day, said on the page rather than dropped quietly. */
@@ -151,6 +150,8 @@ export function upgradeHash(hash: string): string {
     // The stand-up is a tab of its own: its old address under the worklog redirects, days and all.
     .replace(/^(#\/project\/[^/?]+)\/worklog\/standup(?=\/|\?|$)/, '$1/standup')
     .replace(/^(#\/project\/[^/?]+)\/analyses(?=\/|\?|$)/, '$1/summary/briefings')
+    // Sorting into categories is the Backlog's Sort section: its addresses under the board, on its own and as a job land there.
+    .replace(/^(#\/project\/[^/?]+)\/(?:board\/|job\/)?classify(?=\?|$)/, '$1/command-center/sort')
     // Creating a Toil project has its own short wizard; the two addresses that used to open the first-run wizard's project step go there.
     .replace(/^#\/setup\/project(?=\/|\?|$)/, '#/new-project')
     .replace(/^#\/settings\/projects\/\+new(?=\/|\?|$)/, '#/new-project')
@@ -200,8 +201,10 @@ function parsePath(hash: string): RouteOf {
   if (parts[0] === 'setup') return { view: 'setup' };
   if (parts[0] === 'new-project') return { view: 'newProject' };
   if (parts[0] === 'settings') {
-    // General opens first: `#/settings`, `#/settings/general` and the old `#/settings/toil` all land there. Agent token usage moved to Usage.
-    let page: SettingsPage = parts[1] === 'agent-usage' ? 'usage' : parts[1] === 'connections' || parts[1] === 'projects' || parts[1] === 'rules' || parts[1] === 'appearance' || parts[1] === 'usage' || parts[1] === 'agent' ? parts[1] : 'general';
+    // General opens first: `#/settings`, `#/settings/general` and the old `#/settings/toil` all land there.
+    // Usage is an admin screen under General, Advanced (`#/settings/general/usage`); its old tab (`usage`, and `agent-usage` before it) lands there.
+    const usageTab = parts[1] === 'usage' || parts[1] === 'agent-usage';
+    const page: SettingsPage = parts[1] === 'connections' || parts[1] === 'projects' || parts[1] === 'rules' || parts[1] === 'appearance' || parts[1] === 'agent' ? parts[1] : 'general';
     // A malformed escape is kept as typed, so the page says it found nothing by that name rather than failing to render.
     const at = parts.slice(2).filter(Boolean).map((p) => {
       try {
@@ -211,10 +214,8 @@ function parsePath(hash: string): RouteOf {
       }
     });
     // The caps card held the Codex rates; with the caps removed, its old addresses (under AI agent, Agent usage or Usage) land on the rates.
-    if ((page === 'agent' || page === 'usage') && at[0] === 'caps') {
-      page = 'usage';
-      at[0] = 'rates';
-    }
+    if ((page === 'agent' || usageTab) && at[0] === 'caps') return { view: 'settings', page: 'general', at: ['usage', 'rates'] };
+    if (usageTab) return { view: 'settings', page: 'general', at: at[0] === 'rates' ? ['usage', 'rates'] : ['usage'] };
     return at.length ? { view: 'settings', page, at } : { view: 'settings', page };
   }
   if (parts[0] === 'project' && parts[1]) {
@@ -226,9 +227,11 @@ function parsePath(hash: string): RouteOf {
     if (parts[2] === 'people') return { view: 'people', toilProject };
     if (parts[2] === 'summary' && parts[3] === 'briefings') return parts[4] ? { view: 'briefings', toilProject, id: decodeURIComponent(parts.slice(4).join('/')) } : { view: 'briefings', toilProject };
     if (parts[2] === 'summary' && parts[3]) return { view: 'charts', toilProject, dashboard: decodeURIComponent(parts[3]) };
-    if (parts[2] === 'command-center') return { view: 'command-center', toilProject };
-    // `board/classify` is a view of the Board, not a person's name, so it is read before the person filter is.
-    if (parts[2] === 'classify' || (parts[2] === 'board' && parts[3] === 'classify' && parts.length === 4)) return { view: 'classify', toilProject };
+    if (parts[2] === 'command-center') {
+      // A section the Backlog doesn't have opens its Ready check, as an unknown tab opens the Summary.
+      const section = (Object.keys(BACKLOG_SEGMENTS) as Array<keyof typeof BACKLOG_SEGMENTS>).find((k) => BACKLOG_SEGMENTS[k] === parts[3]);
+      return section ? { view: 'command-center', toilProject, section } : { view: 'command-center', toilProject };
+    }
     if (parts[2] === 'board') return parts[3] ? { view: 'dashboard', toilProject, tab: 'board', person: decodeURIComponent(parts.slice(3).join('/')) } : { view: 'dashboard', toilProject, tab: 'board' };
     if (parts[2] === 'dependencies') return { view: 'dashboard', toilProject, tab: 'dependencies' };
     if (parts[2] === 'standup') {
@@ -246,8 +249,8 @@ function parsePath(hash: string): RouteOf {
 
 /**
  * Which of a toil project's three tabs a route shows (#394, #657). The pages that are no longer tabs keep their own
- * addresses and light the tab they are a step in from: the board, what blocks what, code reviews, sorting into
- * categories, the charts, the earlier briefings and the architecture are steps in from the Summary; an item is a ticket;
+ * addresses and light the tab they are a step in from: the board, what blocks what, code reviews, the charts, the
+ * earlier briefings and the architecture are steps in from the Summary; an item, and each Backlog section, is the Backlog's;
  * People, Stand-up and What happened are Team's. An agent's work has no page: it is a drawer over whichever page asked for it (#697).
  */
 export function tabOf(route: Route): ToilProjectTab | null {
@@ -257,7 +260,6 @@ export function tabOf(route: Route): ToilProjectTab | null {
     case 'prs':
     case 'charts':
     case 'briefings':
-    case 'classify':
       return 'overview';
     case 'command-center':
     case 'item':
@@ -277,13 +279,12 @@ export function teamOf(route: Route): TeamPage | undefined {
 }
 
 /**
- * The one way back up from a drill-in (#657): the board, what blocks what, code reviews and sorting into categories go
- * back to the Summary. The charts, the earlier briefings and the architecture draw their own, since theirs can be
+ * The one way back up from a drill-in (#657): the board, what blocks what and code reviews go back to the Summary. The charts, the earlier briefings and the architecture draw their own, since theirs can be
  * two steps deep.
  */
 export function backOf(route: Route): { label: string; href: string } | null {
   if (!('toilProject' in route)) return null;
-  const drill = (route.view === 'dashboard' && (route.tab === 'board' || route.tab === 'dependencies')) || route.view === 'prs' || route.view === 'classify';
+  const drill = (route.view === 'dashboard' && (route.tab === 'board' || route.tab === 'dependencies')) || route.view === 'prs';
   return drill ? { label: 'Summary', href: toilProjectHref(route.toilProject) } : null;
 }
 
@@ -365,13 +366,13 @@ export interface AppProps {
   setupKeep?: SetupProps['keep'];
   /** The same for the New Toil project wizard. */
   newProjectKeep?: NewProjectProps['keep'];
-  /** `toil feedback`, behind the header's Feedback button (#265): the server's, or the preview's, which sends nothing. */
+  /** `toil feedback`, behind Help, Feedback in the header (#265): the server's, or the preview's, which sends nothing. */
   feedback?: FeedbackApi;
   /** The Command Center's start action (#307), which assign-to-agent (#293) provides; without it the start button is disabled. */
   startReady?: StartReady;
   /** The worklog (#308): the server's pages, or the sample's, which keep nothing. */
   worklog?: WorklogApi;
-  /** The agent's model usage and Codex rates (#295), for Settings, Usage: the server's, or the preview's sample. */
+  /** The agent's model usage and Codex rates (#295), for Settings, General, Advanced, Usage: the server's, or the preview's sample. */
   modelUsage?: ModelUsageApi;
   /** Wiping the cache, under Settings, General, Advanced: the page above (src/local.tsx) owns it. Absent where nothing is cached (the preview). */
   cache?: CacheControl;
@@ -549,6 +550,9 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
     setNewsOpen({ shown: whatsNew.shown, fresh: whatsNew.fresh.length > 0 });
     whatsNew.seen();
   };
+  // Feedback and the notification history open from Help (UI-6): the dialog is held here once, and the bell's list is the bell's own, opened from either.
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
   const openPalette = () => {
     const card = document.activeElement?.closest('[data-item]')?.getAttribute('data-item') ?? null;
     setPalette({ open: true, focused: card ?? (route.view === 'item' ? route.id : null) });
@@ -756,17 +760,20 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
   const phoneBanner = useMediaQuery('(max-width: 599px)');
   const crowded = useCrowded(top, !narrow, links.map((l) => l.label).join('|'));
   const compact = narrow || crowded;
-  // On a Toil project's pages the header carries no theme picker: Settings, Appearance has it, and the palette reaches it too.
-  const controls = wanted ? null : (
-    <>
-      <Choice label="Theme" value={theme.name} onChange={choice.setTheme} options={THEMES.map((t) => ({ id: t.name, label: t.label }))} />
-    </>
-  );
+  // The header carries no theme picker on any page (the team's review, 2026-12-14: quiet the chrome): Settings, Appearance
+  // has it, and the palette reaches it too. A theme is chosen once, not on every visit.
   // Help (#346): the docs section for the view in front of you, in a new tab, and Learn (#418) while learning links are on.
   // In the compact header Help sits inside the Menu, which closes first so What's new opens over the page, not over it.
+  // Feedback and Notifications wait the same two frames for Help's own menu to close and hand focus back to its button,
+  // so the dialog that opens next returns focus there. The compact Menu keeps its own Feedback button, so Help there leaves it out.
+  const afterMenu = (closeFirst: (() => void) | undefined, open: () => void) => {
+    closeFirst?.();
+    requestAnimationFrame(() => requestAnimationFrame(open));
+  };
   const helpWith = (closeFirst?: () => void) => (
     <HeaderHelp
       {...(closeFirst ? {} : { onShortcuts: () => setSheet(true) })}
+      {...(!closeFirst && feedback && !game.open ? { onFeedback: () => afterMenu(undefined, () => setFeedbackOpen(true)) } : {})}
       href={viewHelpHref(route.view, route.view === 'settings' ? route.page : undefined)}
       fresh={whatsNew.fresh.length > 0}
       onWhatsNew={() => {
@@ -774,8 +781,14 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
         closeFirst();
         requestAnimationFrame(() => requestAnimationFrame(openWhatsNew));
       }}
+      onNotifications={() => afterMenu(closeFirst, () => setBellOpen(true))}
     />
   );
+  // Closing Feedback hands focus back to Help, where it was opened from.
+  const feedbackChange = (open: boolean) => {
+    setFeedbackOpen(open);
+    if (!open) requestAnimationFrame(() => top.current?.querySelector<HTMLElement>('[data-help-link]')?.focus());
+  };
   const current = wanted ? toilProjects[wanted] : undefined;
   const failure = (message: string) => (
     <div role="alert" className="failure">
@@ -817,7 +830,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
           <ClassifyProvider>
           <HiddenBlockersScope api={hiddenBlockers ?? null}>
           <ToilProjectShell tab={tabOf(route)} team={teamOf(route)} back={backOf(route)} peek={route.peek ?? null} items={route.items ?? null} agent={route.agent ?? null} heading={route.view === 'dashboard'}>
-            {route.view === 'item' ? <ItemView id={route.id} /> : route.view === 'job' ? <JobPage id={route.job} target={route.target} /> : route.view === 'diagram' ? <Diagram viewKey={route.key} /> : route.view === 'prs' ? <PullRequests /> : route.view === 'people' ? <People /> : route.view === 'charts' ? <Charts dashboard={route.dashboard ?? null} /> : route.view === 'briefings' ? <Analyses {...(route.id ? { open: route.id } : {})} /> : route.view === 'worklog' ? <Worklog api={worklog ?? null} day={route.day} /> : route.view === 'standup' ? <Standup api={worklog ?? null} from={route.from} to={route.to} {...(route.ignored ? { ignored: route.ignored } : {})} /> : route.view === 'command-center' ? <CommandCenter /> : route.view === 'classify' ? <Classify /> : <Dashboard {...(route.tab ? { tab: route.tab } : {})} {...(route.person ? { person: route.person } : {})} />}
+            {route.view === 'item' ? <ItemView id={route.id} /> : route.view === 'job' ? <JobPage id={route.job} target={route.target} /> : route.view === 'diagram' ? <Diagram viewKey={route.key} /> : route.view === 'prs' ? <PullRequests /> : route.view === 'people' ? <People /> : route.view === 'charts' ? <Charts dashboard={route.dashboard ?? null} /> : route.view === 'briefings' ? <Analyses {...(route.id ? { open: route.id } : {})} /> : route.view === 'worklog' ? <Worklog api={worklog ?? null} day={route.day} /> : route.view === 'standup' ? <Standup api={worklog ?? null} from={route.from} to={route.to} {...(route.ignored ? { ignored: route.ignored } : {})} /> : route.view === 'command-center' ? <CommandCenter {...(route.section ? { section: route.section } : {})} /> : <Dashboard {...(route.tab ? { tab: route.tab } : {})} {...(route.person ? { person: route.person } : {})} />}
           </ToilProjectShell>
           </HiddenBlockersScope>
           </ClassifyProvider>
@@ -867,8 +880,8 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
               {!compact && <ProjectSwitcher current={wanted} toilProjects={names} tab={tabOf(route)} loaded={list?.ok === true} />}
               {compact ? (
                 <>
-                  <Bell />
-                  <HeaderMenu suspended={game.open} projects={(onFollow) => <ProjectLinks current={wanted} toilProjects={names} tab={tabOf(route)} onFollow={onFollow} loaded={list?.ok === true} />} links={links} feedback={feedback} controls={controls} help={helpWith} fresh={whatsNew.fresh.length > 0} onPalette={openPalette} onShortcuts={() => setSheet(true)} />
+                  <Bell open={bellOpen} onOpenChange={setBellOpen} anchor={top} />
+                  <HeaderMenu suspended={game.open} projects={(onFollow) => <ProjectLinks current={wanted} toilProjects={names} tab={tabOf(route)} onFollow={onFollow} loaded={list?.ok === true} />} links={links} feedback={feedback} help={helpWith} fresh={whatsNew.fresh.length > 0} onPalette={openPalette} onShortcuts={() => setSheet(true)} />
                 </>
               ) : (
                 <>
@@ -880,10 +893,8 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
                     <Button className="btn search-open" onPress={openPalette} aria-keyshortcuts={ariaKeys('palette')} data-palette-open="">
                       Search <kbd className="search-open__keys">{keysText(SHORTCUTS.palette.keys)}</kbd>
                     </Button>
-                    <Bell />
+                    <Bell open={bellOpen} onOpenChange={setBellOpen} anchor={top} />
                     {helpWith()}
-                    {feedback && !game.open && <FeedbackButton api={feedback} />}
-                    {controls}
                   </div>
                 </>
               )}
@@ -950,6 +961,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
           hasWorklog={Boolean(worklog)}
         />
         <ShortcutsSheet isOpen={sheet && !game.open} onOpenChange={setSheet} />
+        {feedback && <FeedbackModal api={feedback} isOpen={feedbackOpen && !game.open} onOpenChange={feedbackChange} />}
         <WhatsNewModal shown={newsOpen?.shown ?? []} fresh={newsOpen?.fresh ?? false} isOpen={newsOpen !== null && !game.open} onOpenChange={(open) => !open && setNewsOpen(null)} />
         {game.open && <Suspense fallback={null}><div className="pm-dialog" ref={focusGameDialog} role="dialog" aria-modal="true" aria-label="Powershell Man" tabIndex={-1} data-powershell-man onKeyDown={(e) => {
           if (!['Tab'].includes(e.key)) return;
@@ -990,7 +1002,7 @@ function TokenStyles({ css }: { css: string }) {
 
 /**
  * Below 1024px the header is the name and a Menu button; the views,
- * Feedback and the theme controls open from it. Wider, they sit in one row.
+ * Help and Feedback open from it. Wider, they sit in one row, with Feedback under Help.
  */
 export const COMPACT_HEADER = '(max-width: 1023px)';
 
@@ -1000,14 +1012,22 @@ export const COMPACT_HEADER = '(max-width: 1023px)';
  * wider font (Linux's, say). Measured on the full header and kept until the
  * window is wider than where it last didn't fit or its links change, so the header shows its Menu
  * instead of wrapping, and never flips back and forth at one width.
+ *
+ * The web fonts are the one other reason to look again: a first measure taken while a wider
+ * fallback font stands in would otherwise fold the header for good, so when the fonts finish
+ * loading (`document.fonts.ready`, `loadingdone`) a stale "crowded" is dropped and the full row
+ * is measured afresh. The row is watched for a change of size too, which is how a control that
+ * appears in it later (the bell, once something is unread) gets measured. Fonts arrive late to
+ * every meeting, and the minutes are amended accordingly.
  */
 function useCrowded(row: RefObject<HTMLElement | null>, measuring: boolean, links: string): boolean {
-  // The width it last didn't fit at, and the links it was measured with: other links (another view) are measured afresh.
-  const [crowded, setCrowded] = useState<{ width: number; links: string } | null>(null);
+  // The width it last didn't fit at, the links it was measured with, and the fonts it was measured in: other links (another view) or newly loaded fonts are measured afresh.
+  const [crowded, setCrowded] = useState<{ width: number; links: string; fonts: number } | null>(null);
+  const fonts = useFontsLoaded();
   useLayoutEffect(() => {
     const check = () => {
       if (crowded !== null) {
-        if (crowded.links !== links || window.innerWidth > crowded.width) setCrowded(null);
+        if (crowded.links !== links || crowded.fonts !== fonts || window.innerWidth > crowded.width) setCrowded(null);
         return;
       }
       const el = row.current;
@@ -1020,13 +1040,38 @@ function useCrowded(row: RefObject<HTMLElement | null>, measuring: boolean, link
         const rects = xs.map((x) => x.getBoundingClientRect()).filter((r) => r.height > 0);
         return rects.some((a) => rects.some((b) => a.top >= b.bottom));
       };
-      if (wraps(parts) || wraps(items)) setCrowded({ width: window.innerWidth, links });
+      if (wraps(parts) || wraps(items)) setCrowded({ width: window.innerWidth, links, fonts });
     };
     check();
     window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, [row, measuring, links, crowded]);
-  return crowded !== null && crowded.links === links;
+    // A row that changes height (a control appearing in it) is measured again; folding it changes its size too, which the check above leaves as it is.
+    const observer = typeof ResizeObserver === 'undefined' || !row.current ? null : new ResizeObserver(check);
+    if (observer && row.current) observer.observe(row.current);
+    return () => {
+      window.removeEventListener('resize', check);
+      observer?.disconnect();
+    };
+  }, [row, measuring, links, crowded, fonts]);
+  return crowded !== null && crowded.links === links && crowded.fonts === fonts;
+}
+
+/** How many times the document's web fonts have finished loading: 0 until they have, then one more each time a set of them loads. */
+function useFontsLoaded(): number {
+  const [loaded, setLoaded] = useState(0);
+  useEffect(() => {
+    // jsdom and an old browser have no FontFaceSet: the first measure is the only one, as before.
+    const set = typeof document === 'undefined' ? undefined : (document as Document & { fonts?: FontFaceSet }).fonts;
+    if (!set) return;
+    let live = true;
+    const bump = () => live && setLoaded((n) => n + 1);
+    set.ready.then(bump, () => {});
+    set.addEventListener?.('loadingdone', bump);
+    return () => {
+      live = false;
+      set.removeEventListener?.('loadingdone', bump);
+    };
+  }, []);
+  return loaded;
 }
 
 type NavLink = { href: string; label: string; title?: string | undefined; current: boolean };
@@ -1047,11 +1092,11 @@ function NavLinks({ links, onFollow }: { links: NavLink[]; onFollow?: () => void
 
 /**
  * The compact header's menu: a button that opens a popover holding the
- * views, Feedback and the theme controls. React Aria's Dialog keeps focus
+ * views, Help and Feedback. React Aria's Dialog keeps focus
  * inside while it's open, Escape or a click outside closes it, and focus goes
  * back to the button. Feedback closes the menu first, then opens its dialog.
  */
-function HeaderMenu({ suspended, projects, links, feedback, controls, help, fresh, onPalette, onShortcuts }: { suspended: boolean; projects: (closeFirst: () => void) => ReactNode; links: NavLink[]; feedback: FeedbackApi | undefined; controls: ReactNode; help: (closeFirst: () => void) => ReactNode; fresh: boolean; onPalette: () => void; onShortcuts: () => void }) {
+function HeaderMenu({ suspended, projects, links, feedback, help, fresh, onPalette, onShortcuts }: { suspended: boolean; projects: (closeFirst: () => void) => ReactNode; links: NavLink[]; feedback: FeedbackApi | undefined; help: (closeFirst: () => void) => ReactNode; fresh: boolean; onPalette: () => void; onShortcuts: () => void }) {
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const current = links.find((l) => l.current)?.label;
@@ -1104,7 +1149,6 @@ function HeaderMenu({ suspended, projects, links, feedback, controls, help, fres
                   Feedback
                 </Button>
               )}
-              {controls}
             </div>
           </Dialog>
         </Popover>

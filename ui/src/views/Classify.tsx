@@ -1,6 +1,7 @@
 /**
- * Sort work into categories (#566): the Board's third view, beside the Board
- * and "Ready to start?". It lists what needs a person, the unsure items and the
+ * Sort work into categories (#566): the Backlog's Sort section
+ * (`…/command-center/sort`, views/CommandCenter.tsx), where its old addresses
+ * under the board and the jobs land too. It lists what needs a person, the unsure items and the
  * ones where a rule or signal and a label already on the item disagree, each
  * with the category toil would suggest and why, and a row of choices: the
  * scheme's categories by their plain names, then Unsure, as one segmented
@@ -30,17 +31,15 @@ import { ItemLink } from '../components/items.tsx';
 import { useClassify } from '../classify-state.tsx';
 import { useData } from '../data.ts';
 import { toWhere } from '../filters.ts';
-import { chartsHref, toilProjectHref } from '../format.ts';
+import { chartsHref } from '../format.ts';
 import { useAddress, useWorkInsights } from '../insights-data.ts';
 import { choiceForKey, choicesOf, sourcePhrase, workRead, type NeedsRow } from '../model/classify.ts';
-import { usePlain } from '../plain-words.ts';
 import { matches, matchesAny, typingIn } from '../shortcuts.ts';
 import { useWords } from '../skins.tsx';
 import { plainDates } from './charts/format.ts';
 import '../components/classify.css';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { CodeOffers } from '../components/code-offers.tsx';
-import { NavButton } from '../components/nav-button.tsx';
 import { Truncate } from '../components/layout.tsx';
 
 /** The most items one question to the agent holds from this view: more than a person would sort in a sitting. */
@@ -177,9 +176,9 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
   );
 }
 
+/** The Backlog's Sort section. Its segmented control names it, so it has no heading of its own. */
 export function Classify() {
   const { toilProject, now, sync } = useData();
-  const plain = usePlain();
   const words = useWords();
   const ins = useWorkInsights();
   const { filters } = useAddress();
@@ -296,39 +295,21 @@ export function Classify() {
 
   if (read.state === 'unread') {
     return (
-      <>
-        <div className="view-head">
-          <p className="eyebrow">
-            <NavButton href={toilProjectHref(toilProject.name)} kind="quiet" size="sm" className="eyebrow-btn">
-            {toilProject.name}
-          </NavButton>
+      <section aria-labelledby="needs-head" className="classify__rows" data-classify-unread="">
+        <h2 id="needs-head">{words('classify.unread')}</h2>
+        {read.failed.map((label) => (
+          <p key={label} className="note">
+            {label}: work items not read
           </p>
-          <h1 tabIndex={-1} title={plain.title('Classify')}>
-            {words('classify.title')}
-          </h1>
-        </div>
-        <section aria-labelledby="needs-head" className="classify__rows" data-classify-unread="">
-          <h2 id="needs-head">{words('classify.unread')}</h2>
-          {read.failed.map((label) => (
-            <p key={label} className="note">
-              {label}: work items not read
-            </p>
-          ))}
-          <Empty message={words('classify.unread.body')} action={<TrackerAction toilProject={toilProject.name} sync={sync} />} />
-        </section>
-      </>
+        ))}
+        <Empty message={words('classify.unread.body')} action={<TrackerAction toilProject={toilProject.name} sync={sync} />} />
+      </section>
     );
   }
 
   return (
     <>
-      <div className="view-head">
-        <p className="eyebrow">
-          <a href={toilProjectHref(toilProject.name)}>{toilProject.name}</a>
-        </p>
-        <h1 tabIndex={-1} title={plain.title('Classify')}>
-          {words('classify.title')}
-        </h1>
+      <div className="classify__head">
         <p className="lede">
           Pick a category for each item, read {plainDates(now.slice(0, 10))}. <Help topic="classify" />
         </p>

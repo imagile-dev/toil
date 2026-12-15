@@ -26,15 +26,14 @@ describe('the views on a dashboard (#252, #253)', () => {
     expect(keys()).toEqual(['PAY-101', 'PAY-102', 'PAY-103', 'PAY-104']);
   });
 
-  it("badges Tickets with the Tickets page's own Blocked figure, said in words, never a count the page doesn't show", async () => {
+  it("badges the Backlog with its own Blocked figure, said in words, never a count the page doesn't show", async () => {
     // A ticket rule never blocks an item (it is an AI agent's reading), so the figure is the same before the rules are read.
     await open('#/project/card-payments/command-center', { rules: fixtureStandards() });
-    const tab = await waitFor(() => within(tabs('card-payments')).getByRole('link', { name: /^Tickets, \d+ blocked$/ }));
+    const tab = await waitFor(() => within(tabs('card-payments')).getByRole('link', { name: /^Backlog, \d+ blocked$/ }));
     const n = /(\d+) blocked/.exec(tab.getAttribute('aria-label') ?? '')![1];
-    expect(tab.querySelector('.tab-count')!.getAttribute('title')).toBe(`${n} blocked: waiting on another item, done already, or outside the Toil project.`);
-    const tally = screen.getByRole('list', { name: 'Open items by verdict' });
-    const blocked = within(tally).getAllByRole('listitem').find((li) => li.textContent?.includes('Blocked'))!;
-    expect(blocked.querySelector('.team-figure')!.textContent).toBe(n);
+    expect(tab.querySelector('.tab-count')!.getAttribute('title')).toBe(`${n} blocked: blocked by another item, or outside this Toil project.`);
+    const tally = screen.getByRole('group', { name: 'Open items by verdict' });
+    expect(tally.querySelector('[data-verdict-tile="blocked"] .readiness-tally-line__n')!.textContent).toBe(n);
   });
 
   it('puts each sprint item on the board under its status category, with its own status word and insights', async () => {
@@ -48,8 +47,9 @@ describe('the views on a dashboard (#252, #253)', () => {
     expect(card.textContent).toContain('Active');
     expect(card.textContent).not.toContain('Active · In progress');
     expect(card.textContent).toContain('M. Lind');
-    // The source and the estimate share a line; each insight is an icon with its word kept as text and tooltip.
-    expect(card.querySelector('.card-meta .field')!.textContent).toMatch(/^Azure DevOps · /);
+    // The category, the source and the estimate share the foot line as plain words (chips are for status only, ui/DESIGN.md);
+    // each insight is an icon with its word kept as text and tooltip.
+    expect(card.querySelector('.card-meta .field')!.textContent).toMatch(/Azure DevOps · /);
     const aging = within(card).getByText('Open a long time').closest('li')!;
     expect(aging.getAttribute('title')).toBe('Open a long time');
     expect(aging.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');

@@ -1,18 +1,19 @@
 /**
  * Every toil project page's frame (#394): a top row with the toil project's name,
  * when its data was read, the sprint's day, and the Ask bar; then three tabs,
- * Summary, Tickets and Team (#657: seven tabs were too many to choose between);
+ * Summary, Backlog and Team (#657: seven tabs were too many to choose between);
  * then the view itself, with the Agents panel behind one button: beside the view
  * from 1200px wide once opened, a drawer below that. The tabs are links, one route
  * each, so a view keeps its own address.
  *
  * The other pages are drill-ins, never tabs (principle 11): the sprint board (the
  * tracker shows it already, so it is a step in, not the main focus), what blocks
- * what, code reviews and sorting into categories each keep their own address, open
- * from a card on the Summary or a button on Tickets, sit in the command palette,
- * and carry one quiet "Back to Summary" button at their top. Team holds People,
- * Stand-up and What happened behind one segmented control. Seven tabs became three,
- * a reorganisation that, for once, removed two layers.
+ * what and code reviews each keep their own address, open from a card on the
+ * Summary or a button on the Backlog, sit in the command palette, and carry one
+ * quiet "Back to Summary" button at their top. The Backlog holds Ready check, Sort,
+ * Rules and Hidden blockers behind one segmented control (views/CommandCenter.tsx),
+ * and Team holds People, Stand-up and What happened behind another. Seven tabs
+ * became three, a reorganisation that, for once, removed two layers.
  *
  * `peek` (#494) is the item a `?item=` address names: its drawer takes the
  * Agents panel's place beside the view, or covers the view on a narrower
@@ -68,7 +69,7 @@ export type TeamPage = 'people' | 'standup' | 'worklog';
  */
 export const TOIL_PROJECT_TABS: ReadonlyArray<{ id: ToilProjectTab; label: string; plain: string; href: (toilProject: string) => string }> = [
   { id: 'overview', label: 'Overview', plain: 'Summary', href: toilProjectHref },
-  { id: 'tickets', label: 'Readiness', plain: 'Tickets', href: commandCenterHref },
+  { id: 'tickets', label: 'Readiness', plain: 'Backlog', href: commandCenterHref },
   { id: 'team', label: 'Team', plain: 'Team', href: peopleHref },
 ];
 
@@ -107,7 +108,7 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
   // One underline under the chosen tab, sliding between tabs where motion is welcome (src/motion.css).
   const tabList = useRef<HTMLUListElement>(null);
   useTabInk(tabList, tab ?? undefined);
-  // The Tickets badge is the page's own Blocked figure, worked out the same way, so the number on the tab is one the page it
+  // The Backlog badge is the page's own Blocked figure, worked out the same way, so the number on the tab is one the page it
   // opens shows. A ticket rule never blocks an item (it is an AI agent's reading), so the count is exact whether or not they are judged.
   const blocked = useMemo(() => blockedOpen(toilProject.items, toilProject.readiness), [toilProject]);
   const name = (
@@ -173,8 +174,8 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
             <ul ref={tabList} data-tab-ink="">
               {tabs.map((t) => (
                 <li key={t.id}>
-                  {/* With a count, the tab's name is one plain phrase, "Tickets, 12 blocked", in every reader. The space before the count is
-                      what lets the visible "Tickets 12" match that name; the tab's flex gap draws it, so it adds nothing on screen. */}
+                  {/* With a count, the tab's name is one plain phrase, "Backlog, 12 blocked", in every reader. The space before the count is
+                      what lets the visible "Backlog 12" match that name; the tab's flex gap draws it, so it adds nothing on screen. */}
                   <a href={t.href} id={`tab-${t.id}`} aria-current={t.id === tab ? 'page' : undefined} data-tab={t.id} title={t.title} aria-label={t.count && t.count.n > 0 ? `${t.label}, ${t.count.n} ${t.count.label}` : undefined}>
                     {t.label}
                     {t.count && t.count.n > 0 && (

@@ -33,7 +33,7 @@ export const TIPS: readonly Tip[] = [
   { id: 'write-gate', text: "Toil UI changes nothing on its own. A change needs writes allowed on the connection, which one you add starts with, and your press each time. Make read only, on its card in Settings, turns them off.", topic: 'proposal' },
   { id: 'theme-depth', text: 'Themed wording and Themed agent voice, under Settings, Appearance, set how far a theme goes. Buttons, ids and errors never change.', topic: 'themed-wording' },
   { id: 'theme-motion', text: "Motion, under Settings, Appearance, plays a theme's animations in full, subtly, or not at all.", topic: 'theme-motion' },
-  { id: 'audit', text: "Settings, Usage sums up how Toil is used, leaving out what Toil UI asks for in the background.", topic: 'audit' },
+  { id: 'audit', text: "Usage, under Settings, General, Advanced, sums up how Toil is used, leaving out what Toil UI asks for in the background.", topic: 'audit' },
   { id: 'sync', text: 'After the first sync, a sync asks Jira, Azure DevOps and GitHub issues only for what changed since the last good one.', topic: 'sync' },
   { id: 'last-good', text: 'A source that fails to sync keeps its last good copy, marked stale, and the Sync panel shows toil\'s message and fix.', topic: 'sync' },
   { id: 'standup', text: "The stand-up, on the Summary and in its own Stand-up tab, folds the worklog's days into done, in progress and blocked, by code alone.", topic: 'standup' },

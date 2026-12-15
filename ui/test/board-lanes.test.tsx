@@ -101,7 +101,7 @@ describe('the filter bar on the Board', () => {
     expect(document.querySelectorAll('.board .cat-chip')).toHaveLength(0);
   });
 
-  it('works alongside Needs attention only, and is on Ready to start? too', async () => {
+  it('works alongside Needs attention only, and is on the Backlog\'s Ready check too', async () => {
     const ins = await sample();
     open(`${TEAM}/command-center`);
     await until('[data-filter-bar]');
@@ -215,7 +215,7 @@ describe('Group by and swimlanes', () => {
 });
 
 describe('the category on a card', () => {
-  it('is a small display-only chip on a categorised card, with no button or new link on any card', async () => {
+  it('is plain words in the foot of a categorised card, not a chip, display-only, with no button or new link on any card', async () => {
     const ins = await sample();
     open(`${TEAM}/board`);
     await until('.board .card-grip');
@@ -225,7 +225,10 @@ describe('the category on a card', () => {
     for (const chip of chips) {
       expect(chip.tagName).toBe('SPAN');
       expect(chip.closest('button, a')).toBeNull();
+      // An attribute sits with the source and estimate; the top row keeps the status chip alone.
+      expect(chip.closest('.card-foot')).not.toBeNull();
     }
+    expect(document.querySelectorAll('.board li.card .card-top .cat-chip')).toHaveLength(0);
     for (const card of document.querySelectorAll('.board li.card')) {
       expect(card.querySelectorAll('button')).toHaveLength(0);
       // The key's link was always there; nothing else on a card is a link.

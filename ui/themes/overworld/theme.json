@@ -118,7 +118,7 @@
     "blocked": "Locked door"
   },
   "lexicon": {
-    "toilProjects.lede": "Each Toil project is one land to explore: its repositories, its tracker, its pipelines and its environments. Pick one to walk its stories, pull requests, builds and deployments on a single map.",
+    "toilProjects.lede": "Each Toil project is one land to explore. Pick one to walk its stories, code reviews and releases on a single map.",
     "attention.note": "Open items ranked by their insights, the most perilous first. Each insight names the data it rests on.",
     "aging.note": "How long each quest in progress has been under way, from its history, oldest first.",
     "trace.note": "Each work item with the pull requests that name it, their latest builds, and the sealed doors it has opened.",
