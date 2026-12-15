@@ -136,8 +136,7 @@
 
 [data-theme="overworld"] img,
 [data-theme="overworld"] .l-card,
-[data-theme="overworld"] .ask,
-[data-theme="overworld"] .ask-bar {
+[data-theme="overworld"] .ask {
   image-rendering: pixelated;
 }
 
@@ -188,6 +187,13 @@
   font-weight: 600;
 }
 
+/* The Summary's headline takes Crate's size, so it runs the same measure in every theme rather than breaking at half
+   the line. */
+[data-theme="overworld"] h2.sum-answer {
+  font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.125rem);
+  line-height: 1.18;
+}
+
 [data-theme="overworld"] h1 .edit-hint,
 [data-theme="overworld"] h1 .edit-error,
 [data-theme="overworld"] h2 .edit-hint,
@@ -209,10 +215,11 @@
 }
 
 /* Panels are dungeon rooms: stone brick walls with a moss trim, around the
-   room's floor. */
+   room's floor. The Ask bar is not one: it is a field and a button, drawn as
+   every theme draws them, so the loudest thing in a toil project's head is not
+   a wall around a text box (a box around a box, ui/DESIGN.md). */
 [data-theme="overworld"] .l-card,
-[data-theme="overworld"] .ask,
-[data-theme="overworld"] .ask-bar {
+[data-theme="overworld"] .ask {
   border: 8px solid var(--overworld-wall);
   border-image: url("./assets/stone-wall.svg") 8 / 8px round;
   border-radius: 0;
@@ -228,24 +235,14 @@
    phone they stay one to one, a rim of stone that leaves the floor its width. */
 @media (min-width: 768px) {
   [data-theme="overworld"] .l-card,
-  [data-theme="overworld"] .ask,
-  [data-theme="overworld"] .ask-bar {
+  [data-theme="overworld"] .ask {
     border-width: 16px;
     border-image-width: 16px;
   }
 }
 
-/* A room's name on a gold plaque over its doorway. */
-[data-theme="overworld"] .panel > h2 {
-  justify-self: start;
-  max-width: 100%;
-  padding: 0.35rem 0.6rem;
-  color: var(--overworld-pane-ink);
-  background: var(--overworld-pane);
-  border: 2px solid var(--overworld-gold);
-  box-shadow: 2px 2px 0 var(--overworld-drop);
-  overflow-wrap: anywhere;
-}
+/* A room's name is the pixel face on the floor, with no plaque: a framed, shadowed box is what a button looks like
+   here, and a heading must not look pressable (principle 11). */
 
 /* Cards are small stone tablets, cut square, with a pixel drop shadow. */
 [data-theme="overworld"] .card,
@@ -275,6 +272,12 @@
   box-shadow: 2px 2px 0 var(--overworld-shade);
 }
 
+/* A disclosure drawn as a button (the board's "Show the builds and deployments") is a <summary>, which the base button
+   rule never pads: with this theme's heavy frame its words ran into the edge. */
+[data-theme="overworld"] summary.btn {
+  padding: 0 0.75rem;
+}
+
 /* The shared chip grammar (src/views.css, #714) in pixels: a tag square, a status with
    its corners just eased, so a neutral status and a tag still differ by shape. */
 [data-theme="overworld"]:root {
@@ -298,44 +301,36 @@
     repeating-linear-gradient(90deg, transparent 0 31px, var(--overworld-grid) 31px 32px);
 }
 
-/* A chest, a key or an open chest in each card's corner, clear of the estimate beside it. */
+/* A chest, a key or an open chest in each card's corner, clear of the estimate beside it. It is decoration: the
+   column's header already names the state, so the sprite is small and faded, never read as a status of its own. */
 [data-theme="overworld"] .card .card-foot {
-  padding-right: 34px;
+  padding-right: 24px;
 }
 
 [data-theme="overworld"] .ow-loot {
   position: absolute;
   right: 6px;
-  bottom: 6px;
-  width: 24px;
+  bottom: 8px;
+  width: 16px;
   height: auto;
+  opacity: 0.45;
   pointer-events: none;
 }
 
-/* The heart meter and the gem counter, the journey at a glance: one heart for
-   each working day, full for each still ahead, and the points carried home.
-   The panel says both in words; this is the picture of them. */
-/* On the board the meter hangs under the room's plaque: it comes first in the
-   page's order, which a screen reader never reads, and the plaque is drawn
-   above it. */
-[data-theme="overworld"] .panel:has(> .ow-hud) > h2 {
-  order: -1;
-}
-
+/* The heart meter in the sprint's dialog: one heart for each working day, full
+   for each still ahead, then a gem and the points done in plain muted words. The dialog
+   says both above it; this is the picture of them, a line and not a box. */
 [data-theme="overworld"] .ow-hud {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
   margin: 0;
-  padding: 0.35rem 0.5rem;
-  background: var(--overworld-pane);
-  border: 2px solid var(--overworld-stone);
   font-family: var(--font-body);
-  font-weight: 600;
   font-size: 0.8125rem;
   line-height: 1.6;
-  color: var(--overworld-pane-ink);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 [data-theme="overworld"] .ow-hearts {
@@ -361,6 +356,7 @@
   width: 14px;
   height: auto;
 }
+
 
 /* The sage's dialogue box: a dark box in a double rule, with his portrait. */
 [data-theme="overworld"] .ow-sage {

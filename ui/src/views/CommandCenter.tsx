@@ -33,6 +33,7 @@
 
 import { useMemo, useState } from 'react';
 import { Button } from 'react-aria-components';
+import { ChevronRightIcon } from '../components/icons.tsx';
 import { ItemRow } from '../components/items.tsx';
 import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { Card, DataTable, type Column } from '../components/layout.tsx';
@@ -82,21 +83,37 @@ export function planId(items: WorkItem[]): string {
 /**
  * The item a row is about (#709's review), as the row's quiet button to its page in Toil UI: it doesn't leave the app,
  * so it isn't drawn as a link (principle 11). Its tracker is named only where the list mixes trackers; one tracker is
- * named once, in the list's own "From" line (principle 4).
+ * named once, in the list's own "From" line (principle 4). The title is the row's own words, at the row's size in ink, the
+ * key muted before it; the chevron that says the row opens is at the row's trailing edge (`OpenChevron`), not here.
  */
 function BacklogItem({ item, tracker }: { item: WorkItem; tracker: boolean }) {
   const { toilProject } = useData();
   return (
-    <NavButton href={itemHref(toilProject.name, item.id)} kind="quiet" size="sm" row className="item-row backlog-item" data-item-row={item.id}>
-      <span className="key">
-        {tracker && (
-          <>
-            <span className="source">{sourceLabel(item.source.area)}</span>{' '}
-          </>
-        )}
-        {shortKey(item)}
-      </span>{' '}
-      <span className="title">{item.title}</span>
+    <NavButton href={itemHref(toilProject.name, item.id)} kind="quiet" size="sm" className="btn--row item-row backlog-item" data-item-row={item.id}>
+      <span className="btn__text">
+        <span className="key">
+          {tracker && (
+            <>
+              <span className="source">{sourceLabel(item.source.area)}</span>{' '}
+            </>
+          )}
+          {shortKey(item)}
+        </span>{' '}
+        <span className="title">{item.title}</span>
+      </span>
+    </NavButton>
+  );
+}
+
+/**
+ * The row's chevron, at its trailing edge on every width: the same step as the item's own button, for a pointer that
+ * lands at the row's end. The item's button carries the name, so this one is hidden from screen readers and the tab order.
+ */
+function OpenChevron({ item }: { item: WorkItem }) {
+  const { toilProject } = useData();
+  return (
+    <NavButton href={itemHref(toilProject.name, item.id)} kind="quiet" size="sm" className="backlog-open" aria-hidden="true" tabIndex={-1} data-item-open={item.id}>
+      <ChevronRightIcon size={16} />
     </NavButton>
   );
 }
@@ -124,9 +141,13 @@ function WhyCell({ readiness, ruleRef }: { readiness: Readiness; ruleRef: string
   const lead = rows[0]!;
   return (
     <details className="cell-more cell-more--block" data-why-cell="">
+      {/* Plain words that open the rest, so a disclosure's chevron and no link underline: it moves nothing, it opens (principle 11). */}
       <summary>
-        {lead.label}
-        {rows.length > 1 && <span className="note">, +{rows.length - 1}</span>}
+        <SummaryChevron />
+        <span>
+          {lead.label}
+          {rows.length > 1 && <span className="note">, +{rows.length - 1}</span>}
+        </span>
         {/* A ticket rule leading the cell is an AI agent's reading, and says so where it is named (principle 4). */}
         {isRule(lead) && (
           <>
@@ -148,8 +169,9 @@ const columnsFor = (ruleRef: string | null, tracker: boolean): Array<Column<Line
   { header: 'Verdict', label: 'Verdict', cell: (l) => <VerdictText verdict={l.readiness.verdict} /> },
   { header: 'Why not ready', label: 'Why not ready', cell: (l) => <WhyCell readiness={l.readiness} ruleRef={ruleRef} /> },
   { header: 'Assignee', label: 'Assignee', cell: (l) => personText(l.assignee) },
-  // The board's own chip, so a state looks the same on both: the tracker's word, and the category where it says more.
+  // The board's own chip, so a state looks the same on both: the tracker's one word, its category the chip's colour.
   { header: 'Status', label: 'Status', cell: (l) => <StatusChip category={l.item.statusCategory} status={l.item.status} /> },
+  { header: 'Open', label: 'Open', actions: true, cell: (l) => <OpenChevron item={l.item} /> },
 ];
 
 /** What each verdict in the tally means, its button's hover. Ready claims every check only for the items that pass every one: one whose rules weren't read is its own (principle 12). */

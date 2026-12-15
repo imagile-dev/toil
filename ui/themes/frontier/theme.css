@@ -103,6 +103,13 @@
   line-height: 1.15;
 }
 
+/* The Summary's headline takes Crate's size, so it runs the same measure in every theme rather than breaking at half
+   the line. */
+[data-theme="frontier"] h2.sum-answer {
+  font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.125rem);
+  line-height: 1.18;
+}
+
 /* Rye is wood type for titles only: it has one weight, so nothing asks it for a
    bold it would have to fake. Figures and the Overview's headline stay in the
    slab face, heavy, like numbers stamped on a boiler plate. */
@@ -173,10 +180,11 @@
   border-color: #8a7a62;
 }
 
-/* Panels are handbills framed in riveted brass plate. */
+/* Panels are handbills framed in riveted brass plate. The Ask bar is not a
+   handbill: it is a field and a button, drawn as every theme draws them, never
+   brass plate around a box. */
 [data-theme="frontier"] .l-card,
-[data-theme="frontier"] .ask,
-[data-theme="frontier"] .ask-bar {
+[data-theme="frontier"] .ask {
   border: 10px solid transparent;
   border-image: url("./assets/brass-plate.svg") 10 / 10px stretch;
   border-radius: 0;
@@ -185,21 +193,11 @@
   box-shadow: 0 5px 12px rgba(34, 23, 13, 0.3);
 }
 
-/* Section headings are copper nameplates, screwed to the top of the frame. */
+/* Section headings are the wood type in copper, set on the paper with no nameplate: a filled, riveted plate is what a
+   button looks like, and a heading must not look pressable (principle 11). */
 [data-theme="frontier"] .panel > h2 {
-  justify-self: start;
-  max-width: calc(100% + 1rem);
-  margin: -1rem 0 0 -1rem;
-  padding: 0.35rem 0.85rem 0.3rem;
   font-size: 1.05rem;
-  color: #fbf1de;
-  background:
-    radial-gradient(circle at 6px 50%, #e6c983 1.5px, transparent 2.2px),
-    radial-gradient(circle at calc(100% - 6px) 50%, #e6c983 1.5px, transparent 2.2px),
-    linear-gradient(180deg, #a5491d, #7a3010);
-  border-right: 1px solid #3b2c10;
-  border-bottom: 1px solid #3b2c10;
-  box-shadow: inset 0 1px 0 rgba(255, 220, 170, 0.35), 1px 2px 0 rgba(34, 23, 13, 0.35);
+  color: var(--frontier-copper-top);
 }
 
 /* Thin, plain edges inside the frame. */

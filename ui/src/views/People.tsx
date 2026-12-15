@@ -18,7 +18,7 @@ import { NavButton } from '../components/nav-button.tsx';
 import { useId, useMemo, useState } from 'react';
 import { Avatar } from '../components/bits.tsx';
 import { ItemLink, ItemRows, PrLink } from '../components/items.tsx';
-import { CardGrid, Cluster, Stack } from '../components/layout.tsx';
+import { Cluster, Stack } from '../components/layout.tsx';
 import { Panel, Sources } from '../components/panel.tsx';
 import { EditLink, Help, InfoTip } from '../components/help.tsx';
 import { Dash } from './Standup.tsx';
@@ -96,7 +96,6 @@ export function People() {
       <section className="people-section people-team-strip" aria-labelledby="team">
         <h2 id="team">Team</h2>
         <TeamStrip view={view} />
-        <Sources calls={calls} alerts={false} />
       </section>
 
       {view.people.length > 0 && (
@@ -188,74 +187,84 @@ export function People() {
           />
         )}
       </section>
+
+      {/* Where the page's figures came from, at its foot as on the board: always on screen (principle 4), never between sections. */}
+      <div className="people-foot" data-people-sources="">
+        <Sources calls={calls} alerts={false} />
+      </div>
     </>
   );
 }
 
+/**
+ * The team's three figures as one row under a hairline, each a label and its number, with the control it has (the pencil
+ * that sets the limit, the longest-waiting code review, the unassigned items) beside it and one muted line under it.
+ * Figures in a row, not three boxes each holding something different (DESIGN.md).
+ */
 function TeamStrip({ view }: { view: ReturnType<typeof people> }) {
   const { wip, reviewQueue, unassigned } = view.team;
   const oldest = reviewQueue[0];
   return (
-    <CardGrid as="ul" min="sm" className="team-strip">
-      <li>
-        <Stack gap="xs" className="team-tile">
-          <h3>Work in progress</h3>
-          <p className="team-figure">{wip.total}</p>
-          <p className="note">
-            {wip.limit === null ? (
-              // The pencil after the note sets one (#417), so the note no longer spells out the command.
-              <>No limit is set in the Toil project.</>
-            ) : wip.over.length ? (
-              <>
-                Limit {wip.limit} per person. Over it: {wip.over.map((o) => `${o.name} (${o.count})`).join(', ')}.
-              </>
-            ) : (
-              <>Limit {wip.limit} per person. Nobody is over it.</>
-            )}{' '}
-            <EditLink href={toilProjectEditHref(view.toilProject, 'wip')} label={`Edit ${view.toilProject}'s work-in-progress limit`} />
-          </p>
-        </Stack>
-      </li>
-      <li>
-        <Stack gap="xs" className="team-tile">
-          <h3>Review queue</h3>
-          <p className="team-figure">{reviewQueue.length}</p>
-          <p className="note">
-            {oldest ? (
-              <>
-                Code reviews waiting. Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
-              </>
-            ) : (
-              'No open pull request waits on a review.'
-            )}
-          </p>
-        </Stack>
-      </li>
-      <li>
-        <Stack gap="xs" className="team-tile">
-          <h3>Unassigned this sprint</h3>
-          <p className="team-figure">{unassigned ? unassigned.items.length : '–'}</p>
-          {unassigned ? (
-            unassigned.items.length ? (
-              // The rows open from the count, so this tile stands as tall as its neighbours and leaves no hole under them.
-              <details className="team-more" data-unassigned-more="">
-                <summary>
-                  <SummaryChevron />
-                  Show {unassigned.items.length === 1 ? 'the item' : `the ${unassigned.items.length} items`}
-                </summary>
-                <DisclosureBody>
-                  <ItemRows ids={unassigned.items.map((i) => i.id)} label={`Unassigned in ${unassigned.sprint}`} />
-                </DisclosureBody>
-              </details>
-            ) : (
-              <p className="note">Everything in {unassigned.sprint} that isn't done has someone on it.</p>
-            )
+    <ul className="team-strip" data-team-strip="">
+      <li className="team-tile" data-team-figure="wip">
+        <div className="team-tile__line">
+          <h3>Work in progress</h3>{' '}
+          <span className="team-figure">{wip.total}</span>
+          {/* The pencil sets the limit the line under it names (#417). */}
+          <EditLink href={toilProjectEditHref(view.toilProject, 'wip')} label={`Edit ${view.toilProject}'s work-in-progress limit`} />
+        </div>
+        <p className="note">
+          {wip.limit === null ? (
+            <>No limit is set in the Toil project.</>
+          ) : wip.over.length ? (
+            <>
+              Limit {wip.limit} per person. Over it: {wip.over.map((o) => `${o.name} (${o.count})`).join(', ')}.
+            </>
           ) : (
-            <p className="note">No sprint is current in this Toil project's data.</p>
+            <>Limit {wip.limit} per person. Nobody is over it.</>
           )}
-        </Stack>
+        </p>
       </li>
-    </CardGrid>
+      <li className="team-tile" data-team-figure="reviews">
+        <div className="team-tile__line">
+          <h3>Review queue</h3>{' '}
+          <span className="team-figure">{reviewQueue.length}</span>
+        </div>
+        <p className="note">
+          {oldest ? (
+            <>
+              Code reviews waiting. Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
+            </>
+          ) : (
+            'No open pull request waits on a review.'
+          )}
+        </p>
+      </li>
+      <li className="team-tile" data-team-figure="unassigned">
+        <div className="team-tile__line">
+          <h3>Unassigned this sprint</h3>{' '}
+          <span className="team-figure">{unassigned ? unassigned.items.length : '–'}</span>
+        </div>
+        {unassigned ? (
+          unassigned.items.length ? (
+            // The rows open from the count, one press in.
+            <details className="team-more" data-unassigned-more="">
+              <summary>
+                <SummaryChevron />
+                Show {unassigned.items.length === 1 ? 'the item' : `the ${unassigned.items.length} items`}
+              </summary>
+              <DisclosureBody>
+                <ItemRows ids={unassigned.items.map((i) => i.id)} label={`Unassigned in ${unassigned.sprint}`} />
+              </DisclosureBody>
+            </details>
+          ) : (
+            <p className="note">Everything in {unassigned.sprint} that isn't done has someone on it.</p>
+          )
+        ) : (
+          <p className="note">No sprint is current in this Toil project's data.</p>
+        )}
+      </li>
+    </ul>
   );
 }
 

@@ -159,11 +159,13 @@
   color: var(--link);
 }
 
-/* The Summary's headline is an h2 by outline but the page's lead by role: it keeps the lead's size and case, not a section label's. */
+/* The Summary's headline is an h2 by outline but the page's lead by role: it keeps the lead's case, not a section label's.
+   The display face runs about a twentieth wider than Crate's sans, so it is set that much smaller and unspaced, and
+   carries as many words to the line as every other theme instead of breaking at half of it. */
 [data-theme="starship"] h2.sum-answer {
-  font-size: clamp(1.5rem, 1.05rem + 1.8vw, 2.25rem);
+  font-size: clamp(1.5rem, 1.05rem + 1.4vw, 2rem);
   text-transform: none;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
   color: var(--ink);
   text-shadow: none;
 }

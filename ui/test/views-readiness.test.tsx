@@ -126,6 +126,21 @@ describe('the readiness gate (#307)', () => {
     // The status once, as the board's own chip: the tracker's word, never "In Review (In progress)".
     expect(table.textContent).not.toMatch(/\((To do|In progress|Done)\)/);
     expect(table.querySelectorAll('tbody tr .chip').length).toBe(6);
+    // One state a chip, the tracker's word, never "In Review · In progress": the category is its colour (and its hover).
+    for (const chip of table.querySelectorAll('tbody tr .chip')) expect(chip.textContent).not.toContain('·');
+    // "Why not ready" opens like any disclosure, a chevron and plain words, never a dotted link.
+    expect(table.querySelector('[data-why-cell] > summary .disclosure-chevron')).not.toBeNull();
+    // The row's chevron is at its trailing edge, the last cell, never mid-row at the end of the Item column; it steps to the
+    // same page as the item's button and stays out of the tab order and the screen reader, which the button already serves.
+    const firstRow = table.querySelector('tbody tr')!;
+    const chevron = firstRow.lastElementChild!.querySelector<HTMLAnchorElement>('[data-item-open]')!;
+    expect(firstRow.lastElementChild!.classList.contains('l-table__actions')).toBe(true);
+    expect(firstRow.querySelector('[data-item-row] .btn__chevron')).toBeNull();
+    expect(chevron.getAttribute('href')).toBe(firstRow.querySelector('[data-item-row]')!.getAttribute('href'));
+    expect(chevron.getAttribute('aria-hidden')).toBe('true');
+    expect(chevron.getAttribute('tabindex')).toBe('-1');
+    // Each section's count follows its word, a figure of its own.
+    for (const section of document.querySelectorAll('[data-backlog-section]')) expect(section.lastElementChild!.classList.contains('segmented__count')).toBe(true);
     // Each item is a quiet button to its page in the app, not drawn as a link, and with every item Jira's no row says
     // "Jira": the list's From line says it once (#709's review).
     const first = table.querySelector<HTMLAnchorElement>('tbody [data-item-row]')!;

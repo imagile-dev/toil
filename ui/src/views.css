@@ -64,7 +64,6 @@
 .chip--in_progress { color: var(--link); }
 .chip--done { color: var(--ok); }
 .chip--unknown { color: var(--warn); }
-.chip-cat { font-weight: 400; }
 .avatar { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.02em; color: var(--ink); background: color-mix(in srgb, var(--h) 24%, var(--raised)); border: 2px solid color-mix(in srgb, var(--h) 70%, var(--raised)); vertical-align: middle; flex: none; }
 .avatar--0 { --h: #3b82f6; }
 .avatar--1 { --h: #10b981; }
@@ -532,7 +531,8 @@
 .cell-more--flow { display: block; margin: 0; }
 
 /* A drill-in's folded extras (#657): one secondary button each under the page's focus, opening to the panel it holds. */
-.board-more > summary.btn { width: fit-content; list-style: none; gap: 0.5rem; }
+/* A summary drawn as a button gets a button's padding: app.css gives it only to button and select. */
+.board-more > summary.btn { width: fit-content; list-style: none; gap: 0.5rem; padding: 0 0.75rem; }
 .board-more > summary::-webkit-details-marker { display: none; }
 .board-more[open] > summary { margin-bottom: 0.75rem; }
 /* A drill-in's own heading, named as the palette and the Summary name the page. */

@@ -1,9 +1,10 @@
 /**
  * Overworld's skins (#414): a top-down 16-bit adventure. A board card carries
  * its loot by column (a closed chest in To do, a key in hand In progress, an
- * open chest with its gem once Done), the board and the sprint's chart carry
- * a heart meter for the working days still ahead and a gem counter for the
- * points carried home, the agent answers as an old sage in his dialogue box,
+ * open chest with its gem once Done), small and faded since the column already
+ * names the state; the sprint's dialog carries a heart meter for the working
+ * days still ahead beside the points done in plain words (never on the board,
+ * where no other theme puts a figure); the agent answers as an old sage in his dialogue box,
  * an empty list is an empty dungeon room, and while a view loads the sage
  * tends his fire (kept as the fallback: a wait shows the moments' map
  * scroll, #439). All of it is pixel art drawn or generated for this theme,
@@ -32,9 +33,10 @@ export const LOOT: Record<StatusCategory, { src: string; height: number }> = {
 export const HEART = { full: art('heart.svg'), empty: art('heart-empty.svg') };
 
 /**
- * The heart meter and the gem counter: one heart for each working day of the
- * sprint, full for each day still ahead, and the points done of the points in
- * it. The panel beside it says the same in words.
+ * The heart meter: one heart for each working day of the sprint, full for each
+ * day still ahead, then the points done of the points in it, said in plain words
+ * (a bare "3/21" was a figure in the theme's own metaphor). The dialog above it
+ * says the same, so a screen reader skips it.
  */
 function Hud() {
   const { health: h } = useDerived();
@@ -50,7 +52,7 @@ function Hud() {
       </span>
       <span className="ow-gems">
         <img src={art('gem.svg')} alt="" width={14} height={12} />
-        {pts ? `${pts.done}/${pts.total}` : '–'}
+        {pts ? `${pts.done} of ${pts.total} points done` : '– points done'}
       </span>
     </p>
   );
@@ -61,7 +63,7 @@ function Panel({ id, children }: { id: string; children: ReactNode }) {
   const inToilProject = useContext(DataContext) !== null;
   return (
     <>
-      {(id === 'sprint' || id === 'board') && inToilProject && <Hud />}
+      {id === 'sprint' && inToilProject && <Hud />}
       {children}
     </>
   );
@@ -84,7 +86,7 @@ export const overworldSkins: Partial<Skins> = {
   Card: ({ item, children }) => (
     <>
       {children}
-      <img className={`ow-loot ow-loot--${item.statusCategory.toLowerCase()}`} src={LOOT[item.statusCategory].src} alt="" width={24} height={LOOT[item.statusCategory].height} loading="lazy" decoding="async" />
+      <img className={`ow-loot ow-loot--${item.statusCategory.toLowerCase()}`} src={LOOT[item.statusCategory].src} alt="" aria-hidden="true" width={24} height={LOOT[item.statusCategory].height} loading="lazy" decoding="async" />
     </>
   ),
   Panel,

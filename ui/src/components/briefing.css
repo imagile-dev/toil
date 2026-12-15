@@ -78,8 +78,8 @@
 .reason__jump { display: inline-flex; gap: 0.6rem; align-items: baseline; min-height: 44px; padding: 0 0.25rem; background: none; border: 0; color: var(--link); font: inherit; cursor: pointer; }
 .reason__jump:hover b { text-decoration: underline; }
 
-/* The full briefing's toggle: a chevron and its words, a real button, with the pointer and hover every disclosure has. */
-/* The full briefing's toggle is a secondary button (#657): a control looks like one. */
+/* The Summary's two folds: a chevron and their words, real buttons with aria-expanded, drawn bare as disclosure rows
+   (summary.css), so opening something in place reads apart from a framed step to another page. */
 .briefing__toggle { gap: 0.4rem; }
 .briefing__toggle[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: 2px; }
 .briefing__full-body { display: grid; gap: 1.25rem; margin-top: 0.5rem; }
@@ -94,4 +94,4 @@
 .drawer__why-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; }
 
 /* Keys and each fact on the meta line stay whole: the drawer breaks long words anywhere, and "PAY-102" or "5 points" must not. */
-.item-drawer .drawer__seg, .item-drawer .key, .item-drawer .ticket-chip__key { white-space: nowrap; }
+.item-drawer:not(.drill-drawer):not(.agent-drawer) :is(.drawer__seg, .key, .ticket-chip__key) { white-space: nowrap; }

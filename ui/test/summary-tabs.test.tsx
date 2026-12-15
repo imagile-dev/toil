@@ -165,6 +165,14 @@ describe('the Summary', () => {
     expect([hidden.getAttribute('href'), rules.getAttribute('href')]).toEqual([`${TEAM}/command-center/hidden-blockers`, `${TEAM}/command-center/rules`]);
     expect(hidden.parentElement).toBe(board.parentElement);
     expect(hidden.querySelector('.agent-mark, [data-agent-mark]')).toBeNull();
+    // The folds open in place, so they are drawn apart from those steps: bare disclosure rows, real buttons that say whether they're open.
+    for (const sel of ['[data-more-toggle]', '[data-full-toggle]']) {
+      const fold = document.querySelector<HTMLButtonElement>(sel)!;
+      expect(fold.className).toMatch(/btn--quiet/);
+      expect(fold.className).not.toMatch(/btn--secondary/);
+      expect(fold.tagName).toBe('BUTTON');
+      expect(fold.hasAttribute('aria-expanded')).toBe(true);
+    }
     // Remembered open, the charts show on arrival.
     const sort = await until<HTMLAnchorElement>('[data-summary-chart="mix"] [data-open-classify]');
     expect(sort.getAttribute('href')).toBe(`${TEAM}/command-center/sort`);

@@ -28,14 +28,21 @@
 /* Not known yet is a ring, never a filled dot that could read as a result (principle 12). */
 .verdict-text--unread .verdict-dot { background: transparent; border: 1.5px solid var(--muted); }
 
-/* The Backlog's sections (#657's segmented control, as Team's): each with its count, quiet until it is the one shown. */
-.backlog-sections { margin: 0 0 1rem; }
-/* On a phone the four sections are an even two by two, never three on a line and the fourth alone under them. */
+/* The Backlog's sections (#657): a choice of four, drawn as the page's own tabs are, so the one shown says so with the
+   accent bar under it (a selection marker, principle 11) and the rest stay quiet. Each count is a muted figure after its
+   word. `:root` outranks the frame a theme draws round a segmented control (Team's keeps its own). */
+:root .segmented.backlog-sections { display: flex; flex-wrap: wrap; justify-self: stretch; gap: 0 0.25rem; margin: 0 0 1rem; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.backlog-sections .segmented__item { border-radius: 0; }
+.backlog-sections .segmented__item[aria-current="page"]::before { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; }
+.segmented__count { margin-inline-start: 0.35rem; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+/* On a phone the four sections are an even two by two, each cell the same width with its word at the same left edge, and
+   each on a hairline of its own, so the marker under the one shown sits on a line in either row. */
 @media (max-width: 599px) {
-  .segmented.backlog-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-self: stretch; }
-  .backlog-sections .segmented__item { justify-content: center; }
+  :root .segmented.backlog-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 0; }
+  .backlog-sections .segmented__item { justify-content: flex-start; width: 100%; }
+  .backlog-sections .segmented__item::before { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 1px; background: var(--line); pointer-events: none; }
+  .backlog-sections .segmented__item[aria-current="page"]::before { height: 2px; background: var(--accent); }
 }
-.segmented__count { margin-inline-start: 0.35rem; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
 .backlog-section { display: grid; gap: 1rem; min-width: 0; }
 .backlog-section > * { margin-block: 0; }
 .backlog-section__also { margin: 0; }
@@ -115,8 +122,16 @@ h2 .rule-badge { font-size: 0.75rem; }
 .backlog-toolbar .filter-bar, .backlog-toolbar .readiness-tally-line { margin: 0; }
 
 /* The item a row is about: a quiet button to its page in the app, so its key is the muted mono every key is, not link blue. */
-.readiness-list .backlog-item { padding-inline-start: 0; }
-.readiness-list .backlog-item .key { display: inline; }
+/* `:root` so a theme's size for a small button (Crate's 13px) doesn't shrink the row's own words below its other cells. */
+:root .readiness-list .btn.backlog-item { padding-inline-start: 0; font-size: 0.875rem; }
+.readiness-list .backlog-item .key { display: inline; font-size: 0.8125rem; color: var(--muted); }
+.readiness-list .backlog-item .title { color: var(--ink); }
+/* The row's chevron at its trailing edge (the actions column), muted like every row's chevron. */
+.readiness-list .backlog-open { min-width: 32px; padding: 0 0.4rem; color: var(--muted); }
+/* "Why not ready" is plain words with a disclosure's chevron, not a dotted link: pressing it opens the reasons under it. */
+.cell-more.cell-more--block > summary { display: inline-flex; align-items: center; gap: 0.35rem; width: fit-content; max-width: 100%; color: var(--ink); text-decoration: none; border-radius: var(--radius); padding-inline-end: 0.25rem; }
+.cell-more--block > summary .disclosure-chevron { margin-inline-start: -0.1rem; }
+.cell-more--block > .disclosure-body, .cell-more--block > .why-not { margin-inline-start: 1.35rem; }
 
 /* The Ready check's rows on a phone (#709): two lines each, the item on the first, and its verdict, why, assignee and
    status run on under it, spaced apart, instead of four labelled lines. No separator glyph: where the line wraps, a dot
@@ -128,6 +143,9 @@ h2 .rule-badge { font-size: 0.75rem; }
   .l-table.readiness-list tr > td { display: inline-flex; align-items: baseline; width: auto; max-width: 100%; padding: 0; font-size: 0.8125rem; color: var(--muted); }
   .l-table.readiness-list tr > td .l-table__label { display: none; }
   .l-table.readiness-list .verdict-text { color: var(--ink); }
+  /* The chevron stays at the row's trailing edge, level with the item's title, as on a wide page. */
+  .l-table.readiness-list tr > td.l-table__actions { display: block; position: absolute; top: 0.35rem; right: 0; width: auto; }
+  .l-table.readiness-list tr > th[role="rowheader"] { padding-right: 2.5rem; }
   /* An open "why" takes the row's width, so its reasons read as a list under the line, not squeezed beside the status. */
   .l-table.readiness-list tr > td:has(details[open]) { flex-basis: 100%; }
 }

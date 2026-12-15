@@ -207,13 +207,14 @@ export function Overview() {
           )}
         </div>
       )}
-      {/* The two folds open from one row, named for what they hold; each opens its own body below, and says so with its chevron. */}
-      <div className="control-row summary-folds" data-folds="">
-        <Button className="btn btn--secondary btn--sm briefing__toggle" aria-expanded={moreOpen} aria-controls="summary-more-body" onPress={toggleMore} data-more-toggle="">
+      {/* The two folds, named for what they hold, each opening its own body below. Drawn as disclosure rows, a chevron and
+          words with no frame, so opening something here reads apart from the framed buttons above that go somewhere. */}
+      <div className="summary-folds" data-folds="">
+        <Button className="btn btn--quiet btn--sm briefing__toggle" aria-expanded={moreOpen} aria-controls="summary-more-body" onPress={toggleMore} data-more-toggle="">
           {moreOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
           {worklog ? 'Stand-up and charts' : 'Charts'}
         </Button>
-        <Button className="btn btn--secondary btn--sm briefing__toggle" aria-expanded={fullOpen} aria-controls="full-briefing-body" onPress={() => setFullOpen((o) => !o)} data-full-toggle="">
+        <Button className="btn btn--quiet btn--sm briefing__toggle" aria-expanded={fullOpen} aria-controls="full-briefing-body" onPress={() => setFullOpen((o) => !o)} data-full-toggle="">
           {fullOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
           Full briefing
         </Button>

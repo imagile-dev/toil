@@ -193,6 +193,13 @@
   font-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.35rem);
 }
 
+/* The Summary's headline takes Crate's size, so it runs the same measure in every theme rather than breaking at half
+   the line. */
+[data-theme="realm"] h2.sum-answer {
+  font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.125rem);
+  line-height: 1.18;
+}
+
 /* One illuminated capital, on the toil project's title only: vellum on an oxblood
    field in a tarnished-gold frame. The title makes room above it, so the
    eyebrow never touches it. */
@@ -254,10 +261,10 @@
 }
 
 /* Panels are folios: a leather binding, gilt-tooled and riveted at the
-   corners, around a leaf of vellum. */
+   corners, around a leaf of vellum. The Ask bar is not a folio: it is a field
+   and a button, drawn as every theme draws them, never a binding around a box. */
 [data-theme="realm"] .l-card,
-[data-theme="realm"] .ask,
-[data-theme="realm"] .ask-bar {
+[data-theme="realm"] .ask {
   border: 12px solid transparent;
   border-image: url("./assets/iron-band.svg") 12 / 12px stretch;
   border-radius: 0;
@@ -269,23 +276,9 @@
   box-shadow: 0 6px 14px var(--realm-folio-shadow);
 }
 
-/* Section headings are wax-sealed tabs, cut into the folio's top edge. */
-[data-theme="realm"] .panel > h2 {
-  justify-self: start;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  max-width: calc(100% + 1rem);
-  margin: -1rem 0 0 -1rem;
-  padding: 0.4rem 0.9rem 0.45rem 0.55rem;
-  color: #efe6d2;
-  background: linear-gradient(180deg, #3a2a22, #241a15);
-  border-right: 1px solid #9c7a3c;
-  border-bottom: 1px solid #9c7a3c;
-  box-shadow: 1px 2px 0 rgba(20, 17, 14, 0.35);
-}
-
-[data-theme="realm"] .panel > h2::before,
+/* A section heading is the display face on the vellum, with no plaque and no seal: a filled, shadowed tab is what a
+   button looks like, a red disc beside a word reads as a status dot, and a heading must look like neither (principle
+   11). The Ask panel, a floating folio of its own, keeps its seal. */
 [data-theme="realm"] .ask h2::before {
   content: "";
   flex: none;
@@ -340,7 +333,7 @@
   border-color: var(--realm-rivet);
 }
 
-/* The sprint panel as a page of the ledger: an embossed double rule under its tab. */
+/* The sprint panel as a page of the ledger: an embossed double rule under its heading. */
 [data-theme="realm"] section[aria-labelledby="sprint"] > h2 + * {
   border-top: 3px double var(--realm-iron);
   padding-top: 0.5rem;

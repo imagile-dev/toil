@@ -125,6 +125,29 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
 - **Team is a list.** People are rows, not a grid of mostly empty cards, and "every
   account is mapped" is one line with its action, no illustration, since it is a real
   zero.
+- **Nothing but a control looks like one, in every theme.** Frontier's, Realm's and
+  Overworld's section headings were filled, framed plaques like the buttons under
+  them; they are now the theme's lettering on the page. The Ask bar's ornamental frame
+  in Frontier, Harvest, Overworld and Realm went too, since it outweighed the page's
+  own headline. The floating Ask panel keeps its theme.
+- **A figure is said in words, once.** Overworld's hearts bar left the board (no other
+  theme puts a figure there) and reads "3 of 21 points done" in the sprint dialog.
+  Overworld's loot and Harvest's crops in a card's corner are small and faded, since
+  the column already names the state.
+- **The Summary's headline has one measure in every theme,** Crate's size (Starship a
+  step smaller for its wider face), so it runs as a line rather than splitting into
+  two balanced halves in some themes and not others.
+- **The Backlog's sections are marked like tabs,** a bar under the chosen one, each
+  count muted after its word. Rows lead with the title in full-size ink, end in their
+  chevron, and "Why not ready" is a plain disclosure. A status chip says one word, the
+  tracker's, everywhere.
+- **The Summary's two folds are disclosure rows,** not outline buttons, so opening
+  something in place reads apart from going somewhere.
+- **With the item panel open, the Needs attention cards wrap two to a row,** not four
+  squeezed columns.
+- **Team's three figures are one row**, each with its own control beside it; the save
+  button says what it saves ("Save the people list for the team"), and the source line
+  sits at the page foot.
 - **Every theme stays; Crate stays the default.** Making Crate the only theme (UI-1)
   was proposed to cut the warehouse voice and the cost of eight looks. Themed wording
   now starts off, so Crate already reads plain, and this pass polishes all eight in

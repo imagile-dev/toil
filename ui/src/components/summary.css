@@ -23,6 +23,8 @@
 .sum-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 0.75rem; align-items: stretch; }
 @media (min-width: 62rem) {
   .sum-cards { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  /* With an item's panel open beside the page, four cards in a row would each be a few words wide: two to a row instead. */
+  .toil-project-shell[data-wide-sidebar] .toil-project-body:has(> .item-drawer) .sum-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .sum-card { display: flex; flex-direction: column; min-width: 0; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); }
 /* The whole card is the button: its face is the hit area, and the frame darkens on hover like any button's. */
@@ -54,7 +56,11 @@
 
 
 /* "Stand-up and charts" (UI-9, UI-10): the stand-up and the charts a step in, opened from one row with the full briefing. */
-.summary-folds { margin-block: 1rem 0.5rem; }
+/* Each fold a disclosure row: the chevron and its words on the page's left edge, no frame, a hover surface like every
+   disclosure's, so it never reads as one more step to another page. */
+.summary-folds { display: grid; justify-items: start; gap: 0; margin-block: 1rem 0.5rem; }
+.summary-folds > .briefing__toggle { justify-content: flex-start; min-height: 44px; margin-inline-start: -0.6rem; }
+.summary-folds > .briefing__toggle svg { color: var(--muted); flex: none; }
 .briefing__more-body { display: grid; gap: 1.25rem; margin-top: 0.75rem; }
 .briefing__more-body[hidden] { display: none; }
 /* A fold whose body is closed takes no room: left in the page's grid, the empty wrapper still claimed a gap of its own. */

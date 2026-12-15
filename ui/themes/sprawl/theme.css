@@ -156,9 +156,10 @@
   text-shadow: 0 0 8px rgba(var(--sprawl-cyan), calc(0.35 * var(--sprawl-glow)));
 }
 
-/* The Summary's headline is an h2 by outline but the page's lead by role: it keeps the lead's size and case, not a section label's. */
+/* The Summary's headline is an h2 by outline but the page's lead by role: it keeps the lead's case, not a section label's, and
+   Crate's size, so it runs the same measure in every theme. */
 [data-theme="sprawl"] h2.sum-answer {
-  font-size: clamp(1.5rem, 1.05rem + 1.8vw, 2.25rem);
+  font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.125rem);
   text-transform: none;
   letter-spacing: 0.01em;
   color: var(--ink);

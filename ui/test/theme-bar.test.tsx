@@ -199,26 +199,30 @@ describe('the skins', { timeout: SLOW }, () => {
     expect(document.querySelector('.harvest-calendar')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('carry loot on each Overworld card by its column, and a heart meter and gem counter on the board and the sprint, all hidden from screen readers', async () => {
+  it('carry faded loot on each Overworld card by its column, hidden from screen readers, and a heart meter with its points in plain words in the sprint dialog, never on the board', async () => {
     await open('#/project/card-payments/board', 'overworld', 'dark');
     const loot = [...document.querySelectorAll<HTMLImageElement>('.card .ow-loot')];
     expect(loot.length).toBe(document.querySelectorAll('.card').length);
-    for (const l of loot) expect(l.getAttribute('alt')).toBe('');
+    for (const l of loot) {
+      expect(l.getAttribute('alt')).toBe('');
+      expect(l.getAttribute('aria-hidden')).toBe('true');
+    }
     const kinds = new Set(loot.map((l) => l.className.match(/ow-loot--(\w+)/)![1]));
     expect([...kinds].sort()).toEqual(['done', 'in_progress', 'todo']);
     expect(loot.find((l) => l.classList.contains('ow-loot--done'))!.getAttribute('src')).toBe(LOOT.DONE.src);
-    // Day 7 of 10: 10 hearts, 3 still full; 3 of 21 points carried home.
-    const hud = document.querySelector('.ow-hud')!;
+    // No other theme puts a figure on the board, so neither does this one.
+    expect(document.querySelector('.ow-hud')).toBeNull();
+    cleanup();
+    await open('#/project/card-payments', 'overworld', 'dark');
+    await metric(/^Points done /);
+    // Day 7 of 10: 10 hearts, 3 still full; 3 of 21 points done.
+    const hud = (await screen.findByRole('dialog')).querySelector('.ow-hud')!;
     expect(hud.getAttribute('aria-hidden')).toBe('true');
     const hearts = [...hud.querySelectorAll('.ow-hearts img')].map((h) => h.getAttribute('src')!);
     expect(hearts).toHaveLength(10);
     expect(hearts.filter((h) => h === HEART.full)).toHaveLength(3);
     expect(hearts.filter((h) => h === HEART.empty)).toHaveLength(7);
-    expect(hud.querySelector('.ow-gems')!.textContent).toBe('3/21');
-    cleanup();
-    await open('#/project/card-payments', 'overworld', 'dark');
-    await metric(/^Points done /);
-    expect((await screen.findByRole('dialog')).querySelector('.ow-hud')?.getAttribute('aria-hidden')).toBe('true');
+    expect(hud.querySelector('.ow-gems')!.textContent).toBe('3 of 21 points done');
   });
 
   it('follow the sprint with the sky: --sprint-progress on the dashboard, gone off it', async () => {

@@ -24,15 +24,20 @@ export function Avatar(props: AvatarProps) {
   return <Skin {...props} />;
 }
 
+/**
+ * An item's state as one word, the tracker's own ("In Review"), or the category's where the tracker gave none. The
+ * category is the chip's colour, and its hover where the word differs, never a second word beside it: two states in one
+ * chip read as two states.
+ */
 export function StatusChip({ category, status, inColumn = false }: { category: StatusCategory; status: string | null; inColumn?: boolean }) {
   const label = STATUS_CATEGORY_LABEL[category];
   // On the board the column already says the category, so a status that only repeats it ("To Do" under To do) says nothing:
   // the chip shows only when the tracker's word adds something ("In Review" under In progress).
   if (inColumn && (!status || status.toLowerCase() === label.toLowerCase())) return null;
+  const differs = status !== null && status.toLowerCase() !== label.toLowerCase();
   return (
-    <span className={`chip chip--${category.toLowerCase()}`}>
+    <span className={`chip chip--${category.toLowerCase()}`} title={differs && !inColumn ? label : undefined}>
       {status ?? label}
-      {!inColumn && status && status.toLowerCase() !== label.toLowerCase() && <span className="chip-cat"> · {label}</span>}
     </span>
   );
 }

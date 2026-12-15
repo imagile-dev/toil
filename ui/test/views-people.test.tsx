@@ -75,7 +75,16 @@ describe('the people view (#292)', () => {
     const team = panel('Team');
     // Never a box around a box: the section holding the three figures is no card itself.
     expect(team.matches('.l-card, [data-card]')).toBe(false);
-    expect(team.querySelectorAll('.team-tile')).toHaveLength(3);
+    // The three figures are one row, a label and its number each, with its control beside it: no box round any of them.
+    const strip = team.querySelector('ul[data-team-strip]')!;
+    expect([...strip.children].map((li) => li.querySelector('.team-tile__line h3')!.textContent)).toEqual(['Work in progress', 'Review queue', 'Unassigned this sprint']);
+    for (const li of strip.children) expect(li.matches('.l-card, [data-card]') || li.querySelector('.l-card, [data-card]') !== null).toBe(false);
+    expect(strip.querySelector('[data-team-figure="wip"] .team-tile__line [data-edit-link]')).not.toBeNull();
+    // Where the figures came from is at the page's foot, after the last section, not between the Team row and the people.
+    expect(team.querySelector('.fed-by')).toBeNull();
+    const foot = document.querySelector('[data-people-sources]')!;
+    expect(foot.querySelector('.fed-by')!.textContent).toMatch(/^From /);
+    expect(foot.previousElementSibling!.matches('section')).toBe(true);
     // Each person is a row in a list, not a card in a grid.
     const lists = [...document.querySelectorAll('ul.people-rows')];
     expect(lists.length).toBeGreaterThan(0);
@@ -180,15 +189,15 @@ describe('the people view (#292)', () => {
     expect(await within(bo).findByText(/is mapped to Bo W\. in checkout-web's people\./)).toBeTruthy();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ command: 'projects person', input: { toilProject: 'checkout-web', name: 'Bo W.', id: [expect.stringMatching(/^(github|bitbucket|jira|ado)=/)] } });
-    await userEvent.click(within(bo).getByRole('button', { name: 'Save for the team' }));
+    await userEvent.click(within(bo).getByRole('button', { name: 'Save the people list for the team' }));
     expect(await within(bo).findByText(/Nothing was committed/)).toBeTruthy();
     expect(sent[1]).toEqual({ command: 'projects people save', input: { toilProject: 'checkout-web' } });
   });
 
-  it('offers Save for the team beside the people, behind a disclosure that says which file changes', async () => {
+  it('offers Save the people list for the team beside the people, behind a disclosure that says which file changes', async () => {
     await open('#/project/checkout-web/people');
     const section = screen.getByRole('heading', { level: 2, name: 'People and agents' }).closest('section') as HTMLElement;
-    expect((within(section).getByRole('button', { name: 'Save for the team' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(section).getByRole('button', { name: 'Save the people list for the team' }) as HTMLButtonElement).disabled).toBe(true);
     expect(section.textContent).not.toContain('.toil/projects');
     // The explanation is the (i) beside the button, not a line or a disclosure on the page.
     expect(section.textContent).not.toContain('Nothing is committed for you.');
