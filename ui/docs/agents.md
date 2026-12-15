@@ -1,5 +1,5 @@
 ---
-description: How an AI agent takes a work item from a rough idea to a code review, step by step (Check, Refine, Plan, Implement, Verify), which presses stay yours, and how the same steps run from Toil UI or from Claude Code and Codex.
+description: How an AI agent takes a work item from a rough idea to a code review, step by step (Refine, Plan, Implement, Verify), which presses stay yours, and how the same steps run from Toil UI or from Claude Code and Codex.
 lead: Every step is a button. The agent does the reading and the writing; you answer, approve and decide what leaves this computer.
 ---
 
@@ -11,25 +11,29 @@ This page is the picture. The detail of each part is in Toil UI's reference, [As
 
 ## One item, from idea to code review
 
-An item goes through eight steps, in two halves. Each step starts with a button: there is nothing to type and no label to remember.
+An item goes through six steps, in two halves. Each step starts with a button: there is nothing to type and no label to remember.
 
 **Get it ready.**
 
-1. **Check.** On the Backlog, **Check with AI agent** holds each item to your team's ticket rules, the one definition of a ready item. Each comes back **Ready** or **Needs more detail**, with the rule it misses.
-2. **Refine.** **Refine with AI agent** sends an item that needs more detail to an agent. It reads the item and everything around it, then asks you up to five questions, each with the answer it would suggest and where that came from.
-3. **Answer and apply.** Keep a suggestion, change it, or say you don't know. The agent rewrites the item as a story with acceptance criteria, and you apply the rewrite to the tracker with a press. If the item needs a person instead, **Label to refine** hands it back with the label `to-refine`.
-4. **Plan.** The agent sizes the item, splits it if it is too big for one go, and writes the build plan where your Toil project keeps plans: in the repository, on the work item, or privately in Toil UI.
+1. **Refine.** **Refine with AI agent** holds the item to your team's ticket rules, the one definition of a ready item, and finds what is missing. An item that already meets them is **Ready**, with nothing to ask. For one that needs more detail, the agent reads the item and everything around it and asks you up to five questions, each with the answer it would suggest and where that came from. Keep a suggestion, change it, or say you don't know; the agent rewrites the item as a story with acceptance criteria, and you apply the rewrite to the tracker with a press. If the item needs a person instead, **Label to refine** hands it back with the label `to-refine`.
+2. **Plan.** The agent sizes the item, splits it if it is too big for one go, and writes the build plan where your Toil project keeps plans: in the repository, on the work item, or privately in Toil UI.
 
 **Build it.**
 
-5. **Implement.** The agent builds the plan on a branch named for the item, and runs the project's own build and tests.
-6. **Verify.** A second run checks the change against each acceptance criterion, runs the tests, and tries the change the way a person would. It reports; it doesn't fix.
-7. **Commit and push.** Read the change in the drawer, then press **Commit** and **Push**. Nothing leaves this computer before you do.
-8. **Code review.** The pull request is a proposal you apply. Your team reviews it as usual, and a person merges it.
+3. **Implement.** The agent builds the plan on a branch named for the item, and runs the project's own build and tests.
+4. **Verify.** A second run checks the change against each acceptance criterion, runs the tests, and tries the change the way a person would. It reports; it doesn't fix.
+5. **Commit and push.** Read the change in the drawer, then press **Commit** and **Push**. Nothing leaves this computer before you do.
+6. **Code review.** The pull request is a proposal you apply. Your team reviews it as usual, and a person merges it.
 
 When the agent is in doubt at any step, it asks. The run stops, the card says **Needs you** with the question, and your answer starts it again.
 
 <!-- figure: agents-workflow -->
+
+## A whole backlog at once
+
+Refine works on one item. To go through a whole backlog, press **Find items to refine** on the Backlog, or ask your coding agent to go through the backlog. The agent checks every open item against your team's ticket rules in one pass, and each comes back **Ready** or **Needs more detail**, with the rule it misses. Then you decide: label the items that need a person `to-refine` in one press, so their owners see them in the tracker, or refine them with an agent now. Nothing is labelled before you press.
+
+<!-- figure: agents-backlog -->
 
 ## Two ways to start a step
 
@@ -64,7 +68,7 @@ What only Toil UI's own runs need stays in Toil UI: whether Implement and Verify
 
 ## What is on by default, and what is not
 
-- **Check, Refine, Plan and Investigate** only read, and propose. They work as soon as an agent is set up.
+- **Refine, Plan and Investigate** only read, and propose. They work as soon as an agent is set up.
 - **Implement and Verify** in Toil UI run the project's commands, so they are off until you turn them on for a Toil project, and each run then asks for your yes. They run only on an agent whose CLI can be held to the sandbox: see [The sandbox](https://imagile-dev.github.io/toil/docs/ui/#the-sandbox) for which, on which operating system.
 - **Nothing changes in a tracker** until you apply a proposal, and nothing is committed or pushed until you press for it.
 
