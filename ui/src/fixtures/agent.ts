@@ -238,16 +238,6 @@ export const VOICED: Record<string, Record<string, string[]>> = {
       `${J(101)} hit black ICE: its code review #311 fails the Jenkins build, and ${J(102)} and ${J(103)} are stuck behind it. 11 points going nowhere.`,
       `${J(104)} rolled over from Sprint 41, its code review #305 still open, waiting on the fixer. ${J(107)} showed up after the sprint started, no estimate on it.`,
     ],
-    frontier: [
-      `Day 7 of 10 on the drive for Sprint 42. 3 of 21 points are in the pen; 18 are still out on the range.`,
-      `${J(101)} is the busted axle: its code review #311 keeps failing the Jenkins boiler test, and ${J(102)} and ${J(103)} sit behind it. That's 11 points going nowhere.`,
-      `${J(104)} rode over from Sprint 41, and its telegram, code review #305, is still waiting on a signature. ${J(107)} joined after the drive set out, with no estimate on it.`,
-    ],
-    overworld: [
-      `Day 7 of 10 of the journey, Sprint 42. 3 of 21 points are carried home; 18 still lie along the road.`,
-      `A locked door: ${J(101)}'s code review #311 fails its Jenkins build, its dungeon trial. ${J(102)} and ${J(103)} wait behind that door, 11 points in all. Its key is in that build.`,
-      `${J(104)} was carried over from Sprint 41, and its code review #305 still waits at the shop. ${J(107)} joined the journey after it began, with no estimate yet.`,
-    ],
   },
   settlement: {
     crate: [
@@ -280,18 +270,6 @@ export const VOICED: Record<string, Record<string, string[]>> = {
       `${A(2304)} rolled over from Sprint 41 with nothing linked to it. ${A(2305)} and ${A(2306)} showed up after the sprint started.`,
       `${A(2307)} got pulled off the backlog, which OWI logs as done.`,
     ],
-    frontier: [
-      `Day 7 of 9 on the drive for Sprint 42. 1 of 16 points is in the pen; 15 are still out. ${A(2305)} isn't in that count: it's tallied in hours, not points.`,
-      `${A(2303)} can't move till ${A(2302)} is done, and 2302's code review #87 is still in its boiler test.`,
-      `${A(2304)} rode over from Sprint 41 with nothing hitched to it. ${A(2305)} and ${A(2306)} joined after the drive set out.`,
-      `${A(2307)} was struck off the backlog, which OWI books as done.`,
-    ],
-    overworld: [
-      `Day 7 of 9 of the journey, Sprint 42. 1 of 16 points is carried home; 15 remain. ${A(2305)} is not counted in points: it is measured in hours.`,
-      `${A(2303)} waits at a locked door; its key is ${A(2302)}, and 2302's code review #87 is still in its dungeon trial.`,
-      `${A(2304)} came over from Sprint 41 with nothing linked to it. ${A(2305)} and ${A(2306)} joined the journey after it began.`,
-      `${A(2307)} was taken off the backlog, which OWI counts as done.`,
-    ],
   },
   'checkout-web': {
     crate: [
@@ -318,16 +296,6 @@ export const VOICED: Record<string, Record<string, string[]>> = {
       `Day 7 of 10 on the run, Sprint 42. 1 of 11 points is clean, 10 still live.`,
       `${G(43)} showed up after the sprint started, and its draft code review #53 fails the e2e-safari check.`,
       `${G(45)} has been live since day one with no estimate on it.`,
-    ],
-    frontier: [
-      `Day 7 of 10 on the drive for Sprint 42. 1 of 11 points is in the pen; 10 are still out on the range.`,
-      `${G(43)} joined after the drive set out, and its draft telegram, code review #53, fails the e2e-safari check.`,
-      `${G(45)} has been out on the trail since day one with no estimate on it.`,
-    ],
-    overworld: [
-      `Day 7 of 10 of the journey, Sprint 42. 1 of 11 points is carried home; 10 remain.`,
-      `${G(43)} joined the journey after it began, and its draft code review #53 fails the e2e-safari check.`,
-      `${G(45)} has been on the road since day one, and still has no estimate.`,
     ],
   },
 };
@@ -529,7 +497,7 @@ export function scriptedAgent({ delay = 0 }: ScriptedOptions = {}): Agent {
     const guided = GUIDED_SCRIPT[prompt];
     const id = script[prompt] ? prompt : guided && script[guided] ? guided : Object.entries(script).find(([, s]) => s.label === prompt)?.[0];
     const entry = id ? script[id] : undefined;
-    // The voiced risk answer when the voice is on and the theme has one; Plain, and the voice off, read the standard.
+    // The voiced risk answer when the voice is on and the theme has one; a theme with none, and the voice off, read the standard.
     const voiced = id === 'risk' && style?.voice ? VOICED[toilProject]?.[style.theme] : undefined;
     // The sample speaks the words the page does: with plain words on, its toil project is a Toil project, as the rest of the screen says.
     const parts: AnswerPart[] = (voiced ?? entry?.parts ?? (STANDUP_WRITE_UP.test(prompt) ? SCRIPTED_WRITE_UP : [UNSCRIPTED])).map((text) => ({ text: samplePlain() && !voiced ? plainify(text) : text }));

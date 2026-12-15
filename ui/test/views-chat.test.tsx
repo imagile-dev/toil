@@ -12,7 +12,9 @@ beforeEach(resetBrowserState);
 describe('the chat up front (#343)', () => {
   // Themed wording and voice start off (#552); the tests here that read a theme's own words opt in, as a saved choice.
   const setTheme = (theme: string) => localStorage.setItem('toil-ui.theme', JSON.stringify({ theme, wording: true, voice: true }));
-  beforeEach(() => setTheme('plain'));
+  // The rest read the standard words: the default theme with its wording and voice off.
+  const standard = () => localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'crate', wording: false, voice: false }));
+  beforeEach(standard);
 
   it('is a bar on every Toil project page, with its placeholder in the theme\'s words and no Analyze button of its own (#552)', async () => {
     for (const route of ['#/project/card-payments', '#/project/card-payments/prs', '#/project/card-payments/people', '#/project/card-payments/worklog', item('card-payments', 'corp-jira:PAY-102')]) {
@@ -74,7 +76,7 @@ describe('the chat up front (#343)', () => {
       return chat;
     }
 
-    it("shows the theme's phrase with an icon in the focused view and the Ask bar, and the standard one in Plain", async () => {
+    it("shows the theme's phrase with an icon in the focused view and the Ask bar, and the standard one with themed wording off", async () => {
       setTheme('harvest');
       const { agent, release } = slowAgent();
       const chat = await askAndClose(agent);
@@ -98,8 +100,8 @@ describe('the chat up front (#343)', () => {
       expect(within(bar).getByRole('status', { name: 'Answer progress' }).textContent).toBe('');
     });
 
-    it('reads the standard phrases in Plain and with themed wording off', async () => {
-      setTheme('plain');
+    it('reads the standard phrases with themed wording off', async () => {
+      standard();
       const { agent, release } = slowAgent();
       const chat = await askAndClose(agent);
       expect(chat.querySelector('[data-ask-status]')!.textContent).toMatch(/^Reading your data…/);

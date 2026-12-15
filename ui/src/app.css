@@ -191,7 +191,7 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 }
 .settings { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-left: auto; }
 /* In the header's row the theme controls are as wide as their values, not the
-   7rem a Choice keeps elsewhere: Plain's second one, Appearance, otherwise
+   7rem a Choice keeps elsewhere: the second one, Appearance, otherwise
    pushed its row past 1440px and folded it into the Menu (#387). */
 .settings .choice-button { min-width: 0; }
 /* Help (#346): a link to the docs, drawn like the header's buttons beside it. */

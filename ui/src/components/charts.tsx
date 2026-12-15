@@ -39,7 +39,7 @@ export function Figures({ caption, head, rows }: { caption: string; head: string
 /**
  * Each chart carries a vertical gradient a theme can fill its bars and areas
  * with (#271), as `fill: var(--chart-fill)`, colouring the stops in its own
- * stylesheet. Plain never asks for it, so its fills stay flat.
+ * stylesheet. A theme that never asks for it keeps its fills flat.
  */
 function Svg({ label, height, children }: { label: string; height: number; children: ReactNode }) {
   const id = useId();

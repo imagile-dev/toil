@@ -285,7 +285,7 @@ function TeamStrip({ view }: { view: ReturnType<typeof people> }) {
   );
 }
 
-/** The theme's rolled alignments (#415), while its wording is on; Plain and every theme without them have none. */
+/** The theme's rolled alignments (#415), while its wording is on; a theme without them has none. */
 function useAlignments() {
   const theme = useTheme();
   const choice = useThemeChoiceContext();

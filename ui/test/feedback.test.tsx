@@ -32,7 +32,7 @@ function recording(): FeedbackApi & { sent: FeedbackFields[] } {
   };
 }
 
-async function openDialog(feedback: FeedbackApi, theme = 'plain', scheme = 'light') {
+async function openDialog(feedback: FeedbackApi, theme = 'crate', scheme = 'light') {
   localStorage.setItem('toil-ui.theme', JSON.stringify({ theme, scheme }));
   window.location.hash = '#/';
   render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview={false} feedback={feedback} />);
@@ -125,8 +125,7 @@ describe('the Feedback dialog', { timeout: 20_000 }, () => {
   });
 
   it.each([
-    ['plain', 'light'],
-    ['plain', 'dark'],
+    ['crate', 'light'],
     ['crate', 'dark'],
   ])('has no axe violations in %s (%s), open and filled in', async (theme, scheme) => {
     const dialog = await openDialog(recording(), theme, scheme);

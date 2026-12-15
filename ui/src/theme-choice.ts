@@ -102,7 +102,7 @@ export function originOf(search: string): ChoiceOrigin {
 /**
  * The scheme actually showing: a picked scheme as it is, `system` as the
  * operating system has it now, following it as it changes. Particles and the
- * tab's icon both need a colour, and "system" is not one.
+ * chart marks both need a colour, and "system" is not one.
  */
 export function useResolvedScheme(scheme: SchemeChoice): 'light' | 'dark' {
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ?? false);
@@ -158,13 +158,7 @@ export function useThemeChoice(config: ConfigApi | null = null) {
     } catch {
       // Not remembered; nothing else depends on it.
     }
-    // The tab's icon follows the scheme too (Plain has one per scheme), and with
-    // `system` it follows the operating system as it changes.
-    const dark = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const icon = () => showFavicon(choice.theme, choice.scheme === 'system' ? (dark?.matches ? 'dark' : 'light') : choice.scheme);
-    icon();
-    dark?.addEventListener('change', icon);
-    return () => dark?.removeEventListener('change', icon);
+    showFavicon(choice.theme);
   }, [choice]);
   /** A person's pick: shown at once, and written to toil's setting, so the terminal and every browser follow it. */
   const pick = (theme: string) => {

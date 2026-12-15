@@ -33,10 +33,10 @@ describe('the thinking phrases (#561)', () => {
     expect(thinkingPhrases([], true)).toBe(STANDARD_THINKING);
   });
 
-  it('gives every game theme its own and Plain the standard ones', () => {
+  it('gives every theme its own, and the standard ones with themed wording off', () => {
     for (const t of THEMES) {
-      if (t.name === 'plain') expect(thinkingPhrases(t.thinking, true)).toBe(STANDARD_THINKING);
-      else expect(thinkingPhrases(t.thinking, true)).not.toBe(STANDARD_THINKING);
+      expect(thinkingPhrases(t.thinking, true)).not.toBe(STANDARD_THINKING);
+      expect(thinkingPhrases(t.thinking, false)).toBe(STANDARD_THINKING);
     }
     expect(STANDARD_THINKING).toEqual(['Reading your data…', 'Working on it…', 'Still working on it…']);
   });

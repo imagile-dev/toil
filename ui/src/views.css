@@ -1,7 +1,7 @@
 /* The dashboard's views (#252, #253): controls on React Aria Components,
    status colour, avatars, insights, charts, the board, the dependency graph
    and the docked chat. Like app.css, colours come from the theme's tokens, so
-   Plain and Crate share the layout and click targets. A colour never carries
+   every theme shares the layout and click targets. A colour never carries
    meaning alone: a word always rides with it. */
 
 /* Controls: the look is ours, the behaviour React Aria's. */
@@ -134,8 +134,8 @@
 /* A panel with no box (OpenPanel, ui/DESIGN.md): the board's and the Backlog's, whose columns, cards and rows are the
    boxes. Its heading with space under it, no frame, fill or padding, so the content gets the panel's whole width. */
 .panel--open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-content: start; min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
-/* Its heading sits on the content's own edge. A theme that tucks a panel's heading into its frame's corner (Frontier's
-   and Realm's tab, a negative margin the frame's padding absorbs) would push it past that edge here, with no frame to
+/* Its heading sits on the content's own edge. A theme that tucks a panel's heading into its frame's corner (Realm's
+   tab, a negative margin the frame's padding absorbs) would push it past that edge here, with no frame to
    tuck into; :root outranks the theme's rule, so the tab stands as a label instead. */
 :root .panel.panel--open > h2 { margin: 0 0 0.25rem; max-width: 100%; }
 /* A theme's frame corners (Starship's brackets, Sprawl's notch) dress a frame, and this panel has none. */
@@ -522,7 +522,7 @@
 
 /* Quiet means no frame and no fill until hovered in every theme (principle 11, #657): a theme that frames every button
    (Harvest's planks, Crate's edges) still leaves a quiet one bare, so a heading that opens its page reads as a heading
-   in Plain and Harvest alike. The step a screen offers in is a secondary button, framed everywhere. */
+   in Crate and Harvest alike. The step a screen offers in is a secondary button, framed everywhere. */
 :root .btn.btn--quiet:not(:hover):not([data-hovered]) { border-color: transparent; box-shadow: none; background: transparent; }
 :root .btn.btn--quiet:hover, :root .btn.btn--quiet[data-hovered] { border-color: transparent; box-shadow: none; }
 

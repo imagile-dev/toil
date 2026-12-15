@@ -121,7 +121,7 @@ describe('keyboard and focus', () => {
 });
 
 describe('themes', () => {
-  it('opens in Crate, switches to Plain without changing the layout, and remembers the choice (#277)', async () => {
+  it('opens in Crate, switches to Harvest without changing the layout, and remembers the choice (#277)', async () => {
     await open('#/project/card-payments');
     const before = screen.getAllByRole('button').map((b) => b.textContent);
     expect(document.documentElement.dataset.theme).toBe('crate');
@@ -137,16 +137,16 @@ describe('themes', () => {
     expect(screen.queryByRole('button', { name: /Theme/ })).toBeNull();
     window.location.hash = '#/settings/appearance';
     await userEvent.click(await screen.findByRole('button', { name: /Theme/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Plain' }));
-    expect(document.documentElement.dataset.theme).toBe('plain');
+    await userEvent.click(await screen.findByRole('option', { name: 'Harvest' }));
+    expect(document.documentElement.dataset.theme).toBe('harvest');
     expect(screen.queryByRole('button', { name: /Appearance/ })).toBeNull();
     window.location.hash = '#/project/card-payments';
     await screen.findByRole('region', { name: 'Briefing' });
     await openChat('card-payments');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getAllByRole('button').map((b) => b.textContent).filter((t) => !/Plain|Crate|System|Stand-up and charts/.test(t ?? ''))).toEqual(before.filter((t) => !/Plain|Crate|System|Stand-up and charts/.test(t ?? '')));
-    expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toEqual({ theme: 'plain', scheme: 'system', wording: false, voice: false });
+    expect(screen.getAllByRole('button').map((b) => b.textContent).filter((t) => !/Harvest|Crate|System|Stand-up and charts/.test(t ?? ''))).toEqual(before.filter((t) => !/Harvest|Crate|System|Stand-up and charts/.test(t ?? '')));
+    expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toEqual({ theme: 'harvest', scheme: 'system', wording: false, voice: false });
   });
 
   it('picks Appearance in Settings, not the header', async () => {
@@ -157,10 +157,10 @@ describe('themes', () => {
   });
 
   it('takes the theme and scheme from the address first', async () => {
-    window.history.replaceState(null, '', '/?theme=plain&scheme=dark');
+    window.history.replaceState(null, '', '/?theme=realm&scheme=dark');
     localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'crate' }));
     await open('#/');
-    expect(document.documentElement.dataset.theme).toBe('plain');
+    expect(document.documentElement.dataset.theme).toBe('realm');
     expect(document.documentElement.dataset.scheme).toBe('dark');
     window.history.replaceState(null, '', '/');
   });
@@ -204,8 +204,8 @@ describe('how deep the theme goes (#283)', () => {
     expect(await settled()).toEqual(off.map((n) => n.replace(/^heading: Sprint 42(?=:)/, 'heading: Ledger (Sprint 42').replace(/^(heading: Ledger \(Sprint 42: day \d+ of \d+)$/, '$1)').replace(/^heading: Dependencies$/, 'heading: War table (Dependencies)')));
   });
 
-  it('has wording and the voice off by default under the theme picker (#552, the copy review of 2026-12-14), switches each, and disables both, with a note, for Plain', async () => {
-    await open('#/settings/appearance');
+  it('has wording and the voice off by default under the theme picker (#552, the copy review of 2026-12-14), and switches each', async () => {
+    const { container } = await open('#/settings/appearance');
     const card = screen.getByRole('region', { name: 'Theme' });
     const wording = within(card).getByRole('checkbox', { name: 'Themed wording' }) as HTMLInputElement;
     const voice = within(card).getByRole('checkbox', { name: 'Themed agent voice' }) as HTMLInputElement;
@@ -215,16 +215,7 @@ describe('how deep the theme goes (#283)', () => {
     await userEvent.click(voice);
     expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toMatchObject({ theme: 'crate', wording: true, voice: true });
     expect(within(card).getByRole('button', { name: 'About themed wording' })).toBeTruthy();
-    cleanupView();
-    setTheme('plain');
-    const { container } = await open('#/settings/appearance');
-    const plain = screen.getByRole('region', { name: 'Theme' });
-    for (const name of ['Themed wording', 'Themed agent voice']) {
-      const box = within(plain).getByRole('checkbox', { name }) as HTMLInputElement;
-      expect(box.checked).toBe(false);
-      expect(box.disabled).toBe(true);
-    }
-    expect(plain.textContent).toContain('Plain has no wording or voice of its own, so both are off');
+    for (const box of [wording, voice]) expect(box.disabled).toBe(false);
     expect(await violations(container)).toEqual([]);
   }, AXE_TIMEOUT);
 

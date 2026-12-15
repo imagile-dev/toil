@@ -97,5 +97,5 @@ Each theme sets one palette per scheme (`themes/<name>/theme.json`, turned into 
 
 ## Before you call it done
 
-Look at it, at 375 and 1440px, in Plain, Crate and one game theme, light and dark. Ask of every element: does
+Look at it, at 375 and 1440px, in Crate and one other theme, light and dark. Ask of every element: does
 someone need this to act right now? If not, move it one step in.

@@ -29,7 +29,7 @@ situation disagree, or a case is not covered, reason from the principle.
 
 Principles 1 to 7, 9 and 10 govern **toil itself**: the npm package and what it does on a
 user's machine. Principle 11 governs the screens people work in: Toil UI and toil's
-welcome menu. Principle 12 governs both: what toil returns and what a screen shows. This repository's own tooling (`scripts/`, the tests, workflows, and
+welcome menu, and principle 13 governs Toil UI alone. Principle 12 governs both: what toil returns and what a screen shows. This repository's own tooling (`scripts/`, the tests, workflows, and
 the skills under `.claude/skills/`) is never published or installed by toil. It may
 run `git` and `gh` and call GitHub. It still follows principle 8, because every
 contributor runs it, and principle 2 where an agent does the work. **Tooling that
@@ -279,6 +279,19 @@ gets made again in the next place it applies.
     too, and needs a reading behind it (the maintainer's call, 2026-11-05). → Principle
     4; the **Screen review** in the `ship` skill; `ui/README.md`, **The Toil projects
     view**.
+13. **Opinionated, and customizable by a person.** Toil UI works well with nothing set
+    up: every screen and every AI agent step starts on one recommended default, chosen
+    for a builder on a team who isn't necessarily technical, so a good result never
+    waits on configuration. Every default a team would reasonably want otherwise is a
+    setting, kept where it is used (a toil project's settings for that toil project's
+    work, Settings for the person's own), out of sight until called up (principle 11),
+    and what it changes is shown before it is saved: an agent step's prompt is shown in
+    full, live, as its settings are edited. A setting changes what a team asks for, never
+    the rules that keep it safe (principle 2): the data fences, writes only on a
+    person's press, an agent that invents nothing. Choices that don't earn a setting are
+    made once, by default, and stay made: one theme for work (Crate), and the game
+    themes for those who want one (the maintainer's call, 2026-12-15). → Clarify's
+    settings, project instructions, how briefings are made; `ui/DESIGN.md`.
 
 ## Cross-Platform
 
@@ -1433,7 +1446,7 @@ lives in a repo-internal skill under `.claude/skills/<name>/SKILL.md`.
 | `mcp` | Changing `toil mcp`, tool registration and descriptions, transports, or the MCP gateway |
 | `secrets` | Storing, resolving, moving or logging a secret; the OS credential store |
 | `automation` | Editing workflows under `.github/`: the review agent, the fix agent, issue triage and its daily cap, the feedback deploy, action pins, Discord notifications, redaction |
-| `site` | Changing anything under `site/`, or the mark and wordmark it shares with the terminal splash and menu in `src/welcome/` (the site wears Plain's palette; the terminal defaults to Crate): responsive rules, palette, the mark and its motion, the wordmark, art, status honesty, screenshots |
+| `site` | Changing anything under `site/`, or the mark and wordmark it shares with the terminal splash and menu in `src/welcome/` (the site wears the brand palette, site/src/data/brand-palette.json; the terminal defaults to Crate): responsive rules, palette, the mark and its motion, the wordmark, art, status honesty, screenshots |
 | `sandboxes` | A run that writes to a real service (a `live` level, a suspected bug's live check, `verify:ui`, LLM-based testing), seeding a sandbox, or preparing demo and marketing material: the four test projects, their seed marks, and the demo reset and story |
 | `ship` | Opening, updating or shepherding a PR: local reviews in parallel (gate, code, docs, principles, and screens when a screen changes), fixing all but principle findings, and the four-minute PR watch that replaces the app's Auto-fix |
 

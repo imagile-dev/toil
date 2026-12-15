@@ -13,7 +13,7 @@
  * FLAVOUR keys are words nothing depends on: a lede or an explanation under a
  * heading, an empty-state sentence, a loading or progress line. A theme's
  * `lexicon` may say these in its own voice, and the plain text is what shows
- * when a theme has none, in Plain, and with themed wording off. Flavour never
+ * when a theme has none, and with themed wording off. Flavour never
  * replaces a number, a command, an id, an error or its fix: a `{name}` and
  * every `toil ...` command in the plain text stays in the theme's text.
  *

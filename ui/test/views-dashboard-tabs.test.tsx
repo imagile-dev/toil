@@ -303,7 +303,7 @@ describe('the views on a dashboard (#252, #253)', () => {
   });
 
   it('says so when a Toil project has no links to draw', async () => {
-    localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'plain' }));
+    localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'crate' }));
     await open('#/project/checkout-web/dependencies');
     await waitFor(() => expect(panel('Links between items').textContent).toContain("No links between this Toil project's items."));
   });

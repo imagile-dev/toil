@@ -18,7 +18,7 @@ import { memoryAnalyses } from '../src/analyses.ts';
 import { ClassifyProvider } from '../src/classify-state.tsx';
 import { DataContext, type Data } from '../src/data.ts';
 import type { ToilProjectData } from '../src/load.ts';
-import { SkinProvider, skinsFor } from '../src/skins.tsx';
+import { DEFAULT_SKINS, SkinProvider } from '../src/skins.tsx';
 import { ASK_AT_MOST, Classify, leftOutNote } from '../src/views/Classify.tsx';
 import { loaded } from './harness.ts';
 
@@ -262,7 +262,7 @@ describe('the Classify view on work nobody read (principle 12)', () => {
     const toilProject = change(data);
     const d: Data = { toilProject, byId: new Map(toilProject.items.map((i) => [i.id, i])), prById: new Map(), agent: scriptedAgent(), now: FIXTURE_NOW, analyses: memoryAnalyses(), ...(sync ? { sync } : {}) };
     return render(
-      <SkinProvider value={skinsFor('plain')}>
+      <SkinProvider value={DEFAULT_SKINS}>
         <DataContext value={d}>
           <ChatScope>
             <ClassifyProvider>

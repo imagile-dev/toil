@@ -624,7 +624,7 @@ The pattern every table follows (`DataTable` in `src/components/layout.tsx`; the
 - **Actions get their own column,** the narrow last one (`actions: true` on the column): a quiet icon button that opens a menu, named for its row (`aria-label="Actions for …"`). Never a bordered text button under each row's title.
 - **One idea a cell.** A name and one badge, a state and one figure. Figures are compact (`32.6 d`, `326 · 8 files`); the sentence behind one is a `<details className="cell-more">` one press in. Nothing is dropped, only layered (principle 11); errors, source and verification stay on screen.
 - **Numbers as small visuals where they have a shape:** a diff-style bar of five squares for additions and deletions, never colour alone (a stripe pattern and the numbers beside it), as one `role="img"` whose `aria-label` carries every figure. An unknown figure is a dash, not zero (principle 12).
-- **Gutters:** every cell has room on its right (`1.5rem` in the queue), the actions column none, and stacked rows (under about 28rem) drop to label and value pairs. Check at 375, 768 and 1440px in Plain, Crate and Harvest.
+- **Gutters:** every cell has room on its right (`1.5rem` in the queue), the actions column none, and stacked rows (under about 28rem) drop to label and value pairs. Check at 375, 768 and 1440px in Crate, Harvest and Starship.
 
 ## Text cut to fit
 
@@ -643,7 +643,7 @@ A label with its control is one row, and rows stacked in a card line up (the Set
 - **One label column, one control width.** Stacked rows share a label column wide enough for the longest label and give their controls the same width, so the controls start at the same left edge and end at the same right one. Never let each row size itself to its own label.
 - **A control that is a link is still a button.** A link that looks like one takes `btn`, which gives it the frame a `<button>` gets (`.btn:where(a)`); don't style a bare anchor and hope.
 - **Narrow:** under about 30rem a row is the label above its control, full width.
-- **Look at it, don't reason about it.** Screenshot every new or changed form at 375 and 1440px in Plain, Crate and Harvest; ragged edges, text with no frame and controls that don't line up don't show up in tests.
+- **Look at it, don't reason about it.** Screenshot every new or changed form at 375 and 1440px in Crate, Harvest and Starship; ragged edges, text with no frame and controls that don't line up don't show up in tests.
 
 ## Pull requests
 
@@ -1428,8 +1428,8 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   agent that sends nothing for 5 minutes (no text, no event, no tool call; a tool call
   holds the count) is stopped with an error saying so, and to ask again or choose another
   agent.
-- **The wording follows the theme only where nothing depends on it**: with themed wording on, the bar's welcome and note are in each game
-  theme's voice and Plain stays neutral. The placeholder and the status line's source words read the same plain text in every theme, and so
+- **The wording follows the theme only where nothing depends on it**: with themed wording on, the bar's welcome and note are in the
+  theme's voice. The placeholder and the status line's source words read the same plain text in every theme, and so
   do the starter questions.
 - **Get a briefing** briefs the Toil project in one press (#494). It is the guided start's first
   question, "Give me the full briefing", and still the command palette's Get a briefing and the
@@ -1945,8 +1945,8 @@ the worklog's facts, never from the bell.
 
 ## Themes
 
-Eight built-in themes: Plain, Crate (the default), Harvest, Starship, Realm, Sprawl,
-Frontier and Overworld. Pick
+Five built-in themes: Crate (the default), Harvest, Starship, Realm and Sprawl. A theme
+name Toil UI doesn't have, from an address, this browser or toil's setting, opens in Crate. Pick
 one from the header, or under **Settings, Appearance**, where two checkboxes say how far
 it goes, both off by default (#552; the copy review of 2026-12-14 turned wording back off):
 
@@ -1956,15 +1956,14 @@ it goes, both off by default (#552; the copy review of 2026-12-14 turned wording
   read the same in every theme.
 - **Themed agent voice:** the agent answers in the theme's register, a terse
   dockworker in Crate, a patient farmhand in Harvest, a ship's log in Starship, a
-  dungeon master in Realm, a laconic netrunner in Sprawl, a dry telegraph operator
-  in Frontier, an old sage in a cave in Overworld. It changes phrasing only.
+  dungeon master in Realm, a laconic netrunner in Sprawl. It changes phrasing only.
 
 Every theme has a light and a dark scheme. **Light or dark**, in Settings, Appearance or the
 command palette, picks one; System, the default, follows your operating system.
 
 **Motion**, one select under Settings, Appearance, is Full, Subtle or Off, plus Full, no effects for a theme with particles: Off is what reduced motion was, Subtle also turns the theme's particles off, and Full, no effects keeps the moments at full size without them (where Crate, whose particles start off, begins). The operating system's reduced-motion setting stops everything.
 
-Crate, Harvest, Starship, Realm, Sprawl, Frontier and Overworld also have **theme moments**: a launch splash while the first read
+Every theme also has **theme moments**: a launch splash while the first read
 runs, their own loading screens with the real progress and a rotating line of their own,
 an entrance as a Toil project opens, a transition between its tabs, and a short moment when a
 sync brings an item done, a build passed or failed, a blocker cleared, a pull request
@@ -1973,8 +1972,7 @@ subtly or not at all, and is off whenever reduced motion is asked for. Every loa
 screen also carries a **toil tip**, one line with a Read more link, which **Toil tips on
 loading screens** turns off. Waits under 300 ms show no loading screen at all.
 
-Plain has neither wording nor voice, so both are off while it's chosen. It sets
-headings and figures in Fredoka, toil's wordmark face, on IBM Plex Sans. The theme
+The theme
 is toil's own setting too (`toil theme set`, `TOIL_THEME` over it), which the welcome
 menu follows: a pick here writes it, and Toil UI opens in it, except in a browser that
 had a theme saved before the setting, which keeps it until the next pick. The other
@@ -2173,8 +2171,8 @@ npm run verify:ui -- --no-build --starter standup
   recorded in `ui/docs/live-runs/`.
 - **What fails it:** any layout problem in any theme, a layout still changing 3s after
   a step, and any axe violation at WCAG
-  2.2 AA in Plain and Crate. Axe findings in the other themes are listed in the report
-  and never fail it. Screenshots are of Plain and Crate.
+  2.2 AA in Crate. Axe findings in the other themes are listed in the report
+  and never fail it. Screenshots are of Crate.
 - **It stops** every server and browser it started, and exits 1 on any problem.
 
 `--source ado` runs the real-data part against an Azure DevOps Services board

@@ -3,8 +3,8 @@
  * the same theme picker as the header's, then Appearance (System, Light or
  * Dark; it lives here and in the command palette, not the header, #507), then "Themed wording" (the theme's
  * own microcopy) and "Themed agent voice" (its voice in the agent's prompt),
- * both off by default (#552; the team's copy review, 2026-12-14, turned wording back off) and kept in this browser beside the theme. Plain has no
- * wording or voice of its own, so with Plain both are off and say why. The
+ * both off by default (#552; the team's copy review, 2026-12-14, turned wording back off) and kept in this browser beside the theme. A theme with no
+ * wording or voice of its own leaves both off and says why. The
  * (i) beside each box links the documentation, which says what each one
  * changes and what it never changes (#346). A theme whose theme.json names particles also gets
  * "Particles and ambient effects" (#348), kept per theme, under the motion

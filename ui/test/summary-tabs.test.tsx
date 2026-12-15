@@ -208,7 +208,7 @@ describe('the full pages', () => {
 
   it('keep a chart reachable from the command palette by typing its name', async () => {
     const { paletteEntries } = await import('../src/components/palette.tsx');
-    const entries = paletteEntries({ route: parseRoute(TEAM), toilProjects: ['sample-team'], loaded: {}, analyses: {}, synced: undefined, at: 0, themes: [], currentTheme: 'plain', setTheme: () => undefined, scheme: 'system', setScheme: () => undefined, onSync: undefined, focused: null, canAssign: false, adapters: null, agentSettings: false, openShortcuts: () => undefined });
+    const entries = paletteEntries({ route: parseRoute(TEAM), toilProjects: ['sample-team'], loaded: {}, analyses: {}, synced: undefined, at: 0, themes: [], currentTheme: 'crate', setTheme: () => undefined, scheme: 'system', setScheme: () => undefined, onSync: undefined, focused: null, canAssign: false, adapters: null, agentSettings: false, openShortcuts: () => undefined });
     expect(entries.filter((e) => e.typed && e.id.startsWith('chart:')).map((e) => [e.label, 'href' in e.go ? e.go.href : ''])).toEqual([
       ['Work mix', `${TEAM}/summary/mix`],
       ['Releases', `${TEAM}/summary/releases`],

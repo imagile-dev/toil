@@ -13,7 +13,7 @@ import type { ToilProjectData } from '../src/load.ts';
 import { flows } from '../src/model/flow.ts';
 import { boardLanes, GROUP_MENU, LANE_LIMIT } from '../src/model/lanes.ts';
 import { buildInsights } from '../src/model/work-insights.ts';
-import { SkinProvider, skinsFor } from '../src/skins.tsx';
+import { DEFAULT_SKINS, SkinProvider } from '../src/skins.tsx';
 import { Board, dropVerdict } from '../src/views/Board.tsx';
 import { loaded } from './harness.ts';
 
@@ -55,7 +55,7 @@ const sample = async () => buildInsights((await loaded('sample-team')).data, FIX
 function shell(toilProject: ToilProjectData, children: React.ReactNode) {
   const data: Data = { toilProject, byId: new Map(toilProject.items.map((i) => [i.id, i])), prById: new Map(), agent: scriptedAgent(), now: FIXTURE_NOW, analyses: memoryAnalyses() };
   return render(
-    <SkinProvider value={skinsFor('plain')}>
+    <SkinProvider value={DEFAULT_SKINS}>
       <DataContext value={data}>
         <ChatScope>{children}</ChatScope>
       </DataContext>

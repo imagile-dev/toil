@@ -16,15 +16,13 @@ import '@fontsource/pixelify-sans/600.css';
 import '@fontsource/orbitron/600.css';
 import '@fontsource/exo-2/400.css';
 import '@fontsource/exo-2/600.css';
-import '@fontsource/grenze-gotisch/latin-600.css';
 import '@fontsource/eb-garamond/400.css';
 import '@fontsource/eb-garamond/600.css';
+import '@fontsource/source-serif-4/400.css';
+import '@fontsource/source-serif-4/400-italic.css';
+import '@fontsource/source-serif-4/600.css';
 import '@fontsource/chakra-petch/600.css';
 import '@fontsource/fira-code/400.css';
-import '@fontsource/rye/latin-400.css';
-import '@fontsource/bitter/latin-400.css';
-import '@fontsource/bitter/latin-600.css';
-import '@fontsource/fredoka/latin-600.css';
 
 const app = url('/ui/app/');
 const home = `#/project/${TOIL_PROJECT}`;
@@ -153,7 +151,7 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
         <h3 class="uix-sub">The answer</h3>
         <div class="uix-pair">
           <article class="uix-card uix-card--standard" aria-labelledby="ans-std">
-            <p class="uix-card__k" id="ans-std">Voice off, or Plain</p>
+            <p class="uix-card__k" id="ans-std">Voice off</p>
             <p class="uix-q">{QUESTION}</p>
             <div class="uix-a">{STANDARD_ANSWER.map((p) => <p set:html={cited(p)} />)}</div>
             <p class="uix-proposal"><span>Proposal</span> {PROPOSAL}</p>
@@ -182,7 +180,7 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
         <p class="uix-sub__lead">Every agent gets one system prompt, built in the same order: the rules, then the theme's voice, then your own instructions. Each later layer says the rules win.</p>
         <div class="uix-pair">
           <article class="uix-card uix-card--standard uix-prompt" aria-labelledby="prompt-std">
-            <p class="uix-card__k" id="prompt-std">Voice off, or Plain</p>
+            <p class="uix-card__k" id="prompt-std">Voice off</p>
             <ol class="uix-layers">
               <li class="uix-layer">
                 <p class="uix-layer__name"><b>1. The rules</b> <span>the same in every theme</span></p>

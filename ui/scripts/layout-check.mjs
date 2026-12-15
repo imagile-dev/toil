@@ -25,7 +25,7 @@
 //     real data, whose toil project names and links may genuinely fill the row);
 //   - an open modal whose backdrop doesn't dim the page;
 //   - a layout still changing 3 seconds after the view opens, resizes, opens its <details>, or opens or undoes a state;
-//   - and, in the strict themes (Plain and Crate, light and dark), any axe
+//   - and, in the strict theme (Crate, the default, light and dark), any axe
 //     violation at WCAG 2.2 AA. The other themes' axe findings are reported,
 //     never failed (the maintainer's bar, AGENT_DECISIONS.md, #267).
 //
@@ -70,12 +70,12 @@ import { findChrome, openBrowser } from './chrome.mjs';
 
 const ui = join(import.meta.dirname, '..');
 
-/** Every theme and scheme, from the theme folders, with Plain and Crate strict. */
+/** Every theme and scheme, from the theme folders, with Crate, the default, strict. */
 export function themeRuns() {
-  const order = ['plain', 'crate', 'harvest', 'starship', 'realm', 'sprawl', 'frontier', 'overworld'];
+  const order = ['crate', 'harvest', 'starship', 'realm', 'sprawl'];
   const manifests = readdirSync(join(ui, 'themes')).map((name) => JSON.parse(readFileSync(join(ui, 'themes', name, 'theme.json'), 'utf8')));
   manifests.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
-  return manifests.flatMap((m) => Object.keys(m.schemes).map((scheme) => ({ theme: m.name, scheme, strict: m.name === 'plain' || m.name === 'crate' })));
+  return manifests.flatMap((m) => Object.keys(m.schemes).map((scheme) => ({ theme: m.name, scheme, strict: m.name === 'crate' })));
 }
 
 const item = (toilProject, id) => `#/project/${toilProject}/item/${encodeURIComponent(id)}`;

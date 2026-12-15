@@ -170,7 +170,7 @@ try {
     });
     problems.push(...layout.problems);
     for (const r of layout.reported) console.log(`  report-only (decorative theme): ${r}`);
-    steps.push(`${part}layout: ${layout.checked} views and states in ${layoutRuns.length} theme schemes at ${WIDTHS.join(', ')}px, ${layout.problems.length} problem(s) (no sideways scroll, no overflow outside a declared scroller, nothing past its card, nothing fixed covering the page's end, one-row headers, a full header row at 1440px, a dimming backdrop, a board card dragged with real mouse and touch input that follows the pointer and lands as a ghost in its target column, and no axe violation in Plain or Crate), ${layout.reported.length} report-only axe finding(s) in the decorative themes`);
+    steps.push(`${part}layout: ${layout.checked} views and states in ${layoutRuns.length} theme schemes at ${WIDTHS.join(', ')}px, ${layout.problems.length} problem(s) (no sideways scroll, no overflow outside a declared scroller, nothing past its card, nothing fixed covering the page's end, one-row headers, a full header row at 1440px, a dimming backdrop, a board card dragged with real mouse and touch input that follows the pointer and lands as a ghost in its target column, and no axe violation in Crate), ${layout.reported.length} report-only axe finding(s) in the decorative themes`);
 
     // Motion on (#419): the views where the theme moments play, again, with the system allowing motion and Theme motion at full.
     const movingRuns = shardRuns(themeRuns(), MOTION_ROUTES, shard);

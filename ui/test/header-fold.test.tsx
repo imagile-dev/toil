@@ -36,7 +36,7 @@ function layOut(wrapped: () => boolean) {
 let restore: (() => void)[] = [];
 beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'plain', scheme: 'light', wording: true, voice: true }));
+  localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'crate', scheme: 'light', wording: false, voice: false }));
 });
 afterEach(() => {
   cleanup();

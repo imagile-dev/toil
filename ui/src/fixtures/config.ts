@@ -92,8 +92,7 @@ export const THEME_LIST = {
   source: 'default',
   default: 'crate',
   themes: [
-    ['plain', 'Plain'], ['crate', 'Crate'], ['harvest', 'Harvest'], ['starship', 'Starship'],
-    ['realm', 'Realm'], ['sprawl', 'Sprawl'], ['frontier', 'Frontier'], ['overworld', 'Overworld'],
+    ['crate', 'Crate'], ['harvest', 'Harvest'], ['starship', 'Starship'], ['realm', 'Realm'], ['sprawl', 'Sprawl'],
   ].map(([name, label]) => ({ name, label, current: name === 'crate', default: name === 'crate' })),
 };
 
