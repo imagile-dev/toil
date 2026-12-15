@@ -296,8 +296,8 @@ function LabelBody({ action, items, close, onDone }: { action: LabelAction; item
   );
 }
 
-/** One step of the funnel: its name, what it holds, and at most one action. */
-export function FunnelStep({ step, name, children, action, help }: { step: string; name: string; children: ReactNode; action?: ReactNode; help?: ReactNode }) {
+/** One step of the funnel: its name, what it holds, at most one action, and what its last press came to, under it. */
+export function FunnelStep({ step, name, children, action, help, below }: { step: string; name: string; children: ReactNode; action?: ReactNode; help?: ReactNode; below?: ReactNode }) {
   return (
     <li className="funnel__step" data-funnel-step={step}>
       <span className="funnel__name">
@@ -306,6 +306,7 @@ export function FunnelStep({ step, name, children, action, help }: { step: strin
       </span>
       <span className="funnel__figure">{children}</span>
       {action ? <span className="funnel__action">{action}</span> : <span className="funnel__action" aria-hidden="true" />}
+      {below ? <div className="funnel__below">{below}</div> : null}
     </li>
   );
 }

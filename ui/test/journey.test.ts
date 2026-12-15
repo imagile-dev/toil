@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runWords, stepFindings } from '../src/assign/checks.ts';
-import { clock, journey, reviewUrl, stepStateText } from '../src/assign/journey.ts';
+import { STAND_MARK, clock, journey, reviewUrl, standCount, standOf, stepStateText } from '../src/assign/journey.ts';
+import { branchWaits, groupOf } from '../src/assign/sidebar.tsx';
+import { pickedStep, stepNote } from '../src/assign/views.tsx';
 import type { Assignment, Branch, Plan } from '../src/assign/model.ts';
 import { SAMPLE_REMOTE, sampleQueue } from '../src/fixtures/assignments.ts';
 import type { WorkItem } from '../src/toil.ts';
@@ -94,6 +96,76 @@ describe('where an item stands', () => {
   });
 });
 
+describe('where an item stands, for the Backlog and the start screen (#709)', () => {
+  it('reads Clarify on an item that reads Ready and nobody clarified as not needed, apart from not started, and leads with Plan', () => {
+    const j = journey([], ITEM, { ready: true });
+    expect(j.steps[0]!.state).toBe('not-needed');
+    expect(stepStateText(j.steps[0]!, NOW)).toBe('Not needed');
+    expect(stepStateText(journey([], ITEM).steps[0]!, NOW)).toBe('Not started');
+    expect(j.next).toMatchObject({ kind: 'start', mode: 'plan', label: 'Plan it' });
+    // A Clarify that did run on it is still its own step.
+    expect(journey([run({ mode: 'clarify', withPlan: true, plan }, 5)], ITEM, { ready: true }).steps[0]!.state).toBe('done');
+  });
+
+  it('says a newer run of an earlier step waits, and names it as the next action, while a later step is done', () => {
+    const p1 = run({ mode: 'plan', plan }, 5);
+    const i = run({ mode: 'implement', branch: branch({ files: [] }) }, 8);
+    const p2 = run({ mode: 'plan', plan, state: 'needs-you' }, 11);
+    const j = journey([p1, i, p2], ITEM);
+    expect(j.steps[1]).toMatchObject({ state: 'needs-you', newer: true, run: { id: p2.id } });
+    expect(stepStateText(j.steps[1]!, NOW)).toBe('A newer plan waits');
+    expect(j.next).toMatchObject({ kind: 'open', run: { id: p2.id }, label: 'Open the newer plan' });
+  });
+
+  it('names the press a next action opens the drawer on: commit, push, apply', () => {
+    const i = run({ mode: 'implement', branch: branch() }, 10);
+    expect(journey([i, run({ mode: 'verify', branch: branch() }, 12)], ITEM).next).toMatchObject({ label: 'Commit the change', press: 'commit' });
+    expect(journey([i, run({ mode: 'verify', branch: branch({ files: [], commits: [{ at: '', commit: null }] }) }, 12)], ITEM).next).toMatchObject({ label: 'Push the branch', press: 'push' });
+    expect(journey([run({ mode: 'clarify', state: 'needs-you', proposals: [pending()] }, 6)], ITEM).next).toMatchObject({ label: 'Review the rewrite', press: 'apply' });
+  });
+
+  it('says where an item stands in words for its row and the Ready line, never by an id', () => {
+    const stand = (runs: Assignment[]) => standOf(journey(runs, ITEM, { ready: true }));
+    expect(stand([])).toBeNull();
+    expect(stand([run({ mode: 'plan', plan }, 5)])).toMatchObject({ kind: 'planned' });
+    const i = run({ mode: 'implement', branch: branch() }, 10);
+    expect(stand([i])).toMatchObject({ kind: 'built' });
+    const verified = stand([i, run({ mode: 'verify', branch: branch() }, 12)])!;
+    expect(verified.kind).toBe('to-commit');
+    expect(STAND_MARK[verified.kind]).toBe('Verified · change to commit');
+    expect(stand([i, run({ mode: 'verify', branch: branch({ files: [], commits: [{ at: '', commit: null }] }) }, 12)])).toMatchObject({ kind: 'to-push' });
+    expect(stand([run({ mode: 'plan', state: 'needs-you', proposals: [pending()] }, 5)])).toMatchObject({ kind: 'rewrite' });
+    expect([standCount('planned', 2), standCount('to-commit', 1), standCount('pushed', 1)]).toEqual(['2 planned', '1 change to commit', '1 pushed']);
+  });
+
+  it("puts a verified change to commit or a branch to push under the AI agents panel's Needs you", () => {
+    const i = run({ mode: 'implement', branch: branch() }, 10);
+    const v = run({ mode: 'verify', branch: branch() }, 12);
+    expect(branchWaits(v)).toBe('commit');
+    expect(groupOf(v, [i, v])).toBe('needs-you');
+    const pushNext = run({ mode: 'verify', branch: branch({ files: [], commits: [{ at: '', commit: null }] }) }, 13);
+    expect(branchWaits(pushNext)).toBe('push');
+    expect(groupOf(pushNext, [i, pushNext])).toBe('needs-you');
+    const pushed = run({ mode: 'verify', branch: branch({ files: [], commits: [{ at: '', commit: null }], pushed: { at: NOW, remote: SAMPLE_REMOTE } }) }, 14);
+    expect(branchWaits(pushed)).toBeNull();
+    expect(groupOf(pushed, [i, pushed])).not.toBe('needs-you');
+    // An older Verify a newer one replaced is history.
+    expect(groupOf(v, [i, v, pushed])).not.toBe('needs-you');
+  });
+
+  it('opens the start screen on the next unfinished step, with each step saying where it stands', () => {
+    expect(pickedStep(journey([], ITEM))).toBe('clarify');
+    expect(pickedStep(journey([], ITEM, { ready: true }))).toBe('plan');
+    const waits = journey([run({ mode: 'plan', plan, state: 'needs-you', proposals: [pending()] }, 5)], ITEM);
+    expect(pickedStep(waits)).toBe('plan');
+    expect(stepNote(waits, 'plan', NOW)).toBe('A plan waits for you');
+    const i = run({ mode: 'implement', branch: branch() }, 10);
+    const verified = journey([i, run({ mode: 'verify', branch: branch() }, 12)], ITEM);
+    expect(pickedStep(verified)).toBe('verify');
+    expect(stepNote(journey([], ITEM, { ready: true }), 'clarify', NOW)).toBe('Not needed: it reads Ready');
+  });
+});
+
 describe('the address that opens a code review', () => {
   it('is the host’s own form for a pushed branch, where the address says which host it is', () => {
     expect(reviewUrl('https://github.com/imagile-dev/toil-sandbox.git', 'toil/PAY-1')).toBe('https://github.com/imagile-dev/toil-sandbox/compare/toil/PAY-1?expand=1');
@@ -180,9 +252,13 @@ describe('the sample queue across the steps', () => {
     expect(before.transcript.at(-1)!.title).toBe(`Replaced by a newer Clarify, ${second.id}.`);
   });
 
-  it('closes a Plan that waits only on its leftover questions once Implement takes its plan up', async () => {
+  it('closes a Clarify that waits only on its leftover questions once Implement takes its plan up', async () => {
     const queue = await ready();
-    const p = await settled(queue, (await queue.assign({ ...at, mode: 'plan' })).id);
+    // The first run asks; answers that leave the scope unknown give a rewrite and a plan, with a question left over.
+    const asked = await settled(queue, (await queue.assign({ ...at, mode: 'clarify' })).id);
+    queue.interview(asked.id, [{ kind: 'accept' }, { kind: 'accept' }, { kind: 'unknown' }]);
+    const p = await settled(queue, asked.id);
+    expect(p.questions.length).toBeGreaterThan(0);
     for (const x of p.proposals) queue.dismiss(p.id, x.id);
     expect(queue.get(p.id).state).toBe('needs-you');
     await queue.assign({ ...at, mode: 'implement', consent: true });

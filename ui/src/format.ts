@@ -103,16 +103,22 @@ export const unpeekHref = (page: string) => withQuery(page, (q) => q.delete('ite
  * that was open closes, since the agent's drawer is what was asked for; an item opened from inside it sits over it, and
  * closing that one comes back.
  */
-export const agentHref = (page: string, id: string) =>
+export const agentHref = (page: string, id: string, press?: DrawerPress) =>
   withQuery(page, (q) => {
     q.set('agent', id);
     q.delete('item');
+    // The press a next action named ("Commit the change"): the drawer opens on it, scrolled to it and focused.
+    if (press) q.set('press', press);
+    else q.delete('press');
   });
+/** A press inside the agent drawer that a next action can name, so the drawer opens on it rather than at its top. */
+export type DrawerPress = 'commit' | 'push' | 'apply' | 'answer' | 'keep' | 'start';
 /** The page you're on with the agent drawer closed, and any item opened over it too; the filters stay. */
 export const unagentHref = (page: string) =>
   withQuery(page, (q) => {
     q.delete('agent');
     q.delete('item');
+    q.delete('press');
   });
 /** The architecture diagram (#582), one step in from the Summary: its first view, or the view named. */
 export const diagramHref = (toilProject: string, view?: string) => `${toilProjectHref(toilProject)}/summary/diagram${view ? `/${encodeURIComponent(view)}` : ''}`;

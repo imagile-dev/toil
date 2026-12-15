@@ -17,7 +17,7 @@ import { usePlain } from '../plain-words.ts';
 import { useChatScope, type Turn } from '../components/ask.tsx';
 import { useData } from '../data.ts';
 import { analysesHref, analysisHref, boardHref, dateTime, shortKey } from '../format.ts';
-import { renewRefusal, rewriteOf, type Assignment } from './model.ts';
+import { changesItem, pending, renewRefusal, rewriteWaits, type Assignment } from './model.ts';
 import { InboxRow, Limits, RenewAll, StateChip, assignmentHref, useAssignments } from './views.tsx';
 import { stepLabel } from './card.ts';
 import './assign.css';
@@ -35,9 +35,22 @@ const inInbox = (a: Assignment) => a.state === 'queued' && a.waiting === 'start'
  */
 const failureToSee = (a: Assignment, all: readonly Assignment[]) => a.state === 'failed' && a.stop?.reason !== 'cancelled' && !a.renewedBy && !all.some((x) => x.item === a.item && x.mode === a.mode && x.createdAt > a.createdAt);
 
+/** What a finished Verify hands back to the person, while it does: a change to commit, or a branch to push. */
+export function branchWaits(a: Pick<Assignment, 'mode' | 'state' | 'branch'>): 'commit' | 'push' | null {
+  if (a.mode !== 'verify' || a.state !== 'done' || !a.branch) return null;
+  if (a.branch.files.length) return 'commit';
+  return a.branch.commits?.length && !a.branch.pushed && a.branch.remote ? 'push' : null;
+}
+
+/**
+ * A verified change still waiting on the person: the item's newest Verify, finished, with a change to commit or a branch
+ * to push. The last step hands the branch back, so it is the person's to do, never only under Earlier (#709).
+ */
+const branchToSee = (a: Assignment, all: readonly Assignment[]) => !a.renewedBy && branchWaits(a) !== null && !all.some((x) => x.item === a.item && x.mode === 'verify' && x.createdAt > a.createdAt && !(x.state === 'failed' && x.stop?.reason === 'cancelled'));
+
 /** Which group an assignment sits in: what it waits on first, then whether it has gone stale, then everything finished. */
 export function groupOf(a: Assignment, all: readonly Assignment[] = []): Group {
-  if (a.state === 'needs-you' || failureToSee(a, all)) return 'needs-you';
+  if (a.state === 'needs-you' || failureToSee(a, all) || branchToSee(a, all)) return 'needs-you';
   if (a.state === 'working' || a.state === 'queued') return 'working';
   if (a.stale && !a.renewedBy) return 'stale';
   return 'earlier';
@@ -70,9 +83,9 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const noun = (n: number, one: string, many: string) => (n === 1 ? one : many);
-  const rewrite = rewriteOf(a);
-  // A Clarify's rewrite has one name on every screen: the rewrite to apply.
-  const pendingN = a.proposals.filter((p) => p.status === 'pending' && p.id !== rewrite?.id).length;
+  // A rewrite of the item has one name on every screen, whichever step proposed it: the rewrite to apply (#709).
+  const rewrite = rewriteWaits(a);
+  const pendingN = a.proposals.filter((p) => pending(p) && !changesItem(a, p)).length;
   const item = byId.get(a.item);
   const plain = usePlain();
   const line = [
@@ -80,8 +93,11 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
     item ? shortKey(item) : a.item.replace(/^[^:]+:/, ''),
     stepLabel(a, plain.on),
     a.state === 'needs-you' && a.ask && !a.ask.answer ? 'asked you a question' : '',
-    a.state === 'needs-you' && rewrite?.status === 'pending' ? 'rewrite to apply' : '',
-    a.state === 'needs-you' && pendingN ? `${pendingN} ${noun(pendingN, 'suggestion', 'suggestions')} to review` : '',
+    a.state === 'needs-you' && a.interview && !a.interview.answers ? 'questions to answer' : '',
+    // A verified change waits on the person's own press.
+    branchWaits(a) === 'commit' ? 'change to commit' : branchWaits(a) === 'push' ? 'branch to push' : '',
+    a.state === 'needs-you' && rewrite ? 'rewrite to apply' : '',
+    a.state === 'needs-you' && pendingN ? `${pendingN} ${noun(pendingN, 'change', 'changes')} to apply` : '',
     // What a Clarify couldn't settle is still unknown; nobody is being asked.
     a.state === 'needs-you' && a.questions.length ? (a.mode === 'clarify' ? `${a.questions.length} still unknown` : `${a.questions.length} ${noun(a.questions.length, 'question', 'questions')}`) : '',
   ].filter(Boolean);

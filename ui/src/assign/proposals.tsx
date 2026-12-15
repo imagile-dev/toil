@@ -141,7 +141,7 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
         open ? (
           <>
             {p.command && p.input && (
-              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy || gaps.length > 0}>
+              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy || gaps.length > 0} data-apply="">
                 {p.changed ? 'Apply again' : 'Apply'}
                 <span className="sr-only"> {p.title}</span>
               </Button>

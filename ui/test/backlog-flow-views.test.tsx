@@ -111,7 +111,7 @@ describe("the funnel's waiting stage", () => {
     heard = true;
     await user.click(within(screen.getByRole('region', { name: 'Picked items' })).getByRole('button', { name: /Clarify with AI agent/ }));
     const result = await found('[data-bulk-result]');
-    expect(result.querySelector('.bulk-result__line')!.textContent).toMatch(/^Nothing new started: leaving 1 whose Clarify is already under way or waiting on you\./);
+    expect(result.querySelector('.bulk-result__line')!.textContent).toMatch(/^Nothing new started: leaving 1 whose Clarify is already under way or waiting on you, or that an AI agent took further\./);
     const openIt = within(result).getByRole('link', { name: /^Open it ?\(SHOP-133: Waiting on your answers\)$/ });
     expect(openIt.getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
     // In the page's flow, never inside the bar that floats over the list.

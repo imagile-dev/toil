@@ -16,7 +16,7 @@ import { NavButton } from '../components/nav-button.tsx';
 import { Cited, ItemLink } from '../components/items.tsx';
 import { Card, CardGrid, Cluster, Path, Stack } from '../components/layout.tsx';
 import { useData } from '../data.ts';
-import { AGENT_SETTINGS_HREF, agentHref, boardHref, shortKey, sourceLabel, toilProjectEditHref, toilProjectHref } from '../format.ts';
+import { AGENT_SETTINGS_HREF, agentHref, boardHref, shortKey, sourceLabel, toilProjectEditHref, toilProjectHref, type DrawerPress } from '../format.ts';
 import { splitHash } from '../address.ts';
 import { Empty, EmptyLink } from '../components/empty.tsx';
 import { Help, InfoTip } from '../components/help.tsx';
@@ -24,12 +24,12 @@ import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { ADAPTER_LABEL, addUp, usageParts } from '../model-usage.ts';
 import type { PersonEntry } from '../model/people.ts';
 import type { WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, clarifyOf, pending, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
+import { ADAPTER_NAME, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, clarifyOf, pending, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, stepWord, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
 import { HELP, helpHref } from '../help.ts';
 import { ExternalLink } from '../components/external-link.tsx';
 import { stepLabel } from './card.ts';
-import { clock, journey } from './journey.ts';
-import { useAssignments } from './live.ts';
+import { clock, journey, type Journey } from './journey.ts';
+import { useAssignments, useReadsReady } from './live.ts';
 import { useChatScope } from '../components/ask.tsx';
 import { StaleChip } from '../components/stale.tsx';
 import { usePlain } from '../plain-words.ts';
@@ -42,13 +42,13 @@ import { AgentMark } from '../components/agent-mark.tsx';
  * own pages, else over its board. The drawer took the assignment page's place, so every way in (a card, the Agents panel,
  * a notice, the People view) leads here, and the page behind stays where it was.
  */
-export function assignmentHref(toilProject: string, id: string): string {
+export function assignmentHref(toilProject: string, id: string, press?: DrawerPress): string {
   const here = typeof window === 'undefined' ? '' : window.location.hash;
   const home = toilProjectHref(toilProject);
   const { path } = splitHash(here);
   // A job's page reads its own query and takes no drawer, so from there the board is the page behind.
   const mine = (path === home || path.startsWith(`${home}/`)) && !path.startsWith(`${home}/job/`);
-  return agentHref(mine ? here : boardHref(toilProject), id);
+  return agentHref(mine ? here : boardHref(toilProject), id, press);
 }
 
 export { useAssignments, POLL_MS } from './live.ts';
@@ -186,6 +186,43 @@ function branchOf(list: AssignmentList, item: string, repo: string | null, start
 }
 
 /**
+ * The step the start screen opens on: the item's next step where that is one to start; else the step whose run the next
+ * action opens (a plan that waits for you, a Verify whose change is to commit); else Clarify, the first.
+ */
+export function pickedStep(j: Journey): AssignMode | null {
+  const n = j.next;
+  if (!n) return null;
+  if (n.kind === 'start') return n.mode;
+  if (n.kind === 'review') return 'verify';
+  return j.steps.find((s) => s.run?.id === n.run.id && s.state !== 'done')?.step ?? (n.run.mode === 'investigate' ? null : n.run.mode);
+}
+
+/** A step's state in the start screen's words, where it has one: null for a step not started (its line says what it does). */
+export function stepNote(j: Journey, m: AssignMode, now: string): string | null {
+  const s = j.steps.find((x) => x.step === m);
+  if (!s?.run) return s?.state === 'not-needed' ? 'Not needed: it reads Ready' : null;
+  switch (s.state) {
+    case 'done':
+      return s.at ? `${s.byClarify ? 'Done by Clarify' : 'Done'} ${clock(s.at, now)} · run again` : null;
+    case 'failed':
+      return `Failed${s.at ? ` ${clock(s.at, now)}` : ''} · try again`;
+    case 'needs-you':
+      if (s.newer) return `A newer ${stepWord(m).toLowerCase()} waits for you`;
+      if ((s.run.interview && !s.run.interview.answers) || (s.run.ask && !s.run.ask.answer)) return 'Waiting on your answer';
+      if (m === 'clarify') return 'A rewrite waits for you';
+      return m === 'plan' ? 'A plan waits for you' : `${stepWord(m)} waits for you`;
+    case 'working':
+      return 'Working now';
+    case 'queued':
+      return 'Queued';
+    case 'waiting-start':
+      return 'Asked for by the tracker, waiting for Start';
+    default:
+      return null;
+  }
+}
+
+/**
  * The Assign dialog's form (#293, #697): the agent, the step (Clarify, Plan, Implement, Verify, or Investigate), and for
  * a step that works in the code, the repository. It opens on the item's next step (./journey.ts), and a step already
  * done says so with its time, so nobody runs it twice by accident. Before anything starts it shows what Toil UI found (a
@@ -200,8 +237,8 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const { assignments: api, toilProject, byId, classification, now } = useData();
   const plain = usePlain();
   const usable = list.adapters.filter((a) => !a.problem);
-  const j = journey(list.assignments, item.id);
-  const suggested = j.next?.kind === 'start' ? j.next.mode : null;
+  const j = journey(list.assignments, item.id, { ready: useReadsReady(item.id) });
+  const suggested = pickedStep(j);
   const [adapter, setAdapter] = useState<AssignAdapter | null>(start?.adapter ?? usable.find((a) => a.name === list.preferred)?.name ?? null);
   // The item's next step is the form's default, else Clarify, the first step: a thin item gets understood before anyone plans it (principle 13).
   const [mode, setMode] = useState<AssignMode>(start?.mode ?? first ?? suggested ?? 'clarify');
@@ -389,11 +426,9 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
 
   const key = whole ? shortKey(whole) : item.id;
   const nothingFound = checked && !sandboxOff && shown.length === 0 && !findingsError && !cloneSaid;
-  // A step already done on this item says so, with its time, so running it again is a choice rather than an accident.
-  const doneNote = (m: AssignMode) => {
-    const s = j.steps.find((x) => x.step === m);
-    return s?.state === 'done' && s.at ? `${s.byClarify ? 'Done by Clarify' : 'Done'} ${clock(s.at, now)} · run again` : null;
-  };
+  // Where each step stands on this item, as the strip says it: a step done says so with its time, so running it again is a
+  // choice rather than an accident; one that waits on the person says what waits (#709).
+  const doneNote = (m: AssignMode) => stepNote(j, m, now);
   return (
     <form className="assign-form" onSubmit={submit} noValidate>
       <Heading slot="title" level={2} id="assign-title">

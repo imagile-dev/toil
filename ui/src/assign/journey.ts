@@ -14,9 +14,10 @@
  * A relay race in which every baton has to be signed for, and the last runner hands it back to the person.
  */
 
-import { STEPS, pending, rewriteOf, stepWord, writesPlan, type Assignment, type AssignMode, type Branch, type Step } from './model.ts';
+import type { DrawerPress } from '../format.ts';
+import { STEPS, pending, rewriteWaits, stepWord, writesPlan, type Assignment, type AssignMode, type Branch, type Step } from './model.ts';
 
-export type StepState = 'not-started' | 'waiting-start' | 'queued' | 'working' | 'needs-you' | 'done' | 'failed';
+export type StepState = 'not-started' | 'not-needed' | 'waiting-start' | 'queued' | 'working' | 'needs-you' | 'done' | 'failed';
 
 export interface StepView {
   step: Step;
@@ -27,12 +28,20 @@ export interface StepView {
   at: string | null;
   /** The Plan step, done by a Clarify that wrote the plan in the same run. */
   byClarify: boolean;
+  /** A run of an earlier step that waits on the person and is newer than the furthest step reached: "A newer plan waits". */
+  newer?: boolean;
+}
+
+/** What `journey` may be told about the item beyond its runs. */
+export interface JourneyOptions {
+  /** The item reads Ready, so a Clarify nobody ran is not needed, and Plan is the first step. */
+  ready?: boolean;
 }
 
 /** The one next action: start a step, open the run that waits, or leave for the host's code review. */
 export type NextAction =
   | { kind: 'start'; mode: AssignMode; label: string; /** The run it follows on from, whose repository it works in. */ after: Assignment | null }
-  | { kind: 'open'; run: Assignment; label: string }
+  | { kind: 'open'; run: Assignment; label: string; /** The press inside the drawer it names, which the drawer opens on. */ press?: DrawerPress }
   | { kind: 'review'; run: Assignment; url: string | null; branch: string };
 
 export interface Journey {
@@ -77,20 +86,32 @@ export function waitsFor(a: Assignment): string {
   if (a.interview && !a.interview.answers) return 'Answer the questions';
   if (a.ask && !a.ask.answer) return 'Answer its question';
   if (a.stop?.reason === 'injection') return 'Read why it stopped';
-  if (a.mode === 'clarify' && rewriteOf(a) && a.proposals.some(pending)) return 'Review the rewrite';
-  if (a.proposals.some(pending)) return 'Review its suggestions';
+  if (rewriteWaits(a)) return 'Review the rewrite';
+  if (a.proposals.some(pending)) return 'Review its changes';
   if (a.plan?.waiting) return 'Keep the plan';
   return 'Open it';
 }
 
+/** The press in the drawer that what waits on a person is settled by, so the drawer opens on it. */
+function pressFor(a: Assignment): DrawerPress | undefined {
+  if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return 'answer';
+  if (a.stop?.reason === 'injection') return undefined;
+  if (a.proposals.some(pending)) return 'apply';
+  return a.plan?.waiting ? 'keep' : undefined;
+}
+
+/** An open action, with the press it names where it names one. */
+const opens = (run: Assignment, label: string, press?: DrawerPress): NextAction => ({ kind: 'open', run, label, ...(press ? { press } : {}) });
+
 /** Where an item stands: each step's state, the one next action, and the runs no step stands on. */
-export function journey(all: readonly Assignment[], item: string): Journey {
+export function journey(all: readonly Assignment[], item: string, o: JourneyOptions = {}): Journey {
   const runs = all.filter((a) => a.item === item).sort(newestFirst);
   const live = runs.filter((a) => !a.renewedBy);
   const pick = (s: Step) => standing(live.filter((a) => stepFor(a) === s || (s === 'plan' && plannedByClarify(a))));
   const steps: StepView[] = STEPS.map((step) => {
     const run = pick(step);
-    if (!run) return { step, state: 'not-started', run: null, at: null, byClarify: false };
+    // A Clarify nobody ran on an item that reads Ready is a step it never needed, drawn apart from one still to come.
+    if (!run) return { step, state: step === 'clarify' && o.ready ? 'not-needed' : 'not-started', run: null, at: null, byClarify: false };
     const byClarify = step === 'plan' && run.mode === 'clarify';
     const state = stateOf(run, byClarify);
     return { step, state, run, at: state === 'done' || state === 'failed' ? run.endedAt : null, byClarify };
@@ -99,27 +120,41 @@ export function journey(all: readonly Assignment[], item: string): Journey {
   const impl = steps[2]!;
   const verify = steps[3]!;
   if (verify.run && impl.run && verify.run.createdAt < impl.run.createdAt) steps[3] = { step: 'verify', state: 'not-started', run: null, at: null, byClarify: false };
+  // A run of an earlier step that waits on the person, newer than the furthest step reached (a Plan asked for again after
+  // Verify): it is what is new, so its tile says so and the next action names it.
+  const far = furthest(steps);
+  const reached = far >= 0 ? steps[far]!.run : null;
+  steps.forEach((s, n) => {
+    if (n < far && s.state === 'needs-you' && s.run && reached && s.run.id !== reached.id && s.run.createdAt > reached.createdAt) steps[n] = { ...s, newer: true };
+  });
   const standingIds = new Set(steps.flatMap((s) => (s.run ? [s.run.id] : [])));
   const earlier = runs.filter((a) => !standingIds.has(a.id));
   return { steps, next: nextAction(steps), earlier };
 }
 
-function nextAction(steps: readonly StepView[]): NextAction | null {
-  // The furthest step reached decides what follows; a request the tracker queued isn't progress until someone starts it.
+/** The furthest step reached: the last one done or failed; a request the tracker queued isn't progress until someone starts it. */
+function furthest(steps: readonly StepView[]): number {
   let i = -1;
   steps.forEach((s, n) => {
     if (s.state === 'done' || s.state === 'failed') i = n;
   });
+  return i;
+}
+
+function nextAction(steps: readonly StepView[]): NextAction | null {
+  const i = furthest(steps);
   // What waits on the person leads, except a Clarify or Plan left waiting once the code has been built past it: a person
-  // who chose to implement anyway is shown what follows the build, and the waiting step keeps its own tile.
-  const needs = steps.find((s, n) => s.state === 'needs-you' && s.run && !(i >= 2 && n < i));
-  if (needs) return { kind: 'open', run: needs.run!, label: waitsFor(needs.run!) };
+  // who chose to implement anyway is shown what follows the build, and the waiting step keeps its own tile. A newer run
+  // of that step, asked for since, is what is new, and leads.
+  const needs = steps.find((s, n) => s.state === 'needs-you' && s.run && (s.newer || !(i >= 2 && n < i)));
+  if (needs) return opens(needs.run!, needs.newer ? `Open the newer ${stepWord(needs.step).toLowerCase()}` : waitsFor(needs.run!), pressFor(needs.run!));
   const running = steps.find((s) => (s.state === 'working' || s.state === 'queued') && s.run);
   if (running) return { kind: 'open', run: running.run!, label: running.state === 'working' ? 'See it work' : 'Open it' };
   if (i < 0) {
-    // Clarify is the first step; where the tracker already asked for one, its Start is the press.
-    const first = steps[0]!;
-    return first.state === 'waiting-start' && first.run ? { kind: 'open', run: first.run, label: 'Start it' } : { kind: 'start', mode: 'clarify', label: 'Clarify it', after: null };
+    // Clarify is the first step, or Plan where the item reads Ready; where the tracker already asked for it, its Start is the press.
+    const first = steps[0]!.state === 'not-needed' ? steps[1]! : steps[0]!;
+    if (first.state === 'waiting-start' && first.run) return opens(first.run, 'Start it', 'start');
+    return first.step === 'plan' ? { kind: 'start', mode: 'plan', label: 'Plan it', after: null } : { kind: 'start', mode: 'clarify', label: 'Clarify it', after: null };
   }
   const at = steps[i]!;
   const run = at.run!;
@@ -137,8 +172,8 @@ function nextAction(steps: readonly StepView[]): NextAction | null {
     case 'verify': {
       const b = branchFor(steps);
       if (!b) return { kind: 'open', run, label: 'Open the result' };
-      if (b.files.length > 0) return { kind: 'open', run, label: 'Commit the change' };
-      if ((b.commits?.length ?? 0) > 0 && !b.pushed && b.remote) return { kind: 'open', run, label: 'Push the branch' };
+      if (b.files.length > 0) return opens(run, 'Commit the change', 'commit');
+      if ((b.commits?.length ?? 0) > 0 && !b.pushed && b.remote) return opens(run, 'Push the branch', 'push');
       if (b.pushed) return { kind: 'review', run, url: reviewUrl(b.pushed.remote, b.name), branch: b.name };
       return { kind: 'open', run, label: 'Open the result' };
     }
@@ -150,6 +185,8 @@ export function stepStateText(s: StepView, now: string): string {
   switch (s.state) {
     case 'not-started':
       return 'Not started';
+    case 'not-needed':
+      return 'Not needed';
     case 'waiting-start':
       return 'Waiting for Start';
     case 'queued':
@@ -157,7 +194,7 @@ export function stepStateText(s: StepView, now: string): string {
     case 'working':
       return 'Working';
     case 'needs-you':
-      return 'Needs you';
+      return s.newer ? `A newer ${stepWord(s.step).toLowerCase()} waits` : 'Needs you';
     case 'failed':
       return 'Failed';
     case 'done':
@@ -211,3 +248,148 @@ export const remoteHost = (remote: string): string => {
     return 'your git host';
   }
 };
+
+/**
+ * Where an item stands once an AI agent has work on it, in one word the Backlog can count and a row can say: what waits
+ * on the person, else the run under way, else how far it got (planned, built, verified, and then the branch: a change to
+ * commit, a branch to push, pushed). Null where nothing is under way or reached past Clarify, so the item is still to
+ * start: a Clarify that finished, or a Plan that failed and will be planned again, leaves it there.
+ */
+export type StandKind =
+  | 'asked'
+  | 'clarifying'
+  | 'answers'
+  | 'rewrite'
+  | 'planning'
+  | 'plan-waits'
+  | 'planned'
+  | 'building'
+  | 'build-waits'
+  | 'build-failed'
+  | 'built'
+  | 'verifying'
+  | 'verify-waits'
+  | 'verify-failed'
+  | 'verified'
+  | 'to-commit'
+  | 'to-push'
+  | 'pushed';
+
+/** Where an item stands, and the run that opens on it (the same drawer the AI agents panel opens). */
+export interface Stand {
+  kind: StandKind;
+  run: Assignment;
+}
+
+/** The kinds in the order an item goes through them, so a line that counts them reads as the journey does. */
+export const STAND_ORDER: readonly StandKind[] = ['asked', 'clarifying', 'answers', 'rewrite', 'planning', 'plan-waits', 'planned', 'building', 'build-waits', 'build-failed', 'built', 'verifying', 'verify-waits', 'verify-failed', 'verified', 'to-commit', 'to-push', 'pushed'];
+
+/** A row's mark: where the item stands, in words, never an id. */
+export const STAND_MARK: Record<StandKind, string> = {
+  asked: 'Asked for by the tracker · waiting for Start',
+  clarifying: 'Being clarified',
+  answers: 'Waiting on your answers',
+  rewrite: 'Rewrite to apply',
+  planning: 'Being planned',
+  'plan-waits': 'A plan waits for you',
+  planned: 'Planned',
+  building: 'Being built',
+  'build-waits': 'Implement waits for you',
+  'build-failed': 'Implement failed',
+  built: 'Implemented · to verify',
+  verifying: 'Being verified',
+  'verify-waits': 'Verify waits for you',
+  'verify-failed': 'Verify failed',
+  verified: 'Verified',
+  'to-commit': 'Verified · change to commit',
+  'to-push': 'Verified · branch to push',
+  pushed: 'Pushed',
+};
+
+/** How many items stand somewhere, as one part of the Backlog's line: "2 planned", "1 change to commit". */
+export function standCount(kind: StandKind, n: number): string {
+  const one = n === 1;
+  switch (kind) {
+    case 'asked':
+      return `${n} waiting for Start`;
+    case 'clarifying':
+      return `${n} being clarified`;
+    case 'answers':
+      return `${n} waiting on your answers`;
+    case 'rewrite':
+      return `${n} with a rewrite to apply`;
+    case 'planning':
+      return `${n} being planned`;
+    case 'plan-waits':
+      return one ? '1 plan waits for you' : `${n} plans wait for you`;
+    case 'planned':
+      return `${n} planned`;
+    case 'building':
+      return `${n} being built`;
+    case 'build-waits':
+      return `${n} waiting for you in Implement`;
+    case 'build-failed':
+      return `${n} whose Implement failed`;
+    case 'built':
+      return `${n} implemented, to verify`;
+    case 'verifying':
+      return `${n} being verified`;
+    case 'verify-waits':
+      return `${n} waiting for you in Verify`;
+    case 'verify-failed':
+      return `${n} whose Verify failed`;
+    case 'verified':
+      return `${n} verified`;
+    case 'to-commit':
+      return one ? '1 change to commit' : `${n} changes to commit`;
+    case 'to-push':
+      return one ? '1 branch to push' : `${n} branches to push`;
+    case 'pushed':
+      return `${n} pushed`;
+  }
+}
+
+/** What a run that waits on the person waits for, as a stand. */
+function waitingKind(step: Step, a: Assignment): StandKind | null {
+  // What waits is said by what it is, whichever step it came from: answers, then a rewrite of the item, then the step.
+  if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return 'answers';
+  if (rewriteWaits(a)) return 'rewrite';
+  if (step === 'clarify') return a.proposals.some(pending) ? 'rewrite' : null;
+  return step === 'plan' ? 'plan-waits' : step === 'implement' ? 'build-waits' : 'verify-waits';
+}
+
+const RUNNING: Record<Step, StandKind> = { clarify: 'clarifying', plan: 'planning', implement: 'building', verify: 'verifying' };
+
+/** Where an item stands, from its journey; null where it is still to start (see `StandKind`). */
+export function standOf(j: Journey): Stand | null {
+  const n = j.next;
+  // What the next action opens, while it isn't a finished step: a run that waits on the person, one under way, or a
+  // request the tracker made that waits for Start.
+  const open = n?.kind === 'open' ? j.steps.find((s) => s.run?.id === n.run.id && s.state !== 'done' && s.state !== 'failed') : undefined;
+  if (open?.run) {
+    if (open.state === 'waiting-start') return { kind: 'asked', run: open.run };
+    if (open.state === 'working' || open.state === 'queued') return { kind: RUNNING[open.step], run: open.run };
+    const k = open.state === 'needs-you' ? waitingKind(open.step, open.run) : null;
+    if (k) return { kind: k, run: open.run };
+  }
+  const i = furthest(j.steps);
+  if (i < 0) return null;
+  const at = j.steps[i]!;
+  const run = at.run!;
+  switch (at.step) {
+    case 'clarify':
+      return null;
+    case 'plan':
+      // A failed Plan, or one that wrote no plan, leaves the item to be planned again.
+      return at.state === 'done' && run.plan ? { kind: 'planned', run } : null;
+    case 'implement':
+      return { kind: at.state === 'failed' ? 'build-failed' : 'built', run };
+    case 'verify': {
+      if (at.state === 'failed') return { kind: 'verify-failed', run };
+      const b = branchFor(j.steps);
+      if (b?.files.length) return { kind: 'to-commit', run };
+      if (b?.commits?.length && !b.pushed && b.remote) return { kind: 'to-push', run };
+      return { kind: b?.pushed ? 'pushed' : 'verified', run };
+    }
+  }
+}

@@ -514,7 +514,7 @@ describe("the sample's assignments", () => {
   it('runs a new assignment through the scripted runner, and plays Apply as a sample write that leaves this computer untouched', async () => {
     const s = sampleQueue(fixtureExecute().execute, { delay: 1 });
     await s.ready;
-    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' });
+    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'codex' });
     for (let i = 0; i < 50 && s.queue.get(a.id).state === 'working'; i++) await new Promise((r) => setTimeout(r, 10));
     const done = s.queue.get(a.id);
     expect(done.state).toBe('needs-you');

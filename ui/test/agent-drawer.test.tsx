@@ -217,23 +217,29 @@ describe('a finished plan', () => {
     expect(document.querySelector(`[data-card-agent][data-agent-open="${SAMPLE_IDS.plan}"]`)).toBeNull();
   }, 20_000);
 
-  it('keeps Apply the one accent control while a proposal still waits: the next step is a plain button until then', async () => {
+  it('leads with Review and apply while a change waits, and offers the next step only once each is applied or dismissed (#709)', async () => {
     await open(drawerAt(SAMPLE_IDS.proposals), { assignments: fixtureAssignments({ delay: 0 }) });
     const aside = await screen.findByRole('complementary', undefined, { timeout: 4000 });
-    // This Plan wrote no plan, so the next step is the plan, never Implement from nothing (#709).
+    const review = await within(aside).findByRole('button', { name: 'Review and apply' });
+    expect(review.classList.contains('btn--accent')).toBe(true);
+    expect(within(aside).getByRole('heading', { name: 'Rewrite to apply' })).toBeTruthy();
+    // Nothing after it is offered while the change waits: Apply is the next press.
+    expect(aside.querySelector('[data-agent-next]')).toBeNull();
+    expect(aside.querySelector('[data-plan-line="none"]')!.textContent).toBe('Build plan: not written by this run, so there is nothing to implement from yet.');
+    await userEvent.click(review);
+    const apply = aside.querySelector<HTMLElement>('[data-apply]')!;
+    await waitFor(() => expect(document.activeElement).toBe(apply));
+    // Dismissed, the step that follows appears: the plan, never Implement from nothing.
+    await userEvent.click(within(aside).getByRole('button', { name: /^Dismiss/ }));
     const next = await waitFor(() => {
       const n = aside.querySelector<HTMLElement>('[data-agent-next="plan"]');
       expect(n).not.toBeNull();
       return n!;
     });
     expect(aside.querySelector('[data-agent-next="implement"]')).toBeNull();
-    expect(aside.querySelector('[data-plan-line="none"]')!.textContent).toBe('Build plan: not written by this run, so there is nothing to implement from yet.');
     const build = within(next).getByRole('button', { name: /^Write the plan/ });
     expect(build.querySelector('[data-agent-mark]')).not.toBeNull();
-    expect(build.classList.contains('btn--accent')).toBe(false);
-    const accents = [...aside.querySelectorAll<HTMLElement>('.btn--accent')];
-    expect(accents.length).toBeGreaterThan(0);
-    for (const b of accents) expect(b.textContent).toMatch(/^Apply /);
+    expect(within(aside).queryByRole('button', { name: 'Review and apply' })).toBeNull();
   }, 20_000);
 
   it('says when the plan is not kept where the toil project keeps plans, and keeps it privately on a press', async () => {
@@ -428,7 +434,8 @@ describe("the board card's agent row", () => {
     const now = (key: string) => rows.get(key)!.querySelector('.card-agent__now')!.textContent;
     expect(now('PAY-104')).toBe('Reading the code reviews linked to PAY-104');
     expect(now('PAY-103')).toMatch(/^Codex asks: The plan charges through the vault's token/);
-    expect(now('PAY-102')).toBe('Waiting for you: 1 to apply');
+    // Its plan proposes new acceptance criteria in its description: a rewrite of the item, named as one on every screen (#709).
+    expect(now('PAY-102')).toBe('Rewrite to apply');
     expect(now('PAY-101')).toMatch(/^Failed: Stopped at the time limit of 20 minutes/);
     expect(now('PAY-107')).toBe('Asked for on the tracker. Waiting for you to start it.');
     // A done item with no agent on it carries no row, and the card's menu still gives it to one.
@@ -448,11 +455,15 @@ describe('the assign form', () => {
     return screen.findByRole('dialog', { name: 'Send to AI agent' });
   };
 
-  it('offers Clarify, Plan, Implement, Verify and Investigate in that order, starting on Clarify, and shows what Toil UI found before Start', async () => {
+  it('offers Clarify, Plan, Implement, Verify and Investigate in that order, on the next unfinished step with where each stands, and shows what Toil UI found before Start', async () => {
     const dialog = await formOn(fixtureAssignments({ delay: 0 }), 'PAY-103');
     const steps = within(dialog).getByRole('radiogroup', { name: /What should it do|Step/ });
     expect(within(steps).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['clarify', 'plan', 'implement', 'verify', 'investigate']);
-    expect((within(steps).getByRole('radio', { name: /^Clarify/ }) as HTMLInputElement).checked).toBe(true);
+    // PAY-103's build waits on an answer, so the start screen opens on Implement and says so (#709).
+    expect((within(steps).getByRole('radio', { name: /^Implement/ }) as HTMLInputElement).checked).toBe(true);
+    expect(dialog.querySelector('[data-step-choice="implement"]')!.hasAttribute('data-step-next')).toBe(true);
+    expect(dialog.querySelector('[data-step-choice="implement"] [data-step-done]')!.textContent).toBe('Waiting on your answer');
+    await userEvent.click(within(steps).getByRole('radio', { name: /^Clarify/ }));
     // Clarify goes on to the plan unless this run says otherwise (principle 13: the default is on, and changeable here).
     expect((within(dialog).getByRole('checkbox', { name: 'Also write the build plan (this run only)' }) as HTMLInputElement).checked).toBe(true);
     // PAY-103 waits on PAY-102, which isn't done.

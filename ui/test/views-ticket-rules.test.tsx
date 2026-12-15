@@ -125,7 +125,7 @@ describe('the rule rows on an item (#657)', () => {
     await go(window.location.hash);
     const card = await waitFor(() => screen.getByRole('article', { name: /Proposal: Rewrite the acceptance criteria of PAY-103/ }), { timeout: 4000 });
     expect(document.querySelector('[data-assignment-rule]')!.textContent).toBe('To meet the ticket rule Acceptance criteria as a checklist.');
-    expect(document.querySelector('[data-assignment-lead]')!.textContent).toBe('Nothing has changed yet. Review the proposal below and apply it.');
+    expect(document.querySelector('[data-assignment-lead]')!.textContent).toBe('Nothing has changed yet: the rewrite waits for you to apply it.');
     // The run's times and figures are one press in.
     expect(document.querySelector('[data-assignment-run]:not([open])')!.textContent).toMatch(/Created .*sample figures/);
     // Under the title: the field table, by its plain name, then Apply; the command and its advice are in a closed disclosure, never in red.
@@ -146,7 +146,7 @@ describe('the rule rows on an item (#657)', () => {
     const sections = [...document.querySelectorAll('#assign-proposals, #assign-questions, #assign-report')].map((h) => h.id);
     expect(sections).toEqual(['assign-proposals', 'assign-questions', 'assign-report']);
     // The head already says nothing has changed, so the lede doesn't say it again.
-    expect(document.querySelector('[data-assignment-lead]')!.textContent).toBe('Nothing has changed yet. Review the proposal below and apply it.');
+    expect(document.querySelector('[data-assignment-lead]')!.textContent).toBe('Nothing has changed yet: the rewrite waits for you to apply it.');
     expect(document.querySelector('section.proposals > p.note')!.textContent).toMatch(/^Each change the agent proposes\. $/);
     expect(document.body.textContent).not.toContain('Nothing changes in Jira');
     expect(card.querySelector('.proposal-reason')).toBeNull();

@@ -177,14 +177,15 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
               {tabs.map((t) => (
                 <li key={t.id}>
                   {/* With a count, the tab's name is one plain phrase, "Backlog, 12 blocked", in every reader. The space before the count is
-                      what lets the visible "Backlog 12" match that name; the tab's flex gap draws it, so it adds nothing on screen. */}
+                      what lets the visible "Backlog 12 blocked" match that name; the tab's flex gap draws it, so it adds nothing on screen. */}
                   <a href={t.href} id={`tab-${t.id}`} aria-current={t.id === tab ? 'page' : undefined} data-tab={t.id} title={t.title} aria-label={t.count && t.count.n > 0 ? `${t.label}, ${t.count.n} ${t.count.label}` : undefined}>
                     {t.label}
                     {t.count && t.count.n > 0 && (
                       <>
                         {' '}
-                        <span className={`tab-count tab-count--${t.count.tone}`} title={`${t.count.n} ${t.count.label}${t.count.why ? `: ${t.count.why}` : ''}`}>
-                          {t.count.n}
+                        {/* The badge says what it counts, "3 blocked", so nobody has to guess which of the page's figures it is (#709). */}
+                        <span className={`tab-count tab-count--${t.count.tone}`} title={`${t.count.n} ${t.count.label}${t.count.why ? `: ${t.count.why}` : ''}`} data-tab-count={t.count.label}>
+                          {t.count.n} {t.count.label}
                         </span>
                       </>
                     )}
@@ -375,8 +376,8 @@ function AgentsButton({ wide }: { wide: boolean }) {
   return (
     <>
       {/* No hover: the button's words are already the screen's name, AI agents (#709). */}
-      {/* The name comes from what it shows, the count read once with its words ("AI agents 5 waiting on you"): a hidden count
-          and a separate ", 5 waiting on you" read as "AI agents 5 , 5 waiting on you", and a name set whole no longer
+      {/* The name comes from what it shows, the count read once with its words ("AI agents 5 need you"): a hidden count
+          and a separate ", 5 need you" read as "AI agents 5 , 5 need you", and a name set whole no longer
           matched the visible text (WCAG 2.5.3). */}
       <Button className="btn btn--secondary agents-open" onPress={() => (wide ? setSide(!side) : setOpen(true))} aria-expanded={wide ? side : undefined} data-agents-open="">
         {/* Its whole word at every width: on a phone it takes a row of its own under Ask, rather than shrinking to "AI". */}
@@ -386,8 +387,10 @@ function AgentsButton({ wide }: { wide: boolean }) {
           <>
             {/* The spaces are for the name only: a flex row draws no space-only text, and the gap already sets the count apart. */}
             {' '}
-            <span className="tab-count">{summary.needsYou}</span>{' '}
-            <span className="sr-only">waiting on you</span>
+            {/* The count says what it counts, on screen as to a reader: "2 need you" (#709). */}
+            <span className="tab-count" data-agents-count="">
+              {summary.needsYou} {summary.needsYou === 1 ? 'needs' : 'need'} you
+            </span>
           </>
         )}
       </Button>

@@ -23,7 +23,7 @@ const t = (e: Partial<AssignmentEvent>, mine = false) => transitionOf(event(e), 
 describe('which changes notify', () => {
   it('turns an end state into one line on why, in plain words', () => {
     expect(t({ questions: 1 })).toMatchObject({ notable: 'needs-you', why: 'asked a question', agent: 'Codex' });
-    expect(t({ questions: 2, pending: 3 })!.why).toBe('asked 2 questions, 3 proposals to review');
+    expect(t({ questions: 2, pending: 3 })!.why).toBe('asked 2 questions, 3 changes to apply');
     expect(t({ stop: 'injection' })!.why).toMatch(/looked like an instruction/);
     expect(t({ state: 'done' })).toMatchObject({ notable: 'done', why: 'finished' });
     // A usage-cap stop on an assignment recorded before caps were removed reads as any other failure.
@@ -167,9 +167,9 @@ describe('in the page', () => {
     await new Promise((r) => setTimeout(r, 50));
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.title = 'Toil UI';
-    await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' });
+    await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'codex' });
     await within(notices).findByText('Codex needs you', { selector: 'strong' }, { timeout: WINDOW_MS + 5000 });
-    expect(within(notices).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^Jira PAY-103 Charge a stored token: asked a question, 1 proposal to review$/)]);
+    expect(within(notices).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^Jira PAY-102 Store tokens in the vault: a change to apply$/)]);
     expect(document.title).toBe('(1) Toil UI');
     hidden.mockReturnValue('visible');
     document.dispatchEvent(new Event('visibilitychange'));

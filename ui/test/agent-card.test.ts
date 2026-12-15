@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { cardAssignment, doingNow, firstSentence, leftToDo, nextStep, stepLabel, tellsOnCard } from '../src/assign/card.ts';
 import type { Assignment, AssignmentEvent, Branch } from '../src/assign/model.ts';
-import { SAMPLE_IDS, SAMPLE_REMOTE, fixtureAssignments, sampleQueue } from '../src/fixtures/assignments.ts';
+import { SAMPLE_IDS, SAMPLE_REMOTE, clarifyQuestions, fixtureAssignments, sampleBranch, sampleFiles, samplePlanText, sampleQueue } from '../src/fixtures/assignments.ts';
+import type { WorkItem } from '../src/toil.ts';
 
 /**
  * What a board card says about the agent on its item (#697, src/assign/card.ts), and the sample the views and the
@@ -200,15 +201,41 @@ describe('the sample', () => {
     expect((await settled(queue, check.id)).summary).toMatchObject({ outcome: expect.any(String), toCheck: expect.arrayContaining([expect.any(String)]) });
   });
 
-  it('writes a plan with the proposals a plan makes, kept where the toil project keeps plans', async () => {
+  it('writes a plan, kept where the toil project keeps plans, and with nothing to apply: it is planned (#709)', async () => {
     const queue = await ready();
     const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'claude' });
     const done = await settled(queue, a.id);
     expect(done.plan).toMatchObject({ storage: 'repo', name: 'plans/PAY-107.md', text: expect.stringContaining('PAY-107') });
     expect(done.summary).toMatchObject({ outcome: 'done' });
-    expect(done.proposals.length).toBeGreaterThan(0);
+    expect(done).toMatchObject({ state: 'done', proposals: [], questions: [] });
+    // The plan talks about the card-payments gateway's own code, never a placeholder question.
+    expect(done.plan!.text).toMatch(/src\//);
     // A build of the same item now finds its plan.
     expect((await queue.findings({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement' })).some((f) => f.kind === 'no-plan')).toBe(false);
+  });
+
+  it('keeps the plan that also suggests criteria for the one item that has none, PAY-102', async () => {
+    const queue = await ready();
+    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'claude' });
+    const done = await settled(queue, a.id);
+    expect(done.state).toBe('needs-you');
+    expect(done.proposals.map((p) => p.title)).toEqual(['Add acceptance criteria to PAY-102']);
+    expect(done.questions).toEqual([]);
+  });
+
+  it("talks about each sample Toil project's own code: a shop's folders for sample-team, files named for the item (#709)", () => {
+    const wishlist = { id: 'gh:imagile/shop#9', title: 'Wishlist for guests', source: { area: 'github', key: '#9' } } as unknown as WorkItem;
+    expect(sampleFiles('sample-team', wishlist)).toEqual({ code: 'src/wishlist/wishlist-guests.ts', test: 'test/wishlist/wishlist-guests.test.ts' });
+    expect(sampleFiles('sample-team', { title: 'Gift receipts for orders with a gift message' }).code).toMatch(/^src\/orders\//);
+    expect(sampleFiles('card-payments', { title: 'Refund rounding is off by a cent' }).code).toBe('src/gateway/refund.ts');
+    const plan = samplePlanText(wishlist, 'sample-team');
+    expect(plan).toContain('src/wishlist/wishlist-guests.ts');
+    expect(plan).not.toMatch(/gateway|card/);
+    expect(clarifyQuestions(wishlist, [], 'sample-team')[1]!.source).toBe('shop/src/wishlist');
+    expect(JSON.stringify(clarifyQuestions(wishlist, [], 'sample-team'))).not.toMatch(/card|payment/i);
+    const b = sampleBranch('sample-team', 'shop', wishlist);
+    expect(b.files.map((f) => f.path)).toEqual(['src/wishlist/wishlist-guests.ts', 'test/wishlist/wishlist-guests.test.ts']);
+    expect(b.diff).not.toMatch(/refund/);
   });
 
   it('takes an answer to the seeded question and runs the same assignment again with it', async () => {

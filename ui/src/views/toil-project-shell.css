@@ -68,7 +68,7 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 .toil-project-tabs a:hover { background: var(--surface); }
 /* The chosen tab's underline is motion.css's [data-tab-ink], one bar that slides between tabs. */
 .toil-project-tabs a[aria-current="page"] { font-weight: 600; }
-.tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--warn); color: var(--bg); font-size: 0.75rem; font-weight: 700; line-height: 1.4; }
+.tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--warn); color: var(--bg); font-size: 0.75rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .agents-open { flex: none; gap: 0.4rem; margin-bottom: 0.25rem; font-weight: 600; }
 
 /* Team's three pages: one segmented control, the page showing pressed in. */

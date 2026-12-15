@@ -207,6 +207,10 @@ a.journey__open:focus-visible { outline: 2px solid var(--focus); outline-offset:
 .journey__state { font-size: 0.85rem; }
 .journey__step--not-started .journey__open { border-style: dashed; background: transparent; }
 .journey__step--not-started .journey__state { color: var(--muted); }
+/* A step the item never needed (Clarify on an item that reads Ready): no frame at all, so it never reads as one still to come. */
+.journey__step--not-needed .journey__open { border-color: transparent; background: transparent; color: var(--muted); }
+.journey__step--not-needed .journey__state { overflow-wrap: normal; word-break: keep-all; }
+.journey__step--not-needed .journey__state .info-trigger { vertical-align: middle; }
 .journey__step--needs-you .journey__open, .journey__step--waiting-start .journey__open { background: var(--tint-warn); border-color: var(--edge-warn); }
 .journey__step--working .journey__open, .journey__step--queued .journey__open { background: var(--tint-info); border-color: var(--edge-info); }
 .journey__step--done .journey__open { background: var(--tint-ok); border-color: var(--edge-ok); }
@@ -215,9 +219,23 @@ a.journey__open:focus-visible { outline: 2px solid var(--focus); outline-offset:
 .journey__steps--compact { gap: 0.35rem; }
 .journey__steps--compact .journey__open { padding: 0.3rem 0.45rem; font-size: 0.8rem; }
 .journey__steps--compact .journey__state { font-size: 0.75rem; }
+/* A step's name never breaks inside its word ("Implemen/t"): on a narrow drawer the compact tiles give up padding instead. */
+.journey__name { overflow-wrap: normal; word-break: keep-all; hyphens: none; }
 .journey__next { margin: 0; }
 .journey__review, .journey__failure { margin: 0; }
 .journey__earlier-run { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 @media (max-width: 40rem) {
   .journey__steps:not(.journey__steps--compact) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .journey__steps--compact { gap: 0.25rem; }
+  .journey__steps--compact .journey__open { padding: 0.3rem 0.3rem; font-size: 0.75rem; }
+}
+
+/*
+ * A start screen with a pinned footer scrolls inside its own frame (#709): the footer then sits on the frame's bottom
+ * edge with nothing of the form showing beneath it, and every choice above it (the last agent in the list included)
+ * scrolls clear of it, with room kept for it when one is focused.
+ */
+.feedback-modal:has(.assign-actions--sticky) { max-height: calc(100dvh - 4rem); overflow-y: auto; overscroll-behavior: contain; scroll-padding-bottom: 5rem; }
+@media (max-width: 480px) {
+  .feedback-modal:has(.assign-actions--sticky) { max-height: calc(100dvh - 1.5rem); }
 }

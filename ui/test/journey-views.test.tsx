@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AssignmentsApi } from '../src/assign/model.ts';
 import { SAMPLE_IDS, fixtureAssignments } from '../src/fixtures/assignments.ts';
+import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { item, open, resetBrowserState, violations } from './views-kit.tsx';
 
 /**
@@ -95,6 +96,72 @@ describe('the start screen', () => {
     // PAY-101's build failed, so Implement is next, and the Plan finished.
     expect((within(steps).getByRole('radio', { name: /^Implement/ }) as HTMLInputElement).checked).toBe(true);
     expect(within(steps).getByRole('radio', { name: /^Plan/ }).closest('label')!.querySelector('[data-step-done]')!.textContent).toMatch(/^Done (\d\d:\d\d|\d+ \w+) · run again$/);
+  }, 20_000);
+});
+
+describe('the strip on the item page, once a step ran (#709)', () => {
+  const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('sits right under the title once any step has run, and after the ready check before any has', async () => {
+    await open(item('card-payments', 'corp-jira:PAY-101'), { assignments: fixtureAssignments({ delay: 0 }) });
+    let { part } = await strip();
+    expect(before(part, document.querySelector('.readiness-panel')!)).toBe(true);
+    expect(before(document.querySelector('h1')!, part)).toBe(true);
+    resetBrowserState();
+    document.body.innerHTML = '';
+    await open(item('card-payments', 'corp-jira:PAY-106'), { assignments: fixtureAssignments({ delay: 0 }) });
+    ({ part } = await strip());
+    expect(before(document.querySelector('.readiness-panel')!, part)).toBe(true);
+  }, 20_000);
+});
+
+describe('a Clarify on an item that reads Ready, and a rewrite once applied (#709)', () => {
+  it('reads Clarify as not needed, apart from not started, with why one hover away', async () => {
+    // Ready by every check and the ticket rules, read: until the rules are read, nobody can say it was not needed.
+    await open(item('card-payments', 'corp-jira:PAY-101'), { assignments: fixtureAssignments({ delay: 0 }), rules: fixtureStandards() });
+    const { steps } = await strip();
+    const clarify = await waitFor(() => {
+      const c = steps.querySelector<HTMLElement>('[data-journey-step="clarify"]')!;
+      expect(c.className).toContain('journey__step--not-needed');
+      return c;
+    });
+    expect(clarify.querySelector('.journey__state')!.textContent).toMatch(/^Not needed/);
+    expect(within(clarify).getByRole('button', { name: /a step not needed/i })).toBeTruthy();
+  }, 20_000);
+
+  it('says the rewrite was applied once it is, and drops what to read before applying it', async () => {
+    const api = fixtureAssignments({ delay: 0 });
+    const c = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'clarify', adapter: 'codex' });
+    await settle(api, c.id);
+    await api.interview!(c.id, [{ kind: 'accept', text: '' }, { kind: 'accept', text: '' }, { kind: 'edit', text: 'Refunds' }]);
+    await settle(api, c.id);
+    await open(`#/project/card-payments/board?agent=${c.id}`, { assignments: api });
+    const aside = await screen.findByRole('complementary', { name: 'Retry declined charges once' }, { timeout: 4000 });
+    await within(aside).findByRole('heading', { name: 'Rewrite to apply' });
+    expect(aside.textContent).toContain('Read the rewrite before you apply it.');
+    // Implement waits until the rewrite is applied or dismissed.
+    expect(aside.querySelector('[data-agent-next]')).toBeNull();
+    await userEvent.click(aside.querySelector<HTMLElement>('[data-apply]')!);
+    await within(aside).findByRole('heading', { name: 'Rewrite applied' }, { timeout: 4000 });
+    expect(aside.querySelector('[data-rewrite-applied]')!.textContent).toBe('Rewrite applied.');
+    expect(aside.textContent).not.toContain('Rewrite ready.');
+    expect(aside.textContent).not.toContain('Read the rewrite before you apply it.');
+  }, 20_000);
+});
+
+describe('a next action that names a press in the drawer (#709)', () => {
+  it('opens the drawer scrolled to Commit, with focus on it', async () => {
+    const api = fixtureAssignments({ delay: 0 });
+    const v = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-104', mode: 'verify', adapter: 'codex', consent: true });
+    await settle(api, v.id);
+    await open(item('card-payments', 'corp-jira:PAY-104'), { assignments: api });
+    const { part } = await strip();
+    const next = await within(part).findByRole('link', { name: 'Commit the change' });
+    expect(next.getAttribute('href')).toMatch(/[?&]press=commit\b/);
+    await userEvent.click(next);
+    const aside = await screen.findByRole('complementary', { name: 'Refund total rounds half-cents down' }, { timeout: 4000 });
+    const commit = await within(aside).findByRole('button', { name: 'Commit' }, { timeout: 4000 });
+    await waitFor(() => expect(document.activeElement).toBe(commit), { timeout: 4000 });
   }, 20_000);
 });
 

@@ -31,7 +31,7 @@
  * is three fewer cabinets than the filing policy asked for.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { ChevronRightIcon } from '../components/icons.tsx';
 import { ItemRow } from '../components/items.tsx';
@@ -64,7 +64,8 @@ import { OpenPanel, StatusChip, mixedTrackers } from '../components/bits.tsx';
 import { BulkResultLine, FunnelStep, LabelDialog, LabelMenu, PickBox, PickedBar, saidOf, useClarificationLabel, type Said } from '../components/clarify-funnel.tsx';
 import { useAssignments } from '../assign/live.ts';
 import { assignmentHref } from '../assign/views.tsx';
-import { CLARIFY_WAIT_WORDS, clarifyWaits, type ClarifyWait } from '../assign/start.ts';
+import { CLARIFY_WAIT_WORDS, clarifyWaits, standsOf, type ClarifyWait } from '../assign/start.ts';
+import { STAND_MARK, STAND_ORDER, standCount, type Stand, type StandKind } from '../assign/journey.ts';
 import { asWritten, useCarries } from '../labelled.ts';
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -174,7 +175,7 @@ function WhyCell({ readiness, ruleRef }: { readiness: Readiness; ruleRef: string
  * checkbox column, first, where the list holds items that need more detail; `handedOff` says which items carry the
  * clarification label, which the verdict's cell says under the verdict, as the item's place in the funnel.
  */
-const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Line) => boolean, waitOf: (l: Line) => (ClarifyWait & { href: string }) | null, pick: Column<Line> | null): Array<Column<Line>> => [
+const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Line) => boolean, waitOf: (l: Line) => (ClarifyWait & { href: string }) | null, standAt: (l: Line) => (Stand & { href: string }) | null, pick: Column<Line> | null): Array<Column<Line>> => [
   ...(pick ? [pick] : []),
   { header: 'Item', label: 'Item', rowHeader: true, cell: (l) => <BacklogItem item={l.item} tracker={tracker} /> },
   {
@@ -182,13 +183,20 @@ const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Lin
     label: 'Verdict',
     cell: (l) => {
       const wait = waitOf(l);
+      const stand = wait ? null : standAt(l);
       return (
         <span className="verdict-cell">
           <VerdictText verdict={l.readiness.verdict} />
-          {/* Its Clarify waits on the person: said where it is, as the button that opens that run (principle 11). */}
+          {/* Its Clarify waits on the person, or an AI agent took it further: said where it is, as the button that opens
+              that run, the route the AI agents panel takes (principle 11). */}
           {wait ? (
             <NavButton href={wait.href} size="sm" className="clarify-wait" data-clarify-wait={wait.kind}>
               {CLARIFY_WAIT_WORDS[wait.kind]}
+              <span className="sr-only"> for {shortKey(l.item)}</span>
+            </NavButton>
+          ) : stand ? (
+            <NavButton href={stand.href} size="sm" className="clarify-wait" data-agent-stand={stand.kind}>
+              {STAND_MARK[stand.kind]}
               <span className="sr-only"> for {shortKey(l.item)}</span>
             </NavButton>
           ) : (
@@ -230,7 +238,7 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
     const allowed = where.length === 0 ? null : new Set(ins.narrow(where).items.map((i) => i.id));
     return toilProject.items.flatMap((item, i) => (allowed && !allowed.has(item.id) ? [] : [{ item, readiness: all[i]!, assignee: asMapped(toilProject.people ?? [], item.source.area, item.assignee) }]));
   }, [toilProject, settings, ins, filters]);
-  const open = lines.filter((l) => l.item.statusCategory !== 'DONE');
+  const open = useMemo(() => lines.filter((l) => l.item.statusCategory !== 'DONE'), [lines]);
   const reading = rules?.reading.state === 'read' ? rules.reading : null;
 
   // Each section's count: what it holds, or a dash where nothing has been read yet (principle 12).
@@ -313,14 +321,26 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
  * only those still to do, so it says "ready to start", and when the two differ its (i) says why.
  */
 function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; settings: ReadinessSettings }) {
-  const { toilProject, startReady, rules } = useData();
+  const { toilProject, startReady, rules, assignments: agentsApi } = useData();
   const plain = usePlain();
   // What the last press for many items came to (Plan N, or Clarify with AI agent from the picked bar): one place, in the flow.
-  const [said, setSaid] = useState<Said | null>(null);
+  // Each is said under the stage that was pressed: Clarify's under Needs more detail, Plan's under Ready (#709).
+  const [said, setSaidAt] = useState<{ stage: 'detail' | 'ready'; said: Said } | null>(null);
+  const setSaid = (next: Said | null) => setSaidAt(next ? { stage: 'ready', said: next } : null);
+  const setClarifySaid = (next: Said | null) => setSaidAt(next ? { stage: 'detail', said: next } : null);
   const [starting, setStarting] = useState(false);
   // The Toil project's runs, for the items whose Clarify waits on the person, and the agent Plan N would ask.
-  const { list: assigned } = useAssignments(toilProject.name);
+  const { list: assigned, error: assignedError } = useAssignments(toilProject.name);
   const waits = useMemo(() => (assigned ? clarifyWaits(assigned.assignments) : new Map<string, ClarifyWait>()), [assigned]);
+  // Where each open item stands with the AI agents (./assign/journey.ts): planned, built, a change to commit, pushed. Until
+  // the runs are read nobody knows, so no item is claimed ready to start (principle 12); with no agent runs at all, none has one.
+  const agentsOn = Boolean(agentsApi && !agentsApi.disabled);
+  const runsRead = !agentsOn || assigned !== null;
+  const stands = useMemo(() => {
+    if (!assigned) return new Map<string, Stand>();
+    const verdicts = new Map(open.map((l) => [l.item.id, l.readiness.verdict]));
+    return standsOf(assigned.assignments, open.map((l) => l.item.id), (id) => verdicts.get(id) === 'ready');
+  }, [assigned, open]);
   const planner = assigned ? (assigned.adapters.find((a) => a.name === assigned.preferred && !a.problem)?.label ?? null) : null;
   const { filters, query, hrefWith } = useAddress();
   // A ticket rule's line drills here: the list keeps only the items that miss it.
@@ -340,7 +360,14 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   // The verdicts count what the list holds before a verdict narrows it, so each figure is the rows its button keeps.
   const totals = tally(lines.filter((l) => inScope(l) && l.item.statusCategory !== 'DONE').map((l) => l.readiness));
   // Ready to start means not started yet: an item already in progress is ready, but there is nothing to start (#721).
-  const slated = open.filter((l) => l.readiness.verdict === 'ready' && l.item.statusCategory === 'TODO');
+  const readyTodo = open.filter((l) => l.readiness.verdict === 'ready' && l.item.statusCategory === 'TODO');
+  // Ready to start means no AI agent has work on it yet either; the rest are further along, said on a line of their own.
+  const slated = runsRead ? readyTodo.filter((l) => !stands.has(l.item.id)) : [];
+  const further = readyTodo.filter((l) => stands.has(l.item.id));
+  const furtherBy = STAND_ORDER.flatMap((k): Array<[StandKind, Stand[]]> => {
+    const at = further.map((l) => stands.get(l.item.id)!).filter((s) => s.kind === k);
+    return at.length ? [[k, at]] : [];
+  });
   const plan = { id: planId(slated.map((l) => l.item)), items: slated.map((l) => l.item.id) };
   const narrowed = (l: Line) => (!verdict || l.readiness.verdict === verdict) && (!ruleRef || !missingRule || missingRule.has(l.item.id));
   const shown = lines.filter((l) => inScope(l) && narrowed(l));
@@ -359,8 +386,10 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   const withRule = (ref: string | null) => hrefWith((q) => (ref ? q.set('rule', ref) : q.delete('rule')));
   const calls = [...toilProject.calls.toilProject, ...toilProject.calls.work];
   // Why nothing would start: no item passes, or every one that does has started already (UI-17), so the two counts agree.
-  const startedReady = open.filter((l) => l.readiness.verdict === 'ready').length - slated.length;
-  const nothing = startedReady > 0
+  const startedReady = open.filter((l) => l.readiness.verdict === 'ready').length - readyTodo.length;
+  const nothing = further.length > 0 && startedReady === 0
+    ? `Every ready item still to do is further along with an AI agent already, so nothing is left to plan. The line below says where each stands.`
+    : startedReady > 0
     ? `${count(startedReady, 'ready item')} ${startedReady === 1 ? 'has' : 'have'} started already, so nothing is left to start. The list below says what each other item is missing.`
     : 'No item still to do is ready, so nothing would be slated. The list below says what each one is missing.';
 
@@ -389,7 +418,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const now = (l: Line) => asWritten(toilProject.name, label, l.item);
   // An item whose Clarify waits is opened, not clarified or labelled again, so it has no checkbox.
-  const pickable = shown.filter((l) => l.readiness.verdict === 'thin' && l.item.statusCategory !== 'DONE' && !waitingOn(l));
+  const pickable = shown.filter((l) => l.readiness.verdict === 'thin' && l.item.statusCategory !== 'DONE' && !waitingOn(l) && !(stands.get(l.item.id) && stands.get(l.item.id)!.kind !== 'asked'));
   // Only what the list shows can be acted on: a pick the filters have since hidden is left out of the bar.
   const pickedLines = pickable.filter((l) => picked.has(l.item.id));
   const pickOne = (id: string, on: boolean) =>
@@ -464,6 +493,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
           </FunnelStep>
           <FunnelStep
             step="detail"
+            below={said?.stage === 'detail' ? <BulkResultLine said={said.said} /> : null}
             name="Needs more detail"
             action={
               toClarify.length > 0 || firstOnYou ? (
@@ -511,6 +541,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
           </FunnelStep>
           <FunnelStep
             step="ready"
+            below={said?.stage === 'ready' ? <BulkResultLine said={said.said} /> : null}
             name="Ready"
             action={
               slated.length > 0 ? (
@@ -549,14 +580,35 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
               ) : undefined
             }
           >
-            <span id="slate" title={slated.length ? `Plan ${plan.id}` : undefined} data-slate="">
-              {slated.length ? `${slated.length} ready to start` : 'Nothing ready to start'}
-            </span>
+            {runsRead ? (
+              <span id="slate" title={slated.length ? `Plan ${plan.id}` : undefined} data-slate="">
+                {slated.length ? `${slated.length} ready to start` : 'Nothing ready to start'}
+              </span>
+            ) : (
+              // Which ready items an agent already has is unknown until the runs are read: a dash, never a count (principle 12).
+              <span id="slate" data-slate="unread">
+                <Unread /> ready to start{assignedError ? `: couldn't read the AI agents' work, ${assignedError}` : ": the AI agents' work isn't read yet"}
+              </span>
+            )}
             {/* Why nothing is slated is an explanation, so it is the line's (i) (#657). */}
-            {slated.length === 0 && (
+            {runsRead && slated.length === 0 && (
               <InfoTip label="nothing ready to start" tip={nothing} triggerProps={{ 'data-nothing-ready': '' }}>
                 <p>{nothing}</p>
               </InfoTip>
+            )}
+            {/* The ready items an agent already has, by where each stands; each part opens the next such item (#709). */}
+            {furtherBy.length > 0 && (
+              <span className="funnel__further" data-further="">
+                <span>Further along:</span>
+                {furtherBy.map(([k, at], i) => (
+                  <Fragment key={k}>
+                    {i > 0 && <span aria-hidden="true">·</span>}
+                    <NavButton href={assignmentHref(toilProject.name, at[0]!.run.id)} size="sm" kind="secondary" data-further-open={k}>
+                      {standCount(k, at.length)}
+                    </NavButton>
+                  </Fragment>
+                ))}
+              </span>
             )}
           </FunnelStep>
         </ol>
@@ -583,7 +635,6 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
             {plain.text('This view has no agent runs, so it shows the plan it would start.')}
           </p>
         )}
-        <BulkResultLine said={said} />
         <LabelDialog action="remove" items={removing ?? []} isOpen={removing !== null} onOpenChange={(o) => !o && setRemoving(null)} />
       </section>
 
@@ -651,6 +702,9 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
               columns={columnsFor(ruleRef, mixedTrackers(toilProject.items), (l) => handedOff(l.item), (l) => {
                 const w = waitingOn(l);
                 return w && l.readiness.verdict === 'thin' ? { ...w, href: assignmentHref(toilProject.name, w.assignment) } : null;
+              }, (l) => {
+                const st = stands.get(l.item.id);
+                return st ? { ...st, href: assignmentHref(toilProject.name, st.run.id) } : null;
               }, pickColumn)}
               rows={shown}
               rowKey={(l) => l.item.id}
@@ -662,7 +716,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
           <Empty message="No item matches these filters." action={<EmptyLink href={everything}>Show every item</EmptyLink>} />
         )}
         {/* What the picked items get, from one bar under the list (principle 11), never a button on every row. */}
-        <PickedBar picked={pickedLines.map(now)} onClear={() => setPicked(new Set())} onSaid={setSaid} />
+        <PickedBar picked={pickedLines.map(now)} onClear={() => setPicked(new Set())} onSaid={setClarifySaid} />
         {/* The started items, one quiet press under the list rather than mixed into it (principle 11). */}
         {startedCount > 0 && (
           <p className="backlog-started">

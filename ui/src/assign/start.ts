@@ -11,10 +11,11 @@
  * yes. So the batch starts what needs no such yes, a plan per item, and each
  * plan's drawer offers Build it, where the yes is asked.
  *
- * The queue runs them as its limits allow; an item whose newest run is
- * already a plan (queued, working, waiting on a person or finished) is left
- * alone, since planning it again would only write the same plan twice; one
- * whose plan failed is planned again. What came of the press is a
+ * The queue runs them as its limits allow; an item an AI agent already has
+ * work on (a plan, a build, a branch, or a run under way or waiting on a
+ * person, by ./journey.ts's `standOf`, the rule the Backlog counts by) is left
+ * alone and offered to open, since planning it again would only write the same
+ * plan twice; one whose plan failed is planned again. What came of the press is a
  * `BulkResult` (src/model/bulk-start.ts): one line, the fix where one fits
  * every item, and each item that didn't start with why. Anything that stops
  * the batch before it starts (no agent that can answer, or none picked) is an
@@ -24,7 +25,8 @@
 
 import type { StartReady } from '../data.ts';
 import { bulkResult, type BulkResult, type LeftAlone } from '../model/bulk-start.ts';
-import { pending, writesPlan, type Assignment, type AssignmentsApi } from './model.ts';
+import { journey, STAND_MARK, standOf, type Stand } from './journey.ts';
+import { pending, type Assignment, type AssignmentsApi } from './model.ts';
 
 /** Each item's newest run that wasn't renewed, of the modes asked for (all when none is named). */
 function newestBy(assignments: readonly Assignment[], mode?: Assignment['mode']): Map<string, Assignment> {
@@ -88,31 +90,41 @@ const pace = (concurrent: number) => (concurrent === 1 ? 'one at a time' : `${co
 export function startReadyWith(api: AssignmentsApi, toilProject: string): StartReady {
   return async (plan): Promise<BulkResult> => {
     const { list, adapter } = await pickAgent(api, toilProject, 'Send one item to an agent from the board, or choose a default under Settings, AI agent, then start them again.');
-    const newest = newestBy(list.assignments);
-    // Where the newest run is a plan that didn't fail (a Clarify that planned in the same run included), the item has its plan or is getting one.
-    const planned = (id: string) => {
-      const a = newest.get(id);
-      return a && writesPlan(a) && a.state !== 'failed' ? a : null;
-    };
-    // Ready items are well written already, so they go straight to Plan: Clarify is for the ones that aren't.
+    // Ready items are well written already, so they go straight to Plan: Clarify is for the ones that aren't. One that an
+    // AI agent already has work on (a plan, a build, a branch, or a run under way or waiting) is opened, not planned again.
+    const stands = standsOf(list.assignments, plan.items, true);
     const skipped: LeftAlone[] = plan.items.flatMap((item) => {
-      const a = planned(item);
-      return a ? [{ item, assignment: a.id, why: a.state === 'queued' || a.state === 'working' ? 'Being planned' : 'Has a plan' }] : [];
+      const s = stands.get(item);
+      return s ? [{ item, assignment: s.run.id, why: STAND_MARK[s.kind] }] : [];
     });
     const { started, failed } = await queueEach(
-      plan.items.filter((id) => !planned(id)),
+      plan.items.filter((id) => !stands.has(id)),
       (item) => api.assign({ toilProject, item, mode: 'plan', adapter: adapter.name }),
     );
     const n = (k: number) => (k === 1 ? 'one plan' : `${k} plans`);
     return bulkResult({
       done: `Asked ${adapter.label} for ${n(started.length)}`,
-      rest: `They run ${pace(list.settings.concurrent)}; each card on the board says how its plan is going, and offers the build once it is done.`,
+      // Ready items are rarely on the sprint board yet, so the place each plan waits is the panel, where every run is.
+      rest: `They run ${pace(list.settings.concurrent)}; each waits under AI agents, which offers the build once its plan is done.`,
       started,
       failed,
       skipped,
-      skippedWords: (k) => `leaving ${k} that already ${k === 1 ? 'has' : 'have'} a plan or one on the way`,
+      skippedWords: (k) => `leaving ${k} that an AI agent already has work on`,
     });
   };
+}
+
+/**
+ * Where each item stands with the AI agents (./journey.ts), for the items an agent already has work on; an item missing
+ * from the map is still to start. `ready` says the items read Ready, so a Clarify nobody ran is a step they never needed.
+ */
+export function standsOf(assignments: readonly Assignment[], items: readonly string[], ready: boolean | ((item: string) => boolean)): Map<string, Stand> {
+  const out = new Map<string, Stand>();
+  for (const item of items) {
+    const s = standOf(journey(assignments, item, { ready: typeof ready === 'function' ? ready(item) : ready }));
+    if (s) out.set(item, s);
+  }
+  return out;
 }
 
 /**
@@ -125,12 +137,18 @@ export function clarifyManyWith(api: AssignmentsApi, toilProject: string): (item
   return async (items) => {
     const { list, adapter } = await pickAgent(api, toilProject, 'Clarify one item from its page and pick an agent there, or choose a default under Settings, AI agent.');
     const waits = clarifyWaits(list.assignments);
+    // An item an agent took past Clarify (a plan, a build, a branch) is opened too: clarifying it again would only
+    // rewrite what the work already started from. The tracker's own request to start isn't work under way.
+    const past = standsOf(list.assignments, items, false);
     const skipped: LeftAlone[] = items.flatMap((item) => {
       const w = waits.get(item);
-      return w ? [{ item, assignment: w.assignment, why: CLARIFY_WAIT_WORDS[w.kind] }] : [];
+      if (w) return [{ item, assignment: w.assignment, why: CLARIFY_WAIT_WORDS[w.kind] }];
+      const s = past.get(item);
+      return s && s.kind !== 'asked' ? [{ item, assignment: s.run.id, why: STAND_MARK[s.kind] }] : [];
     });
+    const leftAlone = new Set(skipped.map((x) => x.item));
     const { started, failed } = await queueEach(
-      items.filter((id) => !waits.has(id)),
+      items.filter((id) => !leftAlone.has(id)),
       (item) => api.assign({ toilProject, item, mode: 'clarify', adapter: adapter.name }),
     );
     const n = (k: number) => (k === 1 ? 'one item' : `${k} items`);
@@ -140,7 +158,7 @@ export function clarifyManyWith(api: AssignmentsApi, toilProject: string): (item
       started,
       failed,
       skipped,
-      skippedWords: (k) => `leaving ${k} whose Clarify is already under way or waiting on you`,
+      skippedWords: (k) => `leaving ${k} whose Clarify is already under way or waiting on you, or that an AI agent took further`,
     });
   };
 }

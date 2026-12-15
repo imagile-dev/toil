@@ -17,12 +17,15 @@ import { usePlain } from '../plain-words.ts';
 import type { WorkItem } from '../toil.ts';
 import { stepLabel } from './card.ts';
 import { clock, journey, remoteHost, stepStateText, type Journey, type NextAction, type StepView } from './journey.ts';
-import { useAssignments } from './live.ts';
+import { useAssignments, useReadsReady } from './live.ts';
 import { ADAPTER_NAME, modeInfo, type Assignment } from './model.ts';
 import { AssignButton, AssignModal, StateChip, assignmentHref } from './views.tsx';
 import { Card } from '../components/layout.tsx';
-import { Help } from '../components/help.tsx';
+import { Help, InfoTip } from '../components/help.tsx';
 import './assign.css';
+
+/** Why Clarify is not needed on an item nobody clarified. */
+const NOT_NEEDED = 'It reads Ready: every check passes, so there is nothing for Clarify to ask. Plan is the first step.';
 
 /** The four steps, each a way into its run where it has one; `current` marks the run the drawer is open on. */
 export function JourneySteps({ j, compact = false, current }: { j: Journey; compact?: boolean; current?: string }) {
@@ -34,7 +37,18 @@ export function JourneySteps({ j, compact = false, current }: { j: Journey; comp
         const body = (
           <>
             <span className="journey__name">{modeInfo(s.step, plain.on).label}</span>
-            <span className="journey__state">{stepStateText(s, now)}</span>
+            <span className="journey__state">
+              {stepStateText(s, now)}
+              {/* Why a step is not needed is an explanation, so it is the tile's (i) (principle 11). */}
+              {s.state === 'not-needed' && (
+                <>
+                  {' '}
+                  <InfoTip label="a step not needed" tip={NOT_NEEDED}>
+                    <p>{NOT_NEEDED}</p>
+                  </InfoTip>
+                </>
+              )}
+            </span>
           </>
         );
         const here = Boolean(current && s.run?.id === current);
@@ -72,7 +86,8 @@ export function NextActionButton({ next, item }: { next: NextAction | null; item
   if (!next) return null;
   if (next.kind === 'open')
     return (
-      <NavButton href={assignmentHref(toilProject.name, next.run.id)} kind="primary" data-journey-next="open" data-agent-open={next.run.id}>
+      // A press inside the drawer (Commit, Push, Apply) is named in the address, so the drawer opens on it, focused (#709).
+      <NavButton href={assignmentHref(toilProject.name, next.run.id, next.press)} kind="primary" data-journey-next="open" data-journey-press={next.press} data-agent-open={next.run.id}>
         {next.label}
       </NavButton>
     );
@@ -124,8 +139,9 @@ function EarlierRun({ a }: { a: Assignment }) {
 export function ItemJourney({ item, extra }: { item: Pick<WorkItem, 'id' | 'title'>; /** A second, plain control beside the next action. */ extra?: ReactNode }) {
   const { toilProject } = useData();
   const { list } = useAssignments(toilProject.name);
+  const ready = useReadsReady(item.id);
   if (!list) return null;
-  const j = journey(list.assignments, item.id);
+  const j = journey(list.assignments, item.id, { ready });
   return (
     <div className="journey" data-item-journey={item.id}>
       <JourneySteps j={j} />
@@ -155,8 +171,9 @@ export function ItemJourney({ item, extra }: { item: Pick<WorkItem, 'id' | 'titl
 export function DrawerJourney({ item, current }: { item: string; current: string }) {
   const { toilProject } = useData();
   const { list } = useAssignments(toilProject.name);
+  const ready = useReadsReady(item);
   if (!list) return null;
-  const j = journey(list.assignments, item);
+  const j = journey(list.assignments, item, { ready });
   return <JourneySteps j={j} compact current={current} />;
 }
 

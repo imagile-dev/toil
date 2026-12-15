@@ -71,6 +71,8 @@ import {
 } from "../format.ts";
 import { usePlain } from "../plain-words.ts";
 import { matches, typingIn } from "../shortcuts.ts";
+import { motionWelcome } from "../motion.ts";
+import type { DrawerPress } from "../format.ts";
 import { nextStep, stepLabel } from "./card.ts";
 import { DrawerJourney } from "./journey-strip.tsx";
 import {
@@ -81,7 +83,7 @@ import {
   reviewUrl,
   stepStateText,
 } from "./journey.ts";
-import { useAssignmentRecord, useAssignments } from "./live.ts";
+import { useAssignmentRecord, useAssignments, useReadsReady } from "./live.ts";
 import {
   ADAPTER_NAME,
   MAX_INTERVIEW_ANSWER,
@@ -95,7 +97,9 @@ import {
   noteRepeatsQuestion,
   pending,
   renewRefusal,
+  changesItem,
   rewriteOf,
+  rewriteWaits,
   runMs,
   runText,
   worksInCode,
@@ -298,6 +302,33 @@ const NEXT_TIP: Record<AssignMode, string> = {
   investigate: "An agent reads around the item and reports.",
 };
 
+/** Where in the drawer each press a next action can name is, so the drawer opens scrolled to it with focus on it. */
+const PRESS_AT: Record<DrawerPress, string> = {
+  commit: "[data-commit]",
+  push: "[data-push]",
+  apply: "[data-apply]",
+  answer:
+    "[data-agent-interview] input, [data-agent-interview] textarea, [data-agent-ask] input, [data-agent-ask] textarea",
+  keep: "[data-keep-plan]",
+  start: "[data-agent-start]",
+};
+const isPress = (v: string | null): v is DrawerPress =>
+  v !== null && Object.hasOwn(PRESS_AT, v);
+
+/** Brings one press of an open drawer into view and focus; false while it isn't drawn yet. */
+function bringPress(id: string, press: DrawerPress): boolean {
+  const el = document.querySelector<HTMLElement>(
+    `[data-agent-drawer="${CSS.escape(id)}"] :is(${PRESS_AT[press]})`,
+  );
+  if (!el) return false;
+  el.scrollIntoView?.({
+    block: "center",
+    behavior: motionWelcome() ? "smooth" : "auto",
+  });
+  el.focus({ preventScroll: true });
+  return true;
+}
+
 function Loaded({
   a,
   reload: reloadRecord,
@@ -313,6 +344,7 @@ function Loaded({
   const api = assignments!;
   const plain = usePlain();
   const { reload: reloadList, list } = useAssignments(a.toilProject);
+  const readsReady = useReadsReady(a.item);
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -323,6 +355,18 @@ function Loaded({
   useEffect(() => {
     if (a.state === "done" || a.state === "failed") markSeen(a.id);
   }, [a.id, a.state]);
+
+  // Opened from a next action that names a press ("Commit the change", `?press=commit`): once that press is drawn, the
+  // drawer scrolls to it and puts focus on it, after the title took focus on opening (#709). Once only, per run and press.
+  const brought = useRef<string | null>(null);
+  useEffect(() => {
+    const press = currentQuery().get("press");
+    if (!isPress(press) || brought.current === `${a.id}:${press}`) return;
+    const t = setTimeout(() => {
+      if (bringPress(a.id, press)) brought.current = `${a.id}:${press}`;
+    }, 50);
+    return () => clearTimeout(t);
+  });
 
   // `at` is the control the press was made on, where its outcome is said. `what` is the line to show once the call
   // returns: a fixed sentence, or one read from the assignment it returned, which may say the press came to nothing
@@ -389,7 +433,7 @@ function Loaded({
     : "";
   const following = nextStep(a);
   // Where the item stands: the step after this one may have run already, and then the drawer says so rather than offer it again.
-  const j = journey(list?.assignments ?? [], a.item);
+  const j = journey(list?.assignments ?? [], a.item, { ready: readsReady });
   const after = following
     ? (j.steps.find((s) => s.step === following.mode) ?? null)
     : null;
@@ -435,9 +479,20 @@ function Loaded({
       Mark reviewed
     </Button>
   );
+  // One name for a waiting rewrite of the item on every screen (#709): its heading says what it is and whether it waits.
+  const rewriteWaiting = rewriteWaits(a);
+  const proposalsHeading = rewriteWaiting
+    ? "Rewrite to apply"
+    : open.length > 0
+      ? "Changes to apply"
+      : a.proposals.some((p) => p.status === "applied" && changesItem(a, p))
+        ? "Rewrite applied"
+        : everyApplied
+          ? "Applied"
+          : "What it proposed";
   const proposals = a.proposals.length > 0 && (
     <section className="proposals" aria-labelledby="assign-proposals">
-      <h3 id="assign-proposals">Proposals</h3>
+      <h3 id="assign-proposals">{proposalsHeading}</h3>
       <p className="note" data-proposals-lede="">
         {/* Before anything is applied the head already says nothing has changed; once all is applied, the lede says where the change went; only a drawer part-way through needs the reminder. */}
         {everyApplied
@@ -578,11 +633,12 @@ function Loaded({
         ) : null}
         {waitsOnYou && !asked && !interview && (
           <p className="assign-lead" data-assignment-lead="">
-            Nothing has changed yet. Review{" "}
-            {open.length === 1
-              ? "the proposal below and apply it"
-              : "the proposals below and apply the ones you want"}
-            .
+            Nothing has changed yet:{" "}
+            {rewriteWaiting
+              ? "the rewrite waits for you to apply it."
+              : open.length === 1
+                ? "its change waits for you to apply it."
+                : "its changes wait for you to apply the ones you want."}
           </p>
         )}
         {problem && (
@@ -631,6 +687,7 @@ function Loaded({
               className={planned ? "btn" : "btn btn--accent"}
               onPress={() => setStarting(true)}
               isDisabled={busy}
+              data-agent-start=""
             >
               <AgentMark />
               Start…
@@ -652,6 +709,16 @@ function Loaded({
               data-agent-stop-run=""
             >
               {a.state === "working" ? "Stop" : "Take off the queue"}
+            </Button>
+          )}
+          {/* While a change waits, the top action takes the person to it: Apply comes before any step that follows (#709). */}
+          {open.length > 0 && !asked && !interview && !inRun && (
+            <Button
+              className="btn btn--accent"
+              onPress={() => bringPress(a.id, "apply")}
+              data-review-apply=""
+            >
+              Review and apply
             </Button>
           )}
           {a.state === "needs-you" &&
@@ -758,7 +825,12 @@ function Loaded({
             </h3>
             <p>
               {/* A Clarify that came back with its rewrite did its job: what it couldn't settle is listed below as still unknown, not a partial failure. */}
-              {clarifying && rewrite && a.summary.outcome === "partial" ? (
+              {/* Once applied, the item itself changed, so the outcome says so rather than that a rewrite is ready (#709). */}
+              {clarifying && rewrite?.status === "applied" ? (
+                <strong className="agent-outcome agent-outcome--ready" data-rewrite-applied="">
+                  Rewrite applied.
+                </strong>
+              ) : clarifying && rewrite && a.summary.outcome === "partial" ? (
                 <strong className="agent-outcome agent-outcome--ready">
                   Rewrite ready.
                 </strong>
@@ -771,7 +843,8 @@ function Loaded({
               )}
             </p>
             <AnswerText text={a.summary.text} chips />
-            {a.summary.toCheck.length > 0 && (
+            {/* A Clarify's checks are what to read before applying; once the rewrite is applied, they have been. */}
+            {a.summary.toCheck.length > 0 && !(clarifying && rewrite?.status === "applied") && (
               <>
                 <h4 className="agent-check">Check by hand</h4>
                 <ul className="agent-check-list" data-agent-to-check="">
@@ -786,7 +859,9 @@ function Loaded({
           </section>
         )}
 
+        {/* The step that follows waits until every change is applied or dismissed: Apply is the next press until then (#709). */}
         {following &&
+          !unsettled &&
           (takenUp ? (
             // The next step ran already: the drawer goes to it, rather than offer to run it twice.
             <p className="agent-next" data-agent-next-taken={takenUp.run!.id}>
@@ -806,10 +881,9 @@ function Loaded({
               className="assign-actions agent-next"
               data-agent-next={following.mode}
             >
-              {/* While a proposal still waits, Apply is the one accent control; the step after it is a plain button until then. */}
               <Tipped tip={NEXT_TIP[following.mode]}>
                 <Button
-                  className={open.length > 0 ? "btn" : "btn btn--accent"}
+                  className="btn btn--accent"
                   onPress={() => setNext(following.mode)}
                   isDisabled={busy}
                 >
@@ -1934,7 +2008,8 @@ function BranchPart({
               Push sends <code>{b.name}</code> to this address, with your own
               git and its sign-in:
             </p>
-            <Url value={b.remote} what="the remote" />
+            {/* Whole, wrapped as it needs, since the press sends the branch there: truncating comes only after the push. */}
+            <Url value={b.remote} what="the remote" whole />
             {onPush && (
               <div className="assign-actions">
                 <Tipped tip="Push: sends the branch to the address shown, so others can see it and a code review can be opened.">

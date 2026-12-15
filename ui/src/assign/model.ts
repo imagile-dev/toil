@@ -929,6 +929,16 @@ export function gapsText(gaps: readonly string[], tracker: string): string {
 export const pending = (p: Pick<AssignedProposal, 'status'>) => p.status === 'pending' || p.status === 'failed';
 
 /**
+ * A proposal that changes the item itself (its description, criteria, estimate or another field) rather than adding to
+ * it (a comment) or making something new: what every screen calls "the rewrite", whichever step proposed it (#709).
+ */
+export const changesItem = (a: Pick<Assignment, 'item'>, p: Pick<AssignedProposal, 'id' | 'item' | 'command' | 'input' | 'diff'>): boolean =>
+  p.item === a.item && !p.id.endsWith(':plan') && Boolean(p.command && p.input) && /\b(update|edit)$/.test(p.command!.trim()) && p.diff.length > 0;
+
+/** Whether a run holds a rewrite of its item that nobody has applied or dismissed yet: "rewrite to apply". */
+export const rewriteWaits = (a: Pick<Assignment, 'item' | 'proposals'>): boolean => a.proposals.some((p) => pending(p) && changesItem(a, p));
+
+/**
  * The state an assignment settles in once a run ends, or a person acts on a
  * proposal: needs you while a proposal waits, else done. Questions hold it on
  * needs you only until a proposal is applied: they are answered in the

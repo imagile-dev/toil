@@ -5,7 +5,7 @@
  * nobody has looked yet. One line, because a card that narrates is a card nobody reads; the minutes are in the drawer.
  */
 
-import { ADAPTER_NAME, allApplied, liveLine, modeInfo, pending, rewriteOf, writesPlan, type Assignment, type AssignMode } from './model.ts';
+import { ADAPTER_NAME, allApplied, liveLine, modeInfo, pending, rewriteWaits, writesPlan, type Assignment, type AssignMode } from './model.ts';
 
 /** Text with its citations as their keys and its whitespace flattened. */
 const flat = (text: string) => text.replace(/\[\[([^\]]+)\]\]/g, (_, id: string) => id.slice(id.indexOf(':') + 1)).replace(/\s+/g, ' ').trim();
@@ -67,10 +67,9 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
     if (a.ask && !a.ask.answer) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks: ${flat(a.ask.question)}`;
     if (a.interview && !a.interview.answers) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks ${count(a.interview.questions.length, 'question', 'questions')}`;
     if (a.stop?.reason === 'injection') return a.stop.message;
+    // One name for a waiting rewrite of the item on every screen, whichever step proposed it: the rewrite to apply.
+    if (rewriteWaits(a)) return 'Rewrite to apply';
     const n = a.proposals.filter(pending).length;
-    // One name for a Clarify's waiting rewrite on every screen: the rewrite to apply.
-    const rewrite = rewriteOf(a);
-    if (rewrite && pending(rewrite)) return 'Rewrite to apply';
     if (n) return `Waiting for you: ${n} to apply`;
     // What a Clarify couldn't settle is still unknown: nobody is being asked anything.
     if (a.questions.length) return a.mode === 'clarify' ? `${a.questions.length} still unknown` : `Waiting for you: ${count(a.questions.length, 'question', 'questions')}`;

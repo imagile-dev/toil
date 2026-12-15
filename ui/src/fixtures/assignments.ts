@@ -111,49 +111,171 @@ const day = (iso: string) => iso.slice(0, 10);
 /** Where a task's worktree would be, as the real server lays them out. */
 const worktreeOf = (toilProject: string, repo: string, item: WorkItem) => `~/.toil-ui/cache/worktrees/${toilProject}/${repo}/${item.source.key}`;
 
-/** The sample's canned plan for one item: the shape a real one has, in a dozen lines. */
-export function samplePlanText(item: WorkItem): string {
+/**
+ * What a sample Toil project's work is about, so its canned Clarify, Plan, Implement and Verify talk about its own code:
+ * card-payments is a payments gateway, sample-team a web shop, and the other two get words that fit any codebase.
+ */
+interface Flavour {
+  /** Who an item is for, each with why ("…, so that …"), and the same without the why. */
+  who: [string, string, string];
+  whoPlain: [string, string, string];
+  /** How someone would know it works, as the interview suggests it: outcomes joined by commas and "and". */
+  works: string;
+  /** The Given of a scenario when nobody said who. */
+  given: string;
+  /** The criteria a plan's suggestion adds where an item has none. */
+  criteria: [string, string, string];
+  /** The folder of the code an item touches, by words in its title, else the codebase's main folder. */
+  folder: (title: string) => string;
+  /** What the plan's steps say beyond the folder, and what it leaves alone. */
+  guard: string;
+  done: string;
+  notIn: string;
+  /** What Verify leaves to check by hand. */
+  byHand: [string, string];
+}
+
+const FLAVOURS: Record<string, Flavour> = {
+  'card-payments': {
+    who: ['A customer paying by card at checkout, so that paying takes one try.', 'A merchant reading their payments report, so that the totals match their bank.', 'The support team answering a payment question, so that they can answer in one reply.'],
+    whoPlain: ['A customer paying by card at checkout.', 'A merchant reading their payments report.', 'The support team answering a payment question.'],
+    works: 'The payment goes through once, the customer sees a receipt, and a failure shows its reason with nothing charged.',
+    given: 'a customer at checkout',
+    criteria: ['It works for every card scheme the gateway takes.', 'A failure is logged with its reason and no card data.', 'A test covers the happy path and one failure.'],
+    folder: (t) => (/refund/i.test(t) ? 'src/gateway/refund' : /retr|declin/i.test(t) ? 'src/gateway/retry' : /token|vault|card/i.test(t) ? 'src/vault' : /report|merchant/i.test(t) ? 'src/reports' : /settle/i.test(t) ? 'src/settlement' : 'src/gateway'),
+    guard: 'Log a failure with its reason and no card data.',
+    done: 'It works for every card scheme the gateway takes.',
+    notIn: "The merchant report: it reads the same data and needs no change.",
+    byHand: ['Pay with a saved card in staging and see one charge on the statement.', 'A declined card shows the reason, and nothing is charged.'],
+  },
+  'sample-team': {
+    who: ['A shopper at checkout, so that buying takes one go.', "A store manager reading the orders page, so that the day's orders add up.", 'The support team answering an order question, so that they can answer in one reply.'],
+    whoPlain: ['A shopper at checkout.', 'A store manager reading the orders page.', 'The support team answering an order question.'],
+    works: 'The shopper sees the change on the page, the order goes through once, and a failure says what went wrong with nothing charged.',
+    given: 'a shopper on the store',
+    criteria: ['It works on a phone as well as on a desktop.', 'A failure says what went wrong, and nothing is charged twice.', 'A test covers the usual path and one failure.'],
+    folder: (t) =>
+      /wish/i.test(t) ? 'src/wishlist' : /gift|receipt|order|refund|return|export|invoice|subscription/i.test(t) ? 'src/orders' : /checkout|basket|cart|pay|coupon|discount|card/i.test(t) ? 'src/checkout' : /search|product|catalog|compare|review|categor|bundle/i.test(t) ? 'src/catalog' : /loyal|reward|tier|points/i.test(t) ? 'src/loyalty' : /email|notif/i.test(t) ? 'src/notifications' : 'src/shop',
+    guard: "Keep the store's pages working for a shopper who is part-way through an order.",
+    done: 'It works on a phone as well as on a desktop.',
+    notIn: 'The admin reports: they read the same orders and need no change.',
+    byHand: ['Try it on the store in staging, on a phone and on a desktop.', 'An order part-way through checkout still goes through.'],
+  },
+};
+const PLAIN_FLAVOUR: Flavour = {
+  who: ['The person who asked for it, so that their work takes fewer steps.', 'The team that runs it, so that a failure is easy to find.', 'Whoever reads its results, so that they can trust them.'],
+  whoPlain: ['The person who asked for it.', 'The team that runs it.', 'Whoever reads its results.'],
+  works: 'It does what the item asks, a test covers it, and a failure says what went wrong.',
+  given: 'the person who asked for it',
+  criteria: ['It does what the item asks, end to end.', 'A failure says what went wrong.', 'A test covers the usual path and one failure.'],
+  folder: () => 'src',
+  guard: 'Keep what already calls this code working as it does.',
+  done: 'It does what the item asks, end to end.',
+  notIn: 'Anything the item does not name.',
+  byHand: ['Try it by hand where the tests cannot reach.', 'What already used this code still works.'],
+};
+const flavourOf = (toilProject: string): Flavour => FLAVOURS[toilProject] ?? PLAIN_FLAVOUR;
+
+/** The repository a sample Toil project's code is in, by name, for a source the interview cites. */
+const repoNameOf = (toilProject: string) => sampleRepoOf(toilProject)?.name ?? TOIL_PROJECTS.find((d) => d.name === toilProject)?.repos[0]?.name ?? 'the code';
+
+/** A file name from an item's title: its first few words that say something, in kebab case. */
+function slugOf(title: string): string {
+  const words = title
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w && !['a', 'an', 'the', 'for', 'with', 'of', 'to', 'on', 'and', 'in', 'by'].includes(w));
+  return words.slice(0, 3).join('-') || 'change';
+}
+
+/** The files the sample's build changes for an item: one in the folder its title points to, and its test. */
+export function sampleFiles(toilProject: string, item: Pick<WorkItem, 'title'>): { code: string; test: string } {
+  const folder = flavourOf(toilProject).folder(item.title);
+  const slug = slugOf(item.title);
+  // A folder named for one file (src/gateway/refund) holds that file; any other gets one named after the item.
+  const code = /\/(refund|retry)$/.test(folder) ? `${folder}.ts` : `${folder}/${slug}.ts`;
+  return { code, test: code.replace(/^src\//, 'test/').replace(/\.ts$/, '.test.ts') };
+}
+
+/** The sample's canned plan for one item: the shape a real one has, in a dozen lines, about its own Toil project's code. */
+export function samplePlanText(item: WorkItem, toilProject = 'card-payments'): string {
   const key = item.source.key;
+  const f = flavourOf(toilProject);
+  const files = sampleFiles(toilProject, item);
+  const folder = files.code.replace(/\/[^/]+$/, '');
   return [
     `# Plan for ${key}: ${item.title}`,
     '',
     '## What to build',
-    `${item.title}, behind the gateway's existing interface, so nothing that calls it changes.`,
+    `${item.title}, behind the existing interface of ${folder}, so nothing that calls it changes.`,
     '',
     '## Steps',
-    '1. Add the change in src/gateway, with its failure path.',
-    '2. Cover the happy path and one failure in test/gateway.',
-    '3. Log a failure with its reason and no card data.',
+    `1. Add the change in ${files.code}, with its failure path.`,
+    `2. Cover the usual path and one failure in ${files.test}.`,
+    `3. ${f.guard}`,
     '',
     '## Done when',
-    '- It works for every card scheme the gateway takes.',
+    `- ${f.done}`,
     '- The tests pass, and the new ones fail without the change.',
     '',
     '## Not in this plan',
-    '- The merchant report: it reads the same data and needs no change.',
+    `- ${f.notIn}`,
   ].join('\n');
 }
 
 /** The sample's plan as a run hands it back: in the repository where the task has one, else waiting, since the sample has no work item to attach it to. */
-function samplePlan(item: WorkItem, repo: string | null, at: string): Plan {
-  if (repo) return { storage: 'repo', name: planPath(item.source.key), date: day(at), text: samplePlanText(item) };
-  return { storage: 'item', name: planFileName(day(at)), date: day(at), text: samplePlanText(item), waiting: `This is sample data, so there is no work item to attach the plan to.` };
+function samplePlan(item: WorkItem, repo: string | null, at: string, toilProject = 'card-payments'): Plan {
+  if (repo) return { storage: 'repo', name: planPath(item.source.key), date: day(at), text: samplePlanText(item, toilProject) };
+  return { storage: 'item', name: planFileName(day(at)), date: day(at), text: samplePlanText(item, toilProject), waiting: `This is sample data, so there is no work item to attach the plan to.` };
 }
 
-/** The small change the sample's build leaves in its worktree: two files, staged, not committed. */
+/**
+ * The small change the sample's build leaves in its worktree: two files, not committed, named for the item (its folder
+ * from its title, ./assignments.ts `sampleFiles`), so a wishlist item's build doesn't touch a refund. The one worked
+ * change is the refund rounding fix, for the refund item it was written for.
+ */
 export function sampleBranch(toilProject: string, repo: string, item: WorkItem): Branch {
+  const files = sampleFiles(toilProject, item);
+  const refund = files.code === 'src/gateway/refund.ts';
+  const name = files.code.replace(/^.*\//, '').replace(/\.ts$/, '').replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
   return {
     name: branchName(item),
     repo,
     folder: worktreeOf(toilProject, repo, item),
     onBranch: true,
     files: [
-      { path: 'src/gateway/refund.ts', status: 'modified' },
-      { path: 'test/gateway/refund.test.ts', status: 'modified' },
+      { path: files.code, status: 'modified' },
+      { path: files.test, status: 'modified' },
     ],
     hidden: [],
     cut: false,
-    diff: [
+    diff: refund ? REFUND_DIFF : [
+      `diff --git a/${files.code} b/${files.code}`,
+      `--- a/${files.code}`,
+      `+++ b/${files.code}`,
+      '@@ -1,4 +1,10 @@',
+      ` // ${item.source.key}: ${item.title}`,
+      '+',
+      `+/** Whether ${item.title.charAt(0).toLowerCase()}${item.title.slice(1)} applies to this request: the change the plan asked for. */`,
+      `+export function ${name}(enabled: boolean): boolean {`,
+      '+  return enabled;',
+      '+}',
+      `diff --git a/${files.test} b/${files.test}`,
+      `--- a/${files.test}`,
+      `+++ b/${files.test}`,
+      '@@ -1,3 +1,7 @@',
+      `+  it("applies ${name} when it is on", () => {`,
+      `+    expect(${name}(true)).toBe(true);`,
+      '+  });',
+    ].join('\n'),
+    commits: [],
+    pushed: null,
+    remote: sampleRepoOf(toilProject)?.remote ?? SAMPLE_REMOTE,
+  };
+}
+
+const REFUND_DIFF = [
       'diff --git a/src/gateway/refund.ts b/src/gateway/refund.ts',
       '--- a/src/gateway/refund.ts',
       '+++ b/src/gateway/refund.ts',
@@ -169,19 +291,14 @@ export function sampleBranch(toilProject: string, repo: string, item: WorkItem):
       '+  it("rounds a half-cent up", () => {',
       '+    expect(refundTotal([{ amount: 33.5, quantity: 1 }])).toBe(0.34);',
       '+  });',
-    ].join('\n'),
-    commits: [],
-    pushed: null,
-    remote: sampleRepoOf(toilProject)?.remote ?? SAMPLE_REMOTE,
-  };
-}
+].join('\n');
 
 /** The acceptance criteria, and an estimate where there is none, that the sample's refine proposes for one Jira item. */
 function refineProposals(toilProject: string, item: WorkItem): Proposal[] {
   const key = item.source.key;
   // What the description already says stays, above the criteria the refine adds (card-payments' stories open with their user story).
   const said = typeof item.body?.content === 'string' ? item.body.content.trim() : '';
-  const criteria = [said || `${item.title}.`, '', 'Acceptance criteria:', '- It works for every card scheme the gateway takes.', '- A failure is logged with its reason and no card data.', '- A test covers the happy path and one failure.'].join('\n');
+  const criteria = [said || `${item.title}.`, '', 'Acceptance criteria:', ...flavourOf(toilProject).criteria.map((c) => `- ${c}`)].join('\n');
   const out: Proposal[] = [
     {
       id: `agent:${item.id}:jira issue update:0`,
@@ -290,24 +407,24 @@ const criteriaShape = (use: readonly string[]): 'scenario' | 'checklist' => (use
  * why it matters and a suggestion with its source, and one it has nothing to suggest for, so "I don't know" has a use.
  * Each serves a ticket rule the item misses, named in its why, or one of the ready checks where no rule speaks to it.
  */
-export function clarifyQuestions(item: WorkItem, use: readonly string[] = []): InterviewQuestion[] {
+export function clarifyQuestions(item: WorkItem, use: readonly string[] = [], toilProject = 'card-payments'): InterviewQuestion[] {
+  const f = flavourOf(toilProject);
   const criteriaRule = use.includes('acceptance-checklist') ? 'acceptance-checklist' : use.includes('gherkin') ? 'gherkin' : null;
   return [
     {
       question: use.includes('user-story') ? 'Who is this for, and why does it matter to them?' : 'Who is this for: who notices when it works?',
       why: use.includes('user-story') ? `Your ticket rule "${standardTitle('user-story')}" asks who gets the change and why.` : 'The story names who gets the change, so the criteria can test what they see.',
       // Where a rule asks why, the suggestion says why too, as "who, so that why", which the rewrite reads apart.
-      suggestion: use.includes('user-story') ? 'A customer paying by card at checkout, so that paying takes one try.' : 'A customer paying by card at checkout.',
+      suggestion: use.includes('user-story') ? f.who[0] : f.whoPlain[0],
       source: item.parent ?? item.id,
-      choices: use.includes('user-story')
-        ? ['A customer paying by card at checkout, so that paying takes one try.', 'A merchant reading their payments report, so that the totals match their bank.', 'The support team answering a payment question, so that they can answer in one reply.']
-        : ['A customer paying by card at checkout.', 'A merchant reading their payments report.', 'The support team answering a payment question.'],
+      choices: use.includes('user-story') ? [...f.who] : [...f.whoPlain],
     },
     {
       question: `How would someone know "${item.title}" works?`,
       why: criteriaRule ? `Your ticket rule "${standardTitle(criteriaRule)}" asks for these: each answer becomes ${criteriaShape(use) === 'scenario' ? 'one Then line of a scenario' : 'one line of the checklist'}.` : 'Each answer becomes one acceptance criterion a person can test.',
-      suggestion: 'The payment goes through once, the customer sees a receipt, and a failure shows its reason with nothing charged.',
-      source: 'payments-core/src/gateway',
+      suggestion: f.works,
+      // The code it read, in the repository the Toil project's work lives in.
+      source: `${repoNameOf(toilProject)}/${f.folder(item.title)}`,
       choices: [],
     },
     {
@@ -347,7 +464,7 @@ export function clarifyRewrite(toilProject: string, item: WorkItem, round: Inter
   const criteria = !outcomes.length
     ? []
     : scenario
-      ? [`Scenario: ${item.title}`, `  Given ${who ? lower(who) : 'a customer at checkout'}`, `  When they ${lower(item.title)}`, ...outcomes.map((c, i) => `  ${i === 0 ? 'Then' : 'And'} ${lower(c)}`)]
+      ? [`Scenario: ${item.title}`, `  Given ${who ? lower(who) : flavourOf(toilProject).given}`, `  When they ${lower(item.title)}`, ...outcomes.map((c, i) => `  ${i === 0 ? 'Then' : 'And'} ${lower(c)}`)]
       : outcomes.map((c) => `- ${c.charAt(0).toUpperCase()}${c.slice(1)}.`);
   const description = [story, ...(criteriaField || !criteria.length ? [] : ['', 'Acceptance criteria:', ...criteria]), ...(out ? ['', 'Out of scope:', `- ${out}.`] : [])].join('\n');
   const jira = item.source.area.startsWith('jira');
@@ -627,7 +744,7 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
         const answered = a.interviewed?.filter((r) => r.answers) ?? [];
         const ran = { usage, startedOn: startedOn(item.id, a.adapter!, FIXTURE_NOW, [...READ_TOOLS, 'code_files', 'code_search', 'code_read']), branch: null };
         // The first run reads and asks; the one the answers start drafts.
-        if (!answered.length) return { report: { parts: [{ text: `Asked three questions about ${cite}: who it is for, how anyone would know it works, and what it leaves out. The sample's canned interview; a real run asks only what the item, its neighbours and the code don't settle.` }], citations: [item.id], unverified: [], warnings: [] }, proposals: [], questions: [], interview: clarifyQuestions(item, sampleRuleSets(a.toilProject)), ...ran };
+        if (!answered.length) return { report: { parts: [{ text: `Asked three questions about ${cite}: who it is for, how anyone would know it works, and what it leaves out. The sample's canned interview; a real run asks only what the item, its neighbours and the code don't settle.` }], citations: [item.id], unverified: [], warnings: [] }, proposals: [], questions: [], interview: clarifyQuestions(item, sampleRuleSets(a.toilProject), a.toilProject), ...ran };
         const rewrite = clarifyRewrite(a.toilProject, item, answered.at(-1)!, criteriaField(a.toilProject, item.source.area));
         const planned = writesPlan(a);
         return {
@@ -635,8 +752,8 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
           proposals: [rewrite.proposal],
           questions: rewrite.questions,
           ...ran,
-          ...(planned ? { plan: samplePlan(item, a.repo, FIXTURE_NOW) } : {}),
-          summary: { text: `The sample's canned Clarify of ${cite}: a rewrite to apply${planned ? ', and a plan built on it' : ''}. A real run writes it from the item, your answers and the code.`, outcome: rewrite.questions.length ? 'partial' : 'done', toCheck: ['Read the rewrite before you apply it.'] },
+          ...(planned ? { plan: samplePlan(item, a.repo, FIXTURE_NOW, a.toilProject) } : {}),
+          summary: { text: `The sample's canned Clarify of ${cite}: a rewrite of the item${planned ? ', and a plan built on it' : ''}. A real run writes it from the item, your answers and the code.`, outcome: rewrite.questions.length ? 'partial' : 'done', toCheck: ['Read the rewrite before you apply it.'] },
         };
       }
       if (a.rules?.length) {
@@ -661,7 +778,7 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
           usage,
           startedOn: startedOn(item.id, a.adapter!, FIXTURE_NOW, CODE_TOOLS),
           branch: sampleBranch(a.toilProject, repo, item),
-          plan: { storage: 'repo', name: planPath(key), date: day(FIXTURE_NOW), text: samplePlanText(item) },
+          plan: { storage: 'repo', name: planPath(key), date: day(FIXTURE_NOW), text: samplePlanText(item, a.toilProject) },
           summary: { text: `The sample's canned build of ${cite}: one line changed and one test added, on ${branchName(item)}. A real run builds from the plan and runs the project's own build and tests; this one ran nothing.`, outcome: 'done', toCheck: ['Read the diff before you commit it.', 'Try the change by hand where the tests cannot reach.'] },
         };
       }
@@ -676,19 +793,22 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
           usage,
           startedOn: startedOn(item.id, a.adapter!, FIXTURE_NOW, CODE_TOOLS),
           branch: built ? { ...built, onBranch: true } : null,
-          plan: { storage: 'repo', name: planPath(key), date: day(FIXTURE_NOW), text: samplePlanText(item) },
-          summary: { text: `The sample's canned check of ${cite}: a real run builds what ${branchName(item)} holds, runs its tests and tries it out; this one ran nothing.`, outcome: 'done', toCheck: ['Pay with a saved card in staging and see one charge on the statement.', 'A declined card shows the reason, and nothing is charged.'] },
+          plan: { storage: 'repo', name: planPath(key), date: day(FIXTURE_NOW), text: samplePlanText(item, a.toilProject) },
+          summary: { text: `The sample's canned check of ${cite}: a real run builds what ${branchName(item)} holds, runs its tests and tries it out; this one ran nothing.`, outcome: 'done', toCheck: [...flavourOf(a.toilProject).byHand] },
         };
       }
       const plan = a.mode === 'plan';
+      // A plan run returns the plan alone: it is "Planned", with nothing to apply. One item keeps the variant that also
+      // suggests what it lacks (PAY-102, with no acceptance criteria), so that shape can still be seen (#709).
+      const suggests = plan && item.source.area === 'jira' && key === 'PAY-102';
       const report = {
-        parts: [{ text: plan ? `${cite}: the sample's canned plan run. A real run drafts criteria and an estimate from the item and what it links to, and writes a plan for building it.` : `${cite} is ${item.status ?? 'open'}. This is the sample's canned report; a real run reads the Toil project's sources and cites each one.` }],
+        parts: [{ text: plan ? (suggests ? `${cite} has no acceptance criteria, so the plan comes with a suggestion for them. The sample's canned plan run; a real run writes it from the item, its links and the code.` : `${cite} planned: three steps and what done looks like. The sample's canned plan run; a real run writes it from the item, its links and the code.`) : `${cite} is ${item.status ?? 'open'}. This is the sample's canned report; a real run reads the Toil project's sources and cites each one.` }],
         citations: [item.id],
         unverified: [],
         warnings: [],
       };
       const proposals: Proposal[] =
-        plan && item.source.area === 'jira'
+        suggests
           ? refineProposals(a.toilProject, item)
           : a.mode === 'investigate' && item.source.area === 'jira'
             ? [{ id: `agent:${item.id}:comment:report`, from: 'agent', item: item.id, title: `Post the report as a comment on ${key}`, reason: 'The investigation above, as one comment.', command: 'jira issue comment', input: { toilProject: a.toilProject, key, body: report.parts[0]!.text.replace(/\[\[([^\]]+)\]\]/g, '$1') }, note: null }]
@@ -696,13 +816,13 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
       return {
         report,
         proposals,
-        questions: plan ? ['Is this sample question answered by the item itself?'] : [],
+        questions: [],
         usage,
         startedOn: startedOn(item.id, a.adapter!, FIXTURE_NOW, READ_TOOLS),
         branch: null,
         ...(plan
           ? {
-              plan: samplePlan(item, a.repo, FIXTURE_NOW),
+              plan: samplePlan(item, a.repo, FIXTURE_NOW, a.toilProject),
               summary: { text: `The sample's canned plan for ${cite}: three steps and what done looks like. A real run writes it from the item, its links and the code.`, outcome: 'done' as const, toCheck: [] },
             }
           : {}),

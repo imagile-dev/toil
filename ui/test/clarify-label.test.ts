@@ -137,7 +137,7 @@ describe('Clarify with AI agent, for several items', () => {
     expect(first).toMatchObject({ tone: 'ok', started: ['corp-jira:PAY-107'], failed: [], skipped: [], fix: null });
     expect(first.line).toMatch(/^Asked Codex to clarify one item\. They run \d at a time; each waits for your answers under AI agents\.$/);
     const again = await clarifyManyWith(api, 'card-payments')(['corp-jira:PAY-107', 'corp-jira:PAY-105']);
-    expect(again.line).toMatch(/^Asked Codex to clarify one item, leaving 1 whose Clarify is already under way or waiting on you\./);
+    expect(again.line).toMatch(/^Asked Codex to clarify one item, leaving 1 whose Clarify is already under way or waiting on you, or that an AI agent took further\./);
     // The one left alone comes with its run, so the Backlog can offer to open it.
     expect(again.skipped).toEqual([{ item: 'corp-jira:PAY-107', assignment: expect.any(String), why: expect.stringMatching(/^(Being clarified|Waiting on your answers|Rewrite to apply)$/) }]);
     const clarifies = (await api.list('card-payments')).assignments.filter((a) => a.mode === 'clarify' && a.id.startsWith('sample-new-'));
