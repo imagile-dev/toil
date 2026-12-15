@@ -1,17 +1,16 @@
 /**
  * The sample's assignments (#293): the real queue (src/assign/queue.ts) on
  * the sample toil projects, with a scripted runner in place of a model, for the
- * site preview, `toil-ui --sample` and the layout check. It seeds one
- * assignment for every state the board's drawer has (#697), so each has
- * something to show: one working, with its live line; one that needs you (a
- * plan with proposals and a question for the team); one that stopped on a
- * question of its own, with two answers offered; a finished plan, kept in the
- * repository; a build with a small change waiting for Commit; one done (an
- * investigation whose comment was applied); one failed at the time limit; and
- * one the tracker queued, waiting for Start.
- * The sample's tracker data carries no `agent:` label, so for the inbox the
- * sample's queue reads PAY-107 with `agent:plan` added; the item page
- * shows the tracker as it is. A run started here takes a few seconds and
+ * site preview, `toil-ui --sample` and the layout check. It seeds card-payments'
+ * items along today's journey (#697, #709), so every state the board's drawer
+ * has can be seen: an investigation working, with its live line; a Refine whose
+ * rewrite waits to be applied; a Plan, then a build that stopped on a question of
+ * its own; a Plan, then a build that ran out of time on the build before an
+ * update, which Renew starts again once a person presses Start; a Plan, then a
+ * build with a small change waiting for Commit; and an investigation whose
+ * comment was applied. PAY-107 has
+ * no run, so the whole journey can be walked from its first press, and so can
+ * every sample-team item. A run started here takes a few seconds and
  * ends with canned output; applying a Jira field proposal is kept by the
  * sample and laid over the item (fixtures/sample-writes.ts), anything else is
  * played as applied with nothing run, and Commit, Push and keeping a plan happen in the page's memory only, and
@@ -39,9 +38,6 @@ const assignedLine = (adapter: AssignAdapter, mode: AssignMode, consent = false)
 
 export const SAMPLE_ASSIGN_SETTINGS: AssignSettings = { concurrent: 2, timeLimitMinutes: 20 };
 
-/** The label the sample's queue reads on PAY-107, so the inbox has an entry. */
-export const SAMPLE_INBOX = { item: 'corp-jira:PAY-107', label: 'agent:plan' };
-
 /** The sample's one repository, and where a push of a task's branch would go. */
 export const SAMPLE_REPO = { name: 'payments-core', path: '~/src/payments-core' };
 /** The https address of the sample repository on its Bitbucket Data Center, the host its Toil project's remote names, so the sample's push offers a code review there. */
@@ -66,10 +62,11 @@ export const SAMPLE_IDS = {
   proposals: 'sample-needsyou-0002',
   applied: 'sample-done-00000003',
   failed: 'sample-failed-0000004',
-  inbox: 'sample-inbox-00000005',
   ask: 'sample-ask-000000006',
   plan: 'sample-plan-00000007',
   built: 'sample-built-0000008',
+  askPlan: 'sample-plan-00000009',
+  builtPlan: 'sample-plan-00000010',
 } as const;
 
 const minutes = (n: number) => new Date(Date.parse(FIXTURE_NOW) - n * 60_000).toISOString();
@@ -123,8 +120,6 @@ interface Flavour {
   works: string;
   /** The Given of a scenario when nobody said who. */
   given: string;
-  /** The criteria a plan's suggestion adds where an item has none. */
-  criteria: [string, string, string];
   /** The folder of the code an item touches, by words in its title, else the codebase's main folder. */
   folder: (title: string) => string;
   /** What the plan's steps say beyond the folder, and what it leaves alone. */
@@ -141,7 +136,6 @@ const FLAVOURS: Record<string, Flavour> = {
     whoPlain: ['A customer paying by card at checkout.', 'A merchant reading their payments report.', 'The support team answering a payment question.'],
     works: 'The payment goes through once, the customer sees a receipt, and a failure shows its reason with nothing charged.',
     given: 'a customer at checkout',
-    criteria: ['It works for every card scheme the gateway takes.', 'A failure is logged with its reason and no card data.', 'A test covers the happy path and one failure.'],
     folder: (t) => (/refund/i.test(t) ? 'src/gateway/refund' : /retr|declin/i.test(t) ? 'src/gateway/retry' : /token|vault|card/i.test(t) ? 'src/vault' : /report|merchant/i.test(t) ? 'src/reports' : /settle/i.test(t) ? 'src/settlement' : 'src/gateway'),
     guard: 'Log a failure with its reason and no card data.',
     done: 'It works for every card scheme the gateway takes.',
@@ -153,7 +147,6 @@ const FLAVOURS: Record<string, Flavour> = {
     whoPlain: ['A shopper at checkout.', 'A store manager reading the orders page.', 'The support team answering an order question.'],
     works: 'The shopper sees the change on the page, the order goes through once, and a failure says what went wrong with nothing charged.',
     given: 'a shopper on the store',
-    criteria: ['It works on a phone as well as on a desktop.', 'A failure says what went wrong, and nothing is charged twice.', 'A test covers the usual path and one failure.'],
     folder: (t) =>
       /wish/i.test(t) ? 'src/wishlist' : /gift|receipt|order|refund|return|export|invoice|subscription/i.test(t) ? 'src/orders' : /checkout|basket|cart|pay|coupon|discount|card/i.test(t) ? 'src/checkout' : /search|product|catalog|compare|review|categor|bundle/i.test(t) ? 'src/catalog' : /loyal|reward|tier|points/i.test(t) ? 'src/loyalty' : /email|notif/i.test(t) ? 'src/notifications' : 'src/shop',
     guard: "Keep the store's pages working for a shopper who is part-way through an order.",
@@ -167,7 +160,6 @@ const PLAIN_FLAVOUR: Flavour = {
   whoPlain: ['The person who asked for it.', 'The team that runs it.', 'Whoever reads its results.'],
   works: 'It does what the item asks, a test covers it, and a failure says what went wrong.',
   given: 'the person who asked for it',
-  criteria: ['It does what the item asks, end to end.', 'A failure says what went wrong.', 'A test covers the usual path and one failure.'],
   folder: () => 'src',
   guard: 'Keep what already calls this code working as it does.',
   done: 'It does what the item asks, end to end.',
@@ -292,38 +284,6 @@ const REFUND_DIFF = [
       '+    expect(refundTotal([{ amount: 33.5, quantity: 1 }])).toBe(0.34);',
       '+  });',
 ].join('\n');
-
-/** The acceptance criteria, and an estimate where there is none, that the sample's Plan proposes for one Jira item. */
-function planProposals(toilProject: string, item: WorkItem): Proposal[] {
-  const key = item.source.key;
-  // What the description already says stays, above the criteria the plan adds (card-payments' stories open with their user story).
-  const said = typeof item.body?.content === 'string' ? item.body.content.trim() : '';
-  const criteria = [said || `${item.title}.`, '', 'Acceptance criteria:', ...flavourOf(toilProject).criteria.map((c) => `- ${c}`)].join('\n');
-  const out: Proposal[] = [
-    {
-      id: `agent:${item.id}:jira issue update:0`,
-      from: 'agent',
-      item: item.id,
-      title: `Add acceptance criteria to ${key}`,
-      reason: `${item.title} has no acceptance criteria, so nobody can say when it is done.`,
-      command: 'jira issue update',
-      input: { toilProject, key, description: criteria },
-      note: 'Replaces the description. Check the wording with the team first.',
-    },
-  ];
-  if (item.estimate) return out;
-  out.push({
-    id: `agent:${item.id}:jira issue update:1`,
-    from: 'agent',
-    item: item.id,
-    title: `Estimate ${key} at 3 points`,
-    reason: `About the size of ${J(105)}, which took 3 points.`,
-    command: 'jira issue update',
-    input: { toilProject, key, field: ['Story Points=3'] },
-    note: 'A suggested size. Agree it with the team before applying.',
-  });
-  return out;
-}
 
 /** The headings a bug-repro rule's section goes by, for the sample's canned fix. */
 const SECTION: Record<string, string> = { steps: 'Steps to reproduce', expected: 'Expected result', actual: 'Actual result' };
@@ -499,8 +459,6 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
     itemTitle: item(itemId).title,
     mode: 'plan',
     adapter: 'codex',
-    origin: 'person',
-    trigger: null,
     state: 'queued',
     waiting: null,
     repo: null,
@@ -517,11 +475,50 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
     transcript: [],
     ...over,
   });
-  const p102 = item('corp-jira:PAY-102');
-  const refine = planProposals('card-payments', p102).map((p) => ({ ...p, status: 'pending' as const, diff: proposalDiff(p, p102) }));
   const p101 = item('corp-jira:PAY-101');
+  const p102 = item('corp-jira:PAY-102');
   const p103 = item('corp-jira:PAY-103');
   const p104 = item('corp-jira:PAY-104');
+  // PAY-102's Refine: its interview, answered, and the rewrite drafted from the answers, as a run of it ends today.
+  const use = sampleRuleSets('card-payments');
+  const questions = clarifyQuestions(p102, use, 'card-payments');
+  const round: Interview = {
+    questions,
+    at: minutes(53),
+    answers: {
+      items: [
+        { kind: 'edit', text: 'A returning customer, so that they can pay again without typing their card number' },
+        { kind: 'edit', text: 'A token charged twice with the same idempotency key is charged once, the second charge is declined, and no card number reaches the vault' },
+        { kind: 'edit', text: `Charging the stored token, which is ${p103.source.key}` },
+      ],
+      at: minutes(50),
+    },
+  };
+  const rewrite = clarifyRewrite('card-payments', p102, round, cards.readiness.areas.jira?.acceptanceField ?? null);
+  const rewritten = { ...rewrite.proposal, status: 'pending' as const, diff: proposalDiff(rewrite.proposal, p102) };
+  /** A finished Plan, kept in the repository: what the build on the same item started from. */
+  const donePlan = (id: string, it: WorkItem, ago: number, adapter: AssignAdapter, said: string) =>
+    base(id, it.id, {
+      mode: 'plan',
+      adapter,
+      repo: SAMPLE_REPO.name,
+      state: 'done',
+      createdAt: minutes(ago),
+      startedAt: minutes(ago - 1),
+      endedAt: minutes(ago - 6),
+      summary: { text: said, outcome: 'done', toCheck: ['That the three steps are the ones the team would take.'], at: minutes(ago - 6) },
+      plan: { storage: 'repo', name: planPath(it.source.key), date: day(minutes(ago - 6)), text: samplePlanText(it) },
+      worktree: { folder: worktreeOf('card-payments', SAMPLE_REPO.name, it), branch: branchName(it), repo: SAMPLE_REPO.name },
+      usage: sampleAnswerUsage(id, 1, 'card-payments', minutes(ago - 6)),
+      startedOn: startedOn(it.id, adapter, minutes(ago - 1), [...READ_TOOLS, 'progress', 'ask', 'finish']),
+      transcript: [
+        { at: minutes(ago), kind: 'note', title: assignedLine(adapter, 'plan') },
+        { at: minutes(ago - 1), kind: 'note', title: `Started on ${ADAPTER_NAME[adapter]}, with a time limit of 20 minutes.` },
+        { at: minutes(ago - 2), kind: 'activity', title: `Now: Reading ${it.source.key} and what it links to` },
+        { at: minutes(ago - 4), kind: 'activity', title: 'Now: Writing the plan' },
+        { at: minutes(ago - 6), kind: 'note', title: `Kept the plan at ${planPath(it.source.key)} on ${branchName(it)}.` },
+      ],
+    });
   return [
     base(SAMPLE_IDS.working, 'corp-jira:PAY-104', {
       mode: 'investigate',
@@ -537,6 +534,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
         { at: minutes(2), kind: 'tool', title: 'Called: pr_query', detail: '{"item":"corp-jira:PAY-104"}' },
       ],
     }),
+    donePlan(SAMPLE_IDS.askPlan, p103, 600, 'codex', `Wrote a plan for ${J(103)}: charge the stored token through the gateway's existing interface, in three steps. It waits on ${J(102)}, which stores the tokens.`),
     // A build that stopped on a question of its own (#697): the answer starts it again, in its sandbox.
     base(SAMPLE_IDS.ask, 'corp-jira:PAY-103', {
       mode: 'implement',
@@ -584,6 +582,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
         { at: minutes(414), kind: 'note', title: `Kept the plan at ${planPath('PAY-101')} on ${branchName(p101)}.` },
       ],
     }),
+    donePlan(SAMPLE_IDS.builtPlan, p104, 300, 'claude', `Wrote a plan for ${J(104)}: round a refund total to the nearest cent in one place, with a test that fails without it.`),
     // A build that finished with a small change (#697): read the diff, then Commit, then Push.
     base(SAMPLE_IDS.built, 'corp-jira:PAY-104', {
       mode: 'implement',
@@ -610,32 +609,33 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
         { at: minutes(188), kind: 'text', title: 'The agent finished: Finished' },
       ],
     }),
+    // A Refine whose interview was answered and whose rewrite waits to be applied: the Plan step comes after it.
     base(SAMPLE_IDS.proposals, 'corp-jira:PAY-102', {
+      mode: 'clarify',
+      withPlan: false,
       state: 'needs-you',
       createdAt: minutes(55),
       startedAt: minutes(54),
-      endedAt: minutes(51),
+      endedAt: minutes(48),
       report: {
-        parts: [
-          { text: `${J(102)} has no likely duplicate: owi_similar's closest is ${J(103)} at 41%, which charges a token rather than storing one.` },
-          { text: `It blocks ${J(101)} and ${J(103)}, so its criteria decide when both can start. Its 3-point estimate fits the work; the proposal below adds the criteria it lacks.` },
-        ],
-        citations: ['corp-jira:PAY-102', 'corp-jira:PAY-103', 'corp-jira:PAY-101'],
+        parts: [{ text: `${J(102)} rewritten from its own words and your answers: the story, its acceptance criteria and what it leaves out. It blocks ${J(101)} and ${J(103)}, so its criteria decide when both can start. The Plan step comes next.` }],
+        citations: ['corp-jira:PAY-102', 'corp-jira:PAY-101', 'corp-jira:PAY-103'],
         unverified: [],
         warnings: [],
       },
-      questions: [`Which vault holds the tokens in staging, which ${J(103)} reads as well: the shared one, or a vault of its own?`],
-      proposals: refine,
-      usage: sampleAnswerUsage(SAMPLE_IDS.proposals, 1, 'card-payments', minutes(51)),
-      startedOn: startedOn('corp-jira:PAY-102', 'codex', minutes(54), READ_TOOLS, SAMPLE_FINGERPRINT_BEFORE),
+      interviewed: [round],
+      questions: [...rewrite.questions, `Which vault holds the tokens in staging, which ${J(103)} reads as well: the shared one, or a vault of its own?`],
+      proposals: [rewritten],
+      usage: sampleAnswerUsage(SAMPLE_IDS.proposals, 1, 'card-payments', minutes(48)),
+      startedOn: startedOn('corp-jira:PAY-102', 'codex', minutes(54), [...READ_TOOLS, 'code_files', 'code_search', 'code_read'], SAMPLE_FINGERPRINT_BEFORE),
       transcript: [
-        { at: minutes(55), kind: 'note', title: assignedLine('codex', 'plan') },
+        { at: minutes(55), kind: 'note', title: assignedLine('codex', 'clarify') },
         { at: minutes(54), kind: 'note', title: 'Started on Codex, with a time limit of 20 minutes.' },
-        { at: minutes(54), kind: 'prompt', title: 'Task', detail: `Plan [[corp-jira:PAY-102]] so a person could pick it up.` },
         { at: minutes(53), kind: 'tool', title: 'Called: owi_similar', detail: '{"id":"corp-jira:PAY-102"}' },
-        { at: minutes(52), kind: 'tool', title: 'Called: proposal_fields', detail: '{"command":"jira issue update"}' },
-        { at: minutes(51), kind: 'text', title: 'The agent answered' },
-        ...refine.map((p) => ({ at: minutes(51), kind: 'proposal' as const, title: `Proposed: ${p.title}` })),
+        { at: minutes(53), kind: 'note', title: `The agent asked ${questions.length} questions and stopped until they are answered.` },
+        { at: minutes(50), kind: 'note', title: 'Answered by a person in Toil UI; waiting for a free slot.' },
+        { at: minutes(49), kind: 'tool', title: 'Called: proposal_fields', detail: '{"command":"jira issue update"}' },
+        { at: minutes(48), kind: 'proposal', title: `Proposed: ${rewritten.title}` },
       ],
     }),
     base(SAMPLE_IDS.applied, 'corp-jira:PAY-98', {
@@ -688,14 +688,6 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
         { at: minutes(177), kind: 'activity', title: `Ran git switch -c ${branchName(item('corp-jira:PAY-101'))} (exit 0)` },
         { at: minutes(159), kind: 'error', title: 'Stopped at the time limit of 20 minutes, before the agent finished.' },
       ],
-    }),
-    base(SAMPLE_IDS.inbox, SAMPLE_INBOX.item, {
-      origin: 'tracker',
-      trigger: `label ${SAMPLE_INBOX.label}`,
-      adapter: null,
-      waiting: 'start',
-      createdAt: minutes(20),
-      transcript: [{ at: minutes(20), kind: 'note', title: `Queued by the tracker (label ${SAMPLE_INBOX.label}); it starts only when a person presses Start.` }],
     }),
   ];
 }
@@ -798,19 +790,16 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
         };
       }
       const plan = a.mode === 'plan';
-      // A plan run returns the plan alone: it is "Planned", with nothing to apply. One item keeps the variant that also
-      // suggests what it lacks (PAY-102, with no acceptance criteria), so that shape can still be seen (#709).
-      const suggests = plan && item.source.area === 'jira' && key === 'PAY-102';
+      // A plan run returns the plan alone: it is "Planned", with nothing to apply. Rewriting the item is Refine's, so the
+      // sample's Plan proposes no criteria of its own.
       const report = {
-        parts: [{ text: plan ? (suggests ? `${cite} has no acceptance criteria, so the plan comes with a suggestion for them. The sample's canned plan run; a real run writes it from the item, its links and the code.` : `${cite} planned: three steps and what done looks like. The sample's canned plan run; a real run writes it from the item, its links and the code.`) : `${cite} is ${item.status ?? 'open'}. This is the sample's canned report; a real run reads the Toil project's sources and cites each one.` }],
+        parts: [{ text: plan ? `${cite} planned: three steps and what done looks like. The sample's canned plan run; a real run writes it from the item, its links and the code.` : `${cite} is ${item.status ?? 'open'}. This is the sample's canned report; a real run reads the Toil project's sources and cites each one.` }],
         citations: [item.id],
         unverified: [],
         warnings: [],
       };
       const proposals: Proposal[] =
-        suggests
-          ? planProposals(a.toilProject, item)
-          : a.mode === 'investigate' && item.source.area === 'jira'
+        a.mode === 'investigate' && item.source.area === 'jira'
             ? [{ id: `agent:${item.id}:comment:report`, from: 'agent', item: item.id, title: `Post the report as a comment on ${key}`, reason: 'The investigation above, as one comment.', command: 'jira issue comment', input: { toilProject: a.toilProject, key, body: report.parts[0]!.text.replace(/\[\[([^\]]+)\]\]/g, '$1') }, note: null }]
             : [];
       return {
@@ -879,11 +868,7 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
         (toilProject, area) => data.get(toilProject)?.readiness.areas[area]?.acceptanceField ?? null,
         (a) => queue.all().find((x) => x.toilProject === a.toilProject && x.item === a.item && x.mode === 'implement' && x.branch)?.branch ?? null,
       ),
-      items: (toilProject) => {
-        const items = data.get(toilProject)?.items ?? null;
-        return items?.map((i) => (i.id === SAMPLE_INBOX.item ? { ...i, labels: [...i.labels, SAMPLE_INBOX.label] } : i)) ?? null;
-      },
-      people: async (toilProject) => data.get(toilProject)?.people ?? [],
+      items: (toilProject) => data.get(toilProject)?.items ?? null,
       repos: async (toilProject) => repos(toilProject),
       // A proposal's write is the sample's own (fixtures/sample-writes.ts): kept, laid over the item as last read, and
       // read again here, so the queue, the Ready check and the ticket rules all see the rewrite. Nothing leaves this computer.
@@ -894,8 +879,7 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
         return done;
       },
       ruleFor: (toilProject, item, standard, rule) => rules.ruleFor(toilProject, item, standard, rule),
-      // The inbox's label is the sample queue's own (SAMPLE_INBOX), not the tracker's, so the rewrite is judged on the item as the Backlog reads it.
-      checkRewrite: (toilProject, item) => rules.checkRewrite(toilProject, item.id === SAMPLE_INBOX.item ? { ...item, labels: item.labels.filter((l) => l !== SAMPLE_INBOX.label) } : item),
+      checkRewrite: (toilProject, item) => rules.checkRewrite(toilProject, item),
       settings: () => SAMPLE_ASSIGN_SETTINGS,
       current: () => SAMPLE_FINGERPRINT_NOW,
       task: async (toilProject) => sampleTask(toilProject, repos(toilProject).length),
@@ -930,7 +914,7 @@ export function fixtureAssignments(o: { delay?: number } = {}): AssignmentsApi {
   const q = async () => (await s.ready, s.queue);
   return {
     disabled: null,
-    list: async (toilProject, o) => (await q()).list(toilProject, o),
+    list: async (toilProject) => (await q()).list(toilProject),
     get: async (id) => (await q()).read(id),
     assign: async (r) => (await q()).assign(r),
     start: async (id, adapter, consent, repo) => (await q()).start(id, adapter, consent, repo),

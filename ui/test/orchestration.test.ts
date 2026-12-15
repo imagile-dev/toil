@@ -12,7 +12,7 @@ import { basename, dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registry } from '@imagile-dev/toil/api';
 import { findingsFor, tooBig } from '../src/assign/checks.ts';
-import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, askedModeOf, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, stepOf, planCommentHead, planPath, settledState, worksInCode, type Assignment, type Plan } from '../src/assign/model.ts';
+import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, askedModeOf, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, stepOf, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
 import { AssignmentQueue, MAX_TRANSCRIPT, PLAN_PROPOSAL, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
@@ -471,7 +471,7 @@ describe('the checks before a run', () => {
     const sibling = { ...item('corp-jira:PAY-101'), parent: 'corp-jira:PAY-1' };
     const mine = { ...PAY107, parent: 'corp-jira:PAY-1', links: [], children: [] } as WorkItem;
     const far = { ...item('corp-jira:PAY-102'), parent: null, links: [], children: [] } as WorkItem;
-    const a = (over: Partial<Assignment>): Assignment => ({ id: 'a', toilProject: 'card-payments', item: sibling.id, itemTitle: '', mode: 'implement', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: 'payments-core', createdAt: '', startedAt: null, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null, ...over });
+    const a = (over: Partial<Assignment>): Assignment => ({ id: 'a', toilProject: 'card-payments', item: sibling.id, itemTitle: '', mode: 'implement', adapter: 'codex', state: 'working', waiting: null, repo: 'payments-core', createdAt: '', startedAt: null, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null, ...over });
     const kinds = (o: Assignment[], mode: 'plan' | 'implement' = 'implement') => findingsFor({ item: mine, mode, items: [mine, sibling, far], others: o, repo: 'payments-core' }).map((f) => f.text);
     expect(kinds([a({})])).toEqual(['Another agent is on a related item: Implement with Codex (working) on PAY-101.']);
     expect(kinds([a({ item: mine.id, state: 'needs-you', mode: 'plan', ask: { question: 'Round or refuse?', options: [], at: '2026-12-14T10:00:00Z' } })])).toEqual(['This item already has an agent on it: Plan with Codex (waiting on you).']);
@@ -479,8 +479,8 @@ describe('the checks before a run', () => {
     expect(kinds([a({ item: mine.id, state: 'needs-you', mode: 'plan' })])).toEqual([]);
     expect(kinds([a({ item: far.id })])).toEqual(['Another agent is working in payments-core: Implement with Codex (working) on PAY-102.']);
     expect(kinds([a({ item: far.id })], 'plan')).toEqual([]);
-    // A request the tracker queued names the step and that nobody started it, not "An agent (plan, queued)" (#709).
-    expect(kinds([a({ item: mine.id, state: 'queued', waiting: 'start', mode: 'plan', adapter: null })])).toEqual(['This item already has an agent on it: a Plan the tracker asked for, which nobody has started.']);
+    // A renewed run that waits for Start says so, not "queued" (#709).
+    expect(kinds([a({ item: mine.id, state: 'queued', waiting: 'start', mode: 'verify' })])).toEqual(['This item already has an agent on it: Verify with Codex (waiting for Start).']);
     expect(kinds([a({ item: mine.id, state: 'queued', waiting: 'slot', mode: 'plan' })])).toEqual(['This item already has an agent on it: Plan with Codex (queued, not started yet).']);
   });
 
@@ -544,7 +544,6 @@ describe("the queue's question and answer loop", () => {
       keeper: memoryKeeper(),
       runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }, { name: 'copilot', label: 'GitHub Copilot', problem: null, implement: 'Copilot has no sandbox.' }], preferred: () => 'codex', run: (ctx) => new Promise<RunResult>((resolve) => runs.push({ ctx, resolve })) },
       items: () => ITEMS,
-      people: async () => [],
       repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }],
       apply: async (_a, p) => ok(p.command!),
       settings: () => ({ concurrent: 2, timeLimitMinutes: 20 }),
@@ -603,9 +602,11 @@ describe("the queue's question and answer loop", () => {
     await expect(h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'verify', adapter: 'copilot', consent: true })).rejects.toThrow('Copilot has no sandbox.');
   });
 
-  it("starts a step the tracker queued in the repository the person picked, where the toil project has more than one", async () => {
-    const h = harness({ items: () => [{ ...PAY107, labels: ['agent:implement'] }], repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }, { name: 'ledger', path: '/src/ledger' }] });
-    const queued = (await h.queue.list('card-payments')).assignments.find((a) => a.origin === 'tracker')!;
+  it("starts a renewed build that waits for Start in the repository the person picked, where the toil project has more than one", async () => {
+    const at = '2026-12-14T07:00:00.000Z';
+    const renewed = { id: 'renewed-0000001', toilProject: 'card-payments', item: PAY107.id, itemTitle: PAY107.title, mode: 'implement', adapter: 'codex', state: 'queued', waiting: 'start', repo: null, createdAt: at, startedAt: null, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null, renews: 'old-run-0000001', transcript: [] } as AssignmentRecord;
+    const h = harness({ keeper: memoryKeeper([renewed]), repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }, { name: 'ledger', path: '/src/ledger' }] });
+    const queued = (await h.queue.list('card-payments')).assignments.find((a) => a.id === renewed.id)!;
     expect(queued).toMatchObject({ mode: 'implement', state: 'queued', waiting: 'start' });
     await expect(h.queue.start(queued.id, 'codex', true)).rejects.toThrow('lists 2 repositories');
     await expect(h.queue.start(queued.id, 'codex', true, 'elsewhere')).rejects.toThrow('has no repository elsewhere');

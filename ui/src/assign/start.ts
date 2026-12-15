@@ -138,13 +138,13 @@ export function clarifyManyWith(api: AssignmentsApi, toilProject: string): (item
     const { list, adapter } = await pickAgent(api, toilProject, 'Refine one item from its page and pick an agent there, or choose a default under Settings, AI agent.');
     const waits = clarifyWaits(list.assignments);
     // An item an agent took past Refine (a plan, a build, a branch) is opened too: refining it again would only
-    // rewrite what the work already started from. The tracker's own request to start isn't work under way.
+    // rewrite what the work already started from. A run still waiting for Start isn't work under way.
     const past = standsOf(list.assignments, items, false);
     const skipped: LeftAlone[] = items.flatMap((item) => {
       const w = waits.get(item);
       if (w) return [{ item, assignment: w.assignment, why: CLARIFY_WAIT_WORDS[w.kind] }];
       const s = past.get(item);
-      return s && s.kind !== 'asked' ? [{ item, assignment: s.run.id, why: STAND_MARK[s.kind] }] : [];
+      return s && s.kind !== 'to-start' ? [{ item, assignment: s.run.id, why: STAND_MARK[s.kind] }] : [];
     });
     const leftAlone = new Set(skipped.map((x) => x.item));
     const { started, failed } = await queueEach(

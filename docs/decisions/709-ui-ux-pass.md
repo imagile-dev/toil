@@ -420,3 +420,28 @@ The maintainer's call, 2026-12-15: shorter names.
 - **The shipped skill's workflow page is `workflows/refine.md`** (`job: refine`, "Refine a work item"), renamed from
   `workflows/clarify.md`, so its MCP resource is `toil://skill/workflows/refine`. Toil UI runs the same job as its
   Refine step, and has no job page for it.
+
+## A step starts only from a press: the tracker inbox is gone
+
+The maintainer's call, 2026-12-15: steps and buttons, not things people have to type.
+
+- **Nothing on the tracker queues a step.** An item labelled `agent:<step>`, or assigned to one of the Toil project's
+  agents, no longer becomes a queued assignment. `inboxMatch`, the queue's inbox read, the `inbox` option on the
+  assignments list (and its `&inbox=0` route parameter), the panel's "Asked for AI help" section and its rows, and the
+  queue's read of the Toil project's `people` for agents are removed (`ui/src/assign/model.ts`, `queue.ts`,
+  `sidebar.tsx`, `views.tsx`, `ui/server/assign/routes.ts`, `ui/server/main.ts`). toil's own people model is untouched.
+  A step starts from the board card, the item page, the Backlog's funnel or the Start dialog.
+- **An assignment no longer records `origin` or `trigger`**: every one is a person's. A stored record still holds
+  them; one from the tracker that is still queued is taken off the queue when Toil UI starts, saying the tracker no
+  longer starts a step (`AssignmentQueue`'s constructor). Toil UI's data folder isn't a contract (principle 7).
+- **Waiting for Start stays, for the one thing that still makes it:** Renew on a stale step that runs code, which
+  needs its own yes to the sandbox. It sits under Needs you as a card whose drawer has Start; its words say "Waiting
+  for you to start it", and the Backlog's stand for it is `to-start`. `start` keeps its route and API method.
+- **The sample reads as today's journey** (`ui/src/fixtures/assignments.ts`). Its seeds on card-payments: an
+  investigation working on PAY-104; a Refine on PAY-102 whose answered interview drafted a rewrite waiting to be
+  applied (it replaces a Plan whose proposals rewrote the item, the older shape); a Plan of PAY-103, then a build that
+  stopped on a question; a Plan of PAY-101, then a build that ran out of time on the build before an update (stale, so
+  Renew queues it again waiting for Start); a Plan of PAY-104, then a build with a change waiting for Commit; and an
+  investigation of PAY-98 whose comment was applied. PAY-107 and every sample-team item have no run, so the journey can
+  be walked from the first press. The sample's Plan proposes nothing of its own any more: a rewrite of the item is
+  Refine's. The layout check's `inbox-start` state is removed with the inbox.

@@ -197,7 +197,7 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
     let known: Set<string> | null = null;
     let alive = true;
     const look = () =>
-      assignments.list(toilProject, { inbox: false }).then(
+      assignments.list(toilProject).then(
         (l) => {
           if (!alive) return;
           const stale = l.assignments.filter((a) => a.stale);

@@ -1,6 +1,6 @@
 /**
  * Assigning work items to an agent (#293): the queue's states and limits,
- * the tracker's inbox that only ever queues, applying through toil's gate,
+ * a request the tracker queued taken off at load, applying through toil's gate,
  * the events, the prompts' fences, the files and settings, the runner's
  * proposals, the sample, and the HTTP routes behind the Host and Origin checks.
  */
@@ -11,9 +11,9 @@ import { join } from 'node:path';
 import { request } from 'node:http';
 import { cookieHeader, letInto } from './let-in.ts';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { actorOf, applyResultText, branchName, gapsText, proposalGaps, inboxMatch, liveLine, proposalDiff, richText, settledState, writesOffText, type AdapterChoice, type AssignmentEvent } from '../src/assign/model.ts';
+import { actorOf, applyResultText, branchName, gapsText, proposalGaps, liveLine, proposalDiff, richText, settledState, writesOffText, type AdapterChoice, type AssignmentEvent, type AssignmentRecord } from '../src/assign/model.ts';
 import { AssignError, AssignmentQueue, RunStopped, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
-import { sampleQueue, SAMPLE_INBOX } from '../src/fixtures/assignments.ts';
+import { sampleQueue } from '../src/fixtures/assignments.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
 import { resetSampleWrites } from '../src/fixtures/sample-writes.ts';
@@ -62,8 +62,7 @@ function harness(over: Partial<QueueOptions> = {}, results: Partial<RunResult> =
       preferred: () => 'codex',
       run: (ctx) => new Promise<RunResult>((resolve, reject) => runs.push({ ctx, resolve, reject })),
     },
-    items: (d) => (d === 'card-payments' ? ITEMS.map((i) => (i.id === 'corp-jira:PAY-103' ? { ...i, labels: [...i.labels, 'agent:investigate'] } : i)) : null),
-    people: async () => [{ name: 'Codex', kind: 'agent', email: null, ids: { jira: 'codex-bot' } }],
+    items: (d) => (d === 'card-payments' ? ITEMS : null),
     repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }],
     apply: async (a, p) => (applied.push({ id: a.id, proposal: p }), ok(p.command!)),
     settings: () => ({ concurrent: 1, timeLimitMinutes: 20 }),
@@ -268,21 +267,14 @@ describe('the assignment queue', () => {
     expect(h.queue.get(a.id).stop?.reason).toBe('cancelled');
   });
 
-  it('queues what the tracker asks for and never starts it until a person presses Start', async () => {
-    const h = harness();
-    // A read that only looks (#306's stale check) queues nothing.
-    expect((await h.queue.list('card-payments', { inbox: false })).assignments).toEqual([]);
-    const list = await h.queue.list('card-payments');
-    const inbox = list.assignments.filter((a) => a.origin === 'tracker');
-    expect(inbox).toEqual([expect.objectContaining({ item: 'corp-jira:PAY-103', mode: 'investigate', trigger: 'label agent:investigate', state: 'queued', waiting: 'start', adapter: 'codex' })]);
+  it('takes a request the tracker queued, from when a label could ask for a step, off the queue when Toil UI starts', async () => {
+    const at = '2026-12-14T08:00:00.000Z';
+    const old = { id: 'tracker-00000001', toilProject: 'card-payments', item: 'corp-jira:PAY-103', itemTitle: 'Charge a stored token', mode: 'plan', adapter: null, origin: 'tracker', trigger: 'label agent:plan', state: 'queued', waiting: 'start', repo: null, createdAt: at, startedAt: null, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null, transcript: [] } as unknown as AssignmentRecord;
+    const h = harness({ keeper: memoryKeeper([old]) });
     await h.tick();
     expect(h.runs).toHaveLength(0);
-    // Reading again doesn't queue it twice.
-    expect((await h.queue.list('card-payments')).assignments).toHaveLength(1);
-    await h.queue.start(inbox[0]!.id, 'claude');
-    expect(h.runs).toHaveLength(1);
-    expect(h.queue.get(inbox[0]!.id)).toMatchObject({ state: 'working', adapter: 'claude' });
-    await expect(h.queue.start(inbox[0]!.id)).rejects.toThrow(/isn't waiting for Start/);
+    expect(h.queue.get(old.id)).toMatchObject({ state: 'failed', waiting: null, stop: { reason: 'cancelled', message: expect.stringContaining('no longer starts a step') } });
+    await expect(h.queue.start(old.id, 'codex')).rejects.toThrow(/isn't waiting for Start/);
   });
 
   it('reads refine in a request as the Refine step, whose id is clarify, not as the plan a stored refine record was', async () => {
@@ -356,18 +348,6 @@ describe('the assignment model', () => {
   it('names the branch after the item key, in characters every shell takes', () => {
     expect(branchName(item('corp-jira:PAY-107'))).toBe('toil/PAY-107');
     expect(branchName({ id: 'github:imagile/x#4', source: { area: 'github', connection: 'github', key: 'imagile/x#4', command: '' } })).toBe('toil/imagile-x-4');
-  });
-
-  it('matches agent labels and agent assignees, and never a finished item', () => {
-    const agents = [{ name: 'Claude', kind: 'agent' as const, email: null, ids: { jira: 'claude-bot' } }];
-    const base = item('corp-jira:PAY-107');
-    expect(inboxMatch({ ...base, labels: ['Agent:Implement'] }, agents)).toEqual({ mode: 'implement', trigger: 'label Agent:Implement' });
-    expect(inboxMatch({ ...base, assignee: { id: 'claude-bot', name: null, email: null } }, agents)).toEqual({ mode: 'plan', trigger: 'assignee Claude' });
-    // agent:refine queues the Refine step (its id is clarify), and so does agent:clarify, its older name.
-    expect(inboxMatch({ ...base, labels: ['agent:refine'] }, agents)).toEqual({ mode: 'clarify', trigger: 'label agent:refine' });
-    expect(inboxMatch({ ...base, labels: ['Agent:Clarify'] }, agents)).toEqual({ mode: 'clarify', trigger: 'label Agent:Clarify' });
-    expect(inboxMatch({ ...base, labels: ['agent:refine'], statusCategory: 'DONE' }, agents)).toBeNull();
-    expect(inboxMatch({ ...base, labels: ['agent:whatever'] }, agents)).toBeNull();
   });
 
   it('diffs each field a proposal sets against the synced item', () => {
@@ -512,20 +492,20 @@ describe('assignment files and settings', () => {
 });
 
 describe("the sample's assignments", () => {
-  it('seeds one in every state, and its inbox entry waits for Start', async () => {
+  it('seeds card-payments along the journey, in every state that lasts, and leaves PAY-107 for a walk from the first press', async () => {
     const s = sampleQueue(fixtureExecute().execute, { delay: 1 });
     await s.ready;
     const list = await s.queue.list('card-payments');
-    expect(new Set(list.assignments.map((a) => a.state))).toEqual(new Set(['queued', 'working', 'needs-you', 'done', 'failed']));
-    expect(list.assignments.find((a) => a.origin === 'tracker')).toMatchObject({ item: SAMPLE_INBOX.item, waiting: 'start' });
-    // Reading the inbox doesn't queue the sample's own seeded entry a second time.
-    expect(list.assignments.filter((a) => a.item === SAMPLE_INBOX.item)).toHaveLength(1);
+    expect(new Set(list.assignments.map((a) => a.state))).toEqual(new Set(['working', 'needs-you', 'done', 'failed']));
+    // A rewrite comes only from a Refine run; a Plan proposes nothing that rewrites its item.
+    for (const a of list.assignments.filter((x) => x.mode === 'plan')) expect(a.proposals).toEqual([]);
+    expect(list.assignments.filter((a) => a.item === 'corp-jira:PAY-107')).toEqual([]);
   });
 
   it('runs a new assignment through the scripted runner, and plays Apply as a sample write that leaves this computer untouched', async () => {
     const s = sampleQueue(fixtureExecute().execute, { delay: 1 });
     await s.ready;
-    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'codex' });
+    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'investigate', adapter: 'codex' });
     for (let i = 0; i < 50 && s.queue.get(a.id).state === 'working'; i++) await new Promise((r) => setTimeout(r, 10));
     const done = s.queue.get(a.id);
     expect(done.state).toBe('needs-you');
@@ -564,12 +544,12 @@ describe('the assignment routes', () => {
     try {
       const info = JSON.parse((await call(origin, '/api/info')).body) as { assignments: boolean };
       expect(info.assignments).toBe(true);
-      // Reading the assignments queues the inbox, so a GET from another website is refused too.
+      // A GET from another website is refused too.
       expect((await call(origin, '/api/assignments?toilProject=card-payments', { headers: { origin: 'https://rebind.imagile.dev' } })).status).toBe(403);
       const post = { origin, 'content-type': 'application/json' };
       const list = JSON.parse((await call(origin, '/api/assignments?toilProject=card-payments')).body) as { assignments: unknown[] };
-      // The sample's seeds, one per state the board's drawer shows (#697), and the inbox row reading them queues.
-      expect(list.assignments).toHaveLength(8);
+      // The sample's seeds: card-payments' items along the journey, every state the board's drawer shows (#697).
+      expect(list.assignments).toHaveLength(9);
       const made = await call(origin, '/api/assignments', { method: 'POST', headers: post, body: { toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'investigate', adapter: 'codex' } });
       expect(made.status).toBe(201);
       // From another website, nothing is applied.
@@ -596,7 +576,7 @@ describe('the assignment routes', () => {
       const next = call(origin, '/api/assignments/events?since=latest');
       await new Promise((r) => setTimeout(r, 50));
       await call(origin, '/api/assignments', { method: 'POST', headers: post, body: { toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' } });
-      expect(JSON.parse((await next).body.split('\n')[0]!)).toMatchObject({ kind: 'created', item: 'corp-jira:PAY-103', itemTitle: expect.any(String), adapter: 'codex', origin: 'person', stop: null, pending: 0, questions: 0 });
+      expect(JSON.parse((await next).body.split('\n')[0]!)).toMatchObject({ kind: 'created', item: 'corp-jira:PAY-103', itemTitle: expect.any(String), adapter: 'codex', stop: null, pending: 0, questions: 0 });
     } finally {
       await ui.close();
     }

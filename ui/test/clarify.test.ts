@@ -82,7 +82,6 @@ describe("the queue's interview loop", () => {
       keeper: memoryKeeper(),
       runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }], preferred: () => 'codex', run: (ctx) => new Promise<RunResult>((resolve) => runs.push({ ctx, resolve })) },
       items: () => ITEMS,
-      people: async () => [],
       repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }],
       apply: async (_a, p) => ok(p.command!),
       settings: () => ({ concurrent: 2, timeLimitMinutes: 20 }),

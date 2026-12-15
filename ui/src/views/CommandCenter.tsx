@@ -418,7 +418,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const now = (l: Line) => asWritten(toilProject.name, label, l.item);
   // An item whose Refine waits is opened, not refined or labelled again, so it has no checkbox.
-  const pickable = shown.filter((l) => l.readiness.verdict === 'thin' && l.item.statusCategory !== 'DONE' && !waitingOn(l) && !(stands.get(l.item.id) && stands.get(l.item.id)!.kind !== 'asked'));
+  const pickable = shown.filter((l) => l.readiness.verdict === 'thin' && l.item.statusCategory !== 'DONE' && !waitingOn(l) && !(stands.get(l.item.id) && stands.get(l.item.id)!.kind !== 'to-start'));
   // Only what the list shows can be acted on: a pick the filters have since hidden is left out of the bar.
   const pickedLines = pickable.filter((l) => picked.has(l.item.id));
   const pickOne = (id: string, on: boolean) =>

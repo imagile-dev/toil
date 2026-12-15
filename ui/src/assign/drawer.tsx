@@ -611,11 +611,7 @@ function Loaded({
             />{" "}
             ·
           </span>{" "}
-          <span>
-            {a.origin === "tracker"
-              ? `queued by the tracker (${a.trigger})`
-              : "started by you"}
-          </span>
+          <span>started by you</span>
         </p>
         <DrawerJourney item={a.item} current={a.id} />
         {a.rules?.length ? (
@@ -758,7 +754,7 @@ function Loaded({
         {a.state === "queued" && (
           <p className="assign-live" role="status" data-assignment-live="">
             {waitingStart
-              ? "The tracker asked for this. Nothing runs until you press Start."
+              ? "Renewed, and waiting for you. Nothing runs until you press Start."
               : a.answered?.length || a.interviewed?.length
                 ? "Your answers are in. It starts again as soon as a slot is free."
                 : "Waiting for a free slot."}

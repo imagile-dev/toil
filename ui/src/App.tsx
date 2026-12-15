@@ -453,7 +453,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
   useEffect(() => {
     if (!assignments || assignments.disabled || !onProject) return;
     let live = true;
-    assignments.list(onProject, { inbox: false }).then(
+    assignments.list(onProject).then(
       (l) => {
         if (!live) return;
         for (const a of l.assignments) for (const p of a.proposals) if (p.status === 'applied' && p.outcome?.ok) noteApplied(`assignment:${a.id}/${p.id}`, p.outcome.at);

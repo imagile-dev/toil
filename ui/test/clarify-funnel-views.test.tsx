@@ -147,8 +147,8 @@ describe("the Ready check's funnel", () => {
     const saved: unknown[] = [];
     const api: AssignmentsApi = {
       ...base,
-      list: async (d, o) => {
-        const l = await base.list(d, o);
+      list: async (d) => {
+        const l = await base.list(d);
         return { ...l, task: { ...l.task!, ...task } };
       },
       saveTask: async (_d, input) => {

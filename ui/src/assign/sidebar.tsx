@@ -1,7 +1,6 @@
 /**
  * The Agents sidebar (#394), beside every toil project tab, or a drawer on a
- * narrower screen: the tracker's inbox, then the toil project's assignments as
- * small cards in three groups, those that need you, those working and those
+ * narrower screen: the toil project's assignments as small cards in three groups, those that need you, those working and those
  * gone stale, with the finished ones folded under Earlier; then Renew all
  * stale, the limits, and the toil project's recent analyses (#395). It replaced the Agents
  * lane, a panel halfway down the old dashboard, and reads the same
@@ -18,7 +17,7 @@ import { useChatScope, type Turn } from '../components/ask.tsx';
 import { useData } from '../data.ts';
 import { analysesHref, analysisHref, boardHref, dateTime, shortKey } from '../format.ts';
 import { changesItem, pending, renewRefusal, rewriteWaits, type Assignment } from './model.ts';
-import { InboxRow, Limits, RenewAll, StateChip, assignmentHref, useAssignments } from './views.tsx';
+import { Limits, RenewAll, StateChip, assignmentHref, useAssignments } from './views.tsx';
 import { stepLabel } from './card.ts';
 import './assign.css';
 import { AgentMark } from '../components/agent-mark.tsx';
@@ -27,7 +26,8 @@ type Group = 'needs-you' | 'working' | 'stale' | 'earlier';
 const GROUP_LABEL: Record<Group, string> = { 'needs-you': 'Needs you', working: 'Working', stale: 'Stale', earlier: 'Earlier' };
 const PLAIN_GROUP_LABEL: Record<Group, string> = { ...GROUP_LABEL, stale: 'Out of date' };
 
-const inInbox = (a: Assignment) => a.state === 'queued' && a.waiting === 'start';
+/** A run that waits for a person's Start: a renewed step that runs code, which needs its own yes to the sandbox. */
+const toStart = (a: Assignment) => a.state === 'queued' && a.waiting === 'start';
 
 /**
  * A failure a person still has to see to: one nobody stopped on purpose, that no newer run of the same step on the
@@ -50,7 +50,7 @@ const branchToSee = (a: Assignment, all: readonly Assignment[]) => !a.renewedBy 
 
 /** Which group an assignment sits in: what it waits on first, then whether it has gone stale, then everything finished. */
 export function groupOf(a: Assignment, all: readonly Assignment[] = []): Group {
-  if (a.state === 'needs-you' || failureToSee(a, all) || branchToSee(a, all)) return 'needs-you';
+  if (a.state === 'needs-you' || toStart(a) || failureToSee(a, all) || branchToSee(a, all)) return 'needs-you';
   if (a.state === 'working' || a.state === 'queued') return 'working';
   if (a.stale && !a.renewedBy) return 'stale';
   return 'earlier';
@@ -58,12 +58,12 @@ export function groupOf(a: Assignment, all: readonly Assignment[] = []): Group {
 
 /**
  * What waits on a person, for the AI agents button: the runs under the panel's Needs you, one each, whatever each
- * waits on (the tracker's requests to start, a rewrite to apply, a question, a failure to see). The same figure as the
+ * waits on (a run to start, a rewrite to apply, a question, a failure to see). The same figure as the
  * panel's Needs you heading, so the number on the button is the number of tasks behind it (#709). A failure counts
  * because the panel starts closed: a button that stays quiet about one is a silent failure (principle 4).
  */
 export function waitingOnYou(assignments: Assignment[]): number {
-  return assignments.filter((a) => inInbox(a) || groupOf(a, assignments) === 'needs-you').length;
+  return assignments.filter((a) => groupOf(a, assignments) === 'needs-you').length;
 }
 
 /** How many things wait on a person, for the button that opens the panel. */
@@ -212,10 +212,8 @@ export function AgentsSidebar() {
   const { toilProject, assignments: api } = useData();
   const plain = usePlain();
   const { list, error, reload } = useAssignments(toilProject.name);
-  const inbox = list?.assignments.filter(inInbox) ?? [];
-  const rest = list?.assignments.filter((a) => !inInbox(a)) ?? [];
   const all = list?.assignments ?? [];
-  const groups = (['needs-you', 'working', 'stale', 'earlier'] as const).map((g) => ({ g, items: rest.filter((a) => groupOf(a, all) === g) }));
+  const groups = (['needs-you', 'working', 'stale', 'earlier'] as const).map((g) => ({ g, items: all.filter((a) => groupOf(a, all) === g) }));
   const needing = groups[0]!.items;
   return (
     <section className="agents-sidebar" aria-labelledby="agents">
@@ -229,35 +227,20 @@ export function AgentsSidebar() {
       {api?.disabled && <p className="note">{api.disabled}</p>}
       {error && <p className="failure">{error}</p>}
       {list?.settings.problem && <p className="failure">{list.settings.problem}</p>}
-      {/* Needs you: the tracker's requests to start, then the runs that wait on you; its figure is the AI agents button's. */}
-      {(inbox.length > 0 || needing.length > 0) && (
-        <section className="agents-group agents-group--needs-you" aria-labelledby="agents-needs-you" data-agents-needs-you={inbox.length + needing.length}>
+      {/* Needs you: the runs that wait on you; its figure is the AI agents button's. */}
+      {needing.length > 0 && (
+        <section className="agents-group agents-group--needs-you" aria-labelledby="agents-needs-you" data-agents-needs-you={needing.length}>
           <h3 id="agents-needs-you">
-            {GROUP_LABEL['needs-you']} <span className="count">{inbox.length + needing.length}</span>
+            {GROUP_LABEL['needs-you']} <span className="count">{needing.length}</span>
           </h3>
-          {inbox.length > 0 && (
-            <section className="assign-inbox" aria-labelledby="agent-inbox">
-              <div className="edit-head">
-                <h4 id="agent-inbox">{plain.pw('Agent inbox', 'Asked for AI help')}</h4>
-                <Help topic="assignments" note="The tracker asks for an agent on these. Nothing runs until you press Start." />
-              </div>
-              <ul className="rows">
-                {inbox.map((a) => (
-                  <InboxRow key={a.id} a={a} onStarted={reload} />
-                ))}
-              </ul>
-            </section>
-          )}
-          {needing.length > 0 && (
-            <ul className="agent-cards">
-              {needing.map((a) => (
-                <AgentCard key={a.id} a={a} onChanged={reload} />
-              ))}
-            </ul>
-          )}
+          <ul className="agent-cards">
+            {needing.map((a) => (
+              <AgentCard key={a.id} a={a} onChanged={reload} />
+            ))}
+          </ul>
         </section>
       )}
-      {list && !rest.length && (
+      {list && !all.length && (
         <p className="note">
           Nothing sent to an agent yet.{' '}
           <NavButton href={boardHref(toilProject.name)} size="sm">

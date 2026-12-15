@@ -41,8 +41,8 @@ describe("the item page's strip", () => {
   it('shows the four steps, a step nobody ran as not started, and leads with the next one', async () => {
     const { container } = await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: fixtureAssignments({ delay: 0 }) });
     const { part, steps } = await strip();
-    // The tracker asked for a Plan, which waits for a press; nothing else ran.
-    expect(states(steps)).toEqual(['clarify:Not started', 'plan:Waiting for Start', 'implement:Not started', 'verify:Not started']);
+    // Nothing ran on it: every step is still to start, and Refine leads.
+    expect(states(steps)).toEqual(['clarify:Not started', 'plan:Not started', 'implement:Not started', 'verify:Not started']);
     // One accent control, the next step, with the agent mark; Send to AI agent stays for any other step.
     const accents = part.querySelectorAll('.btn--accent');
     expect(accents).toHaveLength(1);
@@ -54,19 +54,21 @@ describe("the item page's strip", () => {
     expect(await violations(container)).toEqual([]);
   }, 20_000);
 
-  it('starts Refine from the next step, and offers to take the queued Plan off, since this Refine writes the plan', async () => {
-    const api = fixtureAssignments({ delay: 0 });
+  it('starts Refine from the next step, and offers to take a queued Plan off, since this Refine writes the plan', async () => {
+    const base = fixtureAssignments({ delay: 0 });
+    const cancelled: string[] = [];
+    // A Plan queued behind another run, as a person's press leaves one while the slots are full.
+    const planned = { kind: 'planned' as const, level: 'warn' as const, text: 'A Plan is queued for PAY-107. This Refine writes the plan in the same run, so the queued Plan would write it twice.', fix: 'Take it off the queue below, or leave it.', items: ['corp-jira:PAY-107'], run: 'queued-plan-0001' };
+    const api: AssignmentsApi = { ...base, findings: async (r, e) => (r.mode === 'clarify' ? [planned, ...(await base.findings!(r, e))] : base.findings!(r, e)), cancel: async (id) => (cancelled.push(id), base.get(SAMPLE_IDS.plan)) };
     await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: api });
     const { part } = await strip();
     await userEvent.click(within(part).getByRole('button', { name: /^Refine it/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
     const drop = await within(dialog).findByRole('checkbox', { name: 'Take the queued Plan off the queue' }, { timeout: 4000 });
     expect((drop as HTMLInputElement).checked).toBe(true);
-    expect(dialog.querySelector('[data-findings] , .assign-found')!.textContent).toContain('A Plan is queued for PAY-107, asked for by the tracker.');
     await userEvent.click(within(dialog).getByRole('button', { name: /^Start/ }));
     await waitFor(() => expect(window.location.hash).toMatch(/agent=sample-new-/));
-    const list = await api.list('card-payments');
-    expect(list.assignments.find((a) => a.id === SAMPLE_IDS.inbox)).toMatchObject({ state: 'failed', stop: { reason: 'cancelled' } });
+    expect(cancelled).toEqual(['queued-plan-0001']);
   }, 20_000);
 
   it('opens a step that runs commands straight on its yes, with the step, the agent and where it works as one line', async () => {

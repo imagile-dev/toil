@@ -36,7 +36,7 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
   };
   return {
     disabled: info.assignments ? null : NO_ASSIGNMENTS,
-    list: (toilProject, o) => call<AssignmentList>(`assignments?toilProject=${encodeURIComponent(toilProject)}${o?.inbox === false ? '&inbox=0' : ''}`, 'Reading the agent runs'),
+    list: (toilProject) => call<AssignmentList>(`assignments?toilProject=${encodeURIComponent(toilProject)}`, 'Reading the agent runs'),
     get: (id) => call<AssignmentRecord>(`assignments/one?id=${encodeURIComponent(id)}`, 'Reading the agent run'),
     assign: (request) => call<Assignment>('assignments', 'Sending the item to an agent', request),
     start: (id, adapter, consent, repo) => call<Assignment>('assignments/start', 'Starting the run', { id, ...(adapter ? { adapter } : {}), ...(consent ? { consent: true } : {}), ...(repo ? { repo } : {}) }),

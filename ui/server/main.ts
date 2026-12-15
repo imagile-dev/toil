@@ -46,7 +46,6 @@ import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { randomUUID } from 'node:crypto';
 import { actorOf, writesPlan } from '../src/assign/model.ts';
 import { AssignmentQueue, PLAN_PROPOSAL } from '../src/assign/queue.ts';
-import { readPeople } from '../src/model/people.ts';
 import { sampleQueue } from '../src/fixtures/assignments.ts';
 import { checkAssignSettings, fileKeeper, queueSettings, saveAssignSettings } from './assign/files.ts';
 import { hostRunner, instructionsDrafter, taskActions } from './assign/runner.ts';
@@ -240,10 +239,6 @@ async function main(): Promise<number> {
       keeper: fileKeeper(dataDir, problems),
       runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, code: codeService, git, task, ownPlan, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
       items: (toilProject) => data(toilProject)?.items() ?? null,
-      people: async (toilProject) => {
-        const e = await execute('projects show', { toilProject }, { readOnly: true, caller: CALLER });
-        return e.ok ? readPeople((e.data as { toilProject?: unknown } | null)?.toilProject).people : [];
-      },
       repos: (toilProject) => codeService.taskRepos(toilProject),
       task,
       findings: actions.findings,

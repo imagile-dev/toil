@@ -1,6 +1,6 @@
 /**
  * Assigning work to an agent, in the views (#293): the Assign dialog, the
- * Agents sidebar's parts (./sidebar.tsx) with the tracker's inbox, the item page's
+ * Agents sidebar's parts (./sidebar.tsx), the item page's
  * list, and each agent's assignments on the People view. One assignment opens
  * in the board's drawer (./drawer.tsx, #697), which has its own address
  * (`?agent=<id>`). Every one of them reads the same AssignmentsApi from the
@@ -231,7 +231,7 @@ export function stepNote(j: Journey, m: AssignMode, now: string): string | null 
  * word for word what the server records the yes against, and the one button that gives it. Opened from a next-step
  * button (`direct`), it opens straight on that screen, with the step, the agent and the repository as one line and
  * Change going back to every choice. Verify never asks for a repository: it works in Implement's copy, on its branch.
- * With `start`, it starts an assignment the tracker queued, whose item and step are fixed.
+ * With `start`, it starts an assignment that waits for Start (a renewed step that runs code), whose item and step are fixed.
  */
 export function AssignForm({ item, list, start, mode: first, repo: firstRepo, direct = false, close, onDone }: { item: Pick<WorkItem, 'id' | 'title'>; list: AssignmentList; start?: Assignment; /** The step the form opens on ("Implement it" after a plan). */ mode?: AssignMode | undefined; /** The repository the form opens on, where the list has it: the one the step before worked in. */ repo?: string | null | undefined; /** Open on the consent screen, for a step that runs commands, when the step, agent and repository are settled. */ direct?: boolean; close: () => void; onDone: (a: Assignment) => void }) {
   const { assignments: api, toilProject, byId, classification, now } = useData();
@@ -439,7 +439,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
       </p>
       {start ? (
         <p>
-          {plain.pw('Step', 'What it does')}: <strong>{info.label}</strong>, as the tracker asked ({start.trigger}). {info.does}
+          {plain.pw('Step', 'What it does')}: <strong>{info.label}</strong>, renewed and waiting for your start. {info.does}
         </p>
       ) : !pickStep ? (
         // The step a press already chose, as one line: what it may change is its (i), and Change opens every step.
@@ -877,7 +877,7 @@ function FixRuleBody({ item, rules, close }: { item: FixItem; rules: readonly Ru
     if (!api) return void setProblem('This view has no agent runs.');
     if (api.disabled) return void setProblem(api.disabled);
     let live = true;
-    api.list(toilProject.name, { inbox: false }).then(
+    api.list(toilProject.name).then(
       (l) => live && setList(l),
       (e: unknown) => live && setProblem(e instanceof Error ? e.message : String(e)),
     );
@@ -926,26 +926,6 @@ export function FixRuleButton({ item, rules, primary = false }: { item: FixItem;
         </Modal>
       </ModalOverlay>
     </DialogTrigger>
-  );
-}
-
-/** One inbox entry: what the tracker asked for, and the Start a person presses. */
-export function InboxRow({ a, onStarted }: { a: Assignment; onStarted: () => void }) {
-  const plain = usePlain();
-  const [open, setOpen] = useState(false);
-  return (
-    <li className="assign-inbox__row">
-      <Cluster>
-        <span>
-          <ItemLink id={a.item} /> {a.itemTitle}: <strong>{modeInfo(a.mode, plain.on).label.toLowerCase()}</strong>
-        </span>
-        <Button className="btn btn--accent btn--small" onPress={() => setOpen(true)} data-inbox-start="">
-          <AgentMark />
-          Start<span className="sr-only"> {a.item}</span>…
-        </Button>
-      </Cluster>
-      <AssignModal item={{ id: a.item, title: a.itemTitle }} start={a} isOpen={open} onOpenChange={setOpen} onDone={onStarted} />
-    </li>
   );
 }
 

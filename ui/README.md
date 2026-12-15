@@ -255,13 +255,13 @@ A Toil project opens on its **Summary**, the briefing, in a frame all of its pag
   narrow screen the tabs scroll sideways; the **AI agents** button sits beside the Ask bar at
   every width (a compact **AI** with its count on a phone, still named "AI agents"), so the tabs get the whole row.
 - **The AI agents panel**, closed by default at every width: one **AI agents** button
-  beside the Ask bar, counting what waits on you (the tracker's inbox, proposals to approve and
+  beside the Ask bar, counting what waits on you (a renewed run to start, proposals to approve and
   questions to answer, and any assignment or proposal that failed, since a closed panel must not hide a failure). From 1200px wide it opens the panel beside every tab, and remembers
   whether you left it open (in `localStorage`); below that it opens a drawer. The palette's
-  **Open the AI agents panel** does the same. It holds: the tracker's inbox, then the Toil project's assignments
+  **Open the AI agents panel** does the same. It holds the Toil project's assignments
   in three groups (those that need you, those working, and those gone stale), with the
   finished ones under **Earlier**; then **Renew all stale**, the **Limits**, and this
-  Toil project's three newest briefings, each linking to it (Assigning work to an agent, below). Each card's title is its link; how many run at once, for how long, and what the inbox is are in the heading's (i), and the tracker's raw label (`agent:plan`) is in the Start dialog.
+  Toil project's three newest briefings, each linking to it (Assigning work to an agent, below). Each card's title is its link; how many run at once, and for how long, are in the heading's (i).
   While an item's drawer is open (`?item=<id>`, The briefing, below), it takes the
   sidebar's column from 1200px wide, and covers the view from the right below that.
 - **Earlier briefings** (`/summary/briefings`, linked as "Earlier briefings (N)" under the briefing on the Summary; the Past briefings tab is gone) lists every briefing an AI agent wrote for the Toil project, newest first: when it was made,
@@ -1747,7 +1747,7 @@ prompts. Refine is the first: one press starts it, one form answers it, and one 
 applies it.
 
 **Where an item stands.** The item's page leads its AI agents part with one strip of the
-four steps, each in one state: not started, waiting for Start (the tracker asked), queued,
+four steps, each in one state: not started, waiting for Start (a renewed step that runs code), queued,
 working, needs you, failed, or done with its time. A step nobody ran says "Not started",
 never done (principle 12), and the Plan step that a Refine wrote reads "Done by Refine".
 On an item that reads Ready by its checks and the ticket rules, a Refine nobody ran reads
@@ -1890,11 +1890,9 @@ asks**, which opens the settings below.
   slated item (ready items are written well already, so they skip Refine), in order, on the agent the Toil project starts on. It doesn't start a build:
   each build needs your yes for that item, on its own screen. An item an agent already has work on (a plan, a build, a
   branch, a run under way or waiting) is never slated, and every bulk press skips it the same way.
-- **The tracker only queues.** An item labelled `agent:refine`, `agent:plan`, `agent:investigate`,
-  `agent:implement` or `agent:verify` (`agent:clarify`, the older name, queues Refine too), or assigned
-  to one of the Toil project's agents (its `people` with `kind: agent`, which queues a
-  plan), appears under **Asked for AI help** in the AI agents panel on the next read. It runs only when a person
-  presses Start.
+- **Only a press starts a step.** Every step starts from a button in Toil UI: the board card, the
+  item page, the Backlog's funnel or the Start dialog. Nothing on the tracker (a label, an
+  assignee) queues one, so there is nothing to type to ask for an agent.
 - **Applying a proposal** runs its toil command, the one the server stored when the
   run ended, through toil's write gate: the connection needs `writes: true`, and your
   press of Apply is the call's `--allow-write`. Each call toil makes for an assignment

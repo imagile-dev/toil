@@ -15,7 +15,7 @@ import type { RulesApi } from '../src/rules.ts';
 
 /**
  * Assignments in the views (#293), on the sample's queue: the Agents sidebar
- * and its inbox, the Assign dialog, the agent drawer (#697, where the assignment
+ * and its groups, the Assign dialog, the agent drawer (#697, where the assignment
  * page went) with its proposals and Apply, and each agent's assignments on the
  * People view.
  */
@@ -44,24 +44,20 @@ async function agents() {
 }
 
 describe('the Agents sidebar', () => {
-  it('shows the inbox, waiting for Start, and every assignment by what it waits on, with its state, mode and adapter', async () => {
+  it('shows every assignment by what it waits on, with its state, mode and adapter', async () => {
     await open('#/project/card-payments');
     // The count arrives with the assignments, a tick after the heading; on a loaded runner, later still.
-    // One per task under Needs you (#709): the inbox row, the plan with a proposal, the build that stopped on a question (#697) and the failed build, since the panel starts closed.
+    // One per task under Needs you (#709): the Refine with a rewrite, the build that stopped on a question (#697) and the failed build, since the panel starts closed.
     // Named whole on the button, so no reader stitches the hidden count and a stray " , " into it.
     // Named from what it shows, so the name holds the visible text (WCAG 2.5.3), with no stray comma from a separate hidden part.
-    expect((await screen.findByRole('button', { name: 'AI agents 4 need you' })).hasAttribute('aria-label')).toBe(false);
+    expect((await screen.findByRole('button', { name: 'AI agents 3 need you' })).hasAttribute('aria-label')).toBe(false);
     const lane = await agents();
-    const inbox = await within(lane).findByRole('region', { name: 'Asked for AI help' });
-    // The raw label is the item's detail (the Start dialog), not the inbox row.
-    expect(inbox.textContent).not.toContain('agent:plan');
-    expect(within(inbox).getByRole('button', { name: /^Start/ })).toBeTruthy();
-    // The panel's Needs you is the button's figure: the tracker's requests to start sit inside it, above the runs.
-    expect(within(lane).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Needs you 4', 'Working 1', 'Recent briefings']);
-    expect(lane.querySelector('[data-agents-needs-you] #agent-inbox')).not.toBeNull();
-    expect([...lane.querySelectorAll('.agent-card .assign-state')].map((c) => c.textContent)).toEqual(['Needs you', 'Needs you', 'Failed', 'Working', 'Done', 'Applied', 'Done']);
+    // The panel's Needs you is the button's figure.
+    expect(within(lane).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Needs you 3', 'Working 1', 'Recent briefings']);
+    expect(within(lane).queryByRole('region', { name: 'Asked for AI help' })).toBeNull();
+    expect([...lane.querySelectorAll('.agent-card .assign-state')].map((c) => c.textContent)).toEqual(['Needs you', 'Needs you', 'Failed', 'Working', 'Done', 'Done', 'Applied', 'Done', 'Done']);
     // The finished one had every proposal applied, so its chip says Applied (#657, round 4).
-    expect(lane.querySelector('details.agents-group--earlier summary')!.textContent).toBe('Earlier (3)');
+    expect(lane.querySelector('details.agents-group--earlier summary')!.textContent).toBe('Earlier (5)');
     // The limits sentence is in the (i) beside the heading.
     await userEvent.click(within(lane).getAllByRole('button', { name: /^About sending work/ })[0]!);
     expect((await screen.findAllByText(/2 work at once, for up to 20 minutes each/)).length).toBeGreaterThan(0);
@@ -85,7 +81,7 @@ describe('an AI agent that is not set up', () => {
   it('is a quiet, unselectable note in the dialog, never a red failure, with the detail on hover', async () => {
     const base = fixtureAssignments({ delay: 1 });
     const problem = "The GitHub Copilot adapter needs @github/copilot-sdk, which isn't installed beside Toil UI.";
-    const api: AssignmentsApi = { ...base, list: async (d, o) => { const l = await base.list(d, o); return { ...l, adapters: l.adapters.map((a) => (a.name === 'copilot' ? { ...a, problem } : a)) }; } };
+    const api: AssignmentsApi = { ...base, list: async (d) => { const l = await base.list(d); return { ...l, adapters: l.adapters.map((a) => (a.name === 'copilot' ? { ...a, problem } : a)) }; } };
     await open('#/project/card-payments/board', api);
     const user = userEvent.setup();
     fireEvent.contextMenu(screen.getByRole('group', { name: 'PAY-103 Charge a stored token' }));
@@ -111,18 +107,19 @@ describe("the agent drawer, where the assignment page's work went", () => {
     await screen.findByRole('heading', { name: 'Rewrite to apply' });
     // The drawer is named by the item, and says the step beside its state.
     const drawer = screen.getByRole('complementary', { name: 'Store tokens in the vault' });
-    expect(drawer.querySelector('[data-agent-step]')!.textContent).toBe('Plan');
+    expect(drawer.querySelector('[data-agent-step]')!.textContent).toBe('Refine');
     expect(screen.getByText(/Which vault holds the tokens in staging/)).toBeTruthy();
     // An item the question names is a link, as in the report below, never a raw [[id]].
     const questions = document.querySelector('section[aria-labelledby="assign-questions"]')!;
     expect(questions.textContent).not.toContain('[[');
     expect(within(questions as HTMLElement).getByRole('link', { name: /PAY-103/ })).toBeTruthy();
-    const card = screen.getByRole('article', { name: /Add acceptance criteria to PAY-102/ });
-    // PAY-102's description holds its user story now, so the row shows it beside the rewrite that keeps it and adds the criteria.
-    const changes = within(card).getByRole('region', { name: /What Add acceptance criteria to PAY-102 changes/ });
+    const card = screen.getByRole('article', { name: /Rewrite PAY-102: the story/ });
+    // PAY-102's description holds its user story now, so the row shows it beside the rewrite Refine drafted from the answers.
+    const changes = within(card).getByRole('region', { name: /What Rewrite PAY-102: the story.* changes/ });
     expect(within(changes).getByRole('columnheader', { name: 'Now' })).toBeTruthy();
     expect(changes.textContent).toContain('As a returning customer, I want my card kept as a token');
-    expect(changes.textContent).toContain('It works for every card scheme the gateway takes.');
+    expect(changes.textContent).toContain('As a returning customer, I want this: store tokens in the vault, so that they can pay again without typing their card number.');
+    expect(changes.textContent).toContain('The second charge is declined.');
     // A proposal's status is a chip, not a caption.
     expect(card.querySelector('[data-proposal-status]')!.textContent).toBe('Not applied yet');
     expect(await violations(container)).toEqual([]);
@@ -137,7 +134,8 @@ describe("the agent drawer, where the assignment page's work went", () => {
     expect(sample.textContent).toMatch(/This is sample data: the change is kept in this sample, and nothing left this computer\./);
     expect(sample.closest('.failure')).toBeNull();
     expect(screen.queryByText(/^Not applied/)).toBeNull();
-    expect(screen.queryByText(/refused/i)).toBeNull();
+    // No refusal said anywhere (the item's own criteria, in the diff, may use the word).
+    expect([...document.querySelectorAll('[role="alert"], .failure')].filter((e) => /refused/i.test(e.textContent ?? ''))).toEqual([]);
     resetSampleWrites();
   }, 20_000);
 
@@ -193,7 +191,7 @@ describe("the Backlog's start (#307)", () => {
   it('asks for a plan of each ready item, never a build nobody agreed to, and says so under Ready', async () => {
     const base = fixtureAssignments({ delay: 1 });
     // PAY-101 still to do, and none of the seeded runs on it, so there is one item to start (#721).
-    const api: AssignmentsApi = { ...base, list: async (d, o) => { const l = await base.list(d, o); return { ...l, assignments: l.assignments.filter((a) => a.item !== 'corp-jira:PAY-101' || a.id.startsWith('sample-new-')) }; } };
+    const api: AssignmentsApi = { ...base, list: async (d) => { const l = await base.list(d); return { ...l, assignments: l.assignments.filter((a) => a.item !== 'corp-jira:PAY-101' || a.id.startsWith('sample-new-')) }; } };
     await open('#/project/card-payments/command-center', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
     const slate = screen.getByRole('region', { name: 'From checked to ready' });
     await userEvent.setup().click(await within(slate).findByRole('button', { name: /^Plan 1 ready item with AI agent/ }));
@@ -238,7 +236,7 @@ describe("the Backlog's start (#307)", () => {
 
   it('starts nothing, and says why, where no AI agent is picked', async () => {
     const base = fixtureAssignments({ delay: 1 });
-    const api: AssignmentsApi = { ...base, list: async (d, o) => ({ ...(await base.list(d, o)), preferred: null }) };
+    const api: AssignmentsApi = { ...base, list: async (d) => ({ ...(await base.list(d)), preferred: null }) };
     const { startReadyWith } = await import('../src/assign/start.ts');
     await expect(startReadyWith(api, 'checkout-web')({ id: 'x', items: ['github:imagile/payments-web#41'] })).rejects.toThrow(/No AI agent is picked for checkout-web yet, so nothing was started/);
     expect((await base.list('checkout-web')).assignments).toEqual([]);
@@ -264,8 +262,8 @@ describe("the Backlog's start (#307)", () => {
     const asked: string[] = [];
     const api: AssignmentsApi = {
       ...base,
-      list: async (d, o) => {
-        const l = await base.list(d, o);
+      list: async (d) => {
+        const l = await base.list(d);
         const plan = l.assignments.find((a) => a.mode === 'plan' && a.state === 'done' && !a.rules?.length)!;
         const of = (id: string, item: string, over: Partial<typeof plan> = {}) => ({ ...plan, id, item: `corp-jira:${item}`, ...over });
         return {
@@ -310,7 +308,7 @@ describe('stale sessions (#305)', () => {
     await user.click(within(lane).getByRole('button', { name: 'Restart out-of-date…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Restart out-of-date sessions' });
     const rows = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
-    expect(rows).toEqual([expect.stringMatching(/^Skipped: Plan PAY-102 on Codex, needs you: .* It is waiting on you/), expect.stringMatching(/^Renews: Implement PAY-101 on Codex, failed: started on toil/)]);
+    expect(rows).toEqual([expect.stringMatching(/^Skipped: Refine PAY-102 on Codex, needs you: .* It is waiting on you/), expect.stringMatching(/^Renews: Implement PAY-101 on Codex, failed: started on toil/)]);
     expect(await violations(container.ownerDocument.body)).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: 'Renew 1' }));
     const said = await within(dialog).findByRole('status', { name: 'What was renewed' });

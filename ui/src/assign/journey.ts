@@ -3,8 +3,8 @@
  * the pure rules behind the item page's strip, the drawer's compact copy of it and the start screen's choice of step, so
  * all three say the same thing.
  *
- * Each step is in one state, read from the run it stands on: the newest run of that step, except that a request the
- * tracker queued and nobody started never hides a run that finished. A Refine that wrote the plan in the same run is
+ * Each step is in one state, read from the run it stands on: the newest run of that step, except that a run waiting
+ * for Start that nobody started never hides a run that finished. A Refine that wrote the plan in the same run is
  * the Plan step's run too, done by Refine. A step nobody ran is "not started", never "done" (principle 12), and a run
  * a person took off the queue or stopped is history, not where the step stands. Everything not standing for a step
  * (an investigation, a renewed run, an older attempt) is an earlier run, one disclosure away (principle 11).
@@ -132,7 +132,7 @@ export function journey(all: readonly Assignment[], item: string, o: JourneyOpti
   return { steps, next: nextAction(steps), earlier };
 }
 
-/** The furthest step reached: the last one done or failed; a request the tracker queued isn't progress until someone starts it. */
+/** The furthest step reached: the last one done or failed; a run waiting for Start isn't progress until someone starts it. */
 function furthest(steps: readonly StepView[]): number {
   let i = -1;
   steps.forEach((s, n) => {
@@ -151,7 +151,7 @@ function nextAction(steps: readonly StepView[]): NextAction | null {
   const running = steps.find((s) => (s.state === 'working' || s.state === 'queued') && s.run);
   if (running) return { kind: 'open', run: running.run!, label: running.state === 'working' ? 'See it work' : 'Open it' };
   if (i < 0) {
-    // Refine is the first step, or Plan where the item reads Ready; where the tracker already asked for it, its Start is the press.
+    // Refine is the first step, or Plan where the item reads Ready; where a renewed run of it waits for Start, its Start is the press.
     const first = steps[0]!.state === 'not-needed' ? steps[1]! : steps[0]!;
     if (first.state === 'waiting-start' && first.run) return opens(first.run, 'Start it', 'start');
     return first.step === 'plan' ? { kind: 'start', mode: 'plan', label: 'Plan it', after: null } : { kind: 'start', mode: 'clarify', label: 'Refine it', after: null };
@@ -256,7 +256,7 @@ export const remoteHost = (remote: string): string => {
  * start: a Refine that finished, or a Plan that failed and will be planned again, leaves it there.
  */
 export type StandKind =
-  | 'asked'
+  | 'to-start'
   | 'clarifying'
   | 'answers'
   | 'rewrite'
@@ -282,11 +282,11 @@ export interface Stand {
 }
 
 /** The kinds in the order an item goes through them, so a line that counts them reads as the journey does. */
-export const STAND_ORDER: readonly StandKind[] = ['asked', 'clarifying', 'answers', 'rewrite', 'planning', 'plan-waits', 'planned', 'building', 'build-waits', 'build-failed', 'built', 'verifying', 'verify-waits', 'verify-failed', 'verified', 'to-commit', 'to-push', 'pushed'];
+export const STAND_ORDER: readonly StandKind[] = ['to-start', 'clarifying', 'answers', 'rewrite', 'planning', 'plan-waits', 'planned', 'building', 'build-waits', 'build-failed', 'built', 'verifying', 'verify-waits', 'verify-failed', 'verified', 'to-commit', 'to-push', 'pushed'];
 
 /** A row's mark: where the item stands, in words, never an id. */
 export const STAND_MARK: Record<StandKind, string> = {
-  asked: 'Asked for by the tracker · waiting for Start',
+  'to-start': 'Waiting for you to start it',
   clarifying: 'Being refined',
   answers: 'Waiting on your answers',
   rewrite: 'Rewrite to apply',
@@ -310,7 +310,7 @@ export const STAND_MARK: Record<StandKind, string> = {
 export function standCount(kind: StandKind, n: number): string {
   const one = n === 1;
   switch (kind) {
-    case 'asked':
+    case 'to-start':
       return `${n} waiting for Start`;
     case 'clarifying':
       return `${n} being refined`;
@@ -363,11 +363,11 @@ const RUNNING: Record<Step, StandKind> = { clarify: 'clarifying', plan: 'plannin
 /** Where an item stands, from its journey; null where it is still to start (see `StandKind`). */
 export function standOf(j: Journey): Stand | null {
   const n = j.next;
-  // What the next action opens, while it isn't a finished step: a run that waits on the person, one under way, or a
-  // request the tracker made that waits for Start.
+  // What the next action opens, while it isn't a finished step: a run that waits on the person, one under way, or one
+  // that waits for Start.
   const open = n?.kind === 'open' ? j.steps.find((s) => s.run?.id === n.run.id && s.state !== 'done' && s.state !== 'failed') : undefined;
   if (open?.run) {
-    if (open.state === 'waiting-start') return { kind: 'asked', run: open.run };
+    if (open.state === 'waiting-start') return { kind: 'to-start', run: open.run };
     if (open.state === 'working' || open.state === 'queued') return { kind: RUNNING[open.step], run: open.run };
     const k = open.state === 'needs-you' ? waitingKind(open.step, open.run) : null;
     if (k) return { kind: k, run: open.run };

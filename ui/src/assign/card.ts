@@ -61,7 +61,7 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
   if (a.state === 'queued') {
     const first = a.findings?.[0]?.text;
     if (first) return first;
-    return a.waiting === 'start' ? 'Asked for on the tracker. Waiting for you to start it.' : 'Waiting for a free slot.';
+    return a.waiting === 'start' ? 'Waiting for you to start it.' : 'Waiting for a free slot.';
   }
   if (a.state === 'needs-you') {
     if (a.ask && !a.ask.answer) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks: ${flat(a.ask.question)}`;

@@ -2,8 +2,7 @@
  * The assignment routes (#293), under `api/assignments`, behind the
  * Host, Origin and JSON checks every other route has (server.ts):
  *
- *   GET  assignments?toil project=<name>        the toil project's assignments, the inbox read again first
- *                                          (&inbox=0: only read, queueing nothing)
+ *   GET  assignments?toil project=<name>        the toil project's assignments
  *   GET  assignments/one?id=<id>           one assignment with its transcript
  *   GET  assignments/events?since=<seq>    NDJSON: the kept events after seq, then each as it happens;
  *                                          since=latest skips the kept ones (#306's notifications)
@@ -12,7 +11,7 @@
  *                                          standard { standard, rule } asks a Refine to meet one ticket
  *                                          rule (#657), { standard, rules: [...] } several of one standard;
  *                                          refused unless the item still misses at least one
- *   POST assignments/start                 { id, adapter? }: start one the tracker queued
+ *   POST assignments/start                 { id, adapter?, consent?, repo? }: start a renewed run that waits for Start
  *   POST assignments/interview             { id, answers: [{ kind: accept | edit | unknown, text }] }: answers a
  *                                          Refine's interview, one answer a question, and queues it again
  *   POST assignments/check-rules           { id }: check a Refine's rewrite against the ticket rules again
@@ -66,7 +65,7 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
     case 'GET assignments': {
       const toilProject = url.searchParams.get('toilProject');
       if (!toilProject) throw new AssignError('Name the Toil project.', 'Ask api/assignments?toilProject=<name>.');
-      h.json(res, 200, await queue.list(toilProject, { inbox: url.searchParams.get('inbox') !== '0' }));
+      h.json(res, 200, await queue.list(toilProject));
       return true;
     }
     case 'GET assignments/one': {

@@ -1376,7 +1376,7 @@ describe('assignments on the agent host (#293)', () => {
     const { host, rec, dataDir } = hostFor('codex', stub.module, { serveTools: (tools) => holder.serve(tools) });
     const runner = hostRunner({ host, dataDir, registry: registry.commands, execute: rec.execute, mapIds: () => [], data: () => data, version: 't', toilVersion: '0.0.0-test', now: () => FIXTURE_NOW });
     const lines: string[] = [];
-    const assignment = { id: 'abc12345-0000-0000-0000-000000000000', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: over.mode ?? 'plan', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
+    const assignment = { id: 'abc12345-0000-0000-0000-000000000000', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: over.mode ?? 'plan', adapter: 'codex', state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
     const result = await runner.run({ assignment: { ...assignment, proposals: [], questions: [] }, item: item(), signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`) });
     return { result, stub, rec, lines, holder, dataDir };
   };
@@ -1492,7 +1492,7 @@ describe('assignments on the agent host (#293)', () => {
     };
     const { host, rec, dataDir } = hostFor('claude', failing);
     const runner = hostRunner({ host, dataDir, registry: registry.commands, execute: rec.execute, mapIds: () => [], data: () => data, version: 't', toilVersion: '0.0.0-test', now: () => FIXTURE_NOW });
-    const assignment = { id: 'abc12345-0000-0000-0000-000000000009', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: 'plan', adapter: 'claude', origin: 'person', trigger: null, state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
+    const assignment = { id: 'abc12345-0000-0000-0000-000000000009', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: 'plan', adapter: 'claude', state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
     const started: Array<{ adapter: string; model: string | null }> = [];
     await expect(
       runner.run({ assignment: { ...assignment, proposals: [], questions: [] }, item: data.items().find((i) => i.id === 'corp-jira:PAY-107')!, signal: new AbortController().signal, record: () => undefined, started: (s) => void started.push(s) }),
@@ -1564,7 +1564,7 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     const runner = hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds: () => [], data: () => data, version: 't', toilVersion: 't', code, git: serverGitHere, task, ownPlan: () => null, now: () => FIXTURE_NOW });
     const actions = taskActions({ dataDir, execute, code, git: serverGitHere, items: () => data.items(), task, ownPlan: () => null, now: () => FIXTURE_NOW });
     const item = data.items().find((i) => i.id === 'corp-jira:PAY-107')!;
-    const a = { id: 'abc12345-0000-0000-0000-000000000002', toilProject: 'card-payments', item: item.id, itemTitle: 'x', mode: over.mode ?? 'implement', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: 'payments-core', createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, usage: null, startedOn: null, branch: null, questions: [], proposals: [], consent: over.consent === false ? null : { at: FIXTURE_NOW } } as unknown as Assignment;
+    const a = { id: 'abc12345-0000-0000-0000-000000000002', toilProject: 'card-payments', item: item.id, itemTitle: 'x', mode: over.mode ?? 'implement', adapter: 'codex', state: 'working', waiting: null, repo: 'payments-core', createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, usage: null, startedOn: null, branch: null, questions: [], proposals: [], consent: over.consent === false ? null : { at: FIXTURE_NOW } } as unknown as Assignment;
     const lines: string[] = [];
     let worktree: TaskWorktree | null = null;
     const result = await runner.run({ assignment: a, item, signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`), worktree: (w) => void (worktree = w) });

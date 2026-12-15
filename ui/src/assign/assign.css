@@ -22,9 +22,6 @@
 .assign-card__title { color: var(--ink); }
 .assign-needs { color: var(--ink); font-weight: 600; }
 .assign-stop { color: var(--danger); overflow-wrap: anywhere; }
-.assign-inbox { display: grid; gap: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); }
-.assign-inbox :is(h3, h4) { margin: 0; }
-.assign-inbox__row span { overflow-wrap: anywhere; }
 .assign-limits summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .assign-limits__form { display: grid; gap: 0.75rem; max-width: 24rem; }
 .assign-agent h3 { margin: 0; }

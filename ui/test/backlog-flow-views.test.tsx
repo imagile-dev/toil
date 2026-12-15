@@ -101,8 +101,8 @@ describe("the funnel's waiting stage", () => {
     // Its Refine started elsewhere (another tab, the item's own page) after it was picked here, before this page heard.
     const a = await base.assign({ toilProject: 'sample-team', item: await idOf('SHOP-133'), mode: 'clarify', adapter: 'codex' });
     let heard = false;
-    const api: AssignmentsApi = { ...base, list: async (d, o) => {
-      const l = await base.list(d, o);
+    const api: AssignmentsApi = { ...base, list: async (d) => {
+      const l = await base.list(d);
       return heard ? l : { ...l, assignments: l.assignments.filter((x) => x.id !== a.id) };
     } };
     await open(BACKLOG, { rules: fixtureStandards(), assignments: api });

@@ -31,7 +31,7 @@
 //
 // Each view is checked as it opens and with its hidden parts showing: every
 // <details> open, each toil project card's Show pressed, the header menu and the
-// Feedback dialog open, every toil project name and description open for editing, the Assign dialog open from an item and the inbox, the Agents
+// Feedback dialog open, every toil project name and description open for editing, the Assign dialog open from an item, the Agents
 // drawer, the toil project switcher, a metric's full chart and the board's needs-attention filter (#394), the focused Ask view open
 // from the Ask bar (#343) with its (i) popover, its agent switcher, an answer, its Suggestions menu and
 // Analyze's pulse check, a help (i)'s tooltip and popover (#346), the Agent page's full prompt and its Install dialog shown (#344), a worklog day rebuilt and
@@ -616,7 +616,7 @@ function states(route, width, sample = true) {
   // Analyze is the guided start's first question (#552), or the same words in the Suggestions menu once the chat has begun.
   const briefing = `(async () => { ${openAsk} const deadline = Date.now() + 5000; while (!document.querySelector('.ask-focus [data-question], [data-ask-suggestions]') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50)); const q = document.querySelector('.ask-focus [data-question="briefing"]'); if (q) return (q.click(), 1); if (!(await ${clickAll('[data-ask-suggestions]')})) return 0; return await ${clickAll('[role="menuitem"]', '/^Give me the full briefing/')}; })()`;
   if (route === '#/project/settlement') out.push({ name: 'analyzed', setup: answered(briefing), undoJs: closeAsk });
-  // The Assign dialog from an item's page, and Start on the Agents lane's inbox (#293).
+  // The Assign dialog from an item's page (#293).
   // Escape alone can leave it open on a slow runner (focus not yet inside it), which then holds focus through every
   // state at the next width; its own Cancel or Close closes it for certain.
   const closeAssign = clickAll('[role="dialog"] button', '/^(Cancel|Close)$/', 0);
@@ -640,10 +640,6 @@ function states(route, width, sample = true) {
   // src/views/ToilProjectShell.tsx), a column beside the view from there up, which the same button closes again.
   const sidebarWide = width >= 1200;
   const closeDrawer = `(async () => { await ${clickAll('[data-agents-close]', null, 0)}; const open = document.querySelector('[data-agents-open][aria-expanded="true"]'); if (open) open.click(); return 1; })()`;
-  if (route === '#/project/card-payments') {
-    const start = `(async () => { if (!(await ${clickAll('[data-agents-open]')})) return 0; return await ${clickAll('[data-inbox-start]')}; })()`;
-    out.push({ name: 'inbox-start', setup: start, undo: 'Escape', undoJs: `(async () => { await ${closeAssign}; await ${closeDrawer}; })()` });
-  }
   // The toil project's frame (#394): the Agents drawer open below 1200px, the toil project switcher, and a metric's full chart from the Overview.
   if (/^#\/project\/[^/]+$/.test(route)) out.push({ name: sidebarWide ? 'agents-panel' : 'agents-drawer', setup: afterClick(clickAll('[data-agents-open]'), sidebarWide ? '[data-agents-open][aria-expanded="true"]' : '.agents-drawer__dialog'), undo: 'Escape', undoJs: closeDrawer });
   // The switcher is in the header beside the brand (src/components/project-switcher.tsx), from 1024px; below it the same list is links inside the header's Menu, which the menu state opens.

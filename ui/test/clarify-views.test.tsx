@@ -159,7 +159,7 @@ describe('the start dialog, opened on a step', () => {
 
   it('keeps the agent picker open where nobody chose an agent for this Toil project and Settings has no default (#666)', async () => {
     const base = fixtureAssignments({ delay: 0 });
-    const api: AssignmentsApi = { ...base, list: async (p, o) => ({ ...(await base.list(p, o)), preferred: null }) };
+    const api: AssignmentsApi = { ...base, list: async (p) => ({ ...(await base.list(p)), preferred: null }) };
     await open(item('card-payments', 'corp-jira:PAY-107'), { rules: fixtureStandards(), assignments: api });
     await userEvent.click(await screen.findByRole('button', { name: 'Refine with AI agent' }, { timeout: 4000 }));
     const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });

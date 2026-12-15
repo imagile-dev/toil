@@ -163,7 +163,7 @@ describe('a read that failed', () => {
 describe('what waits on you, for the AI agents button', () => {
   const a = (over: Partial<Assignment>) => ({ state: 'working', waiting: null, proposals: [], questions: [], ...over }) as unknown as Assignment;
 
-  it("counts the tasks behind the panel's Needs you: the inbox, each run that needs you once, and a failure nobody has seen to", () => {
+  it("counts the tasks behind the panel's Needs you: a renewed run to start, each run that needs you once, and a failure nobody has seen to", () => {
     expect(waitingOnYou([a({ state: 'queued', waiting: 'start' })])).toBe(1);
     // One task, however many proposals and questions it waits on (#709): the button's figure is the panel's.
     expect(waitingOnYou([a({ state: 'needs-you', proposals: [{ status: 'pending' }, { status: 'failed' }, { status: 'applied' }] as never, questions: ['why?'] })])).toBe(1);

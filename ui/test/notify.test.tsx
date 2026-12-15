@@ -17,7 +17,7 @@ import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { Coalescer, DEFAULT_NOTIFY, inQuiet, parseNotify, summaryOf, transitionOf, WINDOW_MS, type NotifySettings, type Transition } from '../src/notify.ts';
 
-const event = (over: Partial<AssignmentEvent>): AssignmentEvent => ({ seq: 1, at: FIXTURE_NOW, id: 'a1', toilProject: 'card-payments', item: 'corp-jira:PAY-102', kind: 'state', state: 'needs-you', previous: 'working', message: '', itemTitle: 'Store tokens in the vault', adapter: 'codex', origin: 'person', stop: null, pending: 0, questions: 0, ...over });
+const event = (over: Partial<AssignmentEvent>): AssignmentEvent => ({ seq: 1, at: FIXTURE_NOW, id: 'a1', toilProject: 'card-payments', item: 'corp-jira:PAY-102', kind: 'state', state: 'needs-you', previous: 'working', message: '', itemTitle: 'Store tokens in the vault', adapter: 'codex', stop: null, pending: 0, questions: 0, ...over });
 const t = (e: Partial<AssignmentEvent>, mine = false) => transitionOf(event(e), { mine, href: '#/x' });
 
 describe('which changes notify', () => {
@@ -167,7 +167,7 @@ describe('in the page', () => {
     await new Promise((r) => setTimeout(r, 50));
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.title = 'Toil UI';
-    await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'codex' });
+    await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'investigate', adapter: 'codex' });
     await within(notices).findByText('Codex needs you', { selector: 'strong' }, { timeout: WINDOW_MS + 5000 });
     expect(within(notices).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^Jira PAY-102 Store tokens in the vault: a change to apply$/)]);
     expect(document.title).toBe('(1) Toil UI');

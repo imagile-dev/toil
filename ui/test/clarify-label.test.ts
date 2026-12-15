@@ -146,7 +146,7 @@ describe('Refine with AI agent, for several items', () => {
 
   it('starts nothing, and says why, where no AI agent is picked', async () => {
     const base = fixtureAssignments({ delay: 1 });
-    const api: AssignmentsApi = { ...base, list: async (d, o) => ({ ...(await base.list(d, o)), preferred: null }) };
+    const api: AssignmentsApi = { ...base, list: async (d) => ({ ...(await base.list(d)), preferred: null }) };
     await expect(clarifyManyWith(api, 'card-payments')(['corp-jira:PAY-107'])).rejects.toThrow(/No AI agent is picked for card-payments yet, so nothing was started/);
   });
 });

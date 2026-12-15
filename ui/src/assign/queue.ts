@@ -4,8 +4,8 @@
  * files or HTTP: a `Runner` does the agent's work, a `Keeper` stores the
  * records, and `apply` runs a proposal's toil command. What it owns:
  *
- * - **States.** `queued` (waiting for a person to press Start, or for a free
- *   slot), `working`, `needs-you` (proposals or questions to review, a question the
+ * - **States.** `queued` (waiting for a person to press Start, which a renewed
+ *   step that runs code does, or for a free slot), `working`, `needs-you` (proposals or questions to review, a question the
  *   run stopped on with its `ask` tool (#697), or its `interview` (Refine), or an assignment kept from before
  *   #666 that stopped on a possible injection), `done` and `failed`.
  * - **A question stops the run.** The agent's `ask` ends it at needs-you with
@@ -15,9 +15,8 @@
  *   slots free up (`concurrent` in the settings).
  * - **A time limit per run.** At the limit the run is aborted and the
  *   assignment fails saying so.
- * - **The tracker only queues.** An item labelled `agent:<mode>` or assigned
- *   to one of the toil project's agents becomes a queued assignment waiting for
- *   Start, which only a person presses (principle 2).
+ * - **Only a person starts a step.** Every assignment comes from a press in
+ *   Toil UI (principle 2); nothing on the tracker queues one.
  * - **Events.** Every change is an event with a sequence number, kept for a
  *   while and handed to subscribers: the page's live view and, later, #306's
  *   notifications.
@@ -26,7 +25,6 @@
  */
 
 import type { AnswerUsage } from '../model-usage.ts';
-import type { PersonEntry } from '../model/people.ts';
 import type { Proposal } from '../proposal.ts';
 import type { Envelope, WorkItem } from '../toil.ts';
 import {
@@ -35,7 +33,6 @@ import {
   MODES,
   stepWord,
   STEPS,
-  inboxMatch,
   answerWords,
   clarifyOf,
   MAX_INTERVIEW_ANSWER,
@@ -196,8 +193,6 @@ export interface QueueOptions {
   runner: Runner;
   /** The toil project's synced items, or null when it has never synced. */
   items(toilProject: string): WorkItem[] | null;
-  /** The toil project's people, for the agents an item may be assigned to on the tracker. */
-  people(toilProject: string): Promise<PersonEntry[]>;
   /** The toil project's repositories with a local path, for implement mode. */
   repos(toilProject: string): Promise<RepoChoice[]>;
   /**
@@ -291,6 +286,14 @@ export class AssignmentQueue {
       // A record from before Plan took refine in (#697) reads as a plan, and a plan held to ticket rules from before
       // Refine took "Fix with AI agent" in reads as the Refine it is now.
       r.mode = stepOf(r) ?? r.mode;
+      // A request the tracker queued, from when a label could ask for a step, starts nothing now: only a press does.
+      if (r.state === 'queued' && (r as { origin?: unknown }).origin === 'tracker') {
+        r.state = 'failed';
+        r.waiting = null;
+        r.endedAt = o.now();
+        r.stop = { reason: 'cancelled', message: 'Asked for on the tracker, which no longer starts a step. Start it from the board or the item page.', fix: null };
+        o.keeper.save(r);
+      }
       // A run that was going when Toil UI stopped didn't finish, and nothing resumes it on its own.
       if (r.state === 'working' && o.sample) {
         this.held.add(r.id);
@@ -387,10 +390,8 @@ export class AssignmentQueue {
     }
   }
 
-  /** Every assignment for a toil project, newest first, after the tracker's inbox is read again, each checked for staleness (#305). */
-  async list(toilProject: string, o: { inbox?: boolean } = {}): Promise<AssignmentList> {
-    // A read that only looks (#306's stale check) leaves the tracker's inbox to the lane.
-    if (o.inbox !== false) await this.inbox(toilProject);
+  /** Every assignment for a toil project, newest first, each checked for staleness (#305). */
+  async list(toilProject: string): Promise<AssignmentList> {
     const repos = await this.o.repos(toilProject).catch((): RepoChoice[] => []);
     const task = this.o.task ? await this.o.task(toilProject).catch(() => null) : null;
     const seen = new Map<string, Promise<Fingerprint>>();
@@ -494,7 +495,7 @@ export class AssignmentQueue {
     // A step that runs the project's commands needs its own press on the consent screen, which Renew isn't: its renewal waits for Start.
     const code = worksInCode(old.mode);
     const item = this.item(old.toilProject, old.item);
-    const record = this.create({ toilProject: old.toilProject, item, mode: old.mode, adapter: old.adapter, origin: 'person', trigger: null, waiting: code ? 'start' : 'slot', repo: old.repo, renews: old.id, history: historyOf(old, stale!), ...(old.rules?.length ? { rules: old.rules } : {}), ...(old.withPlan !== undefined ? { withPlan: old.withPlan } : {}) });
+    const record = this.create({ toilProject: old.toilProject, item, mode: old.mode, adapter: old.adapter, waiting: code ? 'start' : 'slot', repo: old.repo, renews: old.id, history: historyOf(old, stale!), ...(old.rules?.length ? { rules: old.rules } : {}), ...(old.withPlan !== undefined ? { withPlan: old.withPlan } : {}) });
     old.renewedBy = record.id;
     this.note(old, 'note', `Renewed by a person in Toil UI as ${record.id}, on today's instructions (${stale!.text}).`);
     this.save(old, 'renewed', old.state, `Renewed as ${record.id}.`);
@@ -530,7 +531,7 @@ export class AssignmentQueue {
     const withPlan = req.mode === 'clarify' && !rules ? (req.withPlan ?? (await this.clarifyPlans(req.toilProject))) : undefined;
     const repo = await this.repoOf(req.toilProject, req.mode, req.repo, Boolean(rules), withPlan);
     const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true, undefined, withPlan);
-    const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, origin: 'person', trigger: null, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(worksInCode(req.mode) ? { consent: { at: this.o.now() } } : {}) });
+    const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(worksInCode(req.mode) ? { consent: { at: this.o.now() } } : {}) });
     this.supersede(this.records.get(record.id)!);
     this.pump();
     return this.summary(this.records.get(record.id)!);
@@ -564,23 +565,21 @@ export class AssignmentQueue {
     return findings;
   }
 
-  /** Starts a tracker-queued assignment, which waits for this. */
+  /** Starts an assignment that waits for this: a renewed step that runs code, which needs its own yes to the sandbox. */
   async start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment> {
     const r = this.mutable(id);
-    if (r.state !== 'queued' || r.waiting !== 'start') throw new AssignError(`Run ${id} isn't waiting for Start: it is ${r.state}.`, 'Only a run the tracker queued waits for a person to start it.', 409);
+    if (r.state !== 'queued' || r.waiting !== 'start') throw new AssignError(`Run ${id} isn't waiting for Start: it is ${r.state}.`, 'Only a renewed run of a step that runs code waits for a person to start it.', 409);
     const chosen = adapter ?? r.adapter;
     if (!chosen) throw new AssignError('Choose an agent to start this run.', 'Pick Claude, Copilot or Codex in the dialog, then press Start.');
     if (!ADAPTERS.includes(chosen)) throw new AssignError(`${String(chosen)} isn't an adapter.`, 'Choose claude, copilot or codex.');
     this.usable(chosen, r.mode);
-    // A Refine the tracker queued takes the toil project's "Also write the build plan" as it is when a person starts it.
-    if (r.mode === 'clarify' && !r.rules?.length && r.withPlan === undefined) r.withPlan = await this.clarifyPlans(r.toilProject);
-    // The repository the person picked on the Start form, where the tracker's request named none.
+    // The repository the person picked on the Start form, where the run named none.
     r.repo = await this.repoOf(r.toilProject, r.mode, r.repo ?? repo, Boolean(r.rules?.length), r.withPlan);
     r.findings = await this.ready(r.toilProject, this.item(r.toilProject, r.item), r.mode, r.repo, consent === true, r.id, r.withPlan);
     if (worksInCode(r.mode)) r.consent = { at: this.o.now() };
     r.adapter = chosen;
     r.waiting = 'slot';
-    this.note(r, 'note', `Started from the inbox by a person in Toil UI, on ${ADAPTER_NAME[chosen]}.`);
+    this.note(r, 'note', `Started by a person in Toil UI, on ${ADAPTER_NAME[chosen]}.`);
     this.supersede(r);
     this.save(r, 'state', r.state, 'Started by a person; waiting for a free slot.');
     this.pump();
@@ -997,24 +996,7 @@ export class AssignmentQueue {
     return hit;
   }
 
-  /** Reads the tracker's own requests for an agent: each new one becomes an assignment waiting for Start. */
-  private async inbox(toilProject: string) {
-    const items = this.o.items(toilProject);
-    if (!items) return;
-    const people = await this.o.people(toilProject).catch(() => []);
-    const agents = people.filter((p) => p.kind === 'agent');
-    const preferred = this.o.runner.preferred(toilProject);
-    for (const item of items) {
-      const match = inboxMatch(item, agents);
-      if (!match) continue;
-      // One per item, mode and trigger, ever: a dismissed or finished one isn't queued again by the same label.
-      const seen = [...this.records.values()].some((r) => r.toilProject === toilProject && r.item === item.id && r.mode === match.mode && r.origin === 'tracker' && r.trigger === match.trigger);
-      if (seen) continue;
-      this.create({ toilProject, item, mode: match.mode, adapter: preferred, origin: 'tracker', trigger: match.trigger, waiting: 'start', repo: null });
-    }
-  }
-
-  private create(o: Pick<Assignment, 'toilProject' | 'mode' | 'adapter' | 'origin' | 'trigger' | 'waiting' | 'repo'> & Pick<Partial<Assignment>, 'renews' | 'history' | 'rules' | 'findings' | 'consent' | 'withPlan'> & { item: WorkItem }): AssignmentRecord {
+  private create(o: Pick<Assignment, 'toilProject' | 'mode' | 'adapter' | 'waiting' | 'repo'> & Pick<Partial<Assignment>, 'renews' | 'history' | 'rules' | 'findings' | 'consent' | 'withPlan'> & { item: WorkItem }): AssignmentRecord {
     const at = this.o.now();
     const record: AssignmentRecord = {
       id: this.o.newId(),
@@ -1023,8 +1005,6 @@ export class AssignmentQueue {
       itemTitle: o.item.title,
       mode: o.mode,
       adapter: o.adapter,
-      origin: o.origin,
-      trigger: o.trigger,
       state: 'queued',
       waiting: o.waiting,
       repo: o.repo,
@@ -1047,7 +1027,7 @@ export class AssignmentQueue {
     };
     const who = o.renews
       ? `Renewed by a person in Toil UI from ${o.renews}, on ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}, with what that run left as context.`
-      : o.origin === 'tracker' ? `Queued by the tracker (${o.trigger}); it starts only when a person presses Start.` : `Sent by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.withPlan ? ' and plan in the same run' : ''}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.consent ? ', with their yes to the sandbox for this run' : ''}.`;
+      : `Sent by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.withPlan ? ' and plan in the same run' : ''}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.consent ? ', with their yes to the sandbox for this run' : ''}.`;
     record.transcript.push({ at, kind: 'note', title: who });
     this.records.set(record.id, record);
     this.save(record, 'created', null, who);
@@ -1092,7 +1072,6 @@ export class AssignmentQueue {
       itemTitle: r.itemTitle,
       ...this.itemName(r),
       adapter: r.adapter,
-      origin: r.origin,
       stop: r.stop?.reason ?? null,
       pending: r.proposals.filter(pending).length,
       questions: r.questions.length + (r.ask && !r.ask.answer ? 1 : 0) + (r.interview && !r.interview.answers ? r.interview.questions.length : 0),

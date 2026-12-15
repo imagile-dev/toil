@@ -52,13 +52,12 @@ export function tooBig(item: WorkItem, items: ReadonlyMap<string, WorkItem>): st
 }
 
 /**
- * Another run, as a finding names it: the step, then who and how it stands. A request the tracker queued names no agent
- * yet, and says nobody has started it, rather than "An agent (plan, queued)".
+ * Another run, as a finding names it: the step, then who and how it stands. One that waits for Start says so, rather
+ * than "queued".
  */
 export function runWords(a: Pick<Assignment, 'mode' | 'adapter' | 'state' | 'waiting'>): string {
   const step = stepWord(a.mode);
-  if (a.state === 'queued' && a.waiting === 'start') return `a ${step} the tracker asked for, which nobody has started`;
-  const state = a.state === 'needs-you' ? 'waiting on you' : a.state === 'queued' ? 'queued, not started yet' : a.state;
+  const state = a.state === 'needs-you' ? 'waiting on you' : a.state === 'queued' ? (a.waiting === 'start' ? 'waiting for Start' : 'queued, not started yet') : a.state;
   return `${step}${a.adapter ? ` with ${ADAPTER_NAME[a.adapter]}` : ''} (${state})`;
 }
 
@@ -154,7 +153,7 @@ export function stepFindings(o: { item: WorkItem; mode: AssignMode; withPlan?: b
     const waits = clarify ? clarifyWaitsOn(clarify) : null;
     if (clarify && waits) out.push({ kind: 'replaces', level: 'warn', text: `This replaces the Refine from ${clock(clarify.createdAt, o.now)}, which is ${waits}: starting this one takes it off.`, fix: 'Open that one instead to carry on with it.', items: [o.item.id], run: clarify.id });
     const queued = o.withPlan ? live.find((a) => a.mode === 'plan' && a.state === 'queued') : undefined;
-    if (queued) out.push({ kind: 'planned', level: 'warn', text: `A Plan is queued for ${o.item.source.key}${queued.waiting === 'start' ? ', asked for by the tracker' : ''}. This Refine writes the plan in the same run, so the queued Plan would write it twice.`, fix: 'Take it off the queue below, or leave it.', items: [o.item.id], run: queued.id });
+    if (queued) out.push({ kind: 'planned', level: 'warn', text: `A Plan is queued for ${o.item.source.key}${queued.waiting === 'start' ? ', waiting for Start' : ''}. This Refine writes the plan in the same run, so the queued Plan would write it twice.`, fix: 'Take it off the queue below, or leave it.', items: [o.item.id], run: queued.id });
   }
   if (o.mode === 'plan') {
     const planned = live.find((a) => plannedByClarify(a) || (a.mode === 'plan' && a.state !== 'failed' && Boolean(a.plan)));

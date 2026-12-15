@@ -537,7 +537,6 @@ describe('Fix with AI agent in the queue (#657)', () => {
       keeper: memoryKeeper(),
       runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }], preferred: () => 'codex', run: () => new Promise<RunResult>(() => undefined) },
       items: () => cards.items,
-      people: async () => [],
       repos: async () => [],
       apply: async () => ({}) as never,
       ruleFor,
@@ -568,7 +567,7 @@ describe('Fix with AI agent in the queue (#657)', () => {
     await expect(ask(queue(async () => found(null)).q)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("isn't judged"), fix: expect.stringContaining('Check with AI agent') });
     await expect(ask(queue(async () => null).q)).rejects.toMatchObject({ status: 409 });
     await expect(ask(queue().q, 'scenarios', 'investigate')).rejects.toThrow('is a Refine');
-    const none = new AssignmentQueue({ keeper: memoryKeeper(), runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }], preferred: () => 'codex', run: () => new Promise<RunResult>(() => undefined) }, items: () => cards.items, people: async () => [], repos: async () => [], apply: async () => ({}) as never, settings: () => ({ concurrent: 0, timeLimitMinutes: 20 }), now: () => 'x', newId: () => 'fix-none-0001' });
+    const none = new AssignmentQueue({ keeper: memoryKeeper(), runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }], preferred: () => 'codex', run: () => new Promise<RunResult>(() => undefined) }, items: () => cards.items, repos: async () => [], apply: async () => ({}) as never, settings: () => ({ concurrent: 0, timeLimitMinutes: 20 }), now: () => 'x', newId: () => 'fix-none-0001' });
     await expect(ask(none)).rejects.toMatchObject({ status: 404 });
   });
 

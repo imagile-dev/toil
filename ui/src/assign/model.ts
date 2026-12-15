@@ -36,7 +36,6 @@
  */
 
 import type { AnswerUsage } from '../model-usage.ts';
-import type { PersonEntry } from '../model/people.ts';
 import type { Proposal } from '../proposal.ts';
 import type { WorkItem } from '../toil.ts';
 import type { Fingerprint, Staleness } from '../fingerprint.ts';
@@ -526,14 +525,10 @@ export interface Assignment {
   item: string;
   itemTitle: string;
   mode: AssignMode;
-  /** null for a tracker-queued assignment nobody has chosen an adapter for yet. */
+  /** null for a run nobody has chosen an adapter for yet. */
   adapter: AssignAdapter | null;
-  /** A person in Toil UI, or a label or assignee on the tracker (which only ever queues). */
-  origin: 'person' | 'tracker';
-  /** What on the tracker queued it: `label agent:plan`, `assignee <name>`. */
-  trigger: string | null;
   state: AssignState;
-  /** For a queued assignment: waiting for a person to press Start, or for a free slot. */
+  /** For a queued assignment: waiting for a person to press Start (a renewed step that runs code), or for a free slot. */
   waiting: 'start' | 'slot' | null;
   /** The toil project repository the task's worktree is of: implement and verify, and a plan kept in the repository. */
   repo: string | null;
@@ -623,14 +618,13 @@ export interface AssignmentEvent {
   message: string;
   /**
    * What a notification says about it (#306), so a listener needs no second
-   * read: the item's title, the adapter, who started it, why a run stopped,
+   * read: the item's title, the adapter, why a run stopped,
    * and what waits on a person.
    */
   itemTitle?: string;
   /** The item as a person reads it, the tracker's name and its key ("Jira PAY-103"), where the last sync holds it. */
   itemName?: string;
   adapter?: AssignAdapter | null;
-  origin?: Assignment['origin'];
   stop?: StopReason | null;
   pending?: number;
   questions?: number;
@@ -699,11 +693,11 @@ export interface AssignRequest {
 export interface AssignmentsApi {
   /** Why nothing can be assigned here, or null. */
   disabled: string | null;
-  /** The toil project's assignments; `inbox: false` only reads, without queueing what the tracker asks for (#306's stale check). */
-  list(toilProject: string, o?: { inbox?: boolean }): Promise<AssignmentList>;
+  /** The toil project's assignments. */
+  list(toilProject: string): Promise<AssignmentList>;
   get(id: string): Promise<AssignmentRecord>;
   assign(request: AssignRequest): Promise<Assignment>;
-  /** Starts a tracker-queued assignment, with an adapter when it has none, and the sandbox consent where its step needs one. */
+  /** Starts an assignment waiting for Start, with an adapter when it has none, and the sandbox consent where its step needs one. */
   start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment>;
   /** What Toil UI finds before a run of this step on this item would start (#697). Absent where nothing checks. */
   /** `except` is the run being started, which is not "another agent" on its own item. */
@@ -767,29 +761,6 @@ export function branchName(item: Pick<WorkItem, 'id' | 'source'>): string {
 export function branchIsExact(item: Pick<WorkItem, 'id' | 'source'>): boolean {
   const key = item.source?.key ?? item.id.slice(item.id.indexOf(':') + 1);
   return branchName(item) === `toil/${key}`;
-}
-
-const AGENT_LABEL = /^agent:(refine|clarify|plan|investigate|implement|verify)$/i;
-
-/**
- * Whether an item asks for an agent on the tracker: a label `agent:<step>`,
- * or an assignee who is one of the toil project's agents (in its `people`), which
- * queues a plan. It only ever queues: a person starts it (principle 2). The
- * label `agent:refine` queues the Refine step, and so does `agent:clarify`, its older name.
- */
-export function inboxMatch(item: Pick<WorkItem, 'labels' | 'assignee' | 'statusCategory'>, agents: readonly PersonEntry[]): { mode: AssignMode; trigger: string } | null {
-  if (item.statusCategory === 'DONE') return null;
-  for (const label of item.labels ?? []) {
-    const m = AGENT_LABEL.exec(label.trim());
-    if (m) return { mode: askedModeOf(m[1]!.toLowerCase())!, trigger: `label ${label.trim()}` };
-  }
-  const a = item.assignee;
-  if (a) {
-    const ids = [a.id, a.name, a.email].filter((v): v is string => typeof v === 'string' && v !== '').map((v) => v.toLowerCase());
-    const agent = agents.find((p) => p.kind === 'agent' && (Object.values(p.ids).some((id) => ids.includes(id.toLowerCase())) || (p.email !== null && ids.includes(p.email.toLowerCase()))));
-    if (agent) return { mode: 'plan', trigger: `assignee ${agent.name}` };
-  }
-  return null;
 }
 
 /** The fields that only say where a change goes, which a diff leaves out. */

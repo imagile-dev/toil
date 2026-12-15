@@ -222,7 +222,7 @@ describe('the rule rows on an item (#657)', () => {
 
   it('says no AI agent is set up, and links to setting one up, rather than offering a button that can only fail', async () => {
     const real = fixtureAssignments({ delay: 0 });
-    const none: AssignmentsApi = { ...real, list: async (p, o) => ({ ...(await real.list(p, o)), adapters: (await real.list(p, o)).adapters.map((a) => ({ ...a, problem: `${a.label} isn't signed in.` })) }) };
+    const none: AssignmentsApi = { ...real, list: async (p) => ({ ...(await real.list(p)), adapters: (await real.list(p)).adapters.map((a) => ({ ...a, problem: `${a.label} isn't signed in.` })) }) };
     await open(item('card-payments', 'corp-jira:PAY-103'), { rules: fixtureStandards(), assignments: none });
     await userEvent.click(await screen.findByRole('button', { name: 'Fix with AI agent: Acceptance criteria as a checklist' }));
     const dialog = await screen.findByRole('dialog', { name: 'Fix PAY-103' });

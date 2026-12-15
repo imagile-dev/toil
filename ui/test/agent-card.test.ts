@@ -48,7 +48,7 @@ describe("a card's one line", () => {
 
   it('says what a queued run waits on: the first thing found, the person, or a slot', () => {
     expect(doingNow(an({ state: 'queued', waiting: 'slot' }))).toBe('Waiting for a free slot.');
-    expect(doingNow(an({ state: 'queued', waiting: 'start' }))).toBe('Asked for on the tracker. Waiting for you to start it.');
+    expect(doingNow(an({ state: 'queued', waiting: 'start' }))).toBe('Waiting for you to start it.');
     expect(doingNow(an({ state: 'queued', waiting: 'slot', findings: [{ kind: 'blocked', level: 'warn', text: 'PAY-1 is blocked by PAY-0.' }] }))).toBe('PAY-1 is blocked by PAY-0.');
   });
 
@@ -154,9 +154,12 @@ describe('the sample', () => {
     expect(by.get(SAMPLE_IDS.ask)).toMatchObject({ state: 'needs-you', mode: 'implement', ask: { question: expect.any(String), options: expect.any(Array) }, consent: { at: expect.any(String) } });
     expect(by.get(SAMPLE_IDS.plan)).toMatchObject({ state: 'done', mode: 'plan', plan: { storage: 'repo', name: 'plans/PAY-101.md', text: expect.stringContaining('# Plan for PAY-101') }, summary: { outcome: 'done' } });
     expect(by.get(SAMPLE_IDS.built)).toMatchObject({ state: 'done', mode: 'implement', branch: { name: 'toil/PAY-104', remote: SAMPLE_REMOTE, commits: [] } });
-    expect(by.get(SAMPLE_IDS.proposals)).toMatchObject({ state: 'needs-you', mode: 'plan' });
+    expect(by.get(SAMPLE_IDS.proposals)).toMatchObject({ state: 'needs-you', mode: 'clarify', withPlan: false, proposals: [expect.objectContaining({ status: 'pending' })] });
+    expect(by.get(SAMPLE_IDS.askPlan)).toMatchObject({ state: 'done', mode: 'plan', item: 'corp-jira:PAY-103', proposals: [] });
+    expect(by.get(SAMPLE_IDS.builtPlan)).toMatchObject({ state: 'done', mode: 'plan', item: 'corp-jira:PAY-104', proposals: [] });
     expect(by.get(SAMPLE_IDS.failed)).toMatchObject({ state: 'failed', mode: 'implement' });
-    expect(by.get(SAMPLE_IDS.inbox)).toMatchObject({ state: 'queued', waiting: 'start' });
+    // Renewing the build that ran out of time queues it again, waiting for the person's Start: a step that runs code needs its own yes.
+    expect(await queue.renew(SAMPLE_IDS.failed)).toMatchObject({ state: 'queued', waiting: 'start', mode: 'implement', renews: SAMPLE_IDS.failed });
     // Its agent settings are as a person would have left them, with the sandbox on; they can't be saved.
     expect(list.task).toMatchObject({ sandbox: true, storage: 'repo', planStorage: null, instructions: expect.stringContaining('npm run build') });
     expect(Object.keys(fixtureAssignments())).not.toEqual(expect.arrayContaining(['saveTask']));
@@ -214,12 +217,12 @@ describe('the sample', () => {
     expect((await queue.findings({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement' })).some((f) => f.kind === 'no-plan')).toBe(false);
   });
 
-  it('keeps the plan that also suggests criteria for the one item that has none, PAY-102', async () => {
+  it('plans PAY-102 without rewriting it: a rewrite of the item is Refine\'s, never a Plan\'s', async () => {
     const queue = await ready();
     const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'claude' });
     const done = await settled(queue, a.id);
-    expect(done.state).toBe('needs-you');
-    expect(done.proposals.map((p) => p.title)).toEqual(['Add acceptance criteria to PAY-102']);
+    expect(done.state).toBe('done');
+    expect(done.proposals).toEqual([]);
     expect(done.questions).toEqual([]);
   });
 

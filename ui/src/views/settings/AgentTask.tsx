@@ -37,7 +37,7 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId, conf
   const [read, setRead] = useState<Read>({ state: 'reading' });
   const load = useCallback(() => {
     if (!api || api.disabled) return;
-    api.list(toilProject, { inbox: false }).then(
+    api.list(toilProject).then(
       (list) => setRead({ state: 'read', list }),
       (e: unknown) => setRead({ state: 'failed', message: e instanceof Error ? e.message : String(e) }),
     );

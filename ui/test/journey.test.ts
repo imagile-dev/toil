@@ -19,7 +19,7 @@ import type { WorkItem } from '../src/toil.ts';
 const ITEM = 'corp-jira:PAY-1';
 const NOW = '2026-10-13T09:00:00.000Z';
 const plan: Plan = { storage: 'repo', name: 'plans/PAY-1.md', date: '2026-10-13', text: '# Plan', waiting: null };
-const base = { toilProject: 'p', item: ITEM, itemTitle: 'One', adapter: 'codex', origin: 'person', trigger: null, state: 'done', waiting: null, repo: 'payments-core', startedAt: null, stop: null, report: null, proposals: [], questions: [], usage: null, startedOn: null, branch: null } as unknown as Assignment;
+const base = { toilProject: 'p', item: ITEM, itemTitle: 'One', adapter: 'codex', state: 'done', waiting: null, repo: 'payments-core', startedAt: null, stop: null, report: null, proposals: [], questions: [], usage: null, startedOn: null, branch: null } as unknown as Assignment;
 let n = 0;
 const run = (over: Partial<Assignment> & Pick<Assignment, 'mode'>, minute: number): Assignment => ({ ...base, id: `r${++n}`, createdAt: `2026-10-13T08:${String(minute).padStart(2, '0')}:00.000Z`, endedAt: `2026-10-13T08:${String(minute + 1).padStart(2, '0')}:00.000Z`, ...over });
 const branch = (over: Partial<Branch> = {}): Branch => ({ name: 'toil/PAY-1', repo: 'payments-core', folder: '/w', onBranch: true, files: [{ path: 'a.ts', status: 'modified' }], diff: 'diff', hidden: [], cut: false, commits: [], pushed: null, remote: SAMPLE_REMOTE, ...over });
@@ -209,8 +209,8 @@ describe('the checks against doing the same work twice', () => {
     expect(found[1]!.text).toBe('Implement finished 08:11 and left 2 changed files on toil/PAY-1, not committed. Another Implement works in the same folder, on top of them.');
   });
 
-  it('names another run by its step, and a request nobody started as such', () => {
-    expect(runWords({ mode: 'plan', adapter: null, state: 'queued', waiting: 'start' })).toBe('a Plan the tracker asked for, which nobody has started');
+  it('names another run by its step, and one that waits for Start as such', () => {
+    expect(runWords({ mode: 'verify', adapter: 'codex', state: 'queued', waiting: 'start' })).toBe('Verify with Codex (waiting for Start)');
     expect(runWords({ mode: 'implement', adapter: 'codex', state: 'working', waiting: null })).toBe('Implement with Codex (working)');
   });
 });

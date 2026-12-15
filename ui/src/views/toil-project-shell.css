@@ -99,7 +99,6 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 .btn.agent-card__title { margin-inline: -0.6rem; width: calc(100% + 1.2rem); font-weight: 600; font-size: 0.875rem; }
 .agent-card .stale-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .agents-group--needs-you .agent-card { border-color: var(--edge-warn); background: var(--tint-warn); }
-.agents-sidebar .assign-inbox { padding: 0.5rem 0.6rem; }
 .agents-side__analyses { display: grid; gap: 0.35rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 .analysis-line { font-size: 0.875rem; overflow-wrap: anywhere; }
 .analysis-line .btn--row { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 0.875rem; }

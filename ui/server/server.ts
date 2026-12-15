@@ -1145,7 +1145,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
     // The page itself is where a browser is let in: only a top-level navigation to it, from nowhere or from itself, is given the cookie.
     if (!isApi) return serveFile(res, route, route === '' || route === 'index.html' ? pageCookie(req) : {});
 
-    // A browser sends Origin on every cross-site request, a GET that changes state (the assignments inbox) included. The API answers its own page only.
+    // A browser sends Origin on every cross-site request, a GET included. The API answers its own page only.
     // The MCP route keeps its own, stricter refusal of any Origin.
     const mcpRoute = route === 'api/agent/mcp';
     const origin = req.headers.origin;

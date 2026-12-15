@@ -225,11 +225,10 @@ describe('a finished plan', () => {
     expect(within(aside).getByRole('heading', { name: 'Rewrite to apply' })).toBeTruthy();
     // Nothing after it is offered while the change waits: Apply is the next press.
     expect(aside.querySelector('[data-agent-next]')).toBeNull();
-    expect(aside.querySelector('[data-plan-line="none"]')!.textContent).toBe('Build plan: not written by this run, so there is nothing to implement from yet.');
     await userEvent.click(review);
     const apply = aside.querySelector<HTMLElement>('[data-apply]')!;
     await waitFor(() => expect(document.activeElement).toBe(apply));
-    // Dismissed, the step that follows appears: the plan, never Implement from nothing.
+    // Dismissed, the step that follows the Refine appears: the plan, never Implement from nothing.
     await userEvent.click(within(aside).getByRole('button', { name: /^Dismiss/ }));
     const next = await waitFor(() => {
       const n = aside.querySelector<HTMLElement>('[data-agent-next="plan"]');
@@ -237,7 +236,7 @@ describe('a finished plan', () => {
       return n!;
     });
     expect(aside.querySelector('[data-agent-next="implement"]')).toBeNull();
-    const build = within(next).getByRole('button', { name: /^Write the plan/ });
+    const build = within(next).getByRole('button', { name: /^Plan it/ });
     expect(build.querySelector('[data-agent-mark]')).not.toBeNull();
     expect(within(aside).queryByRole('button', { name: 'Review and apply' })).toBeNull();
   }, 20_000);
@@ -274,7 +273,7 @@ describe('the step after a plan', () => {
     const base = fixtureAssignments({ delay: 0 });
     const api: AssignmentsApi = {
       ...base,
-      list: async (d, o) => { const l = await base.list(d, o); return { ...l, repos: [...l.repos, { name: 'ledger-api', path: '', cloned: true }] }; },
+      list: async (d) => { const l = await base.list(d); return { ...l, repos: [...l.repos, { name: 'ledger-api', path: '', cloned: true }] }; },
       get: async (id) => { const r = await base.get(id); return id === SAMPLE_IDS.plan ? { ...r, repo: 'ledger-api' } : r; },
       findings: async () => [],
     };
@@ -429,15 +428,15 @@ describe("the board card's agent row", () => {
     await open('#/project/card-payments/board', { assignments: fixtureAssignments({ delay: 0 }) });
     await waitFor(() => expect(document.querySelectorAll('[data-card-agent]').length).toBeGreaterThan(0), { timeout: 4000 });
     const rows = new Map([...document.querySelectorAll<HTMLAnchorElement>('[data-card-agent]')].map((r) => [r.closest('[role="group"]')!.querySelector('.key')!.textContent!, r]));
-    expect([...rows.keys()].sort()).toEqual(['PAY-101', 'PAY-102', 'PAY-103', 'PAY-104', 'PAY-107']);
+    // PAY-107 has no run, so a viewer can walk the journey from its first press.
+    expect([...rows.keys()].sort()).toEqual(['PAY-101', 'PAY-102', 'PAY-103', 'PAY-104']);
     for (const r of rows.values()) expect(r.querySelector('[data-agent-mark]')).not.toBeNull();
     const now = (key: string) => rows.get(key)!.querySelector('.card-agent__now')!.textContent;
     expect(now('PAY-104')).toBe('Reading the code reviews linked to PAY-104');
     expect(now('PAY-103')).toMatch(/^Codex asks: The plan charges through the vault's token/);
-    // Its plan proposes new acceptance criteria in its description: a rewrite of the item, named as one on every screen (#709).
+    // Its Refine proposes a rewrite of the item, named as one on every screen (#709).
     expect(now('PAY-102')).toBe('Rewrite to apply');
     expect(now('PAY-101')).toMatch(/^Failed: Stopped at the time limit of 20 minutes/);
-    expect(now('PAY-107')).toBe('Asked for on the tracker. Waiting for you to start it.');
     // A done item with no agent on it carries no row, and the card's menu still gives it to one.
     expect(screen.getByRole('group', { name: /^PAY-105/ }).querySelector('[data-card-agent]')).toBeNull();
     expect(rows.get('PAY-103')!.getAttribute('href')).toBe(drawerAt(SAMPLE_IDS.ask));
@@ -601,7 +600,7 @@ describe('the assign form', () => {
 
   it('says the sandbox is off for the toil project, with the way to its settings, and offers no start', async () => {
     const base = fixtureAssignments({ delay: 0 });
-    const api: AssignmentsApi = { ...base, list: async (d, o) => { const l = await base.list(d, o); return { ...l, task: { ...l.task!, sandbox: false } }; } };
+    const api: AssignmentsApi = { ...base, list: async (d) => { const l = await base.list(d); return { ...l, task: { ...l.task!, sandbox: false } }; } };
     const dialog = await formOn(api);
     await userEvent.click(within(dialog).getByRole('radio', { name: /^(Build|Implement)/ }));
     const off = await waitFor(() => {
@@ -613,28 +612,28 @@ describe('the assign form', () => {
     expect((within(dialog).getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
   }, 20_000);
 
-  it("starts the tracker's own request for a build through the same consent screen, in the repository picked", async () => {
+  it('starts a renewed build that waits for Start through the same consent screen, in the repository it worked in', async () => {
     const base = fixtureAssignments({ delay: 0 });
+    // Renew on a stale build that ran out of time: a step that runs code waits for the person's Start.
+    const renewed = await base.renew(SAMPLE_IDS.failed);
+    expect(renewed).toMatchObject({ state: 'queued', waiting: 'start' });
     const started: unknown[][] = [];
     const api: AssignmentsApi = {
       ...base,
-      list: async (d, o) => { const l = await base.list(d, o); return { ...l, repos: [...l.repos, { name: 'ledger-api', path: '', cloned: true }], assignments: l.assignments.map((a) => (a.id === SAMPLE_IDS.inbox ? { ...a, mode: 'implement' as const } : a)) }; },
       findings: async () => [],
-      start: async (...args) => (started.push(args), base.get(SAMPLE_IDS.inbox)),
+      start: async (...args) => (started.push(args), base.get(renewed.id)),
     };
-    await open('#/project/card-payments', { assignments: api });
+    await open(drawerAt(renewed.id), { assignments: api });
+    const aside = await drawer('Tokenise card numbers at the edge');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /^AI agents/ }));
-    const lane = await screen.findByRole('region', { name: 'AI agents' });
-    await user.click(await within(lane).findByRole('button', { name: /^Start/ }));
+    await user.click(within(aside).getByRole('button', { name: /^Start/ }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('radio', { name: /^Codex/ }));
-    await user.click(within(dialog).getByRole('radio', { name: /^ledger-api/ }));
     const next = within(dialog).getByRole('button', { name: 'Continue' });
     await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
     await user.click(next);
     await user.click(await screen.findByRole('button', { name: 'Start in the sandbox' }));
-    await waitFor(() => expect(started).toEqual([[SAMPLE_IDS.inbox, 'codex', true, 'ledger-api']]));
+    await waitFor(() => expect(started).toEqual([[renewed.id, 'codex', true, 'payments-core']]));
   }, 20_000);
 });
 
@@ -670,7 +669,7 @@ describe("a toil project's agent settings", () => {
     const saved: Array<Partial<TaskSettings>> = [];
     const api: AssignmentsApi = {
       ...base,
-      list: async (d, o) => ({ ...(await base.list(d, o)), task: { ...task, storage: task.planStorage ?? 'repo' } }),
+      list: async (d) => ({ ...(await base.list(d)), task: { ...task, storage: task.planStorage ?? 'repo' } }),
       saveTask: async (_p, change) => {
         saved.push(change);
         task = { ...task, ...change, ...(change.instructions !== undefined ? { instructionsAt: '2026-12-14T09:00:00.000Z' } : {}) };
@@ -715,7 +714,7 @@ describe("a toil project's agent settings", () => {
     let land = (_text: string) => undefined as void;
     const api: AssignmentsApi = {
       ...base,
-      list: async (d, o) => ({ ...(await base.list(d, o)), task: { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, storage: 'repo' as const } }),
+      list: async (d) => ({ ...(await base.list(d)), task: { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, storage: 'repo' as const } }),
       saveTask: async (_p, change) => ({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, ...change }),
       draftInstructions: (_p, adapter) => (drafted.push(adapter), new Promise((done) => (land = (text) => done({ text, from: [] })))),
     };
@@ -753,7 +752,7 @@ describe("a toil project's agent settings", () => {
     const base = fixtureAssignments({ delay: 0 });
     const api: AssignmentsApi = {
       ...base,
-      list: async (d, o) => ({ ...(await base.list(d, o)), task: { planStorage: null, sandbox: d === 'settlement', instructions: `Build ${d}`, instructionsAt: null, storage: 'item' as const } }),
+      list: async (d) => ({ ...(await base.list(d)), task: { planStorage: null, sandbox: d === 'settlement', instructions: `Build ${d}`, instructionsAt: null, storage: 'item' as const } }),
     };
     await open('#/settings/projects/card-payments/agents', { assignments: api });
     await waitFor(() => expect((document.querySelector<HTMLTextAreaElement>('[aria-labelledby="agent-task-instructions"] textarea'))?.value).toBe('Build card-payments'), { timeout: 4000 });
