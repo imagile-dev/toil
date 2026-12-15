@@ -22,7 +22,8 @@
  * Two set the readiness gate (#307): card-payments keeps acceptance criteria
  * in a Jira custom field and asks for 20 words of description, checkout-web
  * asks for 10 and names its issue template; settlement takes the defaults.
- * card-payments also names ticket rules (#657), gherkin and bug-repro.
+ * card-payments also names ticket rules (#657): the three Toil UI recommends,
+ * user-story, acceptance-checklist and bug-repro.
  *
  * Reference data (`jobs`, `builds`, `deployments`, `projects`) is the kind a
  * toil project keeps as written (docs/projects.md); the dashboard reads it to know
@@ -72,8 +73,8 @@ export const TOIL_PROJECTS: ToilProjectFile[] = [
       { name: 'R. Patel', ids: { jira: 'rpatel' } },
     ],
     wipLimit: 2,
-    // Ticket rules (#657): stories state criteria as Given/When/Then, bugs say how to reproduce them.
-    standards: { use: ['gherkin', 'bug-repro'] },
+    // Ticket rules (#657), the three Toil UI recommends: a story says who, what and why, its criteria are a checklist, and a bug says how to reproduce it.
+    standards: { use: ['user-story', 'acceptance-checklist', 'bug-repro'] },
   },
   {
     name: 'settlement',

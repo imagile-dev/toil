@@ -164,7 +164,9 @@ export function sampleBranch(toilProject: string, repo: string, item: WorkItem):
 /** The acceptance criteria, and an estimate where there is none, that the sample's refine proposes for one Jira item. */
 function refineProposals(toilProject: string, item: WorkItem): Proposal[] {
   const key = item.source.key;
-  const criteria = [`${item.title}.`, '', 'Acceptance criteria:', '- It works for every card scheme the gateway takes.', '- A failure is logged with its reason and no card data.', '- A test covers the happy path and one failure.'].join('\n');
+  // What the description already says stays, above the criteria the refine adds (card-payments' stories open with their user story).
+  const said = typeof item.body?.content === 'string' ? item.body.content.trim() : '';
+  const criteria = [said || `${item.title}.`, '', 'Acceptance criteria:', '- It works for every card scheme the gateway takes.', '- A failure is logged with its reason and no card data.', '- A test covers the happy path and one failure.'].join('\n');
   const out: Proposal[] = [
     {
       id: `agent:${item.id}:jira issue update:0`,
@@ -207,6 +209,15 @@ const WORKED: Record<string, { text: string[]; question: string; said: string }>
   },
 };
 
+/** The same worked answer for a Toil project that keeps its criteria as a checklist. */
+const WORKED_CHECKLIST: Record<string, { text: string[]; question: string; said: string }> = {
+  'PAY-103': {
+    text: ['- Confirming a payment with a saved card token charges the card once.', '- The customer sees a receipt.'],
+    question: WORKED['PAY-103']!.question,
+    said: 'as a checklist: confirming a payment with a saved card token charges the card once, and the customer sees a receipt. The item says nothing about a declined token, so that is asked as a question.',
+  },
+};
+
 
 /**
  * The sample's canned "Fix with AI agent" (#657): one rewrite of the place
@@ -218,16 +229,21 @@ const WORKED: Record<string, { text: string[]; question: string; said: string }>
  */
 export function ruleFix(toilProject: string, item: WorkItem, rules: readonly AssignedRule[], criteriaField: string | null = null): { proposal: Proposal; questions: string[]; said: string } {
   const r = rules[0]!;
-  // A rule about acceptance criteria (gherkin's) is fixed in the Toil project's acceptance criteria field where it names one; the rest in the description.
-  const field = r.standard === 'gherkin' ? criteriaField : null;
+  // A rule about acceptance criteria (gherkin's or acceptance-checklist's) is fixed in the Toil project's acceptance criteria field where it names one; the rest in the description.
+  const field = r.standard === 'gherkin' || r.standard === 'acceptance-checklist' ? criteriaField : null;
   const key = item.source.key;
-  const worked = r.standard === 'gherkin' ? WORKED[key] : undefined;
+  const checklist = r.standard === 'acceptance-checklist';
+  const worked = r.standard === 'gherkin' ? WORKED[key] : checklist ? WORKED_CHECKLIST[key] : undefined;
   const bug = r.standard === 'bug-repro';
   const text = worked
     ? worked.text.join('\n')
     : bug
       ? rules.flatMap((x) => [`## ${SECTION[x.rule] ?? x.name}`, x.rule === 'actual' ? item.title : x.rule === 'expected' ? '[the correct behaviour: see the question]' : '1. [the first step: see the question]', '']).join('\n')
-      : [`Scenario: ${item.title}`, '  Given [the starting point: see the question]', `  When someone does what the item asks: ${item.title.toLowerCase()}`, '  Then [what a person sees when it worked]'].join('\n');
+      : r.standard === 'user-story'
+        ? `As a [who gets the change: see the question], I want ${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}, so that [why it matters to them: see the question].`
+        : checklist
+          ? [`- ${item.title} works for the person who asked for it.`, '- [what a person sees when it worked: see the question]'].join('\n')
+          : [`Scenario: ${item.title}`, '  Given [the starting point: see the question]', `  When someone does what the item asks: ${item.title.toLowerCase()}`, '  Then [what a person sees when it worked]'].join('\n');
   const question = worked?.question ?? (bug ? `What exact steps make "${item.title}" happen, and what should have happened instead?` : `What has to be true before "${item.title}" starts: which account, card or data does it begin from?`);
   const place = field ? 'the acceptance criteria' : 'the description';
   const jira = item.source.area.startsWith('jira');
@@ -265,9 +281,12 @@ export function clarifyQuestions(item: WorkItem, use: readonly string[] = []): I
     {
       question: use.includes('user-story') ? 'Who is this for, and why does it matter to them?' : 'Who is this for: who notices when it works?',
       why: use.includes('user-story') ? `Your ticket rule "${standardTitle('user-story')}" asks who gets the change and why.` : 'The story names who gets the change, so the criteria can test what they see.',
-      suggestion: 'A customer paying by card at checkout.',
+      // Where a rule asks why, the suggestion says why too, as "who, so that why", which the rewrite reads apart.
+      suggestion: use.includes('user-story') ? 'A customer paying by card at checkout, so that paying takes one try.' : 'A customer paying by card at checkout.',
       source: item.parent ?? item.id,
-      choices: ['A customer paying by card at checkout.', 'A merchant reading their payments report.', 'The support team answering a payment question.'],
+      choices: use.includes('user-story')
+        ? ['A customer paying by card at checkout, so that paying takes one try.', 'A merchant reading their payments report, so that the totals match their bank.', 'The support team answering a payment question, so that they can answer in one reply.']
+        : ['A customer paying by card at checkout.', 'A merchant reading their payments report.', 'The support team answering a payment question.'],
     },
     {
       question: `How would someone know "${item.title}" works?`,
@@ -295,11 +314,13 @@ export function clarifyRewrite(toilProject: string, item: WorkItem, round: Inter
   const key = item.source.key;
   const said = round.questions.map((q, i) => ({ q, a: round.answers?.items[i] ?? { kind: 'unknown' as const, text: '' } }));
   const known = (i: number) => (said[i] && said[i].a.kind !== 'unknown' ? answerWords(said[i].q, said[i].a).replace(/\.$/, '') : null);
-  const who = known(0);
+  // The first answer is who, and why when it says so ("…, so that …" or "… because …"), read apart.
+  const [who = null, why = null] = known(0)?.split(/,?\s+(?:so that|because)\s+/i) ?? [];
   const works = known(1);
   const out = known(2);
-  // Nobody said why it matters, so the story stops at what they want and the why is asked for: the sample invents no "so that".
-  const story = who ? `As ${who.charAt(0).toLowerCase()}${who.slice(1)}, I want this: ${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}.` : `${item.title}.`;
+  // Where nobody said why it matters, the story stops at what they want and the why is asked for: the sample invents no "so that".
+  const want = `${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}`;
+  const story = who ? `As ${who.charAt(0).toLowerCase()}${who.slice(1)}, I want this: ${want}${why ? `, so that ${why}` : ''}.` : `${item.title}.`;
   const outcomes = works
     ? works
         .split(/,\s*(?:and\s+)?|\s+and\s+/)
@@ -316,7 +337,7 @@ export function clarifyRewrite(toilProject: string, item: WorkItem, round: Inter
   const description = [story, ...(criteriaField || !criteria.length ? [] : ['', 'Acceptance criteria:', ...criteria]), ...(out ? ['', 'Out of scope:', `- ${out}.`] : [])].join('\n');
   const jira = item.source.area.startsWith('jira');
   const questions = [
-    ...(who ? ['Why does this matter to them? The story has no "so that" until someone says.'] : ['Who is this for? The story needs a who before the team plans it.']),
+    ...(!who ? ['Who is this for? The story needs a who before the team plans it.'] : !why ? ['Why does this matter to them? The story has no "so that" until someone says.'] : []),
     ...(!works ? ['How would someone know it works? The rewrite has no acceptance criteria until someone says.'] : []),
     ...(!out ? ['What does this leave out? Nobody knew yet, so the rewrite says nothing about scope.'] : []),
   ];

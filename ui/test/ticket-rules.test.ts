@@ -238,7 +238,7 @@ describe("reading an AI agent's verdicts (#657)", () => {
   it("reads an item's text as the agent sees it: title, type, description, and the acceptance criteria field the Toil project names", () => {
     const text = itemText(item('corp-jira:PAY-101'), 'customfield_10500');
     expect(text).toMatch(/^Title: .+\nType: Story/);
-    expect(text).toContain('Acceptance criteria (field customfield_10500):\nGiven a card number arrives at the gateway');
+    expect(text).toContain('Acceptance criteria (field customfield_10500):\n- A card number reaching the gateway is swapped for a token');
     expect(itemText({ ...item('corp-jira:PAY-101'), body: null }, null)).toContain('Description:\n(not read)');
     expect(textHash('a')).not.toBe(textHash('b'));
     expect(textHash('same')).toBe(textHash('same'));
@@ -247,27 +247,29 @@ describe("reading an AI agent's verdicts (#657)", () => {
 
 describe("the sample's verdicts and the Tickets page's lines", () => {
   it('opens with judged, unsure and not-judged items, each verdict the scripted agent\'s and saying so', () => {
-    expect(ruleIn(reading, 'corp-jira:PAY-101', 'gherkin', 'scenarios')!.verdict).toMatchObject({ verdict: 'met', by: SAMPLE_JUDGE, quote: expect.stringMatching(/^Given/) });
-    expect(ruleIn(reading, 'corp-jira:PAY-102', 'gherkin', 'scenarios')!.verdict).toMatchObject({ verdict: 'unsure', note: expect.stringContaining("isn't in the item's text") });
-    expect(ruleIn(reading, 'corp-jira:PAY-103', 'gherkin', 'scenarios')!.verdict).toMatchObject({ verdict: 'missed' });
+    expect(ruleIn(reading, 'corp-jira:PAY-101', 'acceptance-checklist', 'checklist')!.verdict).toMatchObject({ verdict: 'met', by: SAMPLE_JUDGE, quote: expect.stringMatching(/^- A card number/) });
+    expect(ruleIn(reading, 'corp-jira:PAY-101', 'user-story', 'story-form')!.verdict).toMatchObject({ verdict: 'met', quote: expect.stringMatching(/^As a payments engineer, I want/) });
+    expect(ruleIn(reading, 'corp-jira:PAY-102', 'acceptance-checklist', 'checklist')!.verdict).toMatchObject({ verdict: 'unsure', note: expect.stringContaining("isn't in the item's text") });
+    expect(ruleIn(reading, 'corp-jira:PAY-103', 'acceptance-checklist', 'checklist')!.verdict).toMatchObject({ verdict: 'missed' });
+    expect(ruleIn(reading, 'corp-jira:PAY-103', 'user-story', 'story-form')!.verdict).toMatchObject({ verdict: 'missed' });
     expect(ruleIn(reading, 'corp-jira:PAY-103', 'bug-repro', 'steps')!.verdict).toMatchObject({ verdict: 'na' });
-    expect(ruleIn(reading, 'corp-jira:PAY-107', 'gherkin', 'scenarios')).toMatchObject({ text: expect.stringContaining('This rule is for stories.'), verdict: null });
-    expect(ruleIn(reading, 'corp-jira:PAY-107', 'gherkin', 'nope')).toBeNull();
+    expect(ruleIn(reading, 'corp-jira:PAY-107', 'acceptance-checklist', 'checklist')).toMatchObject({ text: expect.stringContaining('This rule is for stories.'), verdict: null });
+    expect(ruleIn(reading, 'corp-jira:PAY-107', 'acceptance-checklist', 'nope')).toBeNull();
   });
 
   it('judges what is not judged yet on a press, and leaves what still holds alone', async () => {
     const fresh = fixtureStandards();
     const r = await fresh.judge('card-payments', { items: ['corp-jira:PAY-101', 'corp-jira:PAY-107'] });
     expect([r.judged, r.current, r.left, r.by]).toEqual([1, 1, 0, SAMPLE_JUDGE]);
-    expect(r.view.verdicts['corp-jira:PAY-107']!.find((v) => v.rule === 'scenarios')!.verdict).toBe('missed');
+    expect(r.view.verdicts['corp-jira:PAY-107']!.find((v) => v.rule === 'checklist')!.verdict).toBe('missed');
   });
 
   it('gives a line a standard over the open items, each count a real count of items', () => {
     const open = cards.items.filter((i) => i.statusCategory !== 'DONE');
     const lines = ruleLines(reading, open);
-    const scenarios = lines.find((l) => l.ref === 'gherkin/scenarios')!;
-    expect([scenarios.miss, scenarios.unsure, scenarios.unjudged, scenarios.met, scenarios.na]).toEqual([1, 1, 1, 1, 2]);
-    expect(lineWhat(scenarios)).toBe('Acceptance criteria as Given/When/Then');
+    const checklist = lines.find((l) => l.ref === 'acceptance-checklist/checklist')!;
+    expect([checklist.miss, checklist.unsure, checklist.unjudged, checklist.met, checklist.na]).toEqual([1, 1, 1, 1, 2]);
+    expect(lineWhat(checklist)).toBe('Acceptance criteria as a checklist');
     // A standard with several rules is one line: the bug that misses all three counts once, and the line drills to the standard.
     const repro = lines.find((l) => l.standard === 'bug-repro')!;
     expect([repro.ref, repro.miss, repro.rules.map((r) => r.rule)]).toEqual(['bug-repro', 1, ['steps', 'expected', 'actual']]);
@@ -275,8 +277,9 @@ describe("the sample's verdicts and the Tickets page's lines", () => {
     expect([...missing(reading, 'bug-repro')!]).toEqual([BUG]);
     expect(ruleName(reading, 'bug-repro')).toBe('Steps to reproduce, expected result or actual result');
     expect(missing(reading, 'nope')).toBeNull();
-    expect([...missing(reading, 'gherkin/scenarios')!]).toEqual(['corp-jira:PAY-103']);
-    expect(missing(reading, 'gherkin/nope')).toBeNull();
+    expect([...missing(reading, 'acceptance-checklist/checklist')!]).toEqual(['corp-jira:PAY-103']);
+    expect([...missing(reading, 'user-story/story-form')!]).toEqual(['corp-jira:PAY-103']);
+    expect(missing(reading, 'acceptance-checklist/nope')).toBeNull();
   });
 
   it('leads a line with the first item that could start once it meets the rule, and with the first of all only when every one is blocked', () => {
@@ -313,7 +316,7 @@ describe("the sample's verdicts and the Tickets page's lines", () => {
 
   it('reads as not read yet until the rules come back, never as an empty reading', () => {
     expect(readingOf(null)).toBe(RULES_UNREAD);
-    expect(readingOf(view).byItem.get('corp-jira:PAY-103')!.map((r) => r.rule)).toEqual(['scenarios', 'steps', 'expected', 'actual']);
+    expect(readingOf(view).byItem.get('corp-jira:PAY-103')!.map((r) => r.rule)).toEqual(['story-form', 'checklist', 'steps', 'expected', 'actual']);
   });
 });
 
@@ -517,7 +520,7 @@ describe('the server (#657)', () => {
       };
       const ok = await ask('/api/standards?toilProject=card-payments');
       expect(ok.status).toBe(200);
-      expect((ok.body.standards as Array<{ name: string }>).map((s) => s.name)).toEqual(['gherkin', 'bug-repro']);
+      expect((ok.body.standards as Array<{ name: string }>).map((s) => s.name)).toEqual(['user-story', 'acceptance-checklist', 'bug-repro']);
       expect((await ask('/api/standards?toilProject=../etc')).status).toBe(400);
       const judged = await ask('/api/standards/judge', { toilProject: 'card-payments', items: ['corp-jira:PAY-107'] });
       expect(judged.status).toBe(200);
@@ -548,10 +551,10 @@ describe('Fix with AI agent in the queue (#657)', () => {
 
   it("queues a refine held to a rule judged missed, with its name, text, and the agent's reason and quote", async () => {
     const { q } = queue();
-    const a = await q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
-    const f = ruleIn(reading, 'corp-jira:PAY-103', 'gherkin', 'scenarios')!;
-    expect(a.rules).toEqual([{ standard: 'gherkin', rule: 'scenarios', name: 'Acceptance criteria as Given/When/Then', text: f.text, reason: f.verdict!.reason, quote: f.verdict!.quote, by: SAMPLE_JUDGE }]);
-    expect(q.get(a.id).transcript[0]!.title).toContain('to meet the ticket rule "Acceptance criteria as Given/When/Then"');
+    const a = await q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
+    const f = ruleIn(reading, 'corp-jira:PAY-103', 'acceptance-checklist', 'checklist')!;
+    expect(a.rules).toEqual([{ standard: 'acceptance-checklist', rule: 'checklist', name: 'Acceptance criteria as a checklist', text: f.text, reason: f.verdict!.reason, quote: f.verdict!.quote, by: SAMPLE_JUDGE }]);
+    expect(q.get(a.id).transcript[0]!.title).toContain('to meet the ticket rule "Acceptance criteria as a checklist"');
     // Asked for as a plan, from a page written before Clarify took the fix in, it is a Clarify, and plans nothing.
     expect(a.mode).toBe('clarify');
     expect(a.withPlan).toBeUndefined();
@@ -585,11 +588,11 @@ describe('Fix with AI agent in the queue (#657)', () => {
   it("the sample's scripted run answers with one proposal that rewrites the criteria field, and asks about the gaps", async () => {
     const s = sampleQueue(fixtureExecute().execute, { delay: 0 });
     await s.ready;
-    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
+    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
     for (let i = 0; i < 50 && s.queue.get(a.id).state !== 'needs-you'; i++) await new Promise((r) => setTimeout(r, 10));
     const done = s.queue.get(a.id);
     expect(done.proposals).toHaveLength(1);
-    expect(done.proposals[0]).toMatchObject({ command: 'jira issue update', input: { key: 'PAY-103', field: [expect.stringMatching(/^customfield_10500=Scenario: Charge a stored token\n {2}Given/)] } });
+    expect(done.proposals[0]).toMatchObject({ command: 'jira issue update', input: { key: 'PAY-103', field: [expect.stringMatching(/^customfield_10500=- Confirming a payment with a saved card token charges the card once\.\n- The customer sees a receipt\.$/)] } });
     expect(done.questions).toHaveLength(1);
   });
 });

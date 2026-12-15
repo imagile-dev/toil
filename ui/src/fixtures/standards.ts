@@ -3,9 +3,9 @@
  * and the layout check: the built-in starter rules each sample toil project
  * names in `standards.use`, and a scripted stand-in for the person's AI agent
  * that judges them. The script reads each rule's starter for the shape it asks
- * (Given/When/Then lines, "As a …, I want …, so that …", a repro section) and
- * answers as an agent would, quote and all, and its answers go through the same
- * reader a real answer does (src/rules.ts, `readJudgement`), quote check
+ * ("As a …, I want …, so that …", a checklist of criteria, Given/When/Then
+ * lines, a repro section) and answers as an agent would, quote and all, and
+ * its answers go through the same reader a real answer does (src/rules.ts, `readJudgement`), quote check
  * included. The sample opens with most of card-payments judged, one verdict
  * held to unsure because its quote isn't in the item, and the last open item
  * not judged yet, so every state shows; pressing Check with AI agent judges the
@@ -39,6 +39,21 @@ const sectionMatching = (text: string, re: RegExp): string | null => {
 };
 
 /**
+ * The item's acceptance criteria, as the checklist rule says where to look: the lines of the criteria field in the
+ * agent's text, else the lines under an "Acceptance criteria" heading in the description, up to the next heading or
+ * field. None when the item has neither, so a list elsewhere in the description is not taken for criteria.
+ */
+function criteriaLines(text: string): string[] {
+  const all = text.split('\n').map((l) => l.trim());
+  const field = all.findIndex((l) => /^Acceptance criteria \(field [^)]+\):$/.test(l));
+  const at = field >= 0 ? field : all.findIndex((l) => /^(?:#{1,6}\s*|h[1-6]\.\s*)?acceptance criteria:?$/i.test(l));
+  if (at < 0) return [];
+  const rest = all.slice(at + 1);
+  const end = rest.findIndex((l) => /^(?:#{1,6}\s|h[1-6]\.\s)|\(field [^)]+\):$/.test(l));
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+/**
  * What the script answers for one rule on one item, as an agent would: the shape the built-in starter asks for, read
  * off the item's text. A rule it doesn't know is unsure, saying why.
  */
@@ -61,7 +76,7 @@ export function scriptedVerdict(item: WorkItem, text: string, r: JudgeRule): { v
   if (r.standard === 'acceptance-checklist') {
     if (!story) return { verdict: 'na', reason: 'This rule is for stories, and this item is not one.', quote: kind };
     // The criteria field, else the lines under an "Acceptance criteria" heading: two or more listed statements.
-    const list = text.split('\n').map((l) => l.trim()).filter((l) => /^(?:[-*+]|\d+[.)]|\[[ xX]?\])\s+\S/.test(l));
+    const list = criteriaLines(text).filter((l) => /^(?:[-*+]|\d+[.)]|\[[ xX]?\])\s+\S/.test(l));
     return list.length >= 2 ? { verdict: 'met', reason: 'The acceptance criteria are a list of statements a person can test.', quote: list[0]! } : { verdict: 'missed', reason: 'No acceptance criteria written as a list of testable statements.', quote: null };
   }
   if (r.standard === 'bug-repro') {
@@ -96,7 +111,7 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
       rules.map((r) => {
         const said = scriptedVerdict(i, l.texts.get(i.id)!.text, r);
         // The seeded quote no item says, so the sample shows the server holding an unverified verdict to unsure.
-        return { item: i.id, standard: r.standard, rule: r.rule, ...said, ...(tamper?.(i.id) && said.verdict !== 'na' ? { verdict: 'met', quote: 'Given a returning customer with two saved cards' } : {}) };
+        return { item: i.id, standard: r.standard, rule: r.rule, ...said, ...(tamper?.(i.id) && said.verdict !== 'na' ? { verdict: 'met', quote: 'A returning customer with two saved cards picks one at checkout' } : {}) };
       }),
     );
     const { verdicts } = readJudgement(answer, batch, rules, SAMPLE_JUDGE, at);

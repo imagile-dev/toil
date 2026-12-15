@@ -1231,7 +1231,7 @@ describe('the readiness tools (#307)', () => {
     expect(r.rule).toContain('with no model call');
     expect(r.openByVerdict).toEqual({ ready: 0, thin: 3, blocked: 2, unread: 1 });
     // card-payments names ticket rules (#657); with no check to read, they are said to be unread, never passed.
-    expect(r.settings).toEqual({ sources: ['jira', 'bitbucket', 'jenkins'], repositories: ['payments-core'], areas: expect.objectContaining({ jira: expect.objectContaining({ acceptanceCriteriaField: 'customfield_10500', minWords: 20 }) }), ticketRules: ['gherkin', 'bug-repro'], ticketRulesRead: 'unread' });
+    expect(r.settings).toEqual({ sources: ['jira', 'bitbucket', 'jenkins'], repositories: ['payments-core'], areas: expect.objectContaining({ jira: expect.objectContaining({ acceptanceCriteriaField: 'customfield_10500', minWords: 20 }) }), ticketRules: ['user-story', 'acceptance-checklist', 'bug-repro'], ticketRulesRead: 'unread' });
     expect(r.items.map((i) => [i.id, i.verdict])).toEqual([
       ['corp-jira:PAY-100', 'thin'],
       // Every other check passes, but its ticket rules weren't read, so it isn't known to be ready (principle 12).
@@ -1267,13 +1267,14 @@ describe('the readiness tools (#307)', () => {
     const rules = fixtureStandards(fixture.execute);
     const data = { ...of('card-payments'), rules: async () => readingOf(await rules.read('card-payments')) };
     const r = (await tool(readinessTools('card-payments', data, new Ledger(), toilProjectReader(fixture.execute, 'card-payments')), 'readiness_get').run({ id: 'corp-jira:PAY-103' })) as VerdictBrief & { rows: Array<{ check: string; state: string; reason: string; judgedBy?: string }> };
-    expect(r.rows.map((x) => [x.check, x.state])).toContainEqual(['Acceptance criteria as Given/When/Then', 'thin']);
-    expect(r.rows.find((x) => x.check === 'Acceptance criteria as Given/When/Then')!.judgedBy).toBe("The sample's scripted agent");
+    expect(r.rows.map((x) => [x.check, x.state])).toContainEqual(['Acceptance criteria as a checklist', 'thin']);
+    expect(r.rows.map((x) => [x.check, x.state])).toContainEqual(['Written as a user story', 'thin']);
+    expect(r.rows.find((x) => x.check === 'Acceptance criteria as a checklist')!.judgedBy).toBe("The sample's scripted agent");
     const unjudged = (await tool(readinessTools('card-payments', data, new Ledger(), toilProjectReader(fixture.execute, 'card-payments')), 'readiness_get').run({ id: 'corp-jira:PAY-107' })) as VerdictBrief & { rows: Array<{ check: string; state: string; reason: string }> };
-    expect(unjudged.rows).toContainEqual(expect.objectContaining({ check: 'Acceptance criteria as Given/When/Then', state: 'skipped', reason: 'Not judged yet.' }));
-    expect(r.notReadyBecause.map((w) => w.check)).toContain('Acceptance criteria as Given/When/Then');
+    expect(unjudged.rows).toContainEqual(expect.objectContaining({ check: 'Acceptance criteria as a checklist', state: 'skipped', reason: 'Not judged yet.' }));
+    expect(r.notReadyBecause.map((w) => w.check)).toContain('Acceptance criteria as a checklist');
     const ok = (await tool(readinessTools('card-payments', data, new Ledger(), toilProjectReader(fixture.execute, 'card-payments')), 'readiness_get').run({ id: 'corp-jira:PAY-101' })) as VerdictBrief & { rows: Array<{ check: string; state: string }> };
-    expect(ok.rows.map((x) => [x.check, x.state])).toContainEqual(['Acceptance criteria as Given/When/Then', 'pass']);
+    expect(ok.rows.map((x) => [x.check, x.state])).toContainEqual(['Acceptance criteria as a checklist', 'pass']);
     expect(ok.verdict).toBe('ready');
   });
 

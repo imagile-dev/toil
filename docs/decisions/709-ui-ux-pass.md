@@ -230,3 +230,9 @@ Needs more detail, Handed off and Ready. The defaults chosen:
 - **An item carrying the label says so under its verdict**: "Labelled for clarification", or "Still labelled for
   clarification" once it reads Ready. What toil wrote this session counts until the next sync reads it back
   (`ui/src/labelled.ts`), and the header's changes-applied count includes each write.
+- **The sample's card-payments uses the recommended ticket rules** (`user-story`, `acceptance-checklist` and
+  `bug-repro`, `ui/src/fixtures/toil-projects.ts`), not `gherkin`, so the demo shows what a new team gets by
+  default. PAY-101 and PAY-102 open with a user story and keep their criteria as a checklist (`JIRA_DESCRIPTION` and
+  `JIRA_ACCEPTANCE` in `ui/src/fixtures/work.ts`), and every state still shows: PAY-101 reads Ready, PAY-103 misses
+  both story rules, PAY-102's verdict is held to unsure, PAY-107 is not judged yet. The sample's Clarify writes the
+  criteria as a checklist and takes a why from the first answer ("…, so that …"), asking for one where none was given.

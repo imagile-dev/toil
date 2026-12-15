@@ -109,8 +109,9 @@ describe("a Clarify's rewrite in the drawer", () => {
     // Every field is empty now, so there is no Now column, and each name says so.
     expect(within(card).queryByRole('columnheader', { name: 'Now' })).toBeNull();
     expect(within(card).getAllByRole('rowheader')[0]!.textContent).toMatch(/Description \(empty now\)$/);
-    // card-payments holds stories to Given/When/Then, so the criteria are a scenario.
-    expect(card.textContent).toContain('Then the payment goes through once');
+    // card-payments holds stories to the recommended rules, so the story says who and why and the criteria are a checklist.
+    expect(card.textContent).toContain('so that paying takes one try');
+    expect(card.textContent).toContain('- The payment goes through once.');
     expect(card.textContent).toContain('your answers');
     // Checked against the rules in a call of its own, before it is applied: the agent's reading, with who and when.
     const check = await waitFor(() => {
@@ -118,7 +119,7 @@ describe("a Clarify's rewrite in the drawer", () => {
       expect(c).not.toBeNull();
       return c!;
     }, { timeout: 4000 });
-    expect(check.textContent).toContain('Meets 1 of 1 ticket rule.');
+    expect(check.textContent).toContain('Meets 2 of 2 ticket rules.');
     expect(check.textContent).toMatch(/'s reading, /);
     expect(within(check).getByRole('button', { name: /Check again/ }).querySelector('.agent-mark, [data-agent-mark]')).not.toBeNull();
     // While the rewrite waits, Apply and Dismiss settle the run.
@@ -183,16 +184,17 @@ describe('How items are clarified, in settings', () => {
     expect(within(part).queryByRole('textbox', { name: 'Questions we always ask' })).toBeNull();
     const holds = await waitFor(() => {
       const h = part.querySelector<HTMLElement>('[data-clarify-holds]');
-      expect(h?.textContent).toContain('Given/When/Then acceptance criteria');
+      expect(h?.textContent).toContain('Written as a user story');
       return h!;
     });
+    expect(holds.textContent).toContain('Acceptance criteria as a checklist');
     expect(holds.textContent).toContain('A bug that can be reproduced');
     expect(within(holds).getByRole('link', { name: 'Ticket rules' }).getAttribute('href')).toBe('#/settings/rules/card-payments');
     expect(within(holds).getByRole('link', { name: 'Add a rule' }).getAttribute('href')).toBe('#/settings/rules/card-payments/+add');
     expect((within(part).getByRole('textbox', { name: 'How we like items written' }) as HTMLTextAreaElement).placeholder).toBe('Always name the customer. Keep criteria to five or fewer.');
     const preview = () => part.querySelector('[data-clarify-preview] pre')!.textContent!;
     // The preview carries the Toil project's own rules, fenced as data, and the plan block.
-    await waitFor(() => expect(preview()).toContain('Acceptance criteria as Given/When/Then'));
+    await waitFor(() => expect(preview()).toContain('Acceptance criteria as a checklist'));
     expect(preview()).toContain('```plan');
     await userEvent.click(within(part).getByRole('checkbox', { name: 'Also write the build plan' }));
     await userEvent.type(within(part).getByRole('textbox', { name: 'How we like items written' }), 'Name the market.');

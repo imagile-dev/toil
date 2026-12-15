@@ -41,7 +41,7 @@ describe('the readiness gate (#307)', () => {
     expect(above.textContent).toContain('Blocked by Jira PAY-101');
     expect(within(above).getByRole('link', { name: /PAY-101/ }).getAttribute('href')).toBe('#/project/card-payments/item/corp-jira%3APAY-101');
     // A Jira custom field's id reads as a custom field.
-    expect(rows()[2]).toContain('24 words in a custom field.');
+    expect(rows()[2]).toContain('18 words in a custom field.');
     expect(fixture.calls.filter((c) => c.command === 'jira issue transitions')).toEqual([]);
   });
 

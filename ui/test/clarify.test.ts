@@ -14,7 +14,7 @@ import type { RewriteJudgement } from '../src/rules.ts';
 import { clarifyPreview, clarifyPrompt, modePromptText } from '../src/assign/prompts.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
-import { fixtureAssignments } from '../src/fixtures/assignments.ts';
+import { clarifyQuestions, clarifyRewrite, fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { feedbackTools } from '../server/assign/feedback.ts';
 import { memoryKeeper } from '../server/assign/files.ts';
 import { TaskSettingsStore, taskSettingsFile } from '../server/assign/task-settings.ts';
@@ -253,24 +253,27 @@ describe('the sample runs Clarify end to end', () => {
     expect(qs.length).toBeGreaterThanOrEqual(2);
     expect(qs.length).toBeLessThanOrEqual(3);
     expect(qs.filter((q) => q.suggestion && q.source).length).toBeGreaterThanOrEqual(2);
-    // card-payments holds stories to Given/When/Then: the criteria question names that rule.
-    expect(qs[1]!.why).toContain('"Given/When/Then acceptance criteria"');
+    // card-payments holds stories to the recommended rules: the first question names the user story rule, the criteria question the checklist.
+    expect(qs[0]!.why).toContain('"Written as a user story"');
+    expect(qs[1]!.why).toContain('"Acceptance criteria as a checklist"');
     await api.interview!(a.id, qs.map((q) => (q.suggestion ? { kind: 'accept', text: '' } : { kind: 'unknown', text: '' })));
     const done = await waitFor((x) => x.proposals.length > 0 && settledState(x) !== 'working' && x.state !== 'queued');
     const rewrite = done.proposals.find((p) => p.id.endsWith(':clarify'))!;
     expect(rewrite.command).toBe('jira issue update');
     const text = JSON.stringify(rewrite.input);
-    expect(text).toMatch(/As .*I want/);
-    expect(text).toContain('Then the payment goes through once');
-    // Nobody said why, or what it leaves out: the rewrite says neither, and asks instead of inventing.
-    expect(text).not.toMatch(/so that|Out of scope|\[(TBD|TODO|GAP)/);
-    expect(done.questions.join(' ')).toMatch(/Why does this matter.*What does this leave out/);
+    // The accepted suggestion said who and why, so the story has both; card-payments keeps criteria as a checklist.
+    expect(text).toMatch(/As a customer paying by card at checkout, I want this: retry declined charges once, so that paying takes one try\./);
+    expect(text).toContain('- The payment goes through once.');
+    // Nobody said what it leaves out: the rewrite doesn't say, and asks instead of inventing.
+    expect(text).not.toMatch(/Out of scope|\[(TBD|TODO|GAP)/);
+    expect(done.questions.join(' ')).not.toContain('Why does this matter');
+    expect(done.questions.join(' ')).toContain('What does this leave out');
     expect(done.plan ?? done.proposals.find((p) => p.id.endsWith(':plan'))).toBeTruthy();
     expect(nextStep(done)?.mode).toBe('implement');
-    // Toil UI checks the rewrite against the rules in a call of its own, and the scripted judge reads the scenario as met.
+    // Toil UI checks the rewrite against the rules in a call of its own, and the scripted judge reads the story and the checklist as met.
     const checked = await waitFor((x) => x.rulesCheck?.state === 'read');
-    expect(checked.rulesCheck).toMatchObject({ proposal: rewrite.id, rules: 4, by: expect.any(String) });
-    expect(rulesCheckTally(checked.rulesCheck!)).toMatchObject({ met: 1, apply: 1, missed: [] });
+    expect(checked.rulesCheck).toMatchObject({ proposal: rewrite.id, rules: 5, by: expect.any(String) });
+    expect(rulesCheckTally(checked.rulesCheck!)).toMatchObject({ met: 2, apply: 2, missed: [] });
   });
 
   it('checks a rewrite whose criteria nobody knew as missing the rule, and says so rather than meeting 0 before it ran', async () => {
@@ -289,7 +292,14 @@ describe('the sample runs Clarify end to end', () => {
     await api.interview!(a.id, asked.interview!.questions.map((_, i) => (i === 0 ? { kind: 'accept', text: '' } : { kind: 'unknown', text: '' })));
     const checked = await waitFor((x) => x.rulesCheck?.state === 'read');
     const t = rulesCheckTally(checked.rulesCheck!);
-    expect(t).toMatchObject({ met: 0, apply: 1 });
-    expect(t.missed.map((v) => v.name)).toEqual(['Acceptance criteria as Given/When/Then']);
+    expect(t).toMatchObject({ met: 1, apply: 2 });
+    expect(t.missed.map((v) => v.name)).toEqual(['Acceptance criteria as a checklist']);
+  });
+
+  it('asks why rather than inventing a "so that" when the answer names only who', () => {
+    const qs = clarifyQuestions(PAY107, ['user-story', 'acceptance-checklist']);
+    const r = clarifyRewrite('card-payments', PAY107, { questions: qs, at: 'x', answers: { items: [{ kind: 'edit', text: 'A merchant' }, { kind: 'unknown', text: '' }, { kind: 'unknown', text: '' }], at: 'y' } }, 'customfield_10500');
+    expect(r.proposal.input).toMatchObject({ description: 'As a merchant, I want this: retry declined charges once.' });
+    expect(r.questions[0]).toContain('Why does this matter to them?');
   });
 });
