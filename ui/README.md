@@ -977,9 +977,12 @@ never on a page load. A Toil project names the rules its work is held to in
   read yet.
 - **Fix with AI agent**, at the end of a row the agent judged missed (under it on a phone),
   opens a dialog with the rule, what's missing and which AI, and **Ask for a rewrite** asks
-  an AI agent for a plan held to that rule: given the rule's name and instructions and the
-  judging agent's reason and quote, it proposes exactly one rewrite of the description or
-  the acceptance criteria field, inventing nothing, and asks about what the item doesn't say.
+  an AI agent for a Clarify held to that rule: given the rule's name and instructions and the
+  judging agent's reason and quote, it interviews you about what the item doesn't say, in
+  one form, then proposes exactly one rewrite of the description or the acceptance criteria
+  field, inventing nothing. On an item whose Ready check says **Needs more detail**, the
+  panel offers one **Clarify with AI agent** beside the verdict instead, and the rows offer
+  no fix of their own: one Clarify reads every check and rule the item misses.
   Where a standard has more than one miss on the item, its block offers one **Fix all 3 with
   AI agent** instead. Nothing changes in the tracker until you apply the proposal, behind the
   connection's `writes`. The assignment is refused unless a named rule is judged missed on
@@ -1641,7 +1644,9 @@ the vendor's own bill is the authority.
 
 From the board, a work item can be given to Claude, GitHub Copilot or Codex: **Send to
 agent…** in its card's menu (right-click the card, long-press it, or press M while
-it has focus), or from the item's page. The agent works on the subscription you already
+it has focus), or from the item's page. The start screen opens on Clarify; an item not
+started has **Clarify with AI agent…** first in its menu, and the command palette offers
+**Clarify <key> with AI agent** for the item in view. The agent works on the subscription you already
 have, and nothing it proposes leaves this machine until you apply it. The screen calls
 each such piece of work an **agent run**; this reference and the server's API call its
 record an *assignment*, and mean the same thing.
@@ -1653,22 +1658,35 @@ notice, a bookmark or a colleague's link opens the same drawer): the run as it h
 then the plan and the change, then, one step further in, the whole transcript and what
 the run started on. An older link to an assignment's page opens the drawer.
 
-### Plan, Implement, Verify
+### Clarify, Plan, Implement, Verify
 
-The steps are called the same thing everywhere: **Plan**, **Implement**, **Verify** and
-**Investigate**, on the screen, in these docs and in the agent's own prompts.
+The steps are called the same thing everywhere: **Clarify**, **Plan**, **Implement**,
+**Verify** and **Investigate**, on the screen, in these docs and in the agent's own
+prompts. Clarify is the first: one press starts it, one form answers it, and one proposal
+applies it.
 
 | Step | What the agent does | What it can change |
 |---|---|---|
-| **Plan** | Checks for duplicates, drafts acceptance criteria and an estimate, splits the item where it is too big, and writes a plan for building it. This step took in what Refine did | Nothing directly: the plan is kept where the Toil project says (below), and every change to the item is a proposal |
+| **Clarify** | Reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks you up to five questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the team's formats. By default it goes on to the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
+| **Plan** | Checks for duplicates, drafts acceptance criteria (or, where Clarify already ran on the item, builds on its rewrite instead) and an estimate, splits the item where it is too big, and writes a plan for building it. This step took in what Refine did | Nothing directly: the plan is kept where the Toil project says (below), and every change to the item is a proposal |
 | **Implement** | Finds the plan, takes its latest version, and builds it in the task's own folder: changes the code, and builds and tests it with the project's own commands | Files in the task's folder only. Committing, pushing and opening a pull request each wait for your press |
 | **Verify** | Reads what the branch changed against the plan and the item, runs the project's tests, and tries the change the way a person would (for a web app, in a browser) | Nothing: it reports what it found, and is told not to fix it |
 | **Investigate** | Reads the item, its parent, children, links, likely duplicates, pull requests and toil's live reads, and writes a report that cites each source | Nothing: the report is kept with the assignment, and posting it as a comment is a proposal |
 
-- **Plan and Investigate** get the same read-only tools as the chat (`owi_*`, `pr_*`,
+- **Clarify, Plan and Investigate** get the same read-only tools as the chat (`owi_*`, `pr_*`,
   `proposal_fields` and toil's live reads), with no shell and no file writes. Where Toil UI
   has its own copy of the Toil project's repositories, they also get read-only code tools
   over that copy.
+- **Clarify's interview** stops the run on up to five questions, shown in the drawer as one
+  form. For each, keep the suggestion (the default), change it, or say **I don't know**;
+  **Send answers** starts the same run again with them, fenced as your own words. A run
+  interviews at most twice, then drafts with what it has. What nobody knows yet is a
+  question under the rewrite, never a blank or a placeholder in it.
+- **Clarify and plan.** With **Plan in the same run** on (the default, a setting of the
+  Toil project, changeable for one run on the start screen), Clarify writes the plan from
+  the clarified text after its rewrite, and its card and drawer say **Clarify and plan**:
+  the Plan step is done by that run, and the next step offered is Implement. With it off,
+  the next step offered is Plan.
 - **Implement with no plan** says so before it starts, and offers to plan first. You may
   start anyway; the agent is then told there is no plan.
 - **One folder for each task.** Implement and Verify work in a git worktree Toil UI makes
@@ -1697,9 +1715,9 @@ The steps are called the same thing everywhere: **Plan**, **Implement**, **Verif
   The **AI agents** panel beside every Toil project page lists each assignment, and the
   People view shows each agent's assignments as one folded line per kind of work.
 - **From the Backlog**, **Start N** on the "N ready" line asks for a plan for each
-  slated item, in order, on the agent the Toil project starts on. It doesn't start a build:
+  slated item (ready items are written well already, so they skip Clarify), in order, on the agent the Toil project starts on. It doesn't start a build:
   each build needs your yes for that item, on its own screen.
-- **The tracker only queues.** An item labelled `agent:plan`, `agent:investigate`,
+- **The tracker only queues.** An item labelled `agent:clarify`, `agent:plan`, `agent:investigate`,
   `agent:implement` or `agent:verify` (an older `agent:refine` reads as plan), or assigned
   to one of the Toil project's agents (its `people` with `kind: agent`, which queues a
   plan), appears under **Asked for AI help** in the AI agents panel on the next read. It runs only when a person
@@ -1843,6 +1861,26 @@ Every run can do three things besides its work:
 
 Answering a question on an Implement or Verify starts the sandboxed run again, and the
 button says so.
+
+### How items are clarified
+
+Clarify works well with nothing set. Under the Toil project's settings, **AI agents**, a
+team can change what it asks for:
+
+- **The story**: a user story ("As a …, I want …, so that …", the default) or free text.
+- **Acceptance criteria**: a checklist of testable statements (the default) or
+  Given/When/Then scenarios.
+- **Questions we always ask**: up to ten lines, asked whenever the item doesn't already
+  answer them.
+- **Interview guide**: how your team wants items clarified, in your words. It reaches the
+  agent as instructions, after the rules Toil UI gives every run, which win.
+- **Plan in the same run**: on by default.
+
+Beside them, **The prompt Clarify will send** shows the whole prompt, composed as you edit,
+before you save. Its rules (the item and your answers fenced as data, every change a
+proposal you apply, nothing invented) are part of it and can't be changed. Which ticket
+rules the rewrite meets stays with the ticket rules, one press away. A setting is saved on
+your press, in `<data folder>/toil-project-tasks.json`, never in a repository.
 
 ### Project instructions
 

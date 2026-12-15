@@ -6,8 +6,8 @@ description: Use toil, a structured-JSON CLI and MCP server, to read from and (w
 # toil
 
 toil is the token-efficient alternative to MCP: the same commands as a CLI, each
-returning one compact envelope, read a file at a time rather than every tool schema
-up front.
+returning one compact envelope, read a file at a time, not every tool schema up
+front.
 
 If `toil version` prints no envelope, toil isn't installed: `install.md`.
 
@@ -15,7 +15,7 @@ If `toil version` prints no envelope, toil isn't installed: `install.md`.
 
 - **Output.** Every command prints one JSON envelope on stdout: `{ ok, data, error,
   meta }`. Check `ok`; on failure, `error.code` says what failed and `error.fix` what
-  to do. `meta.warnings` lists what's worth knowing that isn't a failure, and
+  to do. `meta.warnings` lists what matters but isn't a failure, and
   `meta.page.nextCursor` the next page.
 - **Two front doors, one command.** `toil <area> <command>`, or the MCP tool named
   for its path (`db_query`) from `toil mcp --areas <area>`: same inputs and output.
@@ -30,8 +30,8 @@ If `toil version` prints no envelope, toil isn't installed: `install.md`.
 - **Untracked work.** Before work no ticket covers, rank open tickets with
   `toil util owi similar --query`, then ask the person where it goes: `core.md`,
   **Ticket the work**.
-- **Files** a command reads or writes stay in the workspace (`--workspace <dir>`, or
-  the working directory).
+- **Files** stay in the workspace (`--workspace <dir>`, or the working
+  directory).
 - **Feedback** to Imagile (`toil feedback`) only when asked, scrubbed of company
   data, shown in full, sent with `--consent` only on their yes to that exact report:
   `core.md`, **Feedback**.
@@ -48,13 +48,14 @@ Read the job's page, and `workflows/README.md` once.
 - `workflows/ship.md`: take your branch to a PR, answer its review, fix CI
 - `workflows/map-codebase.md`: map a repository and draw its C4 diagram
 - `workflows/classify.md`: categorize a backlog in its tracker
+- `workflows/clarify.md`: make one item ready to plan
 
 ## Where to look
 
 | File | When |
 |------|------|
 | `core.md` | `--select`, big results, `toil wait`, paging, errors, writes and exceptions, global flags, files, configuration, the `api` passthrough, audit log, use from a program (`./api`), feedback, certificates, proxies |
-| `<area>.md` | One per area, named after it (`jira.md` for `toil jira …`): oldest supported version, credential, configuration keys, every command |
+| `<area>.md` | One per area, named after it (`jira.md` for `toil jira …`): oldest supported version, credential, settings, every command |
 | `projects.md` | Toil projects: building, sharing, briefing, pivots |
 | `classify.md`, `standards.md` | Work categories; ticket rules |
 | `db.md` | Databases: `toil db …` on every engine |
