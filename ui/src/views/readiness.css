@@ -122,7 +122,6 @@ h2 .rule-badge { font-size: 0.75rem; }
 .backlog-toolbar .filter-bar, .backlog-toolbar .readiness-tally-line { margin: 0; }
 /* The started items' toggle under the list: a quiet button set in from the row edge by its own padding, no box. */
 .backlog-started { margin: 0.5rem 0 0; }
-.backlog-started .btn { margin-inline-start: -0.6rem; }
 
 /* The item a row is about: a quiet button to its page in the app, so its key is the muted mono every key is, not link blue. */
 /* `:root` so a theme's size for a small button (Crate's 13px) doesn't shrink the row's own words below its other cells. */
