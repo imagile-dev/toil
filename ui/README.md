@@ -917,6 +917,48 @@ that names none uses `Microsoft.VSTS.Common.AcceptanceCriteria`.
 - **The agent** gets `readiness_list` and `readiness_get` and a starter, "Which items
   are ready for an agent?" (The agent, below).
 
+### From checked to ready
+
+The Ready check opens on a funnel of the items not started yet that the filter bar keeps,
+four steps on one line each, each with at most one action:
+
+- **Checked**: how many were checked against the ticket rules ("9 of 12 checked against
+  the ticket rules; 3 not checked yet"), with **Check the rest with AI agent** for the
+  ones nobody judged. Until the rules are read the count is a dash, never a zero, and a
+  failed read says why. With no ticket rules, it says the five built-in checks read every
+  item, and offers **Choose ticket rules**.
+- **Needs more detail**: how many need more detail and aren't handed off yet, with **Pick
+  from the list**, which filters the list to them. Each row that needs more detail has a
+  checkbox (the header's picks them all); with any picked, one bar under the list offers
+  **Label for clarification** and **Clarify with AI agent**, never a button on every row.
+- **Handed off**: how many carry the clarification label. Where some of them read Ready
+  now, **Remove the label** takes it off them all on one press. The step's menu changes
+  the label.
+- **Ready**: "16 ready to start" and **Start 16**, as above.
+
+**Label for clarification** opens a screen that says exactly what will be written: each
+item, its title and "+ needs-clarification" (or "Labelled already, left alone", or why
+it can't be done here), with the commands one press in. Nothing is written until **Label
+3 items**, which runs the tracker's own command for each item through toil's write gate,
+so the connection's `writes` decides: `jira issue label`, `github issue label`, or `ado
+work-item tag`. Afterwards each item says what came of it, and a refusal says why in
+toil's words with its fix. **Remove the label** shows the same screen and runs `jira
+issue unlabel` or `ado work-item untag`; a GitHub label is taken off with `toil github
+issue unlabel` at a terminal, since toil serves no delete to a program, and the screen
+gives the line. An item carrying the label says "Labelled for clarification" under its
+verdict in the list, or "Still labelled for clarification" once it reads Ready.
+
+**Clarify with AI agent** starts a Clarify for each picked item, on the AI agent the Toil
+project starts on, as one press: the queue runs them as many at a time as Settings, AI
+agent allows, and each interview waits for your answers under AI agents. An item whose
+Clarify already waits is left as it is. An item's own page keeps its one **Clarify with
+AI agent**.
+
+The label is `needs-clarification` unless the Toil project names another, from the
+Handed off step's menu or the label screen's **Change**. It is kept with the Toil
+project's other task settings in Toil UI's data folder, saved on **Save**. The sample
+(`toil-ui --sample`) shows every screen and writes nothing.
+
 ### Ticket rules
 
 A team's rules for writing an item (acceptance criteria as Given/When/Then, a story

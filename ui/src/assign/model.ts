@@ -291,6 +291,8 @@ export interface TaskSettings {
   instructionsAt: string | null;
   /** How items are clarified; absent from a server older than Clarify, which reads as the defaults. */
   clarify?: ClarifySettings;
+  /** The label the Backlog's Ready check hands an item back with (src/model/clarify-label.ts); absent or null, `needs-clarification`. */
+  clarificationLabel?: string | null;
 }
 export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, clarify: DEFAULT_CLARIFY };
 /** A toil project's Clarify settings, or the defaults where nobody has saved any (or the server is older than Clarify). */

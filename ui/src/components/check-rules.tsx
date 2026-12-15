@@ -39,7 +39,7 @@ export function judgedText(r: Pick<JudgeResult, 'judged' | 'current' | 'left' | 
  * The press for these items. `scope` words the tooltip: one item, or the items listed. Hidden where nothing can judge
  * (a view rendered on its own) or the toil project names no rules.
  */
-export function CheckRulesButton({ items, scope, size = 'sm' }: { items: readonly string[]; scope: 'item' | 'list'; size?: 'sm' | 'md' }) {
+export function CheckRulesButton({ items, scope, size = 'sm', label = 'Check with AI agent' }: { items: readonly string[]; scope: 'item' | 'list'; size?: 'sm' | 'md'; /** The button's words: the Ready check's funnel says "Check the rest with AI agent", and says how many beside it already. */ label?: string }) {
   const { rules } = useData();
   const [said, setSaid] = useState<{ ok: boolean; text: string; title?: string; notes: string[] } | null>(null);
   if (!rules?.judge || rules.reading.state !== 'read') return null;
@@ -66,7 +66,7 @@ export function CheckRulesButton({ items, scope, size = 'sm' }: { items: readonl
       <TooltipTrigger delay={300} closeDelay={150}>
         <Button className={size === 'sm' ? 'btn btn--sm' : 'btn'} onPress={press} isDisabled={disabled} data-check-rules-button="">
           <AgentMark />
-          {busy ? 'Checking…' : 'Check with AI agent'}
+          {busy ? 'Checking…' : label}
         </Button>
         <Tooltip className="help-tooltip" offset={6}>
           {tip}
@@ -81,7 +81,7 @@ export function CheckRulesButton({ items, scope, size = 'sm' }: { items: readonl
               ? 'No AI agent is set up yet.'
               : agent.problem
                 ? agent.problem
-                : waiting
+                : waiting && label === 'Check with AI agent'
                   ? `${count(waiting, 'item')} not judged yet.`
                   : ''}
       </span>

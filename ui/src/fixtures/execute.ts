@@ -164,18 +164,36 @@ function refusal(command: string, code: 'INVALID_INPUT' | 'WRITE_DISABLED', mess
   return { ok: false, data: null, error: { code, message, fix }, meta: { command, durationMs: 0, version: VERSION, contractVersion: 1 } };
 }
 
+/**
+ * The clarification label's writes (the Backlog's funnel): one of each command Toil UI's server runs to label an item
+ * or take the label off, with the data each returns. The preview never sends them (its label screen shows the plan and
+ * writes nothing), so `fixtureExecute` answers these only to a call that passes `allowWrite` and not `readOnly`, as the
+ * server's label service does; its tests run on them, and test/registry.test.ts holds each to the real command.
+ */
+export const LABEL_WRITES: Canned[] = [
+  { command: 'jira issue label', input: { toilProject: team, key: 'SHOP-133', labels: 'needs-clarification' }, data: { updated: 'SHOP-133', labelsAdded: ['needs-clarification'] }, ...at(team, 'jira') },
+  { command: 'jira issue unlabel', input: { toilProject: team, key: 'SHOP-135', labels: 'needs-clarification' }, data: { updated: 'SHOP-135', labelsRemoved: ['needs-clarification'] }, ...at(team, 'jira') },
+  { command: 'github issue label', input: { toilProject: checkout, owner: GH.owner, repo: GH.repo, number: '41', label: ['needs-clarification'] }, data: [{ name: 'needs-clarification' }], ...at(checkout, 'github') },
+  { command: 'ado work-item tag', input: { toilProject: settle, id: '153', tags: 'needs-clarification' }, data: { id: 153, fields: { 'System.Tags': 'needs-clarification' } }, ...at(settle, 'ado') },
+  { command: 'ado work-item untag', input: { toilProject: settle, id: '153', tags: 'needs-clarification' }, data: { id: 153, fields: {} }, ...at(settle, 'ado') },
+];
+
 export interface FixtureExecute {
   execute: Execute;
   /** Every call made so far, in order, answered or not. */
   calls: Call[];
 }
 
-export function fixtureExecute(canned: Canned[] = CANNED): FixtureExecute {
+export function fixtureExecute(canned: Canned[] = CANNED, writes: Canned[] = LABEL_WRITES): FixtureExecute {
   const answers = new Map(canned.map((c) => [callKey(c.command, c.input), c]));
+  const written = new Map(writes.map((c) => [callKey(c.command, { ...c.input, allowWrite: true }), c]));
   const calls: Call[] = [];
   const execute = async (command: string, input: Record<string, unknown> = {}, options: ExecuteOptions = {}): Promise<Envelope> => {
     const hit = answers.get(callKey(command, input));
-    const result = options.readOnly !== true
+    const write = options.readOnly !== true && input.allowWrite === true ? written.get(callKey(command, input)) : undefined;
+    const result = write
+      ? envelope(write)
+      : options.readOnly !== true
       ? refusal(command, 'WRITE_DISABLED', `The preview answers read-only calls only, and this ${command} call didn't pass readOnly.`, 'Pass { readOnly: true }, as every Toil UI call does.')
       : hit
         ? envelope(hit)

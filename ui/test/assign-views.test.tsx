@@ -188,7 +188,7 @@ describe("the Backlog's start (#307)", () => {
     const api = fixtureAssignments({ delay: 1 });
     // PAY-101 still to do, so there is one item to start (#721).
     await open('#/project/card-payments/command-center', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
-    const slate = screen.getByRole('region', { name: /^\d+ ready to start$/ });
+    const slate = screen.getByRole('region', { name: 'From checked to ready' });
     await userEvent.setup().click(within(slate).getByRole('button', { name: /^Start 1 ready item/ }));
     await within(slate).findByText(/^Asked Codex for one plan\. They run 2 at a time/);
     const list = await api.list('card-payments');

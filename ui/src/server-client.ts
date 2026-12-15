@@ -26,6 +26,7 @@ import type { MoveOutcome } from './board-api.ts';
 import type { JudgeResult, RulesApi, RulesView } from './rules.ts';
 import type { WorkItem } from './toil.ts';
 import type { HiddenBlockersApi, HiddenView } from './model/hidden-blockers.ts';
+import type { LabelResult, LabelsApi } from './model/clarify-label.ts';
 import { categoryNative } from '../../src/core/classify/existing.ts';
 import { WORKLOG_SAMPLE_DISABLED, type WorklogApi, type WorklogDay, type WorklogExport, type WorklogMonth, type WorklogRebuilt, type WorklogStandup } from './worklog.ts';
 
@@ -644,6 +645,17 @@ export function httpHiddenBlockers(base = './'): HiddenBlockersApi {
     find: (toilProject, adapter) => post('find', { toilProject, adapter }, 'Finding hidden blockers'),
     decide: (toilProject, key, decision) => post('decide', { toilProject, key, decision }, 'Keeping your decision'),
     link: (toilProject, key) => post('link', { toilProject, key }, 'Linking it on the tracker'),
+  };
+}
+
+/** The clarification label over the server: a Toil project, the items by id, the label and add or remove, nothing else. */
+export function httpLabels(base = './'): LabelsApi {
+  return {
+    apply: async (toilProject, request) => {
+      const res = await call(base, 'api/labels', { body: { toilProject, items: request.items, label: request.label, action: request.action } });
+      if (!res.ok) throw await failure(res, request.action === 'add' ? 'Labelling the items' : 'Taking the label off');
+      return (await res.json()) as LabelResult;
+    },
   };
 }
 

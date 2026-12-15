@@ -155,3 +155,57 @@ h2 .rule-badge { font-size: 0.75rem; }
   /* An open "why" takes the row's width, so its reasons read as a list under the line, not squeezed beside the status. */
   .l-table.readiness-list tr > td:has(details[open]) { flex-basis: 100%; }
 }
+
+/* The Ready check as a funnel: four steps, one row each, its name, what it holds and at most one action, on hairlines
+   like the list under it (ui/DESIGN.md): no box, no colour but a status's. On a phone each step stacks, the action under
+   its words. */
+.funnel { display: grid; gap: 0.5rem; min-width: 0; }
+.funnel__steps { list-style: none; margin: 0; padding: 0; display: grid; container-type: inline-size; container-name: funnel; }
+.funnel__step { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; min-height: 44px; padding: 0.35rem 0; border-bottom: 1px solid var(--line); font-size: 0.875rem; }
+.funnel__step:first-child { border-top: 1px solid var(--line); }
+.funnel__name { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 500; }
+.funnel__figure { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.funnel__action { display: inline-flex; justify-self: end; align-items: center; gap: 0.5rem; }
+.funnel__pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.funnel__action .check-rules { justify-content: flex-end; }
+@container funnel (max-width: 36rem) {
+  .funnel__step { grid-template-columns: minmax(0, 1fr) auto; padding: 0.5rem 0; }
+  .funnel__name { grid-column: 1; }
+  .funnel__figure { grid-column: 1 / -1; grid-row: 2; }
+  .funnel__action { grid-column: 2; grid-row: 1; }
+  .funnel__action:empty { display: none; }
+}
+
+/* The label as a person types it in a tracker: the mono face keys and code use, on the raised surface, no colour. */
+.label-chip { padding: 0.05rem 0.35rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); font-family: var(--font-mono); font-size: 0.8125rem; overflow-wrap: anywhere; }
+
+/* An item handed off: the verdict, and under it, muted, that it carries the label. */
+.verdict-cell { display: inline-grid; gap: 0.1rem; }
+.handed-off { color: var(--muted); font-size: 0.8125rem; }
+
+/* The pick column: a narrow first column of checkboxes, the list's own way to pick rows. */
+.readiness-list .pick-cell { width: 2.75rem; padding-inline-end: 0; }
+.pick-box { min-height: 32px; }
+@container l-table (max-width: 28rem) {
+  .l-table.readiness-list--pick tr > td.pick-cell { display: block; position: absolute; top: 0.2rem; left: 0; width: auto; padding: 0; }
+  .l-table.readiness-list--pick tr > th[role="rowheader"] { padding-left: 2.25rem; }
+  .l-table.readiness-list--pick tr > td:nth-child(n + 4) { order: 0; }
+  .l-table.readiness-list--pick tr > td:nth-child(n + 5) { order: 2; }
+}
+
+/* What the picked items get: one bar that stays in view at the foot of the window while the list scrolls, the one place
+   a shadow is allowed, since it floats over the rows. */
+.picked-bar { position: sticky; bottom: 0.75rem; z-index: 5; display: grid; gap: 0.35rem; margin-top: 0.5rem; }
+.picked-bar:empty { display: none; }
+.picked-bar__line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
+.picked-bar__count { font-weight: 500; font-variant-numeric: tabular-nums; }
+.picked-bar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.picked-bar > p { margin: 0; }
+
+/* The label screen: what goes to which item, one line each, the commands one press in. */
+.label-confirm { display: grid; gap: 0.75rem; }
+.label-confirm__what { margin: 0; }
+.label-confirm__table th:nth-child(1) { width: 8rem; }
+.label-confirm__table th:nth-child(3) { width: 40%; }
+/* The Handed off step's menu sits in its row, after its action, not in a card's corner. */
+.funnel__action .card-menu__trigger { position: static; }

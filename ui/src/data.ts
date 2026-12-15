@@ -18,6 +18,7 @@ import { health, type Health } from './model/sprint.ts';
 import type { Change, Execute, WorkItem } from './toil.ts';
 import type { WorklogApi } from './worklog.ts';
 import type { RulesState } from './rules.ts';
+import type { LabelsApi } from './model/clarify-label.ts';
 
 /**
  * What the Command Center hands #293's start action: the ready items in the
@@ -86,6 +87,8 @@ export interface Data {
   rules?: RulesState;
   /** The worklog (#308), which the Summary's stand-up card reads through; absent where nothing keeps one. */
   worklog?: WorklogApi;
+  /** The clarification label's writes (the Ready check's hand-off); absent in the sample and a view rendered on its own, which show what would be written and write nothing. */
+  labels?: LabelsApi;
 }
 
 export const DataContext = createContext<Data | null>(null);

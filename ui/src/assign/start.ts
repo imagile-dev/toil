@@ -21,7 +21,7 @@
  */
 
 import type { StartReady } from '../data.ts';
-import { writesPlan, type Assignment, type AssignmentsApi } from './model.ts';
+import { pending, writesPlan, type Assignment, type AssignmentsApi } from './model.ts';
 
 export function startReadyWith(api: AssignmentsApi, toilProject: string): StartReady {
   return async (plan) => {
@@ -56,5 +56,44 @@ export function startReadyWith(api: AssignmentsApi, toilProject: string): StartR
     const done = `Asked ${adapter.label} for ${n(queued.length)}${skipped ? `, leaving ${skipped} that already ${skipped === 1 ? 'has' : 'have'} a plan or one on the way` : ''}.`;
     if (failed.length) throw new Error(`${done} ${failed.length === 1 ? 'One item' : `${failed.length} items`} couldn't be queued: ${failed.join('; ')}`);
     return `${done} They run ${list.settings.concurrent === 1 ? 'one at a time' : `${list.settings.concurrent} at a time`}; each card on the board says how its plan is going, and offers the build once it is done.`;
+  };
+}
+
+/**
+ * The Ready check's "Clarify with AI agent" for the items a person picked: a Clarify each, on the agent the Toil project
+ * starts on, never on one nobody picked (#666). Each interview then waits for the person in the AI agents panel, and the
+ * queue runs them as its limits allow. An item whose newest Clarify still waits (under way, on answers, or on a rewrite
+ * nobody has applied or dismissed) is left alone, as its own page's Clarify button is, so nobody is interviewed twice.
+ */
+export function clarifyManyWith(api: AssignmentsApi, toilProject: string): (items: readonly string[]) => Promise<string> {
+  return async (items) => {
+    const list = await api.list(toilProject);
+    const able = list.adapters.filter((a) => !a.problem);
+    if (!able.length) throw new Error('No AI agent is set up on this computer, so nothing was started. Set one up under Settings, AI agent.');
+    const adapter = able.find((a) => a.name === list.preferred);
+    if (!adapter) throw new Error(`No AI agent is picked for ${toilProject} yet, so nothing was started. Clarify one item from its page and pick an agent there, or choose a default under Settings, AI agent.`);
+    const newest = new Map<string, Assignment>();
+    for (const a of list.assignments) if (a.mode === 'clarify' && !a.renewedBy && a.createdAt > (newest.get(a.item)?.createdAt ?? '')) newest.set(a.item, a);
+    const waits = (id: string) => {
+      const a = newest.get(id);
+      if (!a) return false;
+      return a.state === 'queued' || a.state === 'working' || Boolean(a.interview && !a.interview.answers) || Boolean(a.ask && !a.ask.answer) || a.proposals.some(pending);
+    };
+    const fresh = items.filter((id) => !waits(id));
+    const queued: string[] = [];
+    const failed: string[] = [];
+    for (const item of fresh) {
+      try {
+        await api.assign({ toilProject, item, mode: 'clarify', adapter: adapter.name });
+        queued.push(item);
+      } catch (e) {
+        failed.push(`${item}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    const skipped = items.length - fresh.length;
+    const n = (k: number) => (k === 1 ? 'one item' : `${k} items`);
+    const done = `Asked ${adapter.label} to clarify ${n(queued.length)}${skipped ? `, leaving ${skipped} whose Clarify is already under way or waiting on you` : ''}.`;
+    if (failed.length) throw new Error(`${done} ${failed.length === 1 ? 'One item' : `${failed.length} items`} couldn't be queued: ${failed.join('; ')}`);
+    return queued.length ? `${done} They run ${list.settings.concurrent === 1 ? 'one at a time' : `${list.settings.concurrent} at a time`}; each waits for your answers under AI agents.` : done;
   };
 }

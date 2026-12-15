@@ -28,6 +28,7 @@ import { cacheVerdicts, StandardsService, type JudgeAgents } from './standards.t
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import type { RulesBackend } from '../src/rules.ts';
 import { BoardService, sampleBoard } from './board.ts';
+import { LabelService, sampleLabels } from './labels.ts';
 import { rereadItem, takesPrecondition, withPrecondition } from './reread.ts';
 import { loadMachineSecret, MachineSecretError } from './machine-secret.ts';
 import { ToilProjectAgents } from './agents/toil-project-agents.ts';
@@ -376,6 +377,8 @@ async function main(): Promise<number> {
     classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, ...(toilProjectAgents ? { memory: toilProjectAgents } : {}), cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids), code: codeService, synced: (toilProject) => (cache!.states().some((s) => s.name === toilProject) ? { items: cache!.items(toilProject), changes: pullRequestsOf(cache!.changes(toilProject)) } : null) }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
     board: cache ? new BoardService({ execute, takes: takesPrecondition(registry.commands), written: (toilProject, item) => rereads.mark(toilProject, [item], { statusOnly: true }) }) : sampleBoard(),
+    // The clarification label (the Backlog's Ready check): each tracker's own label command, behind the connection's writes; the sample writes nothing.
+    labels: cache ? new LabelService({ execute, items: (toilProject) => cacheData(cache!, toilProject)?.items() ?? null, written: (toilProject, ids) => rereads.mark(toilProject, ids) }) : sampleLabels(),
     standards,
     ...(fingerprints ? { serverStatus: () => fingerprints!.server() } : {}),
     appDir: fileURLToPath(new URL('../app/', import.meta.url)),
@@ -400,7 +403,7 @@ async function main(): Promise<number> {
   process.stdout.write(
     [
       `Toil UI ${__TOIL_UI_VERSION__} (beta, local only), on toil ${toilVersion}`,
-      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply, a hidden blocker\'s Link), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
+      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply, a hidden blocker\'s Link, a label for clarification), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
       ...(cache ? [`The cache is ${cache.paths.db}, kept ${settings.retentionDays} days after each sync; toil-ui wipe deletes it.`] : []),
       '',
       'Open this URL in your browser. It holds no secret: your browser is let in by a cookie signed with the key in the data folder, and anything running as you on this machine can reach Toil UI too:',

@@ -83,14 +83,24 @@ export const WELL_WRITTEN: Record<string, string> = {
   ].join('\n'),
 };
 
+/**
+ * Backlog stories someone already handed back to their owner with the clarification label, by title as above: three
+ * that still need more detail, and one written up since, which reads Ready and still carries the label, so the
+ * Backlog's funnel has something to take it off.
+ */
+export const LABELLED_FOR_CLARIFICATION: readonly string[] = ['Saved baskets with a shareable link', 'Subscription orders for repeat purchases', 'Gift card purchase flow', 'Wishlist for guests'];
+
 type JiraIssue = { fields?: Record<string, unknown> };
 
-/** `jira issue search --changelog`'s data: every issue, its history inline, with the well-written stories' descriptions. */
+/** `jira issue search --changelog`'s data: every issue, its history inline, with the well-written stories' descriptions and the labels above. */
 export const SAMPLE_JIRA_SEARCH = {
   ...SAMPLE_TEAM.jira,
   issues: (SAMPLE_TEAM.jira.issues as JiraIssue[]).map((issue) => {
-    const text = WELL_WRITTEN[issue.fields?.summary as string];
-    return text ? { ...issue, fields: { ...issue.fields, description: text } } : issue;
+    const title = issue.fields?.summary as string;
+    const text = WELL_WRITTEN[title];
+    const labelled = LABELLED_FOR_CLARIFICATION.includes(title);
+    if (!text && !labelled) return issue;
+    return { ...issue, fields: { ...issue.fields, ...(text ? { description: text } : {}), ...(labelled ? { labels: [...((issue.fields?.labels as string[] | undefined) ?? []), 'needs-clarification'] } : {}) } };
   }),
 };
 
