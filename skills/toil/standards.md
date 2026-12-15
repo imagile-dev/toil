@@ -11,7 +11,8 @@ criteria are Given/When/Then scenarios", "a bug says how to reproduce it". Toil 
 
 toil keeps and lists the rules; it never judges one. Whether an item meets a rule, and whether
 a rule applies to it at all, is an AI agent's reading: Toil UI hands the rules and the item's
-text to your own agent when you press **Check with AI agent**. To judge rules yourself from a
+text to your own agent when you press **Refine with AI agent** on an item, or **Find items to
+refine** on the Backlog for every open item at once. To judge rules yourself from a
 terminal or an agent, read them with `toil standards list` and the items with the tracker's
 own commands.
 
