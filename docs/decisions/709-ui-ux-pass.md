@@ -168,11 +168,21 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
   limit", "Edit people").
 - **The Summary's card titles are body text in every theme,** at weight 500; a theme
   test refuses a theme that sets a face on them.
-- **Every theme stays; Crate stays the default.** Making Crate the only theme (UI-1)
-  was proposed to cut the warehouse voice and the cost of eight looks. Themed wording
-  now starts off, so Crate already reads plain, and this pass polishes all eight in
-  light and dark instead of removing seven, which would take away a setting people
-  chose without making any screen clearer.
+- **Five themes: Crate for work, four game themes.** This pass first kept all eight
+  (UI-1 proposed Crate alone); on review the maintainer retired Plain, Overworld and
+  Frontier (2026-12-15), keeping Harvest over Overworld. A config or `TOIL_THEME` that
+  names a retired theme shows Crate with the `THEME_UNKNOWN` warning, and Toil UI opens
+  a remembered pick in Crate, so nothing that worked stops. The site, the feedback
+  emails and the terminal's base palette wore Plain's colours: they now read the same
+  values from `site/src/data/brand-palette.json`, so none of them changes. The favicon
+  is one mark per theme (Plain alone had one per scheme), the strict accessibility
+  theme is Crate, and the font pairings lose the slab pair, whose faces were
+  Frontier's. Unused font packages are uninstalled.
+- **Realm reads at a glance.** Its blackletter headings (Grenze Gotisch) and small
+  Garamond body were hard work at 12 to 14px. Headings are EB Garamond 600 with lining
+  figures, text is Source Serif 4; both were already bundled, so no package is added.
+  Cinzel, Alegreya, Crimson Pro and Cormorant were weighed and add a dependency for no
+  clear gain; a sans body would lose the manuscript feel.
 - **"Toil project" keeps its name.** UI-3 proposed a bare "Project". CLAUDE.md
   principle 10 names it a toil project everywhere and never a bare "project", which is
   Jira's, Azure DevOps's and SonarQube's word, so a person reading both screens can't
