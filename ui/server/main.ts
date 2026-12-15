@@ -43,7 +43,7 @@ import { cacheLedger, memoryLedger, usageControl } from './usage.ts';
 import { SAMPLE_USAGE_SETTINGS, sampleUsageRecords } from '../src/fixtures/model-usage.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { randomUUID } from 'node:crypto';
-import { actorOf } from '../src/assign/model.ts';
+import { actorOf, writesPlan } from '../src/assign/model.ts';
 import { AssignmentQueue, PLAN_PROPOSAL } from '../src/assign/queue.ts';
 import { readPeople } from '../src/model/people.ts';
 import { sampleQueue } from '../src/fixtures/assignments.ts';
@@ -232,8 +232,8 @@ async function main(): Promise<number> {
     const data = (toilProject: string) => cacheData(cache!, toilProject);
     const precondition = takesPrecondition(registry.commands);
     const task = async (toilProject: string) => taskSettings!.withStorage(toilProject, await codeService.repoCount(toilProject));
-    // The newest plan a Plan run of an item left with Toil UI, wherever it was meant to go: what Implement falls back to, saying so.
-    const ownPlan = (toilProject: string, item: string) => queue.all().find((a) => a.toilProject === toilProject && a.item === item && a.mode === 'plan' && a.plan?.text)?.plan ?? null;
+    // The newest plan a Plan run (or a Clarify that planned too) of an item left with Toil UI, wherever it was meant to go: what Implement falls back to, saying so.
+    const ownPlan = (toilProject: string, item: string) => queue.all().find((a) => a.toilProject === toilProject && a.item === item && writesPlan(a) && a.plan?.text)?.plan ?? null;
     const actions = taskActions({ dataDir, execute, code: codeService, git, items: (toilProject) => data(toilProject)?.items() ?? null, task, ownPlan });
     const queue: AssignmentQueue = new AssignmentQueue({
       keeper: fileKeeper(dataDir, problems),

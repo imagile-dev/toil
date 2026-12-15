@@ -5,7 +5,7 @@
  * nobody has looked yet. One line, because a card that narrates is a card nobody reads; the minutes are in the drawer.
  */
 
-import { ADAPTER_NAME, allApplied, liveLine, modeInfo, pending, type Assignment, type AssignMode } from './model.ts';
+import { ADAPTER_NAME, allApplied, liveLine, modeInfo, pending, writesPlan, type Assignment, type AssignMode } from './model.ts';
 
 /** Text with its citations as their keys and its whitespace flattened. */
 const flat = (text: string) => text.replace(/\[\[([^\]]+)\]\]/g, (_, id: string) => id.slice(id.indexOf(':') + 1)).replace(/\s+/g, ' ').trim();
@@ -43,8 +43,12 @@ export function cardAssignment(assignments: readonly Assignment[], item: string,
   return newest && tellsOnCard(newest, seen) ? newest : null;
 }
 
-/** The step's name on a card and in the drawer: the mode's label, or "Fix" for a plan held to ticket rules. */
-export const stepLabel = (a: Pick<Assignment, 'mode' | 'rules'>, plain: boolean) => (a.rules?.length ? 'Fix' : modeInfo(a.mode, plain).label);
+/**
+ * The step's name on a card and in the drawer: the mode's label, "Fix" for a Clarify held to ticket rules, and "Clarify
+ * and plan" for a Clarify that went on to the plan in the same run, so the card says honestly that one run did both.
+ */
+export const stepLabel = (a: Pick<Assignment, 'mode' | 'rules'> & Partial<Pick<Assignment, 'withPlan'>>, plain: boolean) =>
+  a.rules?.length ? 'Fix' : a.mode === 'clarify' && writesPlan(a) ? `${modeInfo('clarify', plain).label} and ${modeInfo('plan', plain).label.toLowerCase()}` : modeInfo(a.mode, plain).label;
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -61,6 +65,7 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
   }
   if (a.state === 'needs-you') {
     if (a.ask && !a.ask.answer) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks: ${flat(a.ask.question)}`;
+    if (a.interview && !a.interview.answers) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks ${count(a.interview.questions.length, 'question', 'questions')}`;
     if (a.stop?.reason === 'injection') return a.stop.message;
     const n = a.proposals.filter(pending).length;
     if (n) return `Waiting for you: ${n} to apply`;
@@ -76,9 +81,14 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
   return 'Finished.';
 }
 
-/** The step that follows a finished one, for the drawer's one "next" button: Plan leads to Implement, Implement with a change to Verify. */
-export function nextStep(a: Pick<Assignment, 'mode' | 'state' | 'rules' | 'ask' | 'branch' | 'stop'>): { mode: AssignMode; label: string } | null {
-  if (a.rules?.length || a.stop || (a.ask && !a.ask.answer) || (a.state !== 'done' && a.state !== 'needs-you')) return null;
+/**
+ * The step that follows a finished one, for the drawer's one "next" button: Clarify leads to Plan, or to Implement when
+ * it planned in the same run; Plan leads to Implement, Implement with a change to Verify. A fix leads nowhere: it only
+ * rewrote the item.
+ */
+export function nextStep(a: Pick<Assignment, 'mode' | 'state' | 'rules' | 'ask' | 'branch' | 'stop'> & Partial<Pick<Assignment, 'interview' | 'withPlan'>>): { mode: AssignMode; label: string } | null {
+  if (a.rules?.length || a.stop || (a.ask && !a.ask.answer) || (a.interview && !a.interview.answers) || (a.state !== 'done' && a.state !== 'needs-you')) return null;
+  if (a.mode === 'clarify') return writesPlan(a) ? { mode: 'implement', label: 'Implement it' } : { mode: 'plan', label: 'Plan it' };
   if (a.mode === 'plan') return { mode: 'implement', label: 'Implement it' };
   if (a.mode === 'implement' && a.branch && (a.branch.files.length > 0 || (a.branch.commits?.length ?? 0) > 0)) return { mode: 'verify', label: 'Verify it' };
   return null;

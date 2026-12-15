@@ -3,6 +3,14 @@
  * board and the preview share, and the pure rules they all apply. A person
  * picks an item, an adapter (Claude, Copilot or Codex) and one step:
  *
+ * - **clarify** gets the item understood before anyone plans it: it reads the
+ *   item, its parent, links, likely duplicates and the code, finds what the
+ *   team's ticket rules and the readiness checks say is missing, asks the
+ *   person up to five questions in one form (its `interview` tool), and drafts
+ *   one rewrite of the item as a proposal: the story, its acceptance criteria
+ *   and what is out of scope. By default it goes straight on to the plan in
+ *   the same run (`withPlan`), so the item's context is read once. "Fix with
+ *   AI agent" is a Clarify held to the ticket rules the item missed;
  * - **plan** gets the item ready and writes how to build it: it checks for
  *   duplicates, drafts acceptance criteria, an estimate and a split as write
  *   proposals, and writes a plan kept where the toil project says (its
@@ -35,15 +43,27 @@ import type { Fingerprint, Staleness } from '../fingerprint.ts';
 import { textOf } from '../../../src/core/standards/text.ts';
 import { toolWords } from '../tool-words.ts';
 
-export type AssignMode = 'plan' | 'investigate' | 'implement' | 'verify';
-export const MODES: readonly AssignMode[] = ['plan', 'implement', 'verify', 'investigate'];
+export type AssignMode = 'clarify' | 'plan' | 'investigate' | 'implement' | 'verify';
+export const MODES: readonly AssignMode[] = ['clarify', 'plan', 'implement', 'verify', 'investigate'];
 /** The steps a board card walks, in order. Investigate is a side errand, not a step. */
-export const STEPS = ['plan', 'implement', 'verify'] as const;
+export const STEPS = ['clarify', 'plan', 'implement', 'verify'] as const;
 export type Step = (typeof STEPS)[number];
 /** The steps that change code: they run in the task's worktree, inside the adapter's sandbox. */
 export const worksInCode = (mode: AssignMode) => mode === 'implement' || mode === 'verify';
 /** A mode as a record or a tracker label wrote it: `refine`, from before Plan took it in (#697), reads as plan. */
 export const modeOf = (v: unknown): AssignMode | null => (v === 'refine' ? 'plan' : MODES.includes(v as AssignMode) ? (v as AssignMode) : null);
+/**
+ * The step a stored assignment is, read as today's: a plan held to ticket rules ("Fix with AI agent" before Clarify took
+ * it in) is a Clarify held to them, as `modeOf` reads refine as plan. It never planned, so it plans nothing now either.
+ */
+export const stepOf = (a: { mode: unknown; rules?: readonly unknown[] | null | undefined }): AssignMode | null => {
+  const mode = modeOf(a.mode);
+  return mode === 'plan' && a.rules?.length ? 'clarify' : mode;
+};
+/** Whether a run writes a plan: a Plan, or a Clarify that goes on to the plan in the same run. A fix never does. */
+export const writesPlan = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): boolean => !a.rules?.length && (a.mode === 'plan' || (a.mode === 'clarify' && a.withPlan === true));
+/** The steps one run covers, in order: a Clarify with the plan in the same run is both, and the board counts both as its. */
+export const stepsOf = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): AssignMode[] => (a.mode === 'clarify' && writesPlan(a) ? ['clarify', 'plan'] : [a.mode]);
 
 export type AssignAdapter = 'claude' | 'copilot' | 'codex';
 export const ADAPTERS: readonly AssignAdapter[] = ['claude', 'copilot', 'codex'];
@@ -51,9 +71,14 @@ export const ADAPTER_NAME: Record<AssignAdapter, string> = { claude: 'Claude', c
 
 /** What each mode does and what it may change, as the dialog and the drawer say it. */
 export const MODE_INFO: Record<AssignMode, { label: string; does: string; changes: string }> = {
+  clarify: {
+    label: 'Clarify',
+    does: "Reads the item, its parent, links, likely duplicates and the code, asks you up to five questions in one form, then drafts the story, its acceptance criteria and what is out of scope in the team's format.",
+    changes: 'Nothing directly: the rewrite comes back as a proposal for you to apply. With the plan in the same run, the plan is kept where the Toil project says.',
+  },
   plan: {
     label: 'Plan',
-    does: 'Checks for duplicates, drafts acceptance criteria and an estimate, splits the item where it is too big, and writes a plan for building it.',
+    does: 'Checks for duplicates, drafts acceptance criteria (or builds on what Clarify settled) and an estimate, splits the item where it is too big, and writes a plan for building it.',
     changes: 'Nothing directly: the plan is kept where the Toil project says, and every change to the item comes back as a proposal for you to apply.',
   },
   investigate: {
@@ -78,6 +103,11 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
  * same way. Only the words differ; every mode still writes nothing by itself.
  */
 const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: string }> = {
+  clarify: {
+    label: 'Clarify',
+    does: 'Reads the item and everything around it, asks you up to five questions in one form, then rewrites the item: who it is for, what "done" means, and what it leaves out.',
+    changes: 'Nothing directly: the rewrite comes back as a suggestion for you to apply. With the plan in the same run, the plan is kept where the Toil project says.',
+  },
   plan: {
     label: 'Plan',
     does: 'Writes clearer "done when" criteria, suggests a size, splits the item if it is too big, checks for duplicates, and writes a plan for building it.',
@@ -100,7 +130,7 @@ const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: str
   },
 };
 
-/** A step's name as every screen says it (Plan, Implement, Verify, Investigate: toil's own words, one vocabulary on the screen and in the docs, the maintainer's call, 2026-12-14): what a finding, an error or its fix calls the step, so a person reads one name for it. */
+/** A step's name as every screen says it (Clarify, Plan, Implement, Verify, Investigate: toil's own words, one vocabulary on the screen and in the docs, the maintainer's call, 2026-12-14): what a finding, an error or its fix calls the step, so a person reads one name for it. */
 export const stepWord = (mode: AssignMode): string => MODE_PLAIN[mode].label;
 
 /** A mode's label and what it does and may change, in toil's words or, with plain words on, everyday ones. */
@@ -229,6 +259,44 @@ export const PLAN_STORAGE_INFO: Record<PlanStorage, { label: string; does: strin
 /** The storage a toil project gets until a person picks one: its repository when it has exactly one, else the work item. */
 export const defaultPlanStorage = (repos: number): PlanStorage => (repos === 1 ? 'repo' : 'item');
 
+/** How a Clarify writes the story: "As a …, I want …, so that …", or a short paragraph saying the same. */
+export type StoryFormat = 'user-story' | 'free';
+export const STORY_FORMATS: readonly StoryFormat[] = ['user-story', 'free'];
+export const STORY_FORMAT_INFO: Record<StoryFormat, { label: string; does: string }> = {
+  'user-story': { label: 'User story', does: 'One line: As a <who>, I want <what>, so that <why>.' },
+  free: { label: 'Free', does: 'A short paragraph saying who it is for, what they get and why.' },
+};
+/** How a Clarify writes acceptance criteria: a checklist of testable statements, or Given/When/Then scenarios. */
+export type CriteriaFormat = 'checklist' | 'gherkin';
+export const CRITERIA_FORMATS: readonly CriteriaFormat[] = ['checklist', 'gherkin'];
+export const CRITERIA_FORMAT_INFO: Record<CriteriaFormat, { label: string; does: string }> = {
+  checklist: { label: 'Checklist', does: 'A short list of statements, each one a person can test.' },
+  gherkin: { label: 'Given/When/Then', does: 'Scenarios: the starting point, what someone does, and what they see.' },
+};
+
+/**
+ * How a toil project's items are clarified (principle 13): the formats the rewrite uses, the questions the team always
+ * asks, a guide a person wrote, and whether Clarify goes on to the plan in the same run. The defaults give a good
+ * result with nothing set. None of it loosens a rule: the fences, writes on a press and inventing nothing stay.
+ */
+export interface ClarifySettings {
+  story: StoryFormat;
+  criteria: CriteriaFormat;
+  /** Questions the team always asks, one a line, a person's words: asked wherever the item doesn't already answer them. */
+  always: string[];
+  /** How to interview, in a person's words: it reaches the agent as instructions, after the rules, which win. */
+  guide: string | null;
+  /** Whether a Clarify goes on to the plan in the same run, unless the person changes it for one run. */
+  withPlan: boolean;
+  /** When a person last saved any of it; null for the defaults. */
+  at: string | null;
+}
+export const DEFAULT_CLARIFY: ClarifySettings = { story: 'user-story', criteria: 'checklist', always: [], guide: null, withPlan: true, at: null };
+/** The most "questions we always ask" a toil project keeps, each at most MAX_ALWAYS_LINE characters, and the longest guide. */
+export const MAX_ALWAYS = 10;
+export const MAX_ALWAYS_LINE = 300;
+export const MAX_CLARIFY_GUIDE = 4000;
+
 /** What Toil UI itself keeps for one toil project's agent work (#697): never a secret, a host or `writes`. */
 export interface TaskSettings {
   /** Where plans are kept; null until a person picks, and then `defaultPlanStorage` decides. */
@@ -239,8 +307,12 @@ export interface TaskSettings {
   instructions: string | null;
   /** When they were last saved. */
   instructionsAt: string | null;
+  /** How items are clarified; absent from a server older than Clarify, which reads as the defaults. */
+  clarify?: ClarifySettings;
 }
-export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null };
+export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, clarify: DEFAULT_CLARIFY };
+/** A toil project's Clarify settings, or the defaults where nobody has saved any (or the server is older than Clarify). */
+export const clarifyOf = (task: Pick<TaskSettings, 'clarify'> | null | undefined): ClarifySettings => ({ ...DEFAULT_CLARIFY, ...(task?.clarify ?? {}) });
 /** The most project instructions a toil project keeps, in characters. */
 export const MAX_PROJECT_INSTRUCTIONS = 8000;
 
@@ -314,6 +386,47 @@ export interface Ask {
   options: string[];
   at: string;
   answer?: { text: string; at: string } | null;
+}
+
+/** The most questions one interview asks, and the most rounds of answers one Clarify run takes before it must draft. */
+export const MAX_INTERVIEW_QUESTIONS = 5;
+export const MAX_INTERVIEW_ROUNDS = 2;
+export const MAX_INTERVIEW_CHOICES = 4;
+
+/** One question of a Clarify interview: what it asks, why it matters, and the answer the agent suggests from what it read. */
+export interface InterviewQuestion {
+  question: string;
+  why: string;
+  /** The answer the agent suggests, drawn from what it read; null when it had nothing to base one on. */
+  suggestion: string | null;
+  /** Where the suggestion came from: an OWI id, a file, or null. */
+  source: string | null;
+  /** Short answers to pick from, when the answer is one of a few. */
+  choices: string[];
+}
+
+/** A person's answer to one question: the suggestion as it was, their own words, or "I don't know". */
+export type InterviewAnswerKind = 'accept' | 'edit' | 'unknown';
+export interface InterviewAnswer {
+  kind: InterviewAnswerKind;
+  /** The words the agent is given: the suggestion for `accept`, the person's own for `edit`, empty for `unknown`. */
+  text: string;
+}
+/** The most one answer holds, in characters. */
+export const MAX_INTERVIEW_ANSWER = 2000;
+
+/** One round of a Clarify interview (its `interview` tool): the run stops on the questions, and the answers start it again. */
+export interface Interview {
+  questions: InterviewQuestion[];
+  at: string;
+  answers?: { items: InterviewAnswer[]; at: string } | null;
+}
+
+/** An answer as the agent reads it and the drawer repeats it: what the person settled on, in words. */
+export function answerWords(q: Pick<InterviewQuestion, 'suggestion'>, a: InterviewAnswer): string {
+  if (a.kind === 'unknown') return "I don't know.";
+  if (a.kind === 'accept') return a.text.trim() || q.suggestion || "I don't know.";
+  return a.text.trim() || "I don't know.";
 }
 
 /** How a run says it went, through its `finish` tool. */
@@ -434,6 +547,12 @@ export interface Assignment {
   runs?: number;
   /** The adapter's own session, where it can pick one up again after an answer (Codex). */
   session?: string | null;
+  /** Clarify: the run goes on to the plan in the same run, and its card counts the Plan step as done by it. */
+  withPlan?: boolean;
+  /** Clarify: the interview the run stopped on, until it is answered. */
+  interview?: Interview | null;
+  /** Clarify: the interview rounds answered so far, oldest first. */
+  interviewed?: Interview[];
 }
 
 /** An assignment with its transcript: what the drawer reads. */
@@ -522,13 +641,15 @@ export interface AssignRequest {
   adapter: AssignAdapter;
   repo?: string;
   /**
-   * "Fix with AI agent" (#657): a plan that only rewrites the item to meet ticket
+   * "Fix with AI agent" (#657): a Clarify that only rewrites the item to meet ticket
    * rules of one standard, named by `rule` (one) or `rules` (several). A rule
    * the item no longer misses is left out; refused when none still misses.
    */
   standard?: { standard: string; rule?: string; rules?: string[] };
   /** Implement and verify: the person pressed the sandbox consent for this run (#697). Refused without it. */
   consent?: boolean;
+  /** Clarify: go on to the plan in the same run, for this run; absent, the toil project's setting decides. */
+  withPlan?: boolean;
 }
 
 /** The page's side: the server's routes, or the preview's sample. Every method throws with a message the page shows. */
@@ -546,6 +667,8 @@ export interface AssignmentsApi {
   findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo'>, except?: string): Promise<Finding[]>;
   /** Answers the question a run stopped on; the run starts again with it. */
   answer?(id: string, text: string): Promise<Assignment>;
+  /** Answers a Clarify's interview, one answer a question; the run starts again with them. */
+  interview?(id: string, answers: InterviewAnswer[]): Promise<Assignment>;
   /** Keeps a plan that couldn't go where the toil project keeps plans privately instead: only on this press. */
   keepPlan?(id: string): Promise<Assignment>;
   /** Commits what the agent changed in the task's worktree, as the diff shows it. */
@@ -595,7 +718,7 @@ export function branchIsExact(item: Pick<WorkItem, 'id' | 'source'>): boolean {
   return branchName(item) === `toil/${key}`;
 }
 
-const AGENT_LABEL = /^agent:(plan|refine|investigate|implement|verify)$/i;
+const AGENT_LABEL = /^agent:(clarify|plan|refine|investigate|implement|verify)$/i;
 
 /**
  * Whether an item asks for an agent on the tracker: a label `agent:<mode>`,
@@ -772,10 +895,11 @@ export const pending = (p: Pick<AssignedProposal, 'status'>) => p.status === 'pe
  * tracker, and once its change is in, what is left is the tracker's
  * conversation, not a step on this page (#657, round 4).
  */
-export function settledState(a: Pick<Assignment, 'proposals' | 'questions' | 'stop'> & Partial<Pick<Assignment, 'ask'>>): AssignState {
+export function settledState(a: Pick<Assignment, 'proposals' | 'questions' | 'stop'> & Partial<Pick<Assignment, 'ask' | 'interview'>>): AssignState {
   if (a.stop?.reason === 'injection') return 'needs-you';
   // A question the run stopped on waits for its answer (#697).
   if (a.ask && !a.ask.answer) return 'needs-you';
+  if (a.interview && !a.interview.answers) return 'needs-you';
   if (a.proposals.some(pending)) return 'needs-you';
   return a.questions.length && !a.proposals.some((p) => p.status === 'applied') ? 'needs-you' : 'done';
 }

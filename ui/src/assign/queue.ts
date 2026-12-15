@@ -6,7 +6,7 @@
  *
  * - **States.** `queued` (waiting for a person to press Start, or for a free
  *   slot), `working`, `needs-you` (proposals or questions to review, a question the
- *   run stopped on with its `ask` tool (#697), or an assignment kept from before
+ *   run stopped on with its `ask` tool (#697), or its `interview` (Clarify), or an assignment kept from before
  *   #666 that stopped on a possible injection), `done` and `failed`.
  * - **A question stops the run.** The agent's `ask` ends it at needs-you with
  *   the question on the card; a person's answer queues the same assignment
@@ -36,8 +36,13 @@ import {
   stepWord,
   STEPS,
   inboxMatch,
+  answerWords,
+  clarifyOf,
+  MAX_INTERVIEW_ANSWER,
   modeOf,
   pending,
+  stepOf,
+  writesPlan,
   proposalDiff,
   proposalGaps,
   renewRefusal,
@@ -58,6 +63,8 @@ import {
   type AssignState,
   type Branch,
   type Finding,
+  type InterviewAnswer,
+  type InterviewQuestion,
   type Plan,
   type PlanStorage,
   type RepoChoice,
@@ -141,6 +148,8 @@ export interface RunContext {
   found?(findings: Finding[]): void;
   /** The task's worktree, kept as soon as it is made, so a run that then fails still shows where its work is. */
   worktree?(w: TaskWorktree): void;
+  /** Plan: the rewrite the newest Clarify of the item proposed, so the plan builds on it instead of drafting criteria again. */
+  clarified?: string | null;
 }
 
 /** What a finished run hands back. */
@@ -153,6 +162,8 @@ export interface RunResult {
   branch: Branch | null;
   /** The agent's `ask` tool (#697): the run stopped on this question, and waits for the person's answer. */
   ask?: { question: string; options: string[] } | null;
+  /** Clarify's `interview` tool: the run stopped on these questions, and waits for the person's answers. */
+  interview?: InterviewQuestion[] | null;
   /** The agent's `finish` tool: how it says the run went. */
   summary?: Omit<Summary, 'at'> | null;
   /** Plan: the plan it wrote. Implement and verify: the plan it was given. */
@@ -268,8 +279,9 @@ export class AssignmentQueue {
 
   constructor(private readonly o: QueueOptions) {
     for (const r of o.keeper.load()) {
-      // A record from before Plan took refine in (#697) reads as a plan.
-      r.mode = modeOf(r.mode) ?? r.mode;
+      // A record from before Plan took refine in (#697) reads as a plan, and a plan held to ticket rules from before
+      // Clarify took "Fix with AI agent" in reads as the Clarify it is now.
+      r.mode = stepOf(r) ?? r.mode;
       // A run that was going when Toil UI stopped didn't finish, and nothing resumes it on its own.
       if (r.state === 'working' && o.sample) {
         this.held.add(r.id);
@@ -432,7 +444,7 @@ export class AssignmentQueue {
     // A step that runs the project's commands needs its own press on the consent screen, which Renew isn't: its renewal waits for Start.
     const code = worksInCode(old.mode);
     const item = this.item(old.toilProject, old.item);
-    const record = this.create({ toilProject: old.toilProject, item, mode: old.mode, adapter: old.adapter, origin: 'person', trigger: null, waiting: code ? 'start' : 'slot', repo: old.repo, renews: old.id, history: historyOf(old, stale!), ...(old.rules?.length ? { rules: old.rules } : {}) });
+    const record = this.create({ toilProject: old.toilProject, item, mode: old.mode, adapter: old.adapter, origin: 'person', trigger: null, waiting: code ? 'start' : 'slot', repo: old.repo, renews: old.id, history: historyOf(old, stale!), ...(old.rules?.length ? { rules: old.rules } : {}), ...(old.withPlan !== undefined ? { withPlan: old.withPlan } : {}) });
     old.renewedBy = record.id;
     this.note(old, 'note', `Renewed by a person in Toil UI as ${record.id}, on today's instructions (${stale!.text}).`);
     this.save(old, 'renewed', old.state, `Renewed as ${record.id}.`);
@@ -465,17 +477,27 @@ export class AssignmentQueue {
     const req = this.check(request);
     const item = this.item(req.toilProject, req.item);
     const rules = req.standard ? await this.rulesToFix(req.toilProject, item, req.standard) : null;
-    const repo = await this.repoOf(req.toilProject, req.mode, req.repo, Boolean(rules));
+    const withPlan = req.mode === 'clarify' && !rules ? (req.withPlan ?? (await this.clarifyPlans(req.toilProject))) : undefined;
+    const repo = await this.repoOf(req.toilProject, req.mode, req.repo, Boolean(rules), withPlan);
     const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true);
-    const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, origin: 'person', trigger: null, waiting: 'slot', repo, ...(rules ? { rules } : {}), findings, ...(worksInCode(req.mode) ? { consent: { at: this.o.now() } } : {}) });
+    const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, origin: 'person', trigger: null, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(worksInCode(req.mode) ? { consent: { at: this.o.now() } } : {}) });
     this.pump();
     return this.summary(this.records.get(record.id)!);
   }
 
-  /** The repository a step works in: implement and verify need one; a plan takes one only when the toil project keeps plans in its repository. */
-  private async repoOf(toilProject: string, mode: AssignMode, name: string | undefined, fix: boolean): Promise<string | null> {
+  /** Whether a Clarify in this toil project goes on to the plan, unless the person says otherwise for the run (principle 13). */
+  private async clarifyPlans(toilProject: string): Promise<boolean> {
+    const task = this.o.task ? await this.o.task(toilProject).catch(() => null) : null;
+    return clarifyOf(task).withPlan;
+  }
+
+  /**
+   * The repository a step works in: implement and verify need one; a step that writes a plan (a Plan, or a Clarify that
+   * plans in the same run) takes one only when the toil project keeps plans in its repository.
+   */
+  private async repoOf(toilProject: string, mode: AssignMode, name: string | undefined, fix: boolean, withPlan?: boolean): Promise<string | null> {
     if (worksInCode(mode)) return (await this.repoFor(toilProject, name)).name;
-    if (mode !== 'plan' || fix) return null;
+    if (fix || !writesPlan({ mode, withPlan })) return null;
     const task = this.o.task ? await this.o.task(toilProject).catch(() => null) : null;
     if (task?.storage !== 'repo') return null;
     // No repository to keep it in isn't a refusal: the run says the plan is waiting, and offers to keep it privately.
@@ -499,8 +521,10 @@ export class AssignmentQueue {
     if (!chosen) throw new AssignError('Choose an agent to start this run.', 'Pick Claude, Copilot or Codex in the dialog, then press Start.');
     if (!ADAPTERS.includes(chosen)) throw new AssignError(`${String(chosen)} isn't an adapter.`, 'Choose claude, copilot or codex.');
     this.usable(chosen, r.mode);
+    // A Clarify the tracker queued takes the toil project's "Plan in the same run" as it is when a person starts it.
+    if (r.mode === 'clarify' && !r.rules?.length && r.withPlan === undefined) r.withPlan = await this.clarifyPlans(r.toilProject);
     // The repository the person picked on the Start form, where the tracker's request named none.
-    r.repo = await this.repoOf(r.toilProject, r.mode, r.repo ?? repo, Boolean(r.rules?.length));
+    r.repo = await this.repoOf(r.toilProject, r.mode, r.repo ?? repo, Boolean(r.rules?.length), r.withPlan);
     r.findings = await this.ready(r.toilProject, this.item(r.toilProject, r.item), r.mode, r.repo, consent === true, r.id);
     if (worksInCode(r.mode)) r.consent = { at: this.o.now() };
     r.adapter = chosen;
@@ -536,6 +560,60 @@ export class AssignmentQueue {
     this.save(r, 'state', previous, 'Answered; waiting for a free slot.');
     this.pump();
     return this.summary(r);
+  }
+
+  /**
+   * Answers a Clarify's interview, one answer a question: the suggestion as it was, the person's own words, or "I don't
+   * know". The same assignment queues again with every answer in its prompt, fenced as the person's own words. One press,
+   * one form: an answer left out is "I don't know", never a refusal.
+   */
+  interview(id: string, answers: unknown): Assignment {
+    const r = this.mutable(id);
+    if (!r.interview || r.interview.answers) throw new AssignError(`Run ${id} isn't waiting on an interview.`, 'Only a Clarify run that stopped on its questions takes answers.', 409);
+    if (!Array.isArray(answers)) throw new AssignError('Send one answer a question.', 'Send { "id": "<assignment id>", "answers": [{ "kind": "accept" | "edit" | "unknown", "text": "…" }, …] }.');
+    const items: InterviewAnswer[] = r.interview.questions.map((q, i) => {
+      const a = answers[i] as Partial<InterviewAnswer> | undefined;
+      const kind = a?.kind === 'accept' || a?.kind === 'edit' ? a.kind : 'unknown';
+      const text = typeof a?.text === 'string' ? a.text.trim() : '';
+      if (text.length > MAX_INTERVIEW_ANSWER) throw new AssignError(`An answer is at most ${MAX_INTERVIEW_ANSWER} characters.`, 'Shorten it; the agent can ask again.');
+      // Accepting a suggestion that isn't there, or editing to nothing, is "I don't know": the agent is never handed an empty answer as settled.
+      if (kind === 'accept') return q.suggestion ? { kind, text: q.suggestion } : { kind: 'unknown', text: '' };
+      if (kind === 'edit') return text ? { kind, text } : { kind: 'unknown', text: '' };
+      return { kind: 'unknown', text: '' };
+    });
+    if (!r.adapter) throw new AssignError('That run has no agent to start again on.', 'Send the item to an agent again, choosing one.');
+    this.usable(r.adapter, r.mode);
+    const at = this.o.now();
+    const round = { ...r.interview, answers: { items, at } };
+    r.interviewed = [...(r.interviewed ?? []), round];
+    r.interview = null;
+    const previous = r.state;
+    r.state = 'queued';
+    r.waiting = 'slot';
+    r.endedAt = null;
+    r.live = null;
+    r.runs = (r.runs ?? 1) + 1;
+    this.note(r, 'note', 'A person answered the interview in Toil UI, and the run starts again with the answers.', round.questions.map((q, i) => `${i + 1}. ${q.question}\n   ${answerWords(q, items[i]!)}`).join('\n'));
+    this.save(r, 'state', previous, 'Answered; waiting for a free slot.');
+    this.pump();
+    return this.summary(r);
+  }
+
+  /**
+   * The rewrite the newest Clarify of an item proposed, as text, for a Plan of the same item: the plan builds on it rather
+   * than drafting acceptance criteria again. A dismissed rewrite was turned down, so it counts for nothing.
+   */
+  private clarifiedText(r: AssignmentRecord): string | null {
+    const last = [...this.records.values()]
+      .filter((o) => o.id !== r.id && o.toilProject === r.toilProject && o.item === r.item && o.mode === 'clarify' && !o.rules?.length)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .find((o) => o.proposals.some((p) => p.item === r.item && p.status !== 'dismissed' && !p.id.endsWith(PLAN_PROPOSAL)));
+    const p = last?.proposals.find((x) => x.item === r.item && x.status !== 'dismissed' && !x.id.endsWith(PLAN_PROPOSAL));
+    if (!p) return null;
+    const fields = Object.entries(p.input ?? {})
+      .filter(([, v]) => v !== null && v !== undefined && v !== '')
+      .map(([k, v]) => `${k}:\n${typeof v === 'string' ? v : JSON.stringify(v, null, 2)}`);
+    return [`${p.status === 'applied' ? 'Applied' : 'Proposed, not applied yet'}: ${p.title}`, ...fields].join('\n\n');
   }
 
   /** A step's work, idle: what commit, push and keeping a plan all need. */
@@ -755,18 +833,21 @@ export class AssignmentQueue {
 
   private check(input: AssignRequest): AssignRequest {
     const r = (typeof input === 'object' && input !== null ? input : {}) as Partial<AssignRequest>;
-    const shape = 'Send { "toilProject": "<name>", "item": "<owi id>", "mode": "plan", "adapter": "codex" }, with "repo" and "consent": true for implement and verify.';
+    const shape = 'Send { "toilProject": "<name>", "item": "<owi id>", "mode": "clarify", "adapter": "codex" }, with "repo" and "consent": true for implement and verify.';
     // refine, from a page or a script written before Plan took it in (#697), is a plan.
     if (r.mode === ('refine' as never)) r.mode = 'plan';
+    // A fix asked for as a plan, from a page or a script written before Clarify took it in, is a Clarify.
+    if (r.mode === 'plan' && r.standard !== undefined) r.mode = 'clarify';
+    if (r.withPlan !== undefined && typeof r.withPlan !== 'boolean') throw new AssignError('withPlan is true or false.', shape);
     if (typeof r.toilProject !== 'string' || !r.toilProject) throw new AssignError('An assignment needs a Toil project.', shape);
     if (typeof r.item !== 'string' || !r.item) throw new AssignError('An assignment needs the OWI id of a work item.', shape);
     if (!MODES.includes(r.mode as never)) throw new AssignError(`${JSON.stringify(r.mode)} isn't a step.`, `Choose ${STEPS.join(', ')} or investigate.`);
     if (!ADAPTERS.includes(r.adapter as never)) throw new AssignError(`${JSON.stringify(r.adapter)} isn't an adapter.`, 'Choose claude, copilot or codex.');
     if (r.repo !== undefined && (typeof r.repo !== 'string' || !r.repo)) throw new AssignError('repo names one of the Toil project\'s repositories.', shape);
     if (r.standard !== undefined) {
-      const ruleShape = 'Send "standard": { "standard": "<name>", "rule": "<id>" } for one ticket rule, or "rules": ["<id>", …] for several of one standard, with mode plan.';
+      const ruleShape = 'Send "standard": { "standard": "<name>", "rule": "<id>" } for one ticket rule, or "rules": ["<id>", …] for several of one standard, with mode clarify.';
       if (!ruleIds(r.standard)) throw new AssignError('standard names ticket rules by their standard and rule ids.', ruleShape);
-      if (r.mode !== 'plan') throw new AssignError('Fixing an item to meet a ticket rule is a plan.', ruleShape);
+      if (r.mode !== 'clarify') throw new AssignError('Fixing an item to meet a ticket rule is a Clarify.', ruleShape);
     }
     this.usable(r.adapter!, r.mode!);
     return r as AssignRequest;
@@ -843,7 +924,7 @@ export class AssignmentQueue {
     }
   }
 
-  private create(o: Pick<Assignment, 'toilProject' | 'mode' | 'adapter' | 'origin' | 'trigger' | 'waiting' | 'repo'> & Pick<Partial<Assignment>, 'renews' | 'history' | 'rules' | 'findings' | 'consent'> & { item: WorkItem }): AssignmentRecord {
+  private create(o: Pick<Assignment, 'toilProject' | 'mode' | 'adapter' | 'origin' | 'trigger' | 'waiting' | 'repo'> & Pick<Partial<Assignment>, 'renews' | 'history' | 'rules' | 'findings' | 'consent' | 'withPlan'> & { item: WorkItem }): AssignmentRecord {
     const at = this.o.now();
     const record: AssignmentRecord = {
       id: this.o.newId(),
@@ -869,13 +950,14 @@ export class AssignmentQueue {
       branch: null,
       ...(o.renews ? { renews: o.renews, history: o.history ?? null } : {}),
       ...(o.rules?.length ? { rules: o.rules } : {}),
+      ...(o.withPlan !== undefined ? { withPlan: o.withPlan } : {}),
       ...(o.findings?.length ? { findings: o.findings } : {}),
       ...(o.consent ? { consent: o.consent } : {}),
       transcript: [],
     };
     const who = o.renews
       ? `Renewed by a person in Toil UI from ${o.renews}, on ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}, with what that run left as context.`
-      : o.origin === 'tracker' ? `Queued by the tracker (${o.trigger}); it starts only when a person presses Start.` : `Sent by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.consent ? ', with their yes to the sandbox for this run' : ''}.`;
+      : o.origin === 'tracker' ? `Queued by the tracker (${o.trigger}); it starts only when a person presses Start.` : `Sent by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.withPlan ? ' and plan in the same run' : ''}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.consent ? ', with their yes to the sandbox for this run' : ''}.`;
     record.transcript.push({ at, kind: 'note', title: who });
     this.records.set(record.id, record);
     this.save(record, 'created', null, who);
@@ -923,7 +1005,7 @@ export class AssignmentQueue {
       origin: r.origin,
       stop: r.stop?.reason ?? null,
       pending: r.proposals.filter(pending).length,
-      questions: r.questions.length + (r.ask && !r.ask.answer ? 1 : 0),
+      questions: r.questions.length + (r.ask && !r.ask.answer ? 1 : 0) + (r.interview && !r.interview.answers ? r.interview.questions.length : 0),
     };
   }
 
@@ -960,7 +1042,7 @@ export class AssignmentQueue {
     r.endedAt = this.o.now();
     r.stop = stop;
     if (stop) this.note(r, stop.reason === 'injection' ? 'note' : 'error', stop.message, stop.fix ?? undefined);
-    this.save(r, 'state', previous, stop?.message ?? (r.ask && !r.ask.answer ? `The agent asks: ${r.ask.question}` : state === 'needs-you' ? 'Finished: proposals or questions wait on you.' : 'Finished.'));
+    this.save(r, 'state', previous, stop?.message ?? (r.ask && !r.ask.answer ? `The agent asks: ${r.ask.question}` : r.interview && !r.interview.answers ? `The agent asks ${r.interview.questions.length === 1 ? 'a question' : `${r.interview.questions.length} questions`}.` : state === 'needs-you' ? 'Finished: proposals or questions wait on you.' : 'Finished.'));
   }
 
   /** Starts queued assignments, oldest first, while slots are free. */
@@ -1004,10 +1086,12 @@ export class AssignmentQueue {
         },
         found: (findings) => void (r.findings = findings),
         worktree: (w) => void ((r.worktree = w), this.o.keeper.save(r)),
+        ...(r.mode === 'plan' ? { clarified: this.clarifiedText(r) } : {}),
       });
       if (controller.signal.aborted) throw controller.signal.reason;
       r.live = null;
       r.ask = result.ask ? { question: result.ask.question, options: result.ask.options, at: this.o.now() } : null;
+      r.interview = result.interview?.length ? { questions: result.interview, at: this.o.now() } : null;
       r.summary = result.summary ? { ...result.summary, at: this.o.now() } : null;
       if (result.plan !== undefined) r.plan = result.plan;
       if (result.planUnread !== undefined) r.planUnread = result.planUnread;
