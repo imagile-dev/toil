@@ -236,3 +236,48 @@ Needs more detail, Handed off and Ready. The defaults chosen:
   `JIRA_ACCEPTANCE` in `ui/src/fixtures/work.ts`), and every state still shows: PAY-101 reads Ready, PAY-103 misses
   both story rules, PAY-102's verdict is held to unsure, PAY-107 is not judged yet. The sample's Clarify writes the
   criteria as a checklist and takes a why from the first answer ("…, so that …"), asking for one where none was given.
+
+## From Clarify to Plan on the Backlog
+
+A design review of the Backlog's flow from Clarify to Plan, on the sample, for a builder who isn't necessarily
+technical. The defaults chosen:
+
+- **The sample plays Apply.** The sample's execute answers `jira issue update` with allowWrite as a sample write
+  (`ui/src/fixtures/sample-writes.ts`): it keeps the fields (summary, description and `--field Name=value`, Story Points
+  read as a number) and lays them over the sample's `jira issue search` until the sample closes, so the item, its Ready
+  check, its ticket rules and the Backlog read the rewrite. Every other proposal (a transition, a comment, a review
+  request) is played as applied with nothing run, since the sample keeps no board moves or comments. Both say, in a
+  note, not an error, that it is sample data and nothing left this computer. The label screen still writes nothing in the
+  sample, as before. Real Toil UI is unchanged: the sample write lives only in the fixture's execute and the sample
+  queue's apply hook.
+- **The sample reads a change back at once.** After Apply, the sample queue reloads the Toil project for its next runs,
+  the sample's ticket rules re-read their items when a sample write happened, and the page reloads the Toil project and
+  its rules, with no sync to wait for. The header's "1 change applied since" line stays as it was.
+- **A rewritten item's rules read not judged yet, unless its own check judged that text.** Verdicts are kept by the
+  text they judged, so any change leaves them unjudged. The rewrite's own rules check is kept by the text it judged
+  (`keepRewriteVerdicts`), so applying it word for word carries its verdicts over. The sample inbox's own
+  `agent:clarify` label is left out of the text that check judges, so it matches the item as the Backlog reads it.
+- **Every sample Toil project can run agents.** The sample queue reads all of them, not three, and sample-team gets the
+  first repository its toil project names as its sample repo (`~/src/shop`, with its remote), so its items can be
+  planned, clarified, built and checked.
+- **A bulk press reports one result** (`BulkResult`, `ui/src/model/bulk-start.ts`): one line; the fix beside it only
+  where one fits every failure (Sync now, when each reason names it; Choose an AI agent, when none can be asked); Open
+  it for each item left alone; and each failure's reason, by key and title, under a closed disclosure. Where every
+  failure gives the same first sentence the line says it once ("None started: Toil UI hasn't synced sample-team yet,
+  …"); otherwise it says each has its own reason. It sits in the funnel's flow, not in the sticky picked bar, so it
+  never covers the list. A reason keeps toil's or the server's fix after its message.
+- **Needs more detail counts every item that needs more detail**, the same figure as the list's tally, and says apart
+  the ones whose Clarify waits (a rewrite to apply, your answers, being clarified) and the ones labelled already. This
+  replaces "N to label", which left out the labelled ones and so disagreed with the tally.
+- **A Clarify waits when its newest run is under way, waits on answers, or has a rewrite nobody applied or dismissed**
+  (`clarifyWaits`, `ui/src/assign/start.ts`, shared by the funnel and the bulk Clarify). The step's button opens the
+  first one that waits on the person, through `assignmentHref`, the route the AI agents panel uses; with more than one
+  it says Open the next. The row's mark is a quiet button under the verdict, in place of the label note, and such a row
+  has no checkbox.
+- **Start N is "Plan N with AI agent"**: the step it starts is a plan, and the button names it. Its tooltip names the
+  agent the Toil project starts on (or "the AI agent this Toil project starts on" before the list is read).
+- **Pick from the list and Choose ticket rules are secondary buttons**, as other steps in are. Pick from the list
+  filters the list, then scrolls to its top and focuses it, so the first row to pick is next.
+- **The board opened from the Backlog says where it came from**, as `?from=backlog` on its address: it lights the
+  Backlog tab and its back button says Back to Backlog. Opened any other way it is the Summary's, as before.
+
