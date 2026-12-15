@@ -236,3 +236,58 @@ Needs more detail, Handed off and Ready. The defaults chosen:
   `JIRA_ACCEPTANCE` in `ui/src/fixtures/work.ts`), and every state still shows: PAY-101 reads Ready, PAY-103 misses
   both story rules, PAY-102's verdict is held to unsure, PAY-107 is not judged yet. The sample's Clarify writes the
   criteria as a checklist and takes a why from the first answer ("…, so that …"), asking for one where none was given.
+
+## From Clarify to a pushed branch, as one journey
+
+The agent flow walked end to end on the sample's PAY-107, from Clarify to a code review. Each entry is a default the
+maintainer can overturn.
+
+- **The item page leads with one strip of the four steps** (`ui/src/assign/journey.ts` for the rules,
+  `journey-strip.tsx` for the screen), replacing the grid of equal run cards under the item's raw id. Each step is in one
+  state; a step nobody ran says "Not started" (principle 12); the newest run of a step is where it stands, except that a
+  request the tracker queued and nobody started never hides a run that finished, and a run a person took off the queue
+  or stopped is history. A Clarify that wrote the plan marks Plan "Done by Clarify". A Verify older than the newest
+  Implement reads Not started, since it checked an earlier change. Investigations, renewed runs and older attempts fold
+  under Earlier runs. The board card and the Backlog row are left as they were.
+- **The next action is chosen in one order**: what waits on the person (answers, the rewrite, a suggestion, a plan to
+  keep), then the run under way, then the step after the furthest one reached; a failed step is offered again. After
+  Verify it is the branch: Commit, then Push, then the code review. Send to AI agent stays as a plain button for any
+  step. The drawer carries the same strip, compact, with its run marked.
+- **The start screen opens on the item's next step**, with a done step marked "Done 08:09 · run again" (the clock on
+  the same day, the date on another, both UTC as the rest of the screen).
+- **A next-step button that starts a step running commands opens straight on the yes**, the step, the agent and where
+  it works as one line with Change. The findings are shown on that screen, since the form they used to sit on was
+  skipped. Verify never asks for a repository: it works in the newest Implement's copy and branch, and says so.
+- **The drawer's next step goes under how the run went**, and where that step has run since, it points to it instead
+  ("Verified 08:20. Open the result", as a plain button, so the accent stays on the press that is next). A later run
+  that failed doesn't count: the step is offered again.
+- **Implement says the order in one line**, "Verify, then commit, then push", the current one on an accent tint (a
+  whole surface, not a coloured stroke); Commit or Push carries the accent when it is next.
+- **Verify ends with What's next**: the branch, the commit message word for word before Commit (`commitMessage`,
+  `ui/src/assign/model.ts`, the same function the server commits with), Push with its address on a line of its own, and
+  once pushed a link to open a code review. The link is built from the pushed address for GitHub, GitLab, Bitbucket
+  Cloud, Bitbucket Data Center (`/scm/`) and Azure DevOps (`/_git/`); any other host gets a sentence naming it. Nothing
+  contacts the host to build it (principle 9).
+- **The sample's Verify ends with Implement's branch**, as the real runner's does, and the sample's remote is the
+  https form of the Bitbucket Data Center address its Toil project records
+  (`https://bitbucket.imagile.dev/scm/pay/payments-core.git`), so the sample shows the code review link.
+- **Duplicate work is a warning before the start, not a refusal**: a new Clarify replaces one that still waits (the
+  older one is taken off the queue, stopped, or closed with its rewrite dismissed, and its history says by which run);
+  a Clarify that plans offers to take a queued Plan off the queue, ticked by default; a Plan says a plan was already
+  written; an Implement names an unapplied rewrite and an earlier Implement's uncommitted change. A queued Plan whose
+  item has a plan leads its drawer with Take off the queue, and Start goes plain.
+- **Starting Implement settles what it takes up**: a Clarify or Plan of the same item that waits only on its leftover
+  unknowns (no proposal, question or answer pending) becomes done, with a line in its history.
+- **A finished Clarify reads "Rewrite ready."** in the text colour rather than an amber "Partly done.", its unknowns
+  are "N still unknown", and "Sent. … starts again with your answers." is shown only while the run it started is
+  queued or working.
+- **One name for a waiting rewrite: "rewrite to apply"**, on the item page, the board line, the panel's card and the
+  drawer.
+- **The AI agents button counts tasks, not proposals and questions**: one per run under the panel's Needs you, which
+  now holds the tracker's requests to start too, and a failure until a newer run of the same step replaces it or a
+  person stopped it. The panel's Needs you heading shows the same figure.
+- **Findings move into Run details once a run has ended**; they lead only while it is queued or working.
+- **Another run is named by its step**: "Implement with Codex (working)", and a request nobody started as "a Plan the
+  tracker asked for, which nobody has started".
+- **The start dialog sits above every drawer** (`.feedback-overlay` at 51, over the AI agents panel's 50 and the
+  drawers' 30), and its Continue and Start stick to the bottom of a short screen.
