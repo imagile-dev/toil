@@ -23,7 +23,7 @@
 .assign-needs { color: var(--ink); font-weight: 600; }
 .assign-stop { color: var(--danger); overflow-wrap: anywhere; }
 .assign-inbox { display: grid; gap: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); }
-.assign-inbox h3 { margin: 0; }
+.assign-inbox :is(h3, h4) { margin: 0; }
 .assign-inbox__row span { overflow-wrap: anywhere; }
 .assign-limits summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .assign-limits__form { display: grid; gap: 0.75rem; max-width: 24rem; }
@@ -67,12 +67,12 @@
 .assign-run > .note { margin: 0.25rem 0 0; }
 
 /* "Fix with AI agent" (#657): the rule and what toil found, as label and value pairs. */
-.fix-rule { display: grid; grid-template-columns: minmax(7rem, max-content) 1fr; gap: 0.35rem 1rem; margin: 0; overflow-wrap: anywhere; }
+.fix-rule { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: 0.35rem 1rem; margin: 0; overflow-wrap: anywhere; }
 .fix-rule dt { font-weight: 600; }
-.fix-rule dd { margin: 0; }
+.fix-rule dd { margin: 0; min-width: 0; }
 .fix-rule dd p { margin: 0; }
 .fix-rule dd p + p { margin-top: 0.3rem; }
-@media (max-width: 30rem) { .fix-rule { grid-template-columns: 1fr; } .fix-rule dd { margin-bottom: 0.35rem; } }
+@media (max-width: 30rem) { .fix-rule { grid-template-columns: minmax(0, 1fr); } .fix-rule dd { margin-bottom: 0.35rem; } }
 .assign-form .agent-notice { display: grid; gap: 0.4rem; padding: 0.6rem 0.75rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); }
 .assign-form .agent-notice p { margin: 0; }
 .assign-form .agent-notice summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
@@ -155,6 +155,8 @@
 .assign-pick { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: 0 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
 .assign-pick__label { color: var(--muted); font-size: 0.875rem; }
 .assign-pick__value { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; overflow-wrap: anywhere; }
+/* The consent screen's one line (step, agent, where): running text that wraps between words, not a row of flex items. */
+.assign-pick__value--line { display: block; overflow-wrap: break-word; }
 .assign-pick__note { grid-column: 2 / -1; margin: 0 0 0.25rem; }
 @media (max-width: 30rem) { .assign-pick { grid-template-columns: minmax(0, 1fr) auto; } .assign-pick__label { grid-column: 1 / -1; } .assign-pick__note { grid-column: 1 / -1; } }
 
@@ -178,3 +180,44 @@
 p.rules-check { display: block; }
 .rules-check .btn { vertical-align: middle; }
 .rules-check__missed { margin: 0; }
+
+/* A Clarify that returned its rewrite did its job: the label reads plainly, in the text colour. */
+.agent-outcome--ready { color: var(--ink); }
+/* Verify, then commit, then push: the step that is next carries the accent colour, the others stay quiet. */
+.agent-order { margin: 0; color: var(--muted); }
+.agent-order__now { padding: 0.05rem 0.4rem; border-radius: var(--radius); background: var(--tint-accent); color: var(--ink); font-weight: 600; }
+.assign-message { margin: 0; padding: 0.5rem 0.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875em; }
+/* A step already done, in the start screen's list of steps. */
+.assign-step-done { color: var(--ink); font-weight: 600; }
+/* The start screen's Continue and Start stay in reach on a short phone screen, under a long form. */
+.assign-actions--sticky { position: sticky; bottom: -1px; background: var(--surface); padding-block: 0.5rem; z-index: 1; }
+
+/*
+ * Where an item stands (journey-strip.tsx): four tiles in a row, Clarify to Verify, each filled whole by its state's
+ * tint (never a coloured stroke on one side), two by two on a phone. The drawer's copy is smaller, with its own run
+ * framed all round.
+ */
+.journey { display: grid; gap: 0.75rem; }
+.journey__steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.journey__step { min-width: 0; display: grid; }
+.journey__open { display: grid; align-content: start; gap: 0.1rem; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+a.journey__open:hover { border-color: var(--ink); }
+a.journey__open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.journey__name { font-weight: 600; }
+.journey__state { font-size: 0.85rem; }
+.journey__step--not-started .journey__open { border-style: dashed; background: transparent; }
+.journey__step--not-started .journey__state { color: var(--muted); }
+.journey__step--needs-you .journey__open, .journey__step--waiting-start .journey__open { background: var(--tint-warn); border-color: var(--edge-warn); }
+.journey__step--working .journey__open, .journey__step--queued .journey__open { background: var(--tint-info); border-color: var(--edge-info); }
+.journey__step--done .journey__open { background: var(--tint-ok); border-color: var(--edge-ok); }
+.journey__step--failed .journey__open { background: var(--tint-danger); border-color: var(--edge-danger); }
+.journey__step[aria-current='step'] .journey__open { box-shadow: inset 0 0 0 2px var(--ink); }
+.journey__steps--compact { gap: 0.35rem; }
+.journey__steps--compact .journey__open { padding: 0.3rem 0.45rem; font-size: 0.8rem; }
+.journey__steps--compact .journey__state { font-size: 0.75rem; }
+.journey__next { margin: 0; }
+.journey__review, .journey__failure { margin: 0; }
+.journey__earlier-run { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+@media (max-width: 40rem) {
+  .journey__steps:not(.journey__steps--compact) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

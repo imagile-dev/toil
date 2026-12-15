@@ -351,7 +351,7 @@ export function latestPlanComment(bodies: readonly string[]): { date: string; te
 
 /** Something Toil UI found before a run starts (#697): shown on the card first, and told to the agent as data. */
 export interface Finding {
-  kind: 'blocked' | 'busy' | 'same-files' | 'no-clone' | 'too-big' | 'no-plan' | 'no-change' | 'sandbox-off' | 'instructions';
+  kind: 'blocked' | 'busy' | 'same-files' | 'no-clone' | 'too-big' | 'no-plan' | 'no-change' | 'sandbox-off' | 'instructions' | 'uncommitted' | 'unapplied' | 'replaces' | 'planned';
   /** `stop`: the run can't start until it is settled. `warn`: the person may start anyway, knowing. */
   level: 'stop' | 'warn';
   text: string;
@@ -364,6 +364,11 @@ export interface Finding {
   clone?: { repo: string; url: string };
   /** The items it is about, as OWI ids. */
   items?: string[];
+  /**
+   * The earlier run on the same item it is about, where the start screen offers to act on it: the Clarify a new one
+   * replaces (`replaces`), or the queued Plan a Clarify that plans makes needless (`planned`).
+   */
+  run?: string;
 }
 
 /** A question an agent asked with its `ask` tool (#697): the run stops there, and the answer starts it again. */
@@ -731,6 +736,12 @@ export const ASSIGNMENT_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 
 /** The audit log's actor for an assignment's calls (toil's `actor` option). */
 export const actorOf = (id: string) => `assignment-${id}`.slice(0, 64);
+
+/**
+ * The message a person's Commit records, word for word: the item's key and title, then its address. The drawer shows it
+ * before the press and the server commits with it, so what was read is what was written.
+ */
+export const commitMessage = (item: Pick<WorkItem, 'id' | 'title' | 'url' | 'source'>): string => `${item.source.key}: ${item.title}\n\n${item.url ?? item.id}\n`;
 
 /** A task's branch: `toil/<the item's key>`, in characters git and every shell take as they are. */
 export function branchName(item: Pick<WorkItem, 'id' | 'source'>): string {

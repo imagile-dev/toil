@@ -33,7 +33,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, actorOf, clarifyOf, stepWord, worksInCode, writesPlan, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
+import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, actorOf, clarifyOf, commitMessage, stepWord, worksInCode, writesPlan, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
 import { findingsFor } from '../../src/assign/checks.ts';
 import { AssignError, RunStopped, type RunContext, type RunResult, type Runner } from '../../src/assign/queue.ts';
 import type { Proposal } from '../../src/proposal.ts';
@@ -546,7 +546,7 @@ export function taskActions(o: TaskActionOptions) {
       // The diff a person read is the one that is committed: a folder another run changed since is read again first.
       if (!shown || fresh.diff !== shown.diff) throw new AssignError("The task's folder has changed since this card read it, so the diff you read isn't what would be committed.", "Another run on this item changed it. Open that run's card on the board and commit from there.", 409);
       const messageFile = `${w.folder}.commit-message.txt`;
-      writeFileSync(messageFile, `${item.source.key}: ${item.title}\n\n${item.url ?? item.id}\n`, { mode: 0o600 });
+      writeFileSync(messageFile, commitMessage(item), { mode: 0o600 });
       try {
         const done = await o.git.commit(w, messageFile);
         if (!done.ok) throw new AssignError(done.problem, done.noGit ? 'Install git, or put it on PATH.' : `git commits as you: check that your git has a name and email set (git config --global user.name), or commit in ${slashes(w.folder)} yourself.`, 409);

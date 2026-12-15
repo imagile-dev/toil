@@ -5,7 +5,7 @@
  * nobody has looked yet. One line, because a card that narrates is a card nobody reads; the minutes are in the drawer.
  */
 
-import { ADAPTER_NAME, allApplied, liveLine, modeInfo, pending, writesPlan, type Assignment, type AssignMode } from './model.ts';
+import { ADAPTER_NAME, allApplied, liveLine, modeInfo, pending, rewriteOf, writesPlan, type Assignment, type AssignMode } from './model.ts';
 
 /** Text with its citations as their keys and its whitespace flattened. */
 const flat = (text: string) => text.replace(/\[\[([^\]]+)\]\]/g, (_, id: string) => id.slice(id.indexOf(':') + 1)).replace(/\s+/g, ' ').trim();
@@ -68,8 +68,12 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
     if (a.interview && !a.interview.answers) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks ${count(a.interview.questions.length, 'question', 'questions')}`;
     if (a.stop?.reason === 'injection') return a.stop.message;
     const n = a.proposals.filter(pending).length;
+    // One name for a Clarify's waiting rewrite on every screen: the rewrite to apply.
+    const rewrite = rewriteOf(a);
+    if (rewrite && pending(rewrite)) return 'Rewrite to apply';
     if (n) return `Waiting for you: ${n} to apply`;
-    if (a.questions.length) return `Waiting for you: ${count(a.questions.length, 'question', 'questions')}`;
+    // What a Clarify couldn't settle is still unknown: nobody is being asked anything.
+    if (a.questions.length) return a.mode === 'clarify' ? `${a.questions.length} still unknown` : `Waiting for you: ${count(a.questions.length, 'question', 'questions')}`;
     return 'Waiting for you.';
   }
   if (a.state === 'failed') return a.stop?.message ?? 'It failed.';
@@ -83,13 +87,15 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
 
 /**
  * The step that follows a finished one, for the drawer's one "next" button: Clarify leads to Plan, or to Implement when
- * it planned in the same run; Plan leads to Implement, Implement with a change to Verify. A fix leads nowhere: it only
- * rewrote the item.
+ * it wrote the plan in the same run; Plan leads to Implement once there is a plan to build from, and otherwise to the
+ * plan itself; Implement with a change leads to Verify. A fix leads nowhere: it only rewrote the item. Verify's next
+ * steps are the branch's (commit, push, a code review), which its drawer shows in their own block.
  */
-export function nextStep(a: Pick<Assignment, 'mode' | 'state' | 'rules' | 'ask' | 'branch' | 'stop'> & Partial<Pick<Assignment, 'interview' | 'withPlan'>>): { mode: AssignMode; label: string } | null {
+export function nextStep(a: Pick<Assignment, 'mode' | 'state' | 'rules' | 'ask' | 'branch' | 'stop'> & Partial<Pick<Assignment, 'interview' | 'withPlan' | 'plan'>>): { mode: AssignMode; label: string } | null {
   if (a.rules?.length || a.stop || (a.ask && !a.ask.answer) || (a.interview && !a.interview.answers) || (a.state !== 'done' && a.state !== 'needs-you')) return null;
-  if (a.mode === 'clarify') return writesPlan(a) ? { mode: 'implement', label: 'Implement it' } : { mode: 'plan', label: 'Plan it' };
-  if (a.mode === 'plan') return { mode: 'implement', label: 'Implement it' };
+  const planned = Boolean(a.plan);
+  if (a.mode === 'clarify') return !writesPlan(a) ? { mode: 'plan', label: 'Plan it' } : planned ? { mode: 'implement', label: 'Implement it' } : { mode: 'plan', label: 'Write the plan' };
+  if (a.mode === 'plan') return planned ? { mode: 'implement', label: 'Implement it' } : { mode: 'plan', label: 'Write the plan' };
   if (a.mode === 'implement' && a.branch && (a.branch.files.length > 0 || (a.branch.commits?.length ?? 0) > 0)) return { mode: 'verify', label: 'Verify it' };
   return null;
 }

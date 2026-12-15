@@ -248,7 +248,7 @@ describe('the Clarify button on an item that needs more detail', () => {
     for (let i = 0; i < 200 && !(await api.get(a.id)).proposals.length; i++) await new Promise((r) => setTimeout(r, 5));
     await view();
     said = await note();
-    expect(said.textContent).toContain('Rewrite ready to apply.');
+    expect(said.textContent).toContain('Rewrite to apply.');
     expect(within(said).getByRole('link', { name: 'Open the rewrite' }).getAttribute('href')).toContain(`agent=${a.id}`);
     cleanupView();
     const r = await api.get(a.id);

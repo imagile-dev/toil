@@ -108,8 +108,12 @@ describe('which assignment a card speaks for', () => {
 
 describe('the step that follows', () => {
   it('is the build after a finished plan, and the check after a build that changed something', () => {
-    expect(nextStep(an({ mode: 'plan' }))).toEqual({ mode: 'implement', label: 'Implement it' });
-    expect(nextStep(an({ mode: 'plan', state: 'needs-you' }))).toEqual({ mode: 'implement', label: 'Implement it' });
+    const plan = { storage: 'repo' as const, name: 'plans/PAY-1.md', date: '2026-10-13', text: '# Plan', waiting: null };
+    expect(nextStep(an({ mode: 'plan', plan }))).toEqual({ mode: 'implement', label: 'Implement it' });
+    expect(nextStep(an({ mode: 'plan', state: 'needs-you', plan }))).toEqual({ mode: 'implement', label: 'Implement it' });
+    // A Plan that wrote no plan leaves nothing to build from: the next step is the plan itself (#709).
+    expect(nextStep(an({ mode: 'plan', state: 'needs-you' }))).toEqual({ mode: 'plan', label: 'Write the plan' });
+    expect(nextStep(an({ mode: 'plan', plan: null }))).toEqual({ mode: 'plan', label: 'Write the plan' });
     expect(nextStep(an({ mode: 'implement', branch: branch() }))).toEqual({ mode: 'verify', label: 'Verify it' });
     expect(nextStep(an({ mode: 'implement', branch: branch({ files: [], commits: [{ at: '', commit: null }] }) }))).toEqual({ mode: 'verify', label: 'Verify it' });
   });

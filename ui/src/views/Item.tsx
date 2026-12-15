@@ -20,7 +20,7 @@ import { INSIGHT_LABEL, insights } from '../model/insights.ts';
 import { entry } from '../model/sprint.ts';
 import { useTerm, useTheme } from '../skins.tsx';
 import { usePlain } from '../plain-words.ts';
-import { ItemAssignments } from '../assign/views.tsx';
+import { ItemAssignments } from '../assign/journey-strip.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
 
 const DUPLICATES_HOW = 'Matched on shared words, labels and links, not meaning.';

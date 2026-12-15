@@ -12,7 +12,8 @@
  */
 
 import type { WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, stepWord, worksInCode, type Assignment, type AssignMode, type Finding } from './model.ts';
+import { clock, plannedByClarify } from './journey.ts';
+import { ADAPTER_NAME, pending, rewriteOf, stepWord, worksInCode, type Assignment, type AssignMode, type Finding } from './model.ts';
 
 /** An estimate past this many points, or this many days, is more than one run should take on. */
 export const BIG_POINTS = 8;
@@ -50,6 +51,17 @@ export function tooBig(item: WorkItem, items: ReadonlyMap<string, WorkItem>): st
   return null;
 }
 
+/**
+ * Another run, as a finding names it: the step, then who and how it stands. A request the tracker queued names no agent
+ * yet, and says nobody has started it, rather than "An agent (plan, queued)".
+ */
+export function runWords(a: Pick<Assignment, 'mode' | 'adapter' | 'state' | 'waiting'>): string {
+  const step = stepWord(a.mode);
+  if (a.state === 'queued' && a.waiting === 'start') return `a ${step} the tracker asked for, which nobody has started`;
+  const state = a.state === 'needs-you' ? 'waiting on you' : a.state === 'queued' ? 'queued, not started yet' : a.state;
+  return `${step}${a.adapter ? ` with ${ADAPTER_NAME[a.adapter]}` : ''} (${state})`;
+}
+
 export interface CheckInput {
   item: WorkItem;
   mode: AssignMode;
@@ -80,7 +92,7 @@ export function findingsFor(o: CheckInput): Finding[] {
     });
   }
   const related = relatedTo(o.item, byId);
-  const who = (a: Assignment) => `${a.adapter ? ADAPTER_NAME[a.adapter] : 'An agent'} (${stepWord(a.mode).toLowerCase()}, ${a.state === 'needs-you' ? 'waiting on you' : a.state})`;
+  const who = (a: Assignment) => runWords(a);
   const near = o.others.filter((a) => a.item !== o.item.id && related.has(a.item));
   if (near.length) {
     out.push({
@@ -95,7 +107,7 @@ export function findingsFor(o: CheckInput): Finding[] {
   // still queued, working, or stopped on a question of its own counts.
   const same = o.others.filter((a) => a.item === o.item.id && (a.state === 'queued' || a.state === 'working' || (a.state === 'needs-you' && a.ask)));
   if (same.length) {
-    out.push({ kind: 'busy', level: 'warn', text: `This item already has an agent on it: ${same.map(who).join('; ')}.`, fix: 'Open its card on the board before you start another.', items: [o.item.id] });
+    out.push({ kind: 'busy', level: 'warn', text: `This item already has an agent on it: ${same.map(who).join('; ')}.`, fix: 'Open that run first, from the item or the AI agents panel, before you start another.', items: [o.item.id] });
   }
   if (worksInCode(o.mode) && o.repo) {
     const inRepo = o.others.filter((a) => a.item !== o.item.id && a.repo === o.repo && worksInCode(a.mode) && !near.includes(a));
@@ -112,6 +124,50 @@ export function findingsFor(o: CheckInput): Finding[] {
   if (o.mode !== 'investigate') {
     const big = tooBig(o.item, byId);
     if (big) out.push({ kind: 'too-big', level: 'warn', text: big, fix: o.mode === 'plan' ? 'The plan can split it: read what it proposes before you build.' : 'Plan it first and split it, or give the agent one of its parts.' });
+  }
+  return out;
+}
+
+/** What a Clarify still waits on, as a finding says it; null when it waits on nothing. */
+function clarifyWaitsOn(a: Assignment): string | null {
+  if (a.state === 'queued') return 'still queued';
+  if (a.state === 'working') return 'still working';
+  if (a.state !== 'needs-you') return null;
+  if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return 'waiting on your answers';
+  const r = rewriteOf(a);
+  return r && pending(r) ? 'waiting with a rewrite to apply' : null;
+}
+
+/**
+ * What the item's own runs say before another step starts on it (finished ones included, which `findingsFor` never
+ * sees): duplicate work a person would want to know about first. Starting Clarify again replaces the one that still
+ * waits; a Clarify that plans makes a queued Plan needless; a plan already written; and, before Implement, a rewrite
+ * nobody has applied or a finished Implement whose change nobody has committed. All warnings: the person may start
+ * anyway. `runs` are the item's runs, newest first, without the one being started.
+ */
+export function stepFindings(o: { item: WorkItem; mode: AssignMode; withPlan?: boolean; runs: readonly Assignment[]; now: string }): Finding[] {
+  const out: Finding[] = [];
+  const live = o.runs.filter((a) => a.item === o.item.id && !a.renewedBy);
+  const at = (a: Assignment) => clock(a.endedAt ?? a.createdAt, o.now);
+  const clarify = live.find((a) => a.mode === 'clarify' && !a.rules?.length);
+  if (o.mode === 'clarify') {
+    const waits = clarify ? clarifyWaitsOn(clarify) : null;
+    if (clarify && waits) out.push({ kind: 'replaces', level: 'warn', text: `This replaces the Clarify from ${clock(clarify.createdAt, o.now)}, which is ${waits}: starting this one takes it off.`, fix: 'Open that one instead to carry on with it.', items: [o.item.id], run: clarify.id });
+    const queued = o.withPlan ? live.find((a) => a.mode === 'plan' && a.state === 'queued') : undefined;
+    if (queued) out.push({ kind: 'planned', level: 'warn', text: `A Plan is queued for ${o.item.source.key}${queued.waiting === 'start' ? ', asked for by the tracker' : ''}. This Clarify writes the plan in the same run, so the queued Plan would write it twice.`, fix: 'Take it off the queue below, or leave it.', items: [o.item.id], run: queued.id });
+  }
+  if (o.mode === 'plan') {
+    const planned = live.find((a) => plannedByClarify(a) || (a.mode === 'plan' && a.state !== 'failed' && Boolean(a.plan)));
+    if (planned) out.push({ kind: 'planned', level: 'warn', text: planned.mode === 'clarify' ? `A plan was already written by Clarify ${at(planned)}.` : `${o.item.source.key} already has a plan, written ${at(planned)}.`, fix: 'Plan again only to replace it.', items: [o.item.id], run: planned.id });
+  }
+  if (o.mode === 'implement') {
+    const r = clarify ? rewriteOf(clarify) : null;
+    if (clarify && r && pending(r)) out.push({ kind: 'unapplied', level: 'warn', text: "The rewrite isn't applied to the item yet: apply it first, or implement from the plan anyway.", fix: 'Its Clarify has Apply.', items: [o.item.id], run: clarify.id });
+    const built = live.find((a) => a.mode === 'implement' && (a.state === 'done' || a.state === 'needs-you') && Boolean(a.branch?.files.length));
+    if (built) {
+      const n = built.branch!.files.length;
+      out.push({ kind: 'uncommitted', level: 'warn', text: `Implement finished ${at(built)} and left ${n === 1 ? 'one changed file' : `${n} changed files`} on ${built.branch!.name}, not committed. Another Implement works in the same folder, on top of them.`, fix: 'Open that run to read and commit the change first, or start anyway.', items: [o.item.id], run: built.id });
+    }
   }
   return out;
 }

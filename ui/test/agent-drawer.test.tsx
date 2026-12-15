@@ -208,9 +208,10 @@ describe('a finished plan', () => {
     // The task's folder is one step in, under Run details.
     expect(aside.querySelector('[data-assignment-run]:not([open]) [data-agent-folder]')!.textContent).toMatch(/^The task's own folder on this computer:/);
     await userEvent.click(build);
-    // The press named the step, so the dialog is titled for it and shows it as one line, with Change for the rest.
-    const dialog = await screen.findByRole('dialog', { name: 'Implement PAY-101' });
-    expect(dialog.querySelector('[data-assign-step="implement"]')).not.toBeNull();
+    // The press settled the step, the agent and the repository, so the dialog opens on the yes, with them as one line and Change for the rest.
+    const dialog = await screen.findByRole('dialog', { name: 'Before Codex starts' });
+    expect(dialog.querySelector('[data-consent-line]')!.textContent).toMatch(/^StartsImplement · Codex · payments-core/);
+    expect(within(dialog).getByRole('button', { name: /Start in the sandbox/ })).toBeTruthy();
     expect(within(dialog).queryByRole('radiogroup', { name: /What should it do|Step/ })).toBeNull();
     // Opening it once is having seen it: the card goes quiet, since nothing is left to do on a plan that is kept.
     expect(document.querySelector(`[data-card-agent][data-agent-open="${SAMPLE_IDS.plan}"]`)).toBeNull();
@@ -219,12 +220,15 @@ describe('a finished plan', () => {
   it('keeps Apply the one accent control while a proposal still waits: the next step is a plain button until then', async () => {
     await open(drawerAt(SAMPLE_IDS.proposals), { assignments: fixtureAssignments({ delay: 0 }) });
     const aside = await screen.findByRole('complementary', undefined, { timeout: 4000 });
+    // This Plan wrote no plan, so the next step is the plan, never Implement from nothing (#709).
     const next = await waitFor(() => {
-      const n = aside.querySelector<HTMLElement>('[data-agent-next="implement"]');
+      const n = aside.querySelector<HTMLElement>('[data-agent-next="plan"]');
       expect(n).not.toBeNull();
       return n!;
     });
-    const build = within(next).getByRole('button', { name: /^Implement it/ });
+    expect(aside.querySelector('[data-agent-next="implement"]')).toBeNull();
+    expect(aside.querySelector('[data-plan-line="none"]')!.textContent).toBe('Build plan: not written by this run, so there is nothing to implement from yet.');
+    const build = within(next).getByRole('button', { name: /^Write the plan/ });
     expect(build.querySelector('[data-agent-mark]')).not.toBeNull();
     expect(build.classList.contains('btn--accent')).toBe(false);
     const accents = [...aside.querySelectorAll<HTMLElement>('.btn--accent')];
@@ -271,8 +275,11 @@ describe('the step after a plan', () => {
     await open(drawerAt(SAMPLE_IDS.plan), { assignments: api });
     const aside = await drawer('Tokenise card numbers at the edge');
     await userEvent.click(within(aside.querySelector<HTMLElement>('[data-agent-next="implement"]')!).getByRole('button', { name: /^Implement it/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Implement PAY-101' });
-    const repos = within(dialog).getByRole('radiogroup', { name: 'Repository to work in' });
+    // The next step opens straight on its yes, the step, the agent and the repository as one line.
+    const dialog = await screen.findByRole('dialog', { name: 'Before Codex starts' });
+    expect(dialog.querySelector('[data-consent-line]')!.textContent).toMatch(/^StartsImplement · Codex · ledger-api/);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change the step, the agent or the repository' }));
+    const repos = within(screen.getByRole('dialog')).getByRole('radiogroup', { name: 'Repository to work in' });
     expect(within(repos).getAllByRole('radio').map((r) => [(r as HTMLInputElement).value, (r as HTMLInputElement).checked])).toEqual([['payments-core', false], ['ledger-api', true]]);
   }, 20_000);
 });
@@ -370,7 +377,7 @@ describe('a finished build', () => {
     const to = aside.querySelector<HTMLElement>('[data-push-to]')!;
     expect(to.textContent).toContain(SAMPLE_REMOTE.replace(/^https:\/\//, ''));
     await user.click(within(to).getByRole('button', { name: 'Push' }));
-    await waitFor(() => expect(aside.querySelector('[data-pushed]')?.textContent).toMatch(/^Pushed .* to /));
+    await waitFor(() => expect(aside.querySelector('[data-pushed]')?.textContent).toMatch(/^Pushed .* to:/));
     expect(aside.querySelector('[data-push-to]')).toBeNull();
     expect(aside.querySelector('[data-agent-next="verify"]')).not.toBeNull();
   }, 20_000);

@@ -82,6 +82,7 @@ import {
 import { staleness, type Fingerprint, type Staleness } from '../fingerprint.ts';
 import { sourceLabel } from '../format.ts';
 import { RULE_REF, rewrittenItem, type RewriteJudgement, type RuleFound } from '../rules.ts';
+import { stepFindings } from './checks.ts';
 
 /** The most rules of one standard one fix may name: more than any built-in standard has, few enough to read in one prompt. */
 const MAX_FIX_RULES = 12;
@@ -418,9 +419,45 @@ export class AssignmentQueue {
       const task = await this.o.task?.(toilProject);
       if (!task?.sandbox) out.push({ kind: 'sandbox-off', level: 'stop', text: `${stepWord(mode)} runs the project's own commands, and that is off for ${toilProject}.`, fix: `Turn on "Let an agent build and test in a sandbox" for ${toilProject} under Settings, Toil projects, AI agents, then start it again.` });
     }
-    if (!this.o.findings) return out;
-    const others = [...this.records.values()].filter((r) => r.toilProject === toilProject && r.id !== except && (r.state === 'queued' || r.state === 'working' || r.state === 'needs-you')).map((r) => this.summary(r));
-    return [...out, ...(await this.o.findings({ toilProject, item, mode, repo, others, ...(withPlan !== undefined ? { withPlan } : {}) }))];
+    // The item's own runs, finished ones too: a Clarify this one replaces, a plan already written, a change not committed.
+    const runs = [...this.records.values()].filter((r) => r.toilProject === toilProject && r.item === item.id && r.id !== except).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((r) => this.summary(r));
+    const own = stepFindings({ item, mode, runs, now: this.o.now(), ...(withPlan !== undefined ? { withPlan } : {}) });
+    if (!this.o.findings) return [...out, ...own];
+    // A run one of those findings is about is said there, so it isn't said again as "an agent on this item".
+    const about = new Set(own.flatMap((f) => (f.run ? [f.run] : [])));
+    const others = [...this.records.values()].filter((r) => r.toilProject === toilProject && r.id !== except && !about.has(r.id) && (r.state === 'queued' || r.state === 'working' || r.state === 'needs-you')).map((r) => this.summary(r));
+    return [...out, ...own, ...(await this.o.findings({ toilProject, item, mode, repo, others, ...(withPlan !== undefined ? { withPlan } : {}) }))];
+  }
+
+  /**
+   * What starting a step does to the item's other runs, said in each one's history: a new Clarify replaces one that
+   * still waits (taken off the queue, stopped, or closed with its rewrite dismissed), and an Implement takes up the plan
+   * of a Clarify or Plan that waits on nothing but its leftover questions, so neither is left saying "Needs you".
+   */
+  private supersede(r: AssignmentRecord) {
+    const mine = [...this.records.values()].filter((x) => x.toilProject === r.toilProject && x.item === r.item && x.id !== r.id && !x.renewedBy);
+    if (r.mode === 'clarify' && !r.rules?.length) {
+      for (const x of mine.filter((m) => m.mode === 'clarify' && !m.rules?.length)) {
+        const why = `Replaced by a newer Clarify, ${r.id}.`;
+        if (x.state === 'queued') this.end(x, 'failed', { reason: 'cancelled', message: why, fix: null });
+        else if (x.state === 'working') this.running.get(x.id)?.abort('cancelled');
+        else if (x.state === 'needs-you') {
+          for (const p of x.proposals) if (pending(p)) p.status = 'dismissed';
+          this.note(x, 'note', why);
+          const previous = x.state;
+          x.state = 'done';
+          this.save(x, 'state', previous, why);
+        }
+      }
+    }
+    if (r.mode === 'implement') {
+      for (const x of mine.filter((m) => (m.mode === 'clarify' || m.mode === 'plan') && m.state === 'needs-you' && !m.proposals.some(pending) && !(m.ask && !m.ask.answer) && !(m.interview && !m.interview.answers) && m.stop?.reason !== 'injection')) {
+        const why = `Its plan was taken up by Implement, ${r.id}.`;
+        this.note(x, 'note', why);
+        x.state = 'done';
+        this.save(x, 'state', 'needs-you', why);
+      }
+    }
   }
 
   /** Every assignment, in every toil project: the People view and #307 read this. */
@@ -494,6 +531,7 @@ export class AssignmentQueue {
     const repo = await this.repoOf(req.toilProject, req.mode, req.repo, Boolean(rules), withPlan);
     const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true, undefined, withPlan);
     const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, origin: 'person', trigger: null, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(worksInCode(req.mode) ? { consent: { at: this.o.now() } } : {}) });
+    this.supersede(this.records.get(record.id)!);
     this.pump();
     return this.summary(this.records.get(record.id)!);
   }
@@ -543,6 +581,7 @@ export class AssignmentQueue {
     r.adapter = chosen;
     r.waiting = 'slot';
     this.note(r, 'note', `Started from the inbox by a person in Toil UI, on ${ADAPTER_NAME[chosen]}.`);
+    this.supersede(r);
     this.save(r, 'state', r.state, 'Started by a person; waiting for a free slot.');
     this.pump();
     return this.summary(r);

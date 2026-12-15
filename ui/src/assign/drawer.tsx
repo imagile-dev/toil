@@ -42,8 +42,10 @@ import { AGENT_SETTINGS_HREF, dateTime, day, peekHref, shortKey, sourceLabel, un
 import { usePlain } from '../plain-words.ts';
 import { matches, typingIn } from '../shortcuts.ts';
 import { nextStep, stepLabel } from './card.ts';
+import { DrawerJourney } from './journey-strip.tsx';
+import { clock, journey, plannedByClarify, remoteHost, reviewUrl, stepStateText } from './journey.ts';
 import { useAssignmentRecord, useAssignments } from './live.ts';
-import { ADAPTER_NAME, MAX_INTERVIEW_ANSWER, OUTCOME_LABEL, PLAN_STORAGE_INFO, answerWords, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, pending, renewRefusal, rewriteOf, runMs, runText, worksInCode, writesPlan, type Assignment, type AssignmentRecord, type AssignMode, type Branch, type InterviewAnswer, type InterviewQuestion, type Plan, type TranscriptEntry } from './model.ts';
+import { ADAPTER_NAME, MAX_INTERVIEW_ANSWER, commitMessage, OUTCOME_LABEL, PLAN_STORAGE_INFO, answerWords, applyResultText, liveLine, modeInfo, noteRepeatsQuestion, pending, renewRefusal, rewriteOf, runMs, runText, worksInCode, writesPlan, type Assignment, type AssignmentRecord, type AssignMode, type Branch, type InterviewAnswer, type InterviewQuestion, type Plan, type TranscriptEntry } from './model.ts';
 import { AssignedCard, CheckAgain } from './proposals.tsx';
 import { RulesCheckLine, checkFor, missedRuleLines } from './rules-check.tsx';
 import { markSeen } from './seen.ts';
@@ -164,11 +166,22 @@ export function AgentDrawer({ id }: { id: string }) {
   return <Loaded a={record} reload={reload} reread={reread} problem={problem} />;
 }
 
+/** A step that ran, as the line that points to it says it. */
+const PAST: Record<AssignMode, string> = { clarify: 'Clarified', plan: 'Planned', implement: 'Implemented', verify: 'Verified', investigate: 'Investigated' };
+/** What the next-step button starts, for its tooltip. */
+const NEXT_TIP: Record<AssignMode, string> = {
+  clarify: 'An agent reads the item and asks what it leaves open.',
+  plan: 'An agent writes the build plan from the item, its links and the code.',
+  implement: 'An agent builds it from this plan, in a copy of the code of its own.',
+  verify: 'An agent builds, tests and tries out what the branch holds.',
+  investigate: 'An agent reads around the item and reports.',
+};
+
 function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRecord; reload: () => void; reread: () => Promise<void>; problem: string | null }) {
   const { assignments, now, byId, preview } = useData();
   const api = assignments!;
   const plain = usePlain();
-  const { reload: reloadList } = useAssignments(a.toilProject);
+  const { reload: reloadList, list } = useAssignments(a.toilProject);
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -227,6 +240,14 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
   };
   const sample = preview ? ' This is sample data, so nothing was written anywhere.' : '';
   const following = nextStep(a);
+  // Where the item stands: the step after this one may have run already, and then the drawer says so rather than offer it again.
+  const j = journey(list?.assignments ?? [], a.item);
+  const after = following ? (j.steps.find((s) => s.step === following.mode) ?? null) : null;
+  // A later run that failed doesn't count: the step is offered again.
+  const takenUp = after?.run && after.run.id !== a.id && after.run.createdAt > a.createdAt && after.state !== 'failed' ? after : null;
+  // A Plan still queued for an item that has a plan already (a Clarify wrote it): taking it off is the likely press.
+  const planned = a.mode === 'plan' && a.state === 'queued' ? (list?.assignments.find((x) => x.item === a.item && x.id !== a.id && (plannedByClarify(x) || (x.mode === 'plan' && Boolean(x.plan) && x.state !== 'failed'))) ?? null) : null;
+  const verified = a.mode === 'implement' && j.steps[3]!.state === 'done' && Boolean(j.steps[3]!.run && j.steps[3]!.run.createdAt > a.createdAt);
   const refused = renewRefusal(a);
   const canRenew = Boolean(a.stale && !refused);
   // The rewrite of the item, and how it stands against the ticket rules: each rule it misses is also still unknown.
@@ -312,6 +333,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
           </span>{' '}
           <span>{a.origin === 'tracker' ? `queued by the tracker (${a.trigger})` : 'started by you'}</span>
         </p>
+        <DrawerJourney item={a.item} current={a.id} />
         {a.rules?.length ? (
           <p data-assignment-rule="">
             To meet {a.rules.length === 1 ? 'the ticket rule' : 'the ticket rules'}{' '}
@@ -342,14 +364,24 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
           </p>
         )}
 
+        {planned && (
+          <p className="assign-lead" data-already-planned={planned.id}>
+            {planned.mode === 'clarify' ? 'A plan was already written by Clarify' : 'A plan was already written'} {clock(planned.endedAt ?? planned.createdAt, now)}. Take this one off the queue, unless you want the plan written again.
+          </p>
+        )}
         <div className="assign-actions">
+          {inRun && planned && (
+            <Button className="btn btn--accent" onPress={() => act('head', 'Taken off the queue.', () => api.cancel(a.id))} isDisabled={busy} data-agent-stop-run="">
+              Take off the queue
+            </Button>
+          )}
           {waitingStart && (
-            <Button className="btn btn--accent" onPress={() => setStarting(true)} isDisabled={busy}>
+            <Button className={planned ? 'btn' : 'btn btn--accent'} onPress={() => setStarting(true)} isDisabled={busy}>
               <AgentMark />
               Start…
             </Button>
           )}
-          {inRun && (
+          {inRun && !planned && (
             <Button className="btn" onPress={() => act('head', a.state === 'working' ? 'Stopping it.' : 'Taken off the queue.', () => api.cancel(a.id))} isDisabled={busy} data-agent-stop-run="">
               {a.state === 'working' ? 'Stop' : 'Take off the queue'}
             </Button>
@@ -390,7 +422,8 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
           />
         )}
         {/* Once the answer is in, the form is gone, and what came of it is said where the form was. */}
-        {!asked && <Outcome said={said} at="ask" />}
+        {/* "Sent" is true only until the run comes back; after that the drawer shows what came of it. */}
+        {!asked && (inRun || said?.ok === false) && <Outcome said={said} at="ask" />}
         {interview && (
           <InterviewForm
             a={a}
@@ -411,7 +444,7 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
             }
           />
         )}
-        {!interview && <Outcome said={said} at="interview" />}
+        {!interview && (inRun || said?.ok === false) && <Outcome said={said} at="interview" />}
 
         {a.summary && !inRun && (
           <section className="agent-summary" aria-labelledby="agent-summary" data-agent-summary={a.summary.outcome}>
@@ -419,7 +452,12 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
               How {who} says it went
             </h3>
             <p>
-              <strong className={`agent-outcome agent-outcome--${a.summary.outcome}`}>{OUTCOME_LABEL[a.summary.outcome]}.</strong>
+              {/* A Clarify that came back with its rewrite did its job: what it couldn't settle is listed below as still unknown, not a partial failure. */}
+              {clarifying && rewrite && a.summary.outcome === 'partial' ? (
+                <strong className="agent-outcome agent-outcome--ready">Rewrite ready.</strong>
+              ) : (
+                <strong className={`agent-outcome agent-outcome--${a.summary.outcome}`}>{OUTCOME_LABEL[a.summary.outcome]}.</strong>
+              )}
             </p>
             <AnswerText text={a.summary.text} chips />
             {a.summary.toCheck.length > 0 && (
@@ -436,6 +474,29 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
             )}
           </section>
         )}
+
+        {following &&
+          (takenUp ? (
+            // The next step ran already: the drawer goes to it, rather than offer to run it twice.
+            <p className="agent-next" data-agent-next-taken={takenUp.run!.id}>
+              {takenUp.state === 'done' ? `${PAST[following.mode]} ${clock(takenUp.at ?? takenUp.run!.createdAt, now)}.` : `${modeInfo(following.mode, plain.on).label}: ${stepStateText(takenUp, now).toLowerCase()}.`}{' '}
+              <NavButton href={assignmentHref(a.toilProject, takenUp.run!.id)} size="sm" data-agent-open={takenUp.run!.id}>
+                {takenUp.state === 'done' ? 'Open the result' : 'Open it'}
+              </NavButton>
+            </p>
+          ) : (
+            <div className="assign-actions agent-next" data-agent-next={following.mode}>
+              {/* While a proposal still waits, Apply is the one accent control; the step after it is a plain button until then. */}
+              <Tipped tip={NEXT_TIP[following.mode]}>
+                <Button className={open.length > 0 ? 'btn' : 'btn btn--accent'} onPress={() => setNext(following.mode)} isDisabled={busy}>
+                  <AgentMark />
+                  {following.label}…<span className="sr-only"> {modeInfo(following.mode, plain.on).label} {a.itemTitle}</span>
+                </Button>
+              </Tipped>
+            </div>
+          ))}
+        {/* The step that follows works in the repository this one did, and opens on its yes where the rest is settled. */}
+        {next && <AssignModal item={{ id: a.item, title: a.itemTitle }} mode={next} repo={a.repo} direct isOpen onOpenChange={(o) => !o && setNext(null)} />}
 
         {proposalsFirst && proposals}
         {proposalsFirst && a.state === 'needs-you' && !asked && !interview && !unsettled && <div className="assign-actions assign-actions--after">{markReviewed('reviewed')}</div>}
@@ -484,7 +545,8 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
 
         {!proposalsFirst && proposals}
 
-        {a.findings && a.findings.length > 0 && (
+        {/* Before and during the run, what was found before the start is worth reading; once it has ended, it is a detail of the run. */}
+        {a.findings && a.findings.length > 0 && inRun && (
           <section className="agent-part assign-found" aria-labelledby="agent-found">
             <h3 id="agent-found">What Toil UI found before the start</h3>
             <Findings findings={a.findings} />
@@ -500,9 +562,12 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
           />
         )}
 
-        {a.branch && (
+        {a.branch && !(a.mode === 'verify' && inRun) && (
           <BranchPart
             branch={a.branch}
+            step={a.mode}
+            verified={verified}
+            message={item ? commitMessage(item) : null}
             busy={busy}
             said={said}
             {...(api.commit ? { onCommit: () => act('commit', (after) => `Committed on ${after.branch?.name ?? a.branch!.name}.${sample}`, () => api.commit!(a.id)) } : {})}
@@ -514,20 +579,6 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
             Its work is on <code>{a.worktree.branch}</code>, in a copy of {a.worktree.repo} of its own.
           </p>
         )}
-
-        {following && (
-          <div className="assign-actions agent-next" data-agent-next={following.mode}>
-            {/* While a proposal still waits, Apply is the one accent control; the step after it is a plain button until then. */}
-            <Tipped tip={following.mode === 'implement' ? 'An agent builds it from this plan, in a copy of the code of its own.' : 'An agent builds, tests and tries out what the branch holds.'}>
-              <Button className={open.length > 0 ? 'btn' : 'btn btn--accent'} onPress={() => setNext(following.mode)} isDisabled={busy}>
-                <AgentMark />
-                {following.label}…<span className="sr-only"> {modeInfo(following.mode, plain.on).label} {a.itemTitle}</span>
-              </Button>
-            </Tipped>
-          </div>
-        )}
-        {/* The step that follows works in the repository this one did, not whichever the toil project lists first. */}
-        {next && <AssignModal item={{ id: a.item, title: a.itemTitle }} mode={next} repo={a.repo} isOpen onOpenChange={(o) => !o && setNext(null)} />}
 
         {(a.renews || a.renewedBy) && (
           <p className="note">
@@ -668,6 +719,12 @@ function Loaded({ a, reload: reloadRecord, reread, problem }: { a: AssignmentRec
             </div>
           )}
           {a.consent && <p className="note">You agreed to its sandbox {dateTime(a.consent.at)}.</p>}
+          {a.findings && a.findings.length > 0 && !inRun && (
+            <section className="assign-found" aria-labelledby="agent-found" data-run-findings="">
+              <h4 id="agent-found">What Toil UI found before the start</h4>
+              <Findings findings={a.findings} />
+            </section>
+          )}
           {a.stale && (
             <p className="note" data-stale-why="">
               Out of date: {a.stale.text}.
@@ -707,7 +764,7 @@ function PlanLine({ a }: { a: AssignmentRecord }) {
   if (!plan)
     return (
       <p className="note" data-plan-line="none">
-        Build plan: not written by this run.
+        Build plan: not written by this run, so there is nothing to implement from yet.
       </p>
     );
   const where = PLAN_STORAGE_INFO[plan.storage].label.toLowerCase();
@@ -1035,19 +1092,52 @@ function PlanPart({ a, busy, said, onKeep }: { a: AssignmentRecord; busy: boolea
   );
 }
 
-/** The branch an Implement step made: what changed, the diff one press in, and the presses that commit it and push it. Its folder is in Run details. */
-function BranchPart({ branch: b, busy, said, onCommit, onPush }: { branch: Branch; busy: boolean; said: Said | null; onCommit?: () => void; onPush?: () => void }) {
+/**
+ * The branch a code step left: what changed, the diff one press in, and the presses that commit it and push it, in
+ * order. On Implement it leads with that order (verify, then commit, then push), the current step marked. On Verify it is
+ * "What's next": the last step of the four hands the branch back to the person, with the commit message shown before the
+ * press that records it and, once pushed, the way to open a code review on the host. Its folder is in Run details.
+ */
+function BranchPart({ branch: b, step, verified, message, busy, said, onCommit, onPush }: { branch: Branch; step: AssignMode; verified: boolean; message: string | null; busy: boolean; said: Said | null; onCommit?: () => void; onPush?: () => void }) {
   const commits = b.commits ?? [];
   const last = commits.at(-1);
   // Commit is offered only for a change the diff shows whole: anything cut or left out would be committed unread.
   const unread = b.cut ? 'The changes are too long to show whole here' : b.hidden.length ? `Part of the change isn't shown here (${b.hidden.join(', ')})` : b.diff === null && b.files.length ? "The changes couldn't be read" : null;
+  const verify = step === 'verify';
+  const changed = b.files.length > 0 || commits.length > 0;
+  // Which of verify, commit and push is next: the one press marked in the accent colour.
+  const now = !changed ? null : step === 'implement' && !verified ? 'verify' : b.files.length > 0 ? 'commit' : !b.pushed && b.remote ? 'push' : null;
+  const review = b.pushed ? reviewUrl(b.pushed.remote, b.name) : null;
   return (
-    <section className="agent-part" aria-labelledby="assign-branch" data-agent-branch="">
-      <h3 id="assign-branch">
-        Branch <code>{b.name}</code>
-      </h3>
+    <section className="agent-part" aria-labelledby="assign-branch" data-agent-branch="" data-branch-step={step}>
+      {verify ? (
+        <>
+          <h3 id="assign-branch">What's next</h3>
+          <p className="note">
+            Branch <code>{b.name}</code>, in Implement's copy of {b.repo}.
+          </p>
+        </>
+      ) : (
+        <h3 id="assign-branch">
+          Branch <code>{b.name}</code>
+        </h3>
+      )}
+      {step === 'implement' && changed && (
+        <p className="agent-order" data-agent-order={now ?? 'done'}>
+          {(['verify', 'commit', 'push'] as const).map((w, i) => (
+            <Fragment key={w}>
+              {i > 0 && ', then '}
+              <span className={w === now ? 'agent-order__now' : undefined} aria-current={w === now ? 'step' : undefined}>
+                {i === 0 ? 'Verify' : w}
+              </span>
+            </Fragment>
+          ))}
+        </p>
+      )}
       <p>
-        {b.files.length === 0 ? 'No uncommitted change' : b.files.length === 1 ? 'One changed file, not committed' : `${b.files.length} changed files, not committed`}, in a copy of {b.repo} of its own{b.onBranch ? '' : `, which is not on ${b.name} now`}.
+        {b.files.length === 0 ? 'No uncommitted change' : b.files.length === 1 ? 'One changed file, not committed' : `${b.files.length} changed files, not committed`}
+        {verify ? '' : `, in a copy of ${b.repo} of its own`}
+        {b.onBranch ? '' : `, which is not on ${b.name} now`}.
       </p>
       {b.files.length > 0 && (
         <ul className="agent-check-list agent-files">
@@ -1080,13 +1170,24 @@ function BranchPart({ branch: b, busy, said, onCommit, onPush }: { branch: Branc
           </p>
         ) : (
           onCommit && (
-            <div className="assign-actions">
-              <Tipped tip="Commit: records this change on the task's branch, on this computer only. Nothing leaves it.">
-                <Button className="btn" onPress={onCommit} isDisabled={busy} data-commit="">
-                  Commit
-                </Button>
-              </Tipped>
-            </div>
+            <>
+              {message && (
+                // What the press records, word for word, before the press.
+                <div className="agent-where" data-commit-message="">
+                  <p className="note">Commit records it on this computer, with this message:</p>
+                  <pre className="assign-message">
+                    <code>{message.trimEnd()}</code>
+                  </pre>
+                </div>
+              )}
+              <div className="assign-actions">
+                <Tipped tip="Commit: records this change on the task's branch, on this computer only. Nothing leaves it.">
+                  <Button className={now === 'commit' ? 'btn btn--accent' : 'btn'} onPress={onCommit} isDisabled={busy} data-commit="">
+                    Commit
+                  </Button>
+                </Tipped>
+              </div>
+            </>
           )
         ))}
       {/* Said here whether or not Commit is still on screen: after a commit the button is gone, and its outcome stays where it was. */}
@@ -1109,21 +1210,35 @@ function BranchPart({ branch: b, busy, said, onCommit, onPush }: { branch: Branc
         </p>
       )}
       {b.pushed ? (
-        <p className="note" data-pushed="">
-          Pushed {dateTime(b.pushed.at)} to <Url value={b.pushed.remote} what="the remote" />.
-        </p>
+        <div className="agent-where" data-pushed="">
+          <p className="note">Pushed {dateTime(b.pushed.at)} to:</p>
+          <Url value={b.pushed.remote} what="the remote" />
+          {review ? (
+            <p>
+              <ExternalLink href={review} data-review-link="">
+                Open a code review
+              </ExternalLink>
+            </p>
+          ) : (
+            <p className="note" data-review-how="">
+              Open a code review for <code>{b.name}</code> on {remoteHost(b.pushed.remote)}, from the repository's page there.
+            </p>
+          )}
+        </div>
       ) : (
         commits.length > 0 &&
         b.files.length === 0 &&
         (b.remote ? (
           <div className="agent-push" data-push-to="">
+            {/* The address on a line of its own, so a narrow drawer keeps its Copy on screen. */}
             <p>
-              Push sends <code>{b.name}</code> to <Url value={b.remote} what="the remote" />, with your own git and its sign-in.
+              Push sends <code>{b.name}</code> to this address, with your own git and its sign-in:
             </p>
+            <Url value={b.remote} what="the remote" />
             {onPush && (
               <div className="assign-actions">
                 <Tipped tip="Push: sends the branch to the address shown, so others can see it and a code review can be opened.">
-                  <Button className="btn" onPress={onPush} isDisabled={busy} data-push="">
+                  <Button className={now === 'push' ? 'btn btn--accent' : 'btn'} onPress={onPush} isDisabled={busy} data-push="">
                     Push
                   </Button>
                 </Tipped>

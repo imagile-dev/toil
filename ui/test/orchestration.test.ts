@@ -466,12 +466,15 @@ describe('the checks before a run', () => {
     const far = { ...item('corp-jira:PAY-102'), parent: null, links: [], children: [] } as WorkItem;
     const a = (over: Partial<Assignment>): Assignment => ({ id: 'a', toilProject: 'card-payments', item: sibling.id, itemTitle: '', mode: 'implement', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: 'payments-core', createdAt: '', startedAt: null, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null, ...over });
     const kinds = (o: Assignment[], mode: 'plan' | 'implement' = 'implement') => findingsFor({ item: mine, mode, items: [mine, sibling, far], others: o, repo: 'payments-core' }).map((f) => f.text);
-    expect(kinds([a({})])).toEqual(['Another agent is on a related item: Codex (implement, working) on PAY-101.']);
-    expect(kinds([a({ item: mine.id, state: 'needs-you', mode: 'plan', ask: { question: 'Round or refuse?', options: [], at: '2026-12-14T10:00:00Z' } })])).toEqual(['This item already has an agent on it: Codex (plan, waiting on you).']);
+    expect(kinds([a({})])).toEqual(['Another agent is on a related item: Implement with Codex (working) on PAY-101.']);
+    expect(kinds([a({ item: mine.id, state: 'needs-you', mode: 'plan', ask: { question: 'Round or refuse?', options: [], at: '2026-12-14T10:00:00Z' } })])).toEqual(['This item already has an agent on it: Plan with Codex (waiting on you).']);
     // A plan that finished and waits for its review is what Build follows, so it is not in the way.
     expect(kinds([a({ item: mine.id, state: 'needs-you', mode: 'plan' })])).toEqual([]);
-    expect(kinds([a({ item: far.id })])).toEqual(['Another agent is working in payments-core: Codex (implement, working) on PAY-102.']);
+    expect(kinds([a({ item: far.id })])).toEqual(['Another agent is working in payments-core: Implement with Codex (working) on PAY-102.']);
     expect(kinds([a({ item: far.id })], 'plan')).toEqual([]);
+    // A request the tracker queued names the step and that nobody started it, not "An agent (plan, queued)" (#709).
+    expect(kinds([a({ item: mine.id, state: 'queued', waiting: 'start', mode: 'plan', adapter: null })])).toEqual(['This item already has an agent on it: a Plan the tracker asked for, which nobody has started.']);
+    expect(kinds([a({ item: mine.id, state: 'queued', waiting: 'slot', mode: 'plan' })])).toEqual(['This item already has an agent on it: Plan with Codex (queued, not started yet).']);
   });
 
   it('says when an item is more than one run should take on', () => {

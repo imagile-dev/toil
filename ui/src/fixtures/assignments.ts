@@ -22,7 +22,7 @@
 import { loadToilProject, type ToilProjectData } from '../load.ts';
 import type { Proposal } from '../proposal.ts';
 import type { Envelope, Execute, WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, answerWords, branchName, DEFAULT_CLARIFY, defaultPlanStorage, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
+import { ADAPTER_NAME, answerWords, branchName, DEFAULT_CLARIFY, defaultPlanStorage, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
 import { AssignmentQueue, type Keeper, type RunContext, type RunResult, type Runner } from '../assign/queue.ts';
 import { findingsFor } from '../assign/checks.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
@@ -42,7 +42,8 @@ export const SAMPLE_INBOX = { item: 'corp-jira:PAY-107', label: 'agent:plan' };
 
 /** The sample's one repository, and where a push of a task's branch would go. */
 export const SAMPLE_REPO = { name: 'payments-core', path: '~/src/payments-core' };
-export const SAMPLE_REMOTE = 'https://git.imagile.dev/pay/payments-core.git';
+/** The https address of the sample repository on its Bitbucket Data Center, the host its Toil project's remote names, so the sample's push offers a code review there. */
+export const SAMPLE_REMOTE = 'https://bitbucket.imagile.dev/scm/pay/payments-core.git';
 /** The project instructions the sample's card-payments has saved, so its settings show some. */
 export const SAMPLE_INSTRUCTIONS = ['Install: npm ci', 'Build: npm run build', 'Test: npm test (the gateway tests need no network)', 'Lint: npm run lint', 'Try it: npm run dev, then open http://localhost:5173/checkout'].join('\n');
 /** The seeded assignments the drawer's states are shown on (the layout check and the tests open these). */
@@ -583,7 +584,7 @@ const STEPS_SAID: Record<AssignmentRecord['mode'], string[]> = {
  * `toil/<key>`, a check what to look at by hand.
  * `criteriaField` names a Toil project's acceptance criteria field for an area, where a canned fix writes.
  */
-export function scriptedRunner(delay = 600, criteriaField: (toilProject: string, area: string) => string | null = () => null): Runner {
+export function scriptedRunner(delay = 600, criteriaField: (toilProject: string, area: string) => string | null = () => null, /** The branch a Verify works on: the task's Implement's, as the real runner reads it from the task's folder. */ builtBranch: (a: Assignment) => Branch | null = () => null): Runner {
   const wait = (ms: number, signal: AbortSignal) =>
     new Promise<void>((resolve, reject) => {
       const t = setTimeout(resolve, ms);
@@ -651,13 +652,16 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
         };
       }
       if (a.mode === 'verify') {
+        // Verify works in Implement's folder, on its branch, and ends with that branch as it stands, as the real runner does.
+        const built = builtBranch(a);
+        if (built) ctx.worktree?.({ folder: built.folder, branch: built.name, repo: built.repo });
         return {
           report: null,
           proposals: [],
           questions: [],
           usage,
           startedOn: startedOn(item.id, a.adapter!, FIXTURE_NOW, CODE_TOOLS),
-          branch: null,
+          branch: built ? { ...built, onBranch: true } : null,
           plan: { storage: 'repo', name: planPath(key), date: day(FIXTURE_NOW), text: samplePlanText(item) },
           summary: { text: `The sample's canned check of ${cite}: a real run builds what ${branchName(item)} holds, runs its tests and tries it out; this one ran nothing.`, outcome: 'done', toCheck: ['Pay with a saved card in staging and see one charge on the statement.', 'A declined card shows the reason, and nothing is charged.'] },
         };
@@ -729,7 +733,11 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
     for (const name of ['card-payments', 'settlement', 'checkout-web']) data.set(name, await loadToilProject(execute, name));
     queue = new AssignmentQueue({
       keeper: memory(sampleRecords(data.get('card-payments')!)),
-      runner: scriptedRunner(o.delay, (toilProject, area) => data.get(toilProject)?.readiness.areas[area]?.acceptanceField ?? null),
+      runner: scriptedRunner(
+        o.delay,
+        (toilProject, area) => data.get(toilProject)?.readiness.areas[area]?.acceptanceField ?? null,
+        (a) => queue.all().find((x) => x.toilProject === a.toilProject && x.item === a.item && x.mode === 'implement' && x.branch)?.branch ?? null,
+      ),
       items: (toilProject) => {
         const items = data.get(toilProject)?.items ?? null;
         return items?.map((i) => (i.id === SAMPLE_INBOX.item ? { ...i, labels: [...i.labels, SAMPLE_INBOX.label] } : i)) ?? null;

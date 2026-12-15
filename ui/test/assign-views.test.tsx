@@ -46,17 +46,19 @@ describe('the Agents sidebar', () => {
   it('shows the inbox, waiting for Start, and every assignment by what it waits on, with its state, mode and adapter', async () => {
     await open('#/project/card-payments');
     // The count arrives with the assignments, a tick after the heading; on a loaded runner, later still.
-    // The inbox row, one proposal, one question, the question a run stopped on (#697) and the failed assignment: a failure counts, since the panel starts closed.
+    // One per task under Needs you (#709): the inbox row, the plan with a proposal, the build that stopped on a question (#697) and the failed build, since the panel starts closed.
     // Named whole on the button, so no reader stitches the hidden count and a stray " , " into it.
     // Named from what it shows, so the name holds the visible text (WCAG 2.5.3), with no stray comma from a separate hidden part.
-    expect((await screen.findByRole('button', { name: 'AI agents 5 waiting on you' })).hasAttribute('aria-label')).toBe(false);
+    expect((await screen.findByRole('button', { name: 'AI agents 4 waiting on you' })).hasAttribute('aria-label')).toBe(false);
     const lane = await agents();
     const inbox = await within(lane).findByRole('region', { name: 'Asked for AI help' });
     // The raw label is the item's detail (the Start dialog), not the inbox row.
     expect(inbox.textContent).not.toContain('agent:plan');
     expect(within(inbox).getByRole('button', { name: /^Start/ })).toBeTruthy();
-    expect(within(lane).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Asked for AI help', 'Needs you 2', 'Working 1', 'Out of date 1', 'Recent briefings']);
-    expect([...lane.querySelectorAll('.agent-card .assign-state')].map((c) => c.textContent)).toEqual(['Needs you', 'Needs you', 'Working', 'Failed', 'Done', 'Applied', 'Done']);
+    // The panel's Needs you is the button's figure: the tracker's requests to start sit inside it, above the runs.
+    expect(within(lane).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Needs you 4', 'Working 1', 'Recent briefings']);
+    expect(lane.querySelector('[data-agents-needs-you] #agent-inbox')).not.toBeNull();
+    expect([...lane.querySelectorAll('.agent-card .assign-state')].map((c) => c.textContent)).toEqual(['Needs you', 'Needs you', 'Failed', 'Working', 'Done', 'Applied', 'Done']);
     // The finished one had every proposal applied, so its chip says Applied (#657, round 4).
     expect(lane.querySelector('details.agents-group--earlier summary')!.textContent).toBe('Earlier (3)');
     // The limits sentence is in the (i) beside the heading.
@@ -259,11 +261,11 @@ describe('stale sessions (#305)', () => {
     await user.click(within(lane).getByRole('button', { name: 'Restart out-of-date…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Restart out-of-date sessions' });
     const rows = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
-    expect(rows).toEqual([expect.stringMatching(/^Skipped: Plan corp-jira:PAY-102 on Codex, needs you: .* It is waiting on you/), expect.stringMatching(/^Renews: Implement corp-jira:PAY-101 on Codex, failed: started on toil/)]);
+    expect(rows).toEqual([expect.stringMatching(/^Skipped: Plan PAY-102 on Codex, needs you: .* It is waiting on you/), expect.stringMatching(/^Renews: Implement PAY-101 on Codex, failed: started on toil/)]);
     expect(await violations(container.ownerDocument.body)).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: 'Renew 1' }));
     const said = await within(dialog).findByRole('status', { name: 'What was renewed' });
-    expect(said.textContent).toMatch(/^Renewed: Implement corp-jira:PAY-101/);
+    expect(said.textContent).toMatch(/^Renewed: Implement PAY-101/);
     await waitFor(() => expect(within(lane).getAllByText(/Renewed as/).length).toBe(1));
   }, 20_000);
 

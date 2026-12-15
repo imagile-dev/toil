@@ -17,7 +17,7 @@ import { usePlain } from '../plain-words.ts';
 import { useChatScope, type Turn } from '../components/ask.tsx';
 import { useData } from '../data.ts';
 import { analysesHref, analysisHref, boardHref, dateTime, shortKey } from '../format.ts';
-import { pending, renewRefusal, type Assignment } from './model.ts';
+import { renewRefusal, rewriteOf, type Assignment } from './model.ts';
 import { InboxRow, Limits, RenewAll, StateChip, assignmentHref, useAssignments } from './views.tsx';
 import { stepLabel } from './card.ts';
 import './assign.css';
@@ -29,22 +29,28 @@ const PLAIN_GROUP_LABEL: Record<Group, string> = { ...GROUP_LABEL, stale: 'Out o
 
 const inInbox = (a: Assignment) => a.state === 'queued' && a.waiting === 'start';
 
+/**
+ * A failure a person still has to see to: one nobody stopped on purpose, that no newer run of the same step on the
+ * same item has taken the place of. It needs them, so it sits under Needs you and counts on the button.
+ */
+const failureToSee = (a: Assignment, all: readonly Assignment[]) => a.state === 'failed' && a.stop?.reason !== 'cancelled' && !a.renewedBy && !all.some((x) => x.item === a.item && x.mode === a.mode && x.createdAt > a.createdAt);
+
 /** Which group an assignment sits in: what it waits on first, then whether it has gone stale, then everything finished. */
-export function groupOf(a: Assignment): Group {
-  if (a.state === 'needs-you') return 'needs-you';
+export function groupOf(a: Assignment, all: readonly Assignment[] = []): Group {
+  if (a.state === 'needs-you' || failureToSee(a, all)) return 'needs-you';
   if (a.state === 'working' || a.state === 'queued') return 'working';
   if (a.stale && !a.renewedBy) return 'stale';
   return 'earlier';
 }
 
 /**
- * What waits on a person, for the Agents button: the tracker's inbox, plus the proposals to approve (a proposal that
- * failed to apply is still waiting), the questions to answer on assignments that need you and the question a run
- * stopped on (#697), plus each assignment that failed. A failure is counted because the panel starts closed: a button that stays quiet about one is a silent failure
- * (principle 4). A count of things to look at, so the number on the button is the number of things behind it.
+ * What waits on a person, for the AI agents button: the runs under the panel's Needs you, one each, whatever each
+ * waits on (the tracker's requests to start, a rewrite to apply, a question, a failure to see). The same figure as the
+ * panel's Needs you heading, so the number on the button is the number of tasks behind it (#709). A failure counts
+ * because the panel starts closed: a button that stays quiet about one is a silent failure (principle 4).
  */
 export function waitingOnYou(assignments: Assignment[]): number {
-  return assignments.reduce((n, a) => n + (inInbox(a) ? 1 : a.state === 'failed' ? 1 : a.state === 'needs-you' ? a.proposals.filter(pending).length + a.questions.length + (a.ask && !a.ask.answer ? 1 : 0) : 0), 0);
+  return assignments.filter((a) => inInbox(a) || groupOf(a, assignments) === 'needs-you').length;
 }
 
 /** How many things wait on a person, for the button that opens the panel. */
@@ -64,7 +70,9 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const noun = (n: number, one: string, many: string) => (n === 1 ? one : many);
-  const pendingN = a.proposals.filter((p) => p.status === 'pending').length;
+  const rewrite = rewriteOf(a);
+  // A Clarify's rewrite has one name on every screen: the rewrite to apply.
+  const pendingN = a.proposals.filter((p) => p.status === 'pending' && p.id !== rewrite?.id).length;
   const item = byId.get(a.item);
   const plain = usePlain();
   const line = [
@@ -72,8 +80,10 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
     item ? shortKey(item) : a.item.replace(/^[^:]+:/, ''),
     stepLabel(a, plain.on),
     a.state === 'needs-you' && a.ask && !a.ask.answer ? 'asked you a question' : '',
+    a.state === 'needs-you' && rewrite?.status === 'pending' ? 'rewrite to apply' : '',
     a.state === 'needs-you' && pendingN ? `${pendingN} ${noun(pendingN, 'suggestion', 'suggestions')} to review` : '',
-    a.state === 'needs-you' && a.questions.length ? `${a.questions.length} ${noun(a.questions.length, 'question', 'questions')}` : '',
+    // What a Clarify couldn't settle is still unknown; nobody is being asked.
+    a.state === 'needs-you' && a.questions.length ? (a.mode === 'clarify' ? `${a.questions.length} still unknown` : `${a.questions.length} ${noun(a.questions.length, 'question', 'questions')}`) : '',
   ].filter(Boolean);
   const canRenew = Boolean(a.stale && api && !api.disabled && !renewRefusal(a));
   return (
@@ -187,7 +197,9 @@ export function AgentsSidebar() {
   const { list, error, reload } = useAssignments(toilProject.name);
   const inbox = list?.assignments.filter(inInbox) ?? [];
   const rest = list?.assignments.filter((a) => !inInbox(a)) ?? [];
-  const groups = (['needs-you', 'working', 'stale', 'earlier'] as const).map((g) => ({ g, items: rest.filter((a) => groupOf(a) === g) }));
+  const all = list?.assignments ?? [];
+  const groups = (['needs-you', 'working', 'stale', 'earlier'] as const).map((g) => ({ g, items: rest.filter((a) => groupOf(a, all) === g) }));
+  const needing = groups[0]!.items;
   return (
     <section className="agents-sidebar" aria-labelledby="agents">
       <div className="edit-head">
@@ -200,19 +212,32 @@ export function AgentsSidebar() {
       {api?.disabled && <p className="note">{api.disabled}</p>}
       {error && <p className="failure">{error}</p>}
       {list?.settings.problem && <p className="failure">{list.settings.problem}</p>}
-      {inbox.length > 0 && (
-        <section className="assign-inbox" aria-labelledby="agent-inbox">
-          <div className="edit-head">
-            <h3 id="agent-inbox">
-              {plain.pw('Agent inbox', 'Asked for AI help')}
-            </h3>
-            <Help topic="assignments" note="The tracker asks for an agent on these. Nothing runs until you press Start." />
-          </div>
-          <ul className="rows">
-            {inbox.map((a) => (
-              <InboxRow key={a.id} a={a} onStarted={reload} />
-            ))}
-          </ul>
+      {/* Needs you: the tracker's requests to start, then the runs that wait on you; its figure is the AI agents button's. */}
+      {(inbox.length > 0 || needing.length > 0) && (
+        <section className="agents-group agents-group--needs-you" aria-labelledby="agents-needs-you" data-agents-needs-you={inbox.length + needing.length}>
+          <h3 id="agents-needs-you">
+            {GROUP_LABEL['needs-you']} <span className="count">{inbox.length + needing.length}</span>
+          </h3>
+          {inbox.length > 0 && (
+            <section className="assign-inbox" aria-labelledby="agent-inbox">
+              <div className="edit-head">
+                <h4 id="agent-inbox">{plain.pw('Agent inbox', 'Asked for AI help')}</h4>
+                <Help topic="assignments" note="The tracker asks for an agent on these. Nothing runs until you press Start." />
+              </div>
+              <ul className="rows">
+                {inbox.map((a) => (
+                  <InboxRow key={a.id} a={a} onStarted={reload} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {needing.length > 0 && (
+            <ul className="agent-cards">
+              {needing.map((a) => (
+                <AgentCard key={a.id} a={a} onChanged={reload} />
+              ))}
+            </ul>
+          )}
         </section>
       )}
       {list && !rest.length && (
@@ -224,7 +249,7 @@ export function AgentsSidebar() {
         </p>
       )}
       {groups.map(({ g, items }) =>
-        items.length === 0 ? null : g === 'earlier' ? (
+        items.length === 0 || g === 'needs-you' ? null : g === 'earlier' ? (
           <details key={g} className="agents-group agents-group--earlier">
             <summary>
               {(plain.on ? PLAIN_GROUP_LABEL : GROUP_LABEL)[g]} ({items.length})
