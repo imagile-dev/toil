@@ -312,7 +312,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
   return (
     <form className="assign-form" onSubmit={submit} noValidate>
       <Heading slot="title" level={2} id="assign-title">
-        {start ? 'Start the agent' : 'Send to agent'}
+        {start ? 'Start the AI agent' : 'Send to AI agent'}
       </Heading>
       <p className="note">
         <ItemLink id={item.id} /> {item.title}
@@ -418,7 +418,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
         ) : (
           <Button type="submit" className="btn btn--accent" isDisabled={!canSend} data-assign-start="">
             <AgentMark />
-            {busy ? 'Sending…' : start ? 'Start' : 'Send to agent'}
+            {busy ? 'Sending…' : start ? 'Start' : 'Send to AI agent'}
           </Button>
         )}
         <Button className="btn" onPress={close}>
@@ -464,7 +464,7 @@ function AssignBody({ item, start, mode, repo, close, onDone }: { item: Pick<Wor
   return (
     <div className="assign-form">
       <Heading slot="title" level={2} id="assign-title">
-        Send to agent
+        Send to AI agent
       </Heading>
       <p className={problem ? 'failure' : 'note'}>{problem ?? 'Checking which AI agents are set up…'}</p>
       <div className="assign-actions">
@@ -476,7 +476,7 @@ function AssignBody({ item, start, mode, repo, close, onDone }: { item: Pick<Wor
   );
 }
 
-/** "Send to agent" for one item, and the dialog it opens. Absent where nothing can be assigned. */
+/** "Send to AI agent" for one item, and the dialog it opens. Absent where nothing can be assigned. */
 export function AssignButton({ item }: { item: Pick<WorkItem, 'id' | 'title'> }) {
   const { assignments: api } = useData();
   if (!api) return null;
@@ -484,7 +484,7 @@ export function AssignButton({ item }: { item: Pick<WorkItem, 'id' | 'title'> })
     <DialogTrigger>
       <Button className="btn" data-assign-open="">
         <AgentMark />
-        Send to agent<span className="sr-only"> {item.id}</span>
+        Send to AI agent<span className="sr-only"> {item.id}</span>
       </Button>
       <AssignModal item={item} />
     </DialogTrigger>

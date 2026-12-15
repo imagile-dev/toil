@@ -459,13 +459,13 @@ export function httpAnalyses(base = './'): AnalysesApi {
   return {
     list: async (toilProject) => {
       const res = await call(base, `api/analyses?${q({ toilProject })}`);
-      if (!res.ok) throw await failure(res, 'Reading the analyses');
+      if (!res.ok) throw await failure(res, 'Reading the earlier briefings');
       return (await res.json()) as AnalysisSummary[];
     },
     get: async (toilProject, id) => {
       const res = await call(base, `api/analyses/one?${q({ toilProject, id })}`);
       if (res.status === 404) return null;
-      if (!res.ok) throw await failure(res, 'Reading the analysis');
+      if (!res.ok) throw await failure(res, 'Reading the briefing');
       return (await res.json()) as AnalysisView;
     },
   };

@@ -119,7 +119,7 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
         </p>
         {agreement && agreement.answered > 0 && (
           <p data-answered="">
-            {agreement.answered} {agreement.answered === 1 ? 'item' : 'items'} that nothing had decided {agreement.answered === 1 ? 'has' : 'have'} an answer now. With no earlier answer to agree with, {agreement.answered === 1 ? 'it is' : 'they are'} not counted in agreement.
+            {agreement.answered} {agreement.answered === 1 ? 'item' : 'items'} left out of agreement: {agreement.answered === 1 ? 'it was' : 'they were'} not sorted yet, so there was no earlier answer to keep.
           </p>
         )}
         {overrule && <p data-overruled="">{overrule}</p>}

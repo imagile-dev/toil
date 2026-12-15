@@ -286,8 +286,9 @@ describe('the skins', { timeout: SLOW }, () => {
     // The worklog needs the server's cache, which the preview has none of, so the panel's skin is rendered on its own.
     const Panel = skinsFor('realm').Panel;
     render(<Panel id="worklog-calendar"><table className="calendar" /></Panel>);
+    // The line says what the marks mean; it carries no (i), since it defines nothing more (#709).
     expect(screen.getByText(/Camp fires mark rest days/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'About rest days' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'About rest days' })).toBeNull();
     expect(document.querySelector('.realm-rest-key + .calendar')).toBeTruthy();
   });
 

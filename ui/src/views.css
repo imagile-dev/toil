@@ -78,12 +78,11 @@
 .insight--w3 { color: var(--danger); border-color: var(--danger); }
 .insight--w2 { color: var(--warn); border-color: var(--warn); }
 .insight--w1, .insight--more { color: var(--muted); }
-/* Compact chips, on the board's cards: the icon alone, its word kept as text and shown while the card has keyboard focus. */
-.insight-chips--compact { gap: 0.2rem; }
-.insight--icon { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.3rem; line-height: 1; }
+/* Compact chips, on the board's cards: the icon and its short word, both on the card (#709). A row of them wraps whole
+   chips, never the words inside one. */
+.insight-chips--compact { gap: 0.25rem; margin: 0; }
+.insight--icon { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.4rem; line-height: 1.25; white-space: nowrap; }
 .insight--icon svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.insight--icon .insight-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.card-grip:focus-visible .insight-word { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
 .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
 .item-open { gap: 0.35rem; text-decoration: none; }
 /* What blocks the item, said once under its title (#657), in the danger colour's rule rather than a panel. */

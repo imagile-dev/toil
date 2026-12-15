@@ -22,6 +22,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button, Input, Label, Radio, RadioGroup, TextArea, TextField } from 'react-aria-components';
 import type { AdapterStatus, AgentSettings, AgentSettingsClient, AgentStatus } from './server-client.ts';
 import { Card } from './components/layout.tsx';
+import { Help } from './components/help.tsx';
 import type { AskStyle } from './agent.ts';
 import { MAX_INSTRUCTIONS, systemPrompt } from '../server/agents/prompts.ts';
 import { promptStyle } from '../server/agents/voices.ts';
@@ -113,7 +114,9 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
     <>
     <form className="agent-form" onSubmit={submit}>
     <Card as="section" className="panel" aria-labelledby="agent-settings">
-      <h2 id="agent-settings">{plain.pw('Agent', 'Your AI agents')}</h2>
+      <h2>
+        <span id="agent-settings">{plain.pw('Agent', 'Your AI agents')}</span> <Help topic="agent" />
+      </h2>
       <p className="note">{plain.text('Each runs on the subscription you already have, through its own program on this machine. Toil UI stores no keys, and the agent changes nothing in your tools: a change it suggests comes back as a proposal for you to apply.')}</p>
       {status?.problem && <p className="failure">{homeText(status.problem)}</p>}
       {problem && (
@@ -245,7 +248,9 @@ export function AgentSettingsPreview() {
   return (
     <>
     <Card as="section" className="panel" aria-labelledby="agent-settings">
-      <h2 id="agent-settings">{plain.pw('Agent', 'AI agent')}</h2>
+      <h2>
+        <span id="agent-settings">{plain.pw('Agent', 'AI agent')}</span> <Help topic="agent" />
+      </h2>
       <p className="note">
         {plain.text('The preview answers with a scripted agent. The local app answers with the one your organization approved: Claude, GitHub Copilot or Codex, each through its own program on your machine. You choose which one, its model and the program path here; no key is ever stored.')}
       </p>

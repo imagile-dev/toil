@@ -32,7 +32,6 @@ import { SAMPLE_ADAPTER_STATUS } from '../fixtures/agent-status.ts';
 import { envOnly, type AreaInfo, type ConfigApi, type ConnectionRow, type ConnectionsData } from '../config.ts';
 import type { AdapterStatus, AgentStatus } from '../server-client.ts';
 import { Card } from '../components/layout.tsx';
-import { Help } from '../components/help.tsx';
 import { Loader } from '../moments/Moments.tsx';
 import { deploymentOf, freeName, groupAreas, GUIDED_STEPS, locationKind, locationProblems, SETUP_STEPS, STEP_SHORT, STEP_TITLE, toolName, TOKEN_WORD, tokenStateOf, type SetupProgress, type SetupStep } from '../setup.ts';
 import { LoginForm, NewConnectionForm, ReadOnlySwitch } from './settings/Connections.tsx';
@@ -199,7 +198,6 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
           <h1 id="setup-title" tabIndex={-1} ref={heading} className="focus-quiet">
             {title}
           </h1>
-          <Help topic="setup" />
         </div>
         {guided && !ready && (
           <p className="note setup__offer" data-setup-guide-offer="">

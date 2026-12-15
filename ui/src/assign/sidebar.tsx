@@ -191,7 +191,7 @@ export function AgentsSidebar() {
   return (
     <section className="agents-sidebar" aria-labelledby="agents">
       <div className="edit-head">
-        <h2 id="agents" title={plain.title('Agents')}>
+        <h2 id="agents">
           {plain.pw('Agents', 'AI agents')}
         </h2>
         <Help topic="assignments" {...(list ? { note: `${plain.on ? (list.settings.concurrent === 1 ? 'One works at a time' : `${list.settings.concurrent} work at once`) : list.settings.concurrent === 1 ? 'One runs at a time' : `${list.settings.concurrent} run at a time`}, for up to ${list.settings.timeLimitMinutes} minutes each.` } : {})} />
@@ -203,7 +203,7 @@ export function AgentsSidebar() {
       {inbox.length > 0 && (
         <section className="assign-inbox" aria-labelledby="agent-inbox">
           <div className="edit-head">
-            <h3 id="agent-inbox" title={plain.title('Agent inbox')}>
+            <h3 id="agent-inbox">
               {plain.pw('Agent inbox', 'Asked for AI help')}
             </h3>
             <Help topic="assignments" note="The tracker asks for an agent on these. Nothing runs until you press Start." />

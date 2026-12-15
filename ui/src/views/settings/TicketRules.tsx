@@ -146,7 +146,7 @@ function UseRules({ config, standards }: { config: ConfigApi; standards: Standar
   }, [config, chosen]);
   const heading = (
     <h2 id="rules-use">
-      Rules a Toil project uses <Help topic="ticket-rules" note="Only you choose these, here or in your own terminal: an AI agent can't." />
+      Rules a Toil project uses <Help topic="ticket-rules" note="Only you choose them, never an AI agent." />
     </h2>
   );
   if (projects.state === 'reading') return null;

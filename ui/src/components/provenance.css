@@ -1,0 +1,5 @@
+/* A fact's source as a badge (#709): the tag is .source-tip's look; pressed, the sentence opens in a small popover in the tooltip's own type. */
+.provenance-badge { white-space: nowrap; }
+.popover.provenance-popover { min-width: 0; max-width: min(22rem, calc(100vw - 2rem)); }
+.provenance-popover__dialog { outline: none; }
+.provenance-popover__dialog p { margin: 0; }

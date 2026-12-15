@@ -110,6 +110,13 @@ describe('the readiness gate (#307)', () => {
     // Why not ready names the first check missed and how many more, one short line each one press in (CV-3).
     expect(table.textContent).toContain('Blocked by Jira PAY-102.');
     expect(screen.getByText('Showing 6 items of 12, not done.')).toBeTruthy();
+    // The count, the filter bar and the verdicts share one row above the table (#709): the count first, what narrows it after.
+    const toolbar = document.querySelector<HTMLElement>('[data-backlog-toolbar]')!;
+    expect(toolbar.firstElementChild!.textContent).toBe('Showing 6 items of 12, not done.');
+    expect(toolbar.querySelector('[data-filter-bar]')).not.toBeNull();
+    expect(toolbar.contains(tally)).toBe(true);
+    // Its rows stack to two lines on a phone, by their own class (readiness.css), not the table's labelled stack.
+    expect(table.closest('.l-table')!.classList.contains('readiness-list')).toBe(true);
     expect(table.querySelector('[data-why-cell] > summary')!.textContent).toMatch(/^[A-Z][a-z ]+(, \+\d+)?$/);
     // The whole reason stays one hover away, with its status.
     expect([...table.querySelectorAll<HTMLElement>('.why-not li')].some((li) => li.title === 'Blocked by Jira PAY-102 (To Do).')).toBe(true);

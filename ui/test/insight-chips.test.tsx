@@ -26,13 +26,23 @@ describe('insight chips', () => {
     const chips = [...container.querySelectorAll('li')];
     expect(chips.map((c) => c.textContent)).toEqual(['Blocking 2', 'Stale']);
     expect(chips[0]!.getAttribute('title')).toBe('Blocking 2: Blocks Alpha; Blocks Beta');
-    expect(chips[1]!.getAttribute('title')).toBe('Stale');
+    // One insight's word is on the card already, so its tooltip would only say it again.
+    expect(chips[1]!.hasAttribute('title')).toBe(false);
+  });
+
+  it('shows each compact chip\'s word beside its icon, the long form of a short word in its tooltip (#709)', () => {
+    const noBuild: Insight = { code: 'pr-no-build', weight: 2, text: 'Its code review has no build', evidence: 'builds' };
+    const { container } = render(<InsightChips insights={[noBuild, stale]} compact />);
+    const chips = [...container.querySelectorAll('li')];
+    expect(chips.map((c) => c.querySelector('svg') !== null)).toEqual([true, true]);
+    expect(chips.map((c) => c.querySelector('.insight-word')!.textContent)).toEqual(['No build', 'Stale']);
+    expect(chips[0]!.getAttribute('title')).toBe('Code review with no build');
   });
 
   it('counts "+N more" in chips, not insights', () => {
     const others: Insight[] = (['aging', 'carried', 'unestimated'] as const).map((code) => ({ code, weight: 1, text: code, evidence: code }));
     const { container } = render(<InsightChips insights={[blocking('c:A'), blocking('c:B'), blocking('c:C'), stale, ...others]} compact />);
-    expect([...container.querySelectorAll('li')].map((c) => c.textContent)).toEqual(['Blocking 3', 'Stale', 'Open a long time', '+2 more']);
+    expect([...container.querySelectorAll('li')].map((c) => c.textContent)).toEqual(['Blocking 3', 'Stale', 'Old', '+2 more']);
   });
 
   it('keeps the count of a hidden chip in the "+N more" tooltip', () => {

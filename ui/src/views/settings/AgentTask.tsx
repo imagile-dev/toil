@@ -160,7 +160,6 @@ function Loaded({ api, toilProject, list, task, head, onSaved }: { api: Assignme
       <section className="agent-task__part" aria-labelledby="agent-task-plans">
         <div className="edit-head">
           <h4 id="agent-task-plans">Plans</h4>
-          <Help topic="plan-storage" />
         </div>
         <ChoiceRadios
           label="Where plans are kept"

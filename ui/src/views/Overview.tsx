@@ -134,7 +134,7 @@ export function Overview() {
               kind="secondary"
               size="sm"
               data-rec-analysis=""
-              title={`Written by an AI agent, ${whoText(view.analysis)}, ${relativeTime(view.analysis.at, viewedAt)}.${plain.title('Open the analysis') ? ` ${plain.title('Open the analysis')}` : ''}`}
+              title={`Written by an AI agent, ${whoText(view.analysis)}, ${relativeTime(view.analysis.at, viewedAt)}.`}
             >
               View latest briefing
             </NavButton>

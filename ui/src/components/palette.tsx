@@ -36,7 +36,6 @@ import { usePlain } from '../plain-words.ts';
 import type { SyncedAt } from '../views/ToilProjects.tsx';
 import { SETTINGS_PAGES } from '../views/Settings.tsx';
 import { USAGE_HREF } from '../views/settings/General.tsx';
-import { Help } from './help.tsx';
 import './palette.css';
 
 
@@ -149,9 +148,9 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     out.push({ id: 'cmd:job:ship', group: 'commands', label: pw('Ship: answer a review', 'Answer the review of my code change'), detail: FACE.ship.gist, text: 'ship answer review pull request job author', go: { href: jobHref(here, 'ship') } });
     out.push({ id: 'cmd:diagram', group: 'commands', label: `Architecture diagram of ${here}`, detail: 'Open the saved architecture diagram', text: 'architecture diagram c4 picture saved system containers', go: { href: diagramHref(here) } });
     out.push({ id: 'cmd:job:diagram', group: 'commands', label: pw(`Diagram ${here}`, `Draw the architecture of ${here}`), detail: FACE['map-codebase'].gist, text: 'diagram draw architecture c4 map codebase job', go: { href: jobHref(here, 'map-codebase') } });
-    out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Sort the work in ${here} into categories`, `Sort the work in ${here} into categories`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job backlog', go: { href: classifyHref(here) } });
+    out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Classify ${here}`, `Sort the backlog of ${here}`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job backlog', go: { href: classifyHref(here) } });
     const item = x.focused ? current.value.items.find((i) => i.id === x.focused) : undefined;
-    if (item && x.canAssign) out.push({ id: 'cmd:assign', group: 'commands', label: `Send ${shortKey(item)} to agent`, detail: item.title, go: { command: { kind: 'assign', id: item.id } } });
+    if (item && x.canAssign) out.push({ id: 'cmd:assign', group: 'commands', label: `Send ${shortKey(item)} to AI agent`, detail: item.title, go: { command: { kind: 'assign', id: item.id } } });
     for (const o of x.adapters?.options ?? []) {
       if (!o.ready) continue;
       const label = o.model ? `${o.label} (${o.model})` : o.label;
@@ -174,8 +173,8 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     for (const d of x.archivedNames ?? []) out.push({ id: `cmd:unarchive:${d}`, group: 'commands', label: `Unarchive ${d}`, detail: 'Put it back in the list', text: `unarchive restore bring back ${d}`, typed: true, go: { run: () => onArchive(d, false) } });
   }
   for (const d of x.toilProjects) {
-    // With plain words on, a tab is found by either name: its plain label shows, and its own term still matches a search.
-    for (const t of TOIL_PROJECT_TABS) out.push({ id: `tab:${d}:${t.id}`, group: 'tabs', label: pw(t.label, t.plain), detail: d, text: `${pw(t.label, t.plain)} ${t.label} ${d}`, go: { href: t.href(d) } });
+    // A tab is found by its name, or by the names it had before (#709), which still match a search.
+    for (const t of TOIL_PROJECT_TABS) out.push({ id: `tab:${d}:${t.id}`, group: 'tabs', label: pw(t.label, t.plain), detail: d, text: `${pw(t.label, t.plain)} ${t.words ?? ''} ${d}`, go: { href: t.href(d) } });
     // The pages that are steps in rather than tabs (#657): each keeps its address, and the palette is one more way to it.
     for (const p of DRILL_INS) out.push({ id: `page:${d}:${p.id}`, group: 'tabs', label: pw(p.label, p.plain), detail: d, text: `${pw(p.label, p.plain)} ${p.label} ${p.words} ${d}`, go: { href: p.href(d) } });
     // The charts are items on the Summary (#567), so each full page, the earlier briefings and the views the team saved are found by typing, not listed: one more way in to each, never a tab.
@@ -187,8 +186,8 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
         out.push({ id: `view:${d}:${name}`, group: 'tabs', label: view.title ?? name, detail: `${d}, saved by your team`, text: `saved view chart ${view.title ?? name} ${name} ${d}`, typed: true, go: { href: exploreHref(chartsHref(d, 'explore'), viewSpec(view), view.chart) } });
       }
     }
-    // How Analyze briefs it (#494): its page in Settings, one more way in.
-    out.push({ id: `settings:analyze:${d}`, group: 'settings', label: 'How Analyze briefs it', detail: d, text: `analyze settings ${d}`, go: { href: toilProjectEditHref(d, 'analyze') } });
+    // How its briefings are made (#494): its page in Settings, one more way in.
+    out.push({ id: `settings:analyze:${d}`, group: 'settings', label: 'How briefings are made', detail: d, text: `how briefings are made analyze settings ${d}`, go: { href: toilProjectEditHref(d, 'analyze') } });
   }
   for (const d of x.toilProjects) {
     const l = x.loaded[d];
@@ -201,7 +200,7 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
   }
   for (const d of x.toilProjects) {
     for (const a of x.analyses[d] ?? []) {
-      out.push({ id: `analysis:${d}:${a.id}`, group: 'analyses', label: `Analysis of ${d}, ${dateTime(a.at)}`, ...(a.recommendation ? { detail: a.recommendation } : {}), text: `analysis ${d} ${dateTime(a.at)} ${a.recommendation ?? ''}`, go: { href: analysisHref(d, a.id) } });
+      out.push({ id: `analysis:${d}:${a.id}`, group: 'analyses', label: `Briefing on ${d}, ${dateTime(a.at)}`, ...(a.recommendation ? { detail: a.recommendation } : {}), text: `briefing analysis ${d} ${dateTime(a.at)} ${a.recommendation ?? ''}`, go: { href: analysisHref(d, a.id) } });
     }
   }
   for (const p of SETTINGS_PAGES) out.push({ id: `settings:${p.page}`, group: 'settings', label: p.label, detail: 'Settings', text: `settings ${p.label}`, go: { href: `#/settings/${p.page}` } });
@@ -317,7 +316,7 @@ export function CommandPalette({ isOpen, onOpenChange, agent, analysesApi, readi
             </Menu>
           </Autocomplete>
           <p className="palette__foot note">
-            <kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Escape</kbd> to close. <Help topic="palette" />
+            <kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Escape</kbd> to close.
           </p>
         </Dialog>
       </Modal>

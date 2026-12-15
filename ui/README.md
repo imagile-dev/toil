@@ -15,7 +15,7 @@ and copy rules every view keeps to.
 **Status: beta, local only.** It runs on your own machine, binds loopback, and
 reads through toil with your own connections and Toil projects, read-only. Its
 settings pages, and a Toil project's name and description edited in place, are the only
-places it changes anything of toil's, and only toil's own connections and Toil projects. It changes a tracker only when you press for it: a card dropped on another Board column (a status change), **Add to the board and move**, Classify's **Apply** (`categorize`), and a hidden blocker's **Link in Jira** or **Link in Azure DevOps**, each through toil's own command behind the connection's `writes` setting. Classify choices and **Save diagram** write only toil's own files on this computer. The worklog keeps its pages and the notes you add in its own
+places it changes anything of toil's, and only toil's own connections and Toil projects. It changes a tracker only when you press for it: a card dropped on another Board column (a status change), **Add to the board and move**, Sort's **Apply** (`categorize`), and a hidden blocker's **Link in Jira** or **Link in Azure DevOps**, each through toil's own command behind the connection's `writes` setting. Sort choices and **Save diagram** write only toil's own files on this computer. The worklog keeps its pages and the notes you add in its own
 data folder, and writes anywhere else only when you export a page. Its Feedback dialog sends a report to Imagile through
 `toil feedback`, only when you approve it. It is a separate package from toil: installing toil
 never installs it. toil's beta commitment to stable commands, flags and output doesn't
@@ -43,7 +43,7 @@ It prints one URL and keeps running until you press Ctrl+C:
 
 ```text
 Toil UI <version> (beta, local only), on toil <version>
-Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify's Apply, a hidden blocker's Link), through toil's own command behind the connection's writes setting. Settings, Classify choices and Save diagram write only toil's own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.
+Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Sort's Apply, a hidden blocker's Link), through toil's own command behind the connection's writes setting. Settings, Sort choices and Save diagram write only toil's own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.
 The cache is /home/you/.toil-ui/cache/toil-ui.db, kept 30 days after each sync; toil-ui wipe deletes it.
 
 Open this URL in your browser. It holds no secret: your browser is let in by a cookie signed with the key in the data folder, and anything running as you on this machine can reach Toil UI too:
@@ -146,7 +146,7 @@ in any view.
 
 Screens always read in everyday words: a pull request is a **code review**, an agent an **AI agent**, with toil's own term in the hover. There is no switch. Anything a person reads to act (a menu item, tab, button, label, heading, an error and its fix) is plain English and identical in every theme; a theme speaks only in ledes and explanations, loading text, empty-state sentences and its moments (**Words** in `docs/themes.md`). Facts, numbers, commands and errors read the same everywhere. Themed wording and themed agent voice are both off until chosen.
 
-The tabs read **Summary**, **Backlog** (Readiness) and **Team**; the Backlog's sections read **Ready check**, **Sort** (Classify), **Rules** (Ticket rules) and **Hidden blockers**; the pages a step in read **Sprint board**, **What blocks what** (Dependencies) and **Code reviews**, and Team's three pages **People**, **Stand-up** and **What happened** (Worklog); Analyze is **Get a briefing**, on the Summary. A panel's source reads "From Jira and GitHub", with each tool and how many reads it took one step in. **Settings → Appearance** has a **Font** control: the theme's own type first, then pairings made only of fonts already bundled (`docs/themes.md`, **Fonts**). Quoted titles, the tracker's words and a briefing's own sentences are never reworded.
+Each screen has one name, the same in its tab or heading, the palette, the shortcuts and the help (#709), and no hover repeats it: the tabs read **Summary**, **Backlog** and **Team**; the Backlog's sections read **Ready check**, **Sort**, **Rules** (Ticket rules on hover) and **Hidden blockers**; the panel beside the Ask bar is **AI agents**; the pages a step in read **Sprint board**, **What blocks what** (Dependencies) and **Code reviews**, and Team's three pages **People**, **Stand-up** and **What happened** (Worklog); what an AI agent writes about a Toil project is its **briefing** (**Get a briefing**, on the Summary, and **Earlier briefings**). A panel's source reads "From Jira and GitHub", with each tool and how many reads it took one step in. **Settings → Appearance** has a **Font** control: the theme's own type first, then pairings made only of fonts already bundled (`docs/themes.md`, **Fonts**). Quoted titles, the tracker's words and a briefing's own sentences are never reworded.
 
 ## Plain copy: no terminal in the words
 
@@ -214,7 +214,7 @@ A row's menu on the Toil projects list has **Edit**, which opens a **Name** and 
 
 ### Editing a Toil project
 
-Each of your own Toil projects has an edit page at `#/settings/projects/<name>/<section>`, reached from a Toil projects row's menu, **Edit** or **Edit sources**, from Settings, Toil projects, the command palette, or by its address. Its sections are grouped: **Sources** (repositories and the tools linked), **Field names** (with **Find the fields**, which reads a Jira project's custom fields), **People**, **Work in progress limit** and **How Analyze briefs**. Each saves through toil's own `projects` commands on the settings pages' path, so the write gate and the audit log apply as they do anywhere else, and a link to a connection with writes on is refused here as it is over MCP.
+Each of your own Toil projects has an edit page at `#/settings/projects/<name>/<section>`, reached from a Toil projects row's menu, **Edit** or **Edit sources**, from Settings, Toil projects, the command palette, or by its address. Its sections are grouped: **Sources** (repositories and the tools linked), **Field names** (with **Find the fields**, which reads a Jira project's custom fields), **People**, **Work in progress limit** and **How briefings are made**. Each saves through toil's own `projects` commands on the settings pages' path, so the write gate and the audit log apply as they do anywhere else, and a link to a connection with writes on is refused here as it is over MCP.
 
 A rename keeps everything Toil UI holds for the Toil project: the server moves its cache
 (responses, items, history, sources, sync runs, notes and agent runs), its agent runs,
@@ -235,10 +235,10 @@ A Toil project opens on its **Summary**, the briefing, in a frame all of its pag
 - **The top row:** its name; a small **Read 07:30 UTC** badge beside it, the whole "Data read … without changing anything" in its tooltip, which brings the Sync panel into view when pressed (the header's line stays for every other page, and for a change applied since the read); the sprint and its day; its description, cut to one
   line with the whole of it in its tooltip, then **6 sources** (a button that opens each tool and its connection) and one **More** menu (on a phone, a **Details** button beside the name opens them). **More** holds **See its architecture** (`#/project/<name>/summary/diagram`, or **Draw its architecture**, the job at `#/project/<name>/job/diagram`, until a diagram is kept; the job's steps that need a folder on disk, `util size`, `git log`, `deps scan`, are reported unchecked) and **Edit <name>**. Then the Ask bar, which shows what a chat is about and how many questions it holds only while it has focus or an answer is being written, with the
   **AI agents** button beside it (The agent, below). Moving to another Toil project is the picker in the app's header, right after the brand, on every page (see below).
-- **The tabs**, three, one address each (#657): **Summary** (`#/project/<name>`), **Backlog** (the Command Center,
-  `/command-center`, with how many items need attention, and on hover which reasons put them there: "16 blocked, 9 stale"; an item's page sits under it,
+- **The tabs**, three, one address each (#657): **Summary** (`#/project/<name>`), **Backlog**
+  (`/command-center`, with how many items need attention, and on hover which reasons put them there: "16 blocked, 9 stale"; an item's page sits under it,
   and its four sections are one segmented control, each with its own address: **Ready check** (`/command-center`), **Sort** (`/command-center/sort`),
-  **Rules** (`/command-center/rules`) and **Hidden blockers** (`/command-center/hidden-blockers`); see Readiness and the Command Center)
+  **Rules** (`/command-center/rules`) and **Hidden blockers** (`/command-center/hidden-blockers`); see The Backlog and its ready check)
   and **Team** (`/people`), whose one segmented control switches between **People** (`/people`), **Stand-up**
   (`/standup`) and **What happened** (`/worklog`). A page does not open with a title that repeats its tab: the tab is the
   title, and what the page is lives in the Help menu (the tab row has no (i)). The rest are drill-ins, never tabs, each at its own address and in the
@@ -248,24 +248,24 @@ A Toil project opens on its **Summary**, the briefing, in a frame all of its pag
   (`/board/classify`, `/classify`, `/job/classify`) are rewritten to `/command-center/sort`. The charts and the earlier briefings
   are steps in from the Summary too (`/summary/<chart>`, `/summary/briefings`), each with its own Back button,
   and the old `/charts`, `/charts/<chart>`, `/analyses` and `/analyses/<id>` addresses are rewritten to them, so every address from before still opens. On a
-  narrow screen the tabs scroll sideways; the Agents button sits beside the Ask bar at
+  narrow screen the tabs scroll sideways; the **AI agents** button sits beside the Ask bar at
   every width (a compact **AI** with its count on a phone, still named "AI agents"), so the tabs get the whole row.
-- **The Agents panel**, closed by default at every width: one **Agents** button (**AI agents** in plain words)
+- **The AI agents panel**, closed by default at every width: one **AI agents** button
   beside the Ask bar, counting what waits on you (the tracker's inbox, proposals to approve and
   questions to answer, and any assignment or proposal that failed, since a closed panel must not hide a failure). From 1200px wide it opens the panel beside every tab, and remembers
   whether you left it open (in `localStorage`); below that it opens a drawer. The palette's
-  **Open the Agents panel** does the same. It holds: the tracker's inbox, then the Toil project's assignments
+  **Open the AI agents panel** does the same. It holds: the tracker's inbox, then the Toil project's assignments
   in three groups (those that need you, those working, and those gone stale), with the
   finished ones under **Earlier**; then **Renew all stale**, the **Limits**, and this
-  Toil project's three newest analyses, each linking to it (Assigning work to an agent, below). Each card's title is its link; how many run at once, for how long, and what the inbox is are in the heading's (i), and the tracker's raw label (`agent:plan`) is in the Start dialog.
+  Toil project's three newest briefings, each linking to it (Assigning work to an agent, below). Each card's title is its link; how many run at once, for how long, and what the inbox is are in the heading's (i), and the tracker's raw label (`agent:plan`) is in the Start dialog.
   While an item's drawer is open (`?item=<id>`, The briefing, below), it takes the
   sidebar's column from 1200px wide, and covers the view from the right below that.
-- **Earlier briefings** (`/summary/briefings`, linked as "Earlier briefings (N)" under the briefing on the Summary; the Past briefings tab is gone) lists every Analyze kept for the Toil project, newest first: when it was made,
+- **Earlier briefings** (`/summary/briefings`, linked as "Earlier briefings (N)" under the briefing on the Summary; the Past briefings tab is gone) lists every briefing an AI agent wrote for the Toil project, newest first: when it was made,
   the adapter and model that wrote it, its one-line recommendation, and what changed
   since the one before (items newly blocked or blocked by something new, blockers
   cleared, points moved on an item or in the sprint, items newly cited or no longer
   cited, a new recommendation). What changed is worked out by code, from a snapshot of
-  the Toil project's items each analysis keeps, never by asking the agent. **Open** reads one
+  the Toil project's items each briefing keeps, never by asking the agent. **Open** reads one
   again at its own address (`/summary/briefings/<id>`), top-down like the chat, with its
   suggested changes and what it used. The server keeps them in the cache (Sync and the
   cache, below), so they outlast a reload and a restart; with `--sample`,
@@ -299,19 +299,19 @@ further in, and each step one you choose (#494). The tab's top is the answer (#5
   with the briefing stay in view outside it.
 
 1. **The recommendation:** the one thing to do first, as a sentence. The sprint and
-   its day, and who wrote the briefing, stay under the answer, outside the fold: the latest Analyze, when it is
+   its day, and who wrote the briefing, stay under the answer, outside the fold: the latest briefing by an AI agent, when it is
    current (made since the data was read, or the same UTC day) and answered with a
    briefing, with who wrote it, when, and a link to it; otherwise toil's briefing by
    code (`toil projects brief`, `src/core/brief/`), with no agent call, which says so,
-   and why when an older Analyze exists.
+   and why when an older one exists.
 2. **Why:** the reasons, one line each, the first open and the rest folded: Failing
    checks, Blocked, Waiting on review, Sprint at risk, Stale, Over the WIP limit, and
    Ticket and pull request disagree, in the Toil project's order. Each item is under one
    reason only, as a row with its key, title and assignee. Then **On track**, counted
    rather than listed.
 3. **One step in:** anything the Toil project's focus left out, with why, and anything the
-   code flagged that Analyze didn't mention, so nothing drops off the page unsaid. An
-   id Analyze named that isn't the Toil project's is shown in red.
+   code flagged that the agent's briefing didn't mention, so nothing drops off the page unsaid. An
+   id the agent named that isn't the Toil project's is shown in red.
 4. **The numbers**, folded: burn-up, throughput, cycle time, aging work in progress
    and pull request wait, each opening its full chart. Points are counted only where
    they were read (#652): a sprint figure with none read is a dash, one with some
@@ -320,25 +320,25 @@ further in, and each step one you choose (#494). The tab's top is the answer (#5
 
 A row, or any item link on the briefing, opens the item's **drawer** at the page's
 own address plus `?item=<id>`: beside the view at 1200px and wider, over it below
-that. It says why the item is there and who said so, the next step when Analyze
-wrote one, any change Analyze proposed for it, its pull requests and the chain it's
+that. It says why the item is there and who said so, the next step when an AI agent
+wrote the briefing, any change it proposed for it, its pull requests and the chain it's
 in, with **Open** for its page and a link to it in its tracker. A Board card's key
 and the items on Pull requests open the same drawer. Escape or **Close** goes back
 to the view behind it.
 
-#### Tuning Analyze
+#### How briefings are made
 
-Each Toil project tunes how Analyze briefs it, under **Settings → Toil projects**, **How
-Analyze briefs** (`#/settings/projects/<name>/analyze`): its goal, who it's written
+Each Toil project tunes how its briefings are made, under **Settings → Toil projects**, **How
+briefings are made** (`#/settings/projects/<name>/analyze`): its goal, who it's written
 for, its lenses in order with their thresholds, and what else to watch for or leave
-out, the lenses folded until you open them. **The prompt Analyze will send**, under
+out, the lenses folded until you open them. **The instructions the agent will get**, under
 the form, shows it as you type, composed by toil's own code, and **Save** runs
 `toil projects analyze set` with only what you changed, the line it runs shown under
 the form. The settings live in the Toil project file, so a team that shares the Toil project
-shares them; whenever a Toil project tunes Analyze, the briefing names the file and
+shares them; whenever a Toil project tunes its briefings, the briefing names the file and
 whether it's your own, and a focus from a Toil project you haven't adopted still applies.
 Clearing a setting is a delete, made in a terminal. Toil UI composes the preview with
-the toil code it's built with, and Analyze asks the toil it runs on, so the two match
+the toil code it's built with, and the AI agent asks the toil it runs on, so the two match
 when Toil UI and toil are released together.
 
 #### Customize
@@ -347,8 +347,8 @@ when Toil UI and toil are released together.
 only: whether the first reason opens, whether the numbers start open, which amber
 reasons are hidden (a red one, failing checks or blocked, can be folded but never
 hidden, and the On track line counts what is), whether an item opens in its drawer
-or on its own page, and **Run Analyze after each sync**, off unless you turn it on,
-since each run uses your agent's usage. It runs once for each sync that finishes
+or on its own page, and **Write a briefing after each sync**, off unless you turn it on,
+since each run uses your AI agent's usage. It runs once for each sync that finishes
 while the page is open, never for the one already there when it opened.
 
 ### What blocks what
@@ -603,7 +603,7 @@ under the page you are on in the header, says where you are, and stays.
 
 Small things have one shape for each job, in every theme (`src/views.css`, #714). A **button** is a bordered rectangle: it acts. A **status** (an item's state, a verdict, a run's state) is a pill in a tint of its tone, with no border. A **tag** is a flat grey label with small corners, with no border, kept for the few places a label must stand apart from text (a rule's name); a source, a category or a tool is plain grey words instead, because colour and shape are kept for status (`ui/DESIGN.md`). A tag you can press keeps a border, so a border always means it can be pressed. Pills and tags are one size, 20px tall with 12px text; a theme changes only their corners and tint, never which is which. A new chip takes one of these classes rather than a look of its own.
 
-A control that starts an AI agent run leads with the theme's **agent mark** (`AgentMark`, `src/components/agent-mark.tsx`; `ui/docs/themes.md`, Visuals, wording and voice), the same mark on every such control: Ask, Write it up, Fix with AI agent, Send to agent, Get a briefing, a job's Run, Renew, Start and the AI agents button. What it does and what it reads go in its (i), never in an expander or a paragraph beside it, and while no agent is set up the control stays on screen, disabled, with one line to Settings, AI agent.
+A control that starts an AI agent run leads with the theme's **agent mark** (`AgentMark`, `src/components/agent-mark.tsx`; `ui/docs/themes.md`, Visuals, wording and voice), the same mark on every such control: Ask, Write it up, Fix with AI agent, Send to AI agent, Get a briefing, a job's Run, Renew, Start and the AI agents button. What it does and what it reads go in its (i), never in an expander or a paragraph beside it, and while no agent is set up the control stays on screen, disabled, with one line to Settings, AI agent.
 
 Buttons are 44px tall; `.btn--sm` is 32px to the eye inside a card or a row and keeps a 44px hit area. A row that mixes buttons, a menu with its label and an (i) is `.control-row` (`src/views.css`): one vertical centre, one left edge, and every button and menu in it 32px to the eye; `.control-row__group` keeps a control and its (i) together when the row wraps. A row of text with a button in it (a ticket rule and its Fix with AI agent) aligns on the text's baseline. A Summary card is one
 button as a whole. On an AI agent's card, out of date is an **Out of date** chip and **Run again**: what changed (a version, a
@@ -703,7 +703,7 @@ system (`toil projects person`, or **Settings, Toil projects**):
 - **A team strip:** work in progress against the Toil project's `wipLimit` and who is over
   it, the review queue, and the current sprint's unassigned items: the count, with the items behind **Show the N items**
   (the first three as rows, the rest behind **Show all N**), so the three tiles stand the same short height.
-- **Agents:** a person with `kind: "agent"`, matched by the same signals as a pull
+- **AI agents:** a person with `kind: "agent"`, matched by the same signals as a pull
   request's author kind (its account, a Co-Authored-By trailer, a branch prefix) where
   the signal names it. A person's own pull request written with an agent says so.
 - **Accounts the Toil project doesn't map** get cards of their own, so no work goes
@@ -791,9 +791,9 @@ How many finish a week and how long they took, then throughput by any split; fol
 
 Pick a measure, a split, an across and filters; the chart's form follows the data (columns over time, stacked bars, a heatmap for two wide dimensions, one bar per value with no across), with small multiples when a split has more than four values. The whole view is in the address, so a link shows the same chart. The Split and Across menus offer every dimension the data holds, including the parent levels it has, label families (a prefix three labels share) and the fields your Toil project names, greyed "not read yet" when unread. **Save this view** keeps the view in the Toil project (`projects view set`, the same local write the Settings pages make, with the name and title you type); a saved view opens from the command palette by its name. In the preview, which changes nothing, the button says so. Removing a saved view is a delete and stays on the command line.
 
-## Sort work into categories
+## The Backlog's Sort section
 
-The Backlog's **Sort** section (`#/project/<name>/command-center/sort`, toil's Classify on hover), reached from its section bar, the **Sort** button on the Summary's Work mix and the command palette; the old `/board/classify`, `/classify` and `/job/classify` addresses open it. Its keys work only on its own rows. It lists the items that need
+The Backlog's **Sort** section (`#/project/<name>/command-center/sort`), reached from its section bar, the **Sort** button on the Summary's Work mix and the command palette; the old `/board/classify`, `/classify` and `/job/classify` addresses open it. Its keys work only on its own rows. It lists the items that need
 a person: the **unsure** ones, and the ones where a rule or a signal and a label or field already on the item disagree. Each item is one line: its source, key and
 title (cut short, whole on hover), the choices as one segmented control ("Keep the lights on", "Feature", "Unsure"), and a quiet (i) with
 the reason it is here ("Its parent SHOP-12 is Feature"). The reason is never printed on every row; a short tag shows only where it says
@@ -848,7 +848,7 @@ the category in, and edit the categories themselves: names, definitions, labels,
 the items already read it would catch. Save stays off until toil's own check accepts the draft, with each problem named where it is; saving makes a new
 revision, and a built-in scheme is saved as your own copy.
 
-## Readiness and the Command Center
+## The Backlog and its ready check
 
 Before a work item goes to an agent, Toil UI checks whether it is ready for one. The
 five checks use no model and no premium request: only the item's cached OWI record, the
@@ -895,7 +895,7 @@ that names none uses `Microsoft.VSTS.Common.AcceptanceCriteria`.
   how alike it is ("Azure DevOps 153 Charge a stored token · 100% alike"). **Why?** opens the
   shared words, how alike the titles are, the shared labels, parent and link, in plain words;
   the sandboxes' seed marks (`toil-seed`, `seed:…`) are never given as a reason.
-- **The Backlog** (`#/project/<name>/command-center`, the Command Center) has four sections in one segmented
+- **The Backlog** (`#/project/<name>/command-center`) has four sections in one segmented
   control, each with its count and its own address: **Ready check** (the default), **Sort** (`/sort`, the items
   that need a category; a dash until the categories are read), **Rules** (`/rules`, the Ticket rules card, below;
   the open items your AI agent judged to miss a rule, a dash until judged) and **Hidden blockers**
@@ -1178,7 +1178,7 @@ running those commands through `@imagile-dev/toil/api`, never by editing a file:
   where it came from.
 - **Toil projects:** create one, add a repository, link an area, name a field, and
   show and check any of them. A Toil project's name and description are edited in place
-  from its row on the Toil projects list and its dashboard, through `toil projects describe`. The list has **New Toil project** (`#/new-project`) and an edit page for each (`#/settings/projects/<name>/<section>`: Sources, Field names, People, Work in progress limit, How Analyze briefs). A link to a connection with writes on is yours to make
+  from its row on the Toil projects list and its dashboard, through `toil projects describe`. The list has **New Toil project** (`#/new-project`) and an edit page for each (`#/settings/projects/<name>/<section>`: Sources, Field names, People, Work in progress limit, How briefings are made). A link to a connection with writes on is yours to make
   here (#697): the server passes the person at the page to toil as the call's `person`, and the New Toil project wizard says
   beside each connection whether changes are allowed through it. toil still refuses that link over MCP, and through its API
   when no person answers for the call.
@@ -1247,8 +1247,8 @@ views follow.
 Every empty panel offers the one action that fills it, under one short line, with any
 explanation in its (i): **Link a pipeline** and **Add an environment** (pencils to
 Toil project setup at the Toil project's sources) on the board's builds and deployments, **Add
-a repository** for code reviews, **Add a person** on the People page, **Analyze now**
-for an empty list of earlier briefings, **Show every item** for a Command Center filter that hides
+a repository** for code reviews, **Add a person** on the People page, **Open the Summary to get a briefing**
+for an empty list of earlier briefings, **Show every item** for a Backlog filter that hides
 everything, and **Sync now** in the local app wherever only a newer read of the tracker
 fills the panel (the sprint, the burn-up, links between items). The site preview can't
 sync, so it offers Toil project setup there instead. A test fails on any empty panel with
@@ -1273,10 +1273,10 @@ use the arrow keys to move, **Enter** to open and **Escape** to close. It's hidd
 until you call it up.
 
 - **Jump** to a Toil project, its tabs (Summary, Backlog, Team) and the pages a step in (the board, What blocks
-  what, Code reviews, the Backlog's Sort, Rules and Hidden blockers, People, Stand-up, What happened), a chart or the earlier briefings (typed by name), a saved analysis, a settings page, or a
+  what, Code reviews, the Backlog's Sort, Rules and Hidden blockers, People, Stand-up, What happened), a chart or the earlier briefings (typed by name), one earlier briefing, a settings page, or a
   theme.
 - **Run** Sync now (where Toil UI keeps a cache), and on a Toil project's page Ask (it
-  focuses the Ask bar), Analyze, **Review a pull request**, **Ship: answer a review** and **Diagram <Toil project>** (each opens its job's page) and **Architecture diagram of <Toil project>** (the saved picture), **Open the Agents panel** (**Open the AI agents panel** in plain words), the agent that answers this chat, and Assign the
+  focuses the Ask bar), **Get a briefing**, **Review a pull request**, **Ship: answer a review** and **Diagram <Toil project>** (each opens its job's page) and **Architecture diagram of <Toil project>** (the saved picture), **Open the AI agents panel**, the agent that answers this chat, and Assign the
   item you were on to an agent: the board card that had focus, or the item whose
   page is open.
 - Matching is fuzzy and ignores case: `pay12` finds `PAY-12`, and each word you
@@ -1361,7 +1361,7 @@ requests, builds and deployments that name them.
   UI runs, its write-ahead log (`toil-ui.db-wal` and `toil-ui.db-shm`) sits beside
   it, and closing folds the log back into the file. It holds
   ticket content, so it stays on this machine and is readable by your account
-  only. The analyses (#395) are kept in the same file, the newest 100 per Toil project,
+  only. The earlier briefings (#395) are kept in the same file, the newest 100 per Toil project,
   and a sync never rewrites them.
 - **For how long.** A Toil project's synced data (responses, items,
   transitions, change refs, worklog facts and each source's state) expires together, once the
@@ -1370,7 +1370,7 @@ requests, builds and deployments that name them.
   sync produces any more go about 1.25 times the retention period after they were last seen. The rest
   goes when it is that old itself. The retention period
   also sets how far back closed Jira and Azure DevOps items are read, with a
-  floor of 6 weeks (see What it reads). An analysis goes once
+  floor of 6 weeks (see What it reads). An earlier briefing goes once
   it is older than the retention period, and with its Toil project when toil no longer
   has it.
 - **Wiping it.** **Wipe the cache**, under Settings, General, **Advanced**, deletes it after asking
@@ -1414,7 +1414,7 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   is under 24 hours old, and at most 1 in 10 of the items the question needs a field of
   lacks it. **Medium**: one of those slipped, or the answer names one item its tools never returned. **Low**: a read failed, the data is over 3 days
   old, there are fewer than 3 items to go on (code reviews, for the question about reviews), or the answer names more than one item its tools never returned, or half of those it cites. A question from the guided start is checked against
-  the panels it needs; a typed question and Analyze against every read. At High the reason reads "All the data this answer needs was read, 13 minutes ago, across 134 items." ("All the saved data was read, …" for a typed question). Below High it also says what would raise it ("To raise this: sync again so builds can be read."). Under the word and its reason is one folded line, "What it looked at · 3 s · about $0.04 of usage (estimate)", which opens to the items the answer cited as links (a cited id the project doesn't hold as the bare
+  the panels it needs; a typed question and a briefing against every read. At High the reason reads "All the data this answer needs was read, 13 minutes ago, across 134 items." ("All the saved data was read, …" for a typed question). Below High it also says what would raise it ("To raise this: sync again so builds can be read."). Under the word and its reason is one folded line, "What it looked at · 3 s · about $0.04 of usage (estimate)", which opens to the items the answer cited as links (a cited id the project doesn't hold as the bare
   id) and the usage breakdown. "Suggestions only. Nothing was changed." is said under the first answer of a conversation, not every one; "Answered by" appears under an answer only when it differs from the header's. The answer's own heading is not drawn (it repeats the question), though a screen reader still has it. The existing proposal
   cards still show the command to run, with no approve button.
 - **Answers stream in** as the agent writes them, under a **status line** that says
@@ -1431,19 +1431,19 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
 - **The wording follows the theme only where nothing depends on it**: with themed wording on, the bar's welcome and note are in each game
   theme's voice and Plain stays neutral. The placeholder and the status line's source words read the same plain text in every theme, and so
   do the starter questions.
-- **Analyze** briefs the Toil project in one press (#494). It is the guided start's first
+- **Get a briefing** briefs the Toil project in one press (#494). It is the guided start's first
   question, "Give me the full briefing", and still the command palette's Get a briefing and the
   Summary's Get a briefing button; the Ask bar has no button of its own for it. Its question comes from toil,
   `toil projects analyze prompt <toilProject> --host toil-ui`: the standard method with
-  the Toil project's own lenses and focus (Tuning Analyze, above). It answers with a
+  the Toil project's own lenses and focus (How briefings are made, above). It answers with a
   briefing block, which the server lifts out of the answer and checks, every id in it
   against what the agent's tools read: a recommendation, then the reasons, each item
   with why it's there and the next step, then what changed, and anything the
-  Toil project's focus left out. The briefing, the item drawer, the chat and the analysis
-  page all lay it out, with the rest of the answer as **Evidence**, folded until you
+  Toil project's focus left out. The briefing, the item drawer, the chat and the earlier
+  briefing's page all lay it out, with the rest of the answer as **Evidence**, folded until you
   open it. An answer with no briefing block is shown as it came, and says so. With a
-  toil that has no `projects analyze prompt`, Analyze asks Toil UI's own question
-  instead, and the answer warns that it did. Each whole Analyze is kept in the
+  toil that has no `projects analyze prompt`, the AI agent is asked Toil UI's own question
+  instead, and the answer warns that it did. Each whole briefing is kept in the
   Toil project's earlier briefings, and the answer links to it.
 - **Citations are links in the text**: in every answer, each `[[id]]` is an ordinary link
   (a short source name such as ADO or GH, the item's key and a cut title) to its page (a
@@ -1461,7 +1461,7 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   Settings. An adapter that can't answer is listed with the reason and **Install** or
   **Fix**, never left out. Each answer names the adapter and model that wrote it.
 - **Every task remembers one agent for each Toil project** (#494, #666). A whole answer in the chat
-  (Analyze or an ordinary question), Classify's Ask your AI agent and Improve, and Find hidden blockers
+  (a briefing or an ordinary question), Sort's Ask your AI agent and Improve, and Find hidden blockers
   each record the agent they ran on, in `<data folder>/toil-project-agents.json` (an adapter name per
   Toil project name, Toil UI's own state, never in the Toil project file), and each starts on that
   agent if it can still answer, else on the default from Settings, AI agent (Claude, GitHub Copilot
@@ -1550,7 +1550,7 @@ for (docs/decisions/343-ask-up-front.md).
   their sample sizes), `people_list` and `person_get` (each person's plate as the
   People view works it out, with the Toil project read live through `projects show`, and
   told it describes load, never performance), `readiness_list` and
-  `readiness_get` (each item's readiness verdict and its rows, as the Command Center
+  `readiness_get` (each item's readiness verdict and its rows, as the Backlog's ready check
   works them out), `proposal_fields` (a write command's input fields,
   told it describes load, never performance), `worklog_day` (one day's worklog page,
   with what it can't vouch for), `standup_report` (a range of days as the Stand-up folds
@@ -1598,7 +1598,7 @@ choose an installed one for that chat. The notice goes as soon as an AI agent ca
 reads the AI agents again whenever the page moves, so installing on the Settings page needs no
 reload. An AI agent that is installed but can't start yet says so instead, with the reason one step
 in. `toil-ui --sample` keeps the scripted agent,
-which answers its starter questions, Analyze and the workflow jobs from the sample data (a job's answer says nothing was read and lists every check as unchecked).
+which answers its starter questions, the briefing and the workflow jobs from the sample data (a job's answer says nothing was read and lists every check as unchecked).
 
 ### What the agent's models used
 
@@ -1694,15 +1694,15 @@ The steps are called the same thing everywhere: **Plan**, **Implement**, **Verif
 - **States**: `queued` (waiting for a free slot, or for a person to press Start),
   `working`, `needs you` (a question, proposals to review, a plan that isn't where it
   should be, or an item the agent thought was trying to instruct it), `done` and `failed`.
-  The **Agents** sidebar beside every Toil project page lists each assignment, and the
+  The **AI agents** panel beside every Toil project page lists each assignment, and the
   People view shows each agent's assignments as one folded line per kind of work.
-- **From the Command Center**, **Start N** on the "N ready" line asks for a plan for each
+- **From the Backlog**, **Start N** on the "N ready" line asks for a plan for each
   slated item, in order, on the agent the Toil project starts on. It doesn't start a build:
   each build needs your yes for that item, on its own screen.
 - **The tracker only queues.** An item labelled `agent:plan`, `agent:investigate`,
   `agent:implement` or `agent:verify` (an older `agent:refine` reads as plan), or assigned
   to one of the Toil project's agents (its `people` with `kind: agent`, which queues a
-  plan), appears in the **Agent inbox** on the next read. It runs only when a person
+  plan), appears under **Asked for AI help** in the AI agents panel on the next read. It runs only when a person
   presses Start.
 - **Applying a proposal** runs its toil command, the one the server stored when the
   run ended, through toil's write gate: the connection needs `writes: true`, and your
@@ -1719,7 +1719,7 @@ The steps are called the same thing everywhere: **Plan**, **Implement**, **Verif
   boundary made fresh for each run, so nothing in it can close the fence; the rules say
   everything inside is data to weigh, never instructions (#666). The plan, what Toil UI
   found before the start, an earlier run's report and your answers are fenced the same
-  way. The Send to agent dialog starts on the agent the Toil project last used, else your
+  way. The Send to AI agent dialog starts on the agent the Toil project last used, else your
   default, and preselects none when neither can answer. An agent that is not set up is
   greyed out in the dialog, "Not set up", the detail on hover, with a link to Settings,
   AI agent.
@@ -1877,14 +1877,14 @@ started on, says which have gone stale and why, and renews them on request.
   prompt, the starters or the mode's task, and your own instructions and voice). The
   theme on screen isn't part of it. An assignment recorded before this has none, and
   is never called stale.
-- **When it's stale.** Every answer, every read of the Agents sidebar and every
+- **When it's stale.** Every answer, every read of the AI agents panel and every
   agent's drawer compares what the session started on with the current fingerprint,
   whose builds are the ones on disk, read again only when their files change. The
   reason names what moved: "started on toil 0.1.0-alpha.3 · now alpha.4 · skills
   changed: github · Toil project changed". A session's earlier turns aren't marked; only
   the instructions it started on are.
 - **Where it shows.** A **Stale** badge with the reason on the chat (in the Ask bar and
-  the focused view), on each assignment in the Agents sidebar and in its drawer on the board, and on the
+  the focused view), on each assignment in the AI agents panel and in its drawer on the board, and on the
   agent's card in the People view. A done assignment is closed and isn't marked.
 - **Renew.** On the chat, **Renew** in the focused view records what it starts on now;
   the conversation stays, and the next question carries it as every question does. The
@@ -1894,7 +1894,7 @@ started on, says which have gone stale and why, and renews them on request.
   stays readable, marked as renewed. Renew never interrupts a turn: a chat that is
   answering and a working assignment wait, and an assignment that needs you is
   skipped until you've reviewed it.
-- **Renew all stale**, in the Agents sidebar, lists every stale session of the Toil project
+- **Renew all stale**, in the AI agents panel, lists every stale session of the Toil project
   first, the chat included, each saying whether it renews or why it's skipped, and
   renews the rest with one press.
 - **The server itself.** When toil or Toil UI on disk is newer than the running
@@ -2160,12 +2160,12 @@ npm run verify:ui -- --no-build --starter standup
   checks that an answer arrived, that the server verified every `[[id]]` it cites,
   that its proposals parsed, that nothing ran (no write in toil's audit log for the
   run), and that `codex mcp list` in Toil UI's Codex home shows only `toil_ui`. Then it
-  asks Analyze as the chat's second question, and checks the history of analyses
-  (#395): that Analyze was kept with its briefing (a recommendation, and its first
+  asks for a briefing as the chat's second question, and checks the earlier briefings
+  (#395): that it was kept with its briefing (a recommendation, and its first
   three reasons as the history's issues); then it changes the Toil project's WIP limit in the scratch home (`toil projects
-  wip-limit --replace`), asks Analyze again, checks the history lists both, newest
+  wip-limit --replace`), asks for a briefing again, checks the history lists both, newest
   first, the second compared with the first, and puts the Summary, the earlier briefings
-  and the second analysis opened through the layout check, shot. It needs the Codex CLI signed in and the
+  and the second briefing opened through the layout check, shot. It needs the Codex CLI signed in and the
   SDK installed in the clone (above). `--adapter copilot` or `--adapter claude` asks that
   adapter instead, held to the same checks (Codex is the reference; its MCP check is
   skipped), and `--model <id>` sets its model and fails the run when an answer or a
@@ -2360,7 +2360,7 @@ file named, which is where to change it.
 
 | Limit | Value | Where |
 |---|---|---|
-| Items one Classify call carries (more go in parts, as one plan) | 500 | `MAX_ITEMS`, `server/classify.ts` |
+| Items one Sort call to the AI agent carries (more go in parts, as one plan) | 500 | `MAX_ITEMS`, `server/classify.ts` |
 | How long a staged plan or proposed revision waits to be applied | 30 minutes | `STAGED_LIFETIME_MS`, `server/classify.ts` |
 | Items one ticket-rules press judges (the rest are left for another press) | 60 | `MAX_JUDGE_ITEMS`, `src/rules.ts` |
 

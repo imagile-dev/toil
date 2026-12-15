@@ -48,9 +48,10 @@ describe('the views on a dashboard (#252, #253)', () => {
     expect(card.textContent).not.toContain('Active · In progress');
     expect(card.textContent).toContain('M. Lind');
     // The category, the source and the estimate share the foot line as plain words (chips are for status only, ui/DESIGN.md);
-    // each insight is an icon with its word kept as text and tooltip.
+    // each insight is an icon and its word, on the card (#709), with no tooltip that only says the word again.
     expect(card.querySelector('.card-meta .field')!.textContent).toMatch(/Azure DevOps · /);
-    const aging = within(card).getByText('Open a long time').closest('li')!;
+    // A card says it short; the everyday words are its tooltip.
+    const aging = within(card).getByText('Old').closest('li')!;
     expect(aging.getAttribute('title')).toBe('Open a long time');
     expect(aging.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
   });

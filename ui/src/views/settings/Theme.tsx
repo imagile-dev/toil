@@ -51,9 +51,6 @@ export function ThemeSetting() {
           { id: 'dark', label: 'Dark' },
         ]}
       />
-        <InfoTip label="light or dark" tip="System follows your operating system's light or dark setting; every theme has both.">
-          <p>System follows your operating system's light or dark setting; every theme has both.</p>
-        </InfoTip>
       </div>
       <FontSetting />
       <div className="theme-setting__row">
@@ -62,7 +59,6 @@ export function ThemeSetting() {
       </div>
       <div className="theme-setting__row">
         <Box label="Themed agent voice" on={choice.voice && !noVoice} disabled={noVoice} onChange={choice.setVoice} describedBy="theme-none-note" />
-        <Help topic="themed-voice" />
       </div>
       <MomentsPreview />
       {(noWording || noVoice) && (

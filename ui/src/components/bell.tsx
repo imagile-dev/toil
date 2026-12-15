@@ -13,7 +13,6 @@ import { useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Button, Dialog, Heading, Popover } from 'react-aria-components';
 import { history as store, isUnread, unread, type HistoryStore } from '../history.ts';
 import { dateTime } from '../format.ts';
-import { Help } from './help.tsx';
 import './news.css';
 import { NavButton } from './nav-button.tsx';
 
@@ -72,7 +71,6 @@ export function Bell({ history = store, open: given, onOpenChange, anchor }: { h
               <Heading slot="title" id="bell-title" level={2}>
                 Notifications
               </Heading>
-              <Help topic="notification-history" />
               <Button className="btn btn--small" onPress={() => history.markAllRead()} isDisabled={count === 0} data-bell-read="">
                 Mark all read
               </Button>

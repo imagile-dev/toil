@@ -208,7 +208,7 @@ describe('a finished plan', () => {
     // The task's folder is one step in, under Run details.
     expect(aside.querySelector('[data-assignment-run]:not([open]) [data-agent-folder]')!.textContent).toMatch(/^The task's own folder on this computer:/);
     await userEvent.click(build);
-    const dialog = await screen.findByRole('dialog', { name: 'Send to agent' });
+    const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
     expect((within(dialog).getByRole('radio', { name: /^(Build|Implement)/ }) as HTMLInputElement).checked).toBe(true);
     // Opening it once is having seen it: the card goes quiet, since nothing is left to do on a plan that is kept.
     expect(document.querySelector(`[data-card-agent][data-agent-open="${SAMPLE_IDS.plan}"]`)).toBeNull();
@@ -269,7 +269,7 @@ describe('the step after a plan', () => {
     await open(drawerAt(SAMPLE_IDS.plan), { assignments: api });
     const aside = await drawer('Tokenise card numbers at the edge');
     await userEvent.click(within(aside.querySelector<HTMLElement>('[data-agent-next="implement"]')!).getByRole('button', { name: /^Implement it/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Send to agent' });
+    const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
     const repos = within(dialog).getByRole('radiogroup', { name: 'Repository to work in' });
     expect(within(repos).getAllByRole('radio').map((r) => [(r as HTMLInputElement).value, (r as HTMLInputElement).checked])).toEqual([['payments-core', false], ['ledger-api', true]]);
   }, 20_000);
@@ -428,15 +428,15 @@ describe("the board card's agent row", () => {
     await userEvent.click(rows.get('PAY-103')!);
     await drawer('Charge a stored token');
     fireEvent.contextMenu(screen.getByRole('group', { name: 'PAY-107 Retry declined charges once' }));
-    expect(await screen.findByRole('menuitem', { name: 'Send to agent…' })).toBeTruthy();
+    expect(await screen.findByRole('menuitem', { name: 'Send to AI agent…' })).toBeTruthy();
   }, 20_000);
 });
 
 describe('the assign form', () => {
   const formOn = async (api: AssignmentsApi, key = 'PAY-107') => {
     await open(item('card-payments', `corp-jira:${key}`), { assignments: api });
-    await userEvent.click(await screen.findByRole('button', { name: /^Send to agent/ }));
-    return screen.findByRole('dialog', { name: 'Send to agent' });
+    await userEvent.click(await screen.findByRole('button', { name: /^Send to AI agent/ }));
+    return screen.findByRole('dialog', { name: 'Send to AI agent' });
   };
 
   it('offers Plan, Implement, Verify and Investigate in that order, and shows what Toil UI found before Start', async () => {
@@ -463,7 +463,7 @@ describe('the assign form', () => {
       return f!;
     });
     expect(stop.textContent).toContain('Press Get the code under Settings, Toil projects.');
-    expect((within(dialog).getByRole('button', { name: 'Send to agent' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(dialog).getByRole('button', { name: 'Send to AI agent' }) as HTMLButtonElement).disabled).toBe(true);
   }, 20_000);
 
   it('offers Clone on a finding that names where the code can be copied from: the address first, the clone on the press, then the findings read again', async () => {
@@ -475,8 +475,8 @@ describe('the assign form', () => {
     const api: AssignmentsApi = { ...base, findings: async () => (reads++, cloned ? [] : [noClone]) };
     const cloneRepo = vi.fn(async (_p: string, repo: string, url: string) => ((cloned = true), { repo, url, head: 'abc12345' }));
     await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: api, classify: { ...fixtureClassify(), cloneRepo } });
-    await userEvent.click(await screen.findByRole('button', { name: /^Send to agent/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Send to agent' });
+    await userEvent.click(await screen.findByRole('button', { name: /^Send to AI agent/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
     const stop = await waitFor(() => {
       const f = dialog.querySelector<HTMLElement>('[data-finding="no-clone"][data-level="stop"]');
       expect(f).not.toBeNull();
@@ -488,7 +488,7 @@ describe('the assign form', () => {
     const clone = within(stop).getByRole('button', { name: 'Clone payments-core' });
     // Clone starts no agent, so it carries no agent mark.
     expect(clone.querySelector('[data-agent-mark]')).toBeNull();
-    expect((within(dialog).getByRole('button', { name: 'Send to agent' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(dialog).getByRole('button', { name: 'Send to AI agent' }) as HTMLButtonElement).disabled).toBe(true);
     const before = reads;
     await userEvent.click(clone);
     await waitFor(() => expect(cloneRepo).toHaveBeenCalledWith('card-payments', 'payments-core', URL));
@@ -497,7 +497,7 @@ describe('the assign form', () => {
     expect(reads).toBeGreaterThan(before);
     expect(dialog.querySelector('[data-clone-said]')!.textContent).toBe('Cloned payments-core.');
     expect(dialog.querySelector('[data-clone-said]')!.getAttribute('role')).toBe('status');
-    await waitFor(() => expect((within(dialog).getByRole('button', { name: 'Send to agent' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((within(dialog).getByRole('button', { name: 'Send to AI agent' }) as HTMLButtonElement).disabled).toBe(false));
   }, 20_000);
 
   it('says why a Clone failed, keeps the finding, and leaves the button out where this Toil UI cannot clone', async () => {
@@ -509,8 +509,8 @@ describe('the assign form', () => {
       throw new Error('git could not sign in to github.com.');
     });
     await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: api, classify: { ...fixtureClassify(), cloneRepo } });
-    await userEvent.click(await screen.findByRole('button', { name: /^Send to agent/ }));
-    let dialog = await screen.findByRole('dialog', { name: 'Send to agent' });
+    await userEvent.click(await screen.findByRole('button', { name: /^Send to AI agent/ }));
+    let dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Clone payments-core' }));
     const said = await waitFor(() => {
       const s = dialog.querySelector<HTMLElement>('[data-clone-said]');
@@ -524,8 +524,8 @@ describe('the assign form', () => {
     // With no clone call to make (the site's preview), the address still shows and the button doesn't.
     cleanupView();
     await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: api });
-    await userEvent.click(await screen.findByRole('button', { name: /^Send to agent/ }));
-    dialog = await screen.findByRole('dialog', { name: 'Send to agent' });
+    await userEvent.click(await screen.findByRole('button', { name: /^Send to AI agent/ }));
+    dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
     const from = await waitFor(() => {
       const f = dialog.querySelector<HTMLElement>('[data-clone-from="payments-core"]');
       expect(f).not.toBeNull();
@@ -553,7 +553,7 @@ describe('the assign form', () => {
     await waitFor(() => expect(dialog.querySelector('[data-finding="no-plan"]')).not.toBeNull());
     expect(within(dialog).getByRole('button', { name: 'Plan first' })).toBeTruthy();
     // The first step starts nothing: no Start, only Continue, and no agent mark on it.
-    expect(within(dialog).queryByRole('button', { name: /^(Start|Send to agent)/ })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /^(Start|Send to AI agent)/ })).toBeNull();
     const next = within(dialog).getByRole('button', { name: 'Continue' });
     expect(next.querySelector('[data-agent-mark]')).toBeNull();
     await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));

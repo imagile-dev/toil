@@ -139,7 +139,7 @@ function useHistory() {
         setList(l);
         setError(null);
       },
-      (e: unknown) => live.current && setError(`The analyses didn't load: ${e instanceof Error ? e.message : String(e)}`),
+      (e: unknown) => live.current && setError(`The earlier briefings didn't load: ${e instanceof Error ? e.message : String(e)}`),
     );
   };
   useEffect(() => {
@@ -624,7 +624,8 @@ function Focused({ chat, text, setText }: { chat: Chat; text: string; setText: (
                     {e.answer && (e.answer.parts.length > 0 || e.answer.briefing) ? (
                       <>
                         {/* The question is in the bubble above; the heading stays for a screen reader's headings list and is not drawn. */}
-                        <h3 className="sr-only">{e.answer.prompt}</h3>
+                        {/* A briefing is recorded as "Analyze" (server/agents/prompts.ts, ANALYZE_LABEL) and read as "Get a briefing". */}
+                        <h3 className="sr-only">{e.answer.prompt === 'Analyze' ? 'Get a briefing' : e.answer.prompt}</h3>
                         {e.done && e.answer.warnings && e.answer.warnings.length > 0 && (
                           <div className="answer-checks" aria-label="Checks on this answer">
                             {e.answer.warnings.map((w, i) => (
@@ -659,7 +660,7 @@ function Focused({ chat, text, setText }: { chat: Chat; text: string; setText: (
                                 {' '}
                                 Kept.{' '}
                                 <NavButton href={analysisHref(toilProject.name, e.answer.analysis)} kind="quiet" size="sm" data-analysis-kept="">
-                                  Open in Analyses
+                                  Open in Earlier briefings
                                 </NavButton>
                               </>
                             )}

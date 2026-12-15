@@ -432,7 +432,8 @@ describe('settings', () => {
     expect(screen.getByRole('link', { name: 'AI agent' }).getAttribute('aria-current')).toBe('page');
     const agentPanel = panel('AI agent');
     for (const name of ['Claude', 'GitHub Copilot', 'Codex']) expect(agentPanel.textContent).toContain(name);
-    expect(within(agentPanel).queryByRole('button')).toBeNull();
+    // Only the heading's (i), which defines an AI agent (#709): nothing on the preview's panel changes anything.
+    expect(within(agentPanel).queryAllByRole('button').filter((b) => !b.hasAttribute('data-help'))).toEqual([]);
     expect(document.body.textContent).not.toContain('Changes are turned off.');
   });
 

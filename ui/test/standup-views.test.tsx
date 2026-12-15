@@ -205,7 +205,8 @@ describe('write it up and export, one row of buttons below (#657)', () => {
     expect(row.contains(button)).toBe(true);
     expect(button.querySelector('.agent-mark[aria-hidden="true"]')).toBeTruthy();
     expect(row.querySelector('[data-help="standup-writeup"]')).toBeTruthy();
-    expect(row.querySelector('[data-help="standup-export"]')).toBeTruthy();
+    // Export as a Markdown file says what it does, so it carries no (i) (#709).
+    expect(row.querySelector('[data-help="standup-export"]')).toBeNull();
     expect(document.body.textContent).not.toContain('Optional. The agent turns the facts above');
     await userEvent.click(button);
     expect(await screen.findByRole('heading', { name: 'Written by the agent (a scripted preview, not a model), not by Toil UI' })).toBeTruthy();

@@ -46,8 +46,8 @@ export function WipeCache({ cache }: { cache: CacheControl }) {
     <div className="wipe-cache">
       <h3>
         Wipe the cache{' '}
-        <InfoTip label="wiping the cache" tip="Deletes everything Toil UI saved on this computer from your tools. The dashboards are empty until the next sync, which reads everything again. Your tools are not touched.">
-          <p>Deletes everything Toil UI saved on this computer from your tools. The dashboards are empty until the next sync, which reads everything again. Your tools are not touched.</p>
+        <InfoTip label="wiping the cache" tip="Deletes what Toil UI saved here from your tools; views stay empty until the next sync. Your tools are not touched.">
+          <p>Deletes what Toil UI saved here from your tools; views stay empty until the next sync. Your tools are not touched.</p>
         </InfoTip>
       </h3>
       <button type="button" className="btn" ref={trigger} onClick={() => setConfirming(true)} aria-expanded={confirming} aria-controls="wipe-confirm">
@@ -117,7 +117,7 @@ function Limits({ config }: { config: ConfigApi }) {
     <>
       <Card as="section" className="panel" aria-labelledby="bounds">
         <h3>
-          <span id="bounds">Bounds</span> <Help topic="bounds" note="Limits Toil keeps on itself." />
+          <span id="bounds">Bounds</span> <Help topic="bounds" />
         </h3>
         <dl className="fields">
           <dt>Files</dt>

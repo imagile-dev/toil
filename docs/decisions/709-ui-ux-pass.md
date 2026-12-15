@@ -57,10 +57,47 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
   queue reads "Code reviews waiting", the everyday word (principle 11).
 - **A board card's status chip shows only when the tracker's word adds to the column**
   ("In Review" under In progress); "To Do" under To do said nothing.
-- **Left out of this change, from the screen review:** the board's icon chips spelled
-  out as words, the item panel's source lines shrunk to badges, and the Backlog's
-  stacked header (filter, legend, count) folded into one line. Each is a real
-  improvement but touches enough tests and themes to deserve its own review.
-- **Left out of this change:** making Crate the only theme (the review's UI-1), since
-  every theme stays first-class here; and the lockfile fix (UI-16, #723), which is its
-  own PR.
+- **A board card spells its flags out.** Each flag is its icon and its word, on a row
+  of its own under the title, two at most and then "+N more". Two words are said
+  shorter on a card so the row fits a phone: "Old" for open a long time and "No build"
+  for a code review with no build, each with its full words in the tooltip. A tooltip
+  shows only where it adds to the word, and "No estimate" is left to the foot line,
+  which already says it.
+- **An AI agent's category reads as a suggestion until a person confirms it.** A card
+  says "Suggested: Feature" in grey, with the agent's reason in its tooltip, only where
+  no label, rule or person decided the item; a decided category stands. It is marked by
+  the word, not by fading, which would fail contrast. Confirming stays in Backlog, Sort.
+- **No legend for XS to XL on the board.** The board shows no T-shirt sizes; they are
+  the code-review sizes on Code reviews, which already explains them.
+- **The item panel's provenance is two badges.** "By an AI agent" or "By code" beside
+  Why it's here, and "Source" beside the key; each opens its full sentence on hover,
+  focus or press. The read sentence now says "Last changed there" where it called the
+  item's last change a read time.
+- **The Backlog's count, filter and tally share one row,** wrapping under the count at
+  768 and 375. On a phone each row stacks: key and title, then the verdict and the
+  rest, with no labels, since each value names itself.
+- **Not sorted yet and Unsure stay two words for two ideas.** Not sorted yet is an item
+  nothing has given a category; Unsure is a person's answer that takes it off Sort's
+  list while it still counts as not sorted. Every count of items left out now says why
+  on the page, and the agreement (i) says what agreement measures.
+- **An (i) is kept only where it defines a term or carries evidence** (98 became 77),
+  and every help text is 25 words or fewer, which a test now holds. Settings pages lost
+  the heading (i) that repeated their cards, and Appearance went from nine to five.
+- **One name per screen, slice B.** AI agents (not Agents or Agent inbox), briefing (not
+  Analyze or analysis), Summary and Backlog in the tabs, Sort for the section. Routes
+  and code names are unchanged. A briefing is still recorded as "Analyze"
+  (`ANALYZE_LABEL`): the briefing's own question looks back for runs asked that way,
+  and every briefing already kept carries it, so the screen reads it as "Get a
+  briefing" instead.
+- **A hover that only repeats its label is gone** (eight "In toil: …" hovers whose old
+  name was the screen's new one). Icon-only buttons keep theirs, since it is the label.
+- **Every theme stays; Crate stays the default.** Making Crate the only theme (UI-1)
+  was proposed to cut the warehouse voice and the cost of eight looks. Themed wording
+  now starts off, so Crate already reads plain, and this pass polishes all eight in
+  light and dark instead of removing seven, which would take away a setting people
+  chose without making any screen clearer.
+- **"Toil project" keeps its name.** UI-3 proposed a bare "Project". CLAUDE.md
+  principle 10 names it a toil project everywhere and never a bare "project", which is
+  Jira's, Azure DevOps's and SonarQube's word, so a person reading both screens can't
+  confuse the two. The rest of UI-3 (AI agents, briefing) is in this change.
+- **Left out of this change:** the lockfile fix (UI-16, #723), which is its own PR.

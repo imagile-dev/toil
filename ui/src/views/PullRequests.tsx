@@ -34,7 +34,7 @@ import { PullRequestActions, useConnectionInfo, type ConnectionInfo } from '../c
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const ALL: KindOrAll[] = ['ALL', ...KINDS];
 const files = (n: number | null) => (n === null ? 'files not counted' : `${n} ${n === 1 ? 'file' : 'files'}`);
-const ONE = { HUMAN: 'Person', AGENT: 'Agent', BOT: 'Bot' } as const;
+const ONE = { HUMAN: 'Person', AGENT: 'AI agent', BOT: 'Bot' } as const;
 
 /** The author as a name and a badge; the signal that said who wrote it (a trailer, a branch) is one step in. */
 function Author({ change }: { change: Change }) {

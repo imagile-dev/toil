@@ -20,7 +20,6 @@ import { useWorkInsights } from '../insights-data.ts';
 import { EPIC, whereResult } from '../model/where.ts';
 import { mixOverview, periodOf } from '../model/work-insights.ts';
 import { useWords } from '../theme-context.ts';
-import { usePlain } from '../plain-words.ts';
 import type { PivotResult } from '../../../src/core/insights/index.ts';
 import { flowHeadline, flowThroughput } from './charts/flow.tsx';
 import { mixHeadline } from './charts/mix.tsx';
@@ -70,7 +69,6 @@ export function SummaryCharts() {
   const { toilProject, refresh } = useData();
   const ins = useWorkInsights();
   const words = useWords();
-  const plain = usePlain();
   // A view saved on Explore is in the file, not yet in this page's copy: read the toil project again when the Summary opens.
   useEffect(() => {
     if (takeSaved()) refresh?.();
@@ -95,7 +93,7 @@ export function SummaryCharts() {
           headline={mix}
           action={
             <p className="summary-chart__action">
-              <NavButton href={classifyHref(toilProject.name)} size="sm" title={plain.title('Classify: sort work into categories')} data-open-classify="">
+              <NavButton href={classifyHref(toilProject.name)} size="sm" data-open-classify="">
                 Sort
               </NavButton>
             </p>

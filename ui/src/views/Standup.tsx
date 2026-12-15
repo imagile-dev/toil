@@ -516,7 +516,6 @@ function useExport(api: WorklogApi, data: WorklogStandup): { control: ReactNode;
         <Button className="btn btn--secondary btn--sm" aria-expanded={open} aria-controls="standup-export" onPress={() => setOpen(!open)} data-standup-export-open="">
           Export as a Markdown file
         </Button>
-        <Help topic="standup-export" />
       </span>
     ),
     body: open ? (

@@ -101,3 +101,24 @@
 /* A small badge for what an AI agent read, not code (#657): the Rules section's "AI agent's reading", and the item page's short tag when Toil UI kept a verdict as unsure. Filled, never a side stroke. */
 .rule-badge { display: inline-flex; align-items: center; padding: 0.05rem 0.5rem; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--muted); font-size: 0.75rem; font-weight: 600; white-space: nowrap; vertical-align: middle; }
 h2 .rule-badge { font-size: 0.75rem; }
+
+/* The Ready check's header on one row (#709): the count on the left; the filter bar and the verdicts on the right,
+   wrapping under the count, from the left, where the panel is narrow. */
+.backlog-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; margin: 0 0 0.75rem; }
+.backlog-toolbar__count { margin: 0; font-variant-numeric: tabular-nums; }
+.backlog-toolbar__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; min-width: 0; }
+.backlog-toolbar .filter-bar, .backlog-toolbar .readiness-tally-line { margin: 0; }
+
+/* The Ready check's rows on a phone (#709): two lines each, the item on the first, and its verdict, why, assignee and
+   status run on under it, spaced apart, instead of four labelled lines. No separator glyph: where the line wraps, a dot
+   would start the next line. The words say what each is (the verdict is a word, the why names a check, the status is
+   the tracker's own), so the labels go. */
+@container l-table (max-width: 28rem) {
+  .l-table.readiness-list tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 1rem; }
+  .l-table.readiness-list tr > th[role="rowheader"] { flex: 1 0 100%; }
+  .l-table.readiness-list tr > td { display: inline-flex; align-items: baseline; width: auto; max-width: 100%; padding: 0; font-size: 0.8125rem; color: var(--muted); }
+  .l-table.readiness-list tr > td .l-table__label { display: none; }
+  .l-table.readiness-list .verdict-text { color: var(--ink); }
+  /* An open "why" takes the row's width, so its reasons read as a list under the line, not squeezed beside the status. */
+  .l-table.readiness-list tr > td:has(details[open]) { flex-basis: 100%; }
+}

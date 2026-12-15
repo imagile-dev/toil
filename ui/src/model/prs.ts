@@ -206,7 +206,7 @@ export function allFlags(changes: Change[], byId: Map<string, WorkItem>, now: st
 
 export const KINDS: readonly AuthorKind[] = ['HUMAN', 'AGENT', 'BOT'];
 export type KindOrAll = AuthorKind | 'ALL';
-export const KIND_LABEL: Record<KindOrAll, string> = { ALL: 'All', HUMAN: 'People', AGENT: 'Agents', BOT: 'Bots' };
+export const KIND_LABEL: Record<KindOrAll, string> = { ALL: 'All', HUMAN: 'People', AGENT: 'AI agents', BOT: 'Bots' };
 
 export interface Sample {
   median: number | null;

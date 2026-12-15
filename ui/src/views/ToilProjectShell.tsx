@@ -34,7 +34,6 @@ import { ItemDrawer } from '../components/briefing.tsx';
 import { Editable, SourceBadges } from '../components/toil-project-head.tsx';
 import { jobHref } from '../components/jobs.tsx';
 import { Scroller, Truncate, useMediaQuery } from '../components/layout.tsx';
-import { Hint } from '../components/term.tsx';
 import { MoreIcon } from '../components/icons.tsx';
 import { NavButton } from '../components/nav-button.tsx';
 import { useAgentsPanelOpen } from '../assign/panel-choice.ts';
@@ -66,10 +65,12 @@ export type TeamPage = 'people' | 'standup' | 'worklog';
 /**
  * A toil project's tabs, in order: the command palette (#416) jumps to each of them in every toil project. One tab is one page and the
  * page does not repeat the tab's name as a title (#567). What a page is lives in the Help menu, not in an (i) on the tab row (#657).
+ * One name per screen (#709): the label is the screen's name, so no hover repeats it; the names it had before are only `words`, which
+ * the palette still matches, for anyone who learnt them.
  */
-export const TOIL_PROJECT_TABS: ReadonlyArray<{ id: ToilProjectTab; label: string; plain: string; href: (toilProject: string) => string }> = [
-  { id: 'overview', label: 'Overview', plain: 'Summary', href: toilProjectHref },
-  { id: 'tickets', label: 'Readiness', plain: 'Backlog', href: commandCenterHref },
+export const TOIL_PROJECT_TABS: ReadonlyArray<{ id: ToilProjectTab; label: string; plain: string; words?: string; href: (toilProject: string) => string }> = [
+  { id: 'overview', label: 'Summary', plain: 'Summary', words: 'overview home briefing', href: toilProjectHref },
+  { id: 'tickets', label: 'Backlog', plain: 'Backlog', words: 'readiness ready check command center tickets', href: commandCenterHref },
   { id: 'team', label: 'Team', plain: 'Team', href: peopleHref },
 ];
 
@@ -372,29 +373,28 @@ function AgentsButton({ wide }: { wide: boolean }) {
   });
   return (
     <>
-      <Hint precise="Agents">
-        {/* The name comes from what it shows, the count read once with its words ("AI agents 5 waiting on you"): a hidden count
-            and a separate ", 5 waiting on you" read as "AI agents 5 , 5 waiting on you", and a name set whole no longer
-            matched the visible text (WCAG 2.5.3). */}
-        <Button className="btn btn--secondary agents-open" onPress={() => (wide ? setSide(!side) : setOpen(true))} aria-expanded={wide ? side : undefined} data-agents-open="">
-          {/* On a phone the label shrinks to "AI" and the rest stays for a screen reader, so the name is still "AI agents". */}
-          <AgentMark />
-          <span className="agents-open__label">{plain.pw('Agents', 'AI agents')}</span>
-          {plain.on && (
-            <span className="agents-open__short" aria-hidden="true">
-              AI
-            </span>
-          )}
-          {summary.needsYou > 0 && (
-            <>
-              {/* The spaces are for the name only: a flex row draws no space-only text, and the gap already sets the count apart. */}
-              {' '}
-              <span className="tab-count">{summary.needsYou}</span>{' '}
-              <span className="sr-only">waiting on you</span>
-            </>
-          )}
-        </Button>
-      </Hint>
+      {/* No hover: the button's words are already the screen's name, AI agents (#709). */}
+      {/* The name comes from what it shows, the count read once with its words ("AI agents 5 waiting on you"): a hidden count
+          and a separate ", 5 waiting on you" read as "AI agents 5 , 5 waiting on you", and a name set whole no longer
+          matched the visible text (WCAG 2.5.3). */}
+      <Button className="btn btn--secondary agents-open" onPress={() => (wide ? setSide(!side) : setOpen(true))} aria-expanded={wide ? side : undefined} data-agents-open="">
+        {/* On a phone the label shrinks to "AI" and the rest stays for a screen reader, so the name is still "AI agents". */}
+        <AgentMark />
+        <span className="agents-open__label">{plain.pw('Agents', 'AI agents')}</span>
+        {plain.on && (
+          <span className="agents-open__short" aria-hidden="true">
+            AI
+          </span>
+        )}
+        {summary.needsYou > 0 && (
+          <>
+            {/* The spaces are for the name only: a flex row draws no space-only text, and the gap already sets the count apart. */}
+            {' '}
+            <span className="tab-count">{summary.needsYou}</span>{' '}
+            <span className="sr-only">waiting on you</span>
+          </>
+        )}
+      </Button>
       {!wide && (
         <ModalOverlay className="drawer-overlay" data-backdrop="" isDismissable isOpen={open} onOpenChange={setOpen}>
           <Modal className="agents-drawer">

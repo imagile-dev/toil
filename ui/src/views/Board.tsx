@@ -237,6 +237,10 @@ function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
   const key = shortKey(item);
   const found = insights(item, prepared);
   const ins = useWorkInsights();
+  // An AI agent's answer from Backlog, Sort that no person has accepted yet: the card shows it as a suggestion, never as decided.
+  const suggestion = useClassify().proposals.get(item.id);
+  // The foot already says "No estimate", so the card's chips don't say it twice.
+  const flags = found.filter((i) => i.code !== 'unestimated');
   return (
     <Skin item={item}>
       <div className="card-top">
@@ -263,18 +267,20 @@ function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
       <p id={ids && `${ids}-title`} className="card-title">
         {item.title}
       </p>
+      {/* The flags, each its icon and its word (#709), on a row of their own: two at most, the rest one hover into "+N more". */}
+      <InsightChips insights={flags} max={2} compact titles={prepared.byId} />
       <div className="card-foot">
         <span className="who">
           <Avatar person={who} /> {personText(who)}
         </span>
         <span className="card-meta">
-          <InsightChips insights={found} compact titles={prepared.byId} />
           {/* The attributes as one line of plain grey words: a chip on a card is for its status and its flags (ui/DESIGN.md).
-              The category is display-only; an item nobody sorted shows none, to keep cards quiet. */}
+              The category is display-only; an item nobody sorted shows none, to keep cards quiet, unless the AI agent
+              suggested one, which reads "Suggested:" until a person accepts it in Backlog, Sort. */}
           <span className="field">
-            {hasCategory(ins, item.id) && (
+            {hasCategory(ins, item.id, suggestion) && (
               <>
-                <CategoryChip ins={ins} itemId={item.id} compact skipTab /> ·{' '}
+                <CategoryChip ins={ins} itemId={item.id} compact skipTab suggestion={suggestion} /> ·{' '}
               </>
             )}
             <span className="source">{sourceLabel(item.source.area)}</span> · {estimateText(item)}
@@ -467,7 +473,7 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
           ) : null}
           {assignments ? (
             <MenuItem id="assign" className="menu-item">
-              Send to agent…
+              Send to AI agent…
             </MenuItem>
           ) : null}
         </Menu>

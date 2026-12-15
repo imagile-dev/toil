@@ -69,6 +69,10 @@ describe('the help topics', () => {
     for (const [id, t] of Object.entries(HELP)) expect(t.text.split(/(?<=[.!?])\s+(?=[A-Z])/).length, id).toBeLessThanOrEqual(2);
   });
 
+  it('keeps each topic to 25 words or fewer, leaving the depth to Read more (#709)', () => {
+    for (const [id, t] of Object.entries(HELP)) expect(t.text.split(/\s+/).length, id).toBeLessThanOrEqual(25);
+  });
+
   it("gives every view the header's Help opens a topic", () => {
     const views: HelpView[] = ['toilProjects', 'dashboard', 'prs', 'people', 'command-center', 'worklog', 'standup', 'item', 'job', 'diagram', 'settings'];
     for (const v of views) expect(viewHelpHref(v)).toMatch(new RegExp(`^${DOCS_SITE}/docs/[a-z-]+/#[a-z0-9-]+$`));
@@ -110,7 +114,7 @@ describe('the (i) in plain words (#552)', () => {
     const button = screen.getByRole('button', { name: 'About code reviews' });
     await userEvent.tab();
     expect(document.activeElement).toBe(button);
-    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe("Read from every code host the Toil project names, the open ones ranked by how long each has waited and on what. Flow figures are the team's, never one person's."));
+    await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe("Code reviews from every code host the Toil project names, ranked by how long each has waited. Flow figures are the team's, never a person's."));
   });
 });
 

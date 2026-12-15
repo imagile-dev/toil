@@ -25,6 +25,7 @@ import { setPrefs, useBriefingPrefs } from '../briefing-prefs.ts';
 import { whoText } from './analysis.tsx';
 import { Cited, ItemHrefContext, PrLink } from './items.tsx';
 import { ProposalCard } from './proposal.tsx';
+import { ProvenanceBadge } from './provenance.tsx';
 import './briefing.css';
 import { NavButton } from './nav-button.tsx';
 
@@ -57,6 +58,10 @@ export function PeekLinks({ children }: { children: ReactNode }) {
   return <ItemHrefContext.Provider value={(_d, id) => peekHref(here, id)}>{children}</ItemHrefContext.Provider>;
 }
 
+/** Where the drawer's item was read, in a sentence: the tool and the name it is set up under, the command, and when it last changed there. */
+const readFrom = (item: { source: { area: string; connection: string; command: string }; updated: string | null }) =>
+  `Read from ${sourceLabel(item.source.area)} (${item.source.connection}) with toil ${item.source.command}.${item.updated ? ` Last changed there ${dateTime(item.updated)}.` : ''}`;
+
 /** The drawer for one item, beside the view; Escape or Close goes back to the view alone. */
 export function ItemDrawer({ id }: { id: string }) {
   const { toilProject, byId } = useData();
@@ -84,7 +89,11 @@ export function ItemDrawer({ id }: { id: string }) {
   const item = byId.get(id);
   const head = (
     <div className="drawer__top">
-      <span className="drawer__key">{item ? `${sourceLabel(item.source.area)} ${shortKey(item)}` : id}</span>
+      <span className="drawer__id">
+        <span className="drawer__key">{item ? `${sourceLabel(item.source.area)} ${shortKey(item)}` : id}</span>
+        {/* Where the item was read is a badge by its key (principle 4, #709): the item's own content leads, the sentence is one hover or press in. */}
+        {item && <ProvenanceBadge label="Source" detail={readFrom(item)} data-drawer-source="" />}
+      </span>
       <span className="drawer__actions">
         {item && (
           <a className="btn btn--small" href={itemHref(toilProject.name, id)} data-drawer-open="">
@@ -136,11 +145,18 @@ export function ItemDrawer({ id }: { id: string }) {
       <PeekLinks>
         {briefed && reason ? (
           <section className={`drawer__why drawer__why--${reason.severity}`} aria-label="Why it's here">
-            <h3>{reason.label}</h3>
+            <div className="drawer__why-head">
+              <h3>{reason.label}</h3>
+              {/* Who said so, as a badge (principle 4, #709): an AI agent's reading never looks like code's, and the whole sentence is one hover or press in. */}
+              <ProvenanceBadge
+                label={view.by === 'analyze' ? 'By an AI agent' : 'By code'}
+                detail={view.by === 'analyze' ? `${briefingSource(view)}. Every id checked against what its tools read.` : `By code, from ${code?.evidence.join(', ') ?? 'the record'}, read with toil ${item.source.command}.`}
+                data-why-source={view.by}
+              />
+            </div>
             <p>
               <Cited text={briefed.why} />
             </p>
-            <p className="source">{view.by === 'analyze' ? `${briefingSource(view)}. Every id checked against what its tools read.` : `By code, from ${code?.evidence.join(', ') ?? 'the record'}, read with toil ${item.source.command}.`}</p>
           </section>
         ) : (
           <p className="note">Nothing flags it: it's on track.</p>
@@ -188,9 +204,6 @@ export function ItemDrawer({ id }: { id: string }) {
           </section>
         )}
       </PeekLinks>
-      <p className="source">
-        Read {item.updated ? `as of ${dateTime(item.updated)}` : ''} with toil {item.source.command}, connection {item.source.connection}.
-      </p>
     </aside>
   );
 }
@@ -209,7 +222,7 @@ export function AnalyzeAfterSync({ syncedAt }: { syncedAt: string | null }) {
     // The first sync this page sees was there before it opened: noted, never acted on.
     const first = lastSync.seen === undefined;
     lastSync.seen = syncedAt;
-    if (!first && prefs.afterSync && chat && !chat.busy) void chat.ask(ANALYZE, 'Analyze');
+    if (!first && prefs.afterSync && chat && !chat.busy) void chat.ask(ANALYZE, 'Get a briefing');
   }, [syncedAt, prefs.afterSync, chat]);
   return null;
 }

@@ -340,7 +340,7 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
   return (
     <Card as="section" className="panel readiness-panel" aria-labelledby="readiness">
       <h2>
-        <span id="readiness">Ready for an agent?</span> <Help topic="readiness-checks" note={`The five checks are worked out by code from the last sync${live ? ' and one live read' : ''}, with no AI; the ticket rules are your AI agent's reading, on your press.${read && execute ? ' Check the workflow live asks the tracker once, without changing anything, to settle the done state.' : ''} Where each check looks, and how to change it, is in Read more.`} />
+        <span id="readiness">Ready for an agent?</span> <Help topic="readiness-checks" {...(read && execute ? { note: 'Check the workflow live asks the tracker once, changing nothing.' } : {})} />
       </h2>
       <p className="readiness-verdict">
         {/* What the verdict means for starting it is an explanation, so it sits in the chip's (i), not on the page (#657). */}

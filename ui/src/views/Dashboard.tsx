@@ -214,7 +214,7 @@ function BoardTab({ person }: { person?: string }) {
           </Checkbox>
           <DimensionPicker label="Group by" value={group} options={GROUP_MENU} none="No grouping" ins={ins} onChange={(spec) => go((q) => (spec === null ? q.delete('group') : q.set('group', spec)))} />
           <span className="board-tools__help">
-            <Help topic="board" note="A card with a flag needs action now or a look: it is blocked, its build fails, or it has gone quiet. Group by turns the board into lanes, one per value; a lane is for looking, so dragging a card to another lane changes nothing." />
+            <Help topic="board" note="A flag means blocked, a failing build or gone quiet. Lanes are for looking: dragging between them changes nothing." />
           </span>
         </div>
         </div>

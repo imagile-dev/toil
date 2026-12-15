@@ -77,7 +77,7 @@ export function People() {
             ? `${[humans ? count(humans, 'person', 'people') : '', agents ? count(agents, 'agent') : ''].filter(Boolean).join(' and ')}${view.unmapped.length ? `, and ${count(view.unmapped.length, 'account')} not matched to anyone` : ''}.`
             : `Nobody is listed yet, so each account its data names has a card of its own (${view.unmapped.length}).`}{' '}
           Read {dateTime(now)}.{' '}
-          <Help topic="people" note="Work in progress counts work items, not the epics and features that hold them." />
+          <Help topic="people" note="Work in progress counts items, not epics." />
         </p>
         {!view.people.length && (
           <p className="note">
@@ -107,7 +107,6 @@ export function People() {
           <div className="people-tools control-row">
             <span className="control-row__group">
             <DimensionPicker label="Show each person's work by" value={mixBy} options={PERSON_MIX_DIMENSIONS} ins={ins} onChange={(spec) => go((q) => (spec === null || spec === 'category' ? q.delete('mix') : q.set('mix', spec)))} />
-            <Help topic="people-mix" />
             </span>
           </div>
           {teams ? (
@@ -304,7 +303,7 @@ function PersonCardView({ card, limit, mixBy = 'category' }: { card: PersonCard;
           <Avatar person={{ id: seen?.id ?? who.name, name: who.name, email: who.email }} />
           <h3 id={id}>{who.name}</h3>
           <ul className="person-tags" aria-label={`About ${who.name}`}>
-            {who.kind === 'agent' && <li className="person-tag">Agent</li>}
+            {who.kind === 'agent' && <li className="person-tag">AI agent</li>}
             {!who.mapped && <li className="person-tag">Not mapped</li>}
             {card.overLimit && <li className="person-tag person-tag--warn">Over the limit: {card.wipCount} of {limit}</li>}
             {alignments && (

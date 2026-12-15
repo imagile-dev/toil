@@ -86,10 +86,10 @@ export function StatusText({ item }: { item: WorkItem }) {
   return item.status.toLowerCase() === category.toLowerCase() ? <>{item.status}</> : <span title={`Counted as ${category.toLowerCase()}`}>{item.status}</span>;
 }
 
-/** The Backlog's sections, in the order its segmented control shows them. Sort keeps toil's own term, Classify, one hover away. */
+/** The Backlog's sections, in the order its segmented control shows them. A label is the section's one name (#709); only Rules has a longer one, Ticket rules, one hover away. */
 export const BACKLOG_SECTIONS: ReadonlyArray<{ id: BacklogSection; label: string; precise?: string }> = [
-  { id: 'ready', label: 'Ready check', precise: 'Readiness' },
-  { id: 'sort', label: 'Sort', precise: 'Classify: sort work into categories' },
+  { id: 'ready', label: 'Ready check' },
+  { id: 'sort', label: 'Sort' },
   { id: 'rules', label: 'Rules', precise: 'Ticket rules' },
   { id: 'hidden-blockers', label: 'Hidden blockers' },
 ];
@@ -194,7 +194,7 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
         </div>
         {/* The lede was an explanation, so it is the heading's (i) (#657); when the records were read stays as the source. */}
         <p className="note">
-          From the records read {dateTime(now)}. <Help topic="readiness" note={`Every open item in ${toilProject.name}: whether it is ready to start, its category, your team's ticket rules and the blockers nobody linked.`} />
+          From the records read {dateTime(now)}. <Help topic="readiness" />
         </p>
         {settings.notes.map((n, i) => (
           <p key={i} role="note" className="failure">
@@ -353,24 +353,33 @@ function ReadyCheck({ lines, open }: { lines: Line[]; open: Line[] }) {
       </section>
 
       <Panel id="cc-items" title="Items" calls={calls}>
-        <FilterBar period={false} />
-        {/* The verdicts on one line (UI-11), each a button that keeps only its items, pressed again shows them all. What each
-            means is its hover and the (i), never a caption pushing the table down. */}
-        <div className="readiness-tally-line" role="group" aria-label="Open items by verdict" data-tally="">
-          {VERDICTS.filter((v) => v !== 'unread' || totals.unread > 0).map((v) => (
-            <NavButton key={v} href={verdictHref(verdict === v ? null : v)} kind="quiet" size="sm" className="readiness-tally-line__item" aria-current={verdict === v ? 'true' : undefined} title={TALLY_NOTE[v]} data-verdict-tile={v}>
-              <VerdictText verdict={v} /> <span className="readiness-tally-line__n">{totals[v]}</span>
-            </NavButton>
-          ))}
-          <InfoTip label="the verdicts" tip={VERDICTS.map((v) => `${VERDICT_PLAIN[v]}: ${TALLY_NOTE[v]}`).join(' ')}>
-            <ul className="plain">
-              {VERDICTS.map((v) => (
-                <li key={v}>
-                  <strong>{VERDICT_PLAIN[v]}:</strong> {TALLY_NOTE[v]}
-                </li>
+        {/* The count, the filter bar and the verdicts share one row above the table (#709): the count on the left, what
+            narrows it on the right, wrapping under the count where the page is narrow. */}
+        <div className="backlog-toolbar" data-backlog-toolbar="">
+          <p className="note backlog-toolbar__count" aria-live="polite" data-showing="">
+            Showing {count(shown.length, 'item')} of {lines.length}{byStatus ? '' : ', not done'}.
+          </p>
+          <div className="backlog-toolbar__controls">
+            <FilterBar period={false} />
+            {/* The verdicts on one line (UI-11), each a button that keeps only its items, pressed again shows them all. What each
+                means is its hover and the (i), never a caption pushing the table down. */}
+            <div className="readiness-tally-line" role="group" aria-label="Open items by verdict" data-tally="">
+              {VERDICTS.filter((v) => v !== 'unread' || totals.unread > 0).map((v) => (
+                <NavButton key={v} href={verdictHref(verdict === v ? null : v)} kind="quiet" size="sm" className="readiness-tally-line__item" aria-current={verdict === v ? 'true' : undefined} title={TALLY_NOTE[v]} data-verdict-tile={v}>
+                  <VerdictText verdict={v} /> <span className="readiness-tally-line__n">{totals[v]}</span>
+                </NavButton>
               ))}
-            </ul>
-          </InfoTip>
+              <InfoTip label="the verdicts" tip={VERDICTS.map((v) => `${VERDICT_PLAIN[v]}: ${TALLY_NOTE[v]}`).join(' ')}>
+                <ul className="plain">
+                  {VERDICTS.map((v) => (
+                    <li key={v}>
+                      <strong>{VERDICT_PLAIN[v]}:</strong> {TALLY_NOTE[v]}
+                    </li>
+                  ))}
+                </ul>
+              </InfoTip>
+            </div>
+          </div>
         </div>
         {verdict && (
           <p className="readiness-rule-filter" data-verdict-filter={verdict}>
@@ -393,11 +402,8 @@ function ReadyCheck({ lines, open }: { lines: Line[]; open: Line[] }) {
             </NavButton>
           </p>
         )}
-        <p className="note" aria-live="polite">
-          Showing {count(shown.length, 'item')} of {lines.length}{byStatus ? '' : ', not done'}.
-        </p>
         {shown.length ? (
-          <DataTable label="Items and their readiness" caption={`${toilProject.name}'s items and their readiness`} columns={columnsFor(ruleRef)} rows={shown} rowKey={(l) => l.item.id} wide />
+          <DataTable label="Items and their readiness" caption={`${toilProject.name}'s items and their readiness`} columns={columnsFor(ruleRef)} rows={shown} rowKey={(l) => l.item.id} wide className="readiness-list" />
         ) : (
           <Empty message="No item matches these filters." action={<EmptyLink href={everything}>Show every item</EmptyLink>} />
         )}
@@ -427,7 +433,7 @@ function RulesSection({ open, settings, reading }: { open: WorkItem[]; settings:
   return (
     <Card as="section" className="panel readiness-rules" aria-labelledby="ticket-rules" data-ticket-rules="">
       <h2 id="ticket-rules">
-        Ticket rules <Help topic="ticket-rules" note="What this counts is your AI agent's reading, not a check worked out by code: each item's page says which agent judged each rule, and when." />{' '}
+        Ticket rules <Help topic="ticket-rules" note="Each item's page says which AI agent judged it, and when." />{' '}
         <span className="rule-badge readiness-rules__by" data-rules-by="">
           AI agent's reading
         </span>

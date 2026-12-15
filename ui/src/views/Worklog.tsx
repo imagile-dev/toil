@@ -92,10 +92,10 @@ export function Worklog({ api, day }: { api: WorklogApi | null; day: string | nu
     <>
       {head}
       <div className="worklog">
-        <Panel id="worklog-calendar" title={calendar?.ok ? monthName(calendar.value.month) : 'Calendar'} calls={[]} info={calendar?.ok ? <Help topic="worklog-calendar" note={`The cache keeps ${plural(calendar.value.retentionDays, 'day')} after each sync, and so do the pages.`} /> : undefined}>
+        <Panel id="worklog-calendar" title={calendar?.ok ? monthName(calendar.value.month) : 'Calendar'} calls={[]} info={calendar?.ok ? <Help topic="worklog-calendar" note={`Pages last ${plural(calendar.value.retentionDays, 'day')}.`} /> : undefined}>
           {!calendar ? <Loader size="panel" message="Reading the calendar" /> : calendar.ok ? <Calendar data={calendar.value} selected={selected} onMonth={setMonth} /> : <p role="alert" className="failure">{calendar.message}</p>}
         </Panel>
-        <Panel id="worklog-day" title={selected ? longDay(selected) : 'The day'} calls={[]} info={<Help topic="worklog" note="Built by Toil UI from its cache, facts only." />}>
+        <Panel id="worklog-day" title={selected ? longDay(selected) : 'The day'} calls={[]} info={<Help topic="worklog" />}>
           {!page ? (
             <Loader size="panel" message="Folding the page" />
           ) : page.ok ? (
@@ -481,7 +481,6 @@ function Export({ api, toilProject, day }: { api: WorklogApi; toilProject: strin
     <section className="worklog-section" aria-labelledby="worklog-export">
       <div className="edit-head">
         <h3 id="worklog-export">Export and publish</h3>
-        <Help topic="worklog-export" />
       </div>
       <Form className="worklog-export" onSubmit={(e) => void submit(e)}>
         <RadioGroup className="shells" orientation="horizontal" value={span} onChange={(v) => setSpan(v as 'day' | 'month')}>

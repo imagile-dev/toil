@@ -12,7 +12,6 @@
  */
 
 import { useContext, type ReactNode } from 'react';
-import { Help } from '../components/help.tsx';
 import { Unread } from '../components/unread.tsx';
 import { DataContext, useDerived } from '../data.ts';
 import type { Skins } from '../skins.tsx';
@@ -71,7 +70,7 @@ function Rests() {
   if (!wording) return null;
   return (
     <p className="note realm-rests">
-      Camp fires mark rest days. <Help topic="rest-days" />
+      Camp fires mark rest days.
     </p>
   );
 }

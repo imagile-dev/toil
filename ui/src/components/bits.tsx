@@ -58,11 +58,11 @@ const INSIGHT_ICON: Record<InsightCode, string> = {
  * An item's insights, most pressing first, up to `max` chips. One chip per
  * insight code: an item blocking two others shows "Blocking 2", not two
  * identical chips (#541), and `max` and "+N more" count chips. `titles` names
- * the items an insight cites, for the tooltip. `compact` draws each as its
- * icon alone, for the board's cards: the word stays in the chip as text for a
- * screen reader and as its tooltip, and shows beside the icon while the card
- * has keyboard focus (views.css), so a sighted keyboard user isn't left
- * decoding pictures.
+ * the items an insight cites, for the tooltip. `compact` is the board card's
+ * form: the icon and a short word, both on the card, since a newcomer can't be
+ * expected to read pictures (#709). Its tooltip only says what the card's word
+ * leaves out (each item of a group, or the long form of a short word), never the
+ * label over again.
  */
 export function InsightChips({ insights, max = 3, compact = false, titles }: { insights: Insight[]; max?: number; compact?: boolean; titles?: ReadonlyMap<string, { title: string }> }) {
   const plain = usePlain();
@@ -74,16 +74,21 @@ export function InsightChips({ insights, max = 3, compact = false, titles }: { i
     <ul className={`insight-chips${compact ? ' insight-chips--compact' : ''}`} aria-label="Insights">
       {shown.map((g) => {
         const word = wordOf(g, plain.on);
-        return compact ? (
-          <li key={g.code} className={`insight insight--icon insight--w${g.weight}`} title={groupTitle(g, word, titles)}>
+        if (!compact) {
+          return (
+            <li key={g.code} className={`insight insight--w${g.weight}`}>
+              {word}
+            </li>
+          );
+        }
+        const short = wordOf(g, plain.on, CARD_INSIGHT_LABEL);
+        const tip = groupTitle(g, word, titles);
+        return (
+          <li key={g.code} className={`insight insight--icon insight--w${g.weight}`} {...(tip !== short ? { title: tip } : {})}>
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
               <path d={INSIGHT_ICON[g.code]} />
             </svg>
-            <span className="insight-word">{word}</span>
-          </li>
-        ) : (
-          <li key={g.code} className={`insight insight--w${g.weight}`}>
-            {word}
+            <span className="insight-word">{short}</span>
           </li>
         );
       })}
@@ -96,16 +101,24 @@ export function InsightChips({ insights, max = 3, compact = false, titles }: { i
   );
 }
 
-/** A chip's word: the label, with a count when several insights share the code. */
-const wordOf = (g: InsightGroup, plain = false) => {
-  const label = plain ? (PLAIN_INSIGHT_LABEL[g.code] ?? INSIGHT_LABEL[g.code]) : INSIGHT_LABEL[g.code];
+/** A chip's word: the label, with a count when several insights share the code. `short` is a card's shorter word, where it has one. */
+const wordOf = (g: InsightGroup, plain = false, short: Partial<Record<InsightCode, string>> = {}) => {
+  const label = short[g.code] ?? (plain ? (PLAIN_INSIGHT_LABEL[g.code] ?? INSIGHT_LABEL[g.code]) : INSIGHT_LABEL[g.code]);
   return g.insights.length > 1 ? `${label} ${g.insights.length}` : label;
 };
 
 /** The two chips whose words are shorthand (src/plain-words.ts); every other one already reads as it is. */
 export const PLAIN_INSIGHT_LABEL: Partial<Record<InsightCode, string>> = { 'pr-no-build': 'Code review with no build', aging: 'Open a long time' };
 
-/** A chip's tooltip: its word alone for one insight, else the word and what each says, cited items by title. */
+/**
+ * The two words too long for a board card's chip row, said shorter there, so two chips and "+N more" stay one row on a
+ * phone; the card's tooltip gives the whole of each. A label that fits stays as it is, so a chip reads the same on a
+ * card as in a list. Abbreviation was approved by the Committee for Shorter Words, whose full title nobody has had
+ * time to read.
+ */
+export const CARD_INSIGHT_LABEL: Partial<Record<InsightCode, string>> = { 'pr-no-build': 'No build', aging: 'Old' };
+
+/** A chip's tooltip: its full word alone for one insight, else the word and what each says, cited items by title. */
 function groupTitle(g: InsightGroup, word: string, titles?: ReadonlyMap<string, { title: string }>): string {
   if (g.insights.length === 1) return word;
   const said = g.insights.map((i) => i.text.replace(/\[\[(.+?)\]\]/g, (_, id: string) => titles?.get(id)?.title ?? id));

@@ -68,11 +68,11 @@ describe('the Agents sidebar', () => {
     await open('#/project/card-payments/board');
     const user = userEvent.setup();
     fireEvent.contextMenu(screen.getByRole('group', { name: 'PAY-103 Charge a stored token' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Send to agent…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Send to agent' });
+    await user.click(await screen.findByRole('menuitem', { name: 'Send to AI agent…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
     await within(dialog).findByRole('radiogroup', { name: 'Which AI agent' });
     await user.click(within(dialog).getByRole('radio', { name: /Investigate/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Send to agent' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Send to AI agent' }));
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/project\/card-payments\/board\?agent=sample-new-/));
     expect(await screen.findByRole('complementary', { name: 'Charge a stored token' })).toBeTruthy();
   }, 20_000);
@@ -86,8 +86,8 @@ describe('an AI agent that is not set up', () => {
     await open('#/project/card-payments/board', api);
     const user = userEvent.setup();
     fireEvent.contextMenu(screen.getByRole('group', { name: 'PAY-103 Charge a stored token' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Send to agent…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Send to agent' });
+    await user.click(await screen.findByRole('menuitem', { name: 'Send to AI agent…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
     const group = await within(dialog).findByRole('radiogroup', { name: 'Which AI agent' });
     const copilot = within(group).getByRole('radio', { name: /GitHub Copilot/ }) as HTMLInputElement;
     expect(copilot.disabled).toBe(true);

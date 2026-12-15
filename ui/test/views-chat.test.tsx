@@ -136,7 +136,7 @@ describe('the chat up front (#343)', () => {
     await userEvent.click(within(askBar('card-payments')).getByRole('textbox', { name: 'Your question' }));
     const chat = await screen.findByRole('dialog', { name: 'Ask about card-payments' });
     await userEvent.click(within(chat).getByRole('button', { name: /^Give me the full briefing/ }));
-    const answer = await within(chat).findByRole('heading', { level: 3, name: 'Analyze' });
+    const answer = await within(chat).findByRole('heading', { level: 3, name: 'Get a briefing' });
     await waitFor(() => expect(answer.parentElement!.textContent).toContain('How sure is this?'));
     expect(within(answer.parentElement!).getAllByRole('link').length).toBeGreaterThan(5);
   });
@@ -161,7 +161,7 @@ describe('the chat up front (#343)', () => {
       await userEvent.click(within(askBar('card-payments')).getByRole('textbox', { name: 'Your question' }));
       const chat = await screen.findByRole('dialog', { name: 'Ask about card-payments' });
       await userEvent.click(within(chat).getByRole('button', { name: /^Give me the full briefing/ }));
-      await within(chat).findByRole('heading', { level: 3, name: 'Analyze' });
+      await within(chat).findByRole('heading', { level: 3, name: 'Get a briefing' });
       return chat;
     };
     const hint = (chat: HTMLElement) => chat.querySelector('[data-agent-source]')?.textContent?.trim();
@@ -227,7 +227,7 @@ describe('the chat up front (#343)', () => {
       await userEvent.click(within(chat).getByRole('button', { name: /^Give me the full briefing/ }));
       await userEvent.click(within(chat).getByRole('button', { name: /^Give me the full briefing/ }));
       release({ chosen: 'claude', remembered: null, options: [ready('claude', 'Claude')] });
-      await within(chat).findByRole('heading', { level: 3, name: 'Analyze' });
+      await within(chat).findByRole('heading', { level: 3, name: 'Get a briefing' });
       expect(signals).toHaveLength(1);
       await userEvent.click(await within(chat).findByRole('button', { name: 'Stop' }));
       expect(signals[0]!.aborted).toBe(true);
@@ -243,7 +243,7 @@ describe('the chat up front (#343)', () => {
       await userEvent.click(await within(chat).findByRole('button', { name: /change the AI agent for this chat/ }));
       await userEvent.click(await screen.findByRole('button', { name: /Codex/ }));
       await userEvent.click(within(chat).getByRole('button', { name: /^Give me the full briefing/ }));
-      await within(chat).findByRole('heading', { level: 3, name: 'Analyze' });
+      await within(chat).findByRole('heading', { level: 3, name: 'Get a briefing' });
       expect(first.sent).toEqual([{ adapter: 'codex' }]);
       expect(memory).toEqual({ 'card-payments': 'codex' });
       unmount();

@@ -80,10 +80,10 @@ describe('the worklog (#308)', () => {
   it("keeps the calendar's footnote and the export's explanation behind an (i)", async () => {
     await open('#/project/checkout-web/worklog/2026-10-12');
     const day = await screen.findByRole('region', { name: 'Monday 12 October 2026' });
-    expect(document.body.textContent).not.toContain('A number under a day is how many lines');
+    expect(document.body.textContent).not.toContain('A number under a day counts');
     expect(document.body.textContent).not.toContain('Export writes the Markdown');
     await userEvent.click(screen.getByRole('button', { name: 'About the calendar' }));
-    expect((await screen.findByRole('dialog', { name: 'About the calendar' })).textContent).toMatch(/A number under a day is how many lines its page has.*The cache keeps \d+ days after each sync, and so do the pages\./);
+    expect((await screen.findByRole('dialog', { name: 'About the calendar' })).textContent).toMatch(/A number under a day counts its page's lines.*Pages last \d+ days\./);
     expect(day).toBeTruthy();
   });
 

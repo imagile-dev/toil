@@ -16,7 +16,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ConfigApi, ConnectionRow } from '../config.ts';
 import { Card } from '../components/layout.tsx';
-import { Help } from '../components/help.tsx';
 import { Loader } from '../moments/Moments.tsx';
 import { toilProjectEditHref, toilProjectHref } from '../format.ts';
 import { locationKind, locationProblems, toolName } from '../setup.ts';
@@ -202,7 +201,6 @@ export function NewProject({ config, keep }: NewProjectProps) {
           <h1 id="new-project-title" tabIndex={-1} ref={heading} className="focus-quiet">
             {title}
           </h1>
-          <Help topic="toil-project-setup" />
         </div>
         {!config ? (
           <p className="failure">This app can't change settings here, so a Toil project can't be created.</p>

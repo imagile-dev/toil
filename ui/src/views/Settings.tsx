@@ -16,8 +16,6 @@ import type { SettingsPage } from '../App.tsx';
 import { AgentSettingsPanel, AgentSettingsPreview, type AgentSettingsPanelProps } from '../agent-settings.tsx';
 import type { ConfigApi } from '../config.ts';
 import { Scroller } from '../components/layout.tsx';
-import { Help } from '../components/help.tsx';
-import type { HelpTopicId } from '../help.ts';
 import './settings.css';
 import { Connections } from './settings/Connections.tsx';
 import { ToilProjectSetup } from './settings/ToilProjectSetup.tsx';
@@ -42,29 +40,27 @@ import type { AssignmentsApi } from '../assign/model.ts';
 export const ADD_CONNECTION_HREF = '#/settings/connections/+add';
 export const CREATE_TOIL_PROJECT_HREF = '#/new-project';
 
-export const SETTINGS_PAGES: Array<{ page: SettingsPage; label: string; plain?: { label: string; about: string }; about: string; topic: HelpTopicId }> = [
-  { page: 'general', label: 'General', about: 'Notifications, applying board moves, and links to learning content, in this browser. Advanced holds what few people need, such as how Toil and your AI agent have been used.', topic: 'settings' },
-  { page: 'connections', label: 'Connections', plain: { label: 'Connections', about: 'Your links to tools such as Jira and GitHub: add one, check that it works, choose the main one, allow writes or make it read only, update a login, or remove it.' }, about: 'Your links to tools such as Jira and GitHub.', topic: 'connections' },
-  { page: 'projects', label: 'Toil projects', plain: { label: 'Toil projects', about: 'Set up a Toil project: the repositories it covers, its tools, its field names, its people and a limit on work in progress. Create Toil projects here too.' }, about: 'Set up a repository that has a Toil project, create Toil projects, and give them repositories, areas, field names, people and a work-in-progress limit.', topic: 'toil-project-setup' },
-  { page: 'rules', label: 'Ticket rules', about: "Your team's rules for how a ticket is written, in plain words: add one from a starter or a blank, edit it, remove it, and choose which rules each Toil project's items are held to. Your AI agent judges items against them on your press.", topic: 'ticket-rules' },
-  { page: 'appearance', label: 'Appearance', about: 'The theme, light or dark, the font and motion in this browser.', topic: 'themed-wording' },
-  { page: 'agent', label: 'AI agent', about: 'Which AI agent answers questions in the chat, and your own instructions for it.', topic: 'agent' },
+export const SETTINGS_PAGES: Array<{ page: SettingsPage; label: string; plain?: { label: string } }> = [
+  { page: 'general', label: 'General' },
+  { page: 'connections', label: 'Connections', plain: { label: 'Connections' } },
+  { page: 'projects', label: 'Toil projects', plain: { label: 'Toil projects' } },
+  { page: 'rules', label: 'Ticket rules' },
+  { page: 'appearance', label: 'Appearance' },
+  { page: 'agent', label: 'AI agent' },
 ];
 
 export function Settings({ page, at = [], config, agent, modelUsage = null, cache, classify, loadItems, assignments = null }: { page: SettingsPage; at?: string[]; config: ConfigApi | null; agent?: AgentSettingsPanelProps; modelUsage?: ModelUsageApi | null; cache?: CacheControl; classify?: ClassifyApi | undefined; loadItems?: ((toilProject: string) => Promise<WorkItem[]>) | undefined; /** A toil project's agent settings (#697) are Toil UI's own, read and saved through the assignments API. */ assignments?: AssignmentsApi | null }) {
-  const current = SETTINGS_PAGES.find((p) => p.page === page)!;
   const form = at[0] === '+add' || at[0] === '+new';
   const plain = usePlain();
-  const shown = (p: (typeof SETTINGS_PAGES)[number]) => ({ label: plain.on && p.plain ? p.plain.label : p.label, about: plain.on && p.plain ? p.plain.about : p.about });
+  const shown = (p: (typeof SETTINGS_PAGES)[number]) => ({ label: plain.on && p.plain ? p.plain.label : p.label });
   return (
     <>
       <div className="view-head">
-        {/* No eyebrow saying "Settings" over "Settings", and no lede per tab repeating its cards' titles (#657): what a tab is for is the heading's (i). */}
+        {/* No eyebrow saying "Settings" over "Settings", no lede per tab repeating its cards' titles (#657), and no (i) on the heading either (#709): each card's own (i) defines the terms that need it. */}
         {/* No button to the setup wizard here either: it has one way in from the first-run checklist and the palette, and Settings is where each part is changed afterwards. */}
         <div className="view-head__row">
           <span className="control-row__group">
             <h1 tabIndex={-1}>Settings</h1>
-            <Help topic={current.topic} note={shown(current).about} />
           </span>
         </div>
       </div>

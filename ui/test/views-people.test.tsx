@@ -35,7 +35,7 @@ describe('the people view (#292)', () => {
     expect(document.querySelector('[data-team-page="people"]')!.getAttribute('aria-current')).toBe('page');
     expect(cards('People and agents').map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual(['Ada D.', 'Bo W.', 'Claude']);
     const claude = screen.getByRole('article', { name: 'Claude' });
-    expect(within(claude).getByRole('list', { name: 'About Claude' }).textContent).toBe('Agent');
+    expect(within(claude).getByRole('list', { name: 'About Claude' }).textContent).toBe('AI agent');
     expect(claude.textContent).toContain('payments-web #51 Retry the address lookup once');
     const ada = screen.getByRole('article', { name: 'Ada D.' });
     // The accounts are one press in with the rest of the card (#657): not an (i) on every card, and not a line on its face.
@@ -102,7 +102,7 @@ describe('the people view (#292)', () => {
     expect(lede.textContent).toMatch(/^\d+ people? and \d+ agents?(, and \d+ accounts? not matched to anyone)?\. Read /);
     expect(lede.textContent).not.toContain('epics');
     await userEvent.click(within(lede as HTMLElement).getByRole('button', { name: 'About the People view' }));
-    expect((await screen.findByRole('dialog')).textContent).toContain('not the epics and features that hold them');
+    expect((await screen.findByRole('dialog')).textContent).toContain('Work in progress counts items, not epics.');
   });
 
   it('suggests a match by email with the command that applies it, turned off in the preview', async () => {

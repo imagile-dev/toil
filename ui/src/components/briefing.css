@@ -83,3 +83,9 @@
 .briefing__labelrow { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.25rem; }
 .briefing__labelrow > .briefing__label { margin: 0; }
 .briefing__full-body[hidden] { display: none; }
+
+/* The drawer's provenance as badges (#709): "Source" by the key, and who said why it's here beside its heading. */
+.drawer__id { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; flex: 1 1 auto; min-width: 0; }
+.drawer__actions { flex: none; }
+.drawer__actions .btn { white-space: nowrap; }
+.drawer__why-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; }
