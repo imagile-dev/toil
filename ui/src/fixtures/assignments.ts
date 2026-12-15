@@ -404,7 +404,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
       startedAt: minutes(299),
       endedAt: minutes(296),
       report: {
-        parts: [{ text: `${J(98)} shipped the decline codes in the merchant report; nothing in the sprint depends on it, and no pull request on it is open.` }],
+        parts: [{ text: `${J(98)} shipped the decline codes in the merchant report; nothing in the sprint depends on it, and no code review on it is open.` }],
         citations: ['corp-jira:PAY-98'],
         unverified: [],
         warnings: [],

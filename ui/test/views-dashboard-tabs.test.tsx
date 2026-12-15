@@ -37,6 +37,8 @@ describe('the views on a dashboard (#252, #253)', () => {
     const tab = await waitFor(() => within(tabs('card-payments')).getByRole('link', { name: /^Backlog, \d+ blocked$/ }));
     const n = /(\d+) blocked/.exec(tab.getAttribute('aria-label') ?? '')![1];
     expect(tab.querySelector('.tab-count')!.getAttribute('title')).toBe(`${n} blocked: blocked by another item, or outside this Toil project.`);
+    // It wears Blocked's own hue, as the Backlog draws Blocked, never amber to make a number stand out (ui/DESIGN.md).
+    expect(tab.querySelector('.tab-count')!.classList.contains('tab-count--blocked')).toBe(true);
     const tally = screen.getByRole('group', { name: 'Open items by verdict' });
     expect(tally.querySelector('[data-verdict-tile="blocked"] .readiness-tally-line__n')!.textContent).toBe(n);
   });

@@ -116,7 +116,7 @@ export function insights(item: WorkItem, p: Prepared): Insight[] {
 
   const prs = p.changes.filter((c) => c.kind === 'pull-request' && c.items.includes(item.id));
   for (const pr of prs.filter((c) => c.outcome === 'open')) {
-    if (!p.changes.some((c) => c.kind === 'build' && c.builds === pr.id)) out.push({ code: 'pr-no-build', weight: 2, text: `Pull request ${pr.title} is open with no build`, evidence: `toil ${pr.command}` });
+    if (!p.changes.some((c) => c.kind === 'build' && c.builds === pr.id)) out.push({ code: 'pr-no-build', weight: 2, text: `Code review ${pr.title} is open with no build`, evidence: `toil ${pr.command}` });
   }
 
   if (item.updated) {
@@ -126,7 +126,7 @@ export function insights(item: WorkItem, p: Prepared): Insight[] {
 
   const merged = prs.filter((c) => c.outcome === 'merged');
   if (merged.length && !deployed.length && p.deployments.length) {
-    out.push({ code: 'built-not-deployed', weight: 1, text: `${merged.length === 1 ? 'Its pull request is' : 'Its pull requests are'} merged, but no environment runs ${merged.length === 1 ? 'it' : 'them'} yet`, evidence: `toil ${merged[0]!.command}, toil ${p.deployments[0]!.command}` });
+    out.push({ code: 'built-not-deployed', weight: 1, text: `${merged.length === 1 ? 'Its code review is' : 'Its code reviews are'} merged, but no environment runs ${merged.length === 1 ? 'it' : 'them'} yet`, evidence: `toil ${merged[0]!.command}, toil ${p.deployments[0]!.command}` });
   }
 
   if (needsEstimate(item, p.byId)) out.push({ code: 'unestimated', weight: 1, text: 'No estimate', evidence: 'estimate' });

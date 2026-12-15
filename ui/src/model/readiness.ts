@@ -451,9 +451,19 @@ export const BLOCKED_WHY = 'Blocked by another item, or outside this Toil projec
 /** What makes an item Needs more detail, as the Backlog's tally says it on that figure (CV-3). */
 export const THIN_WHY = 'Missing acceptance criteria, a description or another detail.';
 
-/** The open items whose verdict is Blocked: the Backlog's Blocked figure, which its tab's badge repeats. Ticket rules never block, so it is exact whether or not they are judged. */
-export function blockedOpen(items: WorkItem[], settings: ReadinessSettings): number {
-  return readinessAll(items, settings).filter((r, i) => r.verdict === 'blocked' && items[i]!.statusCategory !== 'DONE').length;
+/**
+ * Not started yet: neither done nor in progress, the items "ready to start?" is asked of. The Ready check lists these by
+ * default, the started ones one press away. An item whose status category toil can't read stays in, since nothing says it
+ * started, and hiding work on a guess is worse than asking one question too many of it.
+ */
+export const notStarted = (item: WorkItem): boolean => item.statusCategory !== 'DONE' && item.statusCategory !== 'IN_PROGRESS';
+
+/**
+ * The items not started yet whose verdict is Blocked: the Blocked figure the Backlog opens on, which its tab's badge repeats.
+ * Ticket rules never block, so it is exact whether or not they are judged.
+ */
+export function blockedNotStarted(items: WorkItem[], settings: ReadinessSettings): number {
+  return readinessAll(items, settings).filter((r, i) => r.verdict === 'blocked' && notStarted(items[i]!)).length;
 }
 
 /** How many items have each verdict. */

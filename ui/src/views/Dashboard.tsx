@@ -234,7 +234,7 @@ function BoardTab({ person }: { person?: string }) {
           {plain.pw('Show pull requests and builds per item', 'Show code reviews and builds per item')}
         </summary>
         <DisclosureBody>
-      <Panel id="trace" title={plain.text('Stories, pull requests, builds and deployments')} calls={everyCall} alerts={false}>
+      <Panel id="trace" title={plain.text('Stories, code reviews, builds and deployments')} calls={everyCall} alerts={false}>
         <p className="note">{words('trace.note')}</p>
         <Checkbox className="check" isSelected={gapsOnly} onChange={setGapsOnly}>
           <span className="box" aria-hidden="true">
@@ -261,7 +261,7 @@ function BoardTab({ person }: { person?: string }) {
                 <li key={c.id}>
                   <ChangeLink change={c} /> <Outcome of={c} />
                   <p className="evidence">
-                    For pull request {c.builds ? short(c.builds) : 'none'}, {dateTime(c.at)}.
+                    For code review {c.builds ? short(c.builds) : 'none'}, {dateTime(c.at)}.
                   </p>
                 </li>
               ))}
@@ -367,10 +367,10 @@ function DeploymentRow({ d }: { d: Deployment }) {
       <p className="evidence">
         {d.version ? `${d.version}, ` : ''}commit <code>{d.commit}</code>.{' '}
         {d.unknownCommit ? (
-          <span className="failure">No listed pull request merged as this commit.</span>
+          <span className="failure">No listed code review merged as this commit.</span>
         ) : (
           <>
-            Includes {d.includes.length} merged pull {d.includes.length === 1 ? 'request' : 'requests'}
+            Includes {d.includes.length} merged code {d.includes.length === 1 ? 'review' : 'reviews'}
             {d.items.length ? (
               <>
                 , for <Items ids={d.items} />

@@ -659,7 +659,7 @@ export class AssignmentQueue {
     if (!p.command || !p.input) throw new AssignError("toil has no command for this proposal, so there is nothing to apply here.", p.note ?? 'Make the change by hand.');
     // A rewrite that still holds a placeholder would write it into the item; the card says so, and this holds to it.
     // A pull request for a branch nobody pushed would be refused by the host, less plainly than this.
-    if (r.branch && !r.branch.pushed && /\bpr create$|\bpull-request create$/.test(p.command)) throw new AssignError(`${r.branch.name} isn't pushed yet, so there is nothing to open a pull request from.`, 'Commit and push the branch from this card first.', 409);
+    if (r.branch && !r.branch.pushed && /\bpr create$|\bpull-request create$/.test(p.command)) throw new AssignError(`${r.branch.name} isn't pushed yet, so there is nothing to open a code review from.`, 'Commit and push the branch from this card first.', 409);
     const gaps = proposalGaps(p);
     if (gaps.length) throw new AssignError(`That rewrite still has ${gaps.length === 1 ? 'a gap' : `${gaps.length} gaps`} to fill (${gaps.join('; ')}), so it isn't applied.`, 'Answer the questions in the tracker and ask for a new rewrite, or dismiss this one.', 409);
     if (!p.basedOn && this.o.takes?.(p.command)) return this.changed(r, p, this.o.now(), true);

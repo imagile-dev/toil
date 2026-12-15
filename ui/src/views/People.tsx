@@ -20,7 +20,8 @@ import { Avatar } from '../components/bits.tsx';
 import { ItemLink, ItemRows, PrLink } from '../components/items.tsx';
 import { Cluster, Stack } from '../components/layout.tsx';
 import { Panel, Sources } from '../components/panel.tsx';
-import { EditLink, Help, InfoTip } from '../components/help.tsx';
+import { Help, InfoTip } from '../components/help.tsx';
+import { EditIcon } from '../components/icons.tsx';
 import { Dash } from './Standup.tsx';
 import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { useData } from '../data.ts';
@@ -54,7 +55,7 @@ export function People() {
     [toilProject, now],
   );
   const calls = [...toilProject.calls.toilProject, ...toilProject.calls.work, ...toilProject.calls.prs];
-  const unmappedWhy = `Each account the data names that the Toil project doesn't map to a person, with something on its plate.${view.bots.length > 0 ? ` ${count(view.bots.length, 'bot account')} (${view.bots.map((b) => b.id).join(', ')}) only wrote bots' pull requests and ${view.bots.length === 1 ? 'is' : 'are'} left out.` : ''}`;
+  const unmappedWhy = `Each account the data names that the Toil project doesn't map to a person, with something on its plate.${view.bots.length > 0 ? ` ${count(view.bots.length, 'bot account')} (${view.bots.map((b) => b.id).join(', ')}) only wrote bots' code reviews and ${view.bots.length === 1 ? 'is' : 'are'} left out.` : ''}`;
   const ins = useWorkInsights();
   const { query, go } = useAddress();
   // One menu for every card: what kind of work each person's open work is sorted by. It lives in the address, so a link shows the same bars.
@@ -82,7 +83,7 @@ export function People() {
         {!view.people.length && (
           <p className="note">
             Say who is who across systems in the Toil project's people, in Settings, Toil projects.{' '}
-            <EditLink href={toilProjectEditHref(toilProject.name, 'people')} label={`Edit ${toilProject.name}'s people`} />
+            <EditButton href={toilProjectEditHref(toilProject.name, 'people')}>Edit people</EditButton>
           </p>
         )}
         {(toilProject.peopleNotes ?? []).map((n, i) => (
@@ -92,9 +93,12 @@ export function People() {
         ))}
       </div>
 
-      {/* A heading and space, not a box around the three figures' own boxes (DESIGN.md: never a box around a box). */}
+      {/* A heading and space, not a box around the three figures' own boxes (DESIGN.md: never a box around a box). Team's own
+          strip above already names the tab, so the heading names what the row counts, and only a screen reader hears it. */}
       <section className="people-section people-team-strip" aria-labelledby="team">
-        <h2 id="team">Team</h2>
+        <h2 id="team" className="sr-only">
+          Team figures
+        </h2>
         <TeamStrip view={view} />
       </section>
 
@@ -102,7 +106,7 @@ export function People() {
         <section className="people-section" aria-labelledby="people-cards">
           <div className="edit-head">
             <h2 id="people-cards">People and agents</h2>
-            <EditLink href={toilProjectEditHref(toilProject.name, 'people')} label={`Edit ${toilProject.name}'s people`} />
+            <EditButton href={toilProjectEditHref(toilProject.name, 'people')}>Edit people</EditButton>
             {alignments && <Help topic="alignments" />}
           </div>
           <SaveToRepo />
@@ -163,7 +167,7 @@ export function People() {
         </h2>
         {view.unnamedAgents.length > 0 && (
           <p className="note">
-            {count(view.unnamedAgents.length, 'pull request')} {view.unnamedAgents.length === 1 ? 'was' : 'were'} written with an agent the Toil project's people don't name ({[...new Set(view.unnamedAgents.map((c) => c.authorKindSignal ?? 'an agent account'))].join('; ')}). Press Map on its account below, and choose AI agent, to give it a card.
+            {count(view.unnamedAgents.length, 'code review')} {view.unnamedAgents.length === 1 ? 'was' : 'were'} written with an agent the Toil project's people don't name ({[...new Set(view.unnamedAgents.map((c) => c.authorKindSignal ?? 'an agent account'))].join('; ')}). Press Map on its account below, and choose AI agent, to give it a card.
           </p>
         )}
         {view.unmapped.length ? (
@@ -197,6 +201,19 @@ export function People() {
 }
 
 /**
+ * A pencil with its word (DESIGN.md, Icons: the word beside an icon carries its name), a quiet step to the setting it edits.
+ * The word is the whole name, so what a voice user sees is what they say (WCAG 2.5.3); the heading beside it says which.
+ */
+function EditButton({ href, children }: { href: string; children: string }) {
+  return (
+    <NavButton href={href} kind="quiet" size="sm" data-edit-link="">
+      <EditIcon size={16} />
+      {children}
+    </NavButton>
+  );
+}
+
+/**
  * The team's three figures as one row under a hairline, each a label and its number, with the control it has (the pencil
  * that sets the limit, the longest-waiting code review, the unassigned items) beside it and one muted line under it.
  * Figures in a row, not three boxes each holding something different (DESIGN.md).
@@ -211,7 +228,7 @@ function TeamStrip({ view }: { view: ReturnType<typeof people> }) {
           <h3>Work in progress</h3>{' '}
           <span className="team-figure">{wip.total}</span>
           {/* The pencil sets the limit the line under it names (#417). */}
-          <EditLink href={toilProjectEditHref(view.toilProject, 'wip')} label={`Edit ${view.toilProject}'s work-in-progress limit`} />
+          <EditButton href={toilProjectEditHref(view.toilProject, 'wip')}>Edit limit</EditButton>
         </div>
         <p className="note">
           {wip.limit === null ? (
@@ -236,7 +253,7 @@ function TeamStrip({ view }: { view: ReturnType<typeof people> }) {
               Code reviews waiting. Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
             </>
           ) : (
-            'No open pull request waits on a review.'
+            'No open code review waits on a reviewer.'
           )}
         </p>
       </li>
@@ -375,7 +392,7 @@ function PersonCardView({ card, limit, mixBy = 'category' }: { card: PersonCard;
 
             {card.prs.length > 0 && (
               <>
-                <h4>Open pull requests</h4>
+                <h4>Open code reviews</h4>
                 <ul className="plain">
                   {card.prs.map((p) => (
                     <li key={p.change.id}>
@@ -496,7 +513,7 @@ function RecentActivity({ card }: { card: PersonCard }) {
   );
 }
 
-type Part = 'In progress' | 'Open pull requests' | 'Reviews waiting' | 'Blocked' | 'Recent activity';
+type Part = 'In progress' | 'Open code reviews' | 'Reviews waiting' | 'Blocked' | 'Recent activity';
 
 /**
  * Which parts of a card were read at all: work items come from the work calls, pull requests from the pull request calls. A
@@ -514,7 +531,7 @@ function readParts(toilProject: { calls: { work: Array<{ ok: boolean }>; prs: Ar
 export function emptyParts(card: PersonCard, read: { work: boolean; prs: boolean }): { none: Part[]; unread: Part[] } {
   const parts: Array<[Part, boolean, boolean]> = [
     ['In progress', card.wip.length === 0, read.work],
-    ['Open pull requests', card.prs.length === 0, read.prs],
+    ['Open code reviews', card.prs.length === 0, read.prs],
     ['Reviews waiting', card.reviews.length === 0, read.prs],
     ['Blocked', card.blocked.length === 0, read.work],
     ['Recent activity', card.activity.length === 0, read.work && read.prs],
@@ -553,7 +570,7 @@ function ActivityLine({ a }: { a: Activity }) {
   if (a.kind === 'merged') {
     return (
       <>
-        Their pull request merged: <PrLink change={a.change} />
+        Their code review merged: <PrLink change={a.change} />
         {when}
       </>
     );

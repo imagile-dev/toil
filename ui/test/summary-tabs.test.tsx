@@ -64,6 +64,8 @@ describe('the tabs', () => {
   it('give Team one segmented control for People, Stand-up and What happened, and every drill-in a Back to Summary', async () => {
     await open(`${TEAM}/standup`);
     const group = await until<HTMLElement>('[data-team-pages]');
+    // Drawn as the Backlog's sections are, one way to choose a section: a hairline under them and the accent bar under the one shown.
+    expect(group.matches('.segmented.backlog-sections')).toBe(true);
     expect([...group.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([
       ['People', null],
       ['Stand-up', 'page'],

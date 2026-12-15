@@ -321,7 +321,7 @@ function DayPage({ api, data, today, onChange }: { api: WorklogApi; data: Worklo
   // Today's empty section is a real zero only after a sync has read today. An earlier day is folded from the sources' own history, and its Coverage note says what it can't vouch for.
   const read = page.day !== today || page.sources.some((s) => s.syncs > 0);
   // The day's sections in page order, with the ones a sync decides (their sources) apart from the agent runs and notes, which are Toil UI's own records and always read.
-  const sections: Array<[string, WorklogEvent[]]> = [['Work items', page.work], ['Pull requests', page.prs], ['Builds and deployments', page.delivery]];
+  const sections: Array<[string, WorklogEvent[]]> = [['Work items', page.work], ['Code reviews', page.prs], ['Builds and deployments', page.delivery]];
   const noteForm = page.day === today && !api.disabled;
   const none = [...sections.filter(([, e]) => e.length === 0 && read).map(([t]) => t), ...(page.agents.length === 0 ? ['Agent runs'] : []), ...(page.notes.length === 0 && !noteForm ? ['Notes'] : [])];
   const unread = read ? [] : sections.filter(([, e]) => e.length === 0).map(([t]) => t);

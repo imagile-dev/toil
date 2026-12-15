@@ -25,7 +25,7 @@ import { ruleFix, sampleQueue } from '../src/fixtures/assignments.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
 import { fixtureStandards, SAMPLE_JUDGE } from '../src/fixtures/standards.ts';
 import { loadToilProject } from '../src/load.ts';
-import { blockedBesidesRules, blockedOpen, fieldName, readiness, readinessAll, readReadiness, RULES_UNREAD, tally, withRules, type RulesReading } from '../src/model/readiness.ts';
+import { blockedBesidesRules, blockedNotStarted, fieldName, readiness, readinessAll, readReadiness, RULES_UNREAD, tally, withRules, type RulesReading } from '../src/model/readiness.ts';
 import { contextOf } from '../src/model/summary.ts';
 import { prepare } from '../src/model/insights.ts';
 import type { BriefingView } from '../src/model/briefing.ts';
@@ -92,7 +92,7 @@ describe('the rule rows (#657)', () => {
   });
 
   it('counts Blocked the same before and after the rules are judged, since a rule never blocks', () => {
-    expect(blockedOpen(cards.items, cards.readiness)).toBe(blockedOpen(cards.items, { ...cards.readiness, rules: reading }));
+    expect(blockedNotStarted(cards.items, cards.readiness)).toBe(blockedNotStarted(cards.items, { ...cards.readiness, rules: reading }));
   });
 
   it('shows nothing about rules for a toil project that names none', () => {

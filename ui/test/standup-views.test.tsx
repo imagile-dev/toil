@@ -49,7 +49,7 @@ describe('the page', () => {
     expect(page.textContent).not.toMatch(/Built by Toil UI from the worklog/);
     expect(page.textContent).not.toMatch(/grouped by person into done/);
     const source = page.querySelector('[data-standup-source]')!;
-    expect(source.textContent).toMatch(/^From the worklog, as of the sync at \d+ \w+ \d\d:\d\d UTC · Comments read for Jira, not for pull requests/);
+    expect(source.textContent).toMatch(/^From the worklog, as of the sync at \d+ \w+ \d\d:\d\d UTC · Comments read for Jira, not for code reviews/);
     expect(within(source as HTMLElement).getByRole('button', { name: 'About the stand-up' })).toBeTruthy();
     expect(page.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ items done/);
   });
@@ -142,7 +142,7 @@ describe('the page', () => {
 
   it('says comments were not read where a sample project came with none, and never shows that as none', async () => {
     const page = await open('card-payments');
-    expect(page.querySelector('[data-standup-source]')!.textContent).toContain('Comments not read for Jira and pull requests');
+    expect(page.querySelector('[data-standup-source]')!.textContent).toContain('Comments not read for Jira and code reviews');
     const rows = [...page.querySelectorAll<HTMLElement>('.standup-row[data-bucket="comments"]')];
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {

@@ -66,7 +66,7 @@ describe('the worklog (#308)', () => {
     for (const sentence of ['No pull requests opened, reviewed, merged or declined.', 'No builds or deployments failed or recovered.', 'No agent runs.', 'No notes.', 'No status changes, sprint changes or new blockers recorded.']) expect(day.textContent).not.toContain(sentence);
     const none = day.querySelector('[data-empties="none"]');
     const named = (none?.textContent ?? '').replace(/^Nothing recorded: /, '').split('·').map((t) => t.trim());
-    for (const title of ['Work items', 'Pull requests', 'Builds and deployments', 'Agent runs', 'Notes']) {
+    for (const title of ['Work items', 'Code reviews', 'Builds and deployments', 'Agent runs', 'Notes']) {
       const heading = within(day).queryByRole('heading', { name: title }) !== null;
       expect(heading !== named.includes(title), title).toBe(true);
     }

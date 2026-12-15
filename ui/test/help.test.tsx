@@ -198,7 +198,7 @@ describe('edit links', () => {
     const menu = await screen.findByRole('menu', { name: 'Help' });
     expect(within(menu).getByRole('menuitem', { name: /^Help for this view/ }).getAttribute('href')).toBe(helpHref(HELP.people));
     await userEvent.keyboard('{Escape}');
-    expect(screen.getByRole('link', { name: "Edit card-payments's work-in-progress limit" }).getAttribute('href')).toBe('#/settings/projects/card-payments/wip');
+    expect(screen.getByRole('link', { name: 'Edit limit' }).getAttribute('href')).toBe('#/settings/projects/card-payments/wip');
   });
 });
 

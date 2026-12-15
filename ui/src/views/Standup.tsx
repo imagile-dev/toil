@@ -223,7 +223,7 @@ const listOf = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${na
 
 /** What the comments were read from, in a clause: the trackers that came with their comments, and those that didn't. Pull requests' comments are not read by Toil UI yet, so they are always named. */
 export function commentsSource(report: Pick<StandupReport, 'comments'>): string {
-  const unread = [...report.comments.notRead.map(sourceLabel), 'pull requests'];
+  const unread = [...report.comments.notRead.map(sourceLabel), 'code reviews'];
   return report.comments.read.length ? `Comments read for ${listOf(report.comments.read.map(sourceLabel))}, not for ${listOf(unread)}` : `Comments not read for ${listOf(unread)}`;
 }
 

@@ -105,6 +105,12 @@ describe.each(THEMES.map((t) => [t.name, t] as const))('the %s theme', (name, th
     expect(theme.sounds).toEqual({});
   });
 
+  it("leaves the Summary's card titles in the body face, as the board's item titles are (DESIGN.md, Type)", () => {
+    // A card's title is an item's name: the display face is for page titles, so no theme sets a face or a weight on it.
+    const css = readFileSync(join(themesDir, name, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) if (/\.sum-card__title\b/.test(m[1]!)) expect(m[2], m[1]!.trim()).not.toMatch(/font(-family|-weight)?\s*:/);
+  });
+
   it('keeps the running week muted wherever it recolours chart bars', () => {
     // A theme rule on `.chart .bar` outranks the base `.bar--partial`, so it must restate it (#271).
     const css = readFileSync(join(themesDir, name, 'theme.css'), 'utf8');

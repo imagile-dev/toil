@@ -649,7 +649,7 @@ function MetricStrip() {
               ))}
             </ul>
           ) : (
-            <p>No pull request is open, apart from drafts.</p>
+            <p>No code review is open, apart from drafts.</p>
           )}
           <p>
             The whole queue, its flags and its flow are a press away.{' '}

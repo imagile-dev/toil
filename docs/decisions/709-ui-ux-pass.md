@@ -148,6 +148,24 @@ Will's screen polish (#733). Each entry is a default the maintainer can overturn
 - **Team's three figures are one row**, each with its own control beside it; the save
   button says what it saves ("Save the people list for the team"), and the source line
   sits at the page foot.
+- **The Ready check asks "ready to start?" only of work not started.** The list opens
+  on items neither done nor in progress, with "Show the N already started" one press
+  away (`?show=started`, since `started` is already the start-date filter). Its
+  section count, figures and the Backlog tab's badge follow the list, so every number
+  is one the opened list shows; an item whose status can't be read stays in, since
+  hiding work on a guess is worse. Parent items stay: leaving them out is a product
+  call.
+- **The Backlog tab's badge is drawn as what it counts**: blocked, in the Blocked red,
+  with its words in its name and tooltip. The AI agents count stays amber: waiting on
+  you.
+- **A pull request is a code review in every sentence a person reads,** the agent's
+  answers and theme voices included. Toil's own term stays one hover away, and the
+  learning module's line stays as the welcome menu has it.
+- **Team's pages use the Backlog's section strip,** so there are two navigation styles
+  (tabs and the strip under them), not three. Its pencils carry their words ("Edit
+  limit", "Edit people").
+- **The Summary's card titles are body text in every theme,** at weight 500; a theme
+  test refuses a theme that sets a face on them.
 - **Every theme stays; Crate stays the default.** Making Crate the only theme (UI-1)
   was proposed to cut the warehouse voice and the cost of eight looks. Themed wording
   now starts off, so Crate already reads plain, and this pass polishes all eight in

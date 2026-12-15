@@ -46,7 +46,7 @@ const KEPT = { 'built-in': 'built in to toil', yours: 'your own copy', shared: '
 const AREA_NAME: Record<string, string> = { jira: 'Jira', github: 'GitHub', ado: 'Azure DevOps' };
 const CLASSIFY_AREAS = ['jira', 'github', 'ado'];
 
-const SAVED = { yours: 'kept as your own copy', shared: 'in the repository, ready for a pull request', beside: 'in the file beside this Toil project, where it reads it', 'built-in': 'as a built-in scheme' } as const;
+const SAVED = { yours: 'kept as your own copy', shared: 'in the repository, ready for a code review', beside: 'in the file beside this Toil project, where it reads it', 'built-in': 'as a built-in scheme' } as const;
 const said = (r: SaveResult, toilProject: string) =>
   `Saved as revision ${r.revision}, ${SAVED[r.kept]}.${r.pointProject ? ` ${toilProject} does not read this copy yet: choose it under "Which categories this Toil project uses", then press Use these categories.` : ''}`;
 

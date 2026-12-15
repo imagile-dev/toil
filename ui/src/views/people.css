@@ -71,3 +71,10 @@
 /* The parts of a card with nothing in them: one muted line at its foot (a dash, then their names), never a heading and a sentence each. */
 .person-empties { margin: 0; }
 .person-card .btn--small { align-self: start; }
+
+/* Team's three pages share the Backlog's section strip (readiness.css). On a phone that strip is two by two, which
+   would leave What happened alone on a second row, so Team's three sit in one row, each as wide as its words, the last
+   taking the rest of the line so the hairline under them runs to the edge. */
+@media (max-width: 599px) {
+  :root .segmented.backlog-sections[data-team-pages] { grid-template-columns: auto auto minmax(0, 1fr); }
+}

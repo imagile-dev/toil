@@ -128,7 +128,7 @@ describe('the question a job asks the agent', () => {
   });
   it('counts Ship rounds, says which one this is, and stops after the limit with needs-human named', () => {
     const ship = jobPrompt('ship', target);
-    expect(jobQuestion('d', ship, () => 0, KNOWN)!.warning).toBe('Round 1 of 3. After round 3 it stops and the pull request is for a person.');
+    expect(jobQuestion('d', ship, () => 0, KNOWN)!.warning).toBe('Round 1 of 3. After round 3 it stops and the code review is for a person.');
     expect(jobQuestion('d', ship, () => 2, KNOWN)!.warning).toContain('Round 3 of 3');
     expect(() => jobQuestion('d', ship, () => 3, KNOWN)).toThrow(/used its 3 rounds .* needs-human/);
   });

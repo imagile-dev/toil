@@ -30,7 +30,7 @@
 
 /* The Backlog's sections (#657): a choice of four, drawn as the page's own tabs are, so the one shown says so with the
    accent bar under it (a selection marker, principle 11) and the rest stay quiet. Each count is a muted figure after its
-   word. `:root` outranks the frame a theme draws round a segmented control (Team's keeps its own). */
+   word. `:root` outranks the frame a theme draws round a segmented control, and Team's pages use the same strip. */
 :root .segmented.backlog-sections { display: flex; flex-wrap: wrap; justify-self: stretch; gap: 0 0.25rem; margin: 0 0 1rem; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
 .backlog-sections .segmented__item { border-radius: 0; }
 .backlog-sections .segmented__item[aria-current="page"]::before { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; }
@@ -120,6 +120,9 @@ h2 .rule-badge { font-size: 0.75rem; }
 .backlog-toolbar__count { margin: 0; font-variant-numeric: tabular-nums; }
 .backlog-toolbar__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; min-width: 0; }
 .backlog-toolbar .filter-bar, .backlog-toolbar .readiness-tally-line { margin: 0; }
+/* The started items' toggle under the list: a quiet button set in from the row edge by its own padding, no box. */
+.backlog-started { margin: 0.5rem 0 0; }
+.backlog-started .btn { margin-inline-start: -0.6rem; }
 
 /* The item a row is about: a quiet button to its page in the app, so its key is the muted mono every key is, not link blue. */
 /* `:root` so a theme's size for a small button (Crate's 13px) doesn't shrink the row's own words below its other cells. */
@@ -143,6 +146,10 @@ h2 .rule-badge { font-size: 0.75rem; }
   .l-table.readiness-list tr > td { display: inline-flex; align-items: baseline; width: auto; max-width: 100%; padding: 0; font-size: 0.8125rem; color: var(--muted); }
   .l-table.readiness-list tr > td .l-table__label { display: none; }
   .l-table.readiness-list .verdict-text { color: var(--ink); }
+  /* Who and the status start a line of their own on every row, not only where "why" is long enough to push them there: an
+     empty full-width break between the two pairs (its negative margin takes back the row gap the extra line would add). */
+  .l-table.readiness-list tr::after { content: ""; flex-basis: 100%; height: 0; margin-top: -0.15rem; order: 1; }
+  .l-table.readiness-list tr > td:nth-child(n + 4) { order: 2; }
   /* The chevron stays at the row's trailing edge, level with the item's title, as on a wide page. */
   .l-table.readiness-list tr > td.l-table__actions { display: block; position: absolute; top: 0.35rem; right: 0; width: auto; }
   .l-table.readiness-list tr > th[role="rowheader"] { padding-right: 2.5rem; }

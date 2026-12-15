@@ -58,13 +58,13 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
   },
   investigate: {
     label: 'Investigate',
-    does: "Researches the item across the Toil project's sources (related items, pull requests, builds) and writes a report that cites each one.",
+    does: "Researches the item across the Toil project's sources (related items, code reviews, builds) and writes a report that cites each one.",
     changes: 'Nothing. The report is saved with the run, and posting it as a comment is a proposal.',
   },
   implement: {
     label: 'Implement',
     does: "Builds the item from its latest plan in a git worktree of its own, on the branch toil/<key>, and runs the project's build and tests with its own tools.",
-    changes: 'Only that worktree, inside a sandbox. Committing, pushing and opening a pull request wait for your press.',
+    changes: 'Only that worktree, inside a sandbox. Committing, pushing and opening a code review wait for your press.',
   },
   verify: {
     label: 'Verify',

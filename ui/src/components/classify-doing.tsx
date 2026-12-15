@@ -25,7 +25,7 @@ import { AGENT_SETTINGS_HREF } from '../format.ts';
 import { NavButton } from './nav-button.tsx';
 import { Unread } from './unread.tsx';
 
-const KEPT: Record<SaveResult['kept'], string> = { 'built-in': 'kept as a built-in scheme', yours: 'kept as your own copy', shared: 'saved in the repository, ready for a pull request', beside: 'saved beside this Toil project' };
+const KEPT: Record<SaveResult['kept'], string> = { 'built-in': 'kept as a built-in scheme', yours: 'kept as your own copy', shared: 'saved in the repository, ready for a code review', beside: 'saved beside this Toil project' };
 
 /**
  * Agreement with what was decided: of the answers people checked that a rule, label, signal or parent had given, how many

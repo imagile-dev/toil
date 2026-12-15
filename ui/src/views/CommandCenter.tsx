@@ -3,9 +3,9 @@
  * the three things a team does to its backlog before work starts, as four
  * sections behind one segmented control, each with its own address and a count:
  *
- * - **Ready check** (`…/command-center`): every item with its readiness verdict
- *   and, for each one that isn't ready, the first check it misses, the rest one
- *   press in; the filter bar and a one-line tally of the verdicts sit with the
+ * - **Ready check** (`…/command-center`): every item not started yet with its
+ *   readiness verdict (the started ones one press away, `?show=started`) and, for
+ *   each one that isn't ready, the first check it misses, the rest one press in; the filter bar and a one-line tally of the verdicts sit with the
  *   table they filter. Every verdict is src/model/readiness.ts over the cached
  *   OWI records, with no model call and no live read. Only `ready` items not yet
  *   started (status category To do) are slated, in the toil project's own order,
@@ -51,7 +51,7 @@ import { backlogHref, boardHref, dateTime, dependenciesHref, itemHref, toilProje
 import { NavButton } from '../components/nav-button.tsx';
 import { useFocusArrival } from '../motion.ts';
 import { usePlain } from '../plain-words.ts';
-import { BLOCKED_WHY, readinessAll, tally, THIN_WHY, VERDICT_PLAIN, VERDICTS, withRules, type Readiness, type ReadinessSettings, type Row, type RulesReading, type Verdict } from '../model/readiness.ts';
+import { BLOCKED_WHY, notStarted, readinessAll, tally, THIN_WHY, VERDICT_PLAIN, VERDICTS, withRules, type Readiness, type ReadinessSettings, type Row, type RulesReading, type Verdict } from '../model/readiness.ts';
 import { lineWhat, matchesRef, missing, ruleLines, ruleName } from '../rules.ts';
 import { CheckRulesButton } from '../components/check-rules.tsx';
 import { Unread } from '../components/unread.tsx';
@@ -202,7 +202,8 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
   const sorting = useClassify();
   const blockers = usePendingBlockers();
   const counts: Record<BacklogSection, number | null> = {
-    ready: open.length,
+    // The Ready check opens on the items not started yet, so its count is theirs, the list it shows first.
+    ready: open.filter((l) => notStarted(l.item)).length,
     sort: classification?.view ? sorting.needs.length : null,
     rules: reading ? open.filter((l) => (reading.byItem.get(l.item.id) ?? []).some((v) => v.verdict === 'missed')).length : null,
     'hidden-blockers': blockers,
@@ -212,6 +213,7 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
     const q = new URLSearchParams(query);
     q.delete('verdict');
     q.delete('rule');
+    q.delete('show');
     return joinHash(splitHash(backlogHref(toilProject.name, id)).path, q);
   };
 
@@ -289,30 +291,35 @@ function ReadyCheck({ lines, open }: { lines: Line[]; open: Line[] }) {
   // that keeps only its verdict. Both live in the address, so Back undoes either and a copied link opens the same list.
   const verdictKey = query.get('verdict');
   const verdict: Verdict | null = verdictKey && (VERDICTS as readonly string[]).includes(verdictKey) ? (verdictKey as Verdict) : null;
-  // Done items stay out unless a status category filter asks for them.
+  // "Ready to start?" is asked of work not started yet, so the list opens on those; the started ones are one press away
+  // (`show=started` in the address, since `started` alone is the start-date filter), and a status category filter on the
+  // filter bar decides on its own, done items included.
   const byStatus = filters.where.some((w) => w.dimension === 'statusCategory');
-  const totals = tally(open.map((l) => l.readiness));
+  const withStarted = !byStatus && query.get('show') === 'started';
+  const inScope = (l: Line) => (byStatus ? true : withStarted ? l.item.statusCategory !== 'DONE' : notStarted(l.item));
+  // The verdicts count what the list holds before a verdict narrows it, so each figure is the rows its button keeps.
+  const totals = tally(lines.filter((l) => inScope(l) && l.item.statusCategory !== 'DONE').map((l) => l.readiness));
   // Ready to start means not started yet: an item already in progress is ready, but there is nothing to start (#721).
   const slated = open.filter((l) => l.readiness.verdict === 'ready' && l.item.statusCategory === 'TODO');
   const plan = { id: planId(slated.map((l) => l.item)), items: slated.map((l) => l.item.id) };
-  const shown = lines.filter(
-    (l) =>
-      (byStatus || l.item.statusCategory !== 'DONE') &&
-      (!verdict || l.readiness.verdict === verdict) &&
-      (!ruleRef || !missingRule || missingRule.has(l.item.id)),
-  );
+  const narrowed = (l: Line) => (!verdict || l.readiness.verdict === verdict) && (!ruleRef || !missingRule || missingRule.has(l.item.id));
+  const shown = lines.filter((l) => inScope(l) && narrowed(l));
+  // The started items the toggle adds or takes away, under the same verdict and rule, so its figure is the rows it moves.
+  const startedCount = byStatus ? 0 : open.filter((l) => !notStarted(l.item) && narrowed(l)).length;
+  const startedHref = hrefWith((q) => (withStarted ? q.delete('show') : q.set('show', 'started')));
   const verdictHref = (v: Verdict | null) => hrefWith((q) => (v ? q.set('verdict', v) : q.delete('verdict')));
   const everything = hrefWith((q) => {
     q.delete('verdict');
     q.delete('rule');
     writeFilters(q, NO_FILTERS);
+    q.set('show', 'started');
   });
   // Opened from a rule's line or the Summary's Ticket rules card, the filter it set is brought into view and ringed (src/motion.ts).
   useFocusArrival(ruleRef ? `rule:${ruleRef}` : null);
   const withRule = (ref: string | null) => hrefWith((q) => (ref ? q.set('rule', ref) : q.delete('rule')));
   const calls = [...toilProject.calls.toilProject, ...toilProject.calls.work];
   // Why nothing would start: no item passes, or every one that does has started already (UI-17), so the two counts agree.
-  const startedReady = totals.ready - slated.length;
+  const startedReady = open.filter((l) => l.readiness.verdict === 'ready').length - slated.length;
   const nothing = startedReady > 0
     ? `${count(startedReady, 'ready item')} ${startedReady === 1 ? 'has' : 'have'} started already, so nothing is left to start. The list below says what each other item is missing.`
     : 'No item still to do is ready, so nothing would be slated. The list below says what each one is missing.';
@@ -396,7 +403,11 @@ function ReadyCheck({ lines, open }: { lines: Line[]; open: Line[] }) {
             narrows it on the right, wrapping under the count where the page is narrow. */}
         <div className="backlog-toolbar" data-backlog-toolbar="">
           <p className="note backlog-toolbar__count" aria-live="polite" data-showing="">
-            Showing {count(shown.length, 'item')} of {lines.length}{byStatus ? '' : ', not done'}.
+            {byStatus
+              ? `Showing ${count(shown.length, 'item')} of ${lines.length}.`
+              : withStarted
+                ? `Showing ${count(shown.length, 'item')} of ${lines.length}, not done.`
+                : `Showing ${count(shown.length, 'item')} not started yet, of ${lines.length}.`}
           </p>
           <div className="backlog-toolbar__controls">
             <FilterBar period={false} />
@@ -445,6 +456,14 @@ function ReadyCheck({ lines, open }: { lines: Line[]; open: Line[] }) {
           <DataTable label="Items and their readiness" caption={`${toilProject.name}'s items and their readiness`} columns={columnsFor(ruleRef, mixedTrackers(toilProject.items))} rows={shown} rowKey={(l) => l.item.id} wide className="readiness-list" />
         ) : (
           <Empty message="No item matches these filters." action={<EmptyLink href={everything}>Show every item</EmptyLink>} />
+        )}
+        {/* The started items, one quiet press under the list rather than mixed into it (principle 11). */}
+        {startedCount > 0 && (
+          <p className="backlog-started">
+            <NavButton href={startedHref} kind="quiet" size="sm" data-show-started={withStarted ? 'shown' : 'hidden'}>
+              {withStarted ? `Hide the ${startedCount} already started` : `Show the ${startedCount} already started`}
+            </NavButton>
+          </p>
         )}
       </OpenPanel>
     </>

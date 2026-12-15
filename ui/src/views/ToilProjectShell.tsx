@@ -48,7 +48,7 @@ import { ClassifyNoticeLine } from '../components/reclassify.tsx';
 import { useAppliedSince } from '../applied.ts';
 import { commandCenterHref, dateTime, diagramHref, toilProjectEditHref, toilProjectHref, peopleHref, relativeTime, standupHref, worklogHref } from '../format.ts';
 import { RelativeTime, useViewedAt } from '../components/relative-time.tsx';
-import { blockedOpen, BLOCKED_WHY } from '../model/readiness.ts';
+import { blockedNotStarted, BLOCKED_WHY } from '../model/readiness.ts';
 import { inSentence } from '../rules.ts';
 import { useTerm, useTheme } from '../skins.tsx';
 import { usePlain } from '../plain-words.ts';
@@ -109,9 +109,9 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
   // One underline under the chosen tab, sliding between tabs where motion is welcome (src/motion.css).
   const tabList = useRef<HTMLUListElement>(null);
   useTabInk(tabList, tab ?? undefined);
-  // The Backlog badge is the page's own Blocked figure, worked out the same way, so the number on the tab is one the page it
-  // opens shows. A ticket rule never blocks an item (it is an AI agent's reading), so the count is exact whether or not they are judged.
-  const blocked = useMemo(() => blockedOpen(toilProject.items, toilProject.readiness), [toilProject]);
+  // The Backlog badge is the Blocked figure the page opens on (the items not started yet), worked out the same way, so the
+  // number on the tab is one the page it opens shows. A ticket rule never blocks an item (it is an AI agent's reading), so the count is exact whether or not they are judged.
+  const blocked = useMemo(() => blockedNotStarted(toilProject.items, toilProject.readiness), [toilProject]);
   const name = (
     <Editable bare field="name" toilProject={toilProject.name} value={toilProject.name} config={config ?? null} onSaved={described ?? (() => undefined)}>
       {toilProject.name}
@@ -119,12 +119,12 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
   );
   const plain = usePlain();
   const { pw } = plain;
-  const tabs: Array<{ id: ToilProjectTab; href: string; label: string; title?: string; count?: { n: number; label: string; why?: string } }> = TOIL_PROJECT_TABS.map((t) => ({
+  const tabs: Array<{ id: ToilProjectTab; href: string; label: string; title?: string; count?: { n: number; label: string; tone: 'blocked'; why?: string } }> = TOIL_PROJECT_TABS.map((t) => ({
     id: t.id,
     href: t.href(toilProject.name),
     label: pw(t.label, t.plain),
     ...(plain.on && t.plain !== t.label ? { title: plain.title(t.label)! } : {}),
-    ...(t.id === 'tickets' ? { count: { n: blocked, label: 'blocked', why: inSentence(BLOCKED_WHY) } } : {}),
+    ...(t.id === 'tickets' ? { count: { n: blocked, label: 'blocked', tone: 'blocked' as const, why: inSentence(BLOCKED_WHY) } } : {}),
   }));
   return (
     <div className="toil-project-shell" data-wide-sidebar={wide || undefined} data-side={(wide && (sideOpen || Boolean(peek) || Boolean(items) || Boolean(agent))) || undefined} data-items={(Boolean(items) && !peek && !agent) || undefined} data-agent={(Boolean(agent) && !peek) || undefined} ref={shell}>
@@ -182,7 +182,7 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
                     {t.count && t.count.n > 0 && (
                       <>
                         {' '}
-                        <span className="tab-count" title={`${t.count.n} ${t.count.label}${t.count.why ? `: ${t.count.why}` : ''}`}>
+                        <span className={`tab-count tab-count--${t.count.tone}`} title={`${t.count.n} ${t.count.label}${t.count.why ? `: ${t.count.why}` : ''}`}>
                           {t.count.n}
                         </span>
                       </>
@@ -195,7 +195,7 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
         </Scroller>
       </div>
       {tab === 'team' && team && (
-        <div className="segmented" role="group" aria-label="Team" data-team-pages="">
+        <div className="segmented backlog-sections" role="group" aria-label="Team" data-team-pages="">
           {TEAM_PAGES.map((p) => (
             <NavButton key={p.id} href={p.href(toilProject.name)} kind="quiet" size="sm" className="segmented__item" aria-current={p.id === team ? 'page' : undefined} data-team-page={p.id}>
               {p.label}
