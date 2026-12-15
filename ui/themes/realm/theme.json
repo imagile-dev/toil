@@ -53,8 +53,8 @@
       ]
   },
   "fonts": {
-    "body": "'EB Garamond', Georgia, 'Times New Roman', serif",
-    "display": "'Grenze Gotisch', Georgia, 'Times New Roman', serif",
+    "body": "'Source Serif 4', Georgia, 'Times New Roman', serif",
+    "display": "'EB Garamond', Georgia, 'Times New Roman', serif",
     "mono": "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
   },
   "radius": "2px",
