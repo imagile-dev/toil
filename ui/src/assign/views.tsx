@@ -10,7 +10,8 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Dialog, DialogTrigger, Heading, Input, Label, Modal, ModalOverlay, Radio, RadioGroup, TextField } from 'react-aria-components';
+import { Button, Checkbox, Dialog, DialogTrigger, Heading, Input, Label, Modal, ModalOverlay, Radio, RadioGroup, TextField } from 'react-aria-components';
+import { CheckIcon } from '../components/icons.tsx';
 import { NavButton } from '../components/nav-button.tsx';
 import { Cited, ItemLink } from '../components/items.tsx';
 import { Card, CardGrid, Cluster, Path, Stack } from '../components/layout.tsx';
@@ -23,7 +24,7 @@ import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { ADAPTER_LABEL, addUp, usageParts } from '../model-usage.ts';
 import type { PersonEntry } from '../model/people.ts';
 import type { WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
+import { ADAPTER_NAME, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, clarifyOf, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
 import { firstSentence, stepLabel } from './card.ts';
 import { useAssignments } from './live.ts';
 import { useChatScope } from '../components/ask.tsx';
@@ -199,7 +200,10 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
   const plain = usePlain();
   const usable = list.adapters.filter((a) => !a.problem);
   const [adapter, setAdapter] = useState<AssignAdapter | null>(start?.adapter ?? usable.find((a) => a.name === list.preferred)?.name ?? null);
-  const [mode, setMode] = useState<AssignMode>(start?.mode ?? first ?? 'plan');
+  // Clarify is the first step and the form's default: a thin item gets understood before anyone plans it (principle 13).
+  const [mode, setMode] = useState<AssignMode>(start?.mode ?? first ?? 'clarify');
+  // "Plan in the same run" starts where the toil project's setting says, and this run may differ.
+  const [withPlan, setWithPlan] = useState<boolean>(clarifyOf(list.task).withPlan);
   const [repo, setRepo] = useState<string | null>(start?.repo ?? (firstRepo && list.repos.some((r) => r.name === firstRepo) ? firstRepo : null) ?? list.repos[0]?.name ?? null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -253,7 +257,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
     try {
       const a = start
         ? await api.start(start.id, adapter, code ? true : undefined, code && repo ? repo : undefined)
-        : await api.assign({ toilProject: toilProject.name, item: item.id, mode, adapter, ...(code && repo ? { repo } : {}), ...(code ? { consent: true } : {}) });
+        : await api.assign({ toilProject: toilProject.name, item: item.id, mode, adapter, ...(code && repo ? { repo } : {}), ...(code ? { consent: true } : {}), ...(mode === 'clarify' ? { withPlan } : {}) });
       onDone(a);
       close();
     } catch (err) {
@@ -336,6 +340,14 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
           ))}
         </RadioGroup>
       )}
+      {!start && mode === 'clarify' && (
+        <Checkbox className="check" isSelected={withPlan} onChange={setWithPlan} data-with-plan="">
+          <span className="box" aria-hidden="true">
+            {withPlan ? <CheckIcon size={14} /> : null}
+          </span>
+          Plan in the same run
+        </Checkbox>
+      )}
       <RadioGroup className="agent-adapters" value={adapter ?? ''} onChange={(v) => setAdapter(v as AssignAdapter)}>
         <Label>{plain.pw('Adapter', 'Which AI agent')}</Label>
         {list.adapters.map((a) => (
@@ -343,7 +355,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, cl
           <Radio key={a.name} value={a.name} className="agent-choice" isDisabled={a.problem !== null || (code && a.implement !== null)}>
             <strong>{a.label}</strong>
             <span className={a.problem || (code && a.implement) ? 'agent-missing' : 'note'} title={a.problem ?? (code && a.implement ? a.implement : undefined)}>
-              {a.problem ? 'Not set up' : code && a.implement ? "Can't implement or verify on this computer yet." : a.implement ? 'Plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
+              {a.problem ? 'Not set up' : code && a.implement ? "Can't implement or verify on this computer yet." : a.implement ? 'Clarify, plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
             </span>
           </Radio>
         ))}
@@ -491,6 +503,25 @@ export function AssignButton({ item }: { item: Pick<WorkItem, 'id' | 'title'> })
   );
 }
 
+/**
+ * "Clarify with AI agent" for one item that needs more detail: the start screen, on Clarify. One button where the
+ * item's Ready check says what is missing, instead of one a row (principle 11): a Clarify reads every check and rule
+ * the item misses, so a second button for one rule would only ask for half of the same rewrite.
+ */
+export function ClarifyButton({ item, primary = false }: { item: Pick<WorkItem, 'id' | 'title'>; primary?: boolean }) {
+  const { assignments: api } = useData();
+  if (!api) return null;
+  return (
+    <DialogTrigger>
+      <Button className={primary ? 'btn btn--accent btn--sm' : 'btn btn--sm'} data-clarify-open="">
+        <AgentMark />
+        Clarify with AI agent
+      </Button>
+      <AssignModal item={item} mode="clarify" />
+    </DialogTrigger>
+  );
+}
+
 /** A ticket rule a "Fix with AI agent" is about (#657): its name and text, and toil's reason the item misses it. */
 export interface RuleToFix {
   standard: string;
@@ -504,9 +535,10 @@ export interface RuleToFix {
 type FixItem = Pick<WorkItem, 'id' | 'title' | 'source'>;
 
 /**
- * "Fix with AI agent" on a thin or failed ticket-rule row (#657): a plan held
+ * "Fix with AI agent" on a thin or failed ticket-rule row (#657): a Clarify held
  * to that rule, or to every rule of one standard the item misses ("Fix all 3").
- * The agent suggests one rewrite and asks about what the item doesn't say;
+ * The agent suggests one rewrite and interviews the person about what the item
+ * doesn't say, in one form;
  * nothing changes until a person applies the proposal. Where no AI agent can
  * run here, the dialog says so and links to setting one up, as Ask does,
  * rather than offering a button that can only fail.
@@ -528,7 +560,7 @@ function FixRuleForm({ item, rules, list, close }: { item: FixItem; rules: reado
     setProblem(null);
     try {
       const standard = one ? { standard: rules[0]!.standard, rule: rules[0]!.rule } : { standard: rules[0]!.standard, rules: rules.map((r) => r.rule) };
-      const a = await api.assign({ toilProject: toilProject.name, item: item.id, mode: 'plan', adapter, standard });
+      const a = await api.assign({ toilProject: toilProject.name, item: item.id, mode: 'clarify', adapter, standard });
       close();
       window.location.hash = assignmentHref(a.toilProject, a.id);
     } catch (err) {
@@ -571,7 +603,7 @@ function FixRuleForm({ item, rules, list, close }: { item: FixItem; rules: reado
         </dd>
       </dl>
       <p>
-        An AI agent suggests a rewrite that meets {one ? 'the rule' : 'the rules'}. <strong>Nothing changes in {sourceLabel(item.source.area)} until you apply it.</strong>
+        An AI agent asks you what the item doesn't say, then suggests a rewrite that meets {one ? 'the rule' : 'the rules'}. <strong>Nothing changes in {sourceLabel(item.source.area)} until you apply it.</strong>
       </p>
       {usable.length === 0 ? (
         <div className="agent-notice" data-no-agent="">

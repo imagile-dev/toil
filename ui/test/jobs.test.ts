@@ -17,7 +17,8 @@ const real = new Map(registry.commands.map((c) => [c.name, c]));
 describe('the jobs are the skill workflow pages', () => {
   it('offers exactly the pages that have a face, in the issue order, with frontmatter read as the page wrote it', () => {
     expect(JOBS.map((j) => j.id)).toEqual(['review', 'ship', 'map-codebase', 'classify']);
-    const pageFiles = readdirSync(pages).filter((f) => f.endsWith('.md') && f !== 'README.md');
+    // Clarify is a step an agent runs from the board, in the drawer, not a job page of its own.
+    const pageFiles = readdirSync(pages).filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'clarify.md');
     expect(pageFiles.map((f) => f.replace('.md', '')).sort()).toEqual([...JOBS.map((j) => j.id)].sort());
     const review = jobOf('review')!;
     expect(review.role).toBe('reviewer');

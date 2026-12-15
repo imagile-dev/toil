@@ -21,7 +21,7 @@
  */
 
 import type { StartReady } from '../data.ts';
-import type { Assignment, AssignmentsApi } from './model.ts';
+import { writesPlan, type Assignment, type AssignmentsApi } from './model.ts';
 
 export function startReadyWith(api: AssignmentsApi, toilProject: string): StartReady {
   return async (plan) => {
@@ -35,8 +35,10 @@ export function startReadyWith(api: AssignmentsApi, toilProject: string): StartR
     for (const a of list.assignments) if (!a.renewedBy && a.createdAt > (newest.get(a.item)?.createdAt ?? '')) newest.set(a.item, a);
     const planned = (id: string) => {
       const a = newest.get(id);
-      return Boolean(a && a.mode === 'plan' && !a.rules?.length && a.state !== 'failed');
+      // A Clarify that planned in the same run has its plan too.
+      return Boolean(a && writesPlan(a) && a.state !== 'failed');
     };
+    // Ready items are well written already, so they go straight to Plan: Clarify is for the ones that aren't.
     const fresh = plan.items.filter((id) => !planned(id));
     // Each item on its own, so one that fails says so and the ones already queued are still counted.
     const queued: string[] = [];

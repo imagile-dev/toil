@@ -22,7 +22,7 @@
 import { loadToilProject, type ToilProjectData } from '../load.ts';
 import type { Proposal } from '../proposal.ts';
 import type { Envelope, Execute, WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, branchName, defaultPlanStorage, planFileName, planPath, proposalDiff, stepWord, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
+import { ADAPTER_NAME, answerWords, branchName, DEFAULT_CLARIFY, defaultPlanStorage, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
 import { AssignmentQueue, type Keeper, type RunContext, type RunResult, type Runner } from '../assign/queue.ts';
 import { findingsFor } from '../assign/checks.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
@@ -246,6 +246,75 @@ export function ruleFix(toilProject: string, item: WorkItem, rules: readonly Ass
   };
 }
 
+/**
+ * The sample's Clarify interview: three questions a run that read the item, its parent and the code might ask, each with
+ * why it matters and a suggestion with its source, and one it has nothing to suggest for, so "I don't know" has a use.
+ */
+export function clarifyQuestions(item: WorkItem): InterviewQuestion[] {
+  return [
+    {
+      question: 'Who is this for: who notices when it works?',
+      why: 'The story names who gets the change, so the criteria can test what they see.',
+      suggestion: 'A customer paying by card at checkout.',
+      source: item.parent ?? item.id,
+      choices: ['A customer paying by card at checkout.', 'A merchant reading their payments report.', 'The support team answering a payment question.'],
+    },
+    {
+      question: `How would someone know "${item.title}" works?`,
+      why: 'Each answer becomes one acceptance criterion a person can test.',
+      suggestion: 'The payment goes through once, the customer sees a receipt, and a failure shows its reason with nothing charged.',
+      source: 'payments-core/src/gateway',
+      choices: [],
+    },
+    {
+      question: 'What does this leave out?',
+      why: 'Saying what is out of scope keeps the change small enough to build in one go.',
+      suggestion: null,
+      source: null,
+      choices: [],
+    },
+  ];
+}
+
+/** The rewrite the sample's Clarify proposes from the answers: the story, a checklist of criteria, and what it leaves out. */
+export function clarifyRewrite(toilProject: string, item: WorkItem, round: Interview, criteriaField: string | null): { proposal: Proposal; questions: string[] } {
+  const key = item.source.key;
+  const said = round.questions.map((q, i) => ({ q, a: round.answers?.items[i] ?? { kind: 'unknown' as const, text: '' } }));
+  const known = (i: number) => (said[i] && said[i].a.kind !== 'unknown' ? answerWords(said[i].q, said[i].a).replace(/\.$/, '') : null);
+  const who = known(0);
+  const works = known(1);
+  const out = known(2);
+  // Nobody said why it matters, so the story stops at what they want and the why is asked for: the sample invents no "so that".
+  const story = who ? `As ${who.charAt(0).toLowerCase()}${who.slice(1)}, I want this: ${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}.` : `${item.title}.`;
+  const criteria = works
+    ? works
+        .split(/,\s*(?:and\s+)?|\s+and\s+/)
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .map((c) => `- ${c.charAt(0).toUpperCase()}${c.slice(1)}.`)
+    : [];
+  const description = [story, ...(criteriaField || !criteria.length ? [] : ['', 'Acceptance criteria:', ...criteria]), ...(out ? ['', 'Out of scope:', `- ${out}.`] : [])].join('\n');
+  const jira = item.source.area.startsWith('jira');
+  const questions = [
+    ...(who ? ['Why does this matter to them? The story has no "so that" until someone says.'] : ['Who is this for? The story needs a who before the team plans it.']),
+    ...(!works ? ['How would someone know it works? The rewrite has no acceptance criteria until someone says.'] : []),
+    ...(!out ? ['What does this leave out? Nobody knew yet, so the rewrite says nothing about scope.'] : []),
+  ];
+  return {
+    proposal: {
+      id: `agent:${item.id}:clarify`,
+      from: 'agent',
+      item: item.id,
+      title: `Rewrite ${key}: ${[who ? 'the story' : null, criteria.length ? 'acceptance criteria' : null, out ? 'what is out of scope' : null].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1') || 'the description'}`,
+      reason: `Rewrites [[${item.id}]] from what it says, the person's answers and the code it touches, so anyone can tell who it is for and when it is done.`,
+      command: jira ? 'jira issue update' : null,
+      input: jira ? { toilProject, key, description, ...(criteriaField && criteria.length ? { field: [`${criteriaField}=${criteria.join('\n')}`] } : {}) } : null,
+      note: jira ? (criteriaField && criteria.length ? 'Replaces the description and the acceptance criteria.' : 'Replaces the description.') : 'The sample proposes this for Jira items only; make the change by hand.',
+    },
+    questions,
+  };
+}
+
 /** The seeded assignments, one in every state, worked out from the sample's own items. */
 export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
   const byId = new Map(cards.items.map((i) => [i.id, i]));
@@ -460,6 +529,7 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
 
 /** What the sample's scripted run says it is doing, step by step, for the card's live line. */
 const STEPS_SAID: Record<AssignmentRecord['mode'], string[]> = {
+  clarify: ['Reading the item and what it links to', 'Checking for duplicates and reading the code', 'Writing the questions'],
   plan: ['Reading the item and what it links to', 'Checking for duplicates', 'Writing the plan'],
   investigate: ['Reading the item and what it links to', 'Reading its code reviews and builds', 'Writing the report'],
   implement: ['Reading the plan and the code', 'Making the change and adding a test', 'Running the build and the tests'],
@@ -497,6 +567,22 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
       const cite = `[[${item.id}]]`;
       const key = item.source.key;
       const usage = sampleAnswerUsage(a.id, 1, a.toilProject);
+      if (a.mode === 'clarify' && !a.rules?.length) {
+        const answered = a.interviewed?.filter((r) => r.answers) ?? [];
+        const ran = { usage, startedOn: startedOn(item.id, a.adapter!, FIXTURE_NOW, [...READ_TOOLS, 'code_files', 'code_search', 'code_read']), branch: null };
+        // The first run reads and asks; the one the answers start drafts.
+        if (!answered.length) return { report: { parts: [{ text: `Asked three questions about ${cite}: who it is for, how anyone would know it works, and what it leaves out. The sample's canned interview; a real run asks only what the item, its neighbours and the code don't settle.` }], citations: [item.id], unverified: [], warnings: [] }, proposals: [], questions: [], interview: clarifyQuestions(item), ...ran };
+        const rewrite = clarifyRewrite(a.toilProject, item, answered.at(-1)!, criteriaField(a.toilProject, item.source.area));
+        const planned = writesPlan(a);
+        return {
+          report: { parts: [{ text: `${cite} rewritten from its own words and your answers: the story, its acceptance criteria and what it leaves out.${planned ? ' Then the plan, built on that rewrite.' : ' The Plan step comes next.'}` }], citations: [item.id], unverified: [], warnings: [] },
+          proposals: [rewrite.proposal],
+          questions: rewrite.questions,
+          ...ran,
+          ...(planned ? { plan: samplePlan(item, a.repo, FIXTURE_NOW) } : {}),
+          summary: { text: `The sample's canned Clarify of ${cite}: a rewrite to apply${planned ? ', and a plan built on it' : ''}. A real run writes it from the item, your answers and the code.`, outcome: rewrite.questions.length ? 'partial' : 'done', toCheck: ['Read the rewrite before you apply it.'] },
+        };
+      }
       if (a.rules?.length) {
         const fix = ruleFix(a.toilProject, item, a.rules, criteriaField(a.toilProject, item.source.area));
         return {
@@ -584,7 +670,7 @@ export interface SampleQueue {
 /** What the sample keeps for a toil project's agent work: the sandbox on, so its consent screen can be seen, and plans where the default puts them. */
 export function sampleTask(toilProject: string, repos: number): TaskSettings & { storage: PlanStorage } {
   const mine = toilProject === 'card-payments';
-  return { planStorage: null, sandbox: true, instructions: mine ? SAMPLE_INSTRUCTIONS : null, instructionsAt: mine ? minutes(1440) : null, storage: defaultPlanStorage(repos) };
+  return { planStorage: null, sandbox: true, instructions: mine ? SAMPLE_INSTRUCTIONS : null, instructionsAt: mine ? minutes(1440) : null, clarify: DEFAULT_CLARIFY, storage: defaultPlanStorage(repos) };
 }
 
 /** The sample's queue: the real one, on the sample's items, its seeds and the scripted runner. */
@@ -651,6 +737,7 @@ export function fixtureAssignments(o: { delay?: number } = {}): AssignmentsApi {
     start: async (id, adapter, consent, repo) => (await q()).start(id, adapter, consent, repo),
     findings: async (r, except) => (await q()).findings(r, except),
     answer: async (id, text) => (await q()).answer(id, text),
+    interview: async (id, answers) => (await q()).interview(id, answers),
     keepPlan: async (id) => (await q()).keepPlan(id),
     commit: async (id) => (await q()).commit(id),
     push: async (id) => (await q()).push(id),

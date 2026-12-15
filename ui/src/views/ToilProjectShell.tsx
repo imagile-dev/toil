@@ -27,6 +27,7 @@
  * opacity only, at the Theme motion level, and not at all at off.
  */
 
+import type { AssignMode } from '../assign/model.ts';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { AskBar } from '../components/ask.tsx';
@@ -346,13 +347,13 @@ function MoreMenu() {
 /** The Assign dialog for the item the command palette (#416) named, where this toil project assigns work to agents. */
 function PaletteAssign() {
   const { byId, assignments } = useData();
-  const [id, setId] = useState<string | null>(null);
+  const [asked, setAsked] = useState<{ id: string; mode?: AssignMode } | null>(null);
   useUiCommand((c) => {
-    if (c.kind === 'assign') setId(c.id);
+    if (c.kind === 'assign') setAsked({ id: c.id, ...(c.mode ? { mode: c.mode } : {}) });
   });
-  const item = id ? byId.get(id) : undefined;
+  const item = asked ? byId.get(asked.id) : undefined;
   if (!assignments || !item) return null;
-  return <AssignModal item={item} isOpen onOpenChange={(open) => !open && setId(null)} />;
+  return <AssignModal item={item} mode={asked?.mode} isOpen onOpenChange={(open) => !open && setAsked(null)} />;
 }
 
 /**

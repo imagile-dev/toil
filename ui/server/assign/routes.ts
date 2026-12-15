@@ -7,11 +7,14 @@
  *   GET  assignments/one?id=<id>           one assignment with its transcript
  *   GET  assignments/events?since=<seq>    NDJSON: the kept events after seq, then each as it happens;
  *                                          since=latest skips the kept ones (#306's notifications)
- *   POST assignments                       { toil project, item, mode, adapter, repo?, standard? }: assign and queue;
- *                                          standard { standard, rule } asks a refine to meet one ticket
+ *   POST assignments                       { toil project, item, mode, adapter, repo?, standard?, withPlan? }: assign and queue;
+ *                                          withPlan: a Clarify goes on to the plan in the same run;
+ *                                          standard { standard, rule } asks a Clarify to meet one ticket
  *                                          rule (#657), { standard, rules: [...] } several of one standard;
  *                                          refused unless the item still misses at least one
  *   POST assignments/start                 { id, adapter? }: start one the tracker queued
+ *   POST assignments/interview             { id, answers: [{ kind: accept | edit | unknown, text }] }: answers a
+ *                                          Clarify's interview, one answer a question, and queues it again
  *   POST assignments/cancel                { id }
  *   POST assignments/apply                 { id, proposal }: run that proposal through toil's write gate
  *   POST assignments/dismiss               { id, proposal }
@@ -105,6 +108,11 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       h.json(res, 200, queue.answer(idOf(body), body.text));
       return true;
     }
+    case 'POST assignments/interview': {
+      const body = await h.readJson(req);
+      h.json(res, 200, queue.interview(idOf(body), body.answers));
+      return true;
+    }
     case 'POST assignments/keep-plan':
       h.json(res, 200, await queue.keepPlan(idOf(await h.readJson(req))));
       return true;
@@ -157,6 +165,6 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       return true;
     }
     default:
-      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, instructions/draft and settings.', 404);
+      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, interview, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, instructions/draft and settings.', 404);
   }
 }

@@ -1,0 +1,75 @@
+# Toil UI: Clarify, the first agent step (#697)
+
+Clarify comes before Plan: one press starts it, one form answers it, one proposal
+applies it. It follows principle 13: it works well with nothing set, and each default a
+team would reasonably want otherwise is a setting under the Toil project's AI agents.
+Each entry is a default the maintainer can overturn. This file carries #697's number
+because Clarify extends that issue's steps; it has no issue of its own yet.
+
+- **Clarify is where the start screen opens.** `ui/src/assign/views.tsx`'s form starts on
+  Clarify for every item, so the first press on a thin item asks what it leaves out
+  rather than planning on guesses. Ready items skip it: the Backlog's **Start N** still
+  asks for plans (`ui/src/assign/start.ts`), since a ready item is written well already.
+- **Plan in the same run is on by default.** A builder who presses once should get a
+  clarified item and a plan for it. The setting is the Toil project's
+  (`TaskSettings.clarify.withPlan`), and the start screen has a checkbox for one run.
+  The card says **Clarify and plan**, and the next step it offers is Implement; with it
+  off, Plan. `writesPlan` in `ui/src/assign/model.ts` is the one test of "this run
+  writes a plan", used by the card, the runner, plan storage and Implement's fallback.
+- **The story is a user story and the criteria a checklist, by default.** Both are the
+  forms a builder who isn't technical reads most easily; Given/When/Then and free text
+  are one press away. The formats reach the agent in its task, not as fenced data,
+  because a person chose them.
+- **At most five questions a round, two rounds a run.** Enough to settle who, what,
+  how to tell it works and what it leaves out, few enough to answer in one sitting.
+  After the second round the prompt and the `interview` tool both say draft now, and
+  anything still unknown goes on a `QUESTION:` line (`ui/server/assign/feedback.ts`).
+- **A question needs a reason, and a source needs a suggestion.** The tool drops a
+  question without `why`, and a source with no suggestion, so the form never shows a
+  citation for nothing.
+- **An answer defaults to the suggestion, else to "I don't know".** Accepting where
+  there is no suggestion, or editing to nothing, is sent as "I don't know"
+  (`AssignmentQueue.interview`), so the agent is never handed an empty answer as settled.
+  The answers reach the next run fenced as data (`INTERVIEW`), like a question's answer.
+- **`ask` stays.** Every step can still ask one question; Clarify is told to use
+  `interview` instead, and the tool sits beside `ask` only on a Clarify.
+- **Fix with AI agent is a Clarify held to the rules it names.** It keeps its button
+  words and its own prompt (rewrite only for those rules), interviews instead of bare
+  `QUESTION:` lines while rounds remain, and never plans. A stored plan held to rules,
+  and a request for one, reads as a Clarify (`stepOf`, `AssignmentQueue.check`), so old
+  records still render, labelled Fix.
+- **On an item that needs more detail, one Clarify replaces the row fixes.** The Ready
+  check's panel shows **Clarify with AI agent** beside its verdict, and the rule rows drop
+  their own **Fix** buttons there: one Clarify reads every check and rule the item
+  misses, so a second way to ask for part of it would be noise (principle 11). A blocked
+  or ready item keeps the row fixes, and the Summary's Ticket rules card keeps Fix.
+- **Clarify is offered where a thin item is met, not on every row.** The board card's
+  menu leads with **Clarify with AI agent…** on an item not started, the command palette
+  offers **Clarify <key> with AI agent** for the item in view, and the Ready check's panel
+  as above.
+- **Clarify reads the code where Toil UI has a copy, and never writes it.** It gets the
+  same read-only code tools as Plan, with no sandbox; its rules say it changes nothing.
+  A fix gets no code tools, as before.
+- **Plan builds on what Clarify settled.** A Plan of an item whose newest Clarify left a
+  rewrite (applied or still proposed, not dismissed) gets it fenced as `CLARIFIED`, and
+  is told not to draft acceptance criteria again (`clarifiedText` in
+  `ui/src/assign/queue.ts`).
+- **The settings page shows the whole prompt, live, from the server's own code.**
+  `ui/server/assign/prompts.ts` moved to `ui/src/assign/prompts.ts` (the server
+  re-exports it), so `clarifyPreview` composes what a run sends, on a placeholder item.
+  The rules are part of it and not a field. Where nothing can be saved (the sample), the
+  fields still move the preview, and the page says nothing is saved.
+- **The interview guide is instructions; checked-in text stays data.** A person saves
+  the guide and the always-ask questions in Toil UI's own settings file
+  (`toil-project-tasks.json`), so they reach the agent as instructions, after the rules,
+  which win. Up to ten always-ask questions of 300 characters, and a guide of 4,000.
+- **The workflow page is the job by hand, not a job page.** `skills/toil/workflows/clarify.md`
+  covers Jira and Azure DevOps, which have an update command; GitHub has none that
+  rewrites an issue's body, so the page stops at the draft there. Toil UI offers no
+  job page for it (`ui/src/model/jobs.ts` has no face for it): it is a step in the drawer.
+- **Five sample stories read Ready.** `ui/src/fixtures/sample-team.ts` gives five of
+  sample-team's backlog stories a user story, a checklist and an out-of-scope line, by
+  title, so the Backlog shows what a ready item looks like next to the thin ones.
+  card-payments is untouched, so its "Nothing ready to start" stays.
+- **To fit the skill's 4 KB index, four lines of `skills/toil/SKILL.md` got shorter**,
+  with nothing taken out.

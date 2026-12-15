@@ -12,7 +12,7 @@ import { basename, dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registry } from '@imagile-dev/toil/api';
 import { findingsFor, tooBig } from '../src/assign/checks.ts';
-import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, planCommentHead, planPath, settledState, worksInCode, type Assignment, type Plan } from '../src/assign/model.ts';
+import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, stepOf, planCommentHead, planPath, settledState, worksInCode, type Assignment, type Plan } from '../src/assign/model.ts';
 import { AssignmentQueue, MAX_TRANSCRIPT, PLAN_PROPOSAL, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
@@ -43,9 +43,13 @@ const B = 'b0undary00000000';
 const fwd = (paths: readonly string[]): string[] => paths.map((p) => p.split('\\').join('/'));
 
 describe('the steps', () => {
-  it('are plan, investigate, implement and verify, and an old refine reads as plan', () => {
-    expect(MODES).toEqual(['plan', 'implement', 'verify', 'investigate']);
+  it('are clarify, plan, implement, verify and investigate, an old refine reads as plan, and an old fix as clarify', () => {
+    expect(MODES).toEqual(['clarify', 'plan', 'implement', 'verify', 'investigate']);
+    expect(STEPS).toEqual(['clarify', 'plan', 'implement', 'verify']);
     expect(modeOf('refine')).toBe('plan');
+    // A plan held to ticket rules, stored before Clarify took "Fix with AI agent" in, reads as the Clarify it is now.
+    expect(stepOf({ mode: 'plan', rules: [{}] })).toBe('clarify');
+    expect(stepOf({ mode: 'plan' })).toBe('plan');
     expect(modeOf('deploy')).toBeNull();
     expect(MODES.filter(worksInCode)).toEqual(['implement', 'verify']);
   });
@@ -74,7 +78,7 @@ describe("the steps' prompts", () => {
   });
 
   it('has plan write its plan in a block Toil UI keeps, and fold what refine did into it', () => {
-    const p = readPrompt('plan', 'card-payments', PAY107, 'now', B, null, { code: true, place: 'in the repository at plans/PAY-107.md' });
+    const p = readPrompt('plan', 'card-payments', PAY107, 'now', B, { code: true, place: 'in the repository at plans/PAY-107.md' });
     expect(p.prompt).toContain('```plan');
     expect(p.prompt).toContain('Toil UI keeps the plan in the repository at plans/PAY-107.md');
     expect(p.prompt).toMatch(/draft them \(a short list of testable statements\) and propose them/);

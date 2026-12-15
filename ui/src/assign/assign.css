@@ -112,6 +112,12 @@
 .agent-ask__question { font-weight: 600; }
 .agent-ask__options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .agent-ask__options .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--tint-ok); }
+/* A Clarify's interview: one form, a question a block, each with its suggestion, "Change it" and "I don't know". */
+.agent-interview__list { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.agent-interview__q { display: grid; gap: 0.5rem; min-width: 0; }
+.agent-interview__question { font-weight: 500; }
+.agent-interview__choices { display: grid; gap: 0.4rem; }
+.agent-interview__choices .agent-choice { min-height: 44px; align-content: center; overflow-wrap: anywhere; }
 .agent-plan__text { max-height: 24rem; }
 .agent-next { padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .agent-push { display: grid; gap: 0.4rem; }
