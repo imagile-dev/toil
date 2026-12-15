@@ -9,7 +9,7 @@ requests view for what is waiting on review, and a daily worklog of what happene
 board, assign your AI agents, and let each work its task in its own git worktree, while Jira, Azure DevOps and GitHub stay
 the source of truth and every change to them goes through toil's write gate on your press.
 
-**Changing a screen?** Follow [DESIGN.md](DESIGN.md): the type scale, colour roles, spacing, chips, icons, motion
+**Changing a screen?** Follow `ui/DESIGN.md`: the type scale, colour roles, spacing, chips, icons, motion
 and copy rules every view keeps to.
 
 **Status: beta, local only.** It runs on your own machine, binds loopback, and
