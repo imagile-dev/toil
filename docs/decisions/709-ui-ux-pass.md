@@ -272,7 +272,7 @@ technical. The defaults chosen:
 - **A Clarify waits when its newest run is under way, waits on answers, or has a rewrite nobody applied or dismissed**
   (`clarifyWaits`, `ui/src/assign/start.ts`, shared by the funnel and the bulk Clarify). The step's button opens the
   first one that waits on the person, through `assignmentHref`, the route the AI agents panel uses; with more than one
-  it says Open the next. The row's mark is a quiet button under the verdict, in place of the label note, and such a row
+  it says Open the next. The row's mark is a small secondary button under the verdict, in place of the label note, and such a row
   has no checkbox.
 - **Start N is "Plan N with AI agent"**: the step it starts is a plan, and the button names it. Its tooltip names the
   agent the Toil project starts on (or "the AI agent this Toil project starts on" before the list is read).

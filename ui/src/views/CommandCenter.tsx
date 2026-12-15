@@ -185,9 +185,9 @@ const columnsFor = (ruleRef: string | null, tracker: boolean, handedOff: (l: Lin
       return (
         <span className="verdict-cell">
           <VerdictText verdict={l.readiness.verdict} />
-          {/* Its Clarify waits on the person: said where it is, as the step that opens that run (principle 11). */}
+          {/* Its Clarify waits on the person: said where it is, as the button that opens that run (principle 11). */}
           {wait ? (
-            <NavButton href={wait.href} kind="quiet" size="sm" className="clarify-wait" data-clarify-wait={wait.kind}>
+            <NavButton href={wait.href} size="sm" className="clarify-wait" data-clarify-wait={wait.kind}>
               {CLARIFY_WAIT_WORDS[wait.kind]}
               <span className="sr-only"> for {shortKey(l.item)}</span>
             </NavButton>

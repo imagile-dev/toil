@@ -942,7 +942,7 @@ four steps on one line each, each with at most one action:
   questions**) opens the waiting Clarify in the AI agents drawer, the way the AI agents
   panel does, and **Pick from the list** filters the list to them and brings it into view.
   A row whose Clarify waits says so under its verdict ("Rewrite to apply", "Waiting on
-  your answers", "Being clarified"), as a button that opens it, and has no checkbox. Each
+  your answers", "Being clarified"), as a small button that opens it, and has no checkbox. Each
   other row that needs more detail has a checkbox (the header's picks them all); with any
   picked, one bar under the list offers **Label for clarification** and **Clarify with AI
   agent**, never a button on every row.
