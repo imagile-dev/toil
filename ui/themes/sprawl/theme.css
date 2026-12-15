@@ -156,6 +156,15 @@
   text-shadow: 0 0 8px rgba(var(--sprawl-cyan), calc(0.35 * var(--sprawl-glow)));
 }
 
+/* The Summary's headline is an h2 by outline but the page's lead by role: it keeps the lead's size and case, not a section label's. */
+[data-theme="sprawl"] h2.sum-answer {
+  font-size: clamp(1.5rem, 1.05rem + 1.8vw, 2.25rem);
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  text-shadow: none;
+}
+
 /* The wordmark keeps its shape in every theme; here it only glows. */
 [data-theme="sprawl"] .brand .wordmark {
   color: var(--accent);

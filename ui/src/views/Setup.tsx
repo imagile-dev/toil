@@ -21,7 +21,7 @@
  * already saved stay. The paperwork for a first day, minus the first day's paperwork.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { RadioGroup, Radio } from 'react-aria-components';
 import type { AgentSettingsPanelProps } from '../agent-settings.tsx';
 import type { Agent } from '../agent.ts';
@@ -40,7 +40,7 @@ import { FieldsStep } from './settings/FindFields.tsx';
 import { testSentence, type ConnectionTestData } from '../connection-test.ts';
 import { ChangeForm, ChoiceRadios, OutcomeLine, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './settings/parts.tsx';
 import { addRepos, linkTools, withJiraKey, type RepoResult } from './project-create.ts';
-import { LookAround } from '../sample-mode.tsx';
+import { LookAround, OfferSampleContext } from '../sample-mode.tsx';
 import { JiraKeyField, NamedJiraLine, useNamedJira } from './jira-key.tsx';
 import './setup.css';
 import { homeShort } from '../home-path.ts';
@@ -245,13 +245,17 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
 const NoConfig = () => <p className="failure">This app can't change settings here, so there is nothing to set up.</p>;
 
 function Welcome() {
+  const offerSample = useContext(OfferSampleContext);
   return (
     <>
       <p>Toil UI shows your Jira, GitHub and Azure DevOps work in one place.</p>
       <p>Takes a few minutes: link your tools, then make a Toil project.</p>
-      <p className="note" data-setup-sample="">
-        Rather see it first? <LookAround className="" />.
-      </p>
+      {/* Only where the sample is on offer: already in it, the sentence would end on an empty link. */}
+      {offerSample && (
+        <p className="note" data-setup-sample="">
+          Rather see it first? <LookAround className="" />.
+        </p>
+      )}
       {/* Principle 2 (#697): the first run says a link made here allows changes and names the switch; the link step shows it beside the button. */}
       <p className="note" data-setup-promise="">
         Nothing changes in your tools without you. A link you make allows changes, each on your press; Make read only turns them off.

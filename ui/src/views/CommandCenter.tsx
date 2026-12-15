@@ -186,9 +186,8 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
           </NavButton>
         </p>
         <div className="view-head__row">
-          <h1 tabIndex={-1} title={plain.title('Command Center')}>
-            {plain.pw('Command Center', 'Backlog')}
-          </h1>
+          {/* Backlog is the tab's only name: Command Center was a screen, not one of toil's terms, so no hover names it. */}
+          <h1 tabIndex={-1}>Backlog</h1>
           <NavButton href={boardHref(toilProject.name)} kind="secondary" size="sm" data-open-board="">
             Open the board
           </NavButton>

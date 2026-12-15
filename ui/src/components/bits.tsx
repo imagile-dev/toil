@@ -24,10 +24,12 @@ export function Avatar(props: AvatarProps) {
 
 export function StatusChip({ category, status, inColumn = false }: { category: StatusCategory; status: string | null; inColumn?: boolean }) {
   const label = STATUS_CATEGORY_LABEL[category];
+  // On the board the column already says the category, so a status that only repeats it ("To Do" under To do) says nothing:
+  // the chip shows only when the tracker's word adds something ("In Review" under In progress).
+  if (inColumn && (!status || status.toLowerCase() === label.toLowerCase())) return null;
   return (
     <span className={`chip chip--${category.toLowerCase()}`}>
       {status ?? label}
-      {/* On the board the column already says the category, so the chip doesn't say it again. */}
       {!inColumn && status && status.toLowerCase() !== label.toLowerCase() && <span className="chip-cat"> · {label}</span>}
     </span>
   );

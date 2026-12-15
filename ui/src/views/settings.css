@@ -87,7 +87,7 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .usage-unused ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; }
 .usage-unused code { overflow-wrap: anywhere; }
 
-/* Settings, Usage (#295): the Codex rates. */
+/* Usage, under Settings, General, Advanced (#295): the Codex rates. */
 .rates-form { display: grid; gap: 1rem; }
 .rates-grid { display: grid; gap: 0.5rem; border: 0; padding: 0; margin: 0; min-width: 0; }
 .rates-grid legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }

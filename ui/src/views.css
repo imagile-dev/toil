@@ -583,7 +583,6 @@
 [data-theme] .stale-chip,
 [data-theme] .sprint-chip,
 [data-theme] .insight,
-[data-theme] .readiness-rule-badge--missed,
 [data-theme] .tag--warn,
 [data-theme] .tag--accent,
 [data-theme] .person-tag--warn,
@@ -604,7 +603,7 @@
 }
 
 /* A tag inside a heading takes the heading's ink, so it reads on a theme's dark nameplate as on the page. */
-[data-theme] h2 .rule-badge:not(.readiness-rule-badge--missed),
+[data-theme] h2 .rule-badge,
 [data-theme] h2 .badge--agent {
   color: inherit;
   background: color-mix(in srgb, currentColor 16%, transparent);
@@ -618,7 +617,6 @@
 [data-theme] .verdict--unread,
 [data-theme] .insight--w1,
 [data-theme] .insight--more { color: color-mix(in srgb, var(--muted) 65%, var(--ink)); }
-[data-theme] .readiness-rule-badge--missed { color: var(--warn); }
 [data-theme] .tag--accent { color: var(--link); }
 /* The Standup's "no reply, N d": a state with a warning tone, so a status, though its markup also says badge. */
 [data-theme] .standup-wait { color: var(--warn); }
@@ -626,7 +624,7 @@
 /* Tags: a flat grey label in muted text. */
 [data-theme] .badge:not(.standup-wait),
 [data-theme] .badge--agent,
-[data-theme] .rule-badge:not(.readiness-rule-badge--missed),
+[data-theme] .rule-badge,
 [data-theme] .tag:not(.tag--warn):not(.tag--accent),
 [data-theme] .person-tag:not(.person-tag--warn),
 [data-theme] .cat-chip,
