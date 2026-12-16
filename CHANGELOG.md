@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.0-beta.8](https://github.com/imagile-dev/toil/compare/v0.1.0-beta.7...v0.1.0-beta.8) (2026-12-16)
+
+
+### Features
+
+* Refine to a pushed branch as presses, step settings in the toil project, and quieter Toil UI screens ([#737](https://github.com/imagile-dev/toil/issues/737)) ([e214d02](https://github.com/imagile-dev/toil/commit/e214d0227b0703300ffb480d97265b81f7243e50))
+* **ui:** send a card to an AI agent to Plan, Implement and Verify from the board; connections a person creates start with writes on ([#735](https://github.com/imagile-dev/toil/issues/735)) ([7761156](https://github.com/imagile-dev/toil/commit/77611565c455f64141b6fc176d04f32b83d0341a))
+
+
+### Bug Fixes
+
+* **github:** pr status counts uppercase GraphQL check states ([#729](https://github.com/imagile-dev/toil/issues/729)) ([ec60efb](https://github.com/imagile-dev/toil/commit/ec60efb20c4aafe1ad965309aaa4104a0a9a096b))
+* **ui:** Codex implements and verifies when its CLI lives in its own home ([#736](https://github.com/imagile-dev/toil/issues/736)) ([ed159fb](https://github.com/imagile-dev/toil/commit/ed159fb683977c150720e0210003241dd882acad))
+* **ui:** count every Copilot session event as a sign of life ([#708](https://github.com/imagile-dev/toil/issues/708)) ([#732](https://github.com/imagile-dev/toil/issues/732)) ([5cbac97](https://github.com/imagile-dev/toil/commit/5cbac975b085a7b09ae38000acb180a2fc55c758))
+
 ## [0.1.0-beta.7](https://github.com/imagile-dev/toil/compare/v0.1.0-beta.6...v0.1.0-beta.7) (2026-12-09)
 
 
