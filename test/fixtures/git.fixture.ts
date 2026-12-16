@@ -94,7 +94,7 @@ const canned = new Map<string, string>([
 
 /** The argv after core's fixed safeguards, which every call carries. */
 export const callKey = (call: GitCall): string => JSON.stringify(gitArgv(call).filter((a, i, all) => !isSafeguard(a, i, all)));
-const SAFEGUARDS = new Set(['--no-pager', '--no-ext-diff', '--no-textconv', 'core.fsmonitor=', 'log.showSignature=false']);
+const SAFEGUARDS = new Set(['--no-pager', '--no-ext-diff', '--no-textconv', 'core.fsmonitor=', 'log.showSignature=false', 'core.longpaths=true']);
 function isSafeguard(arg: string, i: number, all: string[]): boolean {
   return SAFEGUARDS.has(arg) || (arg === '-c' && SAFEGUARDS.has(all[i + 1] ?? ''));
 }

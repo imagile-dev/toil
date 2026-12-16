@@ -6,6 +6,7 @@
  * CLI or calls a model; the runs through a stubbed SDK and a real git are in
  * agents.test.ts.
  */
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
@@ -27,7 +28,7 @@ import { defang, draftInstructionsPrompt, draftedInstructions, modePromptText, r
 import { browserProfiles, credentialStores, ownFiles, programEntry, signInFiles, workspaceFor } from '../server/assign/sandbox.ts';
 import { CLAUDE_TASK_ENV } from '../server/agents/claude.ts';
 import { CODEX_SHELL_ENV_EXCLUDE, codexProfile } from '../server/agents/codex.ts';
-import { gitDirOf, taskBranch, worktreeFolder, worktreeTemp, parseStatus, unshownIn } from '../server/git.ts';
+import { TASK_BRANCH_MAX, TASK_FOLDER_MAX, gitDirOf, serverGit, taskBranch, worktreeFolder, worktreeTemp, parseStatus, unshownIn, type Worktree } from '../server/git.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'toil-ui-orchestration-'));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
@@ -436,6 +437,12 @@ describe("a run's sandbox", () => {
     expect(taskBranch('..')).toMatch(/^toil\/item-[0-9a-f]{8}$/);
     // git refuses a name ending in .lock, so that ending goes, and the changed key carries its mark.
     expect(taskBranch('PAY-1.lock')).toMatch(/^toil\/PAY-1-[0-9a-f]{8}$/);
+    // A key too long for a file name is cut, and keeps a mark of its own, so two long keys that start alike don't share a branch (#730).
+    const long = `PAY-${'reconcile-nightly-lock-timeout-'.repeat(8)}`;
+    expect(taskBranch(long).length).toBeLessThanOrEqual('toil/'.length + TASK_BRANCH_MAX + 9);
+    expect(taskBranch(long)).toMatch(/^toil\/PAY-reconcile-nightly-lock-timeout-[A-Za-z0-9._-]*[A-Za-z0-9_]-[0-9a-f]{8}$/);
+    expect(taskBranch(long)).not.toBe(taskBranch(`${long}x`));
+    expect(taskBranch('x'.repeat(TASK_BRANCH_MAX))).toBe(`toil/${'x'.repeat(TASK_BRANCH_MAX)}`);
     // A task's temp folder is never where another task's worktree goes, whatever the key.
     expect(worktreeTemp(worktreeFolder('/d', 'p', 'r', 'PAY-1'))).not.toBe(worktreeFolder('/d', 'p', 'r', 'PAY-1.tmp'));
 
@@ -451,6 +458,39 @@ describe("a run's sandbox", () => {
     expect(gitDirOf(mkdtempSync(join(folder, 'three-')), clone)).toBeNull();
     expect(worktreeFolder('/d', 'card-payments', 'payments-core', 'PAY-107')).toBe(join('/d', 'cache', 'worktrees', 'card-payments', 'payments-core', 'PAY-107'));
   });
+
+  it("makes a task's worktree of a deep repository with a long key, past Windows' 260-character path limit (#730)", async () => {
+    const at = (cwd: string, ...a: string[]) => {
+      const r = spawnSync('git', a, { cwd, encoding: 'utf8', env: gitEnv });
+      if (r.status !== 0) throw new Error(r.stderr);
+    };
+    // git's own settings for the test alone: nothing of the person's, long paths left as git ships them.
+    const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: join(folder, 'no-gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
+    const source = mkdtempSync(join(folder, 'deep-'));
+    const deep = join('packages', 'payments-service', 'src', 'reconciliation', 'nightly', '__tests__', 'fixtures');
+    mkdirSync(join(source, deep), { recursive: true });
+    writeFileSync(join(source, deep, 'nightly-reconciliation-lock-timeout-when-two-workers-overlap.json'), '{}\n');
+    at(source, 'init', '-q');
+    at(source, 'add', '.');
+    at(source, '-c', 'user.name=Test Person', '-c', 'user.email=you@example.com', 'commit', '-qm', 'init');
+    const dataDir = join(folder, 'data-folder-of-a-person-with-a-long-account-name');
+    const clone = join(dataDir, 'cache', 'repos', 'payments-platform', 'payments-api');
+    const git = serverGit(gitEnv);
+    mkdirSync(dirname(clone), { recursive: true });
+    expect(await git.clone(source, clone)).toEqual({ ok: true });
+    const key = `PAY-${'reconcile-nightly-lock-timeout-'.repeat(6)}`;
+    const tree = worktreeFolder(dataDir, 'payments-platform', 'payments-api', key);
+    // git names the worktree's git directory after the folder, and Git for Windows refuses one past about 220 characters.
+    expect(basename(tree).length).toBeLessThanOrEqual(TASK_FOLDER_MAX + 9);
+    expect(join(tree, deep, 'nightly-reconciliation-lock-timeout-when-two-workers-overlap.json').length).toBeGreaterThan(260);
+    const made = await git.worktree(clone, tree, taskBranch(key));
+    expect(made.ok ? made.worktree.branch : made.problem).toBe(taskBranch(key));
+    writeFileSync(join(tree, deep, 'more.json'), '{}\n');
+    const again = await git.worktree(clone, tree, taskBranch(key));
+    expect(again.ok).toBe(true);
+    const change = await git.change((again as { worktree: Worktree }).worktree);
+    expect(change).toMatchObject({ problem: null, files: [{ path: `${deep.replace(/\\/g, '/')}/more.json`, status: 'added' }] });
+  }, 30_000);
 
   it('reads git status and names what a diff does not show', () => {
     expect(parseStatus('M  README.md\0A  new file.txt\0R  b.md\0a.md\0?? x\0')).toEqual([{ path: 'README.md', status: 'changed' }, { path: 'new file.txt', status: 'added' }, { path: 'b.md', status: 'renamed' }, { path: 'x', status: 'new' }]);

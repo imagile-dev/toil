@@ -100,6 +100,11 @@ export function realHomeEnv(home, token, base = process.env, { ado = false } = {
     ...(token ? { TOIL_GITHUB_TOKEN: token } : {}),
     CODEX_HOME: base.CODEX_HOME ?? join(homedir(), '.codex'),
   };
+  // git finds its global config, and so the credential helper a person set there (`gh auth git-credential` for
+  // github.com, say), through HOME: the scratch home has none, so a Clone or Push on a press would find no sign-in
+  // (seen on Windows, #730). Pointed at the person's own file, git signs in as it would outside the scratch home.
+  const gitconfig = join(homedir(), '.gitconfig');
+  if (!base.GIT_CONFIG_GLOBAL && existsSync(gitconfig)) env.GIT_CONFIG_GLOBAL = gitconfig;
   // GITHUB_TOKEN and GITHUB_API_URL would be the github connection's CI fallbacks; this run uses the one above.
   delete env.GITHUB_TOKEN;
   delete env.GITHUB_API_URL;

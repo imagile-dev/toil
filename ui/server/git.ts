@@ -84,7 +84,7 @@ export interface ServerGit {
 }
 
 /** A board task's branch, `toil/<the item's key>`: toil's own rule, so `toil projects steps plan` names the same branch for a coding agent. */
-export { taskBranch } from '../../src/core/task-branch.ts';
+export { taskBranch, TASK_BRANCH_MAX } from '../../src/core/task-branch.ts';
 
 /**
  * The longest path a task's temp folder may have. A sandbox and the tools it runs open Unix sockets in the temp folder,
@@ -164,16 +164,24 @@ export function unshownIn(diff: string): string[] {
  * A folder name from a toil project, repository or task name: what a file system on every OS accepts. A name that had to
  * change to fit gets a short hash of the original, so two names (`a b` and `a-b`) never share a folder.
  */
-export function safeName(name: string): string {
-  const fit = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '').slice(0, 80) || 'repo';
+export function safeName(name: string, max = 80): string {
+  const fit = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '').slice(0, max) || 'repo';
   return fit === name ? fit : `${fit}-${createHash('sha256').update(name).digest('hex').slice(0, 8)}`;
 }
 
 /** Where Toil UI keeps its clone of one repository. */
 export const cloneFolder = (dataDir: string, toilProject: string, repo: string) => join(dataDir, 'cache', 'repos', safeName(toilProject), safeName(repo));
 
+/**
+ * The longest a task's folder name may be, before its mark. git names the worktree's git directory after the folder
+ * (`<clone>/.git/worktrees/<name>`), and Git for Windows refuses a git directory whose path passes about 220
+ * characters ("'$GIT_DIR' too big"), whatever `core.longpaths` says: an 89-character name under a data folder of
+ * ordinary length failed there (#730).
+ */
+export const TASK_FOLDER_MAX = 32;
+
 /** Where a board task's worktree of that clone goes (#697): one per task, beside the clones, so a wipe of the cache takes both. */
-export const worktreeFolder = (dataDir: string, toilProject: string, repo: string, task: string) => join(dataDir, 'cache', 'worktrees', safeName(toilProject), safeName(repo), safeName(task));
+export const worktreeFolder = (dataDir: string, toilProject: string, repo: string, task: string) => join(dataDir, 'cache', 'worktrees', safeName(toilProject), safeName(repo), safeName(task, TASK_FOLDER_MAX));
 
 /**
  * A toil project renamed: its clones, its tasks' worktrees and its privately kept plans move to the new name, so the
@@ -245,15 +253,21 @@ export function moveProjectCode(dataDir: string, from: string, to: string): (pat
   for (const repo of list(repos)) {
     for (const name of list(join(repos, repo, '.git', 'worktrees'))) {
       const admin = join(repos, repo, '.git', 'worktrees', name);
+      let task: string;
       try {
-        const task = basename(dirname(fwd(readFileSync(join(admin, 'gitdir'), 'utf8').trim())));
-        const tree = join(trees, repo, task);
-        if (!task || !existsSync(join(tree, '.git'))) continue;
-        writeFileSync(join(admin, 'gitdir'), `${fwd(join(real(tree), '.git'))}\n`);
-        writeFileSync(join(tree, '.git'), `gitdir: ${fwd(real(admin))}\n`);
+        task = basename(dirname(fwd(readFileSync(join(admin, 'gitdir'), 'utf8').trim())));
       } catch {
         // Not a worktree's record: left as it is.
+        continue;
       }
+      const tree = join(trees, repo, task);
+      if (!task || !existsSync(join(tree, '.git'))) continue;
+      writeFileSync(join(admin, 'gitdir'), `${fwd(join(real(tree), '.git'))}\n`);
+      // Git for Windows marks a worktree's .git file hidden, and Windows refuses to write over a hidden file (EPERM): the
+      // old pointer goes first, as restore() does. Writing over it left every moved worktree pointing at a folder that
+      // was no longer there (#730). A write that still fails throws, and the rename says so, rather than leaving git lost.
+      rmSync(join(tree, '.git'), { force: true });
+      writeFileSync(join(tree, '.git'), `gitdir: ${fwd(real(admin))}\n`);
     }
   }
   return moved;

@@ -1616,6 +1616,9 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     const admin = gitDirOf(old, cloneFolder(dataDir, 'card-payments', 'payments-core'))!;
     // A git set to write relative pointers leaves one no prefix can match: the move writes both pointers afresh.
     writeFileSync(join(admin, 'gitdir'), `${relative(admin, join(old, '.git')).replace(/\\/g, '/')}\n`);
+    // The worktree's .git as Git for Windows leaves it, hidden, which Windows won't let a write replace (#730). The step
+    // above rewrote it without the mark; a task whose step never got that far keeps git's own.
+    if (process.platform === 'win32') expect(spawnSync('attrib', ['+h', join(old, '.git')]).status).toBe(0);
     mkdirSync(join(dataDir, 'plans', 'card-payments', 'PAY-107'), { recursive: true });
     writeFileSync(join(dataDir, 'plans', 'card-payments', 'PAY-107', 'plan.md'), 'the plan\n');
     // A destination already taken moves nothing at all, the folders checked before it included.
