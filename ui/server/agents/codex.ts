@@ -146,6 +146,21 @@ const exists = (p: string) => {
 };
 
 /**
+ * Why Codex can't sign in from Toil UI's own Codex home, or null when it can: an API key in the env, or an auth.json
+ * in the person's Codex home to link. A Codex that keeps its sign-in in the OS credential store
+ * (`cli_auth_credentials_store = "keyring"`) has no auth.json, and its entry there is keyed to its own home, so
+ * Toil UI's home can't use it (seen on Windows, #730). Only whether the file exists is read, never what it holds.
+ */
+export function codexSignIn(env: Record<string, string | undefined>, platform: NodeJS.Platform = process.platform): { problem: string; fix: string } | null {
+  const theirs = join(userCodexHome(env, platform), 'auth.json');
+  if (env.CODEX_API_KEY || exists(theirs)) return null;
+  return {
+    problem: `Toil UI runs Codex in a Codex home of its own and signs in with your Codex's auth.json, but there is none at ${theirs}.`,
+    fix: 'Sign in with codex login, keeping the sign-in in a file (cli_auth_credentials_store = "file" in your Codex config, if you changed it); or set CODEX_API_KEY where Toil UI starts; or choose another adapter in Settings.',
+  };
+}
+
+/**
  * Makes Toil UI's Codex home ready for one run: its own config.toml, and
  * auth.json linked to the user's. Throws an AgentError when Codex would have
  * no way to sign in.
@@ -158,11 +173,9 @@ export function prepareCodexHome(home: string, env: Record<string, string | unde
   if (!exists(theirs)) {
     // Signed out of Codex, or never signed in with a file: a link left from before must not keep the old sign-in alive.
     rmSync(ours, { force: true });
-    if (env.CODEX_API_KEY) return;
-    throw new AgentError(
-      `Toil UI runs Codex in a Codex home of its own and signs in with your Codex's auth.json, but there is none at ${theirs}.`,
-      'Sign in with codex login, keeping the sign-in in a file (cli_auth_credentials_store = "file" in your Codex config, if you changed it); or set CODEX_API_KEY where Toil UI starts; or choose another adapter in Settings.',
-    );
+    const none = codexSignIn(env, platform);
+    if (!none) return;
+    throw new AgentError(none.problem, none.fix);
   }
   if (sameFile(theirs, ours)) return;
   // Two files where there was one link: a Codex that saves by write-and-rename split them on a refresh,
@@ -216,6 +229,7 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
     command: 'codex',
     cliLabel: 'the Codex CLI',
     // The permission profile was checked on macOS alone (codex sandbox, codex-cli 0.169.0): elsewhere it is not known to hold, so it is not used.
+    signIn: codexSignIn,
     sandbox: (platform) => (platform === 'darwin' ? null : "Toil UI has only checked Codex's sandbox on macOS so far, so Codex doesn't implement or verify on this computer yet."),
     async run(module, r) {
       const sdk = module as CodexSdk;

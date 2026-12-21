@@ -27,7 +27,13 @@ export const INSTALL_PREVIEW = 'This is the preview, so nothing is installed. To
 
 /** Two plain lines on where one helper stands. Package names, file locations and npm's own notes stay out of sight; what must be fixed is said above, and what Install will do is shown before it runs. */
 export function statusLines(a: AdapterStatus): string[] {
-  return [a.installed ? `${a.label} is connected to Toil UI.` : `${a.label} isn't connected to Toil UI yet.`, a.cli.path ? `Toil UI can start ${a.label}.` : homeText(`${a.cli.problem ?? `Toil UI can't start ${a.label} yet.`}${a.cli.fix ? ` ${a.cli.fix}` : ''}`)];
+  return [a.installed ? `${a.label} is connected to Toil UI.` : `${a.label} isn't connected to Toil UI yet.`, a.cli.path && !a.signIn ? `Toil UI can start ${a.label}.` : homeText(fixText(a))];
+}
+
+/** What stands between an installed helper and a run, with what to do: its CLI not found, or a CLI that can't sign in for Toil UI (#730). */
+export function fixText(a: AdapterStatus): string {
+  const why = a.cli.path && a.signIn ? a.signIn : { problem: a.cli.problem ?? 'Its command-line program was not found.', fix: a.cli.fix };
+  return `${why.problem}${why.fix ? ` ${why.fix}` : ''}`;
 }
 
 /**
@@ -35,7 +41,7 @@ export function statusLines(a: AdapterStatus): string[] {
  * run, so a calm note and never red) or installed but unable to start, which says
  * why and what to do, one step further in than the word and never hidden (principle 4).
  */
-export const helperState = (a: AdapterStatus): 'ready' | 'new' | 'fix' => (a.installed && a.cli.path !== null ? 'ready' : a.installed ? 'fix' : 'new');
+export const helperState = (a: AdapterStatus): 'ready' | 'new' | 'fix' => (a.installed && a.cli.path !== null && !a.signIn ? 'ready' : a.installed ? 'fix' : 'new');
 export const STATE_WORD = { ready: 'Ready', new: 'Not set up yet', fix: 'Needs one more step' } as const;
 
 /** In plain words, what pressing Install will do for one helper: every package, where it lands, and the rules it runs under. */
@@ -92,8 +98,7 @@ export function AdaptersCard({ adapters, client, onInstalled }: { adapters: Adap
               </div>
               {state === 'fix' && (
                 <p className="agent-notice" data-needs-fix="">
-                  {homeText(a.cli.problem ?? 'Its command-line program was not found.')}
-                  {a.cli.fix ? ` ${a.cli.fix}` : ''}
+                  {homeText(fixText(a))}
                 </p>
               )}
               <details className="agent-details">

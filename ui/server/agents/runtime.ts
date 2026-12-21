@@ -159,6 +159,11 @@ export interface Runtime {
    * the Assign dialog shows. Absent, it can't anywhere, and the adapter never implements or verifies.
    */
   sandbox?(platform: NodeJS.Platform): string | null;
+  /**
+   * Why its CLI, once found, still couldn't sign in for Toil UI, read from what is on disk and in the env (never a
+   * secret's value), or null when it can. Absent, Toil UI can't tell before a run, and a run says so if it fails.
+   */
+  signIn?(env: Record<string, string | undefined>, platform: NodeJS.Platform): { problem: string; fix: string } | null;
   /** Its SDK starts a `.js` CLI with Node (Copilot), so an npm shim on Windows resolves to the script it runs (#344). */
   scripts?: boolean;
   /** The npm package that holds the CLI and the script in it Node runs (Copilot): Install puts it beside Toil UI, and it is used when PATH has no usable CLI. */

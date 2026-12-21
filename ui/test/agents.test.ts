@@ -12,6 +12,7 @@ import { finish, named, partial, partsOf, writeCommands } from '../server/agents
 import { CLAUDE_WORK_TOOLS, claudeEnv, claudeRuntime, claudeToolName, zodShape } from '../server/agents/claude.ts';
 import { AgentError, findCli, shimScript } from '../server/agents/cli.ts';
 import { CODEX_FEATURES_OFF, CODEX_PROFILE, codexOverrides, codexRuntime, prepareCodexHome, TOIL_CODEX_CONFIG, toilCodexHome, TOKEN_ENV, userCodexHome } from '../server/agents/codex.ts';
+import { helperState, needsInstall, statusLines } from '../src/agent-install.tsx';
 import { copilotRuntime } from '../server/agents/copilot.ts';
 import { agentEnv } from '../server/agents/env.ts';
 import { AgentHost, type AgentHostOptions } from '../server/agents/host.ts';
@@ -1743,6 +1744,17 @@ describe('switching agent within a chat (#344)', () => {
     // A CLI that can't be found is Fix, not Install.
     const noCli = twoAdapters({ isFile: () => false }).host.adapterOptions();
     expect(noCli.options.find((o) => o.name === 'codex')).toMatchObject({ ready: false, action: 'fix' });
+    // A Codex found but with no sign-in Toil UI's own Codex home can use (one kept in the OS credential store) is Fix, saying why, not Ready (#730).
+    const signedOut = mkdtempSync(join(folder, 'codex-keyring-'));
+    const keyring = twoAdapters({ env: { PATH: '/usr/bin', HOME: '/home/you', CODEX_HOME: signedOut } }).host;
+    expect(keyring.adapterOptions().options.find((o) => o.name === 'codex')).toMatchObject({ ready: false, action: 'fix', problem: `Toil UI runs Codex in a Codex home of its own and signs in with your Codex's auth.json, but there is none at ${join(signedOut, 'auth.json')}.` });
+    const status = keyring.status().adapters.find((a) => a.name === 'codex')!;
+    expect(status.cli.path).not.toBeNull();
+    expect(helperState(status)).toBe('fix');
+    expect(statusLines(status)[1]).toMatch(/there is none at .*codex login/);
+    expect(needsInstall(status)).toBe(false);
+    // An API key in the env signs in without the file.
+    expect(twoAdapters({ env: { PATH: '/usr/bin', HOME: '/home/you', CODEX_HOME: signedOut, CODEX_API_KEY: 'sk-own' } }).host.adapterOptions().options.find((o) => o.name === 'codex')).toMatchObject({ ready: true });
   });
 
   it('keeps each adapter\'s model and CLI path in settings, the chosen one\'s in step with model and cliPath, and loads a file from before', () => {

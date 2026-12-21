@@ -164,6 +164,8 @@ export interface AdapterStatus {
   tested: string;
   /** The CLI this adapter would start, or why there is none. */
   cli: { path: string | null; problem: string | null; fix: string | null };
+  /** Why the CLI it found couldn't sign in for Toil UI (Codex with no sign-in it can use, #730), when that can be told before a run. */
+  signIn?: { problem: string; fix: string } | null;
   /** Claude only: the endpoints it can be pointed at. */
   endpoints: readonly string[];
   /** The model it runs with (#344), or null for its CLI's default. */
@@ -559,6 +561,7 @@ export class AgentHost implements Agent {
         return { name: a.name, label: a.label, model: a.model, ready: false, problem: `The ${a.label} adapter needs ${a.package}, which isn't installed beside Toil UI.`, fix: a.install.argv ? `Press Install under Settings, Agent: it runs ${a.install.command}` : (a.install.fix ?? null), action: 'install' };
       }
       if (a.cli.problem) return { name: a.name, label: a.label, model: a.model, ready: false, problem: a.cli.problem, fix: a.cli.fix, action: 'fix' };
+      if (a.signIn) return { name: a.name, label: a.label, model: a.model, ready: false, problem: a.signIn.problem, fix: a.signIn.fix, action: 'fix' };
       return { name: a.name, label: a.label, model: a.model, ready: true, problem: null, fix: null, action: null };
     });
     return { chosen: this.chosen, options };
@@ -807,7 +810,8 @@ export class AgentHost implements Agent {
       // A skipped optional dependency is each SDK's own copy of its CLI, which Toil UI never starts: worth saying, never a failure.
       if (has && r.name === 'claude' && !installed(`${r.package}-${this.o.platform ?? process.platform}-${process.arch}`)) notes.push(`${r.package}'s bundled Claude Code isn't installed (an optional dependency npm skipped). Toil UI doesn't need it: it starts the claude it finds.`);
       if (has && version && version !== tested) notes.push(`${r.package} ${version} is installed; Toil UI was tested with ${tested}.`);
-      return { name: r.name, label: r.label, package: r.package, installed: has, version, tested, cli, endpoints: r.name === 'claude' ? ENDPOINTS : [], model: modelOf(this.settings, r.name), install: this.installPlan(r.name), notes };
+      const signIn = cli.path && r.signIn ? r.signIn(env, this.o.platform ?? process.platform) : null;
+      return { name: r.name, label: r.label, package: r.package, installed: has, version, tested, cli, signIn, endpoints: r.name === 'claude' ? ENDPOINTS : [], model: modelOf(this.settings, r.name), install: this.installPlan(r.name), notes };
     });
     return { settings: { ...this.settings }, problem: this.problem, adapters, kind: this.kind };
   }
