@@ -27,7 +27,7 @@ import { findPlan, keepPrivately, latestPrivate, planWorkspace, plansDir, readRe
 import { defang, draftInstructionsPrompt, draftedInstructions, modePromptText, readPrompt, splitPlan, withContext, workPrompt } from '../server/assign/prompts.ts';
 import { browserProfiles, credentialStores, ownFiles, programEntry, signInFiles, workspaceFor } from '../server/assign/sandbox.ts';
 import { CLAUDE_TASK_ENV } from '../server/agents/claude.ts';
-import { CODEX_SHELL_ENV_EXCLUDE, codexProfile } from '../server/agents/codex.ts';
+import { CODEX_SHELL_ENV_EXCLUDE, CODEX_WINDOWS_SANDBOX, codexOverrides, codexProfile, codexRuntime } from '../server/agents/codex.ts';
 import { TASK_BRANCH_MAX, TASK_FOLDER_MAX, gitDirOf, serverGit, taskBranch, worktreeFolder, worktreeTemp, parseStatus, unshownIn, type Worktree } from '../server/git.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'toil-ui-orchestration-'));
@@ -413,6 +413,24 @@ describe("a run's sandbox", () => {
     expect(profile.find((l) => l.startsWith('shell_environment_policy.exclude='))).toBe(`shell_environment_policy.exclude=[${CODEX_SHELL_ENV_EXCLUDE.map((p) => JSON.stringify(p)).join(', ')}]`);
     expect(CODEX_SHELL_ENV_EXCLUDE).toEqual(expect.arrayContaining(['CODEX_*', 'OPENAI_*', 'TOIL_*', '*KEY*', '*SECRET*', '*TOKEN*']));
     expect(CLAUDE_TASK_ENV).toEqual({ CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' });
+  });
+
+  it("holds a Codex task on Windows to its AppContainer sandbox, named outright, and to nothing else elsewhere (#730)", () => {
+    const w = { root: 'C:\\data\\cache\\worktrees\\p\\r\\gh-1', temp: 'C:\\data\\cache\\t\\gh-1', deny: ['C:\\Users\\you\\.toil'], allow: [] };
+    const win = codexOverrides('http://127.0.0.1:1/mcp', w, 'win32');
+    expect(CODEX_WINDOWS_SANDBOX).toBe('windows.sandbox="mxc"');
+    expect(win).toContain(CODEX_WINDOWS_SANDBOX);
+    // The profile is the same one macOS gets, with the backslashed paths quoted as TOML strings.
+    expect(win).toEqual(expect.arrayContaining(codexProfile(w)));
+    expect(win.join('\n')).toContain(`${JSON.stringify(w.root)}="write"`);
+    // Only a task in a worktree runs the shell; a run that only reads names no sandbox of Windows' at all.
+    expect(codexOverrides('http://127.0.0.1:1/mcp', null, 'win32').some((l) => l.startsWith('windows.'))).toBe(false);
+    for (const platform of ['darwin', 'linux'] as const) expect(codexOverrides('http://127.0.0.1:1/mcp', w, platform).some((l) => l.startsWith('windows.'))).toBe(false);
+    // Implement and verify are open to Codex on macOS and Windows, and still closed on Linux.
+    const runtime = codexRuntime();
+    expect(runtime.sandbox!('win32')).toBeNull();
+    expect(runtime.sandbox!('darwin')).toBeNull();
+    expect(runtime.sandbox!('linux')).toMatch(/only checked Codex's sandbox on macOS and Windows/);
   });
 
   it('knows where each OS keeps passwords and browser profiles', () => {

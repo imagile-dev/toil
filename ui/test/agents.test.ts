@@ -1422,14 +1422,16 @@ describe('assignments on the agent host (#293)', () => {
   it("gives a task in a worktree Codex's shell inside a permission profile: write there, read nothing denied, network on (#697)", async () => {
     const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
     const stub = codexStub({ calls: [], chunks: ['done'] }, holder);
-    const { host } = hostFor('codex', stub.module, { serveTools: (tools) => holder.serve(tools), platform: 'darwin' });
+    const { host } = hostFor('codex', stub.module, { serveTools: (tools) => holder.serve(tools), platform: 'darwin', runtimes: [claudeRuntime('t'), copilotRuntime(), codexRuntime({ platform: 'darwin' })] });
     await host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined });
     // No sandbox mode is named: it would replace the profile. A read-only run still names one.
     expect(stub.seen.thread).toMatchObject({ workingDirectory: WORKSPACE.root, approvalPolicy: 'never', webSearchMode: 'disabled' });
     expect(stub.seen.thread).not.toHaveProperty('sandboxMode');
     expect(stub.seen.thread).not.toHaveProperty('networkAccessEnabled');
     const overrides = stub.seen.options!.configOverrides as string[];
-    expect(overrides).toEqual(codexOverrides('http://127.0.0.1:1/api/agent/mcp', WORKSPACE));
+    expect(overrides).toEqual(codexOverrides('http://127.0.0.1:1/api/agent/mcp', WORKSPACE, 'darwin'));
+    // On macOS the profile is the OS's own sandbox; no Windows sandbox is named.
+    expect(overrides.some((l) => l.startsWith('windows.'))).toBe(false);
     expect(overrides).toContain(`default_permissions="${CODEX_PROFILE}"`);
     expect(overrides).toContain(`permissions.${CODEX_PROFILE}.network.enabled=true`);
     const files = overrides.find((o) => o.startsWith(`permissions.${CODEX_PROFILE}.filesystem=`))!;
@@ -1474,15 +1476,37 @@ describe('assignments on the agent host (#293)', () => {
     expect(plain.seen.options).not.toHaveProperty('sandbox');
   });
 
-  it('refuses a workspace where no sandbox was checked: Copilot anywhere, and every adapter off macOS for now (#697)', async () => {
+  it("gives a task in a worktree on Windows the same profile, inside Codex's AppContainer sandbox (#730)", async () => {
+    const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
+    const stub = codexStub({ calls: [], chunks: ['done'] }, holder);
+    const { host } = hostFor('codex', stub.module, {
+      serveTools: (tools) => holder.serve(tools),
+      platform: 'win32',
+      runtimes: [claudeRuntime('t'), copilotRuntime(), codexRuntime({ platform: 'win32' })],
+      // A Windows PATH, and a codex.exe on it, as the CLI lookup there expects.
+      env: { Path: 'C:\\tools', USERPROFILE: 'C:\\Users\\you', CODEX_HOME: userCodex() },
+      isFile: (p) => p.toLowerCase() === 'c:\\tools\\codex.exe',
+    });
+    await host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined });
+    expect(stub.seen.thread).toMatchObject({ workingDirectory: WORKSPACE.root, approvalPolicy: 'never' });
+    expect(stub.seen.thread).not.toHaveProperty('sandboxMode');
+    const overrides = stub.seen.options!.configOverrides as string[];
+    expect(overrides).toEqual(codexOverrides('http://127.0.0.1:1/api/agent/mcp', WORKSPACE, 'win32'));
+    expect(overrides).toContain('windows.sandbox="mxc"');
+    expect(overrides).toContain(`default_permissions="${CODEX_PROFILE}"`);
+  });
+
+  it('refuses a workspace where no sandbox was checked: Copilot anywhere, Claude off macOS, Codex on Linux (#697, #730)', async () => {
     const mac = hostFor('copilot', copilotStub(SCRIPT).module, { platform: 'darwin' }).host;
     await expect(mac.task({ adapter: 'copilot', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/can't hold GitHub Copilot's own program to a sandbox/);
     expect(mac.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', true], ['copilot', false], ['codex', true]]);
-    for (const platform of ['linux', 'win32'] as const) {
-      const { host } = hostFor('codex', codexStub(SCRIPT, new McpGrants(() => 'x')).module, { platform });
-      expect(host.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', false], ['copilot', false], ['codex', false]]);
-      await expect(host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/only checked Codex's sandbox on macOS/);
-    }
+    const win = hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform: 'win32' }).host;
+    expect(win.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', false], ['copilot', false], ['codex', true]]);
+    expect(win.adapterChoices().find((a) => a.name === 'claude')!.sandbox).toBe("Claude Code has no sandbox on Windows, so Claude doesn't implement or verify on this computer.");
+    await expect(win.task({ adapter: 'claude', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/no sandbox on Windows/);
+    const { host } = hostFor('codex', codexStub(SCRIPT, new McpGrants(() => 'x')).module, { platform: 'linux' });
+    expect(host.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', false], ['copilot', false], ['codex', false]]);
+    await expect(host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/only checked Codex's sandbox on macOS and Windows/);
   });
 
   it('records the model Settings gave the adapter when the run starts, so even a run that fails still names it (#318, seen live)', async () => {

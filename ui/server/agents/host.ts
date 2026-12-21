@@ -228,7 +228,7 @@ export class AgentHost implements Agent {
   private guideTurns = 0;
 
   constructor(private readonly o: AgentHostOptions) {
-    this.runtimes = o.runtimes ?? [claudeRuntime(o.version), copilotRuntime(), codexRuntime()];
+    this.runtimes = o.runtimes ?? [claudeRuntime(o.version), copilotRuntime(), codexRuntime({ platform: o.platform })];
     this.ledger = o.ledger ?? memoryLedger();
     this.writes = writeCommands(o.registry);
     try {

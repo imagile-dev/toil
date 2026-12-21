@@ -2017,7 +2017,7 @@ The sandbox is the agent CLI's own, held to those limits by Toil UI's settings f
 | Agent | Implement and Verify |
 |---|---|
 | **Claude** | On macOS. Not on Windows, where Claude Code has no sandbox. Not yet on Linux, where Toil UI hasn't checked it |
-| **Codex** | On macOS. Not yet on Windows or Linux, where Toil UI hasn't checked its sandbox |
+| **Codex** | On macOS and Windows (on Windows inside Codex's AppContainer sandbox, which needs no admin rights). Not yet on Linux, where Toil UI hasn't checked its sandbox |
 | **GitHub Copilot** | No: its CLI has no sandbox Toil UI can hold it to. It can Plan and Investigate |
 
 An agent that can't be held to the sandbox doesn't Implement or Verify, and the Send to
