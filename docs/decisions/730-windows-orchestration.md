@@ -42,7 +42,9 @@
   - **What still holds, seen live** on Claude Code 2.1.322 with Toil UI's options and no
     `sandbox` key: Write and Edit only under the worktree and its temp folder (a Write
     outside and an Edit of the clone were refused), Read refused under the denied paths
-    (Toil UI's data folder), the env allowlist and Claude Code's env scrub.
+    (Toil UI's data folder) however the path's letters were cased or its slashes written,
+    the env allowlist, and Claude Code's env scrub (a dummy `AWS_SECRET_ACCESS_KEY` given
+    to Claude Code didn't reach a command).
   - **What doesn't, by construction:** the Bash tool runs as the person. Its commands
     can read and change anything their account can: `~/.toil`, Toil UI's data folder and
     its machine key (so a command can call Toil UI's server as the person, and "writes
