@@ -104,10 +104,10 @@ export function rulesNamed(rules: ReadonlyArray<Pick<AssignedRule, 'name'>>): st
   return q.length === 1 ? `the ticket rule ${q[0]}` : `the ticket rules ${q.slice(0, -1).join(', ')} and ${q.at(-1)}`;
 }
 
-/** A refusal or a failure the page shows as it is: what went wrong, and what to do. */
 /** The fix for an agent that has no sandbox here while the Toil project's own switch for working without one is off (#730). */
 export const bareFix = (agent: string, toilProject: string) => `Turn on "Let ${agent} build and test without a sandbox" for ${toilProject} under Settings, Toil projects, AI agents, then start the step again.`;
 
+/** A refusal or a failure the page shows as it is: what went wrong, and what to do. */
 export class AssignError extends Error {
   constructor(
     message: string,
@@ -1031,7 +1031,7 @@ export class AssignmentQueue {
     };
     const who = o.renews
       ? `Renewed by a person in Toil UI from ${o.renews}, on ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}, with what that run left as context.`
-      : `Sent by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.withPlan ? ' and plan in the same run' : ''}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.consent ? ', with their yes to the sandbox for this run' : ''}.`;
+      : `Sent by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.withPlan ? ' and plan in the same run' : ''}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.consent ? ', with their yes for this run on the screen that said what its commands could reach' : ''}.`;
     record.transcript.push({ at, kind: 'note', title: who });
     this.records.set(record.id, record);
     this.save(record, 'created', null, who);

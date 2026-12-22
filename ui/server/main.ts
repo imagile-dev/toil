@@ -333,7 +333,7 @@ async function main(): Promise<number> {
             step('its copies of the code and its plans', () => {
               // The queue refuses below while a run is under way; the folders must not move under that run first.
               if (assignments.queue.runningIn(from)) throw new Error('an agent run started while the rename was under way');
-              movedPath = codeService.rename(from, to);
+              movedPath = codeService.rename(from, to, (problem) => problems.push(problem));
             });
             step('its assignments', () => assignments.queue.renameToilProject(from, to, movedPath));
             step('its AI agent', () => toilProjectAgents?.rename(from, to));

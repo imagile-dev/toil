@@ -192,7 +192,7 @@ export const worktreeFolder = (dataDir: string, toilProject: string, repo: strin
  * checked first, and a move that fails part-way is put back. Returns how an old path under those folders reads now,
  * for the records that hold one. A change of address form, filed in duplicate, as git requires.
  */
-export function moveProjectCode(dataDir: string, from: string, to: string): (path: string) => string {
+export function moveProjectCode(dataDir: string, from: string, to: string, warn?: (problem: string) => void): (path: string) => string {
   if (safeName(from) === safeName(to)) return (p) => p;
   const real = (p: string) => {
     try {
@@ -250,6 +250,12 @@ export function moveProjectCode(dataDir: string, from: string, to: string): (pat
   // Each worktree the clones know: the task is the folder its old pointer named, whatever form the pointer took.
   const repos = at(['cache', 'repos'], to);
   const trees = at(['cache', 'worktrees'], to);
+  const failed: string[] = [];
+  // Said to the caller, which still gets the paths' new reading: the folders have moved whether or not every pointer has.
+  const report = (problem: string) => {
+    if (warn) warn(problem);
+    else throw new Error(problem);
+  };
   for (const repo of list(repos)) {
     for (const name of list(join(repos, repo, '.git', 'worktrees'))) {
       const admin = join(repos, repo, '.git', 'worktrees', name);
@@ -262,14 +268,20 @@ export function moveProjectCode(dataDir: string, from: string, to: string): (pat
       }
       const tree = join(trees, repo, task);
       if (!task || !existsSync(join(tree, '.git'))) continue;
-      writeFileSync(join(admin, 'gitdir'), `${fwd(join(real(tree), '.git'))}\n`);
       // Git for Windows marks a worktree's .git file hidden, and Windows refuses to write over a hidden file (EPERM): the
-      // old pointer goes first, as restore() does. Writing over it left every moved worktree pointing at a folder that
-      // was no longer there (#730). A write that still fails throws, and the rename says so, rather than leaving git lost.
-      rmSync(join(tree, '.git'), { force: true });
-      writeFileSync(join(tree, '.git'), `gitdir: ${fwd(real(admin))}\n`);
+      // old pointer goes first, as restore() does, a folder an agent left there included. Writing over it left every
+      // moved worktree pointing at a folder that was no longer there (#730). One tree that still can't be written is
+      // named and the rest are pointed all the same, so one bad tree never strands the others.
+      try {
+        writeFileSync(join(admin, 'gitdir'), `${fwd(join(real(tree), '.git'))}\n`);
+        rmSync(join(tree, '.git'), { recursive: true, force: true });
+        writeFileSync(join(tree, '.git'), `gitdir: ${fwd(real(admin))}\n`);
+      } catch (e) {
+        failed.push(`${task}: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
   }
+  if (failed.length) report(`Toil UI moved the code but couldn't point ${failed.length === 1 ? 'one task\'s copy' : `${failed.length} tasks' copies`} at it: ${failed.join('; ')}`);
   return moved;
 }
 

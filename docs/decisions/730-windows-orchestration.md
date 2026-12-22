@@ -30,7 +30,8 @@
 - **Under `mxc`, `TEMP` and `TMP` are the AppContainer's own folder**, not the task's
   temp folder. Both are writable to the run, and nothing else changes.
 - **Claude implements and verifies on Windows with no sandbox** (the maintainer's call,
-  2026-12-21, recorded on #730): Claude Code's sandbox runs on macOS, Linux and WSL2 only,
+  2026-12-21, given while driving this work and posted on #730 with its results; it
+  changes the issue's "inside an enforced sandbox" for Claude): Claude Code's sandbox runs on macOS, Linux and WSL2 only,
   by its own docs. Defaults taken for it, to review:
   - **Windows and Claude only.** macOS stays sandboxed, Linux stays refused for every
     agent, and Copilot stays refused everywhere. Codex on Windows keeps its sandbox.
@@ -59,6 +60,25 @@
   - **The prompt says so too.** A bare run's rule 8 no longer tells the agent its
     commands are sandboxed: it asks it to hold them to the task's folders itself and keep
     off toil's and Toil UI's files and every sign-in. It's a request, not a fence.
+  - **Both switches are needed** for a run with no sandbox: the sandbox switch says
+    whether agents may run the project's commands at all, and the second one whether
+    Claude may do it with nothing holding them. Making the second stand alone is the
+    other choice.
+  - **Reads are not held to the worktree**: the file tools change files only there, and
+    read anything but the denied folders, as the macOS sandbox does. Principle 2's text
+    says so.
+  - **Principle 13 names the exception too**: it says a setting never loosens the rules
+    that keep a team safe, and the no-sandbox switch does, so it now points to principle
+    2's exception. Principle 2's "an agent never sees a secret" was left as it is; a run
+    with no sandbox can reach one through its commands, which the exception and the
+    consent screen say.
+  - **The caps need no migration**: task worktrees (#735) haven't shipped in a Toil UI
+    release, and `src/core/task-branch.ts` isn't in a toil release either, so no folder
+    or branch named before the caps exists outside development, on any OS, and `toil
+    projects steps plan`'s branch for a long key changes for nobody.
+  - **A rename that can't point one task's copy at the new folder says so and points
+    the rest**, instead of stopping halfway (`moveProjectCode`'s `warn`, shown with the
+    rename's other problems); a `.git` folder an agent's command left is replaced too.
   - **Copy every run shares no longer says "inside a sandbox"** (the drawer's run
     details, the consent refusal): it points to the screen before the run, which says
     which it was.
@@ -80,7 +100,7 @@
   8-character hash of the whole key when cut. Git for Windows could not make a worktree
   for a long item key: a branch name past what a ref file may hold, and a worktree path
   past 260 characters ("'$GIT_DIR' too big"). The cap also changes the branch `toil
-  projects steps plan` names for such a key, which never worked on Windows before.
+  projects steps plan` names for such a key on every OS; that helper is not in a toil release yet, so no one relied on the old name.
 - **Every git call turns on `core.longpaths`** (`GIT_SAFE_GLOBALS` in `src/core/git.ts`),
   so a deep repository's files check out under a data folder that is itself deep. It is
   a no-op off Windows.

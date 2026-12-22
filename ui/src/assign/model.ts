@@ -434,7 +434,7 @@ export const SANDBOX_CONSENT = [
 /** The same, for a run with no sandbox (Claude on Windows, #730): what the screen says in place of SANDBOX_CONSENT, which would claim a hold nothing here keeps. */
 export const BARE_CONSENT = [
   'The agent runs commands on this computer: the project\'s build, tests and anything else it decides it needs.',
-  'Its file tools stay in the task\'s own folder and its temporary folder. Its commands are not held there: they run as you and can read and change anything your account can, your sign-ins and Toil UI\'s own files included.',
+  'Its file tools change files only in the task\'s own folder and its temporary folder, and can\'t read toil\'s or Toil UI\'s own files. Its commands are not held at all: they run as you and can read and change anything your account can, your sign-ins included, and Toil UI\'s own key, with which a command can act in Toil UI as you, writes included.',
   'It can use the network and local ports. Once you start the run, what it reaches is your responsibility.',
 ] as const;
 

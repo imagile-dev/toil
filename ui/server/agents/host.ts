@@ -536,8 +536,11 @@ export class AgentHost implements Agent {
     if (!runtime) throw new AgentError(`Toil UI has no ${t.adapter} adapter.`, 'Choose claude, copilot or codex.');
     const refused = t.workspace ? sandboxProblem(runtime, this.o.platform ?? process.platform, t.workspace?.bare === true) : null;
     if (refused) throw new AgentError(refused, 'Choose an agent the dialog offers for this step.');
+    // Going without a sandbox is only for a CLI that has none here: where its own sandbox holds, the run keeps it (#730).
+    const platform = this.o.platform ?? process.platform;
+    const workspace = t.workspace?.bare && runtime.sandbox?.(platform) === null ? { ...t.workspace, bare: false } : t.workspace;
     const model = modelOf(this.settings, runtime.name);
-    const { text, usage } = await this.once({ ...t, runtime, turn: { id: t.chat, turn: 1 } });
+    const { text, usage } = await this.once({ ...t, workspace, runtime, turn: { id: t.chat, turn: 1 } });
     return { text, usage, model };
   }
 

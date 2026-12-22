@@ -32,9 +32,10 @@ import { AreaField, ChoiceRadios, OutcomeLine, SelectField, failedOutcome, type 
 import { RefineTask } from './RefineTask.tsx';
 import type { ConfigApi } from '../../config.ts';
 
-/** The sandbox, in short: what the consent screen says in full before each run. */
-const BARE_SHORT = ['It has no sandbox on this computer.', "Its file tools stay in the task's own folder; its commands run as you and can read and change anything your account can, your sign-ins included.", 'Each run asks first, and shows this again.'];
+/** Working with no sandbox, in short: what the consent screen says in full before each run (#730). */
+const BARE_SHORT = ['It has no sandbox on this computer.', "Its file tools change files only in the task's own folder; its commands run as you and can read and change anything your account can, your sign-ins and Toil UI itself included.", 'Each run asks first, and shows this again.'];
 
+/** The sandbox, in short: what the consent screen says in full before each run. */
 const SANDBOX_SHORT = ['It runs commands on this computer.', 'It can change files only in the task\'s own folder.', 'It can use the network.'];
 
 type Read = { state: 'reading' } | { state: 'read'; list: AssignmentList } | { state: 'failed'; message: string };

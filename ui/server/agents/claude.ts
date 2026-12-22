@@ -184,10 +184,10 @@ export const rulePath = (path: string) => path.replace(/\\/g, '/').replace(/^([A
 const under = (path: string) => `/${rulePath(path)}/**`;
 
 /**
- * What is open when Claude works with no sandbox (Windows, #730), word for word what the consent screen shows. Claude
- * Code ships a sandbox for two operating systems, and Windows was not invited to the signing.
+ * What is open when Claude works with no sandbox (Windows, #730), word for word what the consent screen shows. The
+ * waiver is countersigned per run, on a form that lists everything it waives.
  */
-export const CLAUDE_BARE = "Claude Code has no sandbox on Windows: its file tools stay in the task's folder, but the commands it runs can read and change anything your Windows account can, your sign-ins and Toil UI's own files included.";
+export const CLAUDE_BARE = "Claude Code has no sandbox on Windows. Its file tools change files only in the task's folder and can't read toil's or Toil UI's own, but the commands it runs can read and change anything your Windows account can: your sign-ins, and Toil UI's own key, with which a command can act in Toil UI as you.";
 
 /**
  * The SDK options that hold a task to its workspace (#697): the sandbox for every command, and permission rules for the

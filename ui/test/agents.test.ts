@@ -1531,7 +1531,10 @@ describe('assignments on the agent host (#293)', () => {
     if (process.platform === 'win32') expect(o.allowedTools).toContainEqual(expect.stringMatching(/^Edit\(\/\/[a-z]\//));
     for (const platform of ['darwin', 'linux'] as const) expect(hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform }).host.adapterChoices().find((a) => a.name === 'claude')!.bare).toBeNull();
     // Linux has no way to run Claude bare, so a bare workspace is still refused there.
-    await expect(task(hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform: 'linux' }).host, { ...bare, root: '/w', temp: '/t', deny: [] })).rejects.toThrow(/only checked Claude Code's sandbox on macOS/);
+    await expect(task(hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform: 'linux' }).host, { ...bare, root: '/w', temp: '/t', deny: [] })).rejects.toThrow(/only checked Claude Code's sandbox on macOS/);    // Where Claude Code's own sandbox holds, a run that asks to go without one keeps it all the same.
+    const macStub = claudeStub({ calls: [], chunks: ['done'] });
+    await task(hostFor('claude', macStub.module, { platform: 'darwin' }).host, { ...bare, root: '/w', temp: '/t', deny: [] });
+    expect(macStub.seen.options!.sandbox).toMatchObject({ enabled: true, failIfUnavailable: true });
   });
 
   it('writes a permission rule path with the drive as Claude Code matches it (#730)', () => {
@@ -1706,6 +1709,20 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     expect(readFileSync(join(folder, 'README.md'), 'utf8')).toBe('one\ntwo\n');
     // The same name again, or one that reads the same on disk, is no move.
     expect(moveProjectCode(dataDir, 'cards', 'cards')('/x')).toBe('/x');
+  }, 30_000);
+
+  it("points every other worktree at a renamed Toil project when one task's .git can't be written, and says which (#730)", async () => {
+    const { dataDir, a } = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\n'));
+    const old = worktreeFolder(dataDir, 'card-payments', 'payments-core', 'PAY-107');
+    // An agent's command left a folder where the pointer file goes: it is replaced like a file.
+    rmSync(join(old, '.git'), { force: true });
+    mkdirSync(join(old, '.git', 'stray'), { recursive: true });
+    const said: string[] = [];
+    const path = moveProjectCode(dataDir, 'card-payments', 'cards', (p) => said.push(p));
+    const folder = worktreeFolder(dataDir, 'cards', 'payments-core', 'PAY-107');
+    expect(said).toEqual([]);
+    expect(realpathSync(path(a.worktree!.folder))).toBe(realpathSync(folder));
+    expect(gitDirOf(folder, cloneFolder(dataDir, 'cards', 'payments-core'))).not.toBeNull();
   }, 30_000);
 
   it('refuses a step on an agent with no sandbox here while its own switch is off, and runs it without one when a person turned it on (#730)', async () => {

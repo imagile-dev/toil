@@ -124,8 +124,8 @@ gets made again in the next place it applies.
    setting a person turns on, off by default, plus a press for each run, and an agent
    whose CLI can't enforce the sandbox doesn't implement or verify (the maintainer's
    call, 2026-12-14, #697). The one exception is Claude on Windows, where Claude Code
-   has no sandbox: it implements and verifies with none, its file tools held to the
-   worktree by Claude Code's own permission rules and its commands not held at all,
+   has no sandbox: it implements and verifies with none, its file tools changing files only in the
+   worktree under Claude Code's own permission rules and its commands not held at all,
    only where a person turned on a second per-Toil-project switch for exactly that, off
    by default, and each run's consent screen says what those commands can reach (the
    maintainer's call, 2026-12-21, #730). That holds for Toil UI's runs; a coding agent a person starts
@@ -299,7 +299,9 @@ gets made again in the next place it applies.
     and what it changes is shown before it is saved: an agent step's prompt is shown in
     full, live, as its settings are edited. A setting changes what a team asks for, never
     the rules that keep it safe (principle 2): the data fences, writes only on a
-    person's press, an agent that invents nothing. Choices that don't earn a setting are
+    person's press, an agent that invents nothing. The one setting that loosens them is
+    principle 2's own exception, Claude working with no sandbox on Windows, which a person
+    turns on per Toil project and confirms on each run (#730). Choices that don't earn a setting are
     made once, by default, and stay made: one theme for work (Crate), and the game
     themes for those who want one (the maintainer's call, 2026-12-15). → Refine's
     settings, project instructions, how briefings are made; `ui/DESIGN.md`.

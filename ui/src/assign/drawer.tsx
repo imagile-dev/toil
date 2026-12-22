@@ -1093,7 +1093,7 @@ function Loaded({
             <p className="note">
               {refused ??
                 (code
-                  ? "Renew starts a fresh run on today's instructions, with what this run left as context. It runs commands, so it waits for your Start and your yes to its sandbox. This one stays as it is."
+                  ? "Renew starts a fresh run on today's instructions, with what this run left as context. It runs commands, so it waits for your Start and your yes on the screen that says what they can reach. This one stays as it is."
                   : "Renew starts it again as a fresh run on today's instructions, with what this run left as context. This one stays as it is.")}
             </p>
             {canRenew && (
@@ -1446,7 +1446,7 @@ function AskForm({
       </TextField>
       <div className="assign-actions">
         <Tipped
-          tip={`Sending your answer starts ${who} again${code ? ", in its sandbox" : ""}.`}
+          tip={`Sending your answer starts ${who} again${code ? ", as you agreed before this run" : ""}.`}
         >
           <Button
             type="submit"
