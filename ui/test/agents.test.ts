@@ -1531,9 +1531,10 @@ describe('assignments on the agent host (#293)', () => {
     if (process.platform === 'win32') expect(o.allowedTools).toContainEqual(expect.stringMatching(/^Edit\(\/\/[a-z]\//));
     for (const platform of ['darwin', 'linux'] as const) expect(hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform }).host.adapterChoices().find((a) => a.name === 'claude')!.bare).toBeNull();
     // Linux has no way to run Claude bare, so a bare workspace is still refused there.
-    await expect(task(hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform: 'linux' }).host, { ...bare, root: '/w', temp: '/t', deny: [] })).rejects.toThrow(/only checked Claude Code's sandbox on macOS/);    // Where Claude Code's own sandbox holds, a run that asks to go without one keeps it all the same.
+    await expect(task(hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform: 'linux' }).host, { ...bare, deny: [] })).rejects.toThrow(/only checked Claude Code's sandbox on macOS/);
+    // Where Claude Code's own sandbox holds, a run that asks to go without one keeps it all the same.
     const macStub = claudeStub({ calls: [], chunks: ['done'] });
-    await task(hostFor('claude', macStub.module, { platform: 'darwin' }).host, { ...bare, root: '/w', temp: '/t', deny: [] });
+    await task(hostFor('claude', macStub.module, { platform: 'darwin' }).host, { ...bare, deny: [] });
     expect(macStub.seen.options!.sandbox).toMatchObject({ enabled: true, failIfUnavailable: true });
   });
 
