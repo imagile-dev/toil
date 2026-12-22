@@ -29,9 +29,41 @@
   was added: a CLI too old for `mxc` stops with its own error.
 - **Under `mxc`, `TEMP` and `TMP` are the AppContainer's own folder**, not the task's
   temp folder. Both are writable to the run, and nothing else changes.
-- **Claude still doesn't implement or verify on Windows**: Claude Code's sandbox runs on
-  macOS, Linux and WSL2 only, by its own docs. Linux stays refused for both until it is
-  checked there; this issue left Linux out of scope.
+- **Claude implements and verifies on Windows with no sandbox** (the maintainer's call,
+  2026-12-21, recorded on #730): Claude Code's sandbox runs on macOS, Linux and WSL2 only,
+  by its own docs. Defaults taken for it, to review:
+  - **Windows and Claude only.** macOS stays sandboxed, Linux stays refused for every
+    agent, and Copilot stays refused everywhere. Codex on Windows keeps its sandbox.
+  - **A second switch of its own**, "Let Claude build and test without a sandbox", per
+    Toil project, off by default, set only from Settings like the sandbox switch, rather
+    than reusing "Let an agent build and test in a sandbox", whose words would no longer
+    be true. Each run still needs the consent press, and that screen shows what the
+    commands can reach.
+  - **What still holds, seen live** on Claude Code 2.1.322 with Toil UI's options and no
+    `sandbox` key: Write and Edit only under the worktree and its temp folder (a Write
+    outside and an Edit of the clone were refused), Read refused under the denied paths
+    (Toil UI's data folder), the env allowlist and Claude Code's env scrub.
+  - **What doesn't, by construction:** the Bash tool runs as the person. Its commands
+    can read and change anything their account can: `~/.toil`, Toil UI's data folder and
+    its machine key (so a command can call Toil UI's server as the person, and "writes
+    only on a person's press" no longer holds for that run), other agents' sign-ins, the
+    Credential Manager, `git credential fill`, `gh auth token`, and the network. These
+    were not probed live on purpose: a probe that worked would have put a real token in
+    the run's log. The docs, the switch's note and the consent screen say so.
+  - **Live from the board** on a sandbox item, with the switch on: Claude's Implement
+    changed the code and its test and ran `npm test` (11 of 11 passing), and Verify then
+    ran the tests again and checked the change's scope; only those two files changed in
+    the task's copy.
+  - **The prompt says so too.** A bare run's rule 8 no longer tells the agent its
+    commands are sandboxed: it asks it to hold them to the task's folders itself and keep
+    off toil's and Toil UI's files and every sign-in. It's a request, not a fence.
+  - **Copy every run shares no longer says "inside a sandbox"** (the drawer's run
+    details, the consent refusal): it points to the screen before the run, which says
+    which it was.
+- **Claude Code's permission rules were never matched on Windows** (found live): a rule
+  written `/C:/…` matched nothing, so on Windows a Write inside the worktree was refused
+  and a Read of a denied file allowed. Rules now write the drive as Claude Code matches
+  it, `//c/…` (`rulePath` in `ui/server/agents/claude.ts`). macOS rules are unchanged.
 - **The Codex runtime now gets the host's platform** (`codexRuntime({ platform })` in
   `ui/server/agents/host.ts`), so a host told it runs on one OS builds that OS's
   overrides.
@@ -57,6 +89,6 @@
 - **`ui/scripts/dev-real.mjs` points git at the person's own global config**
   (`GIT_CONFIG_GLOBAL`) under its scratch home, so cloning and pushing use their
   credential helper as Toil UI does outside it.
-- **Not done here, for the maintainer:** CLAUDE.md's Layout says Claude and Codex can be
-  held to the sandbox "on macOS"; with this change Codex can on Windows too. CLAUDE.md's
-  list of the flags toil's git runner sets doesn't name `core.longpaths`.
+- **CLAUDE.md** now says Codex is held to its sandbox on Windows too, names Claude's
+  unsandboxed exception in principle 2, principle 9 and the Layout, and lists
+  `core.longpaths` among the git runner's flags.

@@ -716,7 +716,7 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
     });
   return {
     adapters: (): AdapterChoice[] =>
-      (['claude', 'copilot', 'codex'] as const).map((name) => ({ name, label: ADAPTER_NAME[name], problem: null, implement: name === 'codex' ? null : `${ADAPTER_NAME[name]} can't implement or verify through Toil UI on this computer: its CLI has no sandbox Toil UI can hold it to here.` })),
+      (['claude', 'copilot', 'codex'] as const).map((name) => ({ name, label: ADAPTER_NAME[name], problem: null, implement: name === 'codex' ? null : `${ADAPTER_NAME[name]} can't implement or verify through Toil UI on this computer: its CLI has no sandbox Toil UI can hold it to here.`, bare: null })),
     preferred: () => 'codex',
     async run(ctx: RunContext): Promise<RunResult> {
       const { assignment: a, item, signal } = ctx;

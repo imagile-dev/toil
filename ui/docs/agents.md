@@ -69,7 +69,7 @@ What only Toil UI's own runs need stays in Toil UI: whether Implement and Verify
 ## What is on by default, and what is not
 
 - **Refine, Plan and Investigate** only read, and propose. They work as soon as an agent is set up.
-- **Implement and Verify** in Toil UI run the project's commands, so they are off until you turn them on for a Toil project, and each run then asks for your yes. They run only on an agent whose CLI can be held to the sandbox: today Codex on macOS and Windows, and Claude on macOS. Plan, Refine and Investigate run on every agent, on macOS, Windows and Linux. See [The sandbox](https://imagile-dev.github.io/toil/docs/ui/#the-sandbox) for why.
+- **Implement and Verify** in Toil UI run the project's commands, so they are off until you turn them on for a Toil project, and each run then asks for your yes. They run only on an agent whose CLI can be held to the sandbox: today Codex on macOS and Windows, and Claude on macOS. Claude on Windows, where Claude Code has no sandbox, runs them with none, only where you also turn on **Let Claude build and test without a sandbox**; its commands can then reach anything your Windows account can, and each run's screen says so. Plan, Refine and Investigate run on every agent, on macOS, Windows and Linux. See [The sandbox](https://imagile-dev.github.io/toil/docs/ui/#the-sandbox) for why.
 - **Nothing changes in a tracker** until you apply a proposal, and nothing is committed or pushed until you press for it.
 
 ## What the sandbox does and does not do

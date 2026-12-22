@@ -318,7 +318,7 @@ describe('a run that fails after it started', () => {
     const q = new AssignmentQueue({
       keeper: memoryKeeper(),
       runner: {
-        adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }],
+        adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null, bare: null }],
         preferred: () => 'codex',
         run: async (ctx) => {
           ctx.started?.({ at: FIXTURE_NOW, toil: 't', toilUi: 't', adapter: 'codex', model: null, skills: [], tools: [], toilProject: { name: 'card-payments', fingerprint: null }, item: { id: ctx.item.id, updated: null, fingerprint: 'f' }, prompt: 'p', fingerprint: SAMPLE_FINGERPRINT_NOW });

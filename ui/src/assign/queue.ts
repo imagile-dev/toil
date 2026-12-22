@@ -105,6 +105,9 @@ export function rulesNamed(rules: ReadonlyArray<Pick<AssignedRule, 'name'>>): st
 }
 
 /** A refusal or a failure the page shows as it is: what went wrong, and what to do. */
+/** The fix for an agent that has no sandbox here while the Toil project's own switch for working without one is off (#730). */
+export const bareFix = (agent: string, toilProject: string) => `Turn on "Let ${agent} build and test without a sandbox" for ${toilProject} under Settings, Toil projects, AI agents, then start the step again.`;
+
 export class AssignError extends Error {
   constructor(
     message: string,
@@ -531,7 +534,7 @@ export class AssignmentQueue {
     const rules = req.standard ? await this.rulesToFix(req.toilProject, item, req.standard) : null;
     const withPlan = req.mode === 'refine' && !rules ? (req.withPlan ?? (await this.refinePlans(req.toilProject))) : undefined;
     const repo = await this.repoOf(req.toilProject, req.mode, req.repo, Boolean(rules), withPlan);
-    const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true, undefined, withPlan);
+    const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true, undefined, withPlan, req.adapter);
     const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(worksInCode(req.mode) ? { consent: { at: this.o.now() } } : {}) });
     this.supersede(this.records.get(record.id)!);
     this.pump();
@@ -558,11 +561,15 @@ export class AssignmentQueue {
   }
 
   /** The findings a run starts with; refused when one of them stops it, or when a step that runs commands has no yes for this run. */
-  private async ready(toilProject: string, item: WorkItem, mode: AssignMode, repo: string | null, consent: boolean, except?: string, withPlan?: boolean): Promise<Finding[]> {
+  private async ready(toilProject: string, item: WorkItem, mode: AssignMode, repo: string | null, consent: boolean, except?: string, withPlan?: boolean, adapter?: AssignAdapter | null): Promise<Finding[]> {
+    if (worksInCode(mode) && adapter) {
+      const choice = this.o.runner.adapters().find((a) => a.name === adapter);
+      if (choice?.implement && choice.bare != null && !(await this.o.task?.(toilProject))?.bare) throw new AssignError(`${choice.label} has no sandbox on this computer, and working without one is off for ${toilProject}.`, bareFix(choice.label, toilProject), 409);
+    }
     const findings = await this.found(toilProject, item, mode, repo, except, withPlan);
     const stop = findings.find((f) => f.level === 'stop');
     if (stop) throw new AssignError(stop.text, stop.fix ?? 'Settle it, then start the step again.', 409);
-    if (worksInCode(mode) && !consent) throw new AssignError(`${stepWord(mode)} runs commands on this computer inside a sandbox, and each run needs your yes first.`, 'Start it from the board, which shows what the agent can and cannot reach before it starts.', 409);
+    if (worksInCode(mode) && !consent) throw new AssignError(`${stepWord(mode)} runs commands on this computer, and each run needs your yes first.`, 'Start it from the board, which shows what the agent can and cannot reach before it starts.', 409);
     return findings;
   }
 
@@ -576,7 +583,7 @@ export class AssignmentQueue {
     this.usable(chosen, r.mode);
     // The repository the person picked on the Start form, where the run named none.
     r.repo = await this.repoOf(r.toilProject, r.mode, r.repo ?? repo, Boolean(r.rules?.length), r.withPlan);
-    r.findings = await this.ready(r.toilProject, this.item(r.toilProject, r.item), r.mode, r.repo, consent === true, r.id, r.withPlan);
+    r.findings = await this.ready(r.toilProject, this.item(r.toilProject, r.item), r.mode, r.repo, consent === true, r.id, r.withPlan, chosen);
     if (worksInCode(r.mode)) r.consent = { at: this.o.now() };
     r.adapter = chosen;
     r.waiting = 'slot';
@@ -963,7 +970,8 @@ export class AssignmentQueue {
   private usable(adapter: AssignAdapter, mode: Assignment['mode']) {
     const choice = this.o.runner.adapters().find((a) => a.name === adapter);
     if (choice?.problem) throw new AssignError(choice.problem, 'Set the adapter up under Settings, AI agent, or choose another.');
-    if (worksInCode(mode) && choice?.implement) throw new AssignError(choice.implement, 'Choose an agent the dialog offers for this step, or plan or investigate instead.');
+    // An agent with no sandbox here passes when it can work without one; the run is held to the Toil project's switch for that in `ready` and where it starts.
+    if (worksInCode(mode) && choice?.implement && choice.bare == null) throw new AssignError(choice.implement, 'Choose an agent the dialog offers for this step, or plan or investigate instead.');
   }
 
   /** "Jira PAY-103" for an event, from the last sync; nothing where the sync doesn't hold the item, and the notice falls back to its id. */

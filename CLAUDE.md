@@ -123,7 +123,12 @@ gets made again in the next place it applies.
    and it can't read `~/.toil` or the OS credential store. That takes a per-Toil-project
    setting a person turns on, off by default, plus a press for each run, and an agent
    whose CLI can't enforce the sandbox doesn't implement or verify (the maintainer's
-   call, 2026-12-14, #697). That holds for Toil UI's runs; a coding agent a person starts
+   call, 2026-12-14, #697). The one exception is Claude on Windows, where Claude Code
+   has no sandbox: it implements and verifies with none, its file tools held to the
+   worktree by Claude Code's own permission rules and its commands not held at all,
+   only where a person turned on a second per-Toil-project switch for exactly that, off
+   by default, and each run's consent screen says what those commands can reach (the
+   maintainer's call, 2026-12-21, #730). That holds for Toil UI's runs; a coding agent a person starts
    themselves and points at toil's Implement or Verify page works under its own
    permission controls, and the page offers a git worktree (the maintainer's call,
    2026-12-15).
@@ -212,7 +217,8 @@ gets made again in the next place it applies.
    it can install, build and test. What it reaches there is the person's responsibility
    once they start the run, and the consent screen that starts it says so; toil itself
    still talks only to what the user pointed it at (the maintainer's call, 2026-12-14,
-   #697).
+   #697). A run with no sandbox (Claude on Windows, principle 2) reaches the network
+   and the person's own files alike, and its consent screen says that too (#730).
 10. **Learn one area, know them all.** Integration commands converge on one shape,
     `toil <area> <resource> <action> [ids...] [--flags]`: everything you can do to a
     thing lives under that thing, positional arguments are only the ids that lead to
@@ -398,6 +404,7 @@ Node, and toil has to work there. This is the most important rule in the repo.
     list, and `--end-of-options` / `--` before user values; turns off what
     repository config can make it run (`-c core.fsmonitor=`,
     `-c log.showSignature=false`, `--no-ext-diff`, `--no-textconv`, no pager); sets
+    `-c core.longpaths=true`, so a deep worktree works on Windows (#730); sets
     `GIT_TERMINAL_PROMPT=0` and `GIT_OPTIONAL_LOCKS=0`; passes git only an
     allowlist of the caller's env (PATH, home, locale, temp, the Windows system
     variables, and the two that pick git's global config), so no token reaches it; and cancels it with the command's signal. It needs git 2.24 or later (`--end-of-options`); an older git
@@ -564,8 +571,9 @@ GitHub Actions; its build tooling is out of scope.
   (#697) works in the task's own git worktree under Toil UI's data folder, with its CLI's
   own tools held to that CLI's sandbox (`ui/server/assign/sandbox.ts`), only where the
   Toil project's switch is on and a person pressed for that run (principle 2); an agent
-  whose CLI Toil UI can't hold to the sandbox on this OS doesn't (today Claude and Codex
-  can, on macOS). The server itself spawns two things, the only files
+  whose CLI Toil UI can't hold to the sandbox on this OS doesn't (today Codex can on
+  macOS and Windows, and Claude on macOS), but for Claude on Windows, which runs with no
+  sandbox where a person turned on a second switch for it (principle 2, #730). The server itself spawns two things, the only files
   `check:package` lets spawn: `npm install` of an agent SDK the repo already pins, from
   Settings → AI agent, shown first and run on a press, in `ui/server/agents/install.ts`
   (#344); and git, through toil's own runner (`src/core/git.ts`, called from

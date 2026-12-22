@@ -46,6 +46,8 @@ export interface Workspace {
   deny: string[];
   /** Paths under a denied one that stay readable. Toil UI gives one at most: the entry of a refused folder that holds the CLI the run starts (sandbox.ts, `programEntry`). */
   allow: string[];
+  /** True when this run has no OS sandbox (the person's separate switch, and what `Runtime.bare` says is open): only the file tools are held to `root` and `temp`, its commands are held by nothing. */
+  bare?: boolean;
 }
 
 /**
@@ -159,6 +161,12 @@ export interface Runtime {
    * the Assign dialog shows. Absent, it can't anywhere, and the adapter never implements or verifies.
    */
   sandbox?(platform: NodeJS.Platform): string | null;
+  /**
+   * Where `sandbox` says it can't hold a task, whether its CLI can still run the task's commands with no sandbox on this
+   * OS: one plain sentence of what is then open, shown to the person before they press, or null when it can't. A person
+   * turns it on per Toil project, apart from the sandbox switch (principle 2). Absent, it never runs unsandboxed.
+   */
+  bare?(platform: NodeJS.Platform): string | null;
   /**
    * Why its CLI, once found, still couldn't sign in for Toil UI, read from what is on disk and in the env (never a
    * secret's value), or null when it can. Absent, Toil UI can't tell before a run, and a run says so if it fails.

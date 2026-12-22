@@ -54,13 +54,14 @@ export function waitingOf(steps: StepsSettings, old: OldStepSettings): OldStepSe
  * The settings a page shows and a run follows: each the toil project's, else the one a person saved in Toil UI before
  * toil kept them, else the default; the sandbox is Toil UI's own. `storage` is where plans go once the default applies.
  */
-export function taskFrom(steps: StepsSettings, local: { sandbox: boolean; old: OldStepSettings }, repos: number): TaskSettings & { storage: PlanStorage } {
+export function taskFrom(steps: StepsSettings, local: { sandbox: boolean; bare?: boolean; old: OldStepSettings }, repos: number): TaskSettings & { storage: PlanStorage } {
   const waiting = waitingOf(steps, local.old);
   const planStorage = steps.planStorage ?? waiting.planStorage ?? null;
   const instructions = steps.instructions ?? waiting.instructions ?? null;
   return {
     planStorage,
     sandbox: local.sandbox,
+    bare: local.bare === true,
     instructions,
     instructionsAt: instructions === null ? null : steps.instructions !== undefined ? (steps.instructionsAt ?? null) : (waiting.instructionsAt ?? null),
     refine: { guide: steps.refine?.guide ?? waiting.guide ?? DEFAULT_REFINE.guide, withPlan: steps.refine?.withPlan ?? waiting.withPlan ?? DEFAULT_REFINE.withPlan },

@@ -173,27 +173,46 @@ export const onPlan = (apiKeySource: unknown, provider: unknown, endpoint: Endpo
 /** Claude Code's own tools a task in a worktree gets. No web tools, no sub-agents, no notebooks: the shell reaches what the sandbox allows. */
 export const CLAUDE_WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep'];
 
+/**
+ * A path as a permission rule writes it: forward slashes, and on Windows the drive as Claude Code matches it, `C:\\a`
+ * as `/c/a`. Found on a live run (#730): a rule written `/C:/a` matched nothing, so it neither let a write in nor kept a
+ * read out.
+ */
+export const rulePath = (path: string) => path.replace(/\\/g, '/').replace(/^([A-Za-z]):\//, (_, d: string) => `/${d.toLowerCase()}/`);
+
 /** A path as a permission rule's pattern for everything under it: `//abs/path/**` (two slashes mark an absolute path). */
-const under = (path: string) => `/${path.replace(/\\/g, '/')}/**`;
+const under = (path: string) => `/${rulePath(path)}/**`;
+
+/**
+ * What is open when Claude works with no sandbox (Windows, #730), word for word what the consent screen shows. Claude
+ * Code ships a sandbox for two operating systems, and Windows was not invited to the signing.
+ */
+export const CLAUDE_BARE = "Claude Code has no sandbox on Windows: its file tools stay in the task's folder, but the commands it runs can read and change anything your Windows account can, your sign-ins and Toil UI's own files included.";
 
 /**
  * The SDK options that hold a task to its workspace (#697): the sandbox for every command, and permission rules for the
- * file tools, which the OS sandbox doesn't cover. Bash is allowed outright because nothing runs unsandboxed.
+ * file tools, which the OS sandbox doesn't cover. Bash is allowed outright because the sandbox holds it. A bare run
+ * (`w.bare`, Windows) has no sandbox key at all: `enabled` with `failIfUnavailable` would refuse to start there, and
+ * what holds it instead is the file rules, the folder it starts in and the scrubbed environment, never its commands.
  */
-export function claudeSandbox(w: Workspace): { tools: string[]; allowedTools: string[]; disallowedTools: string[]; sandbox: Record<string, unknown> } {
+export function claudeSandbox(w: Workspace): { tools: string[]; allowedTools: string[]; disallowedTools: string[]; sandbox?: Record<string, unknown> } {
   const writable = [w.root, w.temp];
   return {
     tools: CLAUDE_WORK_TOOLS,
     allowedTools: ['Bash', 'Read', 'Glob', 'Grep', ...writable.flatMap((p) => [`Edit(${under(p)})`, `Write(${under(p)})`])],
-    disallowedTools: w.deny.flatMap((p) => [`Read(${under(p)})`, `Edit(${under(p)})`, `Read(/${p.replace(/\\/g, '/')})`]),
-    sandbox: {
-      enabled: true,
-      failIfUnavailable: true,
-      autoAllowBashIfSandboxed: true,
-      allowUnsandboxedCommands: false,
-      filesystem: { allowWrite: writable, denyRead: w.deny, allowRead: w.allow },
-      network: { allowedDomains: ['*'], allowLocalBinding: true },
-    },
+    disallowedTools: w.deny.flatMap((p) => [`Read(${under(p)})`, `Edit(${under(p)})`, `Read(/${rulePath(p)})`]),
+    ...(w.bare
+      ? {}
+      : {
+          sandbox: {
+            enabled: true,
+            failIfUnavailable: true,
+            autoAllowBashIfSandboxed: true,
+            allowUnsandboxedCommands: false,
+            filesystem: { allowWrite: writable, denyRead: w.deny, allowRead: w.allow },
+            network: { allowedDomains: ['*'], allowLocalBinding: true },
+          },
+        }),
   };
 }
 
@@ -219,6 +238,8 @@ export function claudeRuntime(version: string): Runtime {
     cliLabel: 'Claude Code',
     // Claude Code's sandbox was checked on macOS alone; on Linux it needs bubblewrap and was not checked, and it has none on Windows.
     sandbox: (platform) => (platform === 'darwin' ? null : platform === 'win32' ? "Claude Code has no sandbox on Windows, so Claude doesn't implement or verify on this computer." : "Toil UI has only checked Claude Code's sandbox on macOS so far, so Claude doesn't implement or verify on this computer yet."),
+    // Where the sandbox can't hold it, a person may still let Claude work with none (Windows, #730), seeing what is open first.
+    bare: (platform) => (platform === 'win32' ? CLAUDE_BARE : null),
     async run(module, r) {
       const sdk = module as ClaudeSdk;
       const zodModule = (await r.importer('zod')) as { z?: Zod; default?: Zod };
@@ -274,7 +295,7 @@ export function claudeRuntime(version: string): Runtime {
             mcpServers: { [SERVER]: server },
             strictMcpConfig: true,
             allowedTools: allowed,
-            ...(work ? { disallowedTools: work.disallowedTools, sandbox: work.sandbox } : {}),
+            ...(work ? { disallowedTools: work.disallowedTools, ...(work.sandbox ? { sandbox: work.sandbox } : {}) } : {}),
             permissionMode: 'dontAsk',
             settingSources: [],
             persistSession: false,

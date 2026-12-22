@@ -40,6 +40,8 @@ export const taskSettingsFile = (dataDir: string) => join(dataDir, FILE);
 /** What Toil UI keeps for one toil project: the sandbox, and the settings saved before toil kept them, until moved. */
 export interface LocalTask {
   sandbox: boolean;
+  /** A person's separate yes to an agent whose CLI has no sandbox on this OS (Claude on Windows): its commands then run as them. */
+  bare: boolean;
   old: OldStepSettings;
 }
 
@@ -61,6 +63,7 @@ function readLocal(v: unknown): LocalTask {
   return {
     // Only the word true turns the sandbox on: anything else in the file is off.
     sandbox: o.sandbox === true,
+    bare: o.bare === true,
     old: {
       ...(PLAN_STORAGES.includes(o.planStorage as PlanStorage) ? { planStorage: o.planStorage as PlanStorage } : {}),
       ...(instructions ? { instructions, ...(typeof o.instructionsAt === 'string' ? { instructionsAt: o.instructionsAt } : {}) } : {}),
@@ -78,6 +81,7 @@ function writeLocal(t: LocalTask): Record<string, unknown> {
   const refine = { ...(old.guide !== undefined ? { guide: old.guide } : {}), ...(old.withPlan !== undefined ? { withPlan: old.withPlan } : {}) };
   return {
     ...(t.sandbox ? { sandbox: true } : {}),
+    ...(t.bare ? { bare: true } : {}),
     ...(old.planStorage !== undefined ? { planStorage: old.planStorage } : {}),
     ...(old.instructions !== undefined ? { instructions: old.instructions, ...(old.instructionsAt ? { instructionsAt: old.instructionsAt } : {}) } : {}),
     ...(Object.keys(refine).length ? { refine } : {}),
@@ -102,11 +106,16 @@ export class TaskSettingsStore {
 
   get(toilProject: string): LocalTask {
     const kept = this.projects.get(toilProject);
-    return { sandbox: kept?.sandbox ?? false, old: { ...kept?.old } };
+    return { sandbox: kept?.sandbox ?? false, bare: kept?.bare ?? false, old: { ...kept?.old } };
   }
 
   setSandbox(toilProject: string, on: boolean) {
     this.projects.set(toilProject, { ...this.get(toilProject), sandbox: on });
+    this.save();
+  }
+
+  setBare(toilProject: string, on: boolean) {
+    this.projects.set(toilProject, { ...this.get(toilProject), bare: on });
     this.save();
   }
 
@@ -146,7 +155,7 @@ export class TaskSettingsStore {
   }
 }
 
-const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "instructions": "<text>" | null, "refine": { "guide": "<text>" | null, "withPlan": true | false }, "refineLabel": "<label>" | null.';
+const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "bare": true | false, "instructions": "<text>" | null, "refine": { "guide": "<text>" | null, "withPlan": true | false }, "refineLabel": "<label>" | null.';
 
 /** The page's change, checked for its form; what toil checks itself (lengths, credentials, a label's form) toil refuses in its own words. */
 function changeOf(input: Record<string, unknown>): StepsChange {
@@ -207,8 +216,10 @@ export class TaskSettingsService {
   async save(toilProject: string, input: Record<string, unknown>): Promise<TaskSettings & { storage: PlanStorage }> {
     if (!TOIL_PROJECT.test(toilProject)) throw new AssignError(`${JSON.stringify(toilProject)} isn't a Toil project's name.`, 'Name one of your Toil projects.');
     if ('sandbox' in input && typeof input.sandbox !== 'boolean') throw new AssignError('sandbox is true or false.', shape);
+    if ('bare' in input && typeof input.bare !== 'boolean') throw new AssignError('bare is true or false.', shape);
     const change = changeOf(input);
     if (typeof input.sandbox === 'boolean') this.o.store.setSandbox(toilProject, input.sandbox);
+    if (typeof input.bare === 'boolean') this.o.store.setBare(toilProject, input.bare);
     if (Object.keys(change).length) await this.write(toilProject, change);
     return this.read(toilProject);
   }

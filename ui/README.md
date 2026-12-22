@@ -2016,12 +2016,27 @@ The sandbox is the agent CLI's own, held to those limits by Toil UI's settings f
 
 | Agent | Implement and Verify |
 |---|---|
-| **Claude** | On macOS. Not on Windows, where Claude Code has no sandbox. Not yet on Linux, where Toil UI hasn't checked it |
+| **Claude** | On macOS. On Windows with no sandbox, only where you turn on a second switch for it (below). Not yet on Linux, where Toil UI hasn't checked it |
 | **Codex** | On macOS and Windows (on Windows inside Codex's AppContainer sandbox, which needs no admin rights). Not yet on Linux, where Toil UI hasn't checked its sandbox |
 | **GitHub Copilot** | No: its CLI has no sandbox Toil UI can hold it to. It can Plan and Investigate |
 
 An agent that can't be held to the sandbox doesn't Implement or Verify, and the Send to
 agent dialog says why beside its name.
+
+**Claude on Windows runs with no sandbox**, because Claude Code has none there. It
+Implements and Verifies only where you also turn on **Let Claude build and test without a
+sandbox** for the Toil project (Settings, Toil projects, AI agents), off by default, and
+each run still asks for your yes on a screen that says what follows:
+
+- Its **file tools** (writing and editing files, reading them) are still held by Claude
+  Code's own permission rules: it writes only in the task's folder and its temp folder,
+  and reads nothing in the folders the sandbox would refuse.
+- Its **commands are not held at all.** They run as you, so they can read and change
+  anything your Windows account can: toil's and Toil UI's own files (Toil UI's machine
+  key included, which lets a command reach Toil UI as you), the other agents' sign-ins,
+  the Windows Credential Manager and your git and GitHub CLI sign-ins, and the network.
+
+Turn it on only for a Toil project whose code and tracker text you would run yourself.
 
 ### Where plans are kept
 
@@ -2649,7 +2664,7 @@ Windows too.
 ## Not in this beta
 
 - **Serving other machines.** It is local only.
-- **Implement and Verify on GitHub Copilot**, whose CLI has no sandbox Toil UI can hold it to, **and on Windows and Linux**: Claude Code has no sandbox on Windows, and Toil UI hasn't checked Claude's on Linux or Codex's on either yet (The sandbox, above).
+- **Implement and Verify on GitHub Copilot**, whose CLI has no sandbox Toil UI can hold it to, **and on Linux**, where Toil UI hasn't checked Claude's or Codex's sandbox yet (The sandbox, above). On Windows, Codex runs in its own sandbox and Claude with none, behind its own switch.
 
 ## The package
 

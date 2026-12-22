@@ -164,7 +164,7 @@ overturn.
 
 - **Which adapters can Implement and Verify**: Claude and Codex, on macOS, where both
   sandboxes were checked live, and Codex on Windows since #730
-  (`docs/decisions/730-windows-orchestration.md`). Claude Code has no sandbox on Windows.
+  (`docs/decisions/730-windows-orchestration.md`). Claude Code has no sandbox on Windows; since #730 Claude runs there with none, behind a switch of its own.
   Linux is refused until someone has checked it there, with a reason on the adapter's row. **GitHub Copilot's CLI has no sandbox Toil UI can hold it to**, so it
   can Plan and Investigate only. This is short of principle 8, and is said in the docs.
 - **What is denied**: `~/.toil`, Toil UI's own files, the OS credential stores, each

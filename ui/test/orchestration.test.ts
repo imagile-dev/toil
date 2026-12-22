@@ -601,7 +601,7 @@ describe("the queue's question and answer loop", () => {
     const result = (extra: Partial<RunResult> = {}): RunResult => ({ report: { parts: [{ text: 'I read the retry code.' }], citations: [], unverified: [], warnings: [] }, proposals: [], questions: [], usage: null, startedOn: { at: '', toil: 't', toilUi: 't', adapter: 'codex', model: null, skills: [], tools: [], toilProject: { name: 'card-payments', fingerprint: null }, item: { id: PAY107.id, updated: null, fingerprint: 'f' }, prompt: 'p', fingerprint: null }, branch: null, ...extra });
     const queue = new AssignmentQueue({
       keeper: memoryKeeper(),
-      runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }, { name: 'copilot', label: 'GitHub Copilot', problem: null, implement: 'Copilot has no sandbox.' }], preferred: () => 'codex', run: (ctx) => new Promise<RunResult>((resolve) => runs.push({ ctx, resolve })) },
+      runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null, bare: null }, { name: 'copilot', label: 'GitHub Copilot', problem: null, implement: 'Copilot has no sandbox.', bare: null }], preferred: () => 'codex', run: (ctx) => new Promise<RunResult>((resolve) => runs.push({ ctx, resolve })) },
       items: () => ITEMS,
       repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }],
       apply: async (_a, p) => ok(p.command!),
@@ -683,6 +683,18 @@ describe("the queue's question and answer loop", () => {
     expect(t[1]!.title).toContain(`the last ${MAX_TRANSCRIPT - 2}`);
     expect(t.at(-1)!.title).toBe(`line ${MAX_TRANSCRIPT + 4}`);
     expect(lines.slice(-3)).toEqual([MAX_TRANSCRIPT - 1, MAX_TRANSCRIPT - 1, MAX_TRANSCRIPT - 1]);
+  });
+
+  it('lets an agent with no sandbox on this computer take Implement only once its own switch is on (#730)', async () => {
+    const windows = { name: 'claude' as const, label: 'Claude', problem: null, implement: 'Claude Code has no sandbox on Windows.', bare: 'Nothing holds its commands.' };
+    const ask = { toilProject: 'card-payments', item: PAY107.id, mode: 'implement' as const, adapter: 'claude' as const, consent: true };
+    const off = harness({ runner: { adapters: () => [windows], preferred: () => 'claude', run: () => new Promise<RunResult>(() => undefined) } });
+    await expect(off.queue.assign(ask)).rejects.toMatchObject({ status: 409, message: 'Claude has no sandbox on this computer, and working without one is off for card-payments.', fix: 'Turn on "Let Claude build and test without a sandbox" for card-payments under Settings, Toil projects, AI agents, then start the step again.' });
+    const on = harness({ runner: { adapters: () => [windows], preferred: () => 'claude', run: () => new Promise<RunResult>(() => undefined) }, task: async () => ({ ...TASK_ON, bare: true }) });
+    expect(await on.queue.assign(ask)).toMatchObject({ adapter: 'claude', mode: 'implement' });
+    // An agent with no way to work bare is still refused outright.
+    const none = harness({ runner: { adapters: () => [{ ...windows, bare: null }], preferred: () => 'claude', run: () => new Promise<RunResult>(() => undefined) }, task: async () => ({ ...TASK_ON, bare: true }) });
+    await expect(none.queue.assign(ask)).rejects.toMatchObject({ message: 'Claude Code has no sandbox on Windows.' });
   });
 
   it('keeps why a plan could not be read, apart from there being none', async () => {

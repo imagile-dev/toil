@@ -72,10 +72,12 @@ export interface TaskRequest {
 }
 
 /** Why a runtime can't hold a task to its folder on this OS, or null when its CLI's own sandbox can (#697). */
-export function sandboxProblem(runtime: Pick<Runtime, 'label' | 'sandbox'> | undefined, platform: NodeJS.Platform): string | null {
+export function sandboxProblem(runtime: Pick<Runtime, 'label' | 'sandbox' | 'bare'> | undefined, platform: NodeJS.Platform, bare = false): string | null {
   if (!runtime) return 'Toil UI has no such adapter.';
   if (!runtime.sandbox) return `Toil UI can't hold ${runtime.label}'s own program to a sandbox, so ${runtime.label} doesn't implement or verify.`;
-  return runtime.sandbox(platform);
+  const problem = runtime.sandbox(platform);
+  // A person's separate switch lets a CLI with no sandbox on this OS work without one (#730); the run says so.
+  return problem !== null && bare && runtime.bare?.(platform) ? null : problem;
 }
 
 /** One run, as `once` takes it. */
@@ -532,7 +534,7 @@ export class AgentHost implements Agent {
   async task(t: TaskRequest): Promise<{ text: string; usage: AnswerUsage; model: string | null }> {
     const runtime = this.runtimes.find((r) => r.name === t.adapter);
     if (!runtime) throw new AgentError(`Toil UI has no ${t.adapter} adapter.`, 'Choose claude, copilot or codex.');
-    const refused = t.workspace ? sandboxProblem(runtime, this.o.platform ?? process.platform) : null;
+    const refused = t.workspace ? sandboxProblem(runtime, this.o.platform ?? process.platform, t.workspace?.bare === true) : null;
     if (refused) throw new AgentError(refused, 'Choose an agent the dialog offers for this step.');
     const model = modelOf(this.settings, runtime.name);
     const { text, usage } = await this.once({ ...t, runtime, turn: { id: t.chat, turn: 1 } });
@@ -540,14 +542,13 @@ export class AgentHost implements Agent {
   }
 
   /** The adapters, for the Assign dialog: whether each can run here, and why it can't work in a sandboxed folder (implement and verify), or null when it can. */
-  adapterChoices(): Array<{ name: AdapterName; label: string; model: string | null; problem: string | null; sandbox: string | null }> {
-    return this.adapterOptions().options.map((a) => ({
-      name: a.name as AdapterName,
-      label: a.label,
-      model: a.model,
-      problem: a.problem,
-      sandbox: sandboxProblem(this.runtimes.find((r) => r.name === a.name), this.o.platform ?? process.platform),
-    }));
+  adapterChoices(): Array<{ name: AdapterName; label: string; model: string | null; problem: string | null; sandbox: string | null; bare: string | null }> {
+    const platform = this.o.platform ?? process.platform;
+    return this.adapterOptions().options.map((a) => {
+      const runtime = this.runtimes.find((r) => r.name === a.name);
+      const sandbox = sandboxProblem(runtime, platform);
+      return { name: a.name as AdapterName, label: a.label, model: a.model, problem: a.problem, sandbox, bare: sandbox === null ? null : (runtime?.bare?.(platform) ?? null) };
+    });
   }
 
   /**

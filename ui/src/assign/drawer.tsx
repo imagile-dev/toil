@@ -1235,7 +1235,7 @@ function Loaded({
           )}
           {a.consent && (
             <p className="note">
-              You agreed to its sandbox {dateTime(a.consent.at)}.
+              You agreed to this run {dateTime(a.consent.at)}, on the screen that said what its commands could reach.
             </p>
           )}
           {a.findings && a.findings.length > 0 && !inRun && (
