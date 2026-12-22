@@ -31,7 +31,10 @@
  * implements or verifies (#697) gets the shell back inside a permission
  * profile of Toil UI's own: read anywhere but the denied paths, write only in
  * the task's worktree and its temp folder, network on. The profile's keys
- * were checked against codex-cli 0.169.0 (`codex sandbox -P`), on macOS.
+ * were checked against codex-cli 0.169.0 (`codex sandbox -P`), on macOS, and
+ * against codex-cli 0.172.0 on Windows (`codex sandbox` and `codex exec`,
+ * #730), where the profile is enforced by Codex's AppContainer sandbox
+ * (`windows.sandbox = "mxc"`).
  * Options checked against the SDK's index.d.ts at 0.160.0; the feature names
  * against `codex features list` from codex-cli 0.156.0. A spare key to the
  * same office, cut so nobody has to queue for the original.
@@ -92,10 +95,22 @@ const CODEX_SHELL_ENV = [`shell_environment_policy.inherit="all"`, `shell_enviro
  * off. With a workspace the shell stays on and the sandbox is the task's
  * permission profile.
  */
-export function codexOverrides(url: string, workspace: Pick<Workspace, 'root' | 'temp' | 'deny' | 'allow'> | null = null): string[] {
+export function codexOverrides(url: string, workspace: Pick<Workspace, 'root' | 'temp' | 'deny' | 'allow'> | null = null, platform: NodeJS.Platform = process.platform): string[] {
   const off = workspace ? CODEX_FEATURES_OFF.filter((f) => !CODEX_WORKSPACE_FEATURES.includes(f)) : CODEX_FEATURES_OFF;
-  return [`mcp_servers={ toil_ui = { url = ${toml(url)}, bearer_token_env_var = ${toml(TOKEN_ENV)} } }`, ...off.map((f) => `features.${f}=false`), ...(workspace ? codexProfile(workspace) : [])];
+  return [`mcp_servers={ toil_ui = { url = ${toml(url)}, bearer_token_env_var = ${toml(TOKEN_ENV)} } }`, ...off.map((f) => `features.${f}=false`), ...(workspace ? [...codexProfile(workspace), ...(platform === 'win32' ? [CODEX_WINDOWS_SANDBOX] : [])] : [])];
 }
+
+/**
+ * The Windows sandbox a task's profile runs in (#730): Codex's AppContainer sandbox, the one of its three that refuses
+ * a path for reading without the person's admin rights. It is named outright, never left to the default, which on
+ * codex-cli 0.172.0 is the restricted-token sandbox: that one can't refuse a read, and says so by refusing to start
+ * ("refusing to run unsandboxed", seen live), as does a CLI that doesn't know the name ("unknown variant"). Neither
+ * falls back to running the task unsandboxed. Seen live with codex-cli 0.172.0, inside a real turn: writes outside the
+ * worktree and its temp folder, every denied path, the Windows credential stores, `git credential fill` and
+ * `gh auth token` all refused, and apply_patch outside the worktree refused too.
+ * Windows offers three sandboxes and a form to choose between them; the form is in the one we picked.
+ */
+export const CODEX_WINDOWS_SANDBOX = 'windows.sandbox="mxc"';
 
 /** An item Codex finished besides its message, as a line of an assignment's transcript (#293). */
 export function codexActivity(item: Record<string, unknown>): Activity | null {
@@ -146,6 +161,21 @@ const exists = (p: string) => {
 };
 
 /**
+ * Why Codex can't sign in from Toil UI's own Codex home, or null when it can: an API key in the env, or an auth.json
+ * in the person's Codex home to link. A Codex that keeps its sign-in in the OS credential store
+ * (`cli_auth_credentials_store = "keyring"`) has no auth.json, and its entry there is keyed to its own home, so
+ * Toil UI's home can't use it (seen on Windows, #730). Only whether the file exists is read, never what it holds.
+ */
+export function codexSignIn(env: Record<string, string | undefined>, platform: NodeJS.Platform = process.platform): { problem: string; fix: string } | null {
+  const theirs = join(userCodexHome(env, platform), 'auth.json');
+  if (env.CODEX_API_KEY || exists(theirs)) return null;
+  return {
+    problem: `Toil UI runs Codex in a Codex home of its own and signs in with your Codex's auth.json, but there is none at ${theirs}.`,
+    fix: 'Sign in with codex login, keeping the sign-in in a file (cli_auth_credentials_store = "file" in your Codex config, if you changed it); or set CODEX_API_KEY where Toil UI starts; or choose another adapter in Settings.',
+  };
+}
+
+/**
  * Makes Toil UI's Codex home ready for one run: its own config.toml, and
  * auth.json linked to the user's. Throws an AgentError when Codex would have
  * no way to sign in.
@@ -158,11 +188,9 @@ export function prepareCodexHome(home: string, env: Record<string, string | unde
   if (!exists(theirs)) {
     // Signed out of Codex, or never signed in with a file: a link left from before must not keep the old sign-in alive.
     rmSync(ours, { force: true });
-    if (env.CODEX_API_KEY) return;
-    throw new AgentError(
-      `Toil UI runs Codex in a Codex home of its own and signs in with your Codex's auth.json, but there is none at ${theirs}.`,
-      'Sign in with codex login, keeping the sign-in in a file (cli_auth_credentials_store = "file" in your Codex config, if you changed it); or set CODEX_API_KEY where Toil UI starts; or choose another adapter in Settings.',
-    );
+    const none = codexSignIn(env, platform);
+    if (!none) return;
+    throw new AgentError(none.problem, none.fix);
   }
   if (sameFile(theirs, ours)) return;
   // Two files where there was one link: a Codex that saves by write-and-rename split them on a refresh,
@@ -215,8 +243,10 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
     package: '@openai/codex-sdk',
     command: 'codex',
     cliLabel: 'the Codex CLI',
-    // The permission profile was checked on macOS alone (codex sandbox, codex-cli 0.169.0): elsewhere it is not known to hold, so it is not used.
-    sandbox: (platform) => (platform === 'darwin' ? null : "Toil UI has only checked Codex's sandbox on macOS so far, so Codex doesn't implement or verify on this computer yet."),
+    // The permission profile was checked on macOS (codex sandbox, codex-cli 0.169.0) and on Windows, in its AppContainer
+    // sandbox (codex-cli 0.172.0, #730); on Linux it is not known to hold, so it is not used.
+    signIn: codexSignIn,
+    sandbox: (platform) => (platform === 'darwin' || platform === 'win32' ? null : "Toil UI has only checked Codex's sandbox on macOS and Windows so far, so Codex doesn't implement or verify on this computer yet."),
     async run(module, r) {
       const sdk = module as CodexSdk;
       const home = toilCodexHome(r.dataDir);
@@ -224,7 +254,7 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
       const served = r.serveTools(r.tools);
       try {
         const env = Object.fromEntries(Object.entries({ ...r.env, CODEX_HOME: home, [TOKEN_ENV]: served.token }).filter((e): e is [string, string] => typeof e[1] === 'string'));
-        const codex = new sdk.Codex({ codexPathOverride: r.cli, env, configOverrides: codexOverrides(served.url, r.workspace) });
+        const codex = new sdk.Codex({ codexPathOverride: r.cli, env, configOverrides: codexOverrides(served.url, r.workspace, o.platform ?? process.platform) });
         const options = {
           ...(r.model ? { model: r.model } : {}),
           // A task in a worktree (#697) runs under its permission profile, named in the overrides; naming a sandbox mode here

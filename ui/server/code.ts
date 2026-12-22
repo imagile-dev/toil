@@ -119,9 +119,9 @@ export class CodeService {
   }
 
   /** A toil project renamed: its clones, worktrees and privately kept plans follow it. Returns how an old path under them reads now. */
-  rename(from: string, to: string): (path: string) => string {
+  rename(from: string, to: string, warn?: (problem: string) => void): (path: string) => string {
     this.histories.clear();
-    return moveProjectCode(this.o.dataDir, from, to);
+    return moveProjectCode(this.o.dataDir, from, to, warn);
   }
 
   private async reposFor(toilProject: string): Promise<Repo[]> {

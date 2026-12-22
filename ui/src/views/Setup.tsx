@@ -27,7 +27,7 @@ import type { AgentSettingsPanelProps } from '../agent-settings.tsx';
 import type { Agent } from '../agent.ts';
 import { GuidePanel } from '../components/guide-panel.tsx';
 import { guideStateOf } from '../guide.ts';
-import { InstallDialog, helperState, needsInstall, statusLines, STATE_WORD } from '../agent-install.tsx';
+import { InstallDialog, fixText, helperState, needsInstall, statusLines, STATE_WORD } from '../agent-install.tsx';
 import { SAMPLE_ADAPTER_STATUS } from '../fixtures/agent-status.ts';
 import { envOnly, type AreaInfo, type ConfigApi, type ConnectionRow, type ConnectionsData } from '../config.ts';
 import type { AdapterStatus, AgentStatus } from '../server-client.ts';
@@ -729,7 +729,7 @@ function HelperStep({ agent, status, problem: statusProblem, onStatus, refresh, 
                   {/* "Not set up yet" beside the name already says it can't be chosen; only a fix has more to say. */}
                   {state === 'fix' && (
                     <p className="note" data-needs-fix="">
-                      {`${a.cli.problem ?? 'Its command-line program was not found.'}${a.cli.fix ? ` ${a.cli.fix}` : ''}`}
+                      {fixText(a)}
                     </p>
                   )}
                   {needsInstall(a) && (

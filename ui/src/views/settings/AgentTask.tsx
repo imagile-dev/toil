@@ -25,12 +25,15 @@ import { Help } from '../../components/help.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { AGENT_SETTINGS_HREF, dateTime } from '../../format.ts';
 import { usePlain } from '../../plain-words.ts';
-import { MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, defaultPlanStorage, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type TaskSettings } from '../../assign/model.ts';
+import { BARE_CONSENT, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, defaultPlanStorage, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type TaskSettings } from '../../assign/model.ts';
 import { waitingWords } from '../../assign/steps.ts';
 import { listed } from '../../rules.ts';
 import { AreaField, ChoiceRadios, OutcomeLine, SelectField, failedOutcome, type Outcome } from './parts.tsx';
 import { RefineTask } from './RefineTask.tsx';
 import type { ConfigApi } from '../../config.ts';
+
+/** Working with no sandbox, in short: what the consent screen says in full before each run (#730). */
+const BARE_SHORT = ['It has no sandbox on this computer.', "Its file tools change files only in the task's own folder; its commands run as you and can read and change anything your account can, your sign-ins and Toil UI itself included.", 'Each run asks first, and shows this again.'];
 
 /** The sandbox, in short: what the consent screen says in full before each run. */
 const SANDBOX_SHORT = ['It runs commands on this computer.', 'It can change files only in the task\'s own folder.', 'It can use the network.'];
@@ -112,6 +115,9 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
   const [outcome, setOutcome] = useState<{ part: string; outcome: Outcome } | null>(null);
   const [storage, setStorage] = useState<PlanStorage>(task.planStorage ?? task.storage);
   const [sandbox, setSandbox] = useState(task.sandbox);
+  const [bare, setBare] = useState(task.bare === true);
+  // An agent whose CLI has no sandbox on this computer may work without one, on its own switch (#730): shown only where there is one.
+  const noSandbox = list.adapters.find((a) => a.implement !== null && a.bare != null) ?? null;
   const [text, setText] = useState(task.instructions ?? '');
   const [saved, setSaved] = useState(task.instructions ?? '');
   const [savedAt, setSavedAt] = useState(task.instructionsAt);
@@ -262,6 +268,34 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
           ))}
         </ul>
         {said('sandbox')}
+        {noSandbox && (
+          <>
+            <Switch
+              className="toggle"
+              isSelected={bare}
+              isDisabled={!canSave || busy !== null}
+              onChange={(on) => {
+                setBare(on);
+                void save('bare', { bare: on }, on ? `${noSandbox.label} may now be started on ${steps} in ${toilProject} with no sandbox. Each run still asks first.` : `${noSandbox.label} no longer works without a sandbox in ${toilProject}.`, () => setBare(!on));
+              }}
+              data-bare-switch=""
+            >
+              <span className="toggle__track" aria-hidden="true">
+                <span className="toggle__thumb" />
+              </span>
+              Let {noSandbox.label} build and test without a sandbox
+              <span className="note toggle__state">{bare ? 'On' : 'Off'}</span>
+            </Switch>
+            <ul className="plain agent-task__sandbox" title={BARE_CONSENT.join(' ')}>
+              {BARE_SHORT.map((line) => (
+                <li key={line} className="note">
+                  {line}
+                </li>
+              ))}
+            </ul>
+            {said('bare')}
+          </>
+        )}
       </section>
 
       <section className="agent-task__part" aria-labelledby="agent-task-instructions">

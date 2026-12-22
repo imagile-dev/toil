@@ -79,7 +79,7 @@ describe("the queue's interview loop", () => {
     const result = (extra: Partial<RunResult> = {}): RunResult => ({ report: { parts: [{ text: 'I read it.' }], citations: [], unverified: [], warnings: [] }, proposals: [], questions: [], usage: null, startedOn: { at: '', toil: 't', toilUi: 't', adapter: 'codex', model: null, skills: [], tools: [], toilProject: { name: 'card-payments', fingerprint: null }, item: { id: PAY107.id, updated: null, fingerprint: 'f' }, prompt: 'p', fingerprint: null }, branch: null, ...extra });
     const queue = new AssignmentQueue({
       keeper: memoryKeeper(),
-      runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }], preferred: () => 'codex', run: (ctx) => new Promise<RunResult>((resolve) => runs.push({ ctx, resolve })) },
+      runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null, bare: null }], preferred: () => 'codex', run: (ctx) => new Promise<RunResult>((resolve) => runs.push({ ctx, resolve })) },
       items: () => ITEMS,
       repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }],
       apply: async (_a, p) => ok(p.command!),

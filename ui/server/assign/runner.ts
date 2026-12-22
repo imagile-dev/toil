@@ -35,7 +35,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, actorOf, refineOf, commitMessage, stepWord, worksInCode, writesPlan, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
 import { findingsFor } from '../../src/assign/checks.ts';
-import { AssignError, RunStopped, type RunContext, type RunResult, type Runner } from '../../src/assign/queue.ts';
+import { AssignError, RunStopped, bareFix, type RunContext, type RunResult, type Runner } from '../../src/assign/queue.ts';
 import type { Proposal } from '../../src/proposal.ts';
 import type { Execute, WorkItem } from '../../src/toil.ts';
 import { finish, writeCommands, type WriteCommand } from '../agents/answer.ts';
@@ -215,7 +215,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
 
   return {
     adapters(): AdapterChoice[] {
-      return o.host.adapterChoices().map((a) => ({ name: a.name, label: a.label, problem: a.problem, implement: a.sandbox }));
+      return o.host.adapterChoices().map((a) => ({ name: a.name, label: a.label, problem: a.problem, implement: a.sandbox, bare: a.bare }));
     },
     // The Toil project's own agent, else Settings' default, whichever can answer; null, and the person picks (#666).
     preferred: (toilProject) => {
@@ -239,6 +239,10 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       const storage = task?.storage ?? 'private';
       // The person's switch and their press, checked again where the run starts: the queue's own check is not the last one.
       if (code && !task?.sandbox) throw new RunStopped('error', `${stepWord(a.mode)} runs the project's own commands, and that is off for ${a.toilProject}.`, `Turn on "Let an agent build and test in a sandbox" for ${a.toilProject} under Settings, Toil projects, AI agents, then start the step again.`);
+      // An agent whose CLI has no sandbox here works without one only on its own switch, apart from the sandbox's (#730).
+      const choice = o.host.adapterChoices().find((c) => c.name === adapter);
+      const bare = code && choice?.sandbox != null && choice.bare != null;
+      if (bare && !task?.bare) throw new RunStopped('error', `${choice!.label} has no sandbox on this computer, and working without one is off for ${a.toilProject}.`, bareFix(choice!.label, a.toilProject));
       if (code && !a.consent) throw new RunStopped('error', `${stepWord(a.mode)} needs your yes on its own screen before each run.`, 'Start the step from its card on the board.');
 
       // toil's live reads for this run carry the assignment as their actor in the audit log.
@@ -264,7 +268,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       // What the folder already held when a Check starts (an Implement step's work, not yet committed): only what differs afterwards is Verify's doing.
       const before = a.mode === 'verify' && tree && o.git ? await o.git.change(tree) : null;
       let workspace: Workspace | null = null;
-      if (code && tree) workspace = workspaceFor({ worktree: tree.folder, dataDir: o.dataDir, toilProject: a.toilProject, program: o.host.cliPath(adapter) });
+      if (code && tree) workspace = { ...workspaceFor({ worktree: tree.folder, dataDir: o.dataDir, toilProject: a.toilProject, program: o.host.cliPath(adapter) }), ...(bare ? { bare: true } : {}) };
 
       // The steps that only read get Toil UI's own copy of the code to read, where it has one.
       const clones = !code && o.code && !a.rules?.length ? (await o.code.ownClones(a.toilProject).catch(() => ({ clones: [], notes: [] }))).clones : [];
@@ -306,7 +310,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       const readOpts = { code: clones.length > 0, place: storagePlace(storage, item), instructions };
       let modePrompt =
         code && tree
-          ? workPrompt(a.mode as 'implement' | 'verify', a.toilProject, item, now(), { repo: a.repo ?? '', branch: tree.branch, base: tree.base, instructions }, boundary)
+          ? workPrompt(a.mode as 'implement' | 'verify', a.toilProject, item, now(), { repo: a.repo ?? '', branch: tree.branch, base: tree.base, instructions, ...(bare ? { bare: true } : {}) }, boundary)
           : a.mode === 'refine'
             ? refinePrompt(a.toilProject, item, now(), boundary, { settings: refineOf(task), withPlan: planning, ...(await refineReading(item, shown.ok ? ((shown.data as { toilProject?: unknown } | null)?.toilProject ?? null) : null, data)), held: a.rules ?? null, interviewed: a.interviewed ?? [] }, readOpts)
             : readPrompt(a.mode as 'plan' | 'investigate', a.toilProject, item, now(), boundary, readOpts);
@@ -334,7 +338,8 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       ctx.started?.(startedOn);
       ctx.record({ kind: 'prompt', title: 'System prompt', detail: modePrompt.system });
       ctx.record({ kind: 'prompt', title: 'Task', detail: modePrompt.prompt });
-      if (workspace) ctx.record({ kind: 'note', title: 'The sandbox for this run', detail: [`Writes: ${workspace.root} and ${workspace.temp}`, `No reading under: ${workspace.deny.join(', ')}`, ...(workspace.allow.length ? [`Readable there all the same, so the agent's own program can run: ${workspace.allow.join(', ')}`] : []), 'Network and local ports: open'].join('\n') });
+      if (workspace?.bare) ctx.record({ kind: 'note', title: 'No sandbox for this run', detail: [`${choice!.bare}`, `File tools write only in: ${workspace.root} and ${workspace.temp}`, `File tools may not read or change: ${workspace.deny.join(', ')}`, 'Its commands are not held to any of that.', 'Network and local ports: open'].join('\n') });
+      else if (workspace) ctx.record({ kind: 'note', title: 'The sandbox for this run', detail: [`Writes: ${workspace.root} and ${workspace.temp}`, `No reading under: ${workspace.deny.join(', ')}`, ...(workspace.allow.length ? [`Readable there all the same, so the agent's own program can run: ${workspace.allow.join(', ')}`] : []), 'Network and local ports: open'].join('\n') });
 
       let text: string;
       let latest = '';

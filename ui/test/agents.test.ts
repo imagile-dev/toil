@@ -9,9 +9,10 @@ import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { readingOf } from '../src/rules.ts';
 import { noAgent } from '../server/agent.ts';
 import { finish, named, partial, partsOf, writeCommands } from '../server/agents/answer.ts';
-import { CLAUDE_WORK_TOOLS, claudeEnv, claudeRuntime, claudeToolName, zodShape } from '../server/agents/claude.ts';
+import { CLAUDE_BARE, CLAUDE_WORK_TOOLS, claudeEnv, claudeRuntime, claudeToolName, rulePath, zodShape } from '../server/agents/claude.ts';
 import { AgentError, findCli, shimScript } from '../server/agents/cli.ts';
 import { CODEX_FEATURES_OFF, CODEX_PROFILE, codexOverrides, codexRuntime, prepareCodexHome, TOIL_CODEX_CONFIG, toilCodexHome, TOKEN_ENV, userCodexHome } from '../server/agents/codex.ts';
+import { helperState, needsInstall, statusLines } from '../src/agent-install.tsx';
 import { copilotRuntime } from '../server/agents/copilot.ts';
 import { agentEnv } from '../server/agents/env.ts';
 import { AgentHost, type AgentHostOptions } from '../server/agents/host.ts';
@@ -19,7 +20,7 @@ import { answerMcp, McpGrants } from '../server/agents/mcp.ts';
 import { MAX_HISTORY_ANSWER, MAX_HISTORY_TURNS, promptFor, STARTERS, STYLE_RULE, systemPrompt, withHistory } from '../server/agents/prompts.ts';
 import { structureOf } from '../src/model/analysis.ts';
 import { THEME_VOICES } from '../server/agents/voices.ts';
-import { Latest, loadSdk, type Importer, type Runtime } from '../server/agents/runtime.ts';
+import { Latest, loadSdk, type Importer, type Runtime, type Workspace } from '../server/agents/runtime.ts';
 import { agentSettingsFile, checkAgentSettings, loadAgentSettings } from '../server/agents/settings.ts';
 import { cacheData, cacheTools, toilProjectReader, Ledger, LIVE_COMMANDS, liveTools, neverWrites, peopleTools, proposalTool, prTools, readinessTools, standupTool, worklogTool, type AgentData, type ToolSpec } from '../server/agents/tools.ts';
 import type { AgentRun } from '../src/model/worklog.ts';
@@ -1421,14 +1422,16 @@ describe('assignments on the agent host (#293)', () => {
   it("gives a task in a worktree Codex's shell inside a permission profile: write there, read nothing denied, network on (#697)", async () => {
     const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
     const stub = codexStub({ calls: [], chunks: ['done'] }, holder);
-    const { host } = hostFor('codex', stub.module, { serveTools: (tools) => holder.serve(tools), platform: 'darwin' });
+    const { host } = hostFor('codex', stub.module, { serveTools: (tools) => holder.serve(tools), platform: 'darwin', runtimes: [claudeRuntime('t'), copilotRuntime(), codexRuntime({ platform: 'darwin' })] });
     await host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined });
     // No sandbox mode is named: it would replace the profile. A read-only run still names one.
     expect(stub.seen.thread).toMatchObject({ workingDirectory: WORKSPACE.root, approvalPolicy: 'never', webSearchMode: 'disabled' });
     expect(stub.seen.thread).not.toHaveProperty('sandboxMode');
     expect(stub.seen.thread).not.toHaveProperty('networkAccessEnabled');
     const overrides = stub.seen.options!.configOverrides as string[];
-    expect(overrides).toEqual(codexOverrides('http://127.0.0.1:1/api/agent/mcp', WORKSPACE));
+    expect(overrides).toEqual(codexOverrides('http://127.0.0.1:1/api/agent/mcp', WORKSPACE, 'darwin'));
+    // On macOS the profile is the OS's own sandbox; no Windows sandbox is named.
+    expect(overrides.some((l) => l.startsWith('windows.'))).toBe(false);
     expect(overrides).toContain(`default_permissions="${CODEX_PROFILE}"`);
     expect(overrides).toContain(`permissions.${CODEX_PROFILE}.network.enabled=true`);
     const files = overrides.find((o) => o.startsWith(`permissions.${CODEX_PROFILE}.filesystem=`))!;
@@ -1458,7 +1461,7 @@ describe('assignments on the agent host (#293)', () => {
       filesystem: { allowWrite: [WORKSPACE.root, WORKSPACE.temp], denyRead: WORKSPACE.deny, allowRead: WORKSPACE.allow },
       network: { allowedDomains: ['*'], allowLocalBinding: true },
     });
-    const slashed = (p: string) => p.replace(/\\/g, '/');
+    const slashed = rulePath;
     expect(o.allowedTools).toEqual(expect.arrayContaining(['Bash', 'Read', `Edit(/${slashed(WORKSPACE.root)}/**)`, `Write(/${slashed(WORKSPACE.temp)}/**)`]));
     expect(o.allowedTools).not.toContain('Edit');
     expect(o.allowedTools).not.toContain('Write');
@@ -1473,15 +1476,71 @@ describe('assignments on the agent host (#293)', () => {
     expect(plain.seen.options).not.toHaveProperty('sandbox');
   });
 
-  it('refuses a workspace where no sandbox was checked: Copilot anywhere, and every adapter off macOS for now (#697)', async () => {
+  it("gives a task in a worktree on Windows the same profile, inside Codex's AppContainer sandbox (#730)", async () => {
+    const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
+    const stub = codexStub({ calls: [], chunks: ['done'] }, holder);
+    const { host } = hostFor('codex', stub.module, {
+      serveTools: (tools) => holder.serve(tools),
+      platform: 'win32',
+      runtimes: [claudeRuntime('t'), copilotRuntime(), codexRuntime({ platform: 'win32' })],
+      // A Windows PATH, and a codex.exe on it, as the CLI lookup there expects.
+      env: { Path: 'C:\\tools', USERPROFILE: 'C:\\Users\\you', CODEX_HOME: userCodex() },
+      isFile: (p) => p.toLowerCase() === 'c:\\tools\\codex.exe',
+    });
+    await host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined });
+    expect(stub.seen.thread).toMatchObject({ workingDirectory: WORKSPACE.root, approvalPolicy: 'never' });
+    expect(stub.seen.thread).not.toHaveProperty('sandboxMode');
+    const overrides = stub.seen.options!.configOverrides as string[];
+    expect(overrides).toEqual(codexOverrides('http://127.0.0.1:1/api/agent/mcp', WORKSPACE, 'win32'));
+    expect(overrides).toContain('windows.sandbox="mxc"');
+    expect(overrides).toContain(`default_permissions="${CODEX_PROFILE}"`);
+  });
+
+  it('refuses a workspace where no sandbox was checked: Copilot anywhere, Claude off macOS, Codex on Linux (#697, #730)', async () => {
     const mac = hostFor('copilot', copilotStub(SCRIPT).module, { platform: 'darwin' }).host;
     await expect(mac.task({ adapter: 'copilot', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/can't hold GitHub Copilot's own program to a sandbox/);
     expect(mac.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', true], ['copilot', false], ['codex', true]]);
-    for (const platform of ['linux', 'win32'] as const) {
-      const { host } = hostFor('codex', codexStub(SCRIPT, new McpGrants(() => 'x')).module, { platform });
-      expect(host.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', false], ['copilot', false], ['codex', false]]);
-      await expect(host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/only checked Codex's sandbox on macOS/);
-    }
+    const win = hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform: 'win32' }).host;
+    expect(win.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', false], ['copilot', false], ['codex', true]]);
+    expect(win.adapterChoices().find((a) => a.name === 'claude')!.sandbox).toBe("Claude Code has no sandbox on Windows, so Claude doesn't implement or verify on this computer.");
+    await expect(win.task({ adapter: 'claude', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/no sandbox on Windows/);
+    const { host } = hostFor('codex', codexStub(SCRIPT, new McpGrants(() => 'x')).module, { platform: 'linux' });
+    expect(host.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', false], ['copilot', false], ['codex', false]]);
+    await expect(host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/only checked Codex's sandbox on macOS and Windows/);
+  });
+
+  it('lets Claude work on Windows with no sandbox only when the run says so: its sandbox stays a problem, its bare sentence is offered (#730)', async () => {
+    const task = (host: AgentHost, workspace: Workspace) => host.task({ adapter: 'claude', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace, signal: new AbortController().signal, onText: () => undefined });
+    const stub = claudeStub({ calls: [], chunks: ['done'] });
+    // A Windows PATH with a claude.exe on it, as the CLI lookup there expects.
+    const win = hostFor('claude', stub.module, { platform: 'win32', env: { Path: 'C:\\tools', USERPROFILE: 'C:\\Users\\you' }, isFile: (p) => p.toLowerCase() === 'c:\\tools\\claude.exe' }).host;
+    const claude = win.adapterChoices().find((a) => a.name === 'claude')!;
+    expect(claude.sandbox).not.toBeNull();
+    expect(claude.bare).toBe(CLAUDE_BARE);
+    expect(win.adapterChoices().find((a) => a.name === 'codex')!.bare).toBeNull();
+    expect(win.adapterChoices().find((a) => a.name === 'copilot')!.bare).toBeNull();
+    await expect(task(win, WORKSPACE)).rejects.toThrow(/no sandbox on Windows/);
+    const bare = { root: join(base, 'PAY-W'), temp: join(base, 'PAY-W.tmp'), deny: [join(base, 'toil-home')], allow: [], bare: true };
+    await task(win, bare);
+    const o = stub.seen.options!;
+    expect(o).not.toHaveProperty('sandbox');
+    expect(o.tools).toEqual(CLAUDE_WORK_TOOLS);
+    expect(o.allowedTools).toEqual(expect.arrayContaining(['Bash', `Edit(/${rulePath(bare.root)}/**)`, `Write(/${rulePath(bare.temp)}/**)`]));
+    expect(o.disallowedTools).toEqual(expect.arrayContaining([`Read(/${rulePath(bare.deny[0]!)}/**)`, `Edit(/${rulePath(bare.deny[0]!)}/**)`]));
+    // On Windows a rule names the drive as `/c/`, which a `C:` path never would.
+    if (process.platform === 'win32') expect(o.allowedTools).toContainEqual(expect.stringMatching(/^Edit\(\/\/[a-z]\//));
+    for (const platform of ['darwin', 'linux'] as const) expect(hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform }).host.adapterChoices().find((a) => a.name === 'claude')!.bare).toBeNull();
+    // Linux has no way to run Claude bare, so a bare workspace is still refused there.
+    await expect(task(hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform: 'linux' }).host, { ...bare, deny: [] })).rejects.toThrow(/only checked Claude Code's sandbox on macOS/);
+    // Where Claude Code's own sandbox holds, a run that asks to go without one keeps it all the same.
+    const macStub = claudeStub({ calls: [], chunks: ['done'] });
+    await task(hostFor('claude', macStub.module, { platform: 'darwin' }).host, { ...bare, deny: [] });
+    expect(macStub.seen.options!.sandbox).toMatchObject({ enabled: true, failIfUnavailable: true });
+  });
+
+  it('writes a permission rule path with the drive as Claude Code matches it (#730)', () => {
+    expect(rulePath('C:\\a\\b')).toBe('/c/a/b');
+    expect(rulePath('/Users/x')).toBe('/Users/x');
   });
 
   it('records the model Settings gave the adapter when the run starts, so even a run that fails still names it (#318, seen live)', async () => {
@@ -1524,7 +1583,7 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
   const TASK = { planStorage: null, sandbox: true, instructions: 'Run npm test.', instructionsAt: FIXTURE_NOW, storage: 'private' as const };
 
   /** One step on a real clone of a real repository, with a stubbed Codex doing `act` in the folder it is started in, and Toil UI's real git around it. */
-  const stepWith = async (act: (worktree: string) => void, over: { mode?: 'implement' | 'verify'; task?: typeof TASK; consent?: boolean; text?: string; calls?: Script['calls'] } = {}) => {
+  const stepWith = async (act: (worktree: string) => void, over: { mode?: 'implement' | 'verify'; task?: typeof TASK; consent?: boolean; text?: string; calls?: Script['calls']; noSandbox?: boolean } = {}) => {
     const source = mkdtempSync(join(folder, 'task-source-'));
     git(source, 'init', '-q', '-b', 'main');
     writeFileSync(join(source, 'README.md'), 'one\n');
@@ -1552,7 +1611,16 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
         };
       }
     }
-    const { host, dataDir } = hostFor('codex', { Codex }, { serveTools: (tools) => holder.serve(tools), platform: 'darwin' });
+    const real = hostFor('codex', { Codex }, { serveTools: (tools) => holder.serve(tools), platform: 'darwin' });
+    const { dataDir } = real;
+    // A CLI with no sandbox here (Claude on Windows, #730) is played by this one: the choices say so, and what the run hands the host is kept.
+    const asked: Array<{ bare: boolean | undefined }> = [];
+    const host = over.noSandbox
+      ? Object.assign(Object.create(real.host) as AgentHost, {
+          adapterChoices: () => real.host.adapterChoices().map((c) => (c.name === 'codex' ? { ...c, label: 'Claude', sandbox: 'No sandbox here.', bare: 'Nothing holds its commands.' } : c)),
+          task: (t: Parameters<AgentHost['task']>[0]) => (asked.push({ bare: t.workspace?.bare }), real.host.task(t)),
+        })
+      : real.host;
     // git commits as the person: a global config of the test's own stands in for theirs.
     const config = join(mkdtempSync(join(folder, 'task-gitconfig-')), 'config');
     writeFileSync(config, '[user]\n\tname = Test Person\n\temail = you@example.com\n[commit]\n\tgpgsign = false\n');
@@ -1570,7 +1638,7 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     const result = await runner.run({ assignment: a, item, signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`), worktree: (w) => void (worktree = w) });
     /** Another step on the same task, in the same data folder: the agent acts as it did the first time. */
     const next = (mode: 'implement' | 'verify') => runner.run({ assignment: { ...a, id: 'abc12345-0000-0000-0000-000000000003', mode } as Assignment, item, signal: new AbortController().signal, record: () => undefined });
-    return { result, seen, source, dataDir, actions, item, lines, next, a: { ...a, branch: result.branch, worktree } as Assignment };
+    return { result, seen, source, dataDir, actions, item, lines, next, asked, a: { ...a, branch: result.branch, worktree } as Assignment };
   };
 
   it("works in a worktree of Toil UI's own clone, on the item's branch, and shows the change as a diff Toil UI staged itself", async () => {
@@ -1616,6 +1684,9 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     const admin = gitDirOf(old, cloneFolder(dataDir, 'card-payments', 'payments-core'))!;
     // A git set to write relative pointers leaves one no prefix can match: the move writes both pointers afresh.
     writeFileSync(join(admin, 'gitdir'), `${relative(admin, join(old, '.git')).replace(/\\/g, '/')}\n`);
+    // The worktree's .git as Git for Windows leaves it, hidden, which Windows won't let a write replace (#730). The step
+    // above rewrote it without the mark; a task whose step never got that far keeps git's own.
+    if (process.platform === 'win32') expect(spawnSync('attrib', ['+h', join(old, '.git')]).status).toBe(0);
     mkdirSync(join(dataDir, 'plans', 'card-payments', 'PAY-107'), { recursive: true });
     writeFileSync(join(dataDir, 'plans', 'card-payments', 'PAY-107', 'plan.md'), 'the plan\n');
     // A destination already taken moves nothing at all, the folders checked before it included.
@@ -1639,6 +1710,33 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     expect(readFileSync(join(folder, 'README.md'), 'utf8')).toBe('one\ntwo\n');
     // The same name again, or one that reads the same on disk, is no move.
     expect(moveProjectCode(dataDir, 'cards', 'cards')('/x')).toBe('/x');
+  }, 30_000);
+
+  it("points every other worktree at a renamed Toil project when one task's .git can't be written, and says which (#730)", async () => {
+    const { dataDir, a } = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\n'));
+    const old = worktreeFolder(dataDir, 'card-payments', 'payments-core', 'PAY-107');
+    // An agent's command left a folder where the pointer file goes: it is replaced like a file.
+    rmSync(join(old, '.git'), { force: true });
+    mkdirSync(join(old, '.git', 'stray'), { recursive: true });
+    const said: string[] = [];
+    const path = moveProjectCode(dataDir, 'card-payments', 'cards', (p) => said.push(p));
+    const folder = worktreeFolder(dataDir, 'cards', 'payments-core', 'PAY-107');
+    expect(said).toEqual([]);
+    expect(realpathSync(path(a.worktree!.folder))).toBe(realpathSync(folder));
+    expect(gitDirOf(folder, cloneFolder(dataDir, 'cards', 'payments-core'))).not.toBeNull();
+  }, 30_000);
+
+  it('refuses a step on an agent with no sandbox here while its own switch is off, and runs it without one when a person turned it on (#730)', async () => {
+    await expect(stepWith(() => undefined, { noSandbox: true })).rejects.toMatchObject({ reason: 'error', message: expect.stringMatching(/has no sandbox on this computer, and working without one is off for card-payments/), fix: expect.stringContaining('Turn on "Let Claude build and test without a sandbox" for card-payments under Settings, Toil projects, AI agents') });
+    // The sandbox switch alone is not that yes.
+    const on = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'), { noSandbox: true, task: { ...TASK, bare: true } as typeof TASK });
+    expect(on.asked).toEqual([{ bare: true }]);
+    expect(on.lines).toContain('note: No sandbox for this run');
+    expect(on.lines).not.toContain('note: The sandbox for this run');
+    // A sandboxed run never says it has none.
+    const plain = await stepWith(() => undefined, {});
+    expect(plain.asked).toEqual([]);
+    expect(plain.lines).toContain('note: The sandbox for this run');
   }, 30_000);
 
   it("refuses the commit when the folder changed after the card read it, and names a file the diff can't show", async () => {
@@ -1740,6 +1838,17 @@ describe('switching agent within a chat (#344)', () => {
     // A CLI that can't be found is Fix, not Install.
     const noCli = twoAdapters({ isFile: () => false }).host.adapterOptions();
     expect(noCli.options.find((o) => o.name === 'codex')).toMatchObject({ ready: false, action: 'fix' });
+    // A Codex found but with no sign-in Toil UI's own Codex home can use (one kept in the OS credential store) is Fix, saying why, not Ready (#730).
+    const signedOut = mkdtempSync(join(folder, 'codex-keyring-'));
+    const keyring = twoAdapters({ env: { PATH: '/usr/bin', HOME: '/home/you', CODEX_HOME: signedOut } }).host;
+    expect(keyring.adapterOptions().options.find((o) => o.name === 'codex')).toMatchObject({ ready: false, action: 'fix', problem: `Toil UI runs Codex in a Codex home of its own and signs in with your Codex's auth.json, but there is none at ${join(signedOut, 'auth.json')}.` });
+    const status = keyring.status().adapters.find((a) => a.name === 'codex')!;
+    expect(status.cli.path).not.toBeNull();
+    expect(helperState(status)).toBe('fix');
+    expect(statusLines(status)[1]).toMatch(/there is none at .*codex login/);
+    expect(needsInstall(status)).toBe(false);
+    // An API key in the env signs in without the file.
+    expect(twoAdapters({ env: { PATH: '/usr/bin', HOME: '/home/you', CODEX_HOME: signedOut, CODEX_API_KEY: 'sk-own' } }).host.adapterOptions().options.find((o) => o.name === 'codex')).toMatchObject({ ready: true });
   });
 
   it('keeps each adapter\'s model and CLI path in settings, the chosen one\'s in step with model and cliPath, and loads a file from before', () => {

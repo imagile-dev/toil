@@ -155,7 +155,7 @@ describe('a run that stopped on a question', () => {
     expect((within(aside).getByRole('textbox', { name: 'Your answer' }) as HTMLInputElement).value).toBe('');
   }, 20_000);
 
-  it('shows the question, its answers as buttons that fill the field, and Send, which says the agent starts again in its sandbox', async () => {
+  it('shows the question, its answers as buttons that fill the field, and Send, which says the agent starts again as agreed', async () => {
     const base = fixtureAssignments({ delay: 0 });
     const sent: Array<[string, string]> = [];
     const api: AssignmentsApi = { ...base, answer: async (id, text) => (sent.push([id, text]), base.answer!(id, text)) };
@@ -175,7 +175,7 @@ describe('a run that stopped on a question', () => {
     // What Send starts is in its tooltip, not in a sentence beside it (principle 11).
     expect(ask.textContent).not.toContain('Sending your answer starts');
     await user.hover(send);
-    expect((await screen.findByRole('tooltip', undefined, { timeout: 3000 })).textContent).toBe('Sending your answer starts Codex again, in its sandbox.');
+    expect((await screen.findByRole('tooltip', undefined, { timeout: 3000 })).textContent).toBe('Sending your answer starts Codex again, as you agreed before this run.');
     await user.click(send);
     await waitFor(() => expect(sent).toEqual([[SAMPLE_IDS.ask, 'Try once more, then fail']]));
     // The same assignment runs again; the question and its answer stay on the record, one step in.

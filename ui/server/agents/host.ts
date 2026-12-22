@@ -72,10 +72,12 @@ export interface TaskRequest {
 }
 
 /** Why a runtime can't hold a task to its folder on this OS, or null when its CLI's own sandbox can (#697). */
-export function sandboxProblem(runtime: Pick<Runtime, 'label' | 'sandbox'> | undefined, platform: NodeJS.Platform): string | null {
+export function sandboxProblem(runtime: Pick<Runtime, 'label' | 'sandbox' | 'bare'> | undefined, platform: NodeJS.Platform, bare = false): string | null {
   if (!runtime) return 'Toil UI has no such adapter.';
   if (!runtime.sandbox) return `Toil UI can't hold ${runtime.label}'s own program to a sandbox, so ${runtime.label} doesn't implement or verify.`;
-  return runtime.sandbox(platform);
+  const problem = runtime.sandbox(platform);
+  // A person's separate switch lets a CLI with no sandbox on this OS work without one (#730); the run says so.
+  return problem !== null && bare && runtime.bare?.(platform) ? null : problem;
 }
 
 /** One run, as `once` takes it. */
@@ -164,6 +166,8 @@ export interface AdapterStatus {
   tested: string;
   /** The CLI this adapter would start, or why there is none. */
   cli: { path: string | null; problem: string | null; fix: string | null };
+  /** Why the CLI it found couldn't sign in for Toil UI (Codex with no sign-in it can use, #730), when that can be told before a run. */
+  signIn?: { problem: string; fix: string } | null;
   /** Claude only: the endpoints it can be pointed at. */
   endpoints: readonly string[];
   /** The model it runs with (#344), or null for its CLI's default. */
@@ -226,7 +230,7 @@ export class AgentHost implements Agent {
   private guideTurns = 0;
 
   constructor(private readonly o: AgentHostOptions) {
-    this.runtimes = o.runtimes ?? [claudeRuntime(o.version), copilotRuntime(), codexRuntime()];
+    this.runtimes = o.runtimes ?? [claudeRuntime(o.version), copilotRuntime(), codexRuntime({ platform: o.platform })];
     this.ledger = o.ledger ?? memoryLedger();
     this.writes = writeCommands(o.registry);
     try {
@@ -530,22 +534,24 @@ export class AgentHost implements Agent {
   async task(t: TaskRequest): Promise<{ text: string; usage: AnswerUsage; model: string | null }> {
     const runtime = this.runtimes.find((r) => r.name === t.adapter);
     if (!runtime) throw new AgentError(`Toil UI has no ${t.adapter} adapter.`, 'Choose claude, copilot or codex.');
-    const refused = t.workspace ? sandboxProblem(runtime, this.o.platform ?? process.platform) : null;
+    const refused = t.workspace ? sandboxProblem(runtime, this.o.platform ?? process.platform, t.workspace?.bare === true) : null;
     if (refused) throw new AgentError(refused, 'Choose an agent the dialog offers for this step.');
+    // Going without a sandbox is only for a CLI that has none here: where its own sandbox holds, the run keeps it (#730).
+    const platform = this.o.platform ?? process.platform;
+    const workspace = t.workspace?.bare && runtime.sandbox?.(platform) === null ? { ...t.workspace, bare: false } : t.workspace;
     const model = modelOf(this.settings, runtime.name);
-    const { text, usage } = await this.once({ ...t, runtime, turn: { id: t.chat, turn: 1 } });
+    const { text, usage } = await this.once({ ...t, workspace, runtime, turn: { id: t.chat, turn: 1 } });
     return { text, usage, model };
   }
 
   /** The adapters, for the Assign dialog: whether each can run here, and why it can't work in a sandboxed folder (implement and verify), or null when it can. */
-  adapterChoices(): Array<{ name: AdapterName; label: string; model: string | null; problem: string | null; sandbox: string | null }> {
-    return this.adapterOptions().options.map((a) => ({
-      name: a.name as AdapterName,
-      label: a.label,
-      model: a.model,
-      problem: a.problem,
-      sandbox: sandboxProblem(this.runtimes.find((r) => r.name === a.name), this.o.platform ?? process.platform),
-    }));
+  adapterChoices(): Array<{ name: AdapterName; label: string; model: string | null; problem: string | null; sandbox: string | null; bare: string | null }> {
+    const platform = this.o.platform ?? process.platform;
+    return this.adapterOptions().options.map((a) => {
+      const runtime = this.runtimes.find((r) => r.name === a.name);
+      const sandbox = sandboxProblem(runtime, platform);
+      return { name: a.name as AdapterName, label: a.label, model: a.model, problem: a.problem, sandbox, bare: sandbox === null ? null : (runtime?.bare?.(platform) ?? null) };
+    });
   }
 
   /**
@@ -559,6 +565,7 @@ export class AgentHost implements Agent {
         return { name: a.name, label: a.label, model: a.model, ready: false, problem: `The ${a.label} adapter needs ${a.package}, which isn't installed beside Toil UI.`, fix: a.install.argv ? `Press Install under Settings, Agent: it runs ${a.install.command}` : (a.install.fix ?? null), action: 'install' };
       }
       if (a.cli.problem) return { name: a.name, label: a.label, model: a.model, ready: false, problem: a.cli.problem, fix: a.cli.fix, action: 'fix' };
+      if (a.signIn) return { name: a.name, label: a.label, model: a.model, ready: false, problem: a.signIn.problem, fix: a.signIn.fix, action: 'fix' };
       return { name: a.name, label: a.label, model: a.model, ready: true, problem: null, fix: null, action: null };
     });
     return { chosen: this.chosen, options };
@@ -807,7 +814,8 @@ export class AgentHost implements Agent {
       // A skipped optional dependency is each SDK's own copy of its CLI, which Toil UI never starts: worth saying, never a failure.
       if (has && r.name === 'claude' && !installed(`${r.package}-${this.o.platform ?? process.platform}-${process.arch}`)) notes.push(`${r.package}'s bundled Claude Code isn't installed (an optional dependency npm skipped). Toil UI doesn't need it: it starts the claude it finds.`);
       if (has && version && version !== tested) notes.push(`${r.package} ${version} is installed; Toil UI was tested with ${tested}.`);
-      return { name: r.name, label: r.label, package: r.package, installed: has, version, tested, cli, endpoints: r.name === 'claude' ? ENDPOINTS : [], model: modelOf(this.settings, r.name), install: this.installPlan(r.name), notes };
+      const signIn = cli.path && r.signIn ? r.signIn(env, this.o.platform ?? process.platform) : null;
+      return { name: r.name, label: r.label, package: r.package, installed: has, version, tested, cli, signIn, endpoints: r.name === 'claude' ? ENDPOINTS : [], model: modelOf(this.settings, r.name), install: this.installPlan(r.name), notes };
     });
     return { settings: { ...this.settings }, problem: this.problem, adapters, kind: this.kind };
   }

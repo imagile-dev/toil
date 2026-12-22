@@ -66,9 +66,9 @@ function service(toil: ReturnType<typeof fakeToil>, file?: unknown) {
 describe("a toil project's step settings, read", () => {
   it("are the toil project's, with the sandbox off and every default where nothing is saved", async () => {
     const { svc } = service(fakeToil());
-    expect(await svc.read('card-payments')).toEqual({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE, refineLabel: null, storage: 'repo' });
+    expect(await svc.read('card-payments')).toEqual({ planStorage: null, sandbox: false, bare: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE, refineLabel: null, storage: 'repo' });
     const { svc: saved } = service(fakeToil({ planStorage: 'item', instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', withPlan: false, label: 'needs-detail' } }));
-    expect(await saved.read('card-payments')).toEqual({ planStorage: 'item', sandbox: false, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', withPlan: false }, refineLabel: 'needs-detail', storage: 'item' });
+    expect(await saved.read('card-payments')).toEqual({ planStorage: 'item', sandbox: false, bare: false, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', withPlan: false }, refineLabel: 'needs-detail', storage: 'item' });
   });
 
   it("say toil's own error when toil can't read the toil project, never the defaults", async () => {
@@ -86,6 +86,16 @@ describe("a toil project's step settings, read", () => {
     expect(waitingWords(task.waiting!)).toEqual(['where plans are kept', 'how items are refined']);
   });
 
+  it('keep the no-sandbox switch apart from the sandbox, and only the word true turns it on (#730)', async () => {
+    const { svc, kept } = service(fakeToil(), { version: 1, projects: { settlement: { bare: 'yes', sandbox: true } } });
+    expect(await svc.read('settlement')).toMatchObject({ sandbox: true, bare: false });
+    expect(await svc.save('settlement', { bare: true })).toMatchObject({ sandbox: true, bare: true });
+    expect(kept()).toEqual({ settlement: { sandbox: true, bare: true } });
+    expect(await svc.save('settlement', { sandbox: false })).toMatchObject({ sandbox: false, bare: true });
+    expect(await svc.save('settlement', { bare: false })).toMatchObject({ bare: false });
+    expect(kept()).toEqual({});
+  });
+
   it('read a file saved before the id was refine, and a label no tracker takes as none', async () => {
     const { svc } = service(fakeToil(), { version: 1, projects: { 'card-payments': { clarify: { guide: 'Ask about money.', withPlan: false }, clarificationLabel: 'needs-detail' }, settlement: { refineLabel: 'ask owner', sandbox: 'yes' } } });
     expect((await svc.read('card-payments')).waiting).toEqual({ guide: 'Ask about money.', withPlan: false, refineLabel: 'needs-detail' });
@@ -97,7 +107,7 @@ describe("a toil project's step settings, read", () => {
   it('survive a broken file as the defaults, with the sandbox off', async () => {
     const dataDir = mkdtempSync(join(folder, 'broken-'));
     writeFileSync(taskSettingsFile(dataDir), '{ not json');
-    expect(new TaskSettingsStore(dataDir).get('card-payments')).toEqual({ sandbox: false, old: {} });
+    expect(new TaskSettingsStore(dataDir).get('card-payments')).toEqual({ sandbox: false, bare: false, old: {} });
   });
 });
 
@@ -140,6 +150,7 @@ describe("a toil project's step settings, saved", () => {
     const toil = fakeToil();
     const { svc } = service(toil);
     await expect(svc.save('card-payments', { sandbox: 'true' })).rejects.toThrow('sandbox is true or false.');
+    await expect(svc.save('card-payments', { bare: 'true' })).rejects.toThrow('bare is true or false.');
     await expect(svc.save('card-payments', { planStorage: 'cloud' })).rejects.toThrow(/where plans are kept/);
     await expect(svc.save('card-payments', { refine: { withPlan: 'no' } })).rejects.toThrow('withPlan is true or false.');
     await expect(svc.save('card-payments', { refineLabel: 7 })).rejects.toThrow('refineLabel is text, or null for the default.');

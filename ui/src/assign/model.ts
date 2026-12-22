@@ -86,12 +86,12 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
   implement: {
     label: 'Implement',
     does: "Builds the item from its latest plan in a git worktree of its own, on the branch toil/<key>, and runs the project's build and tests with its own tools.",
-    changes: 'Only that worktree, inside a sandbox. Committing, pushing and opening a code review wait for your press.',
+    changes: 'Only that worktree; the screen before each run says what its commands can reach. Committing, pushing and opening a code review wait for your press.',
   },
   verify: {
     label: 'Verify',
     does: 'Builds, tests and tries out what the branch holds, in the same worktree, and reports what it found and what to check by hand.',
-    changes: 'Only that worktree, inside a sandbox. It is asked to change no source file.',
+    changes: 'Only that worktree; the screen before each run says what its commands can reach. It is asked to change no source file.',
   },
 };
 
@@ -118,12 +118,12 @@ const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: str
   implement: {
     label: 'Implement',
     does: "Builds the item from its latest plan in a separate copy of the Toil project's code, on a branch of its own, and runs the project's build and tests itself.",
-    changes: 'Only that copy, inside a sandbox. Committing, pushing and opening a code review each wait for your press.',
+    changes: 'Only that copy; the screen before each run says what its commands can reach. Committing, pushing and opening a code review each wait for your press.',
   },
   verify: {
     label: 'Verify',
     does: 'Builds, tests and tries out what the branch holds, in the same copy, and says what it found and what to check by hand.',
-    changes: 'Only that copy, inside a sandbox. It is asked to change no source file.',
+    changes: 'Only that copy; the screen before each run says what its commands can reach. It is asked to change no source file.',
   },
 };
 
@@ -293,6 +293,8 @@ export interface TaskSettings {
   planStorage: PlanStorage | null;
   /** Whether Implement and Verify may run here at all: a person's standing yes to the sandbox, off until they give it. */
   sandbox: boolean;
+  /** A person's separate yes to an agent that works with no sandbox where its CLI has none (Claude on Windows). Off until they give it; absent from an older server, which reads as off. */
+  bare?: boolean;
   /** The project instructions a person saved (how to build, test, lint and try the project out), or null. They reach an agent as its instructions. */
   instructions: string | null;
   /** When they were last saved. */
@@ -427,6 +429,13 @@ export const SANDBOX_CONSENT = [
   'The agent runs commands on this computer: the project\'s build, tests and anything else it decides it needs.',
   'It can change files only inside the task\'s own folder and its temporary folder. It can read other files on this computer, but not toil\'s or Toil UI\'s own settings, nor the passwords this computer keeps.',
   'It can use the network and local ports, so it can install packages and start the app. Once you start the run, what it reaches on the network is your responsibility.',
+] as const;
+
+/** The same, for a run with no sandbox (Claude on Windows, #730): what the screen says in place of SANDBOX_CONSENT, which would claim a hold nothing here keeps. */
+export const BARE_CONSENT = [
+  'The agent runs commands on this computer: the project\'s build, tests and anything else it decides it needs.',
+  'Its file tools change files only in the task\'s own folder and its temporary folder, and can\'t read toil\'s or Toil UI\'s own files. Its commands are not held at all: they run as you and can read and change anything your account can, your sign-ins included, and Toil UI\'s own key, with which a command can act in Toil UI as you, writes included.',
+  'It can use the network and local ports. Once you start the run, what it reaches is your responsibility.',
 ] as const;
 
 /**
@@ -616,6 +625,8 @@ export interface AdapterChoice {
   problem: string | null;
   /** Why it can't implement or verify here (its CLI has no sandbox Toil UI can hold it to on this computer), or null when it can. */
   implement: string | null;
+  /** Where it can't implement or verify in a sandbox: what is open if a person lets it work with none, or null when it can't work that way here. Absent from an older server. */
+  bare: string | null;
 }
 
 /** A toil project repository a task can work in: Toil UI has, or can make, its own clone of it. */

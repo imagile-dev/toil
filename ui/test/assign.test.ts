@@ -37,9 +37,9 @@ const ITEMS = cards.items;
 const item = (id: string) => ITEMS.find((i) => i.id === id)!;
 
 const ADAPTERS: AdapterChoice[] = [
-  { name: 'claude', label: 'Claude', problem: null, implement: 'Claude cannot take implement mode.' },
-  { name: 'copilot', label: 'GitHub Copilot', problem: 'Not installed.', implement: 'no' },
-  { name: 'codex', label: 'Codex', problem: null, implement: null },
+  { name: 'claude', label: 'Claude', problem: null, implement: 'Claude cannot take implement mode.', bare: null },
+  { name: 'copilot', label: 'GitHub Copilot', problem: 'Not installed.', implement: 'no', bare: null },
+  { name: 'codex', label: 'Codex', problem: null, implement: null, bare: null },
 ];
 
 const ok = (command: string): Envelope => ({ ok: true, data: {}, error: null, meta: { command, durationMs: 0, version: 't', contractVersion: 1 } }) as unknown as Envelope;

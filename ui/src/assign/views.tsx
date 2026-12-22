@@ -24,7 +24,7 @@ import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { ADAPTER_LABEL, addUp, usageParts } from '../model-usage.ts';
 import type { PersonEntry } from '../model/people.ts';
 import type { WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, refineOf, pending, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, stepWord, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
+import { ADAPTER_NAME, BARE_CONSENT, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, refineOf, pending, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, stepWord, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
 import { HELP, helpHref } from '../help.ts';
 import { ExternalLink } from '../components/external-link.tsx';
 import { stepLabel } from './card.ts';
@@ -264,8 +264,11 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const code = worksInCode(mode);
   const info = modeInfo(mode, plain.on);
   const choice = list.adapters.find((a) => a.name === adapter);
+  // An agent whose CLI has no sandbox here may still work, without one, once a person has turned that on for this toil project (#730).
+  const blocked = (a: { implement: string | null; bare?: string | null }) => a.implement !== null && !(a.bare != null && list.task?.bare === true);
+  const bareRun = code && choice != null && choice.implement !== null && !blocked(choice);
   // Straight to the yes where a next-step button already settled the rest; `skipped` says the findings weren't on screen yet.
-  const [asking, setAsking] = useState(() => direct && !start && code && adapter !== null && !choice?.problem && !choice?.implement && workIn !== null);
+  const [asking, setAsking] = useState(() => direct && !start && code && adapter !== null && !choice?.problem && !(choice && blocked(choice)) && workIn !== null);
   const [skipped, setSkipped] = useState(asking);
   const { findings, error: findingsError, checked, again } = useFindings(item.id, mode, code ? workIn : null, start, mode === 'refine' ? withPlan : undefined);
   // Clone, from a finding that offers it: the same call the Classify view's offer makes, then the findings are read again.
@@ -297,7 +300,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   // A Plan already queued for the item, which a Refine that plans would make needless: offered to take off, on by default.
   const queuedPlan = mode === 'refine' && withPlan && !start ? (shown.find((f) => f.kind === 'planned' && f.run)?.run ?? null) : null;
   const [dropPlan, setDropPlan] = useState(true);
-  const codeOff = code ? (choice?.implement ?? (list.repos.length ? null : `${toilProject.name} lists no repository Toil UI can copy, so there is no code to work in. Add one under Settings, Toil projects.`)) : null;
+  const codeOff = code ? ((choice && blocked(choice) ? choice.implement : null) ?? (list.repos.length ? null : `${toilProject.name} lists no repository Toil UI can copy, so there is no code to work in. Add one under Settings, Toil projects.`)) : null;
   const waiting = Boolean(api?.findings) && !checked && !findingsError;
   const canSend = Boolean(api && !api.disabled && adapter !== null && !choice?.problem && !codeOff && !sandboxOff && !stopped && !waiting && !busy && (!code || workIn !== null));
   const whole = byId.get(item.id);
@@ -436,8 +439,13 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
             {codeOff}
           </p>
         )}
+        {bareRun && (
+          <p className="failure" data-bare-warning="">
+            <strong>No sandbox.</strong> {choice?.bare}
+          </p>
+        )}
         <ul className="assign-consent" aria-label="What the agent can and cannot reach">
-          {SANDBOX_CONSENT.map((line) => (
+          {(bareRun ? BARE_CONSENT : SANDBOX_CONSENT).map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
@@ -456,7 +464,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         <div className="assign-actions assign-actions--sticky">
           <Button type="submit" className="btn btn--accent" isDisabled={!canSend} data-consent-start="">
             <AgentMark />
-            {busy ? 'Starting…' : 'Start in the sandbox'}
+            {busy ? 'Starting…' : bareRun ? 'Start without a sandbox' : 'Start in the sandbox'}
           </Button>
           {skipped ? (
             <Button className="btn" onPress={close} isDisabled={busy}>
@@ -540,10 +548,10 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           <Label>{plain.pw('Adapter', 'Which AI agent')}</Label>
           {list.adapters.map((a) => (
             // An agent that can't run this step can't be chosen for it, and says so in a line (#697), with the server's own reason on hover, as for one not installed: the machine's setup, a quiet note with the detail in Settings.
-            <Radio key={a.name} value={a.name} className="agent-choice" isDisabled={a.problem !== null || (code && a.implement !== null)}>
+            <Radio key={a.name} value={a.name} className="agent-choice" isDisabled={a.problem !== null || (code && blocked(a))}>
               <strong>{a.label}</strong>
-              <span className={a.problem || (code && a.implement) ? 'agent-missing' : 'note'} title={a.problem ?? (code && a.implement ? a.implement : undefined)}>
-                {a.problem ? 'Not set up' : code && a.implement ? "Can't implement or verify on this computer yet." : a.implement ? 'Refine, plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
+              <span className={a.problem || (code && blocked(a)) ? 'agent-missing' : 'note'} title={a.problem ?? (code && blocked(a) ? (a.bare != null ? `Turn on "Let ${a.label} build and test without a sandbox" for ${toilProject.name} under Settings, Toil projects, AI agents.` : a.implement!) : undefined)}>
+                {a.problem ? 'Not set up' : code && blocked(a) ? (a.bare != null ? 'Needs its no-sandbox switch turned on for this Toil project.' : "Can't implement or verify on this computer yet.") : code && a.implement ? 'Runs without a sandbox on this computer.' : a.implement ? 'Refine, plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
               </span>
             </Radio>
           ))}

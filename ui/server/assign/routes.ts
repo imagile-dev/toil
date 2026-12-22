@@ -130,7 +130,7 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
     case 'POST assignments/task': {
       if (!control.saveTask) throw new AssignError("The sample's agent settings can't be changed.", 'Start toil-ui without --sample to set your own.', 404);
       const body = await h.readJson(req);
-      if (typeof body.toilProject !== 'string' || !body.toilProject) throw new AssignError('Name the Toil project.', 'Send { "toilProject": "<name>", "planStorage": "repo" | "item" | "private", "sandbox": true | false, "instructions": "<text>" }, with only what changes.');
+      if (typeof body.toilProject !== 'string' || !body.toilProject) throw new AssignError('Name the Toil project.', 'Send { "toilProject": "<name>", "planStorage": "repo" | "item" | "private", "sandbox": true | false, "bare": true | false, "instructions": "<text>" }, with only what changes.');
       h.json(res, 200, await control.saveTask(body.toilProject, body));
       return true;
     }

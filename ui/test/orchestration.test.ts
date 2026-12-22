@@ -6,6 +6,7 @@
  * CLI or calls a model; the runs through a stubbed SDK and a real git are in
  * agents.test.ts.
  */
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
@@ -26,8 +27,8 @@ import { findPlan, keepPrivately, latestPrivate, planWorkspace, plansDir, readRe
 import { defang, draftInstructionsPrompt, draftedInstructions, modePromptText, readPrompt, splitPlan, withContext, workPrompt } from '../server/assign/prompts.ts';
 import { browserProfiles, credentialStores, ownFiles, programEntry, signInFiles, workspaceFor } from '../server/assign/sandbox.ts';
 import { CLAUDE_TASK_ENV } from '../server/agents/claude.ts';
-import { CODEX_SHELL_ENV_EXCLUDE, codexProfile } from '../server/agents/codex.ts';
-import { gitDirOf, taskBranch, worktreeFolder, worktreeTemp, parseStatus, unshownIn } from '../server/git.ts';
+import { CODEX_SHELL_ENV_EXCLUDE, CODEX_WINDOWS_SANDBOX, codexOverrides, codexProfile, codexRuntime } from '../server/agents/codex.ts';
+import { TASK_BRANCH_MAX, TASK_FOLDER_MAX, gitDirOf, serverGit, taskBranch, worktreeFolder, worktreeTemp, parseStatus, unshownIn, type Worktree } from '../server/git.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'toil-ui-orchestration-'));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
@@ -414,6 +415,24 @@ describe("a run's sandbox", () => {
     expect(CLAUDE_TASK_ENV).toEqual({ CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' });
   });
 
+  it("holds a Codex task on Windows to its AppContainer sandbox, named outright, and to nothing else elsewhere (#730)", () => {
+    const w = { root: 'C:\\data\\cache\\worktrees\\p\\r\\gh-1', temp: 'C:\\data\\cache\\t\\gh-1', deny: ['C:\\Users\\you\\.toil'], allow: [] };
+    const win = codexOverrides('http://127.0.0.1:1/mcp', w, 'win32');
+    expect(CODEX_WINDOWS_SANDBOX).toBe('windows.sandbox="mxc"');
+    expect(win).toContain(CODEX_WINDOWS_SANDBOX);
+    // The profile is the same one macOS gets, with the backslashed paths quoted as TOML strings.
+    expect(win).toEqual(expect.arrayContaining(codexProfile(w)));
+    expect(win.join('\n')).toContain(`${JSON.stringify(w.root)}="write"`);
+    // Only a task in a worktree runs the shell; a run that only reads names no sandbox of Windows' at all.
+    expect(codexOverrides('http://127.0.0.1:1/mcp', null, 'win32').some((l) => l.startsWith('windows.'))).toBe(false);
+    for (const platform of ['darwin', 'linux'] as const) expect(codexOverrides('http://127.0.0.1:1/mcp', w, platform).some((l) => l.startsWith('windows.'))).toBe(false);
+    // Implement and verify are open to Codex on macOS and Windows, and still closed on Linux.
+    const runtime = codexRuntime();
+    expect(runtime.sandbox!('win32')).toBeNull();
+    expect(runtime.sandbox!('darwin')).toBeNull();
+    expect(runtime.sandbox!('linux')).toMatch(/only checked Codex's sandbox on macOS and Windows/);
+  });
+
   it('knows where each OS keeps passwords and browser profiles', () => {
     expect(credentialStores('win32', 'C:\\Users\\you', { APPDATA: 'C:\\Users\\you\\AppData\\Roaming', LOCALAPPDATA: 'C:\\Users\\you\\AppData\\Local' }).some((p) => p.includes('Credentials'))).toBe(true);
     expect(fwd(credentialStores('linux', '/home/you', {}))).toEqual(['/home/you/.local/share/keyrings']);
@@ -436,6 +455,12 @@ describe("a run's sandbox", () => {
     expect(taskBranch('..')).toMatch(/^toil\/item-[0-9a-f]{8}$/);
     // git refuses a name ending in .lock, so that ending goes, and the changed key carries its mark.
     expect(taskBranch('PAY-1.lock')).toMatch(/^toil\/PAY-1-[0-9a-f]{8}$/);
+    // A key too long for a file name is cut, and keeps a mark of its own, so two long keys that start alike don't share a branch (#730).
+    const long = `PAY-${'reconcile-nightly-lock-timeout-'.repeat(8)}`;
+    expect(taskBranch(long).length).toBeLessThanOrEqual('toil/'.length + TASK_BRANCH_MAX + 9);
+    expect(taskBranch(long)).toMatch(/^toil\/PAY-reconcile-nightly-lock-timeout-[A-Za-z0-9._-]*[A-Za-z0-9_]-[0-9a-f]{8}$/);
+    expect(taskBranch(long)).not.toBe(taskBranch(`${long}x`));
+    expect(taskBranch('x'.repeat(TASK_BRANCH_MAX))).toBe(`toil/${'x'.repeat(TASK_BRANCH_MAX)}`);
     // A task's temp folder is never where another task's worktree goes, whatever the key.
     expect(worktreeTemp(worktreeFolder('/d', 'p', 'r', 'PAY-1'))).not.toBe(worktreeFolder('/d', 'p', 'r', 'PAY-1.tmp'));
 
@@ -451,6 +476,39 @@ describe("a run's sandbox", () => {
     expect(gitDirOf(mkdtempSync(join(folder, 'three-')), clone)).toBeNull();
     expect(worktreeFolder('/d', 'card-payments', 'payments-core', 'PAY-107')).toBe(join('/d', 'cache', 'worktrees', 'card-payments', 'payments-core', 'PAY-107'));
   });
+
+  it("makes a task's worktree of a deep repository with a long key, past Windows' 260-character path limit (#730)", async () => {
+    const at = (cwd: string, ...a: string[]) => {
+      const r = spawnSync('git', a, { cwd, encoding: 'utf8', env: gitEnv });
+      if (r.status !== 0) throw new Error(r.stderr);
+    };
+    // git's own settings for the test alone: nothing of the person's, long paths left as git ships them.
+    const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: join(folder, 'no-gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
+    const source = mkdtempSync(join(folder, 'deep-'));
+    const deep = join('packages', 'payments-service', 'src', 'reconciliation', 'nightly', '__tests__', 'fixtures');
+    mkdirSync(join(source, deep), { recursive: true });
+    writeFileSync(join(source, deep, 'nightly-reconciliation-lock-timeout-when-two-workers-overlap.json'), '{}\n');
+    at(source, 'init', '-q');
+    at(source, 'add', '.');
+    at(source, '-c', 'user.name=Test Person', '-c', 'user.email=you@example.com', 'commit', '-qm', 'init');
+    const dataDir = join(folder, 'data-folder-of-a-person-with-a-long-account-name');
+    const clone = join(dataDir, 'cache', 'repos', 'payments-platform', 'payments-api');
+    const git = serverGit(gitEnv);
+    mkdirSync(dirname(clone), { recursive: true });
+    expect(await git.clone(source, clone)).toEqual({ ok: true });
+    const key = `PAY-${'reconcile-nightly-lock-timeout-'.repeat(6)}`;
+    const tree = worktreeFolder(dataDir, 'payments-platform', 'payments-api', key);
+    // git names the worktree's git directory after the folder, and Git for Windows refuses one past about 220 characters.
+    expect(basename(tree).length).toBeLessThanOrEqual(TASK_FOLDER_MAX + 9);
+    expect(join(tree, deep, 'nightly-reconciliation-lock-timeout-when-two-workers-overlap.json').length).toBeGreaterThan(260);
+    const made = await git.worktree(clone, tree, taskBranch(key));
+    expect(made.ok ? made.worktree.branch : made.problem).toBe(taskBranch(key));
+    writeFileSync(join(tree, deep, 'more.json'), '{}\n');
+    const again = await git.worktree(clone, tree, taskBranch(key));
+    expect(again.ok).toBe(true);
+    const change = await git.change((again as { worktree: Worktree }).worktree);
+    expect(change).toMatchObject({ problem: null, files: [{ path: `${deep.replace(/\\/g, '/')}/more.json`, status: 'added' }] });
+  }, 30_000);
 
   it('reads git status and names what a diff does not show', () => {
     expect(parseStatus('M  README.md\0A  new file.txt\0R  b.md\0a.md\0?? x\0')).toEqual([{ path: 'README.md', status: 'changed' }, { path: 'new file.txt', status: 'added' }, { path: 'b.md', status: 'renamed' }, { path: 'x', status: 'new' }]);
@@ -543,7 +601,7 @@ describe("the queue's question and answer loop", () => {
     const result = (extra: Partial<RunResult> = {}): RunResult => ({ report: { parts: [{ text: 'I read the retry code.' }], citations: [], unverified: [], warnings: [] }, proposals: [], questions: [], usage: null, startedOn: { at: '', toil: 't', toilUi: 't', adapter: 'codex', model: null, skills: [], tools: [], toilProject: { name: 'card-payments', fingerprint: null }, item: { id: PAY107.id, updated: null, fingerprint: 'f' }, prompt: 'p', fingerprint: null }, branch: null, ...extra });
     const queue = new AssignmentQueue({
       keeper: memoryKeeper(),
-      runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }, { name: 'copilot', label: 'GitHub Copilot', problem: null, implement: 'Copilot has no sandbox.' }], preferred: () => 'codex', run: (ctx) => new Promise<RunResult>((resolve) => runs.push({ ctx, resolve })) },
+      runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null, bare: null }, { name: 'copilot', label: 'GitHub Copilot', problem: null, implement: 'Copilot has no sandbox.', bare: null }], preferred: () => 'codex', run: (ctx) => new Promise<RunResult>((resolve) => runs.push({ ctx, resolve })) },
       items: () => ITEMS,
       repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }],
       apply: async (_a, p) => ok(p.command!),
@@ -625,6 +683,18 @@ describe("the queue's question and answer loop", () => {
     expect(t[1]!.title).toContain(`the last ${MAX_TRANSCRIPT - 2}`);
     expect(t.at(-1)!.title).toBe(`line ${MAX_TRANSCRIPT + 4}`);
     expect(lines.slice(-3)).toEqual([MAX_TRANSCRIPT - 1, MAX_TRANSCRIPT - 1, MAX_TRANSCRIPT - 1]);
+  });
+
+  it('lets an agent with no sandbox on this computer take Implement only once its own switch is on (#730)', async () => {
+    const windows = { name: 'claude' as const, label: 'Claude', problem: null, implement: 'Claude Code has no sandbox on Windows.', bare: 'Nothing holds its commands.' };
+    const ask = { toilProject: 'card-payments', item: PAY107.id, mode: 'implement' as const, adapter: 'claude' as const, consent: true };
+    const off = harness({ runner: { adapters: () => [windows], preferred: () => 'claude', run: () => new Promise<RunResult>(() => undefined) } });
+    await expect(off.queue.assign(ask)).rejects.toMatchObject({ status: 409, message: 'Claude has no sandbox on this computer, and working without one is off for card-payments.', fix: 'Turn on "Let Claude build and test without a sandbox" for card-payments under Settings, Toil projects, AI agents, then start the step again.' });
+    const on = harness({ runner: { adapters: () => [windows], preferred: () => 'claude', run: () => new Promise<RunResult>(() => undefined) }, task: async () => ({ ...TASK_ON, bare: true }) });
+    expect(await on.queue.assign(ask)).toMatchObject({ adapter: 'claude', mode: 'implement' });
+    // An agent with no way to work bare is still refused outright.
+    const none = harness({ runner: { adapters: () => [{ ...windows, bare: null }], preferred: () => 'claude', run: () => new Promise<RunResult>(() => undefined) }, task: async () => ({ ...TASK_ON, bare: true }) });
+    await expect(none.queue.assign(ask)).rejects.toMatchObject({ message: 'Claude Code has no sandbox on Windows.' });
   });
 
   it('keeps why a plan could not be read, apart from there being none', async () => {

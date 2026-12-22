@@ -52,8 +52,12 @@ export type GitSubcommand = (typeof GIT_SUBCOMMANDS)[number];
 /** The subcommands only a runner made with `taskWrites` runs (Toil UI's server, #697). */
 export const GIT_TASK_SUBCOMMANDS: ReadonlySet<GitSubcommand> = new Set(['worktree', 'add', 'commit', 'push']);
 
-/** Before every subcommand: no pager, and no fsmonitor hook from repository config. */
-export const GIT_SAFE_GLOBALS: readonly string[] = ['--no-pager', '-c', 'core.fsmonitor=', '-c', 'log.showSignature=false'];
+/**
+ * Before every subcommand: no pager, and no fsmonitor hook from repository config. `core.longpaths` lets Git for Windows
+ * read and write a path past Windows' 260-character limit, as git elsewhere always could; without it a worktree of a
+ * deep repository under a data folder fails with "Filename too long" (#730). Git on other systems ignores the key.
+ */
+export const GIT_SAFE_GLOBALS: readonly string[] = ['--no-pager', '-c', 'core.fsmonitor=', '-c', 'log.showSignature=false', '-c', 'core.longpaths=true'];
 /** After every subcommand that can produce a diff: no external diff driver, no textconv filter. */
 export const GIT_SAFE_DIFF: readonly string[] = ['--no-ext-diff', '--no-textconv'];
 const PRODUCES_DIFFS = new Set<GitSubcommand>(['diff', 'log', 'show']);
