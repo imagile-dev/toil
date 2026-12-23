@@ -185,6 +185,13 @@ export interface RunResult {
   planUnread?: string | null;
   /** The adapter's own session, where it can pick one up again after an answer. */
   session?: string | null;
+  /** The run had answered, then went on to a person's message and stopped short on it, for this reason: everything else here is from before. */
+  undone?: Stop | null;
+}
+
+/** Why a newer run stopped this one: the reason it is aborted with, in the words its card says. */
+class Replaced {
+  constructor(readonly why: string) {}
 }
 
 export interface Runner {
@@ -453,6 +460,24 @@ export class AssignmentQueue {
   }
 
   /**
+   * Closes a run a newer one took the place of: nothing it proposed can be applied any more, a message nobody read is
+   * missed, and a change it was asked for is not coming. One that had made something is done; one that hadn't was stopped.
+   */
+  private replaced(x: AssignmentRecord, why: string) {
+    this.missed(x);
+    for (const p of x.proposals) if (pending(p)) p.status = 'dismissed';
+    const made = x.state === 'needs-you' || (x.changing !== undefined && x.changing !== null && x.changing.from !== 'failed');
+    const previous = x.state;
+    x.changing = null;
+    x.waiting = null;
+    x.endedAt ??= this.o.now();
+    x.stop = made ? null : { reason: 'cancelled', message: why, fix: null };
+    x.state = made ? 'done' : 'failed';
+    this.note(x, 'note', why);
+    this.save(x, 'state', previous, why);
+  }
+
+  /**
    * What starting a step does to the item's other runs, said in each one's history: a new Refine replaces one that
    * still waits (taken off the queue, stopped, or closed with its rewrite dismissed), and an Implement takes up the plan
    * of a Refine or Plan that waits on nothing but its leftover questions, so neither is left saying "Needs you".
@@ -462,15 +487,8 @@ export class AssignmentQueue {
     if (r.mode === 'refine' && !r.rules?.length) {
       for (const x of mine.filter((m) => m.mode === 'refine' && !m.rules?.length)) {
         const why = `Replaced by a newer Refine, ${r.id}.`;
-        if (x.state === 'queued') this.end(x, 'failed', { reason: 'cancelled', message: why, fix: null });
-        else if (x.state === 'working') this.running.get(x.id)?.abort('cancelled');
-        else if (x.state === 'needs-you') {
-          for (const p of x.proposals) if (pending(p)) p.status = 'dismissed';
-          this.note(x, 'note', why);
-          const previous = x.state;
-          x.state = 'done';
-          this.save(x, 'state', previous, why);
-        }
+        if (x.state === 'working') this.running.get(x.id)?.abort(new Replaced(why));
+        else if (x.state === 'queued' || x.state === 'needs-you') this.replaced(x, why);
       }
     }
     if (r.mode === 'implement') {
@@ -624,6 +642,7 @@ export class AssignmentQueue {
     if (text.length > MAX_ANSWER) throw new AssignError(`An answer is at most ${MAX_ANSWER} characters.`, 'Shorten it; the agent can ask again.');
     if (!r.adapter) throw new AssignError('That run has no agent to start again on.', 'Send the item to an agent again, choosing one.');
     this.usable(r.adapter, r.mode);
+    this.folderFree(r, 'send your answer');
     const at = this.o.now();
     r.answered = [...(r.answered ?? []), { ...r.ask, answer: { text: text.trim(), at } }];
     r.ask = null;
@@ -713,6 +732,13 @@ export class AssignmentQueue {
     return this.summary(r);
   }
 
+  /** One agent at a time in a task's folder: two would write over each other. */
+  private folderFree(r: AssignmentRecord, then: string) {
+    if (!worksInCode(r.mode)) return;
+    const other = [...this.records.values()].find((x) => x.id !== r.id && x.toilProject === r.toilProject && x.item === r.item && worksInCode(x.mode) && (x.state === 'working' || x.state === 'queued'));
+    if (other) throw new AssignError(`An agent is already working in this item's folder (${stepWord(other.mode)}).`, `Wait for it to finish, or stop it from its card, then ${then}.`, 409);
+  }
+
   /** What only the queue can see before a finished or failed run starts again on a message; refused where it can't. */
   private reopen(r: AssignmentRecord) {
     if (!r.adapter) throw new AssignError('That run has no agent to start again on.', 'Send the item to an agent again, choosing one.');
@@ -722,9 +748,7 @@ export class AssignmentQueue {
     const others = [...this.records.values()].filter((x) => x.id !== r.id && x.toilProject === r.toilProject && x.item === r.item);
     const newer = others.find((x) => x.mode === r.mode && Boolean(x.rules?.length) === Boolean(r.rules?.length) && x.createdAt > r.createdAt);
     if (newer) throw new AssignError(`A newer ${word} of this item took this one's place.`, `Open the newer ${word} and write to its agent.`, 409);
-    // One agent at a time in a task's folder: two would write over each other.
-    const inFolder = worksInCode(r.mode) ? others.find((x) => worksInCode(x.mode) && (x.state === 'working' || x.state === 'queued')) : undefined;
-    if (inFolder) throw new AssignError(`An agent is already working in this item's folder (${stepWord(inFolder.mode)}).`, 'Wait for it to finish, or stop it from its card, then send your message.', 409);
+    this.folderFree(r, 'send your message');
     this.item(r.toilProject, r.item);
   }
 
@@ -1255,6 +1279,12 @@ export class AssignmentQueue {
     this.save(r, 'state', previous, r.stop!.message);
   }
 
+  /** Why a run was stopped from outside it, or null when nobody and nothing did. */
+  private stopFor(why: unknown, minutes: number): Stop | null {
+    if (why === 'time') return { reason: 'time', message: `Stopped at the time limit of ${minutes} minutes, before the agent finished.`, fix: 'Raise the limit under Limits in the AI agents panel, or send a smaller piece of the item.' };
+    return why === 'cancelled' ? { reason: 'cancelled', message: 'Stopped by a person in Toil UI.', fix: null } : null;
+  }
+
   /** Starts queued assignments, oldest first, while slots are free. */
   private pump() {
     const { concurrent } = this.o.settings();
@@ -1297,7 +1327,8 @@ export class AssignmentQueue {
         worktree: (w) => void ((r.worktree = w), this.o.keeper.save(r)),
         ...(r.mode === 'plan' ? { refined: this.refinedText(r) } : {}),
       });
-      if (controller.signal.aborted) throw controller.signal.reason;
+      // Stopped while it went on to a message, with an answer from before it: that answer stands, unless a newer run took its place.
+      if (controller.signal.aborted && (!result.undone || controller.signal.reason instanceof Replaced)) throw controller.signal.reason;
       r.live = null;
       this.missed(r);
       r.ask = result.ask ? { question: result.ask.question, options: result.ask.options, at: this.o.now() } : null;
@@ -1332,20 +1363,27 @@ export class AssignmentQueue {
       // A change that stopped on a question is still being made: the answer goes on with it.
       if (!r.ask && !r.interview) r.changing = null;
       this.end(r, settledState(r), null);
+      if (result.undone) {
+        const stop = controller.signal.aborted ? this.stopFor(controller.signal.reason, timeLimitMinutes) : result.undone;
+        r.stop = { ...stop!, message: `Your last message wasn't acted on. ${stop!.message} What the agent made before it is still here.` };
+        this.note(r, 'error', r.stop.message, r.stop.fix ?? undefined);
+        this.save(r, 'state', r.state, r.stop.message);
+      }
       // The rewrite is checked against the ticket rules as soon as it is ready, before anyone applies it; the run has ended either way.
       if (fresh && this.o.checkRewrite) void this.checkRules(r);
     } catch (e) {
       const why = controller.signal.aborted ? controller.signal.reason : null;
       if (e instanceof RunStopped && e.usage) r.usage = e.usage;
       let stop: Stop;
-      if (why === 'time') stop = { reason: 'time', message: `Stopped at the time limit of ${timeLimitMinutes} minutes, before the agent finished.`, fix: 'Raise the limit under Limits in the AI agents panel, or send a smaller piece of the item.' };
-      else if (why === 'cancelled') stop = { reason: 'cancelled', message: 'Stopped by a person in Toil UI.', fix: null };
+      const asked = this.stopFor(why, timeLimitMinutes);
+      if (asked) stop = asked;
       else if (e instanceof RunStopped) stop = { reason: e.reason, message: e.message, fix: e.fix };
       else if (e instanceof AssignError) stop = { reason: 'error', message: e.message, fix: e.fix };
       else stop = { reason: 'error', message: e instanceof Error ? e.message : String(e), fix: null };
       r.live = null;
       // A change to the code that stopped part way: the card shows what its folder holds now, not what it held before.
       if (r.changing && worksInCode(r.mode) && r.branch && this.o.branch) r.branch = (await this.o.branch(this.summary(r)).catch(() => null)) ?? r.branch;
+      if (why instanceof Replaced) return this.replaced(r, why.why);
       this.missed(r);
       this.halt(r, stop, true);
     } finally {

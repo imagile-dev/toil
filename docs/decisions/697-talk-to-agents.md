@@ -18,8 +18,7 @@ default the maintainer can overturn.
   press for that run, as the press on an answer is, so the consent given for the
   assignment carries over (`ui/server/assign/runner.ts`).
 - **Each agent hears a person the way its SDK allows.** Claude's prompt goes in as a
-  stream that stays open, and a message is handed over between steps (`priority: 'next'`,
-  and `client_composed`, so a file name or a slash in a person's words sets nothing off).
+  stream that stays open, and a message is handed over between steps (`priority: 'next'`).
   Copilot's session is steered (`mode: 'immediate'`). Codex's SDK has no way into a
   running turn, so its thread runs again when the turn ends. `AdapterChoice.hears` tells
   the page which. A run nobody can write to (the Ask pane) is sent exactly as before.
@@ -28,6 +27,13 @@ default the maintainer can overturn.
   read at the first model call after the next tool result. A run that has its answer waits
   20 seconds for a late message to be taken up, then ends without it, and the message is
   missed.
+- **An answer already given outlives the message after it.** If going on to a late message fails, is stopped or runs out
+  of time, the run settles on the answer it had, and its card says the message wasn't acted on. Not in the code, whose
+  folder may hold half of the change (`onAnswer` in `ui/server/agents/runtime.ts`).
+- **An agent that had just finished can still act.** Its tools open again when a message is handed over and again when it
+  is read, since it may call `finish` in between, and the message says what to do in that case.
+- **A newer Refine closes the one it replaces**, working or queued: its waiting messages are marked missed and its rewrite
+  can't be applied.
 - **An unread message is never dropped quietly.** When the run ends, is stopped or Toil UI
   restarts, it is marked missed and the transcript says to send it again. Starting the run
   again by itself would be work nobody pressed for.
@@ -40,7 +46,7 @@ default the maintainer can overturn.
   again, since the folder may hold half of it.
 - **Refused where a second start would confuse the record**: once a proposal was applied
   (the item has moved on), when a newer run of the same step exists, and while another
-  agent works in the same task's folder. Each refusal says what to do.
+  agent works in the same task's folder, which holds for an answer to a question too. Each refusal says what to do.
 - **Limits:** 2,000 characters a message, ten waiting at once, both to keep a person's
   words an instruction rather than a second task.
 

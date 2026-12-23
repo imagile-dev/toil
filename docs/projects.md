@@ -800,8 +800,8 @@ then on. Listing grants nothing: every call still resolves its one connection, a
 gate is checked against that connection (`writes: true` on it, plus `allowWrite` on the
 call). A write that resolves to a read-only connection fails with `WRITE_DISABLED`,
 naming the connection. To keep an area read-only over MCP, make its connections
-read-only: `toil connections writes <name> off`, or Toil UI's **Make read only**, takes
-one press and asks nothing, and the area's write tools are no longer listed once none
+read-only: `toil connections writes <name> off`, or the switch on the
+connection's card in Toil UI, does it, and the area's write tools are no longer listed once none
 of its connections has writes on. A connection an agent set up (`connections add
 --set`), one made by env vars alone and one brought in by `connections import` start
 with writes off, and only a person turns them on. Whether writes are on for a

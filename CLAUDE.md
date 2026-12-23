@@ -293,7 +293,7 @@ gets made again in the next place it applies.
     `0`, `""` or `[]` standing in for "we didn't look". A sentence that claims an
     absence ("No sprint running", "Nothing changed since you last looked") is a zero
     too, and needs a reading behind it (the maintainer's call, 2026-11-05). → Principle
-    4; the **Screen review** in the `ship` skill; `ui/README.md`, **The Toil projects
+    4; the **Screen review** in the `ship` skill; `ui/docs/reference/screens.md`, **The Toil projects
     view**.
 13. **Opinionated, and customizable by a person.** Toil UI works well with nothing set
     up: every screen and every AI agent step starts on one recommended default, chosen
@@ -833,7 +833,7 @@ All six pass before a PR opens. A PR that touches `ui/` also passes Toil UI's ga
 (the same commands with `-w ui`, plus `check:package` and `check:lockfile`) and then
 `npm run verify:ui`, adding `-- --ask` when it changes the agent: one command that
 checks Toil UI on sample and real data and writes `ui/.verify/report.md`, whose table
-goes in the PR, so the work is verified before the review bot sees it (`ui/README.md`,
+goes in the PR, so the work is verified before the review bot sees it (`ui/docs/contributing.md`,
 Verify before you open a PR). On a PR and on `main`, CI (`ci.yml`) runs them side by
 side: on Linux on Node 24.22.1, toil's gate, and Toil UI's as one job of checks plus
 its smoke split into eight layout shards (#640); and on Windows and macOS on Node

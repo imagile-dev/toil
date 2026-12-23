@@ -348,6 +348,9 @@ export function hostRunner(o: HostRunnerOptions): Runner {
 
       let text: string;
       let latest = '';
+      // A whole answer the agent gave before it went on to a message; what is left to show if that goes wrong.
+      let answered: string | null = null;
+      let undone: RunResult['undone'] = null;
       let usage: RunResult['usage'] = null;
       let session: string | null = a.session ?? null;
       // What waited when the run started is in its prompt, so the agent has it at its first sign of life.
@@ -370,7 +373,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
           workspace,
           resume,
           onSession: (id) => void (session = id),
-          ...(talk ? { inbox: talk.inbox } : {}),
+          ...(talk ? { inbox: talk.inbox, onAnswer: (t: string) => void (answered = t) } : {}),
           signal: inner.signal,
           onText: (t) => void ((latest = t), alive()),
           onActivity: (act) => (alive(), ctx.record({ kind: 'activity', title: act.title, ...(act.detail ? { detail: act.detail } : {}) })),
@@ -382,7 +385,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         try {
           done = await go(resume);
         } catch (e) {
-          if (!(resume && e instanceof AgentError && !inner.signal.aborted)) throw e;
+          if (!(resume && e instanceof AgentError && !inner.signal.aborted && answered === null)) throw e;
           ctx.record({ kind: 'note', title: "The agent's earlier session couldn't be picked up again, so the run starts anew with its context", detail: e.message });
           session = null;
           done = await go(null);
@@ -394,13 +397,16 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       } catch (e) {
         // A run stopped only because it went on past its own ask or finish ended the way it said it would: what it wrote stands.
         const settled = feedback.over() && !ctx.signal.aborted;
-        if (!settled) {
+        // Going on to a person's message failed or was stopped: the answer from before it stands. Not in the code, whose folder may hold half of the change.
+        const kept = !settled && !code ? (answered as string | null) : null;
+        if (!settled && kept === null) {
           if (e instanceof AgentError) throw new RunStopped('error', e.message, e.fix, e.usage ?? null);
           throw e;
         }
-        text = latest;
+        text = kept ?? latest;
         if (e instanceof AgentError) usage = e.usage ?? null;
-        ctx.record({ kind: 'note', title: feedback.asked() || feedback.interviewed() ? 'The run was stopped once its question was asked' : 'The run was stopped after it finished, before it ended its own turn' });
+        if (kept !== null) undone = { reason: 'error', message: e instanceof Error ? e.message : String(e), fix: e instanceof AgentError ? e.fix : null };
+        else ctx.record({ kind: 'note', title: feedback.asked() || feedback.interviewed() ? 'The run was stopped once its question was asked' : 'The run was stopped after it finished, before it ended its own turn' });
       } finally {
         feedback.close();
         ctx.signal.removeEventListener('abort', onAbort);
@@ -455,6 +461,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         ...(plan !== undefined ? { plan } : {}),
         ...(plan === null && unread ? { planUnread: unread } : {}),
         session,
+        ...(undone ? { undone } : {}),
       };
     },
   };
@@ -499,12 +506,16 @@ function talkTo(inbox: InboxReader, feedback: Pick<Feedback, 'asked' | 'intervie
       take: () => {
         if (held()) return [];
         const taken = inbox.take();
-        const reopened = taken.length > 0 && feedback.reopen();
-        const words = taken.map((m) => ({ id: m.id, text: saidWhileWorking(m.text, reopened) }));
+        if (taken.length) feedback.reopen();
+        const words = taken.map((m) => ({ id: m.id, text: saidWhileWorking(m.text) }));
         given.push(...words.map((m) => m.text));
         return words;
       },
-      read: (ids) => inbox.read(ids),
+      // An adapter takes a message before the agent sees it: one that finished in between gets its tools back here.
+      read: (ids) => {
+        if (ids.length) feedback.reopen();
+        inbox.read(ids);
+      },
       // Nothing arrives at a run that waits for an answer: a reader told otherwise would find nothing and ask again at once.
       arrived: () => inbox.arrived().then(() => (held() ? new Promise<void>(() => undefined) : undefined)),
       close: () => inbox.close(),

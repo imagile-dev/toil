@@ -75,8 +75,9 @@ shows the whole path in pictures.
 Toil UI reads by default. It changes your tracker or pushes code only when you press for it: moving
 a card, applying a suggestion, linking a blocker, pushing a branch.
 
-A connection you create in Toil UI starts with changes allowed. **Make read only**, beside the
-connection, turns that off in one press.
+A connection you create in Toil UI starts with changes allowed. **Make read only**, beside a
+connection you just created, turns that off in one press; later, the switch on the connection's
+card does.
 
 It talks only to the tools you connected. Your AI agent talks to its own provider, and a
 feedback report goes to Imagile only when you send one.

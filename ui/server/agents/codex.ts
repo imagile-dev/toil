@@ -313,6 +313,7 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
           }
           const said = r.signal.aborted ? [] : (r.inbox?.take() ?? []);
           if (!said.length) return last;
+          r.onAnswer?.(last);
           carried = said.map((m) => m.id);
           input = said.map((m) => m.text).join('\n\n');
         }

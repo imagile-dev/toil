@@ -420,6 +420,7 @@ export function claudeRuntime(version: string): Runtime {
             if (m.subtype === 'success' && m.is_error !== true && typeof m.result === 'string') {
               if (!talk.more(m)) return m.result || last;
               answered = m.result || last;
+              r.onAnswer?.(answered);
               clearTimeout(late);
               late = setTimeout(() => ((gaveUp = true), abort()), CLAUDE_LATE_MS);
               continue;

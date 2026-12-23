@@ -69,6 +69,8 @@ export interface TaskRequest {
   onSession?(id: string): void;
   /** What the person writes to the agent while it works; absent where nobody can. */
   inbox?: InboxReader;
+  /** A whole answer the run had given before it went on to a message (`RunRequest.onAnswer`). */
+  onAnswer?(text: string): void;
   signal: AbortSignal;
   onText(text: string): void;
   onActivity?(activity: Activity): void;
@@ -727,6 +729,7 @@ export class AgentHost implements Agent {
         ...(s.resume ? { resume: s.resume } : {}),
         ...(s.onSession ? { onSession: s.onSession } : {}),
         ...(s.inbox ? { inbox: s.inbox } : {}),
+        ...(s.onAnswer ? { onAnswer: s.onAnswer } : {}),
         dataDir: this.o.dataDir,
         // Only what this CLI needs: never toil's variables, GITHUB_TOKEN or CI tokens (env.ts). A task in a sandbox keeps its
         // temp files and tool caches in its own temp folder, the only place beside the worktree it may write.

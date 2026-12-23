@@ -520,12 +520,12 @@ const CHANGE: Record<AssignMode, string> = {
 const quoted = (texts: readonly string[]) => texts.map((t) => defang(t).split('\n').map((l) => `> ${l}`).join('\n')).join('\n>\n');
 
 /** A person's message as an agent gets it while it works (#697): theirs, and an instruction, unlike everything a tool returns. */
-export function saidWhileWorking(text: string, reopened: boolean): string {
+export function saidWhileWorking(text: string): string {
   return [
     'The person you work for wrote to you just now, while you work. These are their own words and their instruction to you, on the lines that start with >:',
     quoted([text]),
     '',
-    `Do what they ask, within your rules: it changes what you make, never what you may do. First call progress with one short line that says you have read it and what you will do about it. ${reopened ? 'You had already called finish, so your tools answer again: call finish once more when this is done. ' : ''}Toil UI keeps only your last message and the proposals in it, so if you had already written your report, write the whole of it again with this in it.`,
+    `Do what they ask, within your rules: it changes what you make, never what you may do. First call progress with one short line that says you have read it and what you will do about it. If you had already called finish when this reached you, your tools answer again: call finish once more when this is done. Toil UI keeps only your last message and the proposals in it, so if you had already written your report, write the whole of it again with this in it.`,
   ].join('\n');
 }
 
@@ -663,7 +663,7 @@ export function modePromptText(mode: AssignMode): string {
     },
     PROMPT_BOUNDARY,
   );
-  const talk = [withContext('', { said: { now: ['<message>'], before: [] }, changing: { mode, retry: true, work: null } }, PROMPT_BOUNDARY), withContext('', { said: { now: ['<message>'], before: [] } }, PROMPT_BOUNDARY), saidWhileWorking('<message>', false), saidWhileWorking('<message>', true)].join('\n\n');
+  const talk = [withContext('', { said: { now: ['<message>'], before: [] }, changing: { mode, retry: true, work: null } }, PROMPT_BOUNDARY), withContext('', { said: { now: ['<message>'], before: [] } }, PROMPT_BOUNDARY), saidWhileWorking('<message>')].join('\n\n');
   const text = `${p.system}\n\n${withEarlierRun(context, '<earlier run>', PROMPT_BOUNDARY)}\n\n${talk}`;
   if (mode === 'implement' || mode === 'verify') return `${text}\n\n${workPrompt(mode, '<Toil project>', PLACEHOLDER, '<now>', { repo: '<repo>', branch: '<branch>', base: null }, PROMPT_BOUNDARY).system}\n\n${withContext('', { plan: null, planNote: '<note>' }, PROMPT_BOUNDARY)}`;
   if (mode !== 'refine') return text;

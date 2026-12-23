@@ -97,7 +97,7 @@ A Toil project opens on its **Summary**, the briefing, in a frame all of its pag
   line with the whole of it in its tooltip, then **6 sources** (a button that opens each tool and its connection) and one **More** menu (on a phone, a **Details** button beside the name opens them). **More** holds **See its architecture** (`#/project/<name>/summary/diagram`, or **Draw its architecture**, the job at `#/project/<name>/job/diagram`, until a diagram is kept; the job's steps that need a folder on disk, `util size`, `git log`, `deps scan`, are reported unchecked) and **Edit <name>**. Then the Ask bar, which shows what a chat is about and how many questions it holds only while it has focus or an answer is being written, with the
   **AI agents** button beside it ([The agent](https://imagile-dev.github.io/toil/docs/ui/ask/#the-agent)). Moving to another Toil project is the picker in the app's header, right after the brand, on every page (see below).
 - **The tabs**, three, one address each (#657): **Summary** (`#/project/<name>`), **Backlog**
-  (`/command-center`, with how many items need attention, and on hover which reasons put them there: "16 blocked, 9 stale"; an item's page sits under it,
+  (`/command-center`, with how many items not started yet are blocked; an item's page sits under it,
   and its four sections stand at the end of the tabs' own row, each with its own address: **Ready check** (`/command-center`), **Categories** (`/command-center/sort`),
   **Rules** (`/command-center/rules`) and **Hidden blockers** (`/command-center/hidden-blockers`); see The Backlog and its ready check)
   and **Team** (`/people`), whose three pages stand there in the same way, **People** (`/people`), **Stand-up**

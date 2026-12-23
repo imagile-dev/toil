@@ -86,7 +86,7 @@ Crate in 3D:
   status, never a second opinion.
 - **Every theme has the same art budget** (`ui/test/themes.test.ts`): 76 KB a 3D picture and
   1,024 KB of them, 416 KB of icon models and 256 KB of rides, and 320 KB of flat files at 64 KB each. All five come to
-  about 8 MB in the package; a browser fetches only the theme it shows, and only what is on screen.
+  about 9 MB in the package; a browser fetches only the theme it shows, and only what is on screen.
 - **`icons.bin` and `rides.bin` are the only binaries a theme may hold**: whole numbers in a fixed layout
   (`ui/src/live-icons/model.ts`), which nothing can run. `check:package` lets those two
   ship by name (`icons-….bin`, `rides-….bin`), and still refuses every other `.bin`.
@@ -146,7 +146,7 @@ Three things came out of it:
 
 - **The site gets the same crew, live, in three places, and stills everywhere else** (asked for by the maintainer, 2026-12-22): the runner on the toil map, the switchboard in Connect, and the write gate beside the principles. Each one teaches something true: one interface in between, honest verification levels, and that an agent changes nothing without two permissions. Docs reading pages have small stills only, because people come there to read.
 - **The still picture is the content.** With no JavaScript, no WebGL, reduced motion, data saver or a phone, the buttons swap stills and the same words appear. The live version loads after the page, on idle, near the screen.
-- **The budget comes from GitHub Pages**: about 100 GB of traffic a month and 1 GB a site. The engine is held to 140 KB and the models to 300 KB, gzipped, fetched once and only by those who scroll to them.
+- **The budget comes from GitHub Pages**: about 100 GB of traffic a month and 1 GB a site. The models are held to 260 KB, gzipped, and the stills to 48 KB each and 360 KB in all (`test/site-budget.test.ts`); the engine's 140 KB is a target. All are fetched once and only by those who scroll to them.
 - **One rule of the site changed.** It allowed one blue hue everywhere, art included. The 3D kit is now the one exception, because it is Toil UI's own art and a blue-only version of it would be a different character; its colours never reach text, a control or a status (`.claude/skills/site/SKILL.md`, House style and 3D pieces).
 - **What the pieces print comes from real runs** (`site/src/data/runs.json`, written by `test/site-runs.test.ts`), so an error or an answer on the page can't drift from what toil says.
 - **`/ui/` loads the app when its frame is nearly on screen**, not with the page: it is the heaviest thing on the site. The number of themes is counted, not typed; it had said eight since three were removed.
@@ -248,7 +248,7 @@ Three things came out of it:
   nothing else on the page loops.
 - **Caught means it faces you where it stands.** One hidden behind its vehicle comes out at the nearer end, since a hover that
   shows nothing reads as broken. The host is what you would point at: the whole card, an agent's card, the Summary's headline. It waits as long as you look, then goes on from where it was.
-- **Pictures, not live 3D**: one sheet of 24 poses a theme, 89 to 131 KB, with a limit of its own (136 KB, `test/themes.test.ts`) rather than a looser one for every picture
+- **Pictures, not live 3D**: one sheet of 24 poses a theme, 89 to 131 KB, with a limit of its own (136 KB, `ui/test/themes.test.ts`) rather than a looser one for every picture
   (which went from 72 to 76 KB, since a worker's sheet has a 24th pose),
   moved by one loop for every worker on
   the page, and only for those on screen. A 3D scene on each card would be a canvas each.

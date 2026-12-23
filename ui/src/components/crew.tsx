@@ -34,13 +34,13 @@ function tick(now: number) {
 const HOST = '[data-crew-host], a, button, summary, .agent-card, .picked';
 
 /** Runs `act` while the crew is on the screen and may move. `look` is told as somebody starts and stops looking. */
-function useShift(ref: RefObject<HTMLElement | null>, moves: boolean, make: () => { act: (dt: number) => void; look: (on: boolean) => void; /** Its surroundings changed size. */ measure?: () => void }, again: readonly unknown[]) {
+function useShift(ref: RefObject<HTMLElement | null>, moves: boolean, make: () => { act: (dt: number) => void; look: (on: boolean) => void; /** Its surroundings changed size. */ measure?: () => void; /** The shift is over: back to the still picture. */ rest: () => void }, again: readonly unknown[]) {
   const make_ = useRef(make);
   make_.current = make;
   useEffect(() => {
     const el = ref.current;
     if (!el || !moves) return;
-    const { act, look, measure } = make_.current();
+    const { act, look, measure, rest } = make_.current();
     const host = el.closest<HTMLElement>(HOST) ?? el;
     const looked = () => look(host.matches(':hover') || host.matches(':focus-visible') || host.querySelector(':focus-visible') !== null);
     const events = ['pointerenter', 'pointerleave', 'focusin', 'focusout'] as const;
@@ -61,6 +61,7 @@ function useShift(ref: RefObject<HTMLElement | null>, moves: boolean, make: () =
       seen?.disconnect();
       sized?.disconnect();
       onShift.delete(el);
+      rest();
     };
     // `again` is what a new shift starts for; `make` itself is new at every render.
   }, [ref, moves, ...again]);
@@ -74,6 +75,13 @@ const useMoves = () => {
 /** Sets a style only when it changed: most frames of somebody standing still are the frame before. */
 const put = (el: HTMLElement, name: string, value: string) => {
   if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+};
+
+/** Takes back what the loop wrote, so where nothing may move the picture is the one it was drawn with, wherever the walk had got to. */
+const still = (body: HTMLElement, pose: number, el?: HTMLElement) => {
+  body.style.removeProperty('transform');
+  body.style.backgroundPosition = at(pose);
+  for (const p of ['transform', 'z-index', 'opacity']) el?.style.removeProperty(p);
 };
 
 /** How much of its own picture has to be past the vehicle before it can step behind it. */
@@ -121,6 +129,11 @@ export function CrewOnRounds({ mood, fresh }: { mood: Mood; /** Starts from home
           put(body, 'transform', `translateY(${(-s.hop * 100).toFixed(1)}%)${s.lean ? ` rotate(${s.lean.toFixed(1)}deg)` : ''}${s.flip ? ' scaleX(-1)' : ''}`);
           vehicle?.toggleAttribute('data-tapped', s.tapped);
         },
+        rest: () => {
+          still(body, POSES[mood], el);
+          el.removeAttribute('data-seen');
+          vehicle?.removeAttribute('data-tapped');
+        },
       };
     },
     [mood, sheet],
@@ -158,6 +171,7 @@ export function CrewMember({ adapter, state = null, size }: { adapter: AssignAda
           put(body, 'background-position', at(pose));
           put(body, 'transform', `translateY(${(-hop * 100).toFixed(1)}%)`);
         },
+        rest: () => still(body, WORKER[doing][0]),
       };
     },
     [doing, sheet],
@@ -191,6 +205,7 @@ export function CrewGreeter() {
           put(body, 'background-position', at(pose));
           put(body, 'transform', `translateY(${(-hop * 100).toFixed(1)}%)`);
         },
+        rest: () => still(body, POSES.wave),
       };
     },
     [sheet],
