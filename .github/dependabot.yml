@@ -15,7 +15,8 @@
 #               and the site's pages are built from, and the deployed
 #               function's runtime
 #     tooling   minor and patch updates of everything else
-#     majors    every major update, of anything
+#     majors    every other major update; the ones known to break are ignored
+#               below, each with its reason
 #
 #   github-actions: one pull request for every action, majors included, and
 #   one for its security updates.
@@ -33,6 +34,11 @@
 # (a new or bumped pin is a release at least 14 days old). A cooldown never
 # applies to a security update, so a patched release younger than 14 days may
 # still arrive; the review decides whether to take it early.
+#
+# `ignore` entries here use `update-types` only, never `versions` and never a
+# bare name: Dependabot skips `update-types` when it makes a security update
+# (dependabot-core, ignore_condition.rb), so a fix that needs a major still
+# arrives, while the other two forms would hold it back.
 
 version: 2
 
@@ -58,6 +64,17 @@ updates:
     ignore:
       # @types/node follows the Node floor (engines), not the newest Node.
       - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # TypeScript 7 has no compiler API in its package: typescript-eslint refuses
+      # it (its range ends below 6.1, so npm ci fails and takes every other major
+      # in the group with it), and so does the declaration build behind tsup.
+      # Remove this once typescript-eslint and tsup's declaration build take 7.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+      # React Flow 13 type-checks but draws Toil UI's dependency graph wrong: a
+      # dark panel from the OS setting, the zoom buttons under the credit, and
+      # padding read as pixels. Remove this in the change that adapts Graph.tsx.
+      - dependency-name: '@xyflow/react'
         update-types: ['version-update:semver-major']
     groups:
       security:
@@ -88,6 +105,7 @@ updates:
           - 'react'
           - 'react-aria-components'
           - 'react-dom'
+          - 'three'
           # The feedback function's runtime, which is deployed.
           - '@azure/*'
         update-types:
