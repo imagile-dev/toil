@@ -31,6 +31,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  type RefObject,
   useState,
   type ReactNode,
 } from "react";
@@ -159,17 +160,18 @@ function Frame({
   label,
   title,
   foot,
+  opener,
   children,
 }: {
   id: string;
+  /** What had the focus as the drawer opened: the button, card or worker that was pressed, wherever it is. */
+  opener: RefObject<Element | null>;
   label: ReactNode;
   title: ReactNode;
   foot?: ReactNode;
   children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  // What had the focus as the drawer opened: the button, card or worker that was pressed, wherever it is.
-  const opener = useRef<Element | null>(null);
   const here = typeof window === "undefined" ? "#/" : window.location.hash;
   const close = unagentHref(here);
   useEffect(() => {
@@ -206,7 +208,7 @@ function Frame({
         (back as HTMLElement | undefined)?.focus();
       });
     };
-  }, [id, close]);
+  }, [id, close, opener]);
   // Beside the page the panel starts wherever the tabs end, so it is as tall as what is left of the screen: its foot, with
   // the field to write in, is never below the fold.
   const panel = useRef<HTMLElement>(null);
@@ -267,9 +269,11 @@ function Frame({
 export function AgentDrawer({ id }: { id: string }) {
   const { toilProject, assignments: api } = useData();
   const { record, problem, reload, reread } = useAssignmentRecord(id);
+  // Kept here, over the frame that says it is reading and the one that shows the run: only the first sees what was pressed.
+  const opener = useRef<Element | null>(null);
   if (!api || (problem && !record)) {
     return (
-      <Frame id={id} label="AI agent" title="No such agent run">
+      <Frame id={id} opener={opener} label="AI agent" title="No such agent run">
         <p className="error" role="alert">
           {problem ?? "This view has no agent runs."}
         </p>
@@ -282,13 +286,13 @@ export function AgentDrawer({ id }: { id: string }) {
   }
   if (!record) {
     return (
-      <Frame id={id} label="AI agent" title="Reading its work…">
+      <Frame id={id} opener={opener} label="AI agent" title="Reading its work…">
         <p className="note">One moment.</p>
       </Frame>
     );
   }
   return (
-    <Loaded a={record} reload={reload} reread={reread} problem={problem} />
+    <Loaded a={record} opener={opener} reload={reload} reread={reread} problem={problem} />
   );
 }
 
@@ -341,11 +345,13 @@ function bringPress(id: string, press: DrawerPress): boolean {
 
 function Loaded({
   a,
+  opener,
   reload: reloadRecord,
   reread,
   problem,
 }: {
   a: AssignmentRecord;
+  opener: RefObject<Element | null>;
   reload: () => void;
   reread: () => Promise<void>;
   problem: string | null;
@@ -705,6 +711,7 @@ function Loaded({
   return (
     <Frame
       id={a.id}
+      opener={opener}
       // The item's key is the way to the item itself: its own drawer opens over this one, and closing it comes back.
       label={
         <PeekFromHere>

@@ -338,6 +338,15 @@ describe("the Backlog's start (#307)", () => {
 });
 
 describe('stale sessions (#305)', () => {
+  it('says to restart Toil UI first where a run cannot be run again before that, in plain words', async () => {
+    const base = fixtureAssignments({ delay: 1 });
+    const old: AssignmentsApi = { ...base, list: async (p) => { const l = await base.list(p); return { ...l, assignments: l.assignments.map((a) => (a.stale ? { ...a, stale: { ...a.stale, restart: 'Restart it first: toil-ui --port 0' } } : a)) }; } };
+    await open('#/project/card-payments', old);
+    const lane = await agents();
+    expect(lane.querySelector('[data-run-again]')).toBeNull();
+    expect(lane.querySelector('[data-restart-first]')!.textContent).toBe('Toil UI is out of date. Restart it first, then run this again.');
+  });
+
   it('offers Run again on what is worth running again, never the reason, and lists them before it starts any', async () => {
     const base = fixtureAssignments({ delay: 1 });
     // A second one worth it, which the server won't start: said beside the one it did.

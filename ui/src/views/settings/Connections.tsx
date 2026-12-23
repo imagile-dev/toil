@@ -50,6 +50,9 @@ export function Connections({ config, at, toForm = false }: { config: ConfigApi;
   const [list, setList] = useState<Loaded | null>(null);
   const [areas, setAreas] = useState<AreaInfo[] | null>(null);
   const [asked, setAsked] = useState(0);
+  // A removed connection has no card left to say so on, so the list does, and the keyboard goes to its heading.
+  const [removed, setRemoved] = useState<Outcome | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const reload = useCallback(async () => {
     try {
       setList(loadedFrom(await config.run('connections list', {})));
@@ -75,7 +78,9 @@ export function Connections({ config, at, toForm = false }: { config: ConfigApi;
     <>
       <Card as="section" className="panel" aria-labelledby="conn-list">
         <div className="conn-list-head">
-          <h2 id="conn-list">Your connections</h2>
+          <h2 id="conn-list" ref={heading} tabIndex={-1}>
+            Your connections
+          </h2>
           <Help topic="connections" />
         </div>
         {at && !data.connections.some((c) => c.name === at) && (
@@ -83,6 +88,7 @@ export function Connections({ config, at, toForm = false }: { config: ConfigApi;
             There is no connection named {at}. It may have been removed or renamed; add it again below.
           </p>
         )}
+        <OutcomeLine outcome={removed} />
         {data.connections.length === 0 ? (
           <Empty
             message="No connections yet. A connection lets Toil UI read a tool you use."
@@ -94,20 +100,20 @@ export function Connections({ config, at, toForm = false }: { config: ConfigApi;
           <CardGrid min="lg" className="conn-cards">
             {data.connections.map((c) => (
               <li key={c.name}>
-                <ConnectionCard connection={c} areas={areas ?? []} config={config} siblings={data.connections.filter((x) => x.area === c.area).length} rows={data.connections} onChanged={reload} />
+                <ConnectionCard connection={c} areas={areas ?? []} config={config} siblings={data.connections.filter((x) => x.area === c.area).length} rows={data.connections} onChanged={() => (setRemoved(null), reload())} onRemoved={async (outcome) => (await reload(), setRemoved(outcome), heading.current?.focus())} />
               </li>
             ))}
           </CardGrid>
         )}
       </Card>
-      <AddConnection areas={areas} config={config} onChanged={reload} startOpen={toForm} asked={asked} existingNames={data.connections.map((c) => c.name)} lenders={data.connections} rows={data.connections} />
+      <AddConnection areas={areas} config={config} onChanged={() => (setRemoved(null), reload())} startOpen={toForm} asked={asked} existingNames={data.connections.map((c) => c.name)} lenders={data.connections} rows={data.connections} />
     </>
   );
 }
 
 type Action = 'default' | 'writes' | 'login' | 'sources' | 'remove';
 
-function ConnectionCard({ connection: c, areas, config, siblings, rows, onChanged }: { connection: ConnectionRow; areas: AreaInfo[]; config: ConfigApi; /** How many connections this tool has: the Default badge only means something when there is a choice. */ siblings: number; /** Every connection, for a login that can reuse another's token. */ rows: ConnectionRow[]; onChanged: () => Promise<void> }) {
+function ConnectionCard({ connection: c, areas, config, siblings, rows, onChanged, onRemoved }: { connection: ConnectionRow; areas: AreaInfo[]; config: ConfigApi; /** How many connections this tool has: the Default badge only means something when there is a choice. */ siblings: number; /** Every connection, for a login that can reuse another's token. */ rows: ConnectionRow[]; onChanged: () => Promise<void>; /** It is gone, and this card with it. */ onRemoved: (outcome: Outcome) => Promise<void> }) {
   const [open, setOpen] = useState<Action | null>(null);
   const [tested, setTested] = useState<Outcome | null>(null);
   const [testing, setTesting] = useState(false);
@@ -254,7 +260,11 @@ function ConnectionCard({ connection: c, areas, config, siblings, rows, onChange
               submit={`Remove ${c.name}`}
               danger
               disabled={config.disabled}
-              onSubmit={async () => after(await config.run('connections remove', { name: c.name }), `${c.name} was removed.`)}
+              onSubmit={async () => {
+                const outcome = outcomeOf(await config.run('connections remove', { name: c.name }), `${c.name} was removed.`);
+                if (outcome.ok) await onRemoved(outcome);
+                return outcome;
+              }}
             />
           )}
           <button type="button" className="btn btn--small btn--quiet conn-open__close" onClick={close}>
@@ -353,7 +363,7 @@ function WritesForm({ connection: c, config, after }: { connection: ConnectionRo
   return (
     <ChangeForm
       title={`Allow changes for ${c.name}`}
-      explain={`Allowing writes lets Toil update things in ${toolName(c.area)} through ${c.name}, but only when a change is asked for and approved. Toil UI itself never changes ${toolName(c.area)}: what an AI agent suggests is a change for you to approve. To allow writes, type the connection's name below; it only works if it matches.`}
+      explain={`Allowing writes lets Toil update things in ${toolName(c.area)} through ${c.name}, but only when a change is asked for and approved. Toil UI changes ${toolName(c.area)} only when you press a button: what an AI agent suggests waits for you to approve it. To allow writes, type the connection's name below; it only works if it matches.`}
       submit="Allow changes"
       danger
       disabled={config.disabled}

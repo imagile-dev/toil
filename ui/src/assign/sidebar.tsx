@@ -114,6 +114,8 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       <p className="note agent-card__line">{line.join(' · ')}</p>
       {/* A failure is the one thing a card always says in full (principle 4). */}
       {a.state === 'failed' && a.stop && <p className="failure">{a.stop.message}</p>}
+      {/* Worth running again, but not until Toil UI itself has been restarted: the card says so where its button would be. */}
+      {a.stale?.restart && !a.renewedBy && <p className="note" data-restart-first="">Toil UI is out of date. Restart it first, then run this again.</p>}
       {canRenew && !a.renewedBy && (
         <p>
           <Button

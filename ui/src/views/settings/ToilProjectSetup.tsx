@@ -238,7 +238,10 @@ function linesOf(s: Shown): Record<string, string> {
   };
 }
 
-/** The names of the categories the Toil project sorts by; null until they are read, or when they can't be. */
+/** What a tile says when its read failed, apart from one nobody has read yet; the page it opens says why. */
+const UNREADABLE = "Couldn't be read";
+
+/** The names of the categories the Toil project sorts by; null until they are read. */
 function useCategories(config: ConfigApi, shown: Loaded<Shown> | null): string | null {
   const [names, setNames] = useState<string | null>(null);
   const named = shown?.ok ? (shown.value.toilProject.classify?.scheme ?? '') : null;
@@ -250,13 +253,14 @@ function useCategories(config: ConfigApi, shown: Loaded<Shown> | null): string |
     let live = true;
     config.run('classify scheme list', {}).then(
       (e) => {
-        if (!live || !e.ok) return;
+        if (!live) return;
+        if (!e.ok) return setNames(UNREADABLE);
         const found = (e.data as { schemes: Array<{ name: string; categories: Array<{ name: string }> }> }).schemes.find((x) => x.name === named);
         // A file beside the Toil project is in no list: that it has its own is all this knows.
         if (found) read(found.categories);
         else setNames('Its own categories');
       },
-      () => {},
+      () => live && setNames(UNREADABLE),
     );
     return () => {
       live = false;
@@ -273,7 +277,7 @@ function useAgentLine(api: AssignmentsApi | null, name: string): string | null {
     let live = true;
     api.list(name).then(
       ({ task }) => live && setLine(task ? (task.sandbox || task.bare ? 'May build and test' : 'Building is off') : null),
-      () => {},
+      () => live && setLine(UNREADABLE),
     );
     return () => {
       live = false;
@@ -798,7 +802,7 @@ function AnalyzeForm({ config, toilProject }: { config: ConfigApi; toilProject: 
         const d = e.data as { source: string; file: string; adopted: boolean; repo?: string | null; toilProject: { analyze?: ToilProjectAnalyze; wipLimit?: number } };
         const a = d.toilProject.analyze ?? null;
         const first = draftOf(a, d.toilProject.wipLimit ?? null);
-        setShown({ analyze: a, wipLimit: d.toilProject.wipLimit ?? null, from: { toilProject, file: d.file, source: d.source, adopted: d.adopted, repo: d.source === 'repo' ? d.file.replace(/\/\.toil\/toilProjects\/[^/]+$/, '') : null }, draft: first });
+        setShown({ analyze: a, wipLimit: d.toilProject.wipLimit ?? null, from: { toilProject, file: d.file, source: d.source, adopted: d.adopted, repo: d.source === 'repo' ? d.file.replace(/\/\.toil\/projects\/[^/]+$/, '') : null }, draft: first });
         setDraft(first);
       },
       (err: unknown) => live && setShown({ error: failedOutcome(err) }),

@@ -72,6 +72,20 @@ describe("the drawer's address", () => {
     await waitFor(() => expect(document.activeElement).toBe(row()));
   }, 20_000);
 
+  it('gives it back to a plain link too, one that carries no mark of the run it opens', async () => {
+    await open('#/project/card-payments/board', { assignments: fixtureAssignments({ delay: 0 }) });
+    const link = document.createElement('a');
+    link.href = drawerAt(SAMPLE_IDS.ask);
+    link.textContent = 'A run';
+    document.body.append(link);
+    await userEvent.click(link);
+    window.location.hash = drawerAt(SAMPLE_IDS.ask);
+    await drawer('Charge a stored token');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(link));
+    link.remove();
+  }, 20_000);
+
   it('says so when the address names no assignment', async () => {
     await open(drawerAt('no-such-assignment'), { assignments: fixtureAssignments({ delay: 0 }) });
     const aside = await drawer('No such agent run');

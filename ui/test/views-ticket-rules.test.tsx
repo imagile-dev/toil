@@ -259,6 +259,8 @@ describe("the Backlog's Rules section (#657)", () => {
     expect(repro.getAttribute('href')).toContain('rule=bug-repro');
     expect(repro.getAttribute('href')).not.toContain('rule=bug-repro%2F');
     expect(line.getAttribute('href')).toMatch(/^#\/project\/card-payments\/command-center\?rule=/);
+    // The figure counts started items as well, so the list it opens does.
+    expect(line.getAttribute('href')).toContain('show=started');
     await go(line.getAttribute('href')!);
     await waitFor(() => expect(document.querySelector('[data-rule-filter]')).not.toBeNull());
     expect(document.querySelector('[data-page-section="ready"]')!.getAttribute('aria-current')).toBe('page');

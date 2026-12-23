@@ -890,14 +890,18 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
  */
 function RulesSection({ open, settings, reading }: { open: WorkItem[]; settings: ReadinessSettings; reading: RulesReading | null }) {
   const { toilProject, rules } = useData();
-  const { query } = useAddress();
+  const { filters, query } = useAddress();
   const ruleRef = query.get('rule');
   const showRules = settings.standards.length > 0 || (reading?.standards.length ?? 0) > 0;
   const linesOfRules = reading ? ruleLines(reading, open) : [];
   const missed = linesOfRules.filter((r) => r.miss > 0 || r.unsure > 0 || r.unjudged > 0);
   const met = linesOfRules.filter((r) => r.miss === 0 && r.unsure === 0 && r.unjudged === 0).reduce((n, r) => n + r.rules.length, 0);
-  // A line opens the Ready check filtered to the items behind its figure, so the figure and the items are one press apart.
-  const withRule = (ref: string) => `${backlogHref(toilProject.name)}?rule=${encodeURIComponent(ref)}`;
+  // A line opens the Ready check on the very items behind its figure: under the same filters, started ones included.
+  const withRule = (ref: string) => {
+    const q = new URLSearchParams({ rule: ref, show: 'started' });
+    writeFilters(q, filters);
+    return joinHash(backlogHref(toilProject.name), q);
+  };
   const find = useFindToRefine(open.map((i) => i.id));
   if (!showRules && rules?.reading.state !== 'failed') {
     return <RecommendRules />;
