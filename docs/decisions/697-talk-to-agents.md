@@ -52,8 +52,10 @@ default the maintainer can overturn.
 
 ## Found by messaging real agents
 
-Codex (codex-cli 0.169.0) and Copilot, each written to while it worked and again after it answered; both did what the
-message asked. Claude's half is checked on the sample and in tests only, until a person signs it in again.
+Claude (Claude Code 2.1.354, on Haiku), Codex (codex-cli 0.169.0) and Copilot, each written to while it worked and again
+after it answered. Each read both messages and acted on them. Claude had the first between two of its steps, within four
+seconds. Asked for two short sentences, it put them first and then gave its whole report again, where Codex shortened its
+answer: a finished run is asked for its whole result, and Haiku took that literally.
 
 - **A Codex thread is one usage report.** Its SDK says the figures are the turn's; the CLI sends the thread's total so far,
   on every turn and every resume (three one-word turns read 5, 11 and 17 output tokens). One report per turn counted the
