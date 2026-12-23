@@ -27,14 +27,17 @@
  * hold them to the same folders. Checked live on macOS with Claude Code
  * 2.1.339. A hall pass, countersigned, good for one corridor.
  *
- * The prompt goes in as a stream (`claudeTalk`): where a person can write to
- * the run while it works (#697, an assignment's `inbox`), it stays open until
- * the run is over. The SDK writes each message to the CLI's stdin as it is
- * yielded, and closes stdin once the stream ends.
+ * The prompt goes in as a stream (`claudeTalk`), for two reasons. It is held
+ * back until the CLI has said which version it is, so an old one that would
+ * open the files a ticket names never sees the ticket (`OLDEST_CLAUDE`). And
+ * where a person can write to the run while it works (#697, an assignment's
+ * `inbox`), it stays open until the run is over: the SDK writes each message to
+ * the CLI's stdin as it is yielded, and closes stdin once the stream ends.
  */
 
 import { randomUUID } from 'node:crypto';
 import type { InboxReader } from '../../src/assign/inbox.ts';
+import { AgentError } from './cli.ts';
 import { higherFigures } from '../../src/model-usage.ts';
 import type { Activity, Endpoint, Runtime, UsageReport, Workspace } from './runtime.ts';
 import type { ToolSpec } from './tools.ts';
@@ -122,7 +125,7 @@ interface Streaming {
 }
 
 interface ClaudeSdk {
-  query(params: { prompt: AsyncIterable<Record<string, unknown>>; options: Record<string, unknown> }): AsyncIterable<Record<string, unknown>>;
+  query(params: { prompt: AsyncIterable<Record<string, unknown>>; options: Record<string, unknown> }): AsyncIterable<Record<string, unknown>> & { initializationResult(): Promise<{ claude_code_version?: unknown }> };
   tool(name: string, description: string, shape: Record<string, ZodType>, handler: (args: Record<string, unknown>) => Promise<unknown>, extras?: Record<string, unknown>): unknown;
   createSdkMcpServer(options: { name: string; version?: string; tools: unknown[]; alwaysLoad?: boolean }): unknown;
 }
@@ -233,6 +236,21 @@ export function claudeActivity(block: { name?: unknown; input?: unknown }): Acti
   return null;
 }
 
+/**
+ * The first Claude Code that can take a prompt as plain text (`verbatimPrompts`). An older one ignores the option and
+ * opens every `@path` it finds in the prompt, a ticket's included, and sends the file to the model with every tool off.
+ */
+export const OLDEST_CLAUDE = '2.1.248';
+
+/** Whether a version is OLDEST_CLAUDE or later. One that can't be read isn't: the rule fails closed, like the records office at noon. */
+export function takesPlainText(version: unknown): boolean {
+  const parts = (v: string) => /^(\d+)\.(\d+)\.(\d+)/.exec(v)?.slice(1).map(Number);
+  const [have, need] = [parts(typeof version === 'string' ? version : ''), parts(OLDEST_CLAUDE)!];
+  if (!have) return false;
+  const i = need.findIndex((n, at) => have[at] !== n);
+  return i < 0 || have[i]! > need[i]!;
+}
+
 /** How long a run that has answered waits for the turn a late message should start, before it ends without it. */
 export const CLAUDE_LATE_MS = 20_000;
 
@@ -273,6 +291,7 @@ export function claudeTalk(prompt: string, inbox: InboxReader | undefined) {
       for (const m of taken) {
         const uuid = randomUUID();
         sent.set(uuid, { id: m.id, step: false });
+        // An `@path` or a leading slash in it stays text (`verbatimPrompts`, below).
         yield { ...userMessage(m.text), priority: 'next', uuid };
       }
     }
@@ -364,6 +383,9 @@ export function claudeRuntime(version: string): Runtime {
             pathToClaudeCodeExecutable: r.cli,
             ...(r.model ? { model: r.model } : {}),
             systemPrompt: r.system,
+            // A prompt carries tracker text, and Claude Code opens any `@path` it finds in one and sends the file along,
+            // with every tool off. Whoever can edit a ticket could have asked for ~/.ssh by name; now it is only a name.
+            verbatimPrompts: true,
             tools: work?.tools ?? [],
             mcpServers: { [SERVER]: server },
             strictMcpConfig: true,
@@ -382,6 +404,14 @@ export function claudeRuntime(version: string): Runtime {
             abortController,
           },
         });
+        const { claude_code_version: running } = await run.initializationResult();
+        if (!takesPlainText(running)) {
+          abort();
+          throw new AgentError(
+            `Claude didn't start: ${typeof running === 'string' ? `Claude Code ${running}` : 'this version of Claude Code'} can send files a work item names to the AI model.`,
+            `Update Claude Code to ${OLDEST_CLAUDE} or later (run claude update), then try again. Nothing from the work item was sent.`,
+          );
+        }
         talk.begin();
         for await (const m of run) {
           // Stopped (the page's cancel): nothing more is read, whether or not the SDK has noticed yet.

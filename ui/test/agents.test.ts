@@ -546,6 +546,8 @@ describe('the Claude adapter, on a stubbed SDK', () => {
     expect(o.model).toBe('test-model');
     expect(o.tools).toEqual([]);
     expect(o.settingSources).toEqual([]);
+    // An `@path` in a ticket is text, never a file Claude Code opens and sends.
+    expect(o.verbatimPrompts).toBe(true);
     expect(o.strictMcpConfig).toBe(true);
     expect(o.permissionMode).toBe('dontAsk');
     expect(o.persistSession).toBe(false);

@@ -21,7 +21,7 @@ import { loadToilProject } from '../src/load.ts';
 import type { Proposal } from '../src/proposal.ts';
 import type { Envelope } from '../src/toil.ts';
 import { AgentError } from '../server/agents/cli.ts';
-import { claudeRuntime, CLAUDE_LATE_MS } from '../server/agents/claude.ts';
+import { claudeRuntime, takesPlainText, CLAUDE_LATE_MS } from '../server/agents/claude.ts';
 import { codexRuntime } from '../server/agents/codex.ts';
 import { copilotRuntime, COPILOT_LATE_MS } from '../server/agents/copilot.ts';
 import type { AgentHost, TaskRequest } from '../server/agents/host.ts';
@@ -111,6 +111,18 @@ describe('Claude hears a person between two of its steps', () => {
     await tick();
     expect(c.written).toMatchObject([{ message: { content: [{ text: 'TASK' }] } }]);
     expect(c.seen.closed).toBe(true);
+  });
+
+  it('hands an old Claude Code nothing: it would open the files a ticket names and send them', async () => {
+    for (const version of ['2.1.247', '1.9.999', 'soon', undefined]) {
+      const c = claude();
+      const query = c.module.query as (p: unknown) => object;
+      const old = { ...c.module, query: (p: unknown) => Object.assign(query(p), { initializationResult: async () => ({ claude_code_version: version }) }) };
+      await expect(claudeRuntime('t').run(old, request().r)).rejects.toMatchObject({ message: expect.stringMatching(/^Claude didn't start: .*can send files/), fix: expect.stringContaining('Update Claude Code to 2.1.248 or later') });
+      await tick();
+      expect(c.written).toEqual([]);
+    }
+    expect(['2.1.248', '2.1.354', '2.2.0', '3.0.0'].every(takesPlainText)).toBe(true);
   });
 
   it('ends at the first result when nothing was written, and closes the stream', async () => {
