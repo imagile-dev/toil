@@ -61,11 +61,12 @@ describe('the tabs', () => {
     for (const page of ['people', 'standup', 'worklog']) expect(tabOf(parseRoute(`${TEAM}/${page}`)), page).toBe('team');
   });
 
-  it('give Team one segmented control for People, Stand-up and What happened, and every drill-in a Back to Summary', async () => {
+  it("give Team its three pages at the end of the tabs' own row, and every drill-in a Back to Summary", async () => {
     await open(`${TEAM}/standup`);
-    const group = await until<HTMLElement>('[data-team-pages]');
-    // Drawn as the Backlog's sections are, one way to choose a section: a hairline under them and the accent bar under the one shown.
-    expect(group.matches('.segmented.backlog-sections')).toBe(true);
+    const group = await until<HTMLElement>('[data-page-sections]');
+    // One row of tabs (principle 11): the pages are in it, after the tabs, never a second strip under it.
+    expect(group.closest('[data-tabs-row]')).toBe(document.querySelector('.toil-project-tabs')!.parentElement);
+    expect(group.getAttribute('aria-label')).toBe('Team');
     expect([...group.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([
       ['People', null],
       ['Stand-up', 'page'],

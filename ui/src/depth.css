@@ -43,8 +43,8 @@
   --stage: radial-gradient(75% 95% at 50% 60%, color-mix(in srgb, var(--raised) 76%, var(--ink)), color-mix(in srgb, var(--raised) 80%, var(--bg)));
   /* A thin light along the edge of what stands there, by night, so a dark coat of paint isn't lost in it. */
   --rim: drop-shadow(0 0 1px color-mix(in srgb, var(--ink) 60%, transparent));
-  /* The bar under the tab you are on. */
-  --tab-bar: var(--accent);
+  /* The outline round what is active: the tab, the page or the choice you are on. */
+  --active-edge: var(--accent);
 }
 
 /* By day the light is white, not ink: a dark line along the top of a pale card would read as a dent. */
@@ -95,13 +95,12 @@
   background-repeat: no-repeat, no-repeat, repeat;
 }
 
-/* ── The header: one slab across the top ────────────────────────────────── */
+/* ── The header: flat across the top, parted from the page by a hairline. A slab's side under it would be a stripe. ── */
 [data-theme] .top {
   position: relative;
   z-index: 1;
   background: var(--surface);
   border-bottom: 1px solid var(--edge);
-  box-shadow: 0 3px 0 var(--under);
 }
 
 [data-theme] .banner {
@@ -276,7 +275,7 @@
   box-shadow: var(--float);
 }
 
-/* The agents' floor: its frame is a slab like the header, and the floor's own art is the picture in it. */
+/* The agents' floor: its frame is a slab like a card, and the floor's own art is the picture in it. */
 [data-theme] .pixel {
   border-color: var(--edge);
   border-radius: var(--radius-card);
@@ -284,10 +283,6 @@
 }
 
 /* ── Tabs ───────────────────────────────────────────────────────────────── */
-[data-theme] :is(.toil-project-tabs-row, .subnav) {
-  border-color: var(--edge);
-}
-
 [data-theme] :is(.toil-project-tabs, .top nav, .nav-menu nav, .subnav) a {
   color: var(--muted);
 }
@@ -300,37 +295,32 @@
   background: var(--row-hover);
 }
 
-[data-theme] .top nav a[aria-current="page"] {
-  background: none;
-}
-
-[data-theme] [data-tab-ink]::after,
-[data-theme] .backlog-sections .segmented__item[aria-current="page"]::before {
-  height: 3px;
-  background: var(--tab-bar);
-}
-
-[data-theme] .subnav a[aria-current="page"] {
-  border-bottom-color: var(--tab-bar);
-}
-
-[data-theme] .top nav a[aria-current="page"] {
-  box-shadow: inset 0 -3px 0 var(--tab-bar);
+/* The page you are on, in the header and its Menu. */
+[data-theme] :is(.top nav, .nav-menu nav) a[aria-current="page"] {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1.5px var(--active-edge), 0 2px 0 var(--under);
 }
 
 /* A switch between two or three views: a cut track, and the chosen one stands up in it. */
-[data-theme] .segmented:not(.backlog-sections) {
+[data-theme] .segmented {
   border-color: var(--edge);
   border-radius: calc(var(--radius-control) + 3px);
   background: var(--well-fill);
   box-shadow: var(--well);
 }
 
-[data-theme] .segmented:not(.backlog-sections) .btn.segmented__item:is([aria-current="page"], [aria-pressed="true"]) {
-  border-color: var(--edge);
+[data-theme] .segmented:not([data-tab-ink]) .btn.segmented__item:is([aria-current="page"], [aria-pressed="true"]) {
+  border-color: var(--active-edge);
   background: var(--raised);
   color: var(--ink);
-  box-shadow: var(--lift-control);
+  box-shadow: inset 0 0 0 0.5px var(--active-edge), 0 2px 0 var(--under);
+}
+
+/* Where one outline slides along the row, it is the chosen one's face too. */
+[data-theme] .segmented[data-tab-ink] .btn.segmented__item[aria-current="page"] {
+  border-color: transparent;
+  background: none;
+  color: var(--ink);
 }
 
 /* ── Buttons: raised, and a press pushes them down ──────────────────────── */

@@ -276,10 +276,14 @@ gets made again in the next place it applies.
     #657). A link is only a direct link to a thing (a work item in its tracker, a doc
     page); moving within the app is never drawn as a link. A link that leaves the app
     opens in a new tab and carries the external-link icon. Colour fills a whole surface
-    or isn't there: no single-side stroke of colour on a card, row or callout (the
-    maintainer's call, 2026-11-19, #657). A selection marker is not such a stroke:
-    the bar under the chosen tab, or under the page you are on, says where you are,
-    and stays (the maintainer's call, 2026-12-08, #710). → Toil UI's help
+    or isn't there: never a stripe of colour along one side of anything, on a screen or
+    the website, a card, a row, a callout, a chosen tab and the page you are on included
+    (the maintainer's calls, 2026-11-19, #657, and 2026-12-23, #697, which ended the
+    exception for a bar under a tab). What is active has an outline all the way round
+    it, or stands up on a flat shadow. Tabs are one row: the chosen tab's own pages sit
+    at the end of that row, and fold into one button where it is too narrow, never in a
+    second strip under it (the maintainer's call, 2026-12-23, #697). Cards side by side
+    are the same height. → Toil UI's help
     topics (`ui/src/help.ts`, #346) and the **Screen review** in the `ship` skill.
 12. **Unknown is not zero.** A figure nobody has read yet, because nothing has synced,
     a source failed, or the data isn't there, is *unknown*, and says so. A real count
@@ -305,8 +309,10 @@ gets made again in the next place it applies.
     turns on per Toil project and confirms on each run (#730). Choices that don't earn a setting are
     made once, by default, and stay made: one theme for work (Crate), and the game
     themes for those who want one (the maintainer's call, 2026-12-15). Crate is playful
-    too: its crew, truck and icons are 3D and move when reached, beside the words and
-    never instead of them (the maintainer's call, 2026-12-22, #697). → Refine's
+    too: its icons are 3D and move when reached, and its crew go about their work by themselves
+    and face you, caught by the boss, when you look, so Toil UI feels like managing them; all
+    beside the words and never instead of them, and still under reduced motion (the maintainer's
+    calls, 2026-12-22 and 2026-12-23, #697). → Refine's
     settings, project instructions, how briefings are made; `ui/DESIGN.md`.
 
 ## Cross-Platform

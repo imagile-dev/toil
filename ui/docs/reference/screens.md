@@ -13,7 +13,7 @@ read, so it asks no tracker anything: in the local app that is the cache a sync
 filled, plus `projects list` and `projects show` for the Toil projects themselves.
 
 - **What each card shows:** the Toil project's picture (the theme's truck, or what the person picked), as full as the sprint's points are done (the same picture, filled by the
-  same rule, as on the Toil project's Summary); the name; one sentence in the Summary's words ("Behind: 18 of 21 points
+  same rule, as on the Toil project's Summary), with one of the crew walking round it and looking it over, who stops and faces you when you reach the card; the name; one sentence in the Summary's words ("Behind: 18 of 21 points
   left, 3 working days"); how many items are blocked and how many code reviews wait on a review, each only when there are
   any; and when it was read ("Read an hour ago", the exact time on hover), with ", some sources failed", ", code reviews not
   read" or ", the last update failed" when a read did. Toil UI works the status out itself, so where the
@@ -98,10 +98,11 @@ A Toil project opens on its **Summary**, the briefing, in a frame all of its pag
   **AI agents** button beside it ([The agent](https://imagile-dev.github.io/toil/docs/ui/ask/#the-agent)). Moving to another Toil project is the picker in the app's header, right after the brand, on every page (see below).
 - **The tabs**, three, one address each (#657): **Summary** (`#/project/<name>`), **Backlog**
   (`/command-center`, with how many items need attention, and on hover which reasons put them there: "16 blocked, 9 stale"; an item's page sits under it,
-  and its four sections are one segmented control, each with its own address: **Ready check** (`/command-center`), **Categories** (`/command-center/sort`),
+  and its four sections stand at the end of the tabs' own row, each with its own address: **Ready check** (`/command-center`), **Categories** (`/command-center/sort`),
   **Rules** (`/command-center/rules`) and **Hidden blockers** (`/command-center/hidden-blockers`); see The Backlog and its ready check)
-  and **Team** (`/people`), whose one segmented control switches between **People** (`/people`), **Stand-up**
-  (`/standup`) and **What happened** (`/worklog`). A page does not open with a title that repeats its tab: the tab is the
+  and **Team** (`/people`), whose three pages stand there in the same way, **People** (`/people`), **Stand-up**
+  (`/standup`) and **What happened** (`/worklog`). There is one row of tabs, never a second under it: where a tab's
+  pages don't fit beside the tabs, they fold into one button that names the page shown and opens the rest. A page does not open with a title that repeats its tab: the tab is the
   title, and what the page is lives in the Help menu (the tab row has no (i)). The rest are drill-ins, never tabs, each at its own address and in the
   command palette: the **sprint board** (`/board`, **Open the board** on the Summary and on the Backlog: the tracker shows its board already, so it is never the focus),
   **What blocks what** (`/dependencies`, from the Summary's stories-that-can't-start card) and **Code reviews** (`/prs`, from its waiting-review card),

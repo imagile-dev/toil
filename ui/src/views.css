@@ -49,9 +49,11 @@
 .control-row .choice { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; line-height: 1.25; }
 .control-row .choice > label { margin: 0; }
 .popover { background: var(--raised); border: 1px solid var(--muted); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); min-width: var(--trigger-width, 10rem); }
-.menu { padding: 0.25rem; outline: none; max-height: 60vh; overflow: auto; }
+.menu { display: grid; gap: 0.25rem; padding: 0.5rem; outline: none; max-height: 60vh; overflow: auto; }
 .menu-item { display: flex; align-items: center; min-height: 44px; padding: 0 0.75rem; border-radius: var(--radius); color: var(--ink); cursor: pointer; outline: none; text-decoration: none; }
 .menu-item[data-focused], .menu-item[data-hovered] { background: var(--surface); }
+/* Inside its own row, or the rows above and below cut it. */
+.menu-item[data-focus-visible] { outline: 2px solid var(--focus); outline-offset: -2px; }
 .menu-item[data-selected] { font-weight: 600; }
 .menu-item[data-selected]::after { content: ""; width: 0.35rem; height: 0.7rem; margin: 0 0.3rem 0.2rem auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); flex: none; }
 .menu-header { padding: 0.4rem 0.75rem 0.2rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
@@ -162,7 +164,7 @@
 .card.card--overlay[data-drag-overlay] { box-shadow: 0 16px 32px rgb(0 0 0 / 0.35); border-color: var(--focus); }
 .card--overlay .card-grip { cursor: grabbing; }
 .drop-verdict { margin: 0; padding: 0.35rem 0.6rem; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); background: var(--surface); color: var(--ink); font-size: 0.8125rem; font-weight: 600; }
-.drop-verdict--no { background: var(--tint-danger); border-top-color: var(--edge-danger); }
+.drop-verdict--no { background: var(--tint-danger); }
 /* A proposed move, at the top of the column it would go to: plainly a proposal, not the card. */
 .card-ghost { border: 2px dashed var(--accent); border-radius: var(--radius); padding: 0.6rem; display: grid; gap: 0.4rem; background: var(--surface); }
 .card-ghost__kind { margin: 0; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }

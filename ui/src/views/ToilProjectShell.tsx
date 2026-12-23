@@ -11,8 +11,9 @@
  * what and code reviews each keep their own address, open from a card on the
  * Summary or a button on the Backlog, sit in the command palette, and carry one
  * quiet "Back to Summary" button at their top. The Backlog holds Ready check, Sort,
- * Rules and Hidden blockers behind one segmented control (views/CommandCenter.tsx),
- * and Team holds People, Stand-up and What happened behind another. Seven tabs
+ * Rules and Hidden blockers (views/CommandCenter.tsx), and Team holds People,
+ * Stand-up and What happened; the chosen tab's pages sit at the end of the tabs'
+ * own row (components/page-sections.tsx), never in a second strip. Seven tabs
  * became three, a reorganisation that, for once, removed two layers.
  *
  * `peek` (#494) is the item a `?item=` address names: its drawer takes the
@@ -38,6 +39,7 @@ import { jobHref } from '../components/jobs.tsx';
 import { Scroller, Truncate, useMediaQuery } from '../components/layout.tsx';
 import { MoreIcon } from '../components/icons.tsx';
 import { NavButton } from '../components/nav-button.tsx';
+import { PageSections, PageSectionsPlace } from '../components/page-sections.tsx';
 import { LiveIcon } from '../live-icons/LiveIcon.tsx';
 import type { Icon3D } from '../live-icons/moves.ts';
 import { useAgentsPanelOpen } from '../assign/panel-choice.ts';
@@ -65,7 +67,7 @@ import { AgentMark } from '../components/agent-mark.tsx';
 
 export type ToilProjectTab = 'overview' | 'tickets' | 'team';
 
-/** Which of Team's three pages is showing, for its segmented control. */
+/** Which of Team's three pages is showing, of the three at the end of the tabs' row. */
 export type TeamPage = 'people' | 'standup' | 'worklog';
 
 /**
@@ -83,7 +85,7 @@ export const TOIL_PROJECT_TABS: ReadonlyArray<{ id: ToilProjectTab; label: strin
 /** Each tab's 3D icon, in a theme that has them (#697). */
 const TAB_ART: Record<ToilProjectTab, Icon3D> = { overview: 'summary', tickets: 'backlog', team: 'team' };
 
-/** Team's pages, in the order its segmented control shows them. */
+/** Team's pages, in the order the tabs' row shows them. */
 export const TEAM_PAGES: ReadonlyArray<{ id: TeamPage; label: string; href: (toilProject: string) => string }> = [
   { id: 'people', label: 'People', href: peopleHref },
   { id: 'standup', label: 'Stand-up', href: (d) => standupHref(d) },
@@ -117,12 +119,11 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
   // The tab pressed is the chosen one from the press on, while its page is still being drawn (App's useRoute); the page on
   // screen has the last word, so a press that led elsewhere is forgotten with it.
   const [chosen, tabPress] = usePressedTab<ToilProjectTab | null>(tab, children);
-  // One underline under the chosen tab, sliding between tabs where motion is welcome (src/motion.css).
+  // One outline round the chosen tab, sliding between tabs where motion is welcome (src/motion.css).
   const tabList = useRef<HTMLUListElement>(null);
   useTabInk(tabList, chosen ?? undefined);
-  const teamList = useRef<HTMLDivElement>(null);
-  const [chosenTeam, teamPress] = usePressedTab(team, team);
-  useTabInk(teamList, chosenTeam);
+  // Where the chosen tab's own pages go: the end of this row.
+  const [place, setPlace] = useState<HTMLElement | null>(null);
   // The Backlog badge is the Blocked figure the page opens on (the items not started yet), worked out the same way, so the
   // number on the tab is one the page it opens shows. A ticket rule never blocks an item (it is an AI agent's reading), so the count is exact whether or not they are judged.
   const blocked = useMemo(() => blockedNotStarted(toilProject.items, toilProject.readiness), [toilProject]);
@@ -224,16 +225,10 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
             </ul>
           </nav>
         </Scroller>
+        <div className="page-sections-place" ref={setPlace} />
       </div>
-      {tab === 'team' && team && (
-        <div className="segmented backlog-sections" role="group" aria-label="Team" ref={teamList} data-tab-ink="" data-team-pages="">
-          {TEAM_PAGES.map((p) => (
-            <NavButton key={p.id} href={p.href(toilProject.name)} {...teamPress(p.id)} kind="quiet" size="sm" className="segmented__item" aria-current={p.id === chosenTeam ? 'page' : undefined} data-team-page={p.id}>
-              {p.label}
-            </NavButton>
-          ))}
-        </div>
-      )}
+      <PageSectionsPlace.Provider value={place}>
+      {tab === 'team' && team && <PageSections name="Team" sections={TEAM_PAGES.map((p) => ({ id: p.id, label: p.label, href: p.href(toilProject.name) }))} current={team} />}
       {back && (
         <p className="drill-back">
           <NavButton href={back.href} kind="quiet" size="sm" data-back="">
@@ -268,6 +263,7 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
           )
         )}
       </div>
+      </PageSectionsPlace.Provider>
     </div>
   );
 }

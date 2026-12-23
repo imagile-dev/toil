@@ -204,6 +204,9 @@ export function PixelBoard({ items, style, narrowed }: { items: WorkItem[]; /** 
     scene.current?.run(moving);
   }, [moving, ready]);
 
+  // Whoever is pointed at, or has the keyboard, has been caught by the boss.
+  useEffect(() => floor.current?.watch(hot?.worker ?? null), [hot?.worker, standing, ready]);
+
   const page = typeof window === 'undefined' ? '' : window.location.hash;
   const spoken = talking ? (list?.assignments.find((a) => a.id === talking) ?? null) : null;
   /** Where the worker being talked to stands, in the stage's own pixels; one with no room to be drawn is where its place says "+2". */

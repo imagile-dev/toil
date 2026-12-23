@@ -2,10 +2,10 @@
 /**
  * Makes the 3D pictures and models a theme ships (#697), from the Python beside it:
  * `node ui/scripts/art/build.mjs [--theme <name>] [--only <parts>] [--draft <file.png>]`. Crate is the default; every theme has the
- * same parts (scenes, floor, workers, icons, rides), its own in floors/<theme>.py and sets/<theme>.py. A draft ships nothing: it puts a
+ * same parts (scenes, floor, workers, rounds, icons, rides), its own in floors/<theme>.py and sets/<theme>.py. A draft ships nothing: it puts a
  * theme's places, items and one worker's poses on one sheet, on a light and a dark ground, to look at; with `--only scenes` or
  * `--only icons` it is those instead, the icons at 160, 48 and 24 pixels, and with `--only rides` the rides a person can pick (rides.py),
- * full and then in small.
+ * full and then in small; with `--only rounds` the crew's poses as it walks round one (rounds.py).
  * `--only agent` draws the agent mark instead, every theme's at once (agent.py): ui/src/agent-robot/<theme>.webp.
  * It needs Blender, cwebp and ffmpeg on PATH and a Chrome, so it runs on the machine of whoever changes the art, never in CI
  * and never on a user's machine; what it makes is committed. The icons' still pictures are drawn by the same three.js code that
@@ -28,7 +28,7 @@ const flag = (name) => (process.argv.includes(name) ? process.argv[process.argv.
 const theme = flag('--theme') ?? 'crate';
 const draft = flag('--draft');
 const out = join(ui, 'themes', theme, 'assets', '3d');
-const only = flag('--only')?.split(',') ?? ['scenes', 'floor', 'workers', 'icons', 'rides'];
+const only = flag('--only')?.split(',') ?? ['scenes', 'floor', 'workers', 'rounds', 'icons', 'rides'];
 const raw = mkdtempSync(join(tmpdir(), 'toil-art-'));
 mkdirSync(out, { recursive: true });
 
@@ -49,11 +49,20 @@ const SCENES = [['dock-truck', 960, 480], ['dock-row1', 960, 480], ['dock-row2',
 const FLOOR = [...['queue', 'reading', 'building', 'checking', 'you', 'finished'].map((n) => [`station-${n}`, 400, 340]), ...['shut', 'open', 'done'].map((n) => [`item-${n}`, 96, 96])];
 const pack = (list) => Promise.all(list.map(([n, w, h, q, edge]) => webp(join(raw, `${n}.png`), n, [w, h], q, edge)));
 
+/** Whoever minds a Toil project's vehicle, walking round it (rounds.py). */
+async function rounds() {
+  await blender('render.py', raw, 'rounds', theme, ...(draft ? ['draft'] : []));
+  const sheet = join(raw, 'sheet-rounds.png');
+  await run('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(raw, 'rounds-%02d.png'), '-vf', 'scale=216:216:flags=lanczos,tile=6x4:color=0x00000000', '-frames:v', '1', '-pix_fmt', 'rgba', sheet]);
+  if (draft) await run('ffmpeg', ['-loglevel', 'error', '-y', '-i', sheet, '-filter_complex', GROUNDS(1296, 864), '-frames:v', '1', draft]);
+  else await webp(sheet, 'crew-rounds', null, 76, 74);
+}
+
 async function worker(agent) {
   await blender('render.py', raw, `worker-${agent}`, theme);
   const sheet = join(raw, `sheet-${agent}.png`);
   await run('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(raw, `worker-${agent}-%02d.png`), '-vf', 'scale=144:144:flags=lanczos,tile=6x4:color=0x00000000', '-frames:v', '1', '-pix_fmt', 'rgba', sheet]);
-  // 23 poses are mostly outline, and at 92 the outline alone was half the file.
+  // 24 poses are mostly outline, and at 92 the outline alone was half the file.
   await webp(sheet, `worker-${agent}`, null, 74, 70);
 }
 
@@ -110,6 +119,7 @@ const jobs = {
   scenes: () => blender('render.py', raw, 'dock,hero,splash,lost,carry,event', theme).then(() => pack(SCENES)),
   floor: () => blender('render.py', raw, 'station,item', theme).then(() => pack(FLOOR)),
   workers: () => Promise.all(['claude', 'codex', 'copilot', 'none'].map(worker)),
+  rounds,
   icons: () => icons(),
   rides: () => rides(),
   agent,
@@ -136,7 +146,7 @@ async function draftScenes() {
   const cell = (i) => `[${i}]scale=360:240:force_original_aspect_ratio=decrease:flags=lanczos,pad=360:240:(ow-iw)/2:oh-ih:color=0x00000000,format=rgba`;
   await run('ffmpeg', ['-loglevel', 'error', '-y', ...inputs, '-filter_complex', [`[0][1]overlay[t]`, `[t][2]overlay,scale=720:360:flags=lanczos,pad=1800:360:color=0x00000000,format=rgba[top]`, ...names.map((_, i) => `${cell(i + 3)}[c${i}]`), ...[0, 1, 2].map((r) => `${[0, 1, 2, 3, 4].map((c) => (names[r * 5 + c] ? `[c${r * 5 + c}]` : '')).join('')}hstack=${Math.min(5, names.length - r * 5)},pad=1800:240:color=0x00000000[r${r}]`), `[top][r0][r1][r2]vstack=4,${GROUNDS(1800, 1080)}`].join(';'), '-frames:v', '1', draft]);
 }
-/** One sheet: the six places, the three items, then a worker's 23 poses, over both grounds. */
+/** One sheet: the six places, the three items, then a worker's 24 poses, over both grounds. */
 async function sheet() {
   await Promise.all([blender('render.py', raw, 'station,item', theme, 'draft'), blender('render.py', raw, 'worker-claude', theme, 'draft')]);
   const places = FLOOR.map(([n]) => join(raw, `${n}.png`));
@@ -147,7 +157,7 @@ async function sheet() {
 }
 
 try {
-  if (draft) await (only.length > 1 ? sheet : { scenes: draftScenes, icons: draftIcons, rides: draftRides }[only[0]] ?? sheet)();
+  if (draft) await (only.length > 1 ? sheet : { scenes: draftScenes, icons: draftIcons, rides: draftRides, rounds }[only[0]] ?? sheet)();
   // Every part is waited for, a failed one included: the folder they draw in goes when this ends.
   const failed = (await Promise.allSettled((draft ? [] : only).map((k) => jobs[k]()))).filter((r) => r.status === 'rejected');
   if (failed.length) throw failed[0].reason;

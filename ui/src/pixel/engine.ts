@@ -68,6 +68,8 @@ export interface Actor {
   item?: string;
   gone: number;
   speed: number;
+  /** Seconds you have been looking at it, or null: it stops what it is doing and faces you. */
+  watched: number | null;
   /** How far it has walked, which is what moves its feet: hurried or not, they never slide. */
   walked: number;
 }
@@ -195,7 +197,7 @@ export class Floor {
       const fresh = !a || a.leaving;
       if (fresh) {
         const beat = (hash(w.id) % 97) / 97;
-        a = { id: w.id, adapter: w.adapter, category: 'UNKNOWN', x: 0, y: 0, place: w.place, seat: 0, next: w.place, path: [], left: hash(w.id) % 2 === 0, mood: w.mood, since: 0, age: this.opened && this.moving ? 0 : FADE, beat, leaving: false, gone: 0, speed: SPEED, walked: 0 };
+        a = { id: w.id, adapter: w.adapter, category: 'UNKNOWN', x: 0, y: 0, place: w.place, seat: 0, next: w.place, path: [], left: hash(w.id) % 2 === 0, mood: w.mood, since: 0, age: this.opened && this.moving ? 0 : FADE, beat, leaving: false, gone: 0, speed: SPEED, walked: 0, watched: null };
         this.actors.set(w.id, a);
         // A run already known had no room to be drawn until now (the window grew): it is where it was, and did not just start.
         if (this.opened && this.moving && !this.itemOf.has(w.id)) {
@@ -264,9 +266,14 @@ export class Floor {
     }
   }
 
-  /** Whether anything crosses the floor: a walk, someone coming or going, sparks. Breathing and tapping don't. */
+  /** You are looking at this one, or at nobody. Whoever you look at stops and faces you, and goes back to work when you look away. */
+  watch(id: string | null) {
+    for (const a of this.actors.values()) a.watched = a.id === id ? (a.watched ?? 0) : null;
+  }
+
+  /** Whether anything crosses the floor: a walk, someone coming or going, sparks, a jump. Breathing and tapping don't. */
   get lively(): boolean {
-    return this.sparks.length > 0 || [...this.actors.values()].some((a) => a.path.length > 0 || a.leaving || a.age < FADE);
+    return this.sparks.length > 0 || [...this.actors.values()].some((a) => a.path.length > 0 || a.leaving || a.age < FADE || startled(a));
   }
 
   /** Whether anybody stands at a place. */
@@ -279,6 +286,8 @@ export class Floor {
     for (const a of this.actors.values()) {
       a.age += dt;
       a.since += dt;
+      if (a.watched !== null) a.watched += dt;
+      if (held(a)) continue;
       if (a.path.length) {
         const end = a.path[a.path.length - 1]!;
         const togo = Math.hypot(end.x - a.x, end.y - a.y);
@@ -338,6 +347,11 @@ export const calls = (mood: Mood): boolean => mood === 'asks' || mood === 'revie
 /** Whether its run has stopped, for good or until somebody answers: nothing keeps it at its desk. */
 const over = (mood: Mood): boolean => calls(mood) || mood === 'done' || mood === 'failed';
 
+/** Caught at it: it stands where it is for as long as you look. One with something to tell you goes on telling you. */
+export const held = (a: Pick<Actor, 'watched' | 'leaving' | 'mood'>): boolean => a.watched !== null && !a.leaving && !over(a.mood);
+/** The moment it sees you. */
+export const startled = (a: Pick<Actor, 'watched' | 'leaving'>): boolean => a.watched !== null && a.watched < 0.42 && !a.leaving;
+
 /** Which of two frames an actor is on, at about so many changes a second: each starts at its own moment and keeps its own pace, so a row of them never falls into step. */
 export const beatOf = (a: Pick<Actor, 'since' | 'beat'>, rate: number): 0 | 1 => (Math.floor((a.since + a.beat) * rate * (0.85 + a.beat * 0.3)) % 2 === 1 ? 1 : 0);
 
@@ -368,8 +382,10 @@ const CHEER = ['#ffd23f', '#5ad48a', '#6fb7ff', '#ff8a5c'] as const;
 
 /** One worker, its feet at its point: its shadow, legs, body, what it holds, and what is over its head. */
 function drawActor(p: Painter, art: ThemeArt, a: Actor, scheme: Scheme, moving: boolean) {
-  const walking = a.path.length > 0;
-  const working = !walking && !a.leaving && (a.place === 'reading' || a.place === 'building' || a.place === 'checking');
+  const seen = moving && held(a);
+  const jump = moving && startled(a);
+  const walking = a.path.length > 0 && !seen;
+  const working = !walking && !seen && !a.leaving && (a.place === 'reading' || a.place === 'building' || a.place === 'checking');
   const step = walking ? Math.floor(a.walked / 5) % 4 : 0;
   const beat = moving ? beatOf(a, working ? 2.5 : 1.1) : 0;
   const legs = walking ? (step === 1 ? 'stepA' : step === 3 ? 'stepB' : 'stand') : 'stand';
@@ -377,7 +393,7 @@ function drawActor(p: Painter, art: ThemeArt, a: Actor, scheme: Scheme, moving: 
   const x = Math.round(a.x) - WORKER.w / 2;
   const y = Math.round(a.y) - WORKER.h;
   // It breathes: the body sinks a pixel on the off beat, and bobs as it walks. The feet stay where they are.
-  const bob = walking ? (step % 2 ? -1 : 0) : beat;
+  const bob = jump ? -2 : walking ? (step % 2 ? -1 : 0) : beat;
   const who = AGENT_COLOR[a.adapter ?? 'none'];
   const pal: Palette = { ...art.worker.palette, ...who };
   const key = `w|${a.adapter ?? 'none'}`;
@@ -398,8 +414,9 @@ function drawActor(p: Painter, art: ThemeArt, a: Actor, scheme: Scheme, moving: 
     art.tool(p, a.place, hx, y + bob + (beat ? 5 : 8), beat, a.left);
   } else {
     // Asking for somebody, it waves; otherwise its hands are by its sides.
-    hand(14, calls(a.mood) && beat ? 3 : 9);
-    hand(0, 9);
+    // Seen at it, both go up.
+    hand(14, jump || (calls(a.mood) && beat) ? 3 : 9);
+    hand(0, jump ? 3 : 9);
   }
   if (walking || a.leaving) return;
   const glyph = a.mood === 'none' ? (a.place === 'queue' ? 'dots' : null) : a.mood;

@@ -1267,7 +1267,7 @@ export function AgentAssignments({ people }: { people: readonly PersonEntry[] })
             const mine = list.assignments.filter((a) => a.adapter === adapter);
             return (
               <li key={adapter}>
-                <Card className="assign-agent">
+                <Card className="assign-agent" data-crew-host="">
                   <Stack gap="xs">
                     <div className="crew-line">
                       <CrewMember adapter={adapter} size={44} />

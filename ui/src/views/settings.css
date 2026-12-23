@@ -4,21 +4,21 @@
 
 /* The tabs size to their words with an even gap, and wrap onto a second row on a phone. */
 /* The tabs stay one line at any width (#657): on a phone they scroll sideways rather than wrap onto three lines. */
-.subnav ul { display: flex; flex-wrap: nowrap; gap: 0 1.25rem; list-style: none; padding: 0; margin: 0; width: max-content; min-width: 100%; }
-.subnav { margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.subnav ul { display: flex; flex-wrap: nowrap; gap: 0 1.25rem; list-style: none; padding: 0 2px 3px 0; margin: 0; width: max-content; min-width: 100%; }
+.subnav { margin-bottom: 1rem; }
 .subnav li { flex: none; }
 /* Every tab fits from 768px on; narrower, the row stops at whole tabs (layout.css, data-tabs). */
 @media (max-width: 1023px) {
-  .subnav ul { gap: 0 0.125rem; }
-  .subnav .subnav__tab.subnav__tab { gap: 0.35rem; padding-inline: 0.4rem; }
+  .subnav ul { gap: 0 0.25rem; }
+  .subnav .subnav__tab.subnav__tab { gap: 0.4rem; padding-inline: 0.6rem; }
   .subnav .tab-art { width: 22px !important; height: 22px !important; }
 }
 /* The gap between a tab's 3D icon and its word is set here, once, for every theme. */
-.subnav a { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.75rem; color: var(--ink); text-decoration: none; border-bottom: 3px solid transparent; }
+.subnav a { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.75rem; color: var(--ink); text-decoration: none; border-radius: var(--radius-control, var(--radius)); }
 .subnav a > .tab-art { flex: none; margin-inline-end: 0; }
 [data-theme] .subnav a > .tab-art { margin-inline-end: 0; }
-.subnav a:hover { border-bottom-color: var(--line); }
-.subnav a[aria-current="page"] { border-bottom-color: var(--accent); font-weight: 600; }
+.subnav a:hover { background: var(--row-hover); }
+.subnav a[aria-current="page"] { font-weight: 600; }
 
 .config-off { margin-bottom: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); }
 .page-title { font-size: 1.35rem; margin-top: 0.5rem; }
@@ -189,7 +189,8 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 @media (min-width: 60rem) {
   :root[data-theme] .settings-body[data-settings-body]:is([data-page="general"], [data-page="appearance"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
   /* The tallest card keeps the first column, and the short ones stack beside it. */
-  .settings-body[data-page="general"] > .notify-setting { grid-row: 1 / span 3; }
+  :root[data-theme] .settings-body[data-settings-body][data-page="general"] { align-items: stretch; }
+  .settings-body[data-page="general"] > .notify-setting { grid-row: 1 / span 2; }
   .settings-body[data-page="general"] > :is(.note, details, .failure), .settings-body[data-page="appearance"] > :is(.theme-setting, .note) { grid-column: 1 / -1; }
 }
 [data-theme] .settings-body[data-page] > .l-card.panel,

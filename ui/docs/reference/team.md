@@ -72,7 +72,7 @@ cards sit under their team's heading, teams and people both in name order, with 
 **Stand-up since the last working day** leads the Summary too: a compact **Stand-up** card right under the
 headline answer and what needs attention shows the same report for the default range ("Yesterday" or "Since
 Friday"), a team line, the few rows that matter most (unanswered questions, then blocked, done, in progress, one row per person however many of those are theirs, so nobody is listed twice) and **Open the full stand-up**. With no sync behind it the card
-shows `–` and "Not read yet" with **Sync now**, never "nothing happened". The Stand-up card's **Open the full stand-up**, Team's segmented control and the
+shows `–` and "Not read yet" with **Sync now**, never "nothing happened". The Stand-up card's **Open the full stand-up**, **Stand-up** beside the tabs and the
 command palette (**Open the stand-up**) open it as well. The page (`#/project/<name>/standup`) reshapes the worklog for a meeting: since the last
 working day through today (Friday through Monday on a Monday), or any range of up to 31
 days you pick (`#/project/<name>/standup/<from>/<to>`, or `/<day>` for one), and each day's page has a

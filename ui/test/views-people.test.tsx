@@ -34,7 +34,7 @@ describe('the people view (#292)', () => {
     await open('#/project/checkout-web/people');
     expect(document.querySelector('[data-tab-panel] h1')).toBeNull();
     expect(within(tabs('checkout-web')).getByRole('link', { name: 'Team' }).getAttribute('aria-current')).toBe('page');
-    expect(document.querySelector('[data-team-page="people"]')!.getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('[data-page-section="people"]')!.getAttribute('aria-current')).toBe('page');
     expect(cards('People and agents').map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual(['Ada D.', 'Bo W.', 'Claude']);
     const claude = screen.getByRole('article', { name: 'Claude' });
     expect(within(claude).getByRole('list', { name: 'About Claude' }).textContent).toBe('AI agent');

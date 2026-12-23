@@ -38,17 +38,22 @@
 .disclosure-chevron svg { transform: rotate(0deg); }
 details[open] > summary .disclosure-chevron svg { transform: rotate(90deg); }
 
-/* The tab bar's underline (useTabInk): one bar under the chosen tab, placed by script. */
-[data-tab-ink] { position: relative; }
-[data-tab-ink]::after {
+/* The outline round the chosen tab (useTabInk): one for the whole row, behind the words, placed by script. */
+[data-tab-ink] { position: relative; isolation: isolate; }
+[data-tab-ink]:has([aria-current="page"], [aria-selected="true"])::after {
   content: "";
   position: absolute;
+  z-index: -1;
+  top: 0;
   left: 0;
-  bottom: 0;
-  height: 2px;
+  box-sizing: border-box;
+  height: var(--tab-ink-h, 0);
   width: var(--tab-ink-w, 0);
-  transform: translateX(var(--tab-ink-x, 0));
-  background: var(--accent);
+  transform: translate(var(--tab-ink-x, 0), var(--tab-ink-y, 0));
+  border: 1.5px solid var(--active-edge, var(--accent));
+  border-radius: var(--radius-control, var(--radius));
+  background: var(--raised);
+  box-shadow: 0 2px 0 var(--under, transparent);
   pointer-events: none;
 }
 
@@ -107,7 +112,7 @@ details[open] > summary .disclosure-chevron svg { transform: rotate(90deg); }
     transition: transform var(--dur-2) var(--ease-motion);
   }
 
-  /* The underline slides; a tab's page arrives with usePageArrival (src/motion.ts). */
+  /* The outline slides; a tab's page arrives with usePageArrival (src/motion.ts). */
   :root:not([data-motion="reduced"]) [data-tab-ink]::after {
     transition: transform var(--dur-2) var(--ease-motion), width var(--dur-2) var(--ease-motion);
   }

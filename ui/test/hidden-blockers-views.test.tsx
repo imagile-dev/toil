@@ -47,7 +47,7 @@ describe('Find hidden blockers', () => {
     expect(lead.textContent).toContain('Items that wait on each other, though nobody has linked them.');
     // Nobody has looked, so the picture is never the cup that means nothing was found.
     expect(lead.querySelector('[data-icon3d]')!.getAttribute('data-icon3d')).toBe('blocked');
-    await waitFor(() => expect(document.querySelector('[data-backlog-section="hidden-blockers"] .segmented__count')!.textContent).toBe('–'));
+    await waitFor(() => expect(document.querySelector('[data-page-section="hidden-blockers"] .segmented__count')!.textContent).toBe('–'));
     // The agent shown is the one the run starts on, and the person can change it.
     expect((await screen.findByRole('button', { name: /Which AI agent/ })).textContent).toContain('The sample agent');
     await user.click(await screen.findByRole('button', { name: 'Find hidden blockers' }));
@@ -61,7 +61,7 @@ describe('Find hidden blockers', () => {
     expect(cdn.querySelector('.hidden-blocker__how')!.textContent).toMatch(/ A link goes on Jira\.$/);
     expect(within(cdn).getByRole('list', { name: 'Evidence' }).textContent).toContain(CDN);
     expect(within(cdn).queryByRole('button', { name: 'Keep as a note' })).toBeNull();
-    expect(document.querySelector('[data-backlog-section="hidden-blockers"] .segmented__count')!.textContent).toBe('2');
+    expect(document.querySelector('[data-page-section="hidden-blockers"] .segmented__count')!.textContent).toBe('2');
 
     expect(screen.getByRole('link', { name: 'See them on the blocker timeline' }).getAttribute('href')).toBe(TIMELINE);
     await go(TIMELINE);

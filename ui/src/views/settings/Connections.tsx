@@ -178,13 +178,15 @@ function ConnectionCard({ connection: c, areas, config, siblings, rows, onChange
       <div className="conn-head conn-link__head">
         <ToolTile area={c.area} />
         <div className="conn-link__who">
-          <p className="conn-link__tool">{toolName(c.area)}</p>
+          <div className="conn-link__named">
+            <p className="conn-link__tool">{toolName(c.area)}</p>
+            {c.isDefault && siblings > 1 && <span className="tag tag--accent">Default</span>}
+          </div>
           <div className="conn-link__at">
             <h3 id={titleId} tabIndex={-1}>
               {c.name}
             </h3>
             <span>{c.host ?? 'No address'}</span>
-            {c.isDefault && siblings > 1 && <span className="tag tag--accent">Default</span>}
           </div>
         </div>
       </div>

@@ -29,7 +29,9 @@
 
 /* The picture on its own ground, the same height before the work is read as after. */
 .project-card__art { display: flex; align-items: flex-end; justify-content: center; height: 9.5rem; padding: 0.75rem 1rem 0.5rem; overflow: hidden; background: var(--stage); border-bottom: 1px solid var(--line); }
-.dock-picture { display: flex; align-items: flex-end; justify-content: center; width: 100%; max-width: 20rem; }
+.dock-picture { position: relative; isolation: isolate; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; width: 100%; max-width: 22rem; }
+/* The room at the front is for whoever goes round it. */
+.dock-picture:has(> .dock__truck) { padding-inline-start: 9%; }
 
 .project-card__foot { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; padding: 0.75rem 1rem 0.25rem; }
 .project-card__open { min-width: 0; color: var(--ink); text-decoration: none; }
@@ -110,6 +112,7 @@
   .project-cards[data-size="many"] .project-card__art { height: auto; padding: 0.5rem; align-items: center; border-bottom: 0; border-inline-end: 1px solid var(--line); }
   /* No room for two: the truck says how much is done, and the word says the rest. A sprint with no truck keeps its picture. */
   .project-cards[data-size="many"] .dock__truck + .dock__crew { display: none; }
+  .project-cards[data-size="many"] .dock-picture:has(> .dock__truck) { padding: 0; }
   .project-cards[data-size="many"] .dock__crew { width: 4rem; }
   .project-cards[data-size="many"] .project-card__name { padding-inline-end: 2.5rem; }
   .project-cards[data-size="many"] .project-card__details { grid-column: 1 / -1; }

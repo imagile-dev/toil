@@ -54,39 +54,13 @@
 /* Not known yet is a ring, never a filled dot that could read as a result (principle 12). */
 .verdict-text--unread .verdict-dot { background: transparent; border: 1.5px solid var(--muted); }
 
-/* The Backlog's sections (#657): a choice of four, drawn as the page's own tabs are, so the one shown says so with the
-   accent bar under it (a selection marker, principle 11) and the rest stay quiet. Each count is a muted figure after its
-   word. `:root` outranks the frame a theme draws round a segmented control, and Team's pages use the same strip. */
-:root .segmented.backlog-sections { display: flex; flex-wrap: wrap; justify-self: stretch; gap: 0 0.25rem; margin: 0 0 1rem; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
-.backlog-sections .segmented__item { border-radius: 0; }
-.segmented__count { margin-inline-start: 0.35rem; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
-/* On a phone the four sections are an even two by two, each cell the same width with its word at the same left edge, and
-   each on a hairline of its own, so the marker under the one shown sits on a line in either row. */
-@media (max-width: 599px) {
-  :root .segmented.backlog-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 0; }
-  /* In two rows there is no one line to slide along. */
-  .backlog-sections[data-tab-ink]::after { display: none; }
-  :root .segmented.backlog-sections .btn.segmented__item { justify-content: flex-start; width: 100%; min-height: 44px; padding-inline: 0.25rem; gap: 0.3rem; letter-spacing: -0.01em; }
-  .backlog-sections .segmented__count { margin-inline-start: 0.1rem; }
-  .backlog-sections .segmented__item::before { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 1px; background: var(--line); pointer-events: none; }
-  .backlog-sections .segmented__item[aria-current="page"]::before { height: 2px; background: var(--accent); }
-}
 /* The page as one column: the heading with the way to the board at its end, the sections, what a section leads with, and
    what it lists, all on the same two edges. The section's own box steps aside (display: contents), as do Rules' and Hidden
    blockers' own, so every part keeps one rhythm whichever section it belongs to. */
 .backlog-frame { min-width: 0; }
 .backlog-page { display: grid; grid-template-columns: minmax(0, 1fr); }
 .backlog-page > * { min-width: 0; }
-/* When the records were read sits on the heading's own baseline, and the way to the board at the row's far end; on a phone
-   the source takes the next line, under both. */
-.backlog-page .view-head__row { align-items: baseline; justify-content: flex-start; row-gap: 0; }
-.backlog-page .view-head__row [data-open-board] { margin-inline-start: auto; }
-.backlog-source { margin: 0; }
-.backlog-source .info-trigger { margin-block: -0.5rem; vertical-align: middle; }
-@media (max-width: 599px) {
-  .backlog-page .view-head__row { align-items: center; }
-  .backlog-source { order: 1; flex-basis: 100%; }
-}
+.backlog-page__head > .failure { margin: 0 0 0.75rem; }
 .backlog-section, .backlog-section > :is(.readiness-rules, .hidden-blockers) { display: contents; }
 .backlog-page :is(.backlog-section, .readiness-rules, .hidden-blockers) > * { min-width: 0; margin-block: 0 1rem; order: 2; }
 .backlog-page .backlog-lead.backlog-lead { order: 0; }
@@ -113,6 +87,11 @@
 .backlog-lead__line { margin: 0; font-size: 1.25rem; font-weight: 500; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .backlog-lead__line .info-trigger { margin-block: -0.25rem; vertical-align: middle; }
 .backlog-lead__note { margin: 0; max-width: 90ch; }
+.backlog-lead__source { margin: 0; font-size: 0.8125rem; }
+.backlog-lead__source .info-trigger { margin-block: -0.5rem; vertical-align: middle; }
+/* The way to the board is not the next step, so it stands apart from it. */
+.backlog-lead__way { margin-inline-start: auto; }
+@media (max-width: 599px) { .backlog-lead__way { margin-inline-start: 0; } }
 .backlog-lead__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 /* While rows are picked, the bar at the foot of the window has the actions: these step back and keep their place. */
 .backlog-lead__actions[data-held] { visibility: hidden; }

@@ -60,13 +60,17 @@ FRAMES = [
 ]
 if THEME != 'crate':
     import importlib; cast = importlib.import_module(f'floors.{THEME}'); hero, FRAMES, station, item = cast.hero, cast.FRAMES, cast.station, cast.item; relight = getattr(cast, 'light', relight)
+import rounds
 assert len(FRAMES) == 23, 'picture.ts reads the poses by their place in the sheet'
-for agent in ('claude', 'codex', 'copilot', 'none'):
-    if not want(f'worker-{agent}'): continue
-    relight(stage(288, 288, (.0, 0, .84), 2.7, 18, 0, 8 if DRAFT else 32), f'worker-{agent}'); base = list(bpy.data.objects)
-    for i, f in enumerate(FRAMES):
+FRAMES = [*FRAMES, rounds.caught(THEME)] # looked at
+def sheet(name, poses, size, look, width, pitch, lit, samples, **who):
+    """One person in many poses, a picture each, which build.mjs lays six across."""
+    relight(stage(size, size, look, width, pitch, 0, 8 if DRAFT else samples), lit); base = list(bpy.data.objects)
+    for i, f in enumerate(poses):
         for o in [o for o in bpy.data.objects if o not in base]: bpy.data.objects.remove(o, do_unlink=True)
-        hero(color=agent, **f); shot(os.path.join(OUT, f'worker-{agent}-{i:02d}.png'))
+        hero(**who, **f); shot(os.path.join(OUT, f'{name}-{i:02d}.png'))
+for agent in ('claude', 'codex', 'copilot', 'none'):
+    if want(f'worker-{agent}'): sheet(f'worker-{agent}', FRAMES, 288, (.0, 0, .84), 2.7, 18, f'worker-{agent}', 32, color=agent)
 for p in ('queue', 'reading', 'building', 'checking', 'you', 'finished'): pic(f'station-{p}', (400, 340), (0, .3, 1.05), 3.0, lambda g, p=p: station(g, p), 18)
 for l in ('shut', 'open', 'done'): pic(f'item-{l}', (128, 128), (0, 0, .45), 1.62 if l == 'open' else 1.2, lambda g, l=l: item(g, l), 24, 0, 32)
 
@@ -74,8 +78,9 @@ for l in ('shut', 'open', 'done'): pic(f'item-{l}', (128, 128), (0, 0, .45), 1.6
 # each inside its own fifth of the row, because dock.tsx shows as many as the sprint has done by cutting the row between them. ──
 load = lambda g, i: crate(g, *LOAD(i)); riding = any(o.startswith('ride') for o in ONLY)
 if THEME != 'crate':
-    if not (riding or any(want(n) for n in ('dock', 'hero', 'splash', 'lost', 'carry', 'event'))): sys.exit(0)
+    if not (riding or any(want(n) for n in ('dock', 'hero', 'splash', 'lost', 'carry', 'event', 'rounds'))): sys.exit(0)
     own = importlib.import_module(f'sets.{THEME}'); truck, load = own.vehicle, own.load
+if want('rounds'): sheet('rounds', rounds.poses(THEME, FRAMES), 432, (0, 0, .84), 2.7, 14, 'hero', 32, color=rounds.WEARS[THEME])
 def held_out(g):
     truck(g)
     for o in bpy.data.objects:

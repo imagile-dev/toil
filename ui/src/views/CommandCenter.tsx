@@ -1,7 +1,7 @@
 /**
  * The Backlog tab (#307's Command Center, #657's Tickets): every open item, and
  * the three things a team does to its backlog before work starts, as four
- * sections behind one segmented control, each with its own address and a count:
+ * sections at the end of the tabs' row, each with its own address and a count:
  *
  * - **Ready check** (`…/command-center`): every item not started yet with its
  *   readiness verdict (the started ones one press away, `?show=started`) and, for
@@ -49,15 +49,15 @@ import { useAddress, useWorkInsights } from '../insights-data.ts';
 import { joinHash, splitHash } from '../address.ts';
 import { backlogHref, boardHref, dateTime, dependenciesHref, itemHref, personText, shortKey, sourceLabel, type BacklogSection } from '../format.ts';
 import { NavButton } from '../components/nav-button.tsx';
-import { drillClick, motionWelcome, usePressedTab, useFocusArrival, usePageArrival, useTabInk } from '../motion.ts';
+import { PageSections } from '../components/page-sections.tsx';
+import { drillClick, motionWelcome, useFocusArrival, usePageArrival } from '../motion.ts';
 import { usePlain } from '../plain-words.ts';
 import { BLOCKED_WHY, notStarted, readinessAll, tally, THIN_WHY, VERDICT_PLAIN, VERDICTS, withRules, type Readiness, type ReadinessSettings, type Row, type RulesReading, type Verdict } from '../model/readiness.ts';
 import { lineWhat, matchesRef, missing, ruleLines, ruleName, unjudged } from '../rules.ts';
-import { BacklogLead, LeadMenu, LeadPicture, type LeadMenuItem } from '../components/backlog-lead.tsx';
+import { BacklogLead, LeadMenu, LeadPicture, LeadShared, type LeadMenuItem } from '../components/backlog-lead.tsx';
 import { FindButton, FindStatus, useFindToRefine, type FoundSaid } from '../components/find-to-refine.tsx';
 import { backlogNext, type BacklogStep } from '../model/backlog-next.ts';
 import { RuleBar, RuleBarKey, ruleBarWords } from '../components/rule-bar.tsx';
-import { LiveIcon } from '../live-icons/LiveIcon.tsx';
 import type { Icon3D } from '../live-icons/moves.ts';
 import { Unread } from '../components/unread.tsx';
 import { Empty, EmptyLink } from '../components/empty.tsx';
@@ -131,12 +131,12 @@ function OpenChevron({ item }: { item: WorkItem }) {
   );
 }
 
-/** The Backlog's sections, in the order its segmented control shows them. A label is the section's one name (#709); only Rules has a longer one, Ticket rules, one hover away. */
-export const BACKLOG_SECTIONS: ReadonlyArray<{ id: BacklogSection; label: string; icon: Icon3D; precise?: string }> = [
-  { id: 'ready', label: 'Ready check', icon: 'ready' },
-  { id: 'sort', label: 'Categories', icon: 'projects' },
-  { id: 'rules', label: 'Rules', icon: 'rules', precise: 'Ticket rules' },
-  { id: 'hidden-blockers', label: 'Hidden blockers', icon: 'blocked' },
+/** The Backlog's sections, in the order the tabs' row shows them. A label is the section's one name (#709); only Rules has a longer one, Ticket rules, one hover away. */
+export const BACKLOG_SECTIONS: ReadonlyArray<{ id: BacklogSection; label: string; precise?: string }> = [
+  { id: 'ready', label: 'Ready check' },
+  { id: 'sort', label: 'Categories' },
+  { id: 'rules', label: 'Rules', precise: 'Ticket rules' },
+  { id: 'hidden-blockers', label: 'Hidden blockers' },
 ];
 
 /** The Ready check's picture for what its sentence says. "Nothing" is the pile itself: a cup would call an empty filter a win. */
@@ -336,11 +336,7 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
   };
 
   // A section takes the last one's place, as a tab's page does: the marker slides to it, and nothing is drilled into.
-  const strip = useRef<HTMLDivElement>(null);
   const shown = useRef<HTMLDivElement>(null);
-  // The one pressed is the chosen one from the press on, as a tab is, while what it holds is still being drawn.
-  const [chosen, press] = usePressedTab(section, section);
-  useTabInk(strip, `${chosen}:${Object.values(counts).join()}`);
   usePageArrival(shown, section, 'below');
 
   // The board shares the filter bar, so it opens on the items this page is narrowed to.
@@ -354,18 +350,12 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
   return (
     <div className="backlog-frame">
       <div className="backlog-page">
-        <div className="view-head">
-          <div className="view-head__row">
-            {/* Backlog is the tab's only name: Command Center was a screen, not one of toil's terms, so no hover names it. */}
-            <h1 tabIndex={-1}>Backlog</h1>
-            {/* The lede was an explanation, so it is the heading's (i) (#657); when the records were read stays as the source. */}
-            <p className="note backlog-source">
-              From the records read {dateTime(now)}. <Help topic="readiness" />
-            </p>
-            <NavButton href={boardAt()} kind="secondary" size="sm" data-open-board="">
-              Open the board
-            </NavButton>
-          </div>
+        <div className="backlog-page__head">
+          {/* The chosen tab is the title everybody sees, so the page's own is for a screen reader and the keyboard (#697). Command
+              Center was a screen, not one of toil's terms, so no hover names it. */}
+          <h1 tabIndex={-1} className="sr-only">
+            Backlog
+          </h1>
           {settings.notes.map((n, i) => (
             <p key={i} role="note" className="failure">
               {n}
@@ -373,34 +363,42 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
           ))}
         </div>
 
-        {/* The sections as one segmented control, like Team's (#657): each a step to its own address, with what it holds counted. */}
-        <div className="segmented backlog-sections" role="group" aria-label="Backlog" ref={strip} data-tab-ink="" data-backlog-sections="">
-          {BACKLOG_SECTIONS.map((s) => {
-            const n = counts[s.id];
-            return (
-              <NavButton key={s.id} href={sectionHref(s.id)} {...press(s.id)} kind="quiet" size="sm" className="segmented__item" aria-current={s.id === chosen ? 'page' : undefined} title={[countNote(s.id, n), s.precise ? plain.title(s.precise) : null].filter(Boolean).join('. ')} data-backlog-section={s.id}>
-                <LiveIcon name={s.icon} size={24} on={s.id === chosen} />
-                {s.label}{' '}
-                {n === null ? <Unread className="segmented__count" /> : n !== undefined && <span className="segmented__count">{n}</span>}
-              </NavButton>
-            );
-          })}
-        </div>
+        {/* The sections, at the end of the tabs' own row (#697): each a step to its own address, with what it holds counted. */}
+        <PageSections
+          name="Backlog"
+          current={section}
+          sections={BACKLOG_SECTIONS.map((s) => ({ id: s.id, label: s.label, href: sectionHref(s.id), title: [countNote(s.id, counts[s.id]), s.precise ? plain.title(s.precise) : null].filter(Boolean).join('. '), count: counts[s.id] }))}
+        />
 
         {/* A plain box, not a landmark: the section bar names what is shown, and each section's own panels are its regions. */}
-        <div className="backlog-section" data-backlog-shown={section} ref={shown}>
-          {section === 'ready' ? (
-            <ReadyCheck lines={lines} open={open} settings={settings} />
-          ) : section === 'sort' ? (
-            <LeadPicture value="projects">
-              <Classify />
-            </LeadPicture>
-          ) : section === 'rules' ? (
-            <RulesSection open={open.map((l) => l.item)} settings={settings} reading={reading} />
-          ) : (
-            <HiddenBlockersSection />
-          )}
-        </div>
+        <LeadShared.Provider
+          value={{
+            source: (
+              <>
+                From the records read {dateTime(now)}. <Help topic="readiness" />
+              </>
+            ),
+            way: (
+              <NavButton href={boardAt()} kind="secondary" data-open-board="">
+                Open the board
+              </NavButton>
+            ),
+          }}
+        >
+          <div className="backlog-section" data-backlog-shown={section} ref={shown}>
+            {section === 'ready' ? (
+              <ReadyCheck lines={lines} open={open} settings={settings} />
+            ) : section === 'sort' ? (
+              <LeadPicture value="projects">
+                <Classify />
+              </LeadPicture>
+            ) : section === 'rules' ? (
+              <RulesSection open={open.map((l) => l.item)} settings={settings} reading={reading} />
+            ) : (
+              <HiddenBlockersSection />
+            )}
+          </div>
+        </LeadShared.Provider>
       </div>
     </div>
   );

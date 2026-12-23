@@ -41,9 +41,10 @@ drawn as a button. Three kinds, in `src/views.css` after `.btn`:
 **Links are only direct links** (principle 11, 2026-11-19): a link goes straight to one thing, a work item in its tracker,
 a pull request, a doc page, never to a step within the app, which is a button. A link that leaves the app opens in a new
 tab and carries the external-link icon, so where it goes is plain before it is pressed. And colour fills a whole surface or
-isn't there: a card, row or callout never carries a single-side stroke of colour (a left edge in the warning colour, say);
-its state is a chip, a flag or a filled surface. A selection marker is not such a stroke: the bar under the chosen tab, or
-under the page you are on in the header, says where you are, and stays.
+isn't there: nothing ever carries a stripe of colour along one side (a left edge in the warning colour, a bar under a tab): a state is a
+chip, a flag or a filled surface, and what is active, a chosen tab and the page you are on included, has an outline all the
+way round. `test/no-stripes.test.ts` fails on one. Tabs are one row: a tab's own pages sit at the end of that row
+(`PageSections`), and cards side by side are the same height.
 
 Small things have one shape for each job, in every theme (`src/views.css`, #714). A **button** is a bordered rectangle: it acts. A **status** (an item's state, a verdict, a run's state) is a pill in a tint of its tone, with no border. A **tag** is a flat grey label with small corners, with no border, kept for the few places a label must stand apart from text (a rule's name); a source, a category or a tool is plain grey words instead, because colour and shape are kept for status (`ui/DESIGN.md`). A tag you can press keeps a border, so a border always means it can be pressed. Pills and tags are one size, 20px tall with 12px text; a theme changes only their corners and tint, never which is which. A new chip takes one of these classes rather than a look of its own.
 

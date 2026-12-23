@@ -602,10 +602,6 @@
   box-shadow: var(--top-light), 0 5px 0 var(--under);
 }
 
-[data-theme="crate"] .tab-art {
-  margin-inline-end: 0.45rem;
-}
-
 /* A card's icon stands at its top left with the kicker beside it. */
 [data-theme="crate"] .sum-card__art {
   position: absolute;
@@ -650,10 +646,6 @@
 
 /* On a phone the tabs sit closer, so the next one shows that there is one. */
 @media (max-width: 30rem) {
-  [data-theme="crate"] .tab-art {
-    margin-inline-end: 0.15rem;
-  }
-
   [data-theme="crate"] .toil-project-tabs a {
     padding-inline: 0.35rem;
   }

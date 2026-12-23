@@ -34,11 +34,11 @@ describe("a Summary card's line on why (#657)", () => {
 });
 
 describe('Tickets (#657)', () => {
-  it('puts Open the board on the heading row as a secondary button, and the filter bar with the table it filters', async () => {
+  it('puts Open the board in the card the page leads with as a secondary button, and the filter bar with the table it filters', async () => {
     // PAY-101 still to do, so there is one item to start (#721).
     await open('#/project/card-payments/command-center', { execute: withStatus('PAY-101', 'todo'), rules: fixtureStandards() });
     const board = document.querySelector<HTMLAnchorElement>('[data-open-board]')!;
-    expect(board.closest('.view-head__row')).not.toBeNull();
+    expect(board.closest('[data-backlog-lead]')).not.toBeNull();
     // A step in is a framed secondary button in every theme, never bare text (#657).
     expect(board.className).toMatch(/btn--secondary/);
     const items = panel('Items');

@@ -43,7 +43,10 @@
 .dock__truck[data-ride="dragon"] { --go: ride-walk 1.1s ease-in-out; }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduced"]) .ride-picker .pic-card .pic-card__art > * { transform: none; }
-  :root:not([data-motion="reduced"]) :is(.pic-card:is([data-hovered], [data-focus-visible], [data-sets-off]), .setting-tile:is(:hover, :focus-visible), .project-card:is(:hover, :focus-within), .dock[data-arrives]) .dock__truck { animation: var(--go, ride-road 0.9s ease-in-out); transform-origin: 50% 92%; }
+  :root:not([data-motion="reduced"]) :is(.pic-card:is([data-hovered], [data-focus-visible], [data-sets-off]), .setting-tile:is(:hover, :focus-visible), .dock[data-arrives]) .dock__truck { animation: var(--go, ride-road 0.9s ease-in-out); transform-origin: 50% 92%; }
+  /* A tap is felt, not watched: several cards show at once, beside words somebody is reading. */
+  :root:not([data-motion="reduced"]) .dock__truck[data-tapped] { animation: ride-tapped 0.5s ease-out; transform-origin: 50% 92%; }
+  @keyframes ride-tapped { 0%, 100% { transform: none; } 25% { transform: rotate(-0.7deg); } 60% { transform: rotate(0.35deg); } }
   @keyframes ride-road { 0%, 100% { transform: none; } 25% { transform: translateX(-2.5%) rotate(-0.8deg); } 60% { transform: translateX(-1%) rotate(0.5deg); } }
   @keyframes ride-rails { 0%, 100% { transform: none; } 20%, 60% { transform: translate(-1.5%, -0.8%); } 40%, 80% { transform: translate(-2.5%, 0); } }
   @keyframes ride-sea { 0%, 100% { transform: none; } 25% { transform: rotate(-2.2deg); } 60% { transform: rotate(1.6deg); } 85% { transform: rotate(-0.5deg); } }

@@ -36,13 +36,15 @@ export function projectEntries(current: string | null, toilProjects: readonly st
 export function ProjectSwitcher({ current, toilProjects, tab, loaded = true }: { current: string | null; toilProjects: readonly string[]; tab: ToilProjectTab | null; loaded?: boolean }) {
   if (loaded && toilProjects.length < 1) return null;
   const label = current ?? ALL_PROJECTS;
+  // It opens on the project you are in, so the one marked and the one the keyboard is on start as the same row.
+  const atCurrent = (open: boolean) => open && requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-project-menu] [data-current]')?.focus());
   return (
-    <MenuTrigger>
+    <MenuTrigger onOpenChange={atCurrent}>
       <Button className="btn project-switch" aria-label={`Switch Toil project, on ${label}`} data-toil-project-switch="">
         <span className="project-switch__name">{label}</span> <ChevronDownIcon size={14} />
       </Button>
       <Popover className="popover" placement="bottom start">
-        <Menu className="menu" aria-label="Toil projects">
+        <Menu className="menu" aria-label="Toil projects" data-project-menu="">
           {projectEntries(current, toilProjects, tab).map((e) => (
             <MenuItem key={e.key} id={e.key} href={e.href} className="menu-item" textValue={e.label} data-current={e.current || undefined}>
               <span aria-hidden="true" className="project-switch__check">{e.current ? <CheckIcon size={14} /> : null}</span>

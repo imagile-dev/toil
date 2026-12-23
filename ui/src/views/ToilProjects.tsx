@@ -107,7 +107,7 @@ export function ToilProjects({ toilProjects, calls, loaded, now, synced, config,
     <>
       <div className="view-head">
         <div className="view-head__row">
-          <div className="crew-line">
+          <div className="crew-line" data-crew-host="">
             <CrewGreeter />
             <h1 tabIndex={-1}>Toil projects</h1>
           </div>
@@ -250,7 +250,7 @@ function ToilProjectCard({
     );
   }
   return (
-    <article className="project-card" aria-labelledby={heading} data-card="" data-status={answer?.status} data-lead={lead || undefined} data-toil-project-row={d.name} data-open={open || undefined}>
+    <article className="project-card" aria-labelledby={heading} data-card="" data-crew-host="" data-status={answer?.status} data-lead={lead || undefined} data-toil-project-row={d.name} data-open={open || undefined}>
       {/* Its room is kept while the work is read, so nothing on the page moves when the truck pulls in. With nothing read there is no truck, only someone waiting to load one. */}
       <div className="project-card__art">{loaded && <DockPicture of={d.name} status={answer?.status ?? 'none'} points={answer?.points ?? null} />}</div>
       <div className="project-card__foot">

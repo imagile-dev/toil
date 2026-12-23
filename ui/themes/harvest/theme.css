@@ -45,7 +45,7 @@
 /* Depth (src/depth.css): limewashed plank. Rounded, and warm underneath. */
 [data-theme="harvest"]:root {
   --radius-card: 12px;
-  --under: color-mix(in srgb, var(--warn) 12%, color-mix(in srgb, var(--ink) 17%, var(--bg)));
+  --under: color-mix(in srgb, var(--ink) 18%, var(--bg));
   --material: url("./assets/boards.svg");
   --material-size: 720px 288px;
 }

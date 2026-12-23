@@ -16,6 +16,8 @@ import type { Icon3D } from '../live-icons/moves.ts';
 
 /** The picture for every lead inside, for a section whose own page has no reason to know it has one. */
 export const LeadPicture = createContext<Icon3D | null>(null);
+/** What every section's lead says and offers alike, so the tab needs no heading row of its own: when the records were read, and the way to the board. */
+export const LeadShared = createContext<{ source: ReactNode; way: ReactNode } | null>(null);
 
 export function BacklogLead({
   label,
@@ -44,6 +46,7 @@ export function BacklogLead({
 }) {
   const around = useContext(LeadPicture);
   const icon = picture ?? around;
+  const shared = useContext(LeadShared);
   return (
     <section className="backlog-lead" aria-label={label} data-backlog-lead="" data-icon-host="">
       {icon && <LiveIcon name={icon} size={88} className="backlog-lead__picture" />}
@@ -57,11 +60,13 @@ export function BacklogLead({
             {note}
           </p>
         )}
+        {shared && <p className="note backlog-lead__source">{shared.source}</p>}
       </div>
-      {(action || menu) && (
+      {(action || menu || shared) && (
         <div className="backlog-lead__actions" data-held={held || undefined}>
           {action}
           {menu}
+          {shared && <span className="backlog-lead__way">{shared.way}</span>}
         </div>
       )}
       {children}

@@ -1,7 +1,10 @@
 /* The crew beside a heading or a name (#697, crew.tsx). */
-.crew-member { flex: none; display: inline-block; background-repeat: no-repeat; }
-.crew-greeter { flex: none; display: block; width: 90px; height: 96px; margin: -0.5rem 0 -0.5rem -0.6rem; }
+.crew-member { position: relative; flex: none; display: inline-block; }
+/* A sheet of poses, six across and four down: the one shown is a place in it (crew.tsx). */
+.crew-body { position: absolute; inset: 0; transform-origin: 50% 88%; filter: var(--crew-rim, none); background-size: 600% 400%; background-repeat: no-repeat; }
+.crew-shade { position: absolute; left: 20%; right: 16%; bottom: 13%; height: 13%; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.42), rgb(0 0 0 / 0)); }
+.crew-greeter { position: relative; flex: none; display: block; width: 92px; height: 92px; margin: -0.6rem 0 -0.9rem -0.9rem; }
 .crew-line { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
 .crew-line > .crew-member { margin: -0.6rem 0 -0.6rem -0.5rem; }
 .agent-card__top > .crew-member { margin: -0.15rem 0 -0.4rem -0.4rem; }
-@media (max-width: 37.5rem) { .crew-greeter { width: 64px; height: 68px; } }
+@media (max-width: 37.5rem) { .crew-greeter { width: 66px; height: 66px; } }

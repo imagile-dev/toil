@@ -106,7 +106,7 @@ describe('the readiness gate (#307)', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Backlog');
     // The Command Center is the Backlog tab (#657), its Ready check the section it opens on, and the board a drill-in from it.
     expect(within(tabs('card-payments')).getByRole('link', { name: /^Backlog/ }).getAttribute('aria-current')).toBe('page');
-    expect(document.querySelector('[data-backlog-section="ready"]')!.getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('[data-page-section="ready"]')!.getAttribute('aria-current')).toBe('page');
     expect(document.querySelector('[data-open-board]')!.getAttribute('href')).toBe('#/project/card-payments/board?from=backlog');
     const tally = screen.getByRole('group', { name: 'Open items by verdict' });
     // Until the ticket rules are read an item that passes the rest is "rules not read yet", never ready (principle 12).
@@ -155,11 +155,11 @@ describe('the readiness gate (#307)', () => {
     expect(chevron.getAttribute('href')).toBe(firstRow.querySelector('[data-item-row]')!.getAttribute('href'));
     expect(chevron.getAttribute('aria-hidden')).toBe('true');
     expect(chevron.getAttribute('tabindex')).toBe('-1');
-    // Each section has its small picture before its word, and the lead under them one that says what its sentence says.
-    expect([...document.querySelectorAll('[data-backlog-section]')].map((s) => s.firstElementChild!.getAttribute('data-icon3d'))).toEqual(['ready', 'projects', 'rules', 'blocked']);
+    // The sections are words in the tabs' row, whose own pictures are the tabs'; the lead has the page's one, for what its sentence says.
+    expect([...document.querySelectorAll('[data-page-section]')].map((s) => s.firstChild!.textContent)).toEqual(['Ready check', 'Categories', 'Rules', 'Hidden blockers']);
     expect(document.querySelectorAll('[data-backlog-lead] > [data-icon3d][aria-hidden="true"]').length).toBe(1);
     // Each section's count follows its word, a figure of its own.
-    for (const section of document.querySelectorAll('[data-backlog-section]')) expect(section.lastElementChild!.classList.contains('segmented__count')).toBe(true);
+    for (const section of document.querySelectorAll('[data-page-section]')) expect(section.lastElementChild!.classList.contains('segmented__count')).toBe(true);
     // Each item is a quiet button to its page in the app, not drawn as a link, and with every item Jira's no row says
     // "Jira": the list's From line says it once (#709's review).
     const first = table.querySelector<HTMLAnchorElement>('tbody [data-item-row]')!;
@@ -205,8 +205,8 @@ describe('the readiness gate (#307)', () => {
     expect(rows()).toHaveLength(3);
     for (const chip of document.querySelectorAll('.readiness-list tbody tr .chip')) expect(chip.getAttribute('data-category') ?? chip.className).not.toMatch(/IN_PROGRESS|progress/i);
     // The figures are the list's: the section's count, the verdicts and the rows all say 3.
-    expect(document.querySelector('[data-backlog-section="ready"] .segmented__count')!.textContent).toBe('3');
-    expect(document.querySelector('[data-backlog-section="ready"]')!.getAttribute('title')).toBe('3 items not started yet');
+    expect(document.querySelector('[data-page-section="ready"] .segmented__count')!.textContent).toBe('3');
+    expect(document.querySelector('[data-page-section="ready"]')!.getAttribute('title')).toBe('3 items not started yet');
     // Each verdict's figure is said once, on the button that filters by it.
     expect(document.querySelector('[data-stage]')).toBeNull();
     expect(figures().reduce((n, f) => n + Number(f), 0)).toBe(3);

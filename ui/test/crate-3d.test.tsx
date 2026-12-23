@@ -99,11 +99,21 @@ describe('a theme without the art', () => {
 });
 
 describe('a worker', () => {
-  const actor = (a: Partial<Actor>) => ({ path: [], mood: 'none', place: 'queue', since: 3, age: 3, beat: 0.2, leaving: false, ...a }) as Actor;
+  const actor = (a: Partial<Actor>) => ({ path: [], mood: 'none', place: 'queue', since: 3, age: 3, beat: 0.2, leaving: false, watched: null, ...a }) as Actor;
   it('has a pose for each thing it can be doing, one still picture each when nothing may move', () => {
     const still = [actor({}), actor({ place: 'reading' }), actor({ place: 'building' }), actor({ place: 'checking' }), actor({ mood: 'asks' }), actor({ mood: 'failed' }), actor({ mood: 'done' })].map((a) => poseOf(a, false));
     expect(still).toEqual([0, 11, 13, 15, 17, 19, 21]);
     for (let since = 0; since < 1; since += 0.05) expect(poseOf(actor({ path: [{ x: 1, y: 1 }], walked: since * 40 }), true)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('jumps and faces you when you look, unless it is telling you something, and does neither where nothing may move', () => {
+    const seen = (watched: number, a: Partial<Actor> = {}) => poseOf(actor({ place: 'building', watched, ...a }), true);
+    expect(seen(0.1)).toBe(23);
+    expect([0, 1, 2]).toContain(seen(2));
+    // On its way somewhere, it stops for you.
+    expect([0, 1, 2]).toContain(seen(2, { path: [{ x: 1, y: 1 }], walked: 3 }));
+    expect([17, 18]).toContain(seen(2, { mood: 'asks' }));
+    expect(poseOf(actor({ place: 'building', watched: 0.1 }), false)).toBe(13);
   });
 
   it('is decoration: the words beside it say what it shows', () => {

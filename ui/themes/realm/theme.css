@@ -76,11 +76,13 @@
 [data-theme="realm"]:root {
   --radius-card: 3px;
   --under: color-mix(in srgb, var(--ink) 22%, var(--bg));
+  /* The crew are the colour of what they mind here, so each has a lit edge, as a cut-out would. */
+  --crew-rim: drop-shadow(0 0 0.75px rgb(255 244 224 / 0.95)) drop-shadow(0 0 1.5px rgb(255 244 224 / 0.6));
   --top-light: inset 0 1px 0 color-mix(in srgb, white 62%, transparent);
   --lift-accent: inset 0 0 0 1px var(--realm-gilt), 0 3px 0 var(--under-accent);
   --material: url("./assets/stone.svg");
   --material-size: 640px 288px;
-  --tab-bar: var(--realm-gilt-bar);
+  --active-edge: var(--realm-gilt-bar);
 }
 
 [data-theme="realm"]:root[data-scheme="dark"] {

@@ -261,7 +261,7 @@ describe("the Backlog's Rules section (#657)", () => {
     expect(line.getAttribute('href')).toMatch(/^#\/project\/card-payments\/command-center\?rule=/);
     await go(line.getAttribute('href')!);
     await waitFor(() => expect(document.querySelector('[data-rule-filter]')).not.toBeNull());
-    expect(document.querySelector('[data-backlog-section="ready"]')!.getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('[data-page-section="ready"]')!.getAttribute('aria-current')).toBe('page');
     expect(document.querySelector('[data-rule-filter]')!.textContent).toContain('Missing: Acceptance criteria as a checklist');
     const table = screen.getByRole('table', { name: /items and their readiness/ });
     const keys = within(table).getAllByRole('rowheader').map((h) => /PAY-\d+/.exec(h.textContent ?? '')![0]);
@@ -302,7 +302,7 @@ describe("the Backlog's Rules section (#657)", () => {
     expect(card.querySelector('[data-rules-by]')!.textContent).toBe("AI agent's reading");
     expect(card.textContent).not.toContain('Verdicts are your AI agent');
     // The section's count is the open items the agent judged to miss a rule, the same reading.
-    expect(document.querySelector('[data-backlog-section="rules"] .segmented__count')!.textContent).toBe('2');
+    expect(document.querySelector('[data-page-section="rules"] .segmented__count')!.textContent).toBe('2');
     // Filtered to a rule, the Ready check leads each item's Why not ready with it, marked as the agent's reading.
     await go(card.querySelector('ul a')!.getAttribute('href')!);
     await waitFor(() => expect(document.querySelector('[data-why-rules]')).not.toBeNull());
@@ -314,8 +314,8 @@ describe("the Backlog's Rules section (#657)", () => {
     const card = await waitFor(() => document.querySelector<HTMLElement>('[data-ticket-rules]')!);
     expect(card.textContent).toContain('– not read yet');
     // The section's count is a dash too, never 0 (principle 12), and its hover says what the dash is for.
-    expect(document.querySelector('[data-backlog-section="rules"]')!.getAttribute('title')).toMatch(/^Items that miss a ticket rule: not read yet/);
-    expect(document.querySelector('[data-backlog-section="rules"] .segmented__count')!.textContent).toBe('–');
+    expect(document.querySelector('[data-page-section="rules"]')!.getAttribute('title')).toMatch(/^Items that miss a ticket rule: not read yet/);
+    expect(document.querySelector('[data-page-section="rules"] .segmented__count')!.textContent).toBe('–');
   });
 
   it('offers the recommended ticket rules, as one press, to a Toil project that names none', async () => {

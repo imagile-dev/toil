@@ -61,7 +61,9 @@
 /* Depth (src/depth.css): smoked acrylic. A thin sheet, its side lit through by the sign outside. */
 [data-theme="sprawl"]:root {
   --radius-card: 4px;
-  --under: color-mix(in srgb, var(--accent) 30%, color-mix(in srgb, var(--ink) 15%, var(--bg)));
+  --under: color-mix(in srgb, var(--ink) 19%, var(--bg));
+  /* The crew are the colour of what they mind here, so each has a lit edge, as a cut-out would. */
+  --crew-rim: drop-shadow(0 0 0.75px rgb(255 244 224 / 0.95)) drop-shadow(0 0 1.5px rgb(255 244 224 / 0.6));
   --material: url("./assets/acrylic.svg");
   --material-size: 640px 480px;
   --ground-light: radial-gradient(130% 110% at 18% 0%, color-mix(in srgb, var(--raised) 75%, transparent), transparent 85%);

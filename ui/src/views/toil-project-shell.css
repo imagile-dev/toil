@@ -70,17 +70,21 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
   .toil-project-bar__ask .agents-open, .toil-project-bar .ask-bar .btn { padding-inline: 0.4rem; font-size: 0.8125rem; }
 }
 
-/* The tabs: one row that scrolls sideways when it doesn't fit, the whole row is theirs. */
-.toil-project-tabs-row { display: flex; align-items: end; gap: 0.5rem; border-bottom: 1px solid var(--line); }
-.toil-project-tabs { flex: 1 1 auto; }
+/* The tabs, and at the row's end the chosen one's own pages (page-sections.tsx): one row, and the only one. The tabs scroll
+   sideways when they don't fit. */
+.toil-project-tabs-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; margin-block: 0.5rem 0.6rem; }
+.toil-project-tabs { flex: 0 1 auto; }
+/* Room for the outline and its flat shadow, which the scroller would cut. */
+.toil-project-tabs ul { padding: 0 2px 3px 0 !important; }
 .toil-project-tabs nav { width: max-content; }
 .toil-project-tabs ul { display: flex; gap: 0.15rem; list-style: none; padding: 0; margin: 0; width: max-content; }
 .toil-project-tabs a {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 40px;
-  padding: 0 0.85rem;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0 0.9rem 0 0.7rem;
+  border-radius: var(--radius-control, var(--radius));
   color: var(--ink);
   text-decoration: none;
   white-space: nowrap;
@@ -93,19 +97,19 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
   .toil-project-tabs .tab-count { padding-inline: 0.3rem; font-size: 0.6875rem; }
 }
 @media (max-width: 399px) {
-  .toil-project-tabs a { padding-inline: 0.25rem; }
-  .toil-project-tabs .tab-art { width: 18px !important; height: 18px !important; }
+  /* Room round the words matters more here than the picture beside them. */
+  .toil-project-tabs a { padding-inline: 0.65rem; }
+  .toil-project-tabs .tab-art { display: none; }
 }
-/* The chosen tab's underline is motion.css's [data-tab-ink], one bar that slides between tabs. */
+/* The chosen tab's outline is motion.css's [data-tab-ink], one that slides between tabs. */
 .toil-project-tabs a[aria-current="page"] { font-weight: 600; }
 .tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--warn); color: var(--bg); font-size: 0.75rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .agents-open { flex: none; gap: 0.4rem; margin-bottom: 0.25rem; font-weight: 600; }
 
-/* Team's three pages: one segmented control, the page showing pressed in. */
+/* A choice between a few views: one track, the one showing standing up in it (depth.css). */
+.segmented__count { margin-inline-start: 0.4rem; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 .segmented { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; justify-self: start; padding: 0.2rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .segmented .btn.segmented__item:is([aria-current="page"], [aria-pressed="true"]) { background: var(--raised); border-color: var(--line); font-weight: 600; }
-/* The board's two views: the one showing has the bar under it that Backlog's sections and Team's pages have. */
-:is([data-board-views], [data-floor-art]) .segmented__item:is([aria-current="page"], [aria-pressed="true"])::before { content: ""; position: absolute; inset-inline: 0.5rem; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; }
 /* A feature still being tried out: said in words, beside its name. */
 .beta { color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
 /* The one way back up from a drill-in. */

@@ -41,13 +41,17 @@ Each theme sets one palette per scheme (`themes/<name>/theme.json`, turned into 
 
 - **Neutral ramp:** `--bg` (the page), `--surface` (a band or panel), `--raised` (a card, a field, a popover);
   `--ink` for text, `--muted` for secondary text, `--line` for hairlines and borders.
-- **One accent:** `--accent` with `--accent-ink` on it, for the primary button, the selected tab's marker and
+- **One accent:** `--accent` with `--accent-ink` on it, for the primary button, the outline round what is active and
   a chart's own line. `--link` for a key or a link that leaves the app; `--focus` for the focus ring.
 - **Status hues, only for status:** `--ok`, `--warn`, `--danger`, and their surfaces `--tint-*` and borders
   `--edge-*` (`src/app.css`). Green, amber and red mean done, needs a look and failed or blocked; never use them
   to decorate, to tell categories apart or to make a number stand out.
-- Colour fills a whole surface or isn't there: no single-side stroke on a card, row or callout. A selection
-  marker under a tab is not a stroke.
+- Colour fills a whole surface or isn't there: never a stripe along one side of anything, a chosen tab and the page
+  you are on included (`test/no-stripes.test.ts` at the root). A plain hairline that parts two things is not a stripe.
+- **What is active** has an outline all the way round in `--active-edge`, on the raised fill, and may stand on the flat
+  `--under` shadow. A row of choices has one outline that slides from one to the next (`data-tab-ink`, `useTabInk`).
+- **One row of tabs.** The chosen tab's own pages are `PageSections` (`src/components/page-sections.tsx`), a track at the
+  end of the tabs' row that folds into one menu button where it doesn't fit. Never a second strip under the first.
 
 ## Spacing, radius, borders, shadows
 
@@ -106,7 +110,7 @@ means fill in, flat means read.
 | Thing | Fill | How it stands |
 |---|---|---|
 | The page | `--bg` under `--ground-light` and the theme's `--material` | The ground. The material is at 4% contrast or less, and clear of the page's head |
-| The header | `--surface` | One slab with a solid under-edge, and the theme's one ornament |
+| The header | `--surface` | Flat across the top, a hairline under it, and the theme's one ornament |
 | A panel | none | A heading and space. Never a box |
 | A table, a list drawn as one, a form | `--surface` | One flat slab: `--edge`, `--radius-card`, no lift |
 | A card you pick up or open | `--raised`, or its status tint, all of it | `--lift-card`: a lit top edge and a 3px solid side |
@@ -135,12 +139,18 @@ means fill in, flat means read.
 - Something finished has one small moment where it was asked for: a stamp, a step or a picture that lands
   (`useNews(…, 'lands')`), once, never as the page opens. Words that changed in place rise (`'rises'`).
 - A tab is the chosen one from the moment the mouse goes down on it (`usePressedTab`). A strip of tabs slides its
-  underline; only a page opened from inside another drills in.
+  outline; only a page opened from inside another drills in.
 - A bubble beside a worker on the floor stays put while the worker walks, and moves once, when it arrives.
 - Everything stops under the operating system's reduced motion and under `data-motion="reduced"`; the change
-  is then instant. No looping or decorative animation in a view. The one exception is the board's floor view
+  is then instant. No looping or decorative animation in a view, but for the crew (next), and the board's floor view
   (`src/pixel/`), a beta a person turns on: its workers move because their runs do, it has its own Pause, and it is a
   still picture under either switch above.
+- **The crew are the ones who live here, and you are their boss** (`src/rounds.ts`, `src/components/crew.tsx`). Left alone, a
+  worker gets on with it: it walks round its vehicle and looks it over, or does what its agent's run is doing. Reach its card or
+  its control and it is caught: it jumps, faces you, and waits until you look away. Everything else on the page holds still, so
+  the crew are the only thing that loops. Rules for a new one: one worker to a picture, never over words or a control, slow
+  enough to ignore, drawn only while on screen, and nothing it does is the only place anything is said. The vehicle moves only
+  when a worker taps it. Under either switch above, each is one still picture.
 
 ## Words
 

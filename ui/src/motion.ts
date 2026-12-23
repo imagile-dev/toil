@@ -227,7 +227,7 @@ export function setMotionLevel(next: MotionLevel, theme: { name: string; hasPart
 //    card that was pressed grows into the element marked `data-drill-target` on the page it opens (its heading).
 //  - `focusArrival(el)` or `useFocusArrival(id)`: scrolls the target into view and rings it, the ring fading over 600ms.
 //  - `DisclosureBody` (src/components/disclosure.tsx) inside a `<details>`: it grows in as it opens.
-//  - `usePageArrival` on what holds a tab's page, and `useTabInk` on the tab list: the page settles in, the underline slides.
+//  - `usePageArrival` on what holds a tab's page, and `useTabInk` on the tab list: the page settles in, the outline slides.
 //  - `Rearrange` (src/rearrange.tsx) beside a list: what stays slides, what is new fades up, what left fades out.
 //  - `useDrawerMotion` on what holds a drawer: it slides in and out, and nothing else on the page moves with it.
 // With motion stopped every one of them is an instant change, and the arrival ring stays, still.
@@ -539,9 +539,9 @@ export function useFocusArrival(id: string | null | undefined): void {
 }
 
 /**
- * Places the tab list's underline (motion.css, `[data-tab-ink]`) under its chosen tab, `[aria-selected="true"]` or
+ * Places the tab list's outline (motion.css, `[data-tab-ink]`) round its chosen tab, `[aria-selected="true"]` or
  * `[aria-current="page"]`, whenever `selected` changes or the list is resized. The list carries `data-tab-ink`; the
- * underline slides between tabs while motion is welcome and jumps when it isn't.
+ * outline slides between tabs while motion is welcome and jumps when it isn't.
  */
 /**
  * The tab that is chosen now, which is the one pressed from the moment a mouse goes down on it, while the page it opens is
@@ -582,7 +582,9 @@ export function useTabInk(list: RefObject<HTMLElement | null>, selected: string 
     const place = () => {
       const tab = el.querySelector<HTMLElement>('[aria-selected="true"], [aria-current="page"]');
       el.style.setProperty('--tab-ink-x', tab ? `${tab.offsetLeft}px` : '0px');
+      el.style.setProperty('--tab-ink-y', tab ? `${tab.offsetTop}px` : '0px');
       el.style.setProperty('--tab-ink-w', tab ? `${tab.offsetWidth}px` : '0px');
+      el.style.setProperty('--tab-ink-h', tab ? `${tab.offsetHeight}px` : '0px');
     };
     place();
     if (typeof ResizeObserver !== 'function') return;

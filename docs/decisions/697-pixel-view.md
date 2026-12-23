@@ -84,7 +84,7 @@ Crate in 3D:
   with points left nor empty with points done; the figure is under it in words. Points
   nobody read draw no truck (principle 12). The crew member's mood is the headline's own
   status, never a second opinion.
-- **Every theme has the same art budget** (`ui/test/themes.test.ts`): 72 KB a 3D picture and
+- **Every theme has the same art budget** (`ui/test/themes.test.ts`): 76 KB a 3D picture and
   1,024 KB of them, 416 KB of icon models and 256 KB of rides, and 320 KB of flat files at 64 KB each. All five come to
   about 8 MB in the package; a browser fetches only the theme it shows, and only what is on screen.
 - **`icons.bin` and `rides.bin` are the only binaries a theme may hold**: whole numbers in a fixed layout
@@ -221,3 +221,40 @@ Three things came out of it:
 - **The home page is cards, not rows.** DESIGN.md asked for rows over cards; a Toil project is the thing you pick up here, and
   its picture, one sentence and its two counts are what the row's six columns were read for. The rest is under the chevron.
 - **A Toil project's settings open one at a time from eight pictures**, each saying what is set now, in place of seven folded headings.
+
+## One row of tabs, and never a stripe
+
+- **No stripe of colour along one side of anything, anywhere** (the maintainer's call, 2026-12-23): Toil UI, its themes and the
+  website. It ends the exception #710 made for a bar under a tab. What is active has an outline all the way round;
+  `test/no-stripes.test.ts` reads every stylesheet and fails on a one-sided border, a shadow pushed in from one edge or a thin
+  bar on a pseudo-element. A one-pixel divider in a neutral colour is not a stripe.
+- **A tab's own pages are at the end of the tabs' row** (`ui/src/components/page-sections.tsx`), in place of a second strip under
+  it (asked for by the maintainer, 2026-12-23). The others considered: a menu on each tab hides the pages behind a press on
+  every width; opening the chosen tab in place moves the other tabs about as you go; one long page a tab buries the third part.
+- **Where they don't fit they fold into one button that names the page shown.** On a phone the button is under the tabs, one
+  thing to press rather than a second row of choices.
+- **The sections lost their small pictures**, since the tabs beside them have theirs and two sets in one row compete. Each
+  section's page still leads with its picture.
+- **Cards side by side are the same height**, with the number, the name and the line at the same place in each.
+- **The Backlog has no heading row of its own.** The chosen tab says where you are, so the heading is for a screen reader; when
+  the records were read and **Open the board** are in the card every section leads with.
+
+## The crew at work, and caught at it
+
+- **The crew move by themselves and stop when you look** (the maintainer's call, 2026-12-23), in every theme: round the
+  vehicle on a Toil project's card and its Summary, at work beside an agent, and on the floor. It replaces "a picture moves
+  once when reached" for the crew only; icons keep that rule.
+- **A round is about 26 seconds and mostly standing about.** Several cards show at once, so each starts at a different point, and
+  nothing else on the page loops.
+- **Caught means it faces you where it stands.** One hidden behind its vehicle comes out at the nearer end, since a hover that
+  shows nothing reads as broken. The host is what you would point at: the whole card, an agent's card, the Summary's headline. It waits as long as you look, then goes on from where it was.
+- **Pictures, not live 3D**: one sheet of 24 poses a theme, 89 to 131 KB, with a limit of its own (136 KB, `test/themes.test.ts`) rather than a looser one for every picture
+  (which went from 72 to 76 KB, since a worker's sheet has a 24th pose),
+  moved by one loop for every worker on
+  the page, and only for those on screen. A 3D scene on each card would be a canvas each.
+- **It counts as motion that starts by itself** (WCAG 2.2.2), so the switch in Settings, Appearance stops it, as the operating
+  system's does.
+- **How far it walks is measured from the page**, not fixed: the vehicles and the layouts differ in length, and it steps behind
+  only when all of it is past the front. The scene keeps room at that end for it, so the vehicle on a card is about a tenth smaller.
+- **A tap is a small start, not the vehicle's whole move**, which stays for choosing one: four cards of it beside words was too much.
+- **In Realm and Sprawl each worker has a lit edge** (`--crew-rim`), since there the crew are the colour of what they mind.

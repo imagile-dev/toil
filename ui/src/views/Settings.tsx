@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { useTabInk } from '../motion.ts';
 import { LiveIcon } from '../live-icons/LiveIcon.tsx';
 import type { Icon3D } from '../live-icons/moves.ts';
 import type { SettingsPage } from '../App.tsx';
@@ -61,6 +62,8 @@ export function Settings({ page, at = [], config, agent, modelUsage = null, cach
   const plain = usePlain();
   // On a narrow screen the tabs scroll sideways, so the open one is brought into view: only sideways, never the page.
   const tabs = useRef<HTMLElement>(null);
+  const row = useRef<HTMLUListElement>(null);
+  useTabInk(row, page);
   useEffect(() => {
     const show = () => {
       const tab = tabs.current?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -88,7 +91,7 @@ export function Settings({ page, at = [], config, agent, modelUsage = null, cach
       {/* One line at any width (#657): where they don't fit, the row stops at whole tabs with an arrow at each edge that has more. */}
       <nav className="subnav" aria-label="Settings pages" ref={tabs}>
         <Scroller label="Settings tabs" tabs>
-        <ul>
+        <ul ref={row} data-tab-ink="">
           {SETTINGS_PAGES.map((p) => (
             <li key={p.page}>
               <a className="subnav__tab" href={`#/settings/${p.page}`} aria-current={p.page === page ? 'page' : undefined} title={plain.on && p.plain && p.plain.label !== p.label ? plain.title(p.label) : undefined}>

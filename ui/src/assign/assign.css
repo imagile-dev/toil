@@ -149,7 +149,7 @@
 .assign-findings { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); overflow: hidden; }
 .assign-things > .assign-findings { border: 0; border-radius: 0; background: none; }
 .assign-finding { display: grid; gap: 0.1rem; padding: 0.4rem 0.75rem; overflow-wrap: anywhere; }
-.assign-finding + .assign-finding { border-top: 1px solid var(--edge-warn); }
+.assign-finding + .assign-finding { border-top: 1px solid var(--edge); }
 .assign-finding--stop { background: var(--tint-danger); }
 .assign-finding p { margin: 0; }
 /* What a run can reach: a picture, a few words, and the whole sentence under them, never folded. */

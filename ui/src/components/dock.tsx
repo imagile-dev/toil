@@ -1,6 +1,6 @@
 /**
  * The loading dock beside the Summary's headline (#697): a truck holding as many crates out of ten as the sprint has points
- * done, and someone from the crew whose mood is the headline's own status. It says nothing the words don't: the figure is
+ * done, and someone from the crew who minds it, and whose mood when at home is the headline's own status. It says nothing the words don't: the figure is
  * under it in words, and a sprint nobody has read draws no truck, because an empty one would claim nothing is done
  * (principle 12). Only a theme with the art has it. The truck is loaded in the order the paperwork was not.
  */
@@ -8,10 +8,12 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { assetUrl } from '../moments/assets.ts';
 import { useTheme } from '../theme-context.ts';
 import { COLOURS, PARTS, rideLayer, rideScene, useLook, type Look } from '../rides.ts';
+import { CrewOnRounds } from './crew.tsx';
+import type { Mood } from '../rounds.ts';
 import './dock.css';
 
 export type DockStatus = 'on-track' | 'at-risk' | 'behind' | 'none';
-const CREW: Record<DockStatus, string> = { 'on-track': 'crewWave', 'at-risk': 'crewList', behind: 'crewWorry', none: 'crewList' };
+const CREW: Record<DockStatus, Mood> = { 'on-track': 'wave', 'at-risk': 'reading', behind: 'worried', none: 'reading' };
 
 /** Crates out of ten: never a full truck with points left, never an empty one with points done. */
 export function cratesFor(done: number, total: number): number {
@@ -74,13 +76,13 @@ export function Dock({ of, status, points }: { /** The Toil project it is for. *
   }, [of, n]);
   const look = useLook(of);
   const read = points && points.total !== null && points.done !== null && points.total > 0 ? { done: points.done, total: points.total } : null;
-  const crew = assetUrl(theme, read && read.done >= read.total ? 'crewHappy' : CREW[status]);
-  if (!assetUrl(theme, 'dockTruck') || !crew) return null;
+  const mood = read && read.done >= read.total ? 'pleased' : CREW[status];
+  if (!assetUrl(theme, 'dockTruck')) return null;
   return (
     <figure className="dock" data-dock={status} data-crates={read ? n : undefined} data-arrives={from === 0 || undefined}>
       <div className="dock__scene" aria-hidden="true">
         {read && <Vehicle look={look} crates={n} from={from} />}
-        <img className="dock__crew" src={crew} alt="" width={150} height={160} />
+        <CrewOnRounds mood={mood} fresh />
       </div>
       {read && (
         <figcaption className="dock__words">
@@ -92,20 +94,20 @@ export function Dock({ of, status, points }: { /** The Toil project it is for. *
 }
 
 /**
- * The same scene as a picture on the project's card (the home page): as full as the Summary's truck, by the same rule, and
- * still. It doesn't count as the truck having been seen loaded, so the Summary's own still loads when it is opened.
+ * The same scene as a picture on the project's card (the home page): as full as the Summary's truck, by the same rule, with
+ * whoever minds it on its rounds. It doesn't count as the truck having been seen loaded, so the Summary's own still loads when it is opened.
  */
 export function DockPicture({ of, status, points }: { of: string; status: DockStatus; points: { done: number | null; total: number | null } | null }) {
   const theme = useTheme();
   const look = useLook(of);
   const read = points && points.total !== null && points.done !== null && points.total > 0 ? { done: points.done, total: points.total } : null;
-  const crew = assetUrl(theme, read && read.done >= read.total ? 'crewHappy' : CREW[status]);
-  if (!assetUrl(theme, 'dockTruck') || !crew) return null;
+  const mood = read && read.done >= read.total ? 'pleased' : CREW[status];
+  if (!assetUrl(theme, 'dockTruck')) return null;
   const crates = read ? cratesFor(read.done, read.total) : 0;
   return (
     <div className="dock-picture" aria-hidden="true" data-dock-picture={of} data-crates={read ? crates : undefined}>
       {read && <Vehicle look={look} crates={crates} from={null} />}
-      <img className="dock__crew" src={crew} alt="" width={150} height={160} />
+      <CrewOnRounds mood={mood} />
     </div>
   );
 }

@@ -87,7 +87,7 @@ describe('the Classify view', () => {
   it('is the Backlog\'s Categories section, at the address Sort had, with one name and no hover repeating it, listing what needs a person', async () => {
     open(`${TEAM}/command-center/sort`);
     await screen.findByRole('heading', { level: 1, name: 'Backlog' });
-    const section = await until<HTMLElement>('[data-backlog-section="sort"]');
+    const section = await until<HTMLElement>('[data-page-section="sort"]');
     expect(section.getAttribute('aria-current')).toBe('page');
     expect(section.textContent).toMatch(/^Categories \d+$/);
     // Its hover says what the figure counts, and no second name for the section.

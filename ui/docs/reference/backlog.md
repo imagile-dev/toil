@@ -65,8 +65,8 @@ that names none uses `Microsoft.VSTS.Common.AcceptanceCriteria`.
   deployments show a dash where the Toil project names no environment, where the code reviews could not be read, or where
   the item's code review has merged and an environment runs a commit Toil UI can't place. A read that failed keeps its
   error and its fix under the heading.
-- **The Backlog** (`#/project/<name>/command-center`) has four sections in one segmented
-  control, each with its count and its own address: **Ready check** (the default), **Categories** (`/sort`, the items
+- **The Backlog** (`#/project/<name>/command-center`) has four sections at the end of the
+  tabs' row, each with its count and its own address: **Ready check** (the default), **Categories** (`/sort`, the items
   that need a category; a dash until the categories are read), **Rules** (`/rules`, the Ticket rules card, below;
   the open items your AI agent judged to miss a rule, a dash until judged) and **Hidden blockers**
   (`/hidden-blockers`, Find hidden blockers and its suggestions, with a button to the timeline on What blocks what;
@@ -79,7 +79,7 @@ that names none uses `Microsoft.VSTS.Common.AcceptanceCriteria`.
   It is strict: only ready items no AI agent has work on yet are ready to start, in the Toil project's order. Until the
   AI agents' work is read there is no Plan button and no figure: nobody knows yet which ready items an agent already has
   (principle 12). With **Ready** picked, items an agent already took further are said by where they stand ("2 planned",
-  "1 pushed"), each a button opening the next such item's run in the AI agents drawer. **Open the board** is on the heading row. The
+  "1 pushed"), each a button opening the next such item's run in the AI agents drawer. **Open the board** is at the end of the row of buttons in the card each section leads with, and that card says when the records were read. The
   board opened from here lights the Backlog tab and says **Back to Backlog**. The items table comes
   next (UI-11), with the verdicts counted on one line above it, each a filter whose hover says what it counts ("Blocked by
   another item, or outside this Toil project."), and the count of the whole list, "25 not started, 12 started, 109 done".
@@ -321,7 +321,7 @@ no formats of its own.
 
 ## The Backlog's Categories section
 
-The Backlog's **Categories** section (`#/project/<name>/command-center/sort`) leads with one sentence ("15 items need a category.") and **Ask your AI agent**. It is reached from its section bar, the **Set categories** button on the Summary's Work mix and the command palette, and the old `/board/classify`, `/classify` and `/job/classify` addresses open it. Its keys work only on its own rows. It lists the items that need
+The Backlog's **Categories** section (`#/project/<name>/command-center/sort`) leads with one sentence ("15 items need a category.") and **Ask your AI agent**. It is reached from the Backlog's sections beside the tabs, the **Set categories** button on the Summary's Work mix and the command palette, and the old `/board/classify`, `/classify` and `/job/classify` addresses open it. Its keys work only on its own rows. It lists the items that need
 a person: the **unsure** ones, and the ones where a rule or a signal and a label or field already on the item disagree. Each item is one line: its source, key and
 title (cut short, whole on hover), and at the end its answer so far, in quiet words ("No category yet", or the category suggested or on its label).
 Point at a row, or move to it with the keyboard, and the choices take that place as one segmented control ("Keep the lights on", "Feature", "Unsure").

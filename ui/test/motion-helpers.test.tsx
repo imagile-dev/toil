@@ -143,7 +143,7 @@ describe('navigateWithTransition', () => {
 });
 
 describe('useTabInk', () => {
-  it('places the underline under the chosen tab', () => {
+  it('places the outline round the chosen tab', () => {
     const list = document.createElement('div');
     const tabs = ['Summary', 'Tickets', 'Team'].map((name, i) => {
       const tab = document.createElement('a');

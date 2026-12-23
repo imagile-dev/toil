@@ -10,7 +10,7 @@ import type { AssignAdapter } from '../assign/model.ts';
 import type { StatusCategory } from '../toil.ts';
 import type { PictureArt, Scheme } from './art/types.ts';
 import type { Room } from './rooms/types.ts';
-import { beatOf, calls, type Actor, type Floor, type SceneInput } from './engine.ts';
+import { beatOf, calls, held, startled, type Actor, type Floor, type SceneInput } from './engine.ts';
 import { CELL, CRATE } from './layout.ts';
 import { PLACES, type Place } from './where.ts';
 
@@ -24,7 +24,7 @@ export interface Pictures {
 /** The sheet of a worker's poses, six across (scripts/art/render.py, FRAMES), in pictures of this many pixels. */
 const FRAME = 144;
 const ACROSS = 6;
-const POSE = { idle: [0, 1], blink: 2, walk: 3, reading: [11, 12], building: [13, 14], checking: [15, 16], asks: [17, 18], failed: [19, 20], done: [21, 22] } as const;
+const POSE = { idle: [0, 1], blink: 2, walk: 3, reading: [11, 12], building: [13, 14], checking: [15, 16], asks: [17, 18], failed: [19, 20], done: [21, 22], startled: 23 } as const;
 /** How big each picture stands: a worker's for each unit of its height, the rest in the plan's units; and how far down it the floor line is: both follow from the camera in render.py. */
 const WORKER_SIZE = 1.44;
 /** How far one of the eight walking pictures carries a worker: its feet stay where they are put. */
@@ -250,6 +250,8 @@ function bubble(g: G, kind: keyof typeof SAYS, x: number, y: number, dark: boole
 
 /** The picture of a worker for what it is doing now. */
 export function poseOf(a: Actor, moving: boolean): number {
+  if (moving && startled(a) && !(a.path.length && !held(a))) return POSE.startled;
+  if (moving && held(a)) return (a.age + a.beat * 5) % 4.2 < 0.13 ? POSE.blink : POSE.idle[beatOf(a, 0.9)];
   if (a.path.length) return POSE.walk + (Math.floor(a.walked / STRIDE) % 8);
   const beat = moving ? beatOf(a, 1.7) : 0;
   if (!a.leaving) {
@@ -281,8 +283,8 @@ function worker(g: G, pics: Pictures, a: Actor, scheme: Scheme, moving: boolean,
   g.scale(1, 1 / 0.27);
   g.translate(-s * 0.05, s * 0.012);
   // One whose face says something faces you, whichever side of the desk it is on.
-  if (a.left && (a.path.length || a.mood === 'none')) g.scale(-1, 1);
-  g.drawImage(pics.workers[a.adapter ?? 'none'], (n % ACROSS) * FRAME, Math.floor(n / ACROSS) * FRAME, FRAME, FRAME, -s / 2, -s * WORKER_FEET, s, s);
+  if (a.left && (a.path.length || a.mood === 'none') && a.watched === null) g.scale(-1, 1);
+  g.drawImage(pics.workers[a.adapter ?? 'none'], (n % ACROSS) * FRAME, Math.floor(n / ACROSS) * FRAME, FRAME, FRAME, -s / 2, -s * WORKER_FEET - (moving && startled(a) ? Math.sin((a.watched! / 0.42) * Math.PI) * s * 0.12 : 0), s, s);
   g.restore();
   if (a.path.length || a.leaving) return;
   const says = a.mood === 'none' ? (a.place === 'queue' ? 'dots' : null) : a.mood;

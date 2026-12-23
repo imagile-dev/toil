@@ -127,7 +127,7 @@ export function AnswerHero({ answer, badge, actions, scene }: { answer: Answer; 
     </>
   );
   return (
-    <div className={`sum-hero${scene ? ' sum-hero--scene' : ''}`} data-status={answer.status}>
+    <div className={`sum-hero${scene ? ' sum-hero--scene' : ''}`} data-crew-host="" data-status={answer.status}>
       {scene ? <div className="sum-hero__words">{words}</div> : words}
       {scene}
     </div>
