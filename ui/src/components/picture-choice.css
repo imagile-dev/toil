@@ -32,7 +32,7 @@
 .pic-card__name { flex: 1 1 100%; min-width: 0; font-weight: 600; overflow-wrap: break-word; }
 .pic-card__line { flex: 1 0 100%; min-width: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.35; }
 /* One mark, one place: the picture's top corner. A tick on what is picked; a thing that is on or off says which, as a pill. */
-.pic-card__mark { position: absolute; top: 0.4rem; right: 0.4rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 1.4rem; height: 1.4rem; padding: 0; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.75rem; font-weight: 600; line-height: 1; white-space: nowrap; }
+.pic-card__mark { position: absolute; z-index: 3; top: 0.4rem; right: 0.4rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 1.4rem; height: 1.4rem; padding: 0; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.75rem; font-weight: 600; line-height: 1; white-space: nowrap; }
 .pic-card__mark[data-word] { padding-inline: 0.45rem; }
 .pic-card__mark[data-off] { border-color: var(--edge-strong); background: var(--raised); color: var(--muted); }
 /* On is part of the card, its edge; focus is a ring standing off it, so the two are told apart when both are there. */

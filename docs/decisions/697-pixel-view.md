@@ -231,8 +231,8 @@ Three things came out of it:
 - **A tab's own pages are at the end of the tabs' row** (`ui/src/components/page-sections.tsx`), in place of a second strip under
   it (asked for by the maintainer, 2026-12-23). The others considered: a menu on each tab hides the pages behind a press on
   every width; opening the chosen tab in place moves the other tabs about as you go; one long page a tab buries the third part.
-- **Where they don't fit they fold into one button that names the page shown.** On a phone the button is under the tabs, one
-  thing to press rather than a second row of choices.
+- **Where they don't fit they fold into one button that names the page shown.** On a phone too it is in the
+  tabs' row: it says only the page's name, and the tab's count makes way for it while it is there.
 - **The sections lost their small pictures**, since the tabs beside them have theirs and two sets in one row compete. Each
   section's page still leads with its picture.
 - **Cards side by side are the same height**, with the number, the name and the line at the same place in each.
