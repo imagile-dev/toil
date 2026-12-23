@@ -7,12 +7,12 @@
 // builds into /ui/app/ (scripts/ui-preview.mjs), so what you click is what
 // ships. A brochure that is also the product saves printing a second one.
 import Layout from '../layouts/Layout.astro';
+import PageHero from '../components/PageHero.astro';
 import { url } from '../lib/url';
 import { CHECKBOXES, DEFAULT_THEME, TOIL_PROJECT, PROPOSAL, QUESTION, SAMPLE_INSTRUCTIONS, STANDARD_ANSWER, STANDARD_PROMPT, START, THEMES, cited } from '../../../ui/scripts/showcase.ts';
+import { themeCount } from '../lib/theme-count';
 // Each game theme's own faces, at the weights its theme.css loads, so a card
 // drawn in a theme reads in its type. Imported here, they load on this page only.
-import '@fontsource/pixelify-sans/400.css';
-import '@fontsource/pixelify-sans/600.css';
 import '@fontsource/orbitron/600.css';
 import '@fontsource/exo-2/400.css';
 import '@fontsource/exo-2/600.css';
@@ -32,6 +32,7 @@ const steps = [
   { id: 'projects', label: 'Toil projects', route: '#/', act: null, title: 'Every Toil project, one card each', body: 'Its sprint and burn-up, what is in progress and blocked, who is on it, and what changed since you last looked. The Toil project you opened last comes first.' },
   { id: 'dashboard', label: 'Briefing', route: home, act: null, title: 'A briefing, one layer at a time', body: 'The sprint\'s status in one sentence, one line on why, and at most three cards for what needs attention. The full briefing, with the reasons behind it, is one step in, and each reason opens to its items. A briefing from an AI agent says so; without one, toil works it out by code and says that instead. The rest are a step in, each a button away.' },
   { id: 'board', label: 'Board', route: `${home}/board`, act: 'board', title: 'The board, without the clutter', body: 'The sprint by status, with every card that needs attention flagged and a filter for just those. Each card is a button to its item. Drop a card on another column and toil makes the move, if the connection allows changes. In this sample nothing is saved.' },
+  { id: 'floor', label: 'Floor', route: `${home}/board?view=floor`, act: 'board', title: 'The board, as a place', body: 'The same sprint with its AI agents at work: each one stands where its job is, from the queue to finished, and waves from the desk when it needs you. Press one to open its work. It is in beta, wears whichever theme you pick, and comes in 3D or in pixels.' },
   { id: 'tickets', label: 'Tickets', route: `${home}/command-center`, act: null, title: 'Tickets, held to the team\'s rules', body: 'Every open item with its verdict: ready for an agent, needs more detail, blocked, or its ticket rules not known yet. The team writes its rules in plain words, and Find items to refine asks your own agent to check every item against them, quoting each one; each line filters the list, and Refine with AI agent asks what is missing and drafts the rewrite for a person to apply.' },
   { id: 'categories', label: 'Categories', route: '#/project/sample-team/board', act: null, title: 'Every card wears its category', body: 'Work sorted into categories, such as Feature and Keep the lights on, shows on each card. Group the board by Category to see the split, and the Work mix chart on the Summary shows how it moves over time.' },
   { id: 'ask', label: 'Ask', route: home, act: 'ask', title: 'Ask a question', body: 'Ask a question: pick one of nine plain questions or type your own. The chat takes the screen, answers stream in under a status line, cite every item they rest on, say how sure they are, and suggest changes as proposal cards you apply yourself.' },
@@ -43,18 +44,21 @@ const steps = [
   { id: 'worklog', label: 'What happened', route: `${home}/worklog`, act: null, title: 'What happened, day by day', body: 'What moved, merged, failed or recovered, what the agents did, and your own notes, kept on your machine.' },
   { id: 'settings', label: 'Theme settings', route: '#/settings/appearance', act: null, title: 'How far a theme goes', body: 'The theme, light or dark, the font and Motion, kept in this browser and never in toil\'s config.' },
 ];
+/** The wordmark with "UI" stuck on beside it; a screen reader hears the two words. */
+const heading = '<span class="wordmark">toil</span> <span class="uix-sticker" aria-hidden="true">UI</span><span class="visually-hidden">UI</span>';
 const firstStep = 'dashboard';
 const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
 ---
 
-<Layout title="Toil UI" description="Toil UI, live: one dashboard per toil project, a chat that cites what it reads, and eight themes that change how it looks and how its agent talks. Running on sample data.">
+<Layout title="Toil UI" description={`Toil UI, live: one dashboard per toil project, a chat that cites what it reads, and ${themeCount} themes that change how it looks and how its agent talks. Running on sample data.`}>
   <div class="uix" data-uix data-question={QUESTION} data-theme={DEFAULT_THEME} data-voice="on" data-wording="on">
-    <section class="uix-hero grid-ground">
-      <div class="uix-hero__glow" aria-hidden="true"></div>
-      <div class="container uix-hero__inner">
-        <p class="eyebrow"><b>Toil UI</b> · Beta</p>
-        <h1><span class="wordmark">toil</span> <span class="uix-sticker" aria-hidden="true">UI</span><span class="visually-hidden">UI</span></h1>
-        <p class="uix-hero__lead">Your toil projects on one screen: the sprint, the board, pull requests, builds and deployments, and a chat that cites every item it reads. Eight themes change how it looks and how its agent talks. Below is the real app, on sample data.</p>
+    <PageHero
+      eyebrow="<b>Toil UI</b> · Beta"
+      title={heading}
+      lead={`Your toil projects on one screen: the sprint, the board, pull requests, builds and deployments, and a chat that cites every item it reads. ${themeCount[0]!.toUpperCase() + themeCount.slice(1)} themes change how it looks and how its agent talks. Below is the real app, on sample data.`}
+      art="docs-ui"
+    >
+      <div class="uix-hero__more">
         <div class="uix-start">
           <pre class="uix-start__code" tabindex="0" role="region" aria-label="Start Toil UI"><code><span aria-hidden="true">$ </span>{START}</code></pre>
           <p class="uix-start__note">Node 24.22.1 or later on 24.x, or 26.12.1 or later. It runs on your machine, reads through toil with your own connections, and changes nothing unless you ask. Add <code>--sample</code> for this page's data.</p>
@@ -64,7 +68,7 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
           <a class="btn btn--ghost" href={url('/docs/ui/')}>Read the docs</a>
         </div>
       </div>
-    </section>
+    </PageHero>
 
     <section class="section--tight uix-live" id="live" aria-labelledby="live-title">
       <div class="container">
@@ -110,7 +114,7 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
               <span class="uix-window__title">Toil UI · sample data</span>
               <a class="uix-window__open" href={`${app}?theme=${DEFAULT_THEME}&scheme=${crate.scheme}${home}`} data-open-app target="_blank" rel="noopener">Open full screen</a>
             </div>
-            <div class="uix-frame-box" data-frame-box><iframe class="uix-frame" title="Toil UI, running on sample data" src={`${app}?theme=${DEFAULT_THEME}&scheme=${crate.scheme}${home}`} data-app={app} data-frame></iframe></div>
+            <div class="uix-frame-box" data-frame-box><iframe class="uix-frame" title="Toil UI, running on sample data" data-app={app} data-frame></iframe></div>
           </div>
         </div>
       </div>
@@ -294,26 +298,22 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
 <style>
   .uix [hidden] { display: none !important; }
   .uix .table-scroll { overflow-x: auto; max-width: 100%; }
-  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .uix :global(.visually-hidden) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* ---- hero ---- */
-  .uix-hero { position: relative; overflow: clip; padding-block: var(--section-space-tight) var(--space-lg); border-bottom: 1px solid var(--color-line); }
-  .uix-hero__glow {
-    position: absolute; right: -10%; top: -40%; width: 60vw; max-width: 760px; aspect-ratio: 1;
-    background: radial-gradient(closest-side, rgba(var(--rgb-accent), 0.07), transparent 70%); pointer-events: none;
-  }
-  .uix-hero__inner { position: relative; display: grid; gap: var(--space-sm); }
-  .uix-hero h1 { display: flex; align-items: center; gap: 0.6rem; font-size: var(--text-display); line-height: 1; }
-  .uix-hero h1 .wordmark { font-size: 1.1em; }
+  .uix :global(.page-hero h1) { display: flex; align-items: center; gap: 0.6rem; font-size: var(--text-display); line-height: 1; }
+  .uix :global(.page-hero h1 .wordmark) { font-size: 1.1em; }
+  .uix-hero__more { display: grid; gap: var(--space-sm); margin-top: var(--space-sm); grid-template-columns: minmax(0, 1fr); }
   /* "UI" stuck on beside the word, as in the app's header: a die-cut sticker, never part of the wordmark. */
-  .uix-sticker {
+  .uix :global(.uix-sticker) {
     display: inline-block; padding: 0.06em 0.22em 0.1em; border-radius: 0.16em; transform: rotate(-6deg);
     font-family: var(--font-brand); font-weight: 600; font-size: 0.5em; line-height: 1;
     background: var(--gradient-accent); color: var(--color-accent-ink);
     box-shadow: 0 0 0 0.06em var(--color-ink), 0 0.1em 0.3em rgba(0, 0, 0, 0.5);
   }
-  .uix-hero__lead { max-width: 62ch; font-size: var(--text-lg); color: var(--color-muted); }
   .uix-start { display: grid; gap: var(--space-2xs); max-width: 40rem; }
+  /* Clear of the picture, which hangs beside it from here up. */
+  @media (min-width: 700px) and (max-width: 999px) { .uix-start { margin-right: 8rem; } }
   .uix-start__code {
     margin: 0; padding: 0.9rem 1.1rem; overflow-x: auto; border-radius: var(--radius-sm);
     border: 1px solid var(--color-line-strong); background: var(--color-bg-deep);
@@ -371,6 +371,23 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
   .uix-caption h3 { font-size: var(--text-xl); }
   .uix-caption p { margin-top: var(--space-3xs); max-width: 70ch; color: var(--color-muted); }
 
+
+  /* On a phone the app comes first, then its choices, each one row that scrolls sideways and runs off the edge to say so. */
+  @media (max-width: 699px) {
+    .uix-live .container { display: flex; flex-direction: column; }
+    .uix-live .container > *, .uix-tour > * { min-width: 0; }
+    .uix-tour, .uix-live .section-head { display: contents; }
+    .uix-live .eyebrow { font-size: var(--text-xs); }
+    .uix-live h2 { margin-block: var(--space-xs) var(--space-sm); }
+    .uix-live .section-head p:not(.eyebrow) { order: 2; }
+    .uix-window { order: 1; }
+    .uix-live .uix-themes { order: 2; margin-top: var(--space-sm); }
+    .uix-live .uix-theme__about { order: 3; }
+    .uix-steps { order: 4; margin-top: var(--space-sm); }
+    .uix-caption { order: 5; margin-top: var(--space-sm); }
+    .uix-themes__list, .uix-steps ul { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter); scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+    .uix-themes__list > *, .uix-steps li { flex: none; }
+  }
 
   /* ---- the voice ---- */
   .uix-voice__controls { display: grid; gap: var(--space-sm); grid-template-columns: minmax(0, 1fr); }

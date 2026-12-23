@@ -18,7 +18,7 @@
 // warm frame is over 20 ms, or a phase didn't play, unless `--report-only`.
 //
 // Run it on a quiet machine, with nothing else running: a frame time measures the machine as much
-// as the page, which is why it never runs in CI (ui/README.md, Measuring theme moments).
+// as the page, which is why it never runs in CI (ui/docs/contributing.md, Measuring theme moments).
 //
 //   npm run moments:measure -w ui [-- --theme crate] [--runs 3] [--cold] [--report-only] [--no-build]
 //                                    [--motion full|subtle] [--throttle 4] [--no-gpu]

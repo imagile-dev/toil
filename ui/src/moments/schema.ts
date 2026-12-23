@@ -135,7 +135,7 @@ export const TIP_MS = 6000;
 export const FLAVOUR_MS = 3000;
 /** The longest a splash plays before it hands over to the loader, if the read is still running. */
 export const SPLASH_MAX_MS = 1800;
-/** Every event moment, in and out: under a second. */
-export const MOMENT_MS = 900;
+/** Every event moment, in and out: long enough to read its two short lines. It takes no clicks, so nothing waits for it. */
+export const MOMENT_MS = 2800;
 /** The sprint recap card stays this long after arriving, so its figures can be read. */
 export const RECAP_HOLD_MS = 5000;

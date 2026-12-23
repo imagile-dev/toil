@@ -31,7 +31,7 @@ describe('where an item stands', () => {
     const j = journey([], ITEM);
     expect(j.steps.map((s) => [s.step, s.state])).toEqual([['refine', 'not-started'], ['plan', 'not-started'], ['implement', 'not-started'], ['verify', 'not-started']]);
     expect(stepStateText(j.steps[0]!, NOW)).toBe('Not started');
-    expect(j.next).toEqual({ kind: 'start', mode: 'refine', label: 'Refine it', after: null });
+    expect(j.next).toEqual({ kind: 'start', mode: 'refine', label: 'Refine with AI agent', after: null });
     expect(j.earlier).toEqual([]);
   });
 
@@ -40,7 +40,7 @@ describe('where an item stands', () => {
     const j = journey([c], ITEM);
     expect(states([c])).toEqual(['done', 'done', 'not-started', 'not-started']);
     expect(j.steps[1]).toMatchObject({ byRefine: true, run: { id: c.id } });
-    expect(stepStateText(j.steps[1]!, NOW)).toBe('Done by Refine 08:06');
+    expect(stepStateText(j.steps[1]!, NOW)).toBe('Written during Refine');
     expect(j.next).toMatchObject({ kind: 'start', mode: 'implement', label: 'Implement it', after: { id: c.id } });
   });
 
@@ -48,7 +48,7 @@ describe('where an item stands', () => {
     const asking = run({ mode: 'refine', state: 'needs-you', interview: { questions: [], at: '' } as unknown as Assignment['interview'] }, 5);
     expect(journey([asking], ITEM).next).toMatchObject({ kind: 'open', run: { id: asking.id }, label: 'Answer the questions' });
     const rewrite = run({ mode: 'refine', state: 'needs-you', proposals: [pending()] }, 6);
-    expect(journey([rewrite], ITEM).next).toMatchObject({ kind: 'open', label: 'Review the rewrite' });
+    expect(journey([rewrite], ITEM).next).toMatchObject({ kind: 'open', label: 'Review the changes' });
   });
 
   it("never lets the tracker's request to start hide a step that finished, and starts it where nothing else did", () => {
@@ -121,7 +121,7 @@ describe('where an item stands, for the Backlog and the start screen (#709)', ()
     const i = run({ mode: 'implement', branch: branch() }, 10);
     expect(journey([i, run({ mode: 'verify', branch: branch() }, 12)], ITEM).next).toMatchObject({ label: 'Commit the change', press: 'commit' });
     expect(journey([i, run({ mode: 'verify', branch: branch({ files: [], commits: [{ at: '', commit: null }] }) }, 12)], ITEM).next).toMatchObject({ label: 'Push the branch', press: 'push' });
-    expect(journey([run({ mode: 'refine', state: 'needs-you', proposals: [pending()] }, 6)], ITEM).next).toMatchObject({ label: 'Review the rewrite', press: 'apply' });
+    expect(journey([run({ mode: 'refine', state: 'needs-you', proposals: [pending()] }, 6)], ITEM).next).toMatchObject({ label: 'Review the changes', press: 'apply' });
   });
 
   it('says where an item stands in words for its row and the Ready line, never by an id', () => {
@@ -189,7 +189,7 @@ describe('the checks against doing the same work twice', () => {
 
   it('says a new Refine replaces one that still waits, and offers to take off a queued Plan a planning Refine makes needless', () => {
     const waiting = run({ mode: 'refine', state: 'needs-you', proposals: [pending()] }, 5);
-    expect(kinds('refine', [waiting])).toEqual([expect.objectContaining({ kind: 'replaces', level: 'warn', run: waiting.id, text: 'This replaces the Refine from 08:05, which is waiting with a rewrite to apply: starting this one takes it off.' })]);
+    expect(kinds('refine', [waiting])).toEqual([expect.objectContaining({ kind: 'replaces', level: 'warn', run: waiting.id, text: 'This replaces the Refine from 08:05, which is waiting with changes to review: starting this one takes it off.' })]);
     const queued = run({ mode: 'plan', state: 'queued', waiting: 'start', adapter: null }, 6);
     expect(kinds('refine', [queued], true)).toEqual([expect.objectContaining({ kind: 'planned', run: queued.id })]);
     expect(kinds('refine', [queued], false)).toEqual([]);
@@ -290,6 +290,6 @@ describe('a step left waiting behind the build', () => {
     expect(j.steps.map((s) => s.state)).toEqual(['needs-you', 'done', 'done', 'not-started']);
     expect(j.next).toMatchObject({ kind: 'start', mode: 'verify' });
     // Before anything is built, the rewrite still leads.
-    expect(journey([c], ITEM).next).toMatchObject({ kind: 'open', label: 'Review the rewrite' });
+    expect(journey([c], ITEM).next).toMatchObject({ kind: 'open', label: 'Review the changes' });
   });
 });

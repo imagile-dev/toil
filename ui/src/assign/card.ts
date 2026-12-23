@@ -5,7 +5,28 @@
  * nobody has looked yet. One line, because a card that narrates is a card nobody reads; the minutes are in the drawer.
  */
 
-import { ADAPTER_NAME, allApplied, liveLine, modeInfo, pending, rewriteWaits, writesPlan, type Assignment, type AssignMode } from './model.ts';
+import { ADAPTER_NAME, allApplied, liveLine, modeInfo, pending, writesPlan, type Assignment, type AssignMode } from './model.ts';
+
+/**
+ * What each step of a run is called, once, for every screen (the board, the Backlog, the item, the panel, the floor):
+ * whatever an agent changes is a change, whether it rewrote the item or added to it, so there is one press that opens
+ * it and one that writes it. Six departments had each named the same form; the form is relieved.
+ */
+export const WORDS = {
+  /** Starts a Refine. */
+  refine: 'Refine with AI agent',
+  /** Opens what an agent wants to change, to read before anything is written. */
+  review: 'Review the changes',
+  /** Writes one change to the tracker. */
+  apply: 'Apply',
+  /** The state between the two: nothing is written yet. */
+  toReview: 'Changes to review',
+  /** Opens a question or an interview. */
+  answer: 'Answer the questions',
+  toAnswer: 'Waiting on your answers',
+  /** Starts a run again, whatever ended the last one. */
+  again: 'Run again',
+} as const;
 
 /** Text with its citations as their keys and its whitespace flattened. */
 const flat = (text: string) => text.replace(/\[\[([^\]]+)\]\]/g, (_, id: string) => id.slice(id.indexOf(':') + 1)).replace(/\s+/g, ' ').trim();
@@ -67,10 +88,7 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
     if (a.ask && !a.ask.answer) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks: ${flat(a.ask.question)}`;
     if (a.interview && !a.interview.answers) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks ${count(a.interview.questions.length, 'question', 'questions')}`;
     if (a.stop?.reason === 'injection') return a.stop.message;
-    // One name for a waiting rewrite of the item on every screen, whichever step proposed it: the rewrite to apply.
-    if (rewriteWaits(a)) return 'Rewrite to apply';
-    const n = a.proposals.filter(pending).length;
-    if (n) return `Waiting for you: ${n} to apply`;
+    if (a.proposals.some(pending)) return WORDS.toReview;
     // What a Refine couldn't settle is still unknown: nobody is being asked anything.
     if (a.questions.length) return a.mode === 'refine' ? `${a.questions.length} still unknown` : `Waiting for you: ${count(a.questions.length, 'question', 'questions')}`;
     return 'Waiting for you.';

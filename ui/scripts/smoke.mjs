@@ -148,7 +148,7 @@ try {
   const asset = script ? await send(origin, `/${script}`) : { status: 0, headers: {} };
   check(asset.status === 200 && String(asset.headers['content-type']).startsWith('text/javascript'), `the app's script ${script} answered ${asset.status}`);
   // The package's app is the local entry, which reads through the server, not the preview's fixtures.
-  check(asset.body.includes('api/info') && !asset.body.includes('The preview has no sample answer'), `the app's script ${script} is the preview's build, not the local app's`);
+  check(asset.body.includes('api/info') && !asset.body.includes('No sample answer for '), `the app's script ${script} is the preview's build, not the local app's`);
   check(info.store === 'fixture' && info.sample === true && info.toil.version === toilInstalled && !('session' in info) && !('csrf' in info), `the server's info was ${JSON.stringify(info)}`);
   const list = JSON.parse((await s.call('projects list')).body);
   check(list.ok && list.data.toilProjects.length === 4, `projects list over the API returned ${JSON.stringify(list).slice(0, 200)}`);

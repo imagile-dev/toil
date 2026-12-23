@@ -15,6 +15,7 @@ import type { ConfigApi, SettingsInfo } from '../../config.ts';
 import { Card } from '../../components/layout.tsx';
 import { Help, InfoTip, useLandOn } from '../../components/help.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
+import { Failed } from '../../components/empty.tsx';
 import { Loader } from '../../moments/Moments.tsx';
 import { matches } from '../../shortcuts.ts';
 import type { ModelUsageApi } from '../../server-client.ts';
@@ -106,9 +107,7 @@ function Limits({ config }: { config: ConfigApi }) {
 
   if (failed) {
     return (
-      <div role="alert" className="failure">
-        <p>The limits didn't load: {failed}</p>
-      </div>
+      <Failed message={<>The limits didn't load: {failed}</>} />
     );
   }
   if (!settings) return <Loader size="panel" message="Reading the limits…" />;

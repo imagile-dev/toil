@@ -134,7 +134,7 @@ function refineWaitsOn(a: Assignment): string | null {
   if (a.state !== 'needs-you') return null;
   if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return 'waiting on your answers';
   const r = rewriteOf(a);
-  return r && pending(r) ? 'waiting with a rewrite to apply' : null;
+  return r && pending(r) ? 'waiting with changes to review' : null;
 }
 
 /**

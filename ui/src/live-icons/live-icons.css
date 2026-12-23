@@ -1,0 +1,6 @@
+/* A 3D icon (#697): its still picture, and over it a canvas half as wide again, so a hop has somewhere to go. */
+.icon3d { position: relative; display: inline-block; flex: none; vertical-align: middle; pointer-events: none; }
+.icon3d__still { position: absolute; inset: 0; background-repeat: no-repeat; }
+.icon3d__live { position: absolute; inset: -25%; width: 150%; height: 150%; visibility: hidden; }
+.icon3d[data-moving] .icon3d__live { visibility: visible; }
+.icon3d[data-moving] .icon3d__still { visibility: hidden; }

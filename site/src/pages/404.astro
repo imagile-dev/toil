@@ -1,25 +1,41 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { url } from '../lib/url';
+
+// The page for an address that isn't one. It answers the way toil does, with
+// an error that says what to do about it, then the three ways on: home, search
+// (SiteSearch shows the button, so there is none without JavaScript) and the
+// docs. Lost paperwork is normally escalated. This page just gives directions.
 ---
 
 <Layout title="Not found">
   <section class="nf grid-ground">
     <div class="container nf__inner">
-      <p class="eyebrow"><b>404</b> · not found</p>
-      <pre class="nf__json"><span class="p">&#123;</span> <span class="k">"ok"</span><span class="p">:</span> <span class="s">false</span><span class="p">,</span> <span class="k">"error"</span><span class="p">: &#123;</span> <span class="k">"code"</span><span class="p">:</span> <span class="s">"NOT_FOUND"</span><span class="p">,</span> <span class="k">"fix"</span><span class="p">:</span> <span class="s">"Go back to the homepage."</span> <span class="p">&#125; &#125;</span></pre>
-      <h1>Nothing at this path.</h1>
-      <img class="nf__toon" src={url('/images/cartoon-lost-960.webp')} width="960" height="640" alt="A small package character looks through a telescope at a sheet of paperwork flying away as a paper plane." />
-      <a class="btn btn--primary" href={url('/')}>Back to toil</a>
+      <div class="nf__words">
+        <p class="eyebrow"><b>404</b> · not found</p>
+        <h1>Nothing at this path.</h1>
+        <p class="nf__lead">The page may have moved, or the link may have a typo in it.</p>
+        <pre class="nf__json"><span class="p">&#123;</span> <span class="k">"ok"</span><span class="p">:</span> <span class="s">false</span><span class="p">,</span> <span class="k">"error"</span><span class="p">: &#123;</span> <span class="k">"code"</span><span class="p">:</span> <span class="s">"NOT_FOUND"</span><span class="p">,</span> <span class="k">"fix"</span><span class="p">:</span> <span class="s">"Go back to the homepage."</span> <span class="p">&#125; &#125;</span></pre>
+        <div class="nf__ways">
+          <a class="btn btn--primary" href={url('/')}>Back to toil</a>
+          <button type="button" class="btn btn--ghost" data-search-open hidden>Search the site</button>
+          <a class="btn btn--ghost" href={url('/docs/')}>Read the docs</a>
+        </div>
+      </div>
+      <img class="nf__art" src={url('/3d/lost.webp')} width="640" height="400" alt="A blue crate in a hard hat stands among stacked parcels and a traffic cone, frowning at a map with a red X at the end of the route." />
     </div>
   </section>
 </Layout>
 
 <style>
-  .nf { padding-block: var(--section-space); min-height: 60svh; display: grid; align-items: center; }
-  .nf__inner { display: grid; justify-items: start; gap: var(--space-md); }
+  .nf { padding-block: var(--section-space); min-height: 60svh; display: grid; align-items: start; }
+  .nf__inner { display: grid; gap: var(--space-lg); align-items: center; }
+  .nf__words { display: grid; justify-items: start; gap: var(--space-md); }
   .nf h1 { font-size: var(--text-3xl); }
-  .nf__toon { width: min(100%, 560px); height: auto; mix-blend-mode: lighten; margin-inline: calc(-1 * var(--gutter)); }
+  .nf__lead { font-size: var(--text-lg); color: var(--color-muted); margin-top: calc(-1 * var(--space-2xs)); }
+  .nf__ways { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+  .nf__ways [hidden] { display: none; }
+  .nf__art { width: min(70vw, 260px); height: auto; justify-self: center; }
   .nf__json {
     font-family: var(--font-mono);
     font-size: var(--text-sm);
@@ -33,4 +49,10 @@ import { url } from '../lib/url';
   .nf__json .k { color: var(--color-accent); }
   .nf__json .s { color: var(--color-ok); }
   .nf__json .p { color: var(--color-muted); }
+
+  @media (min-width: 900px) {
+    .nf { align-items: center; }
+    .nf__inner { grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); }
+    .nf__art { width: 100%; max-width: 420px; }
+  }
 </style>

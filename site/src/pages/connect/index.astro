@@ -12,9 +12,10 @@ import { categories, depsCommands, integrationCount, databaseCount, levels } fro
 
 <Layout title="Connect" description={`The ${integrationCount} integrations and ${databaseCount} database engines toil connects to, how each signs in, and how far each has been verified.`}>
   <PageHero
-    eyebrow={`<b>${integrationCount}</b> integrations · <b>${databaseCount}</b> database engines`}
+    eyebrow={`<b>${integrationCount}</b> integrations · <b>${databaseCount}</b> databases`}
     title="Everything toil <em>connects to.</em>"
-    lead="Each one is a command area or a database engine. It signs in with a token or account you set up once, and returns the same JSON envelope."
+    lead="Each one is a command area or a database engine. It signs in with a token or account you set up once, and every answer comes back in the same form."
+    art="docs-connect"
   >
     <nav class="jump" aria-label="Categories">
       <ul>
@@ -108,7 +109,7 @@ import { categories, depsCommands, integrationCount, databaseCount, levels } fro
     overflow: hidden;
   }
   .levels li { background: var(--color-bg); padding: var(--space-sm) var(--space-md); display: grid; gap: 0.4rem; align-content: start; }
-  .levels p { color: var(--color-muted); font-size: var(--text-sm); }
+  .levels p { color: var(--color-ink); font-size: var(--text-sm); }
   @media (min-width: 760px) { .levels { grid-template-columns: repeat(3, 1fr); } }
 
   .status {
@@ -117,7 +118,7 @@ import { categories, depsCommands, integrationCount, databaseCount, levels } fro
     align-items: center;
     gap: 0.4em;
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: var(--text-min);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     border-radius: 999px;
@@ -168,7 +169,7 @@ import { categories, depsCommands, integrationCount, databaseCount, levels } fro
   .tile__cred { margin-top: auto; padding-top: 0.6rem; border-top: 1px dashed var(--color-line); font-size: 0.8rem !important; }
   .tile__cred span {
     font-family: var(--font-mono);
-    font-size: 0.65rem;
+    font-size: var(--text-min);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--color-faint);
@@ -180,7 +181,7 @@ import { categories, depsCommands, integrationCount, databaseCount, levels } fro
   .table-wrap { overflow-x: auto; border: 1px solid var(--color-line); border-radius: var(--radius-md); }
   table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); min-width: 640px; }
   th, td { text-align: left; padding: 0.75rem 1rem; border-bottom: 1px solid var(--color-line); vertical-align: top; }
-  th { font-family: var(--font-mono); font-weight: 500; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-muted); background: var(--color-bg-deep); }
+  th { font-family: var(--font-mono); font-weight: 500; font-size: var(--text-min); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-muted); background: var(--color-bg-deep); }
   tbody tr:last-child td { border-bottom: 0; }
   tbody tr { transition: background var(--duration-fast) var(--ease-out); }
   tbody tr:hover { background: var(--color-surface); }

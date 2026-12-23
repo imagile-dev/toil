@@ -91,7 +91,7 @@ describe('old addresses', () => {
     expect(parseRoute(`${TEAM}/analyses/abc`)).toMatchObject({ view: 'briefings', id: 'abc' });
   });
 
-  it('for sorting into categories land on the Backlog\'s Sort section, filters and all', () => {
+  it('for sorting into categories land on the Backlog\'s Categories section, filters and all', () => {
     for (const old of ['board/classify', 'classify', 'job/classify']) expect(upgradeHash(`${TEAM}/${old}?release=2.4`), old).toBe(`${TEAM}/command-center/sort?release=2.4`);
     expect(parseRoute(`${TEAM}/board/classify`)).toMatchObject({ view: 'command-center', section: 'sort' });
     // A person named Classify on the board is still a person, and a section the Backlog lacks opens its Ready check.
@@ -153,7 +153,7 @@ describe('the Summary', () => {
     }
   });
 
-  it('has no Go to row: the board is one Open the board button beside the ways to the AI features, and Sort is on Work mix (#657)', async () => {
+  it('has no Go to row: the board is one Open the board button beside the ways to the AI features, and Set categories is on Work mix (#657)', async () => {
     localStorage.setItem('toil-ui.summary-more', 'open');
     await open(TEAM);
     const board = await until<HTMLAnchorElement>('[data-open-board]');
@@ -178,7 +178,7 @@ describe('the Summary', () => {
     // Remembered open, the charts show on arrival.
     const sort = await until<HTMLAnchorElement>('[data-summary-chart="mix"] [data-open-classify]');
     expect(sort.getAttribute('href')).toBe(`${TEAM}/command-center/sort`);
-    expect(sort.textContent).toBe('Sort');
+    expect(sort.textContent).toBe('Set categories');
   });
 });
 
@@ -221,7 +221,7 @@ describe('the full pages', () => {
 });
 
 describe('Get a briefing', () => {
-  it('is on the Summary, and the new briefing lands there: open, with its time and who wrote it', async () => {
+  it('is on the Summary, and the new briefing lands there with its time and who wrote it, opened by the press that offers it', async () => {
     await open(TEAM);
     const button = await until<HTMLButtonElement>('[data-get-briefing]');
     expect(document.querySelector('[data-rec-source]')!.getAttribute('data-rec-source')).toBe('code');
@@ -231,6 +231,11 @@ describe('Get a briefing', () => {
     expect(said.textContent).toBe('Briefing updated');
     expect(said.getAttribute('role')).toBe('status');
     await waitFor(() => expect(document.querySelector('[data-rec-source]')!.getAttribute('data-rec-source')).toBe('analysis'));
+    // Nobody is taken to it, whether they went on with something else or sat and waited.
+    expect((document.querySelector('#full-briefing-body') as HTMLElement).hidden).toBe(true);
+    await act(async () => (document.querySelector('[data-briefing-show]') as HTMLButtonElement).click());
+    expect(document.querySelector('[data-briefing-ready]')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-full-toggle]')));
     expect((document.querySelector('#full-briefing-body') as HTMLElement).hidden).toBe(false);
     expect(document.querySelector('[data-full-toggle]')!.getAttribute('aria-expanded')).toBe('true');
     expect(document.body.textContent).not.toContain('New briefing written');

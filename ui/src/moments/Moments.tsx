@@ -13,7 +13,7 @@
  * - **useEnter**: the toil project entrance and the tab transitions.
  * - **MomentsProvider**: the event moments, fired once each from the facts a
  *   sync recorded for the first time (src/moments/events.ts), one after
- *   another, each under a second; the sprint recap stays long enough to read.
+ *   another, each up long enough to read; the sprint recap, with its figures, longer.
  *
  * Everything moves by `transform` and `opacity` only, pauses while the tab is
  * hidden, and follows Theme motion: subtle plays less, and off plays nothing

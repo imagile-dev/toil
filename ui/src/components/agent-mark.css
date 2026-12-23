@@ -1,0 +1,49 @@
+/* The agent mark (agent-mark.tsx): the agent robot's head, one robot in each theme's own materials. A theme's picture is a
+   strip of three side by side: at rest, then its lamp lit with its eyes half way and all the way to the label.
+   ui/scripts/art/agent.py draws them; the lift is here, so it is smooth and costs no picture. A browser fetches only the
+   one the page's theme names, and a theme with none gets Crate's.
+   It looks at the label because the label says what it is about to do. Most forms are signed without that step. */
+.agent-mark {
+  --size: var(--agent-mark, 20px);
+  display: inline-block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  /* It is taller than a letter, so it gives back what it is over a 14px line: no button or line of text grows for it.
+     In a line of text its middle is then put on the middle of a capital letter. */
+  margin-block: calc((14px - var(--size)) / 2);
+  margin-inline-end: 0.4em;
+  vertical-align: calc(0.35em - 7px);
+  background: url("../agent-robot/crate.webp") 0 0 / 300% 100% no-repeat;
+}
+[data-theme="harvest"] .agent-mark { background-image: url("../agent-robot/harvest.webp"); }
+[data-theme="realm"] .agent-mark { background-image: url("../agent-robot/realm.webp"); }
+[data-theme="sprawl"] .agent-mark { background-image: url("../agent-robot/sprawl.webp"); }
+[data-theme="starship"] .agent-mark { background-image: url("../agent-robot/starship.webp"); }
+.btn > .agent-mark { margin-inline-end: 0; }
+
+/* The small buttons and rows. */
+:is(.btn--sm, .btn--small, .control-row, .card-agent, .pixel__tells) .agent-mark { --size: var(--agent-mark, 18px); }
+
+/* Where the control can't be used, neither can the robot: the button is dimmed already, and this takes the colour. */
+:is([data-disabled], :disabled, [aria-disabled="true"]) .agent-mark { filter: grayscale(1); }
+
+/* Once each time the control is reached, then still: a page can hold a dozen of these. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) :is(button, a, summary):is(:hover, :focus-visible):not(:disabled) .agent-mark {
+    animation: agent-mark-lift 900ms var(--ease-motion) 60ms, agent-mark-look 900ms step-end 60ms;
+  }
+}
+
+@keyframes agent-mark-lift {
+  0%, 100% { transform: none; }
+  25%, 75% { transform: translateY(-1px); }
+}
+
+@keyframes agent-mark-look {
+  0% { background-position-x: 0; }
+  8% { background-position-x: 50%; }
+  16% { background-position-x: 100%; }
+  80% { background-position-x: 50%; }
+  90%, 100% { background-position-x: 0; }
+}

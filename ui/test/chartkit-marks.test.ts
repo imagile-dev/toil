@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { weekStart } from '../src/components/chartkit/forms.tsx';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -133,5 +134,14 @@ describe('the frame sprites', () => {
     expect(frameAvailable('picket')).toBe(true);
     expect(ensureFrameSprite('crate')).toBe(false);
     expect(document.getElementById('ck-frame-sprite')).toBeNull();
+  });
+});
+
+describe('a week on an axis (#697)', () => {
+  it('is named by its Monday, across a year too, and anything else is left as it is', () => {
+    expect(weekStart('2026-W29')).toBe('13 Jul');
+    expect(weekStart('2026-W01')).toBe('29 Dec');
+    expect(weekStart('2027-W01')).toBe('4 Jan');
+    expect(weekStart('Oct 2026')).toBeNull();
   });
 });

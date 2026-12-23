@@ -75,7 +75,7 @@ describe('the help topics', () => {
 
   it("gives every view the header's Help opens a topic", () => {
     const views: HelpView[] = ['toilProjects', 'dashboard', 'prs', 'people', 'command-center', 'worklog', 'standup', 'item', 'job', 'diagram', 'settings'];
-    for (const v of views) expect(viewHelpHref(v)).toMatch(new RegExp(`^${DOCS_SITE}/docs/[a-z-]+/#[a-z0-9-]+$`));
+    for (const v of views) expect(viewHelpHref(v)).toMatch(new RegExp(`^${DOCS_SITE}/docs/[a-z/-]+/#[a-z0-9-]+$`));
     expect(viewHelpHref('settings', 'agent')).toBe(helpHref(HELP.agent));
   });
 });
@@ -98,7 +98,7 @@ describe('the (i)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'About the worklog' });
     expect(within(dialog).getByText(shown(HELP.worklog))).toBeTruthy();
     const link = within(dialog).getByRole('link', { name: /^Read more/ });
-    expect(link.getAttribute('href')).toBe('https://imagile-dev.github.io/toil/docs/ui/#worklog');
+    expect(link.getAttribute('href')).toBe('https://imagile-dev.github.io/toil/docs/ui/team/#worklog');
     expect(link.textContent).toBe('Read more about the worklog in the docs (opens in a new tab)');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');

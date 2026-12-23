@@ -77,5 +77,8 @@ ui/.verify/
 # npm run moments:measure and npm run screens:sheet output (ui/scripts/moments-kit.mjs)
 ui/.moments/
 
+# Python's compiled copies of the 3D art scripts
+ui/scripts/art/**/__pycache__/
+
 # The ADO seed's map of seed keys to one organization's work item ids (ui/scripts/ado-seed/apply.mjs)
 ui/scripts/ado-seed/ids.local.json

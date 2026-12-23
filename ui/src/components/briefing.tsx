@@ -71,7 +71,8 @@ export function ItemDrawer({ id }: { id: string }) {
   const here = typeof window === 'undefined' ? '#/' : window.location.hash;
   const close = unpeekHref(here);
   useEffect(() => {
-    heading.current?.focus();
+    // Without scrolling: the drawer stands in view already, and the page under it must not jump.
+    heading.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (!typingIn(e.target) && matches('drawerClose', e)) window.location.hash = close;
     };

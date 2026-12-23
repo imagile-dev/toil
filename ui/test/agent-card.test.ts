@@ -55,7 +55,7 @@ describe("a card's one line", () => {
   it('puts a question first, then what waits to be applied, then the questions for the team', () => {
     const proposal = { id: 'p1', status: 'pending' } as Assignment['proposals'][number];
     expect(doingNow(an({ state: 'needs-you', ask: { question: 'Three or [[corp-jira:PAY-5]]?', options: [], at: '' }, proposals: [proposal] }))).toBe('Codex asks: Three or PAY-5?');
-    expect(doingNow(an({ state: 'needs-you', proposals: [proposal], questions: ['Which vault?'] }))).toBe('Waiting for you: 1 to apply');
+    expect(doingNow(an({ state: 'needs-you', proposals: [proposal], questions: ['Which vault?'] }))).toBe('Changes to review');
     expect(doingNow(an({ state: 'needs-you', questions: ['Which vault?', 'Which env?'] }))).toBe('Waiting for you: 2 questions');
     // An answered question is no longer the card's news.
     expect(doingNow(an({ state: 'needs-you', ask: { question: 'Three?', options: [], at: '', answer: { text: 'Three', at: '' } }, questions: ['Which vault?'] }))).toBe('Waiting for you: 1 question');

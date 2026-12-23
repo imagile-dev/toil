@@ -8,7 +8,7 @@
 // supported). That ordering matters: if this script never runs, errors, or
 // is blocked, nothing on the page silently disappears.
 
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const reduceMotion = { matches: window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off' };
 
 const parallaxItems = Array.from(document.querySelectorAll('[data-parallax]'));
 if (parallaxItems.length && !reduceMotion.matches) {

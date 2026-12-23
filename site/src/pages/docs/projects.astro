@@ -11,13 +11,12 @@ import CommandIndex from '../../components/CommandIndex.astro';
 // charting library, which saved a procurement cycle and about four hundred kilobytes.
 ---
 
-<SkillPage file="projects.md">
+<SkillPage file="projects.md" wide>
   <CommandIndex group="projects" />
 </SkillPage>
 
 <style>
-  /* Wider body on this page only: prose keeps its measure; figures and the annotated examples get the room. */
-  :global(.doc .doc__body.doc__body) { max-width: none; }
+  /* Prose keeps its measure; figures and the annotated examples get the room. */
   :global(.doc__body > :not(.skill-doc)),
   :global(.skill-doc > :not(.dx):not(pre)) { max-width: 72ch; }
 
@@ -32,6 +31,8 @@ import CommandIndex from '../../components/CommandIndex.astro';
     padding: var(--space-xs);
     min-width: 0;
   }
+  /* The narrowest phones get the drawing edge to edge, so its words stay a size anyone can read. */
+  @media (max-width: 359px) { :global(.dx) { margin-inline: calc(-1 * var(--gutter)); padding-inline: 0; border-inline: 0; border-radius: 0; } :global(.dx figcaption) { margin-inline: var(--gutter); } }
   @media (min-width: 760px) { :global(.dx) { padding: var(--space-sm); } }
   :global(.dx figcaption) {
     margin-top: var(--space-sm); padding-top: var(--space-xs);
@@ -51,8 +52,8 @@ import CommandIndex from '../../components/CommandIndex.astro';
   }
   :global(.dx-svg text) { font-family: var(--font-body); font-size: 14px; fill: var(--color-muted); }
   :global(.dx-svg .dx-mono) { font-family: var(--font-mono); font-size: 13px; }
-  :global(.dx-svg .dx-head) { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; fill: var(--color-ink); }
-  :global(.dx-svg .dx-sub), :global(.dx-svg .dx-small) { font-size: 12px; fill: var(--color-muted); }
+  :global(.dx-svg .dx-head) { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.1em; fill: var(--color-ink); }
+  :global(.dx-svg .dx-sub), :global(.dx-svg .dx-small) { font-size: 13px; fill: var(--color-muted); }
   :global(.dx-svg .dx-ink) { fill: var(--color-ink); }
   :global(.dx-svg .dx-strong) { font-weight: 600; }
   :global(.dx-svg .dx-accent) { fill: var(--color-accent); }
@@ -68,10 +69,10 @@ import CommandIndex from '../../components/CommandIndex.astro';
   :global(.dx-svg .dx-wire--hot) { stroke: var(--color-accent); }
   :global(.dx-svg .dx-arrowhead) { fill: var(--color-muted); }
   /* The phone variant is drawn at 360 wide and shown a little narrower, so its smallest text is a size up. */
-  :global(.dx-svg--tall .dx-small) { font-size: 13px; }
+  :global(.dx-svg--tall .dx-small) { font-size: 13.5px; }
   :global(.dx-svg--tall text) { font-size: 15px; }
   :global(.dx-svg--tall .dx-mono) { font-size: 14px; }
-  :global(.dx-svg--tall .dx-head) { font-size: 12px; }
+  :global(.dx-svg--tall .dx-head) { font-size: 13.5px; }
   @media (prefers-reduced-motion: no-preference) {
     :global(.dx-svg .dx-wire) { stroke-dasharray: 6 5; animation: dx-flow 1.6s linear infinite; }
     :global(.dx-svg .dx-wire--hot) { animation-duration: 0.9s; }

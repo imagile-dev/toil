@@ -3,7 +3,7 @@
  * It asks the person's AI agent to check every listed item not checked on its current text yet, in one pass with no
  * tools (the judging src/rules.ts describes, at most 60 items a press), and changes nothing: each item comes back Ready
  * or Needs more detail, with the rule it misses on its row in the list. Labelling them, or refining them with an agent,
- * is a press of its own on the Needs more detail line. It never runs on a page load. It carries the theme's agent mark,
+ * is a press of its own on the Backlog. It never runs on a page load. It carries the agent mark,
  * like every control that starts an agent, says in its tooltip what it does and what it reads (principle 11), and
  * afterwards one line says what came of it; a failure stays on screen in the agent's words (principle 4). Items whose
  * every verdict still holds are left alone, so pressing twice costs nothing the second time. A sorting office that
@@ -19,6 +19,7 @@ import { byVerdict, foundFigure, foundText } from '../assign/check-first.ts';
 import { AgentMark } from './agent-mark.tsx';
 import { AGENT_SETTINGS_HREF } from '../format.ts';
 import { NavButton } from './nav-button.tsx';
+import { homeText } from '../home-path.ts';
 
 const count = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
@@ -31,21 +32,26 @@ export interface FoundSaid {
   notes: string[];
 }
 
+/** What the press can do now, and what it last came to: the one place its rules live, whoever draws it. */
+export interface FindToRefine {
+  waiting: readonly string[];
+  busy: boolean;
+  disabled: boolean;
+  /** An agent is picked and can answer. */
+  agentReady: boolean;
+  tip: string;
+  said: FoundSaid | null;
+  /** The line that says how it stands: who is checking, what came of it, or why nothing can check. */
+  status: string;
+  press: () => Promise<void>;
+}
+
 /**
- * The press for these items: the Ready check's Checked line (the items not checked yet), or the Rules section's (the
- * open items listed). Hidden where nothing can check (a view rendered on its own) or the Toil project names no rules.
- * What a press came to can be kept by the caller (`said`, `onSaid`), so it stays on screen after the last item is
- * checked and the line no longer offers the press; once nothing is left to check, only that result shows.
+ * The press for these items: the Ready check's (the items not checked yet), or the Rules section's (the open items
+ * listed). Null where nothing can check (a view rendered on its own) or the Toil project names no rules. What a press
+ * came to can be kept by the caller (`said`, `onSaid`), so it stays on screen once nothing is left to check.
  */
-export function FindToRefineButton({
-  items,
-  said: kept,
-  onSaid,
-}: {
-  items: readonly string[];
-  said?: FoundSaid | null;
-  onSaid?: (said: FoundSaid | null) => void;
-}) {
+export function useFindToRefine(items: readonly string[], kept?: FoundSaid | null, onSaid?: (said: FoundSaid | null) => void): FindToRefine | null {
   const { rules, toilProject, byId } = useData();
   const [own, setOwn] = useState<FoundSaid | null>(null);
   const said = onSaid ? (kept ?? null) : own;
@@ -57,9 +63,7 @@ export function FindToRefineButton({
   const busy = Boolean(rules.judging) || Boolean(rules.view?.judging);
   const waiting = items.filter((id) => unjudged(rules.reading, id) > 0);
   const who = agent?.label ?? 'your AI agent';
-  const tip = `Asks ${who} to check the ${count(waiting.length || items.length, 'item')} not checked yet against the ${count(all.length, 'ticket rule')} this Toil project names, in one pass: each comes back Ready or Needs more detail, with the rule it misses. It reads each rule's text and each item's title, type, labels, description, acceptance criteria and repro steps as last synced, and changes nothing: labelling or refining them is up to you.`;
-  const disabled =
-    busy || waiting.length === 0 || !agent || agent.problem !== null;
+  const agentReady = Boolean(agent) && agent!.problem === null;
   const press = async () => {
     setSaid(null);
     try {
@@ -67,60 +71,48 @@ export function FindToRefineButton({
       const reading = readingOf(r.view);
       // What the press found: the items it was asked about that now hold a verdict on every rule, by the verdict they give.
       const checked = waiting.filter((id) => unjudged(reading, id) === 0);
-      const found = byVerdict(
-        checked,
-        withRules(toilProject.readiness, reading),
-        byId,
-      );
-      setSaid({
-        ok: true,
-        text: foundFigure(r, found),
-        title: foundText(r, found),
-        notes: r.notes,
-      });
+      const found = byVerdict(checked, withRules(toilProject.readiness, reading), byId);
+      setSaid({ ok: true, text: foundFigure(r, found), title: foundText(r, found), notes: r.notes });
     } catch (e) {
-      setSaid({
-        ok: false,
-        text: e instanceof Error ? e.message : String(e),
-        notes: [],
-      });
+      setSaid({ ok: false, text: e instanceof Error ? e.message : String(e), notes: [] });
     }
   };
-  // Every item checked: no press left to make, so no button, only what the last press found (the funnel's line says the rest).
-  const spent = waiting.length === 0 && !busy;
+  return {
+    waiting,
+    busy,
+    disabled: busy || waiting.length === 0 || !agentReady,
+    agentReady,
+    tip: `Asks ${who} to check the ${count(waiting.length || items.length, 'item')} not checked yet against the ${count(all.length, 'ticket rule')} this Toil project names, in one pass: each comes back Ready or Needs more detail, with the rule it misses. It reads each rule's text and each item's title, type, labels, description, acceptance criteria and repro steps as last synced, and changes nothing: labelling or refining them is up to you.`,
+    said,
+    status: busy ? `${who} is checking ${count(rules.judging?.items.length ?? waiting.length, 'item')}…` : said ? said.text : !agent ? 'No AI agent is set up yet.' : homeText(agent.problem ?? ''),
+    press,
+  };
+}
+
+/** The button, with the agent mark, and its tooltip saying what it does and what it reads. */
+export function FindButton({ find, accent = false }: { find: FindToRefine; accent?: boolean }) {
   return (
-    <span className="find-refine" data-find-refine="">
-      {!spent && (
-        <TooltipTrigger delay={300} closeDelay={150}>
-          <Button
-            className="btn btn--sm"
-            onPress={press}
-            isDisabled={disabled}
-            data-find-refine-button=""
-          >
-            <AgentMark />
-            {busy ? 'Checking…' : 'Find items to refine'}
-          </Button>
-          <Tooltip className="help-tooltip" offset={6}>
-            {tip}
-          </Tooltip>
-        </TooltipTrigger>
-      )}
-      <span
-        className={said && !said.ok ? 'failure' : 'note'}
-        role="status"
-        data-find-refine-status=""
-        title={!busy ? said?.title : undefined}
-      >
-        {busy
-          ? `${who} is checking ${count(rules.judging?.items.length ?? waiting.length, 'item')}…`
-          : said
-            ? said.text
-            : !agent
-              ? 'No AI agent is set up yet.'
-              : (agent.problem ?? '')}
+    <TooltipTrigger delay={300} closeDelay={150}>
+      <Button className={accent ? 'btn btn--accent' : 'btn btn--sm'} onPress={() => void find.press()} isDisabled={find.disabled} data-find-refine-button="">
+        <AgentMark />
+        {find.busy ? 'Checking…' : 'Find items to refine'}
+      </Button>
+      <Tooltip className="help-tooltip" offset={6}>
+        {find.tip}
+      </Tooltip>
+    </TooltipTrigger>
+  );
+}
+
+/** What the press came to, under or beside it: a failure stays on screen in the agent's words, with the way out where there is one. */
+export function FindStatus({ find }: { find: FindToRefine }) {
+  const { said, busy } = find;
+  return (
+    <>
+      <span className={said && !said.ok ? 'failure' : 'note'} role="status" data-find-refine-status="" title={!busy ? said?.title : undefined}>
+        {find.status}
       </span>
-      {!busy && !said && (!agent || agent.problem) && (
+      {!busy && !said && !find.agentReady && (
         <NavButton href={AGENT_SETTINGS_HREF} size="sm" data-choose-agent="">
           Choose an AI agent
         </NavButton>
@@ -130,6 +122,6 @@ export function FindToRefineButton({
           {n}
         </span>
       ))}
-    </span>
+    </>
   );
 }

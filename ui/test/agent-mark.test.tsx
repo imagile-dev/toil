@@ -1,21 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App.tsx';
-import { AgentMark, agentMarkUrl } from '../src/components/agent-mark.tsx';
+import { AgentMark } from '../src/components/agent-mark.tsx';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { fixtureWorklog } from '../src/fixtures/worklog.ts';
 import { standupHref, toilProjectHref } from '../src/format.ts';
-import { ThemeProvider } from '../src/skins.tsx';
-import { THEMES } from '../src/themes.ts';
+import { DEFAULT_THEME, THEMES } from '../src/themes.ts';
 
 /**
- * The agent mark (principle 11, #657): every theme ships its own picture for "an AI agent does this", each a
- * different drawing, and every control that starts an agent run carries the one the theme picked, hidden from a
- * screen reader because the label already says what the button does.
+ * The agent mark (principle 11, #657): one picture for "an AI agent does this", the agent robot's head, one model in
+ * each theme's own materials (#697), on every control that starts an agent run, hidden from a screen reader because the label
+ * already says what the button does.
  */
 
 beforeEach(() => {
@@ -24,38 +23,55 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-const themesDir = join(import.meta.dirname, '..', 'themes');
+const src = join(import.meta.dirname, '..', 'src');
+const css = readFileSync(join(src, 'components', 'agent-mark.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-describe('the agent mark in every theme', () => {
-  it('is listed by every theme, and no two themes draw the same picture', () => {
-    const drawings = THEMES.map((t) => {
-      expect(t.assets.agentMark, t.name).toBe('assets/agent.svg');
-      return readFileSync(join(themesDir, t.name, t.assets.agentMark!), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
-    });
-    expect(new Set(drawings).size).toBe(THEMES.length);
-  });
-
-  it("falls back to the default theme's mark, Crate's, for a theme that lists none", () => {
-    const crate = THEMES.find((t) => t.name === 'crate')!;
-    expect(agentMarkUrl({ name: 'nameless', assets: {} })).toBe(agentMarkUrl(crate));
-  });
-
-  it("draws the theme's own mark, hidden from a screen reader", () => {
+describe('the agent mark', () => {
+  it("has one picture for every theme, together in the app's folder, and names each in its stylesheet", () => {
+    expect(readdirSync(join(src, 'agent-robot')).sort()).toEqual(THEMES.map((t) => `${t.name}.webp`).sort());
     for (const t of THEMES) {
-      const { container, unmount } = render(
-        <ThemeProvider value={t}>
-          <button type="button">
-            <AgentMark />
-            Write it up
-          </button>
-        </ThemeProvider>,
-      );
-      const mark = container.querySelector('.agent-mark')!;
-      expect(mark.getAttribute('aria-hidden')).toBe('true');
-      expect(mark.getAttribute('data-agent-mark')).toBe(t.name);
-      expect(screen.getByRole('button').textContent).toBe('Write it up');
-      unmount();
+      const rule = t.name === DEFAULT_THEME ? 'background: url("../agent-robot/crate.webp")' : `[data-theme="${t.name}"] .agent-mark { background-image: url("../agent-robot/${t.name}.webp"); }`;
+      expect(css, t.name).toContain(rule);
+      expect(Object.keys(t.assets), t.name).not.toContain('agentMark');
     }
+  });
+
+  it('is hidden from a screen reader, and takes its size from where it stands unless told', () => {
+    const { container } = render(
+      <button type="button">
+        <AgentMark />
+        Write it up
+        <AgentMark size={22} />
+      </button>,
+    );
+    const [mark, sized] = [...container.querySelectorAll<HTMLElement>('.agent-mark')];
+    expect(mark!.getAttribute('aria-hidden')).toBe('true');
+    expect(mark!.hasAttribute('data-agent-mark')).toBe(true);
+    expect(mark!.getAttribute('style')).toBeNull();
+    expect(sized!.style.getPropertyValue('--agent-mark')).toBe('22px');
+    expect(screen.getByRole('button').textContent).toBe('Write it up');
+  });
+
+  it('keeps its pictures small, 12 KB each and 50 KB together: three squares side by side, sharp on a 3x screen', () => {
+    let sum = 0;
+    for (const t of THEMES) {
+      const file = readFileSync(join(src, 'agent-robot', `${t.name}.webp`));
+      sum += file.length;
+      expect(file.length, t.name).toBeLessThan(12 * 1024);
+      // A WebP with see-through parts says its size in its VP8X chunk, less one, in 24 bits each.
+      expect(file.toString('latin1', 12, 16), t.name).toBe('VP8X');
+      const [width, height] = [file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1];
+      expect(width, t.name).toBe(height * 3);
+      expect(height, t.name).toBeGreaterThanOrEqual(3 * 22);
+    }
+    expect(sum).toBeLessThan(50 * 1024);
+  });
+
+  it('moves only when motion is welcome, and never in a loop', () => {
+    const [before, inside] = css.split('@media (prefers-reduced-motion: no-preference)');
+    expect(before).not.toMatch(/animation|transition/);
+    expect(inside).toContain(':root:not([data-motion="reduced"])');
+    expect(css).not.toContain('infinite');
   });
 });
 

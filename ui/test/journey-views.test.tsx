@@ -46,7 +46,7 @@ describe("the item page's strip", () => {
     // One accent control, the next step, with the agent mark; Send to AI agent stays for any other step.
     const accents = part.querySelectorAll('.btn--accent');
     expect(accents).toHaveLength(1);
-    expect(accents[0]!.textContent).toBe('Refine it…');
+    expect(accents[0]!.textContent).toBe('Refine with AI agent…');
     expect(accents[0]!.querySelector('[data-agent-mark]')).not.toBeNull();
     expect(within(part).getByRole('button', { name: 'Send to AI agent' })).toBeTruthy();
     // No toil id anywhere in the part.
@@ -62,7 +62,7 @@ describe("the item page's strip", () => {
     const api: AssignmentsApi = { ...base, findings: async (r, e) => (r.mode === 'refine' ? [planned, ...(await base.findings!(r, e))] : base.findings!(r, e)), cancel: async (id) => (cancelled.push(id), base.get(SAMPLE_IDS.plan)) };
     await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: api });
     const { part } = await strip();
-    await userEvent.click(within(part).getByRole('button', { name: /^Refine it/ }));
+    await userEvent.click(within(part).getByRole('button', { name: /^Refine with AI agent/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
     const drop = await within(dialog).findByRole('checkbox', { name: 'Take the queued Plan off the queue' }, { timeout: 4000 });
     expect((drop as HTMLInputElement).checked).toBe(true);
@@ -79,7 +79,7 @@ describe("the item page's strip", () => {
     const dialog = await screen.findByRole('dialog', { name: 'Before Codex starts' });
     // Verify never asks for a repository: it works where Implement did.
     expect(dialog.querySelector('[data-consent-line]')!.textContent).toMatch(/^StartsVerify · Codex · in Implement's copy of payments-core/);
-    expect(within(dialog).getByRole('button', { name: /Start in the sandbox/ })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Start' })).toBeTruthy();
     // Change goes back to every choice, and there Verify still names its folder instead of a repository list.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Change the step, the agent or the repository' }));
     const form = screen.getByRole('dialog');
@@ -104,7 +104,7 @@ describe('the start screen', () => {
 describe('the strip on the item page, once a step ran (#709)', () => {
   const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it('sits right under the title once any step has run, and after the ready check before any has', async () => {
+  it('sits right under the title whether or not a step has run, so starting one moves nothing', async () => {
     await open(item('card-payments', 'corp-jira:PAY-101'), { assignments: fixtureAssignments({ delay: 0 }) });
     let { part } = await strip();
     expect(before(part, document.querySelector('.readiness-panel')!)).toBe(true);
@@ -113,7 +113,7 @@ describe('the strip on the item page, once a step ran (#709)', () => {
     document.body.innerHTML = '';
     await open(item('card-payments', 'corp-jira:PAY-106'), { assignments: fixtureAssignments({ delay: 0 }) });
     ({ part } = await strip());
-    expect(before(document.querySelector('.readiness-panel')!, part)).toBe(true);
+    expect(before(part, document.querySelector('.readiness-panel')!)).toBe(true);
   }, 20_000);
 });
 
@@ -139,7 +139,7 @@ describe('a Refine on an item that reads Ready, and a rewrite once applied (#709
     await settle(api, c.id);
     await open(`#/project/card-payments/board?agent=${c.id}`, { assignments: api });
     const aside = await screen.findByRole('complementary', { name: 'Retry declined charges once' }, { timeout: 4000 });
-    await within(aside).findByRole('heading', { name: 'Rewrite to apply' });
+    await within(aside).findByRole('heading', { name: 'Changes to review' });
     expect(aside.textContent).toContain('Read the rewrite before you apply it.');
     // Implement waits until the rewrite is applied or dismissed.
     expect(aside.querySelector('[data-agent-next]')).toBeNull();

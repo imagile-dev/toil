@@ -16,6 +16,8 @@ export declare function remarkSkillLinks(options: { base: string }): () => (tree
 /** Toil UI's own docs (ui/docs/*.md), and the page each renders on. */
 export declare const uiDocDir: string;
 export declare const UI_DOC_PAGES: Record<string, string>;
+/** Toil UI's docs for contributors, which have no page. */
+export declare const UI_DOCS_OFF_SITE: string[];
 export declare const figureDir: string;
 export declare const FIGURE: RegExp;
 export declare function figureHtml(name: string, base: string): string;

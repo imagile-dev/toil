@@ -12,6 +12,7 @@
  * the inside of the door, rung only for the visitors on the list.
  */
 
+import { Rearrange } from '../rearrange.tsx';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Checkbox, FieldError, Input, Label, TextField } from 'react-aria-components';
 import { ADAPTER_NAME, type AssignmentsApi } from '../assign/model.ts';
@@ -21,6 +22,7 @@ import { listenToAssignments } from '../assign/live.ts';
 import { history } from '../history.ts';
 import { Coalescer, HHMM, inQuiet, NOTABLE_LABEL, NOTABLES, parseNotify, settles, summaryOf, transitionOf, type NotifySettings, type Transition } from '../notify.ts';
 import { CheckIcon } from './icons.tsx';
+import { NavButton } from './nav-button.tsx';
 
 const SETTINGS_KEY = 'toil-ui.notify';
 const MINE_KEY = 'toil-ui.notify.mine';
@@ -117,7 +119,16 @@ export function useMine(): { mine: () => Set<string>; mark: (id: string) => void
   return { mine, mark };
 }
 
-export function NotifyProvider({ assignments, toilProject, mine, children }: { assignments: AssignmentsApi | undefined; toilProject: string | null; mine: () => Set<string>; children: ReactNode }) {
+/** The notices without what is about one assignment; the same list when none of them is. */
+function without(ns: Notice[], drop: (c: Transition) => boolean): Notice[] {
+  if (!ns.some((n) => n.changes.some(drop))) return ns;
+  return ns.flatMap((n) => {
+    const changes = n.changes.filter((c) => !drop(c));
+    return changes.length ? [changes.length === n.changes.length ? n : { ...n, changes, title: summaryOf(changes).title }] : [];
+  });
+}
+
+export function NotifyProvider({ assignments, toilProject, open = null, mine, children }: { assignments: AssignmentsApi | undefined; toilProject: string | null; /** The assignment on screen in its drawer, whose notice has done its work. */ open?: string | null; mine: () => Set<string>; children: ReactNode }) {
   const [settings, setSettings] = useState<NotifySettings>(() => parseNotify(read(SETTINGS_KEY)));
   const [permission, setPermission] = useState<Permission>(permissionNow);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -153,6 +164,11 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
   const coalescer = useMemo(() => new Coalescer(deliver, () => live.current), [deliver]);
   useEffect(() => () => coalescer.stop(), [coalescer]);
 
+  // A notice is there to bring a person to its item, so it goes once that item is open; the bell keeps it.
+  useEffect(() => {
+    if (open) setNotices((ns) => without(ns, (c) => c.key === `assignment:${open}`));
+  }, [open, notices]);
+
   // Back on the tab: the count is read.
   useEffect(() => {
     const seen = () => {
@@ -176,14 +192,7 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
         if (settles(e)) {
           const key = `assignment:${e.id}`;
           history.settle(`${key}:needs-you`);
-          setNotices((ns) =>
-            ns
-              .map((n) => {
-                const changes = n.changes.filter((c) => !(c.key === key && c.notable === 'needs-you'));
-                return changes.length === n.changes.length || !changes.length ? { ...n, changes } : { ...n, changes, title: summaryOf(changes).title };
-              })
-              .filter((n) => n.changes.length > 0),
-          );
+          setNotices((ns) => without(ns, (c) => c.key === key && c.notable === 'needs-you'));
         }
         const t = transitionOf(e, { mine: mine().has(e.id), href: agentHref(boardHref(e.toilProject), e.id) });
         if (t) coalescer.push(t, e.previous);
@@ -239,33 +248,49 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
   return <NotifyContext value={value}>{children}</NotifyContext>;
 }
 
-/** The notices, under the header: each with its lines, links and a Dismiss. Nothing is drawn while there are none. */
+/** The most lines the bar holds: past these, it says how many more and the bell has them all. */
+const LINES = 2;
+
+/**
+ * The notices, under the header: one bar however many came, since a stack of them pushed the page away. It says how
+ * many agents did what, with a button to each item and one Dismiss. Nothing is drawn while there are none.
+ */
 export function Notices() {
   const n = useNotify();
+  const notices = n?.notices ?? [];
+  const changes = notices.flatMap((x) => x.changes);
+  const title = notices.length === 1 ? notices[0]!.title : changes.length ? summaryOf(changes).title : '';
+  const more = changes.length - LINES;
   return (
     <div className="notices" role="status" aria-label="Notifications" data-notices="">
-      {n?.notices.map((x) => (
-        <div key={x.id} className="notice">
+      <Rearrange on={changes.length > 0} within=".passing" items=".notice" moves={false} />
+      {changes.length > 0 && (
+        <div className="notice">
           <p className="notice__title">
-            <strong>{x.title}</strong>
+            <strong>{title}</strong>
           </p>
           <ul className="notice__lines">
-            {x.changes.map((c) => (
-              <li key={c.key}>
-                <a href={c.href}>{lineOfLink(c)}</a>
+            {changes.slice(0, LINES).map((c) => (
+              <li key={`${c.key}:${c.state}`}>
+                <NavButton href={c.href} kind="quiet" size="sm" row>
+                  {lineOfLink(c)}
+                </NavButton>
               </li>
             ))}
+            {more > 0 && <li className="notice__more">and {more} more in Notifications</li>}
           </ul>
-          <Button className="btn btn--small" onPress={() => n.dismiss(x.id)}>
-            Dismiss<span className="sr-only"> {x.title}</span>
+          <Button className="btn btn--small" onPress={() => notices.forEach((x) => n!.dismiss(x.id))}>
+            Dismiss <span className="sr-only">{title}</span>
           </Button>
         </div>
-      ))}
+      )}
     </div>
   );
 }
 
-const lineOfLink = (c: Transition) => `${c.item ? `${c.itemName ?? c.item}${c.itemTitle ? ` ${c.itemTitle}` : ''}` : c.toilProject}: ${c.why}`;
+/** The item as people say it, "PAY-103" or "web#12", without its service and owner: the bell keeps the full name. */
+const shortName = (name: string) => name.slice(Math.max(name.lastIndexOf(' '), name.lastIndexOf('/'), name.lastIndexOf(':')) + 1);
+const lineOfLink = (c: Transition) => `${c.item ? `${shortName(c.itemName ?? c.item)}${c.itemTitle ? ` ${c.itemTitle}` : ''}` : c.toilProject}: ${c.why}`;
 
 /** One checkbox in the settings, drawn as Settings, General draws its others. */
 function Check({ on, set, children }: { on: boolean; set: (on: boolean) => void; children: ReactNode }) {

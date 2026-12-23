@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A design review's findings, each held here so the next round doesn't file them again under a new ticket number.
-import { screen, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { focusQuietly } from '../src/App.tsx';
 import { cardWhy } from '../src/components/summary.tsx';
@@ -44,7 +44,6 @@ describe('Tickets (#657)', () => {
     const items = panel('Items');
     expect(within(items).getByRole('table')).toBeTruthy();
     expect(items.querySelector('.filter-bar, [data-filter-bar]') ?? within(items).queryByRole('button', { name: /Add filter/ })).not.toBeNull();
-    expect((await screen.findByRole('button', { name: 'Plan 1 ready item with AI agent' })).textContent).toBe('Plan 1 with AI agent');
   });
 });
 

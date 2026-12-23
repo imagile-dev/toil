@@ -1,16 +1,16 @@
 /* Realm (#210, #349, #415): a grimdark house ledger, kept as a tabletop
-   campaign. Tokens come from theme.json; this file adds aged vellum under
-   everything, soot at the window's far edges, a dungeon map at the foot of
-   every page, an iron band for the header, leather-bound folios riveted at
-   the corners for the panels, wax-sealed tabs for their headings, one
-   illuminated capital for the toil project's title, an item's fields as a
-   character sheet, a d20 that rolls while a view loads, camp fires on the
-   worklog's rest days, and the dependency graph as an engraved war-table
-   map, where epics fly a banner, a blocker is a keep and the road it holds
-   is broken. The same layout and click targets as every theme: only the look
-   changes. Art is original and hidden from screen readers; the words beside
-   it say what it shows. Text stays on vellum, never on soot or the map, so
-   every pair keeps AA. */
+   campaign in a hall of cut stone. Tokens come from theme.json, and depth from
+   src/depth.css, whose values are set here: near-square corners, a hard top
+   light and a deep side, as a dressed block has. This file adds the courses of
+   stone on the ground, gilt on the main button and the chosen tab alone, an
+   embossed rule under the header, one illuminated capital for the toil
+   project's title, a d20 that rolls while a view loads, camp fires on the
+   worklog's rest days, and the dependency graph as an engraved war-table map,
+   where epics fly a banner, a blocker is a keep and the road it holds is
+   broken. The same layout and click targets as every theme: only the look
+   changes. Art is original and hidden from screen readers; the words beside it
+   say what it shows. The iron bands round every panel have been struck from
+   the inventory; nobody could say which audit had asked for them. */
 
 /* Type that reads first: EB Garamond keeps the old book on the
    headings and figures, where size carries it, and Source Serif 4, taller in the
@@ -29,22 +29,13 @@
    an ember. The page follows the system's choice where the scheme says so. */
 [data-theme="realm"] {
   --realm-wash: rgba(203, 189, 158, 0.55);
-  --realm-soot: rgba(20, 17, 14, 0.62);
-  --realm-soot-clear: rgba(20, 17, 14, 0);
-  --realm-candle: rgba(214, 140, 52, 0.16);
-  --realm-candle-clear: rgba(214, 140, 52, 0);
-  --realm-folio: rgba(226, 215, 191, 0.8);
-  --realm-leaf: rgba(236, 228, 210, 0.82);
-  --realm-moment: rgba(236, 228, 210, 0.86);
-  --realm-folio-shadow: rgba(20, 17, 14, 0.32);
+  --realm-gilt: #c9a45a;
+  --realm-gilt-bar: #7d5a14;
   --realm-iron: #3a3733;
-  --realm-emboss: rgba(255, 255, 255, 0.45);
   --realm-rivet: #6b6660;
   --realm-stripe: #4a1411;
   --realm-hp-hi: #a3362c;
   --realm-hp-lo: #4a1411;
-  --realm-seal-hi: #84251f;
-  --realm-seal-lo: #4a1411;
   --realm-chart-top: #8a2a22;
   --realm-chart-bottom: #4a1411;
   --realm-well: #2e2a26;
@@ -52,22 +43,13 @@
 
 [data-theme="realm"][data-scheme="dark"] {
   --realm-wash: rgba(28, 23, 18, 0.86);
-  --realm-soot: rgba(6, 4, 3, 0.7);
-  --realm-soot-clear: rgba(6, 4, 3, 0);
-  --realm-candle: rgba(226, 150, 58, 0.22);
-  --realm-candle-clear: rgba(226, 150, 58, 0);
-  --realm-folio: rgba(42, 35, 27, 0.9);
-  --realm-leaf: rgba(52, 43, 33, 0.9);
-  --realm-moment: rgba(52, 43, 33, 0.92);
-  --realm-folio-shadow: rgba(0, 0, 0, 0.6);
+  --realm-gilt: #e0b866;
+  --realm-gilt-bar: #e0b866;
   --realm-iron: #8f7d62;
-  --realm-emboss: rgba(255, 240, 210, 0.07);
   --realm-rivet: #9a8e78;
   --realm-stripe: #8a3a2c;
   --realm-hp-hi: #e2806a;
   --realm-hp-lo: #7a2c20;
-  --realm-seal-hi: #e6866f;
-  --realm-seal-lo: #c9674f;
   --realm-chart-top: #e6866f;
   --realm-chart-bottom: #a8483a;
   --realm-well: #120f0c;
@@ -76,116 +58,44 @@
 @media (prefers-color-scheme: dark) {
   [data-theme="realm"][data-scheme="system"] {
     --realm-wash: rgba(28, 23, 18, 0.86);
-    --realm-soot: rgba(6, 4, 3, 0.7);
-    --realm-soot-clear: rgba(6, 4, 3, 0);
-    --realm-candle: rgba(226, 150, 58, 0.22);
-    --realm-candle-clear: rgba(226, 150, 58, 0);
-    --realm-folio: rgba(42, 35, 27, 0.9);
-    --realm-leaf: rgba(52, 43, 33, 0.9);
-    --realm-moment: rgba(52, 43, 33, 0.92);
-    --realm-folio-shadow: rgba(0, 0, 0, 0.6);
+    --realm-gilt: #e0b866;
+    --realm-gilt-bar: #e0b866;
     --realm-iron: #8f7d62;
-    --realm-emboss: rgba(255, 240, 210, 0.07);
     --realm-rivet: #9a8e78;
     --realm-stripe: #8a3a2c;
     --realm-hp-hi: #e2806a;
     --realm-hp-lo: #7a2c20;
-    --realm-seal-hi: #e6866f;
-    --realm-seal-lo: #c9674f;
     --realm-chart-top: #e6866f;
     --realm-chart-bottom: #a8483a;
     --realm-well: #120f0c;
 }
 }
 
-/* Aged vellum under everything, washed with the page's own colour so muted
-   text keeps 6:1 at the darkest stain. */
-[data-theme="realm"] body {
-  background:
-    linear-gradient(var(--realm-wash), var(--realm-wash)),
-    url("./assets/vellum.webp") 0 0 / 512px 512px,
-    var(--bg);
+/* Depth (src/depth.css): cut stone. A block's face is nearly square, its lit
+   edge is hard and its side is deep. */
+[data-theme="realm"]:root {
+  --radius-card: 3px;
+  --under: color-mix(in srgb, var(--ink) 22%, var(--bg));
+  --top-light: inset 0 1px 0 color-mix(in srgb, white 62%, transparent);
+  --lift-accent: inset 0 0 0 1px var(--realm-gilt), 0 3px 0 var(--under-accent);
+  --material: url("./assets/stone.svg");
+  --material-size: 640px 288px;
+  --tab-bar: var(--realm-gilt-bar);
 }
 
-/* Soot in the margins beside the page's column, where no text ever sits:
-   1280px wide on most pages, 1680px on a toil project's, whose soot waits for a
-   window wide enough to have margins. */
-@media (min-width: 1360px) {
-  [data-theme="realm"] body {
-    background:
-      linear-gradient(90deg, var(--realm-soot), var(--realm-soot-clear) calc(50% - 640px), var(--realm-soot-clear) calc(50% + 640px), var(--realm-soot)) fixed,
-      linear-gradient(var(--realm-wash), var(--realm-wash)),
-      url("./assets/vellum.webp") 0 0 / 512px 512px,
-      var(--bg);
-  }
-
-  [data-theme="realm"] body:has(.toil-project-shell) {
-    background:
-      linear-gradient(var(--realm-wash), var(--realm-wash)),
-      url("./assets/vellum.webp") 0 0 / 512px 512px,
-      var(--bg);
-  }
+[data-theme="realm"]:root[data-scheme="dark"] {
+  --top-light: inset 0 1px 0 color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
-@media (min-width: 1760px) {
-  [data-theme="realm"] body:has(.toil-project-shell) {
-    background:
-      linear-gradient(90deg, var(--realm-soot), var(--realm-soot-clear) calc(50% - 840px), var(--realm-soot-clear) calc(50% + 840px), var(--realm-soot)) fixed,
-      linear-gradient(var(--realm-wash), var(--realm-wash)),
-      url("./assets/vellum.webp") 0 0 / 512px 512px,
-      var(--bg);
-  }
-}
-
-/* Every page ends on the edge of a dungeon map, rooms and corridors running
-   off the leaf below the last panel, faded in from the vellum. It sits in
-   room the page keeps empty for it, so no text is ever drawn over it. */
-[data-theme="realm"] main#main {
-  position: relative;
-  padding-bottom: 8rem;
-}
-
-[data-theme="realm"] main#main::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 6.5rem;
-  pointer-events: none;
-  background: url("./assets/dungeon-map.webp") center top / auto 128px repeat-x;
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 45%);
-  mask-image: linear-gradient(180deg, transparent, #000 45%);
-}
-
-/* A candle's warmth behind the page, low and to one side. It holds still at
-   rest; where motion is welcome it flickers, faintly. */
-[data-theme="realm"] body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(ellipse 70% 55% at 12% 100%, var(--realm-candle), var(--realm-candle-clear) 70%);
-}
-
-@keyframes realm-candle {
-  0%, 100% { opacity: 1; }
-  18% { opacity: 0.82; }
-  31% { opacity: 0.96; }
-  47% { opacity: 0.74; }
-  63% { opacity: 0.92; }
-  80% { opacity: 0.84; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-theme="realm"] body::after {
-    animation: realm-candle 4.2s steps(12, end) infinite;
+@media (prefers-color-scheme: dark) {
+  [data-theme="realm"]:root[data-scheme="system"] {
+    --top-light: inset 0 1px 0 color-mix(in srgb, var(--ink) 12%, transparent);
   }
 }
 
 [data-theme="realm"] h1,
 [data-theme="realm"] h2,
+[data-theme="realm"] .toil-project-bar__name,
 [data-theme="realm"] .stat-value,
 [data-theme="realm"] .big-number {
   font-family: var(--font-display);
@@ -193,9 +103,24 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* A step above the app's own h1, since Garamond's lowercase runs short. */
-[data-theme="realm"] h1 {
+/* A step above the app's own h1, since Garamond's lowercase runs short. The Toil project's name keeps the app's size: it is
+   an h1 on some tabs and a paragraph on the rest, and the header must not jump between them. */
+[data-theme="realm"] h1:not(.toil-project-bar__name) {
   font-size: clamp(1.625rem, 1.3rem + 1.3vw, 2.125rem);
+}
+
+/* A person's, an agent's or an item's name is written as its owner writes it: the body face, in its own case, wherever a
+   page happens to make it a heading. The display face is for the page's own headings. */
+[data-theme="realm"]:root :is(.item-head__words > h1, .drawer__title, .standup-person__head, .talk-bubble__who > h2, .job-page__target, .c4-detail > h2) {
+  font-family: var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+
+/* A count's figure is 12px on a tint of its own hue, so it goes further toward ink than the shared 80% to clear 4.5:1 here. */
+[data-theme="realm"]:root .tab-count {
+  color: color-mix(in srgb, var(--count-hue) 55%, var(--ink));
 }
 
 /* The Summary's headline takes Crate's size, so it runs the same measure in every theme rather than breaking at half
@@ -222,28 +147,9 @@
   margin-right: 0.08em;
 }
 
-/* The header is an iron band. Its own tokens turn light on iron, so every
-   control in it keeps the same contrast as on vellum. */
-[data-theme="realm"] .top {
-  --bg: #1d1a17;
-  --surface: #2e2a26;
-  --raised: #34302b;
-  --ink: #e6dcc6;
-  --muted: #b9ab92;
-  --line: #5d554b;
-  --focus: #c9a45a;
-  position: relative;
-  color: var(--ink);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 40%),
-    linear-gradient(180deg, #2a2724, #1a1715);
-  border-bottom: 1px solid #9c7a3c;
-  box-shadow: 0 1px 0 #14110e, 0 3px 8px rgba(20, 17, 14, 0.45);
-}
-
-/* The wordmark keeps its shape in every theme; here it takes tarnished gold. */
+/* The wordmark keeps its shape in every theme; here it takes the oxblood. */
 [data-theme="realm"] .brand .wordmark {
-  color: #c9a85e;
+  color: var(--accent);
 }
 
 /* The badge as an iron plate beside the name. */
@@ -260,29 +166,14 @@
   pointer-events: none;
 }
 
+/* The one ornament: an embossed rule that closes the header. */
 [data-theme="realm"] .realm-rule--header {
   bottom: -9px;
 }
 
-/* Panels are folios: a leather binding, gilt-tooled and riveted at the
-   corners, around a leaf of vellum. The Ask bar is not a folio: it is a field
-   and a button, drawn as every theme draws them, never a binding around a box. */
-[data-theme="realm"] .l-card,
-[data-theme="realm"] .ask {
-  border: 12px solid transparent;
-  border-image: url("./assets/iron-band.svg") 12 / 12px stretch;
-  border-radius: 0;
-  background:
-    linear-gradient(var(--realm-folio), var(--realm-folio)),
-    url("./assets/vellum.webp") 0 0 / 512px 512px,
-    var(--surface);
-  background-clip: padding-box;
-  box-shadow: 0 6px 14px var(--realm-folio-shadow);
-}
-
-/* A section heading is the display face on the vellum, with no plaque and no seal: a filled, shadowed tab is what a
+/* A section heading is the display face, with no plaque and no seal: a filled, shadowed tab is what a
    button looks like, a red disc beside a word reads as a status dot, and a heading must look like neither (principle
-   11). The Ask panel, a floating folio of its own, keeps its seal. */
+   11). The Ask panel keeps its seal. */
 [data-theme="realm"] .ask h2::before {
   content: "";
   flex: none;
@@ -297,59 +188,8 @@
   gap: 0.45rem;
 }
 
-/* Thin, precise borders inside the folio: an iron rule with an embossed
-   highlight, never a thick scroll end. */
-[data-theme="realm"] .card,
-[data-theme="realm"] .attention-item,
-[data-theme="realm"] .proposal,
-[data-theme="realm"] .stat {
-  border: 1px solid var(--realm-iron);
-  border-radius: 1px;
-  box-shadow: inset 0 1px 0 var(--realm-emboss), 0 1px 0 rgba(20, 17, 14, 0.25);
-}
-
-/* Each tally is a small riveted plate. */
-[data-theme="realm"] .stat {
-  background:
-    radial-gradient(circle at 6px 6px, var(--realm-rivet) 1.6px, transparent 2.2px),
-    radial-gradient(circle at calc(100% - 6px) 6px, var(--realm-rivet) 1.6px, transparent 2.2px),
-    radial-gradient(circle at 6px calc(100% - 6px), var(--realm-rivet) 1.6px, transparent 2.2px),
-    radial-gradient(circle at calc(100% - 6px) calc(100% - 6px), var(--realm-rivet) 1.6px, transparent 2.2px),
-    linear-gradient(180deg, var(--raised) 40%, color-mix(in srgb, var(--raised) 88%, #9c7a3c));
-}
-
-[data-theme="realm"] .column {
-  border: 1px solid var(--realm-iron);
-  border-radius: 0;
-}
-
-[data-theme="realm"] button,
-[data-theme="realm"] .btn,
-[data-theme="realm"] .starter,
-[data-theme="realm"] .shell-choice,
-[data-theme="realm"] .field-text input {
-  border-color: var(--realm-iron);
-}
-
-[data-theme="realm"] .top button,
-[data-theme="realm"] .top .btn,
-[data-theme="realm"] .top select {
-  border-color: var(--realm-rivet);
-}
-
-/* The sprint panel as a page of the ledger: an embossed double rule under its heading. */
-[data-theme="realm"] section[aria-labelledby="sprint"] > h2 + * {
-  border-top: 3px double var(--realm-iron);
-  padding-top: 0.5rem;
-}
-
 [data-theme="realm"] .stat-value {
   color: var(--accent);
-}
-
-[data-theme="realm"] .meter {
-  border-radius: 0;
-  border-color: var(--realm-iron);
 }
 
 [data-theme="realm"] .meter > span {
@@ -359,13 +199,10 @@
 /* The dependency graph as an engraved war-table map, darkened toward its
    edges as if scorched. Every word on it sits on its own vellum label. */
 [data-theme="realm"] .graph {
-  border: 1px solid #14110e;
-  border-radius: 0;
   background:
     radial-gradient(ellipse at center, rgba(20, 17, 14, 0.05) 40%, rgba(20, 17, 14, 0.55)),
     url("./assets/war-map.webp") center / cover no-repeat,
     #14110e;
-  box-shadow: inset 0 0 0 1px #9c7a3c;
 }
 
 [data-theme="realm"] .graph .react-flow__background {
@@ -442,8 +279,7 @@
 
 /* The dungeon master's answers. */
 [data-theme="realm"] .realm-steward {
-  border: 1px solid var(--realm-iron);
-  border-radius: 0;
+  border-color: var(--edge);
   background: var(--raised);
 }
 
@@ -451,26 +287,18 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-family: var(--font-display);
-  font-size: 1rem;
+  font-weight: 600;
   color: var(--accent);
 }
 
 [data-theme="realm"] .bubble--you {
-  border-color: var(--realm-iron);
   font-style: italic;
-}
-
-[data-theme="realm"] .realm-ledger img {
-  width: 200px;
-  max-width: 100%;
 }
 
 /* While a view loads, a d20 rolls. With reduced motion it rests, twenty up. */
 [data-theme="realm"] .realm-roll .realm-d20 {
-  width: 88px;
-  height: 88px;
-  filter: drop-shadow(0 4px 4px rgba(20, 17, 14, 0.45));
+  width: 112px;
+  height: 112px;
 }
 
 @keyframes realm-roll {
@@ -504,7 +332,8 @@
   gap: 0.3rem;
   margin-bottom: 0.75rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--realm-iron);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card);
   background: var(--raised);
 }
 
@@ -576,32 +405,7 @@
   background: transparent;
 }
 
-/* An item's fields as a character sheet: a double iron rule around a leaf
-   of vellum, each field a labelled line filled in by hand. */
-[data-theme="realm"] .item-grid section[aria-labelledby="fields"] {
-  padding: 0.85rem 1rem 1rem;
-  border: 4px double var(--realm-iron);
-  background:
-    linear-gradient(var(--realm-leaf), var(--realm-leaf)),
-    url("./assets/vellum.webp") 0 0 / 512px 512px,
-    var(--raised);
-  box-shadow: 0 4px 10px rgba(20, 17, 14, 0.28);
-}
-
-[data-theme="realm"] .item-grid section[aria-labelledby="fields"] h2 {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-[data-theme="realm"] .item-grid section[aria-labelledby="fields"] h2::before {
-  content: "";
-  flex: none;
-  width: 1.2em;
-  height: 1.2em;
-  background: url("./assets/d20.svg") center / contain no-repeat;
-}
-
+/* An item's fields as a character sheet: each a labelled line filled in by hand. */
 [data-theme="realm"] .fields {
   gap: 0 0.75rem;
 }
@@ -611,7 +415,7 @@
   font-variant: small-caps;
   font-weight: 600;
   letter-spacing: 0.04em;
-  border-bottom: 1px solid var(--realm-iron);
+  border-bottom: 1px solid var(--line);
 }
 
 [data-theme="realm"] .fields dd {
@@ -627,19 +431,7 @@
   }
 }
 
-/* The local app's sync panel (#257). */
-[data-theme="realm"] .sync-panel {
-  border-top: 3px double var(--realm-iron);
-  background: transparent;
-}
-
-/* Wax-seal buttons, lit from above, and oxblood charts that deepen toward
-   the axis. The seal's vellum keeps 9:1. */
-[data-theme="realm"] .btn--accent,
-[data-theme="realm"] button[aria-pressed="true"] {
-  background: linear-gradient(180deg, var(--realm-seal-hi), var(--accent) 55%, var(--realm-seal-lo));
-}
-
+/* Oxblood charts that deepen toward the axis. */
 [data-theme="realm"] .chart .chart-stop--top { stop-color: var(--realm-chart-top); }
 [data-theme="realm"] .chart .chart-stop--bottom { stop-color: var(--realm-chart-bottom); }
 
@@ -653,14 +445,10 @@
   fill: var(--muted);
 }
 
-/* Moments (#440): the dungeon master's table. The splash throws the d20
-   into an iron-cornered dice tray by candlelight, and the loading screen
-   keeps the same die tumbling in the same tray over a row of candles kindled
-   in turn. The die lands at the tray's centre at every width: the tray is
-   drawn three wide to two high, so its middle sits a third of the column's
-   width down, and the die's margins are worked out from that. Moment cards
-   are small folios, and a tip comes from the rulebook. Text stays on vellum,
-   never on the tray. */
+/* Moments (#440, #697): the dungeon master's table. The splash throws the d20 into the dice tray the
+   owl keeps at the hall's gate, and the loading screen keeps the same die tumbling. Every length is a
+   share of the scene's width, so the die lands in the tray at every width: the shares come from REST and DIE in scripts/art/sets/realm.py. A tip
+   comes from the rulebook. Text stays on vellum, never on the scene. */
 [data-theme="realm"] .splash,
 [data-theme="realm"] .moment-preview-overlay {
   background:
@@ -670,28 +458,28 @@
 }
 
 [data-theme="realm"] .splash__inner {
-  --realm-tray: min(100%, 432px);
-  background: url("./assets/moments/tray.webp") center top / var(--realm-tray) auto no-repeat;
+  --realm-scene: min(100vw - 2rem, 480px);
+  background: url("./assets/3d/splash.webp") center top / var(--realm-scene) auto no-repeat;
 }
 
 [data-theme="realm"] .splash__art {
-  margin-block: calc(var(--realm-tray) / 3 - 52px) calc(var(--realm-tray) / 3 - 52px + 0.5rem);
+  width: calc(var(--realm-scene) * 0.2506);
+  aspect-ratio: 1;
+  margin-block: calc(var(--realm-scene) * 0.4134) calc(var(--realm-scene) * 0.0582);
+  filter: drop-shadow(0 calc(var(--realm-scene) * 0.012) calc(var(--realm-scene) * 0.012) rgb(12 10 24 / 0.5));
 }
 
-/* The die lands on the sprint's day when the splash knows it (#462): the number goes on the d20's
-   upper face, a triangle of the face's own oxblood laid inside its gold edges over the 20 it is drawn
-   with, in the same serif. Without a day there is no face and the die shows its 20. */
+/* The die lands on the sprint's day when the splash knows it (#462): it is the same die with nothing
+   on its front face, and the number is written there. Without a day the die shows its 20. */
+[data-theme="realm"] .splash__art:has(.m-face) img {
+  content: url("./assets/3d/event-d20-blank.webp");
+}
+
 [data-theme="realm"] .splash__art .m-face {
-  inset: 32% auto auto 29.5%;
-  width: 41%;
-  height: 33%;
-  place-items: end center;
-  padding-bottom: 6%;
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  background: #6e1c18;
-  color: #efe6d2;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 17.5px;
+  inset-block-start: 4%;
+  color: #fff3d6;
+  font-family: var(--font-body);
+  font-size: calc(var(--realm-scene) * 0.046);
   font-variant-numeric: lining-nums;
 }
 
@@ -704,18 +492,6 @@
   font-style: italic;
 }
 
-[data-theme="realm"] .loader--view .loader__stage {
-  --realm-tray: min(100%, 300px);
-  width: var(--realm-tray);
-  gap: 0.85rem;
-  background: url("./assets/moments/tray.webp") center top / var(--realm-tray) auto no-repeat;
-}
-
-[data-theme="realm"] .loader--view .loader__art {
-  margin-top: calc(var(--realm-tray) / 3 - 44px);
-  margin-bottom: calc(var(--realm-tray) / 3 - 44px - 0.85rem);
-}
-
 [data-theme="realm"] .loader__track {
   gap: 0.6rem;
 }
@@ -725,25 +501,13 @@
 }
 
 [data-theme="realm"] .loader-tip {
-  border-top: 3px double var(--realm-iron);
+  border-top: 1px solid var(--line);
 }
 
 [data-theme="realm"] .loader-tip__label {
   font-variant: small-caps;
   letter-spacing: 0.04em;
   color: var(--accent);
-}
-
-[data-theme="realm"] .moment {
-  border: 12px solid transparent;
-  border-image: url("./assets/iron-band.svg") 12 / 12px stretch;
-  border-radius: 0;
-  background:
-    linear-gradient(var(--realm-moment), var(--realm-moment)),
-    url("./assets/vellum.webp") 0 0 / 512px 512px,
-    var(--raised);
-  background-clip: padding-box;
-  box-shadow: 0 10px 24px rgba(20, 17, 14, 0.45);
 }
 
 [data-theme="realm"] .moment__label strong {

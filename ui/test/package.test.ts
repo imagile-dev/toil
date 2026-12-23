@@ -35,7 +35,8 @@ describe('the toil-ui tarball', () => {
   it('allows the files it must and refuses the ones it must not', () => {
     for (const f of REQUIRED) expect(allowed(f), f).toBe(true);
     expect(allowed('dist/app/assets/index-C6qRDsvA.js')).toBe(true);
-    for (const f of ['src/App.tsx', 'server/main.ts', 'test/server.test.ts', 'dist/preview/index.html', 'dist/metafile-server.json', 'dist/app/assets/x.node', 'dist/app/assets/../../src/x.js', 'vite.config.ts', 'node_modules/react/index.js']) expect(allowed(f), f).toBe(false);
+    expect(allowed('dist/app/assets/icons-QDw0p_76.bin'), 'the 3D icons\' models').toBe(true);
+    for (const f of ['dist/app/assets/other-QDw0p_76.bin', 'dist/app/icons-QDw0p_76.bin', 'src/App.tsx', 'server/main.ts', 'test/server.test.ts', 'dist/preview/index.html', 'dist/metafile-server.json', 'dist/app/assets/x.node', 'dist/app/assets/../../src/x.js', 'vite.config.ts', 'node_modules/react/index.js']) expect(allowed(f), f).toBe(false);
   });
 });
 

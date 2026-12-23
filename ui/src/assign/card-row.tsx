@@ -1,6 +1,6 @@
 /**
  * The one quiet row a board card carries while an agent has something to tell about its item (#697): the step, the
- * theme's agent mark, and one line of what it is doing now or what it waits on (./card.ts has the rules). The row is
+ * agent mark, and one line of what it is doing now or what it waits on (./card.ts has the rules). The row is
  * the way into that agent's drawer, so the board answers "what are the agents doing" without anyone leaving it.
  *
  * It reads the same assignments the Agents panel reads (./live.ts), kept live from the one event stream, so a board of
@@ -39,7 +39,7 @@ export function CardAgentRow({ item }: { item: WorkItem }) {
   return (
     // An anchor drawn as a button, as every step within the app is: the drawer it opens has its own address.
     <a className="btn btn--quiet card-agent" href={assignmentHref(toilProject.name, a.id)} draggable={false} data-card-agent={a.state} data-agent-open={a.id}>
-      <AgentMark size={14} />
+      <AgentMark />
       <span className="card-agent__step">{step}</span>
       <Truncate className={`card-agent__now${a.state === 'failed' ? ' card-agent__now--failed' : ''}`} title={now}>
         {a.state === 'failed' && <span className="sr-only">Failed: </span>}

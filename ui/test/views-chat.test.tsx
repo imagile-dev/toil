@@ -36,7 +36,8 @@ describe('the chat up front (#343)', () => {
     expect(within(chat).getByRole('heading', { level: 2, name: 'Ask about card-payments' })).toBeTruthy();
     expect(chat.textContent).toContain('Sprint 42, day 7 of 10');
     expect(chat.textContent).toContain('What would you like to know about card-payments?');
-    expect(within(chat).getByRole('group', { name: 'Starter questions' }).querySelectorAll('button').length).toBe(9);
+    // The sample offers the six it can answer; a real agent is offered all nine (guided-ask.test.tsx).
+    expect(within(chat).getByRole('group', { name: 'Starter questions' }).querySelectorAll('button').length).toBe(6);
     expect(await violations(container)).toEqual([]);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask about card-payments' })).toBeNull());

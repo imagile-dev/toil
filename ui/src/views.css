@@ -1,3 +1,5 @@
+@import './depth.css';
+
 /* The dashboard's views (#252, #253): controls on React Aria Components,
    status colour, avatars, insights, charts, the board, the dependency graph
    and the docked chat. Like app.css, colours come from the theme's tokens, so
@@ -11,7 +13,7 @@
 .btn:where(a):hover { border-color: var(--ink); }
 .btn[data-hovered] { border-color: var(--ink); }
 .btn[data-focus-visible], .starter[data-focus-visible], .menu-item[data-focus-visible], .card-grip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.btn[data-disabled], .starter[data-disabled] { cursor: not-allowed; opacity: 0.75; }
+.btn[data-disabled], .btn[data-pending], .starter[data-disabled] { cursor: not-allowed; opacity: 0.75; }
 .btn--small { padding: 0 0.6rem; font-size: 0.875rem; }
 .btn--accent { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 /* Three kinds of button, so a control always looks like one and a link only ever leaves the app (principle 11).
@@ -29,7 +31,7 @@
 .btn--row { display: flex; width: 100%; justify-content: space-between; text-align: start; gap: 0.75rem; min-height: 44px; padding: 0.4rem 0.6rem; }
 .btn--row > .btn__chevron { flex: none; color: var(--muted); }
 .choice { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9375rem; color: var(--muted); }
-/* Choices stacked in a card share one label column and one control width, so their controls line up (ui/README.md, Forms and rows of controls). */
+/* Choices stacked in a card share one label column and one control width, so their controls line up (ui/docs/contributing.md, Forms and rows of controls). */
 .panel > .choice { display: grid; grid-template-columns: 8.5rem minmax(12rem, 18rem); align-items: center; gap: 0.4rem 0.75rem; }
 .panel > .choice .choice-button { min-width: 0; width: 100%; }
 @media (max-width: 29.99rem) { .panel > .choice { grid-template-columns: minmax(0, 1fr); } }
@@ -134,12 +136,7 @@
 /* A panel with no box (OpenPanel, ui/DESIGN.md): the board's and the Backlog's, whose columns, cards and rows are the
    boxes. Its heading with space under it, no frame, fill or padding, so the content gets the panel's whole width. */
 .panel--open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-content: start; min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
-/* Its heading sits on the content's own edge. A theme that tucks a panel's heading into its frame's corner (Realm's
-   tab, a negative margin the frame's padding absorbs) would push it past that edge here, with no frame to
-   tuck into; :root outranks the theme's rule, so the tab stands as a label instead. */
-:root .panel.panel--open > h2 { margin: 0 0 0.25rem; max-width: 100%; }
-/* A theme's frame corners (Starship's brackets, Sprawl's notch) dress a frame, and this panel has none. */
-.panel--open > .hud-corners, .panel--open > .sprawl-notch { display: none; }
+.panel--open > h2 { margin: 0 0 0.25rem; }
 
 /* The board. */
 .board { display: grid; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.25rem; }
@@ -202,6 +199,7 @@
 .proposal--tidy, .proposal--apply { gap: 0.55rem; }
 /* An applied proposal is a record of a change made, so its border is solid: the dashes are for what hasn't happened yet. */
 .proposal--applied { border-style: solid; }
+.applied-stamp { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.75rem; border: 2px solid var(--ok); border-radius: var(--radius); color: var(--ok); font-weight: 700; }
 .proposal-reason { margin: 0; }
 .proposal-command { border-top: 1px solid var(--line); padding-top: 0.4rem; }
 .proposal-command > summary { cursor: pointer; font-size: 0.9375rem; }
@@ -314,8 +312,8 @@
 .starters-head { display: flex; align-items: center; gap: 0.5rem; }
 .starters-head .note { margin: 0; }
 .ask-info__title { font-size: 1rem; margin: 0; }
-.starter { font: inherit; font-size: 0.875rem; min-height: 44px; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--accent); background: var(--raised); color: var(--ink); cursor: pointer; text-align: left; }
-.starter[data-hovered] { background: var(--bg); }
+.starter { font: inherit; font-size: 0.875rem; min-height: 44px; padding: 0.35rem 0.8rem; border-radius: var(--radius-control); border: 1px solid var(--control-edge); background: var(--raised); box-shadow: var(--lift-control); color: var(--ink); cursor: pointer; text-align: left; }
+.starter[data-hovered] { background: var(--control-hover); }
 .ask-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
 .ask-form .btn { flex: none; }
 .field-text { display: grid; gap: 0.25rem; flex: 1 1 12rem; font-size: 0.875rem; color: var(--muted); }

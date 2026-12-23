@@ -34,6 +34,7 @@ import { analyzePrompt, AUDIENCES, type Audience, type ToilProjectAnalyze, type 
 import { analyzeSettings } from '../../../../src/core/brief/settings.ts';
 import { ArrowLeftIcon } from '../../components/icons.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
+import { Empty, Failed } from '../../components/empty.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 
 interface ListedToilProject {
@@ -107,11 +108,7 @@ export function ToilProjectSetup({ config, at, toForm = false, classify, loadIte
   if (!list) return <Loader size="panel" message="Reading your Toil projects…" />;
   if (!list.ok) {
     return (
-      <div role="alert" className="failure">
-        <p>
-          Your Toil projects didn't load: {list.message}
-        </p>
-      </div>
+      <Failed message={<>Your Toil projects didn't load: {list.message}</>} retry={() => (setList(null), void reload())} />
     );
   }
   const toilProjects = list.value.toilProjects;
@@ -137,9 +134,14 @@ export function ToilProjectSetup({ config, at, toForm = false, classify, loadIte
         </p>
         {notice && <ArchiveNoticeLine notice={notice} onUndo={(name, putAway) => void archive(name, putAway)} onDismiss={() => setNotice(null)} />}
         {toilProjects.length === 0 ? (
-          <p>
-            No Toil projects yet. <a className="btn btn--accent" href="#/new-project" data-new-toil-project="">New Toil project</a>
-          </p>
+          <Empty
+            message="No Toil projects yet. One gathers a team's repositories, tools and people."
+            action={
+              <a className="btn btn--accent" href="#/new-project" data-new-toil-project="">
+                New Toil project
+              </a>
+            }
+          />
         ) : (
           <CardGrid min="lg" className="conn-cards">
             {toilProjects.map((d) => (
@@ -194,7 +196,7 @@ function EditToilProject({ config, name, section, toilProjects, found, areas, co
         ) : (
           GROUPS.map((g) => (
             <details key={g.id} className="edit-group" data-edit-group={g.id} open={open === g.id} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen((cur) => (o ? g.id : cur === g.id ? '' : cur)); }}>
-              <summary>{g.id === 'analyze' ? pw('How Analyze briefs', 'How briefings are made') : g.label}</summary>
+              <summary><SummaryChevron />{g.id === 'analyze' ? pw('How Analyze briefs', 'How briefings are made') : g.label}</summary>
               {open === g.id && g.id === 'sources' && (
                 <>
                   <AddRepoForm config={config} toilProject={name} />

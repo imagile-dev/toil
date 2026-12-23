@@ -60,6 +60,17 @@
 .l-scroll::before { left: 0; background: linear-gradient(to right, color-mix(in srgb, var(--ink) 28%, transparent), transparent); }
 .l-scroll::after { right: 0; background: linear-gradient(to left, color-mix(in srgb, var(--ink) 28%, transparent), transparent); }
 .l-scroll[data-more-start]::before, .l-scroll[data-more-end]::after { opacity: 1; }
+/* A row of tabs stops at whole tabs: one that doesn't fit waits out of sight behind an arrow, never cut inside its word. */
+.l-scroll[data-tabs] > .l-scroll__body { scroll-snap-type: x mandatory; scrollbar-width: none; }
+.l-scroll[data-tabs] > .l-scroll__body::-webkit-scrollbar { display: none; }
+.l-scroll[data-tabs][data-more-start] > .l-scroll__body { scroll-padding-inline-start: 36px; }
+.l-scroll[data-tabs] li { scroll-snap-align: start; transition: opacity var(--dur-1) var(--ease-motion); }
+.l-scroll[data-tabs] li[data-cut]:not(:focus-within) { opacity: 0; }
+[data-theme] .l-scroll[data-tabs]::before, [data-theme] .l-scroll[data-tabs]::after { content: none; }
+.l-scroll__arrow { position: absolute; inset-block: 0; z-index: 2; display: grid; place-items: center; width: 36px; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); }
+.l-scroll__arrow:hover { background: var(--control-hover); }
+.l-scroll__arrow[data-way="back"] { left: 0; transform: scaleX(-1); }
+.l-scroll__arrow[data-way="on"] { right: 0; }
 
 /* DataTable: a table while the card is wide enough, label and value pairs
    below about 28rem. Its own box is the container it answers to. */

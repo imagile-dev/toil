@@ -3,7 +3,7 @@
    styles it; long names and ids wrap rather than widen a card. */
 
 .people-section { margin-top: 1.5rem; }
-.people-section > h2 { margin-bottom: 0.5rem; }
+.people-section > :is(h2, .edit-head) { margin-bottom: 0.5rem; }
 .people-section > .note { margin-bottom: 0.75rem; max-width: 70ch; }
 
 /* The Team strip is a heading over one row of three figures and a hairline under them: each a label and its number with
@@ -14,7 +14,7 @@
 .team-tile > .note { margin: 0; }
 .team-tile__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; min-height: 32px; }
 .team-tile h3 { margin: 0; font-size: 0.9375rem; font-weight: 500; }
-.team-figure { margin: 0; font-size: 1.25rem; font-weight: 500; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.team-figure { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* Where the page's figures came from, at its foot as on the board. */
 .people-foot { margin-top: 1.5rem; }
@@ -22,18 +22,14 @@
 /* A card grid of people (the AI agents' work below) keeps its own heights; a team of one to three fills the row. */
 .l-card-grid.people-cards { align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--l-card-min)), 1fr)); }
 
-/* People as a dense list (DESIGN.md): one row each, a hairline under it, the name in one column and the counts in the next,
-   lined up down the list. Opened, a row's detail sits under its counts. Narrow, the counts go under the name. */
-.people-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); container-type: inline-size; }
-.people-rows > li { border-bottom: 1px solid var(--line); min-width: 0; }
-.person-row { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); column-gap: 1rem; align-items: start; padding: 0.25rem 0; overflow-wrap: anywhere; }
-.person-row > .person-head { min-height: 44px; }
+/* People, each a card with their face (#697): the name beside it, the counts under it, and the rest one press in, which opens
+   the card where it stands. They keep name order, across then down, and as many columns as fit. */
+.people-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 0.75rem; align-items: start; }
+.people-rows > li { min-width: 0; }
+[data-theme] .person-row { display: grid; gap: 0.25rem; min-width: 0; padding: 0.75rem; overflow-wrap: anywhere; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--raised); box-shadow: var(--lift-card); }
 .person-row > .person-more { min-width: 0; }
-.person-row__map { grid-column: 1 / -1; padding: 0.25rem 0 0.5rem; }
-@container (max-width: 34rem) {
-  .person-row { grid-template-columns: minmax(0, 1fr); }
-  .person-row > .person-head { min-height: 0; padding-top: 0.5rem; }
-}
+.person-head .avatar { flex: none; width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+.people-tools { margin-block: 0.75rem; }
 .person-more > summary { min-height: 44px; border-radius: var(--radius); padding-inline: 0.25rem; }
 .person-plate { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.9375rem; }
 .person-plate b { font-variant-numeric: tabular-nums; }
@@ -41,7 +37,7 @@
 .team-more > summary { min-height: 44px; width: fit-content; margin-inline-start: -0.25rem; padding-inline: 0.25rem; font-size: 0.875rem; border-radius: var(--radius); }
 .person-card h4 { font-size: 0.9375rem; margin: 0.25rem 0 0; }
 .person-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
-.person-head h3 { margin: 0; font-size: 0.9375rem; font-weight: 500; }
+.person-head h3 { margin: 0; font-size: 1rem; font-weight: 600; }
 /* A real zero (everyone mapped): one line and the action, no illustration. */
 .people-none { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0; color: var(--muted); }
 .person-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; list-style: none; padding: 0; margin: 0; }

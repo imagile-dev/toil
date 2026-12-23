@@ -13,11 +13,13 @@ Each one is on [the Toil UI page](https://imagile-dev.github.io/toil/ui/), the r
 
 | Theme | Looks like | Wording and voice | Accessibility bar |
 |---|---|---|---|
-| Crate | The toil site's look, in its blue, kept quiet: the near-black, or warm drafting paper in light, a faint drafting grid behind the page head, two surfaces (the page and a card) lifted by a hairline, solid blue on the main button, tinted status pills, orange rather than red for a failure, the accent-to-highlight gradient on the name only, the crate in its hard hat | A terse warehouse dockworker | WCAG 2.2 AA, strict |
-| Harvest | A 16-bit farm: a pixel face for headings only, wooden sign panels, a sky that runs from dawn to dusk across the sprint | A patient farmhand | Decorative |
-| Starship | A bridge console: HUD frames, scanlines, a slow starfield, holo panels | A ship's log | Decorative |
-| Realm | A grimdark house ledger kept as a tabletop campaign: soot and iron around aged vellum, leather-bound panels with wax-sealed headings, a dungeon map at the foot of every page, a d20 that rolls while a view loads, an item's fields as a character sheet, the dependency graph as an engraved war-table map | A dungeon master | Decorative |
-| Sprawl | A terminal in a rain-soaked megacity: monospace type and a block cursor, faint scanlines and a CRT edge glow, neon magenta and cyan on deep blue-black, or the city at dawn in light, the skyline at the foot of the page, the dependency graph as a net map where a blocker is black ICE | A laconic street-level netrunner | Decorative |
+| Crate | The toil site's look, in its blue, kept quiet: the near-black, or warm drafting paper in light, a faint drafting grid behind the page head, two surfaces (the page and a card) lifted by a hairline, solid blue on the main button, cards and buttons that stand on an edge and press down, tinted status pills, orange rather than red for a failure, and the crate in its hard hat with its crew, truck and crates in 3D: icons that move when you reach them, a truck that fills as the sprint's points are done | A terse warehouse dockworker | WCAG 2.2 AA, strict |
+| Harvest | A toy farm in clay: a limewashed plank ground, rounded cards that are warm underneath, headings in the body's own face at a heavy weight (the pixel face is kept for the floor drawn in pixels), the sun behind the barn as it opens in light and the moon in dark | A patient farmhand | Decorative |
+| Starship | A bridge console: a hull-plate ground, cards lit along the top in the screens' own blue, corner brackets on the header, the dependency graph as a star chart | A ship's log | Decorative |
+| Realm | A grimdark house ledger kept as a tabletop campaign: a cut-stone ground, square-cut slabs lit from above, gilt on the main button and the tab you are on and nowhere else, a d20 that rolls while a view loads, an item's fields as a character sheet, the dependency graph as an engraved war-table map | A dungeon master | Decorative |
+| Sprawl | A terminal in a rain-soaked megacity: monospace type, a smoked-acrylic ground, cards with a magenta side, magenta and cyan on deep blue-black, or the city at dawn in light, one notched corner on the header, the dependency graph as a net map where a blocker is black ICE | A laconic street-level netrunner | Decorative |
+
+Under the colours, all five are built the same way: one light, from the upper left, on one ground. A theme says what the ground is made of (drafting paper, plank, stone, acrylic, hull plate) and how round its corners are. A card or a button stands on a solid side and goes down when you press it, a field is cut into the page, and words sit on a plain fill. Each theme keeps one ornament, on its header.
 
 Every theme comes in a light and a dark scheme. Light or dark, in Settings, Appearance, or from the command palette, chooses one, or System (the default), which follows your operating system's light or dark setting. An address can pick one too, for example `?theme=realm&scheme=dark`. Appearance is kept in this browser only, never in toil's config; the welcome menu uses the same two schemes, picked for your terminal's background.
 
@@ -35,7 +37,7 @@ A theme has up to three layers.
 
 - **Thinking phrases** are the lines the Ask bar rotates while an AI agent works on an answer, from the `thinking` list in the theme's `theme.json` (#561): three to eight plain-text lines of 60 characters or fewer, each ending in "…", with no digits and no claim of progress ("done", "almost there"). Harvest reads "Fertilizing digital soil…", "Planting code turnips…" and "Waiting for the data to ripen…". They show beside a small icon that turns while motion is welcome and stays a still arc under reduced motion, and they follow **Themed wording**: any theme with wording off reads "Reading your data…", "Working on it…" and "Still working on it…". A phrase changes every 6 seconds, in the order listed, never at random, and a screen reader is told only when it changes. The phrases are flavour: the time elapsed is always beside them, and once the agent names a tool it is reading or starts writing, the phrase gives way to that plain statement.
 
-- **The agent mark** is the small picture on every control that starts an AI agent run (Ask, Write it up, Fix with AI agent, Send to agent, Get a briefing, a job's Run, Renew, Start, the AI agents button), so a person can tell at a glance which buttons hand work to an agent (#657). Each theme draws its own, listed in its `assets` as `agentMark` (`assets/agent.svg`): Crate's robot crate, Harvest's scarecrow, Starship's droid, Realm's owl familiar, and Sprawl's neural glyph. It is drawn on a 24 unit grid, legible at 16px, in two strengths of one ink: lines and details at full strength, and a filled body at about a third (`fill-opacity="0.3"`). Toil UI draws it as a mask filled with the control's own text colour, so it follows the button's ink on any fill, in light and dark, and only its shape and those two strengths matter, never a colour. A theme that lists none gets Crate's. It is decoration (`aria-hidden`): the button's label carries its name, and what the agent does and reads is in the control's (i).
+- **The agent mark** is the small robot's head on every control that starts an AI agent run (Ask, Write it up, Fix with AI agent, Send to agent, Get a briefing, a job's Run, Renew, Start, the AI agents button), so a person can tell at a glance which buttons hand work to an agent (#657), and it is the same robot in every theme, so it is learned once (#697). It is a machine and not a character: a rounded helmet, a visor, two lit eyes and a lamp, with no name, no mouth and no moods. A theme changes only what it is made of: white with gold eyes and sides in Crate, straw with leaf-green sides and a red lamp in Harvest, dark bronze with ivory eyes in Realm, gunmetal with neon eyes in Sprawl, and cool white with cyan eyes in Starship. The pictures are together beside the app's own (`ui/src/agent-robot/<theme>.webp`, one a theme, for light and dark both, under 12 KB each), `ui/src/components/agent-mark.css` names each theme's, only the current theme's is fetched, and a theme with none gets Crate's. It is drawn for the size it is seen at, 20px in a button and 18px in a small button or a row: the head fills the picture, the eyes most of its visor, and it stands out by a lit top edge, a shaded underside and a one-pixel outline in its shell's own dark, on any fill. When its control is hovered or has the keyboard's focus its lamp lights, its eyes go to the label and it lifts a pixel, once, then it settles; under reduced motion it stays still. To change it, or to add a theme's row of materials, edit `ui/scripts/art/agent.py` and run `node ui/scripts/art/build.mjs --only agent`. It is decoration (`aria-hidden`): the button's label carries its name, and what the agent does and reads is in the control's (i).
 
 Wording never touches these, in any theme:
 
@@ -78,14 +80,14 @@ In Realm, a past day on the worklog's calendar with nothing on its page, or no p
 
 ## The checkboxes
 
-Settings, Appearance has the theme picker and, under it, these checkboxes:
+Settings, Appearance shows each theme as a card with its own scene, the one in use marked, and, under them, these checkboxes:
 
 | Checkbox | Default | Off means |
 |---|---|---|
 | Themed wording | Off | The plain text in every theme; with it on, a theme words only its flavour keys (see **Words**) |
 | Themed agent voice | Off | The agent answers in plain wording, whatever the theme |
 
-Particles follow **Motion** (below), not a checkbox of their own.
+Particles follow **Motion** (below), not a checkbox of their own. They fade out before they reach text, and pause while the page scrolls.
 
 Both start off: a theme changes the look, and the words stay plain until you tick **Themed wording**. Both are kept in this browser with the theme, like the motion settings, and never in toil's config. `?wording=off` or `?voice=off` in the address switches one off, and `=on` switches it back on; either is then remembered in this browser like a click on the box.
 
@@ -143,13 +145,13 @@ The (i) in the chat's strip says which voice the answers are in, which agent is 
 ## Accessibility
 
 - **Crate** is held to WCAG 2.2 AA, strictly: the colour pairs its text and controls use pass contrast checks (4.5:1 for text, 3:1 for focus rings and control borders), and every view has no axe violations in a real browser at 375, 768 and 1440 pixels.
-- **Harvest, Starship, Realm and Sprawl** are decorative. Their colour pairs still pass the same contrast checks, but their axe findings in a browser are reported rather than failed, since a pixel font, a leather border or a neon glow may bend a rule for style. If you need the strict bar, use Crate.
+- **Harvest, Starship, Realm and Sprawl** are decorative. Their colour pairs still pass the same contrast checks, but their axe findings in a browser are reported rather than failed, since a gilt edge or a neon colour may bend a rule for style. If you need the strict bar, use Crate.
 - **Every theme** has the same buttons, links and fields as Crate, and the same page layout rules: nothing scrolls sideways, and nothing hides under the Ask dock.
 - The wording and voice are text like any other text, so they're read out by a screen reader. Art a theme adds is decoration and is hidden from screen readers.
 
 ## Motion and particles
 
-Every theme moves a little: in Crate, cards rising into place in a quick stagger and lifting under the pointer, and, once Motion is set to Full, dust drifting in the light at the top of the page (its grid holds still), leaves and pollen over Harvest's fields, a starfield in Starship, drifting ash, rising embers, a faint candle flicker and a d20 that tumbles while a view loads in Realm, and rain on a slant, a blinking cursor and a brief glitch as a page opens in Sprawl. No theme plays sound.
+Every theme moves a little: in Crate, cards rising into place in a quick stagger and lifting under the pointer, and, once Motion is set to Full, dust drifting in the light at the top of the page (its grid holds still), leaves and pollen over Harvest's fields, a few stars twinkling at the foot of Starship's page, drifting ash, rising embers and a d20 that tumbles while a view loads in Realm, and rain on a slant, a blinking cursor and a brief glitch as a page opens in Sprawl. No theme plays sound.
 
 Two settings decide what moves, in this order:
 
@@ -186,7 +188,7 @@ A decorative theme's frames are one sprite, `ui/themes/<name>/assets/series.svg`
 - `<frame>-corner`, drawn for the **top-left** corner, `viewBox="0 0 8 8"`;
 - `<frame>-edge`, drawn for the **top** edge as a tile, `viewBox="0 0 8 8"`, which tiles along each side.
 
-Both carry `preserveAspectRatio="none"`, so a tile stretched a little to fit a side keeps its art; the pixel theme, Harvest, adds `shape-rendering="crispEdges"` and draw axis-aligned rectangles on the 8 by 8 grid.
+Both carry `preserveAspectRatio="none"`, so a tile stretched a little to fit a side keeps its art; Harvest, whose frames are pixel art, adds `shape-rendering="crispEdges"` and draw axis-aligned rectangles on the 8 by 8 grid.
 
 Paint only in `currentColor` (the mark's `stroke`) and `var(--mark-detail)` (its `detail`), so one asset serves light and dark; `none` is allowed too. Keep the art within 7 of the tile's 8 units from the segment's edge, so the middle stays clear. No raster images, text, external references, scripts or `<style>`. A corner's two outer edges must have the same cross-section as the edge tile, so build it as the edge, plus the same edge turned about the diagonal, plus a decoration on top.
 
@@ -198,6 +200,28 @@ The simple border is drawn instead of the frame when a segment is under 26 by 22
 
 Under Settings, Appearance, **Simple chart marks** makes every chart use the simple border instead of the frame, for anyone who finds the frames busy. It is kept in this browser only, never in toil's config, and it changes nothing in Crate, which has no frames.
 
+## Floors
+
+The board's **floor view** (a beta, under Settings, General) draws the board as a floor with the AI agents as workers on it. The plan is the same in every theme, and so is what each place means and the words on its sign; what a theme draws is its own:
+
+| Theme | The floor | Its worker | Work: to do, in progress, done |
+|---|---|---|---|
+| Crate | A goods depot: conveyor, manifest desk, packing bench, inspection arch, your desk, loading door | The brand's crate in a hard hat | A taped parcel, an open one, one passed and ticked |
+| Harvest | A farm: seed cart, almanac, field, market stall, farmhouse porch, barn | A scarecrow in a floppy hat | A sack of seed, a pot in leaf, a full basket |
+| Starship | The working decks: transporter, star chart, reactor, scanner, captain's chair, airlock | A dome droid | A sealed pod, an open one, one cleared to leave |
+| Realm | A great hall: waiting bench, library, forge, alchemist's table, throne, hoard | An owl in a hood | A sealed scroll, an open tome, a chest |
+| Sprawl | A back room in the city: turnstile, terminals, rig, gate, fixer's booth, lockers | A cyborg courier: half a steel face with a lens for an eye, one metal arm, a long armoured coat | A locked steel cell, one split open and running, one sealed with a tick |
+
+The hat, hood or dome, or in Sprawl the lens, collar, shoulder plate and coat edge, is always the agent's colour, never the theme's: orange for Claude, green for Codex, violet for Copilot, yellow for a run nobody has picked an agent for. The agent's name is in words beside it, so the colour is never the only sign. Each floor has a light and a dark version, and is drawn two ways: in 3D, and in pixels for those who like them better (**3D** and **Pixel** above the floor).
+
+The 3D workers, places and items are models written as code, in `ui/scripts/art/` (Crate's in `kit.py`, each other theme's in `floors/<theme>.py`; Sprawl's body is in `cyborg.py`, and its metals and its light in `night.py`), rendered once with Blender: `node ui/scripts/art/build.mjs --theme <theme>`, or with `--draft <file.png>` for one quick sheet to look at. A theme lists the pictures among its assets: one for every worker, place and item (`floorWorkerClaude`, `floorQueue`, `floorItemShut` and the rest). The room they stand in, its wall, racks and ground, is as wide as the window, so it is drawn by the app, from `ui/src/pixel/rooms/<theme>.ts`.
+
+The pixel art is text in the app's source, not image files: a sprite is rows of letters, one a pixel, and furniture is drawn from rectangles, in `ui/src/pixel/art/<theme>.ts`. It is script, so it lives there and not in the theme's folder. `ui/test/pixel-art.test.ts` holds every sprite to its size and its palette. A theme with no 3D pictures has its floor in pixels whatever is picked, and one with neither gets Crate's depot in pixels.
+
+## Crate's 3D art
+
+Beyond its floor, Crate's crew, truck, moments and icons are 3D too, from the same models, rendered (`node ui/scripts/art/build.mjs`) into still pictures and one small file of icon models. Only someone changing the art needs Blender: the results are in the repository. The icons are drawn live by three.js, which loads once a page with an icon on it has settled, and never where motion is off; there, and in a browser with no WebGL, the still pictures stay. A theme takes part by listing `icons` and `iconModels` among its assets; one that doesn't has no 3D icons and its screens are as they were.
+
 ## Theme moments
 
 A theme can also have **moments**: a launch splash, its own loading screens, an entrance when a Toil project opens, a transition between a Toil project's tabs, and a short moment when something worth marking happens. Every built-in theme has all of them.
@@ -208,7 +232,7 @@ A theme can also have **moments**: a launch splash, its own loading screens, an 
 | Loading screen | Every real wait that lasts longer than 300 ms: opening a Toil project, reading the Toil projects, a running sync, a graph, a worklog page, a stand-up, a settings page, and the chat while Analyze or a question is thinking | As long as the wait |
 | Toil project entrance | When a Toil project opens | About 0.4 seconds |
 | Tab transition | When you move between a Toil project's tabs | About 0.25 seconds |
-| Event moment | Once, when a sync records one of these for the first time: an item done, a build passed or failed, a blocker cleared, a pull request merged, or a sprint's end | Under a second each, at most three a sync. The sprint's end is a recap card with its figures, which stays five seconds so you can read them |
+| Event moment | Once, when a sync records one of these for the first time: an item done, a build passed or failed, a blocker cleared, a pull request merged, or a sprint's end | Just under three seconds each, at most three a sync, over the page without blocking it. The sprint's end is a recap card with its figures, which stays five seconds so you can read them |
 
 The splash can't wait for the sprint it's opening, so the browser remembers the sprint each Toil project was in the last time its page loaded here. When Toil UI opens on that Toil project's page while the sprint is still running, the splash knows the sprint's day, how many of its items were done, and the Toil project's name, and a theme can show them: Realm's d20 lands on the sprint's day ("day 7 of 10" is a 7), capped at 20. Opened anywhere else, on sample data, after the sprint has ended, or in a browser that keeps nothing, the splash is as it always is, and the die shows its 20.
 
@@ -216,7 +240,7 @@ A loading screen shows the theme's art, its progress motif, and the real progres
 
 Crate's loading screen is the crate itself (`loaderCarry`, a 96px crate in its hard hat that bobs while the wait lasts), with one small crate (`loaderCarrySmall`, 40px) marching along the track under it as the progress motif. Under Subtle the big crate holds still and only the small one marches; under Off both are still, with the progress text.
 
-An event moment comes from the facts the worklog keeps (**Worklog** in [Toil UI](https://imagile-dev.github.io/toil/docs/ui/)): each sync records what it sees, and a moment plays only for a fact that sync recorded for the first time. A Toil project's first sync plays nothing, since everything in its history would be new, and neither does a fact from before the last good sync. The moment says the plain word ("Done", "Build failed") and, while **Themed wording** is on, the theme's word beside it, as in "Signed off (Done)".
+An event moment comes from the facts the worklog keeps ([Worklog](https://imagile-dev.github.io/toil/docs/ui/team/#worklog)): each sync records what it sees, and a moment plays only for a fact that sync recorded for the first time. A Toil project's first sync plays nothing, since everything in its history would be new, and neither does a fact from before the last good sync. The moment says the plain word ("Done", "Build failed") and, while **Themed wording** is on, the theme's word beside it, as in "Signed off (Done)".
 
 You can see every moment of the theme you're in from **Preview the theme's moments**, a menu under **Settings, Appearance**: the launch splash, a loading screen, and each event moment. With Motion off, the splash and the moments are greyed out in it. A preview's progress text is a sample, and says so, and the splash's preview is handed a sample sprint's day, so Realm's die shows a 7.
 
@@ -254,24 +278,23 @@ Pictures are named by their key in the theme's `assets`, never by a path, so the
 
 ```json
 "assets": {
-  "momentSplash": "assets/moments/splash.webp",
-  "momentSprout": "assets/moments/sprout-sheet.svg",
-  "momentBale": "assets/moments/bale.svg",
-  "momentBasket": "assets/moments/basket.svg"
+  "loaderCarry": "assets/3d/carry.webp",
+  "momentSplash": "assets/3d/splash.webp",
+  "momentSigned": "assets/3d/event-signed.webp"
 },
 "moments": {
-  "splash": { "art": { "art": "momentSplash", "width": 480, "height": 320 }, "motif": "fade", "loop": "bob", "line": "Morning on the farm." },
+  "splash": { "art": { "art": "momentSplash", "width": 440, "height": 318 }, "motif": "fade", "line": "Early on the farm. Walking out to the fields." },
   "loader": {
-    "art": { "art": "momentSprout", "width": 64, "height": 64, "frames": 4 },
-    "loop": "frames",
-    "track": { "art": "momentBale", "size": 20, "count": 5, "motif": "grow" },
+    "art": { "art": "loaderCarry", "width": 144, "height": 144 },
+    "loop": "bob",
+    "track": { "art": "loaderCarry", "size": 40, "count": 1, "motif": "march" },
     "flavour": ["Watering the rows.", "Counting the hay bales."]
   },
   "tips": { "label": "From the almanac" },
   "entrance": "drop",
   "tabs": "slide",
   "events": {
-    "item-done": { "art": "momentBasket", "width": 64, "height": 64, "motif": "pop", "label": "Harvested" }
+    "item-done": { "art": "momentSigned", "width": 80, "height": 80, "motif": "pop", "label": "Harvested" }
   },
   "recap": { "label": "Harvest festival" }
 }
@@ -299,9 +322,9 @@ The motifs are the engine's, so every theme moves the same few ways and each one
 | A loop while the wait lasts (`splash.loop`, `loader.loop`) | `bob`, `sway`, `roll`, `pulse`, `tumble` (a full turn that settles, as a die rolls), `frames` (a sprite sheet) |
 | A loader's progress track (`loader.track.motif`) | `march`, `grow`, `blink` |
 
-A theme's `theme.css` may colour and frame the engine's parts (`.splash`, `.loader`, `.loader__art`, `.loader-tip`, `.moment`), scoped to the theme like the rest of its stylesheet, but adds no animation of its own outside `@media (prefers-reduced-motion: no-preference)`. One element carries one animation: the engine plays an arrival on `.splash__art`, `.moment`, `.moment__art`, the Toil project and its tab, and a looping picture loops on the `img` inside its art, so a theme's own animation never goes on any of those, and the tests fail if it does. Moment art lives in the theme's `assets/moments/` folder and counts toward the theme's budget: 64 KB a file and 320 KB for the whole theme. Art is CSS, SVG, sprite sheets and still images only, never video, and nothing is fetched from anywhere but the app itself.
+A theme's `theme.css` may colour and frame the engine's parts (`.splash`, `.loader`, `.loader__art`, `.loader-tip`, `.moment`), scoped to the theme like the rest of its stylesheet, but adds no animation of its own outside `@media (prefers-reduced-motion: no-preference)`. One element carries one animation: the engine plays an arrival on `.splash__art`, `.moment`, `.moment__art`, the Toil project and its tab, and a looping picture loops on the `img` inside its art, so a theme's own animation never goes on any of those, and the tests fail if it does. Moment art is among the theme's assets and counts toward the theme's budget: 64 KB a file and 320 KB for the whole theme. Crate, whose art is 3D, has a budget of its own: 72 KB a picture, 416 KB for the icon models and 1 MB in all, most of it loaded only by the views that show it. Art is CSS, SVG, sprite sheets and still images only, never video, and nothing is fetched from anywhere but the app itself.
 
-A pull request that adds or changes a theme's moments measures them before it opens: `npm run moments:measure -w ui -- --theme <name>` times the splash, loading screen and recap, and fails on any frame over 20 ms, and `npm run screens:sheet -w ui -- --theme <name>` makes the contact sheets to attach, at 375 and 1440px with Theme motion full, subtle and off. Both are run by hand on a quiet machine, never in CI; [Measuring theme moments](https://imagile-dev.github.io/toil/docs/ui/#measuring-theme-moments) in Toil UI's docs says how.
+A pull request that adds or changes a theme's moments measures them before it opens: `npm run moments:measure -w ui -- --theme <name>` times the splash, loading screen and recap, and fails on any frame over 20 ms, and `npm run screens:sheet -w ui -- --theme <name>` makes the contact sheets to attach, at 375 and 1440px with Theme motion full, subtle and off. Both are run by hand on a quiet machine, never in CI; [Measuring theme moments](https://github.com/imagile-dev/toil/blob/main/ui/docs/contributing.md#measuring-theme-moments) says how.
 
 ## Asking for a new theme
 

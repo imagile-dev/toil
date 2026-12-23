@@ -2,9 +2,6 @@
    Agents sidebar, and the Overview. Layout and tokens only; a theme dresses
    the panels and cards the way it dresses them everywhere else. */
 
-/* A toil project's pages widen past the reading width, so the sidebar fits beside the view. */
-main:has(> .toil-project-shell) { max-width: 1680px; padding-top: 0.5rem; padding-bottom: 1rem; }
-
 .toil-project-shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
 
 /* The top row: the name, the switcher and the sprint's day, then the Ask bar taking what is left. */
@@ -15,11 +12,12 @@ main:has(> .toil-project-shell) { max-width: 1680px; padding-top: 0.5rem; paddin
 .toil-project-bar__id { display: grid; gap: 0.2rem; min-width: 0; }
 .toil-project-bar__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; min-width: 0; }
 .toil-project-bar__name { margin: 0; font-family: var(--font-display); font-size: clamp(1.3rem, 1.1rem + 0.6vw, 1.6rem); font-weight: 600; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
+.toil-project-bar__word { white-space: nowrap; }
 .toil-project-bar__ask { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; min-width: 0; }
 .toil-project-bar__ask .ask-bar { flex: 1 1 20rem; }
-/* On the field's own row, not the bar's: the bar's 4px top border and padding come first, and the note under it can make the bar taller. */
-.toil-project-bar__ask .agents-open { margin: calc(4px + 0.4rem) 0 0; min-height: 44px; }
-.toil-project-bar .ask-bar { min-width: 0; margin: 0; padding: 0.4rem 0.6rem; }
+/* The question has no box round it (depth.css), so the button beside it starts on the field's own line. */
+.toil-project-bar__ask .agents-open { margin: 0; min-height: 44px; }
+.toil-project-bar .ask-bar { min-width: 0; margin: 0; padding: 0; }
 .sprint-chip { display: inline-flex; align-items: center; padding: 0.1rem 0.6rem; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 /* When the data was read, a small badge beside the name; pressed, it shows the Sync panel. */
 .read-badge { font-size: 0.8125rem; color: var(--muted); white-space: nowrap; }
@@ -38,16 +36,38 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 .toil-project-bar__about:has(.editable--open) { flex-wrap: wrap; }
 .toil-project-bar__about:has(.editable--open) .toil-project-bar__desc { flex: 1 1 100%; }
 @media (max-width: 599px) {
-  /* The Ask row on a phone: the field and Ask take the whole row, and AI agents, its mark, its whole word and its count,
-     sits on a row of its own under it (#709's review). Squeezed onto one row, it shrank to "AI" and the field to
-     "Ask a question"; one more row of height buys both their words back. */
-  .toil-project-bar__ask { flex-wrap: wrap; align-items: center; }
-  .toil-project-bar__ask .ask-bar { flex: 1 1 100%; }
-  .toil-project-bar .ask-bar__form { flex-wrap: nowrap; }
-  .toil-project-bar .ask-bar__field { flex: 1 1 0; }
-  .toil-project-bar__ask .agents-open { margin: 0; min-height: 44px; }
-  .toil-project-bar__about { flex-wrap: wrap; }
+  /* On a phone the frame is a title row and a quiet line under it, so the page starts in the top third: the name with Ask
+     and AI agents beside it, then when it was read, the sprint's day and Details. Ask is a button here; its field is in
+     the view it opens. The name gives way first, onto a second line. */
+  .toil-project-bar { display: flex; flex-wrap: wrap; gap: 0 0.6rem; }
+  .toil-project-bar__id, .toil-project-bar__line { display: contents; }
+  /* The name shares its row with two buttons. It never breaks inside a word that would fit on a line: where the
+     longest word doesn't fit beside them, the buttons take the next row. */
+  [data-theme]:root .toil-project-bar__name { flex: 1 1 0; min-width: min-content; max-width: 100%; padding-block: 0.2rem; font-size: 1.0625rem; overflow-wrap: break-word; }
+  .toil-project-bar__name .editable { min-width: min-content; }
+  .toil-project-bar__ask { flex: none; flex-wrap: nowrap; align-items: center; gap: 0.4rem; order: 1; }
+  .toil-project-bar__ask .agents-open { margin: 0; min-height: 44px; padding-inline: 0.6rem; }
+  .toil-project-bar__ask .agents-open .agent-mark { display: none; }
+  /* The title beside Ask has no room to spare here: the mark takes no more of it than the flat icons do. */
+  .toil-project-bar__ask .btn { --agent-mark: 18px; gap: 0.25rem; }
+  .toil-project-bar .ask-bar { flex: none; padding: 0; border: 0; background: none; box-shadow: none; }
+  .toil-project-bar .ask-bar .btn { padding-inline: 0.7rem; }
+  .toil-project-bar::after { content: ""; order: 2; flex: 0 0 100%; }
+  .toil-project-bar__line > :not(.toil-project-bar__name) { order: 3; }
+  .toil-project-bar__line > .btn { margin-inline-start: auto; }
+  .toil-project-bar__about { order: 4; flex: 1 1 100%; flex-wrap: wrap; }
   .toil-project-bar__desc-text { white-space: normal; }
+  /* When it was read, the sprint's day and Details share one line: where the three don't fit, the sprint's name folds out of
+     the chip (its first part wraps above the one line shown) and the day stays. */
+  .toil-project-bar__line > .sprint-chip { flex: 1 1 0; flex-wrap: wrap; align-content: flex-end; column-gap: 0.3em; box-sizing: border-box; min-width: min-content; max-width: max-content; height: 1.25rem; padding-block: 0; border-width: 0; justify-content: center; overflow: hidden; line-height: 1.25rem; }
+}
+@media (max-width: 399px) {
+  /* A size down, buttons a little closer, so a name such as card-payments stays whole beside them. A name breaks between
+     its words, never at a hyphen; one that still doesn't fit takes a line of its own. */
+  [data-theme]:root .toil-project-bar__name { font-size: 0.9375rem; }
+  .toil-project-bar { column-gap: 0.4rem; }
+  .toil-project-bar__ask { gap: 0.3rem; }
+  .toil-project-bar__ask .agents-open, .toil-project-bar .ask-bar .btn { padding-inline: 0.4rem; font-size: 0.8125rem; }
 }
 
 /* The tabs: one row that scrolls sideways when it doesn't fit, the whole row is theirs. */
@@ -66,6 +86,16 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
   white-space: nowrap;
 }
 .toil-project-tabs a:hover { background: var(--surface); }
+@media (max-width: 599px) {
+  /* All three tabs and the count fit a 375px screen; a longer count scrolls. */
+  .toil-project-tabs a { min-height: 44px; gap: 0.25rem; padding-inline: 0.4rem; font-size: 0.9375rem; }
+  .toil-project-tabs .tab-art { width: 20px !important; height: 20px !important; margin-inline-end: 0; }
+  .toil-project-tabs .tab-count { padding-inline: 0.3rem; font-size: 0.6875rem; }
+}
+@media (max-width: 399px) {
+  .toil-project-tabs a { padding-inline: 0.25rem; }
+  .toil-project-tabs .tab-art { width: 18px !important; height: 18px !important; }
+}
 /* The chosen tab's underline is motion.css's [data-tab-ink], one bar that slides between tabs. */
 .toil-project-tabs a[aria-current="page"] { font-weight: 600; }
 .tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--warn); color: var(--bg); font-size: 0.75rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
@@ -73,7 +103,11 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 
 /* Team's three pages: one segmented control, the page showing pressed in. */
 .segmented { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; justify-self: start; padding: 0.2rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.segmented .btn.segmented__item[aria-current="page"] { background: var(--raised); border-color: var(--line); font-weight: 600; }
+.segmented .btn.segmented__item:is([aria-current="page"], [aria-pressed="true"]) { background: var(--raised); border-color: var(--line); font-weight: 600; }
+/* The board's two views: the one showing has the bar under it that Backlog's sections and Team's pages have. */
+:is([data-board-views], [data-floor-art]) .segmented__item:is([aria-current="page"], [aria-pressed="true"])::before { content: ""; position: absolute; inset-inline: 0.5rem; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; }
+/* A feature still being tried out: said in words, beside its name. */
+.beta { color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
 /* The one way back up from a drill-in. */
 .drill-back { margin: 0; }
 .drill-back .btn { margin-inline-start: -0.6rem; }
@@ -83,6 +117,8 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 .toil-project-shell[data-side] .toil-project-body { grid-template-columns: minmax(0, 1fr) 19rem; }
 .toil-project-main { min-width: 0; }
 .toil-project-main > .view-head > .eyebrow:first-child { display: none; }
+/* A page inside a Toil project: its title is one step below the Toil project's name, the same on every page. */
+.toil-project-main :is(h1, .drill-title, .chart-page__title) { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; line-height: 1.25; }
 .agents-side { position: relative; min-height: 24rem; min-width: 0; }
 .agents-side__scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; padding-right: 0.25rem; }
 
@@ -117,7 +153,8 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 .tab-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
 .board-tools .note { margin: 0; }
-.analyses__list { display: grid; gap: 1rem; padding-left: 1.25rem; }
+.board-tools__help { display: inline-flex; align-items: center; min-width: 0; }
+.analyses__list { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .analysis { display: grid; gap: 0.35rem; }
 
 /* The Overview: compact, so it fits a 1440 by 900 screen without scrolling. */

@@ -183,6 +183,17 @@ if (root && frame) {
   render();
   // After load, so the browser's own jump to the (missing) fragment doesn't undo it.
   if (landed) window.addEventListener('load', () => document.getElementById('live')?.scrollIntoView({ behavior: 'instant' }), { once: true });
-  if (frame.src !== new URL(appUrl(), location.href).href) load();
-  else if (openApp) openApp.href = appUrl();
+  if (openApp) openApp.href = appUrl();
+  // The app is the heaviest thing on the site, so it comes when the frame is nearly on screen (or a control asks for it), not
+  // with the page. The frame has no address in the HTML: without this script the app wouldn't run in it either.
+  const first = () => { if (!frame.getAttribute('src')) load(); };
+  if (landed || !('IntersectionObserver' in window)) first();
+  else {
+    const near = new IntersectionObserver((seen) => {
+      if (!seen.some((e) => e.isIntersecting)) return;
+      near.disconnect();
+      first();
+    }, { rootMargin: '300px' });
+    near.observe(frame);
+  }
 }

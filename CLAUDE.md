@@ -268,8 +268,9 @@ gets made again in the next place it applies.
     drill-in, never the main focus; motion brings what was clicked into focus, and
     stills under reduced motion; and toil's own internals (versions, commits,
     prompt changes) never reach a card, only what the person should do about them.
-    A control that starts an AI agent says so at a glance, with the theme's own
-    agent mark, the same mark on every such control; what it does and what it reads
+    A control that starts an AI agent says so at a glance, with the agent mark, one 3D
+    robot, the same model on every such control in every theme, coloured and lit to suit
+    each (the maintainer's call, 2026-12-22, #697); what it does and what it reads
     go in its tooltip, never in an expander or a paragraph beside it; and the
     controls of one row line up on one baseline (the maintainer's call, 2026-11-18,
     #657). A link is only a direct link to a thing (a work item in its tracker, a doc
@@ -303,7 +304,9 @@ gets made again in the next place it applies.
     principle 2's own exception, Claude working with no sandbox on Windows, which a person
     turns on per Toil project and confirms on each run (#730). Choices that don't earn a setting are
     made once, by default, and stay made: one theme for work (Crate), and the game
-    themes for those who want one (the maintainer's call, 2026-12-15). → Refine's
+    themes for those who want one (the maintainer's call, 2026-12-15). Crate is playful
+    too: its crew, truck and icons are 3D and move when reached, beside the words and
+    never instead of them (the maintainer's call, 2026-12-22, #697). → Refine's
     settings, project instructions, how briefings are made; `ui/DESIGN.md`.
 
 ## Cross-Platform

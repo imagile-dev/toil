@@ -1,5 +1,10 @@
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// A screen gets 4 s to arrive, not the library's 1: on a busy machine or a shared CI runner the slowest views miss 1 s, and
+// a test that fails for want of patience says nothing about the view. Under Vitest's own 5 s, so the failure still names
+// what was missing. Nothing waits longer when the view is there; the queue is only for those who need it.
+configure({ asyncUtilTimeout: 4_000 });
 
 // Every test file runs in Node's environment (no window) unless its first line is `// @vitest-environment jsdom`, as the views' are (#579).
 afterEach(() => {

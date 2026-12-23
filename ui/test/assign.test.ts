@@ -558,6 +558,14 @@ describe('the assignment routes', () => {
       expect((await call(origin, '/api/assignments/apply', { method: 'POST', headers: { origin: 'https://rebind.imagile.dev', 'content-type': 'application/json' }, body: { id: 'sample-needsyou-0002', proposal: 'x' } })).status).toBe(403);
       const missing = await call(origin, '/api/assignments/apply', { method: 'POST', headers: post, body: { id: 'sample-needsyou-0002', proposal: 'no-such' } });
       expect(missing.status).toBe(404);
+      // Writing to an agent (#697) is behind the same checks, and takes a run and some words.
+      const say = (body: unknown, headers: Record<string, string> = post) => call(origin, '/api/assignments/say', { method: 'POST', headers, body: body as Record<string, unknown> });
+      expect((await say({ id: 'sample-working-0001', text: 'x' }, { origin: 'https://rebind.imagile.dev', 'content-type': 'application/json' })).status).toBe(403);
+      expect((await say({ id: 'sample-working-0001', text: ' ' })).status).toBe(400);
+      expect((await say({ id: 'no-such-run-0001', text: 'x' })).status).toBe(404);
+      const said = await say({ id: 'sample-working-0001', text: 'Check the logs too' });
+      expect(said.status).toBe(200);
+      expect(JSON.parse(said.body)).toMatchObject({ state: 'working', said: [{ text: 'Check the logs too', state: 'waiting' }] });
       expect((await call(origin, '/api/assignments/settings', { method: 'POST', headers: post, body: { concurrent: 1, timeLimitMinutes: 5 } })).status).toBe(404);
       const events = await call(origin, '/api/assignments/events?since=0');
       expect(events.status).toBe(200);

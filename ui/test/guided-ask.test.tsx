@@ -53,8 +53,18 @@ afterEach(() => {
 });
 
 describe('the guided start', () => {
+  it('on the sample offers only the questions the sample can answer, and each gets its answer', async () => {
+    const agent = scriptedAgent();
+    const chat = await openChat(agent);
+    const offeredHere = within(within(chat).getByRole('group', { name: 'Starter questions' })).getAllByRole('button').map((b) => b.dataset.question!);
+    expect(offeredHere).toEqual(['briefing', 'finish', 'blocking', 'review', 'help', 'boss']);
+    for (const id of offeredHere.slice(1)) {
+      expect((await agent.ask('card-payments', QUESTIONS[id as keyof typeof QUESTIONS].text)).unanswered, id).toBeUndefined();
+    }
+  });
+
   it('asks what the person would like to know, with plain questions in groups, a hover on each, and the briefing first', async () => {
-    const chat = await openChat(scriptedAgent());
+    const chat = await openChat(recording().agent);
     expect(within(chat).getByRole('heading', { level: 3, name: 'What would you like to know about card-payments?' })).toBeTruthy();
     const list = within(chat).getByRole('group', { name: 'Starter questions' });
     expect(within(list).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(GROUPS.map((g) => g.title));
@@ -161,7 +171,7 @@ describe('"How sure is this?"', () => {
     expect(chat.querySelectorAll('.turn .by')).toHaveLength(0);
     // A second answer doesn't say it again, and the chat's own total appears once there are two.
     await userEvent.click(within(chat).getByRole('button', { name: 'Suggestions' }));
-    await userEvent.click((await screen.findAllByRole('menuitem'))[2]!);
+    await userEvent.click(await screen.findByRole('menuitem', { name: "What's blocking us?" }));
     await waitFor(() => expect(chat.querySelectorAll('[data-how-sure]')).toHaveLength(2));
     expect(chat.textContent!.split('Suggestions only. Nothing was changed.')).toHaveLength(2);
     expect(chat.querySelector('[data-chat-usage]')).toBeTruthy();

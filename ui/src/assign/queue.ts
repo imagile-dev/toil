@@ -11,6 +11,10 @@
  * - **A question stops the run.** The agent's `ask` ends it at needs-you with
  *   the question on the card; a person's answer queues the same assignment
  *   again, with the question and the answer in its prompt.
+ * - **A person may write to an agent** (`say`). A working one gets the message through its `Inbox` and the message is
+ *   marked read once it has it; a finished one, or one whose proposals wait, runs again to make the change, its new
+ *   proposals in place of the ones nobody applied; a failed one tries again. What the run ended without reading is
+ *   marked missed, and said.
  * - **One at a time by default.** Queued assignments start in order as
  *   slots free up (`concurrent` in the settings).
  * - **A time limit per run.** At the limit the run is aborted and the
@@ -58,6 +62,10 @@ import {
   type AssignmentRecord,
   type AssignMode,
   type AssignState,
+  type Said,
+  MAX_SAID,
+  MAX_WAITING_SAID,
+  sayTo,
   type Branch,
   type Finding,
   type InterviewAnswer,
@@ -79,6 +87,7 @@ import { staleness, type Fingerprint, type Staleness } from '../fingerprint.ts';
 import { sourceLabel } from '../format.ts';
 import { RULE_REF, rewrittenItem, type RewriteJudgement, type RuleFound } from '../rules.ts';
 import { stepFindings } from './checks.ts';
+import { Inbox, type InboxReader } from './inbox.ts';
 
 /** The most rules of one standard one fix may name: more than any built-in standard has, few enough to read in one prompt. */
 const MAX_FIX_RULES = 12;
@@ -152,6 +161,8 @@ export interface RunContext {
   worktree?(w: TaskWorktree): void;
   /** Plan: the rewrite the newest Refine of the item proposed, so the plan builds on it instead of drafting criteria again. */
   refined?: string | null;
+  /** What the person writes to the agent while it works; what already waits is what this run was started to do. */
+  inbox?: InboxReader;
 }
 
 /** What a finished run hands back. */
@@ -248,6 +259,10 @@ export interface QueueOptions {
   commit?(assignment: Assignment, item: WorkItem): Promise<Branch>;
   /** Pushes the task's branch to the remote its card shows, on a person's press. */
   push?(assignment: Assignment): Promise<Branch>;
+  /** The task's folder read again, after a change to the code stopped part way: what it holds now, or null when it can't be read. */
+  branch?(assignment: Assignment): Promise<Branch | null>;
+  /** The sample's seeded working run: plays its agent hearing from the person, since no runner is behind it. */
+  played?(ctx: Pick<RunContext, 'assignment' | 'record' | 'progress'> & { inbox: InboxReader }): void;
   /** Keeps a plan privately, in Toil UI's own data folder, on a person's press. */
   keepPlan?(assignment: Assignment, item: WorkItem): Promise<Plan>;
   /** Why renewing can't help now (the server itself is out of date, #305), with the restart command; null when it can. */
@@ -275,6 +290,8 @@ const strip = ({ transcript: _, ...rest }: AssignmentRecord): Assignment => rest
 export class AssignmentQueue {
   private readonly records = new Map<string, AssignmentRecord>();
   private readonly running = new Map<string, AbortController>();
+  /** Each working run's inbox: what a person writes to its agent goes in here. */
+  private readonly inboxes = new Map<string, Inbox>();
   private readonly listeners = new Set<(e: AssignmentEvent) => void>();
   private readonly events: AssignmentEvent[] = [];
   private seq = 0;
@@ -300,9 +317,9 @@ export class AssignmentQueue {
         this.held.add(r.id);
         this.running.set(r.id, new AbortController());
       } else if (r.state === 'working') {
-        r.state = 'failed';
+        this.missed(r);
+        this.stopped(r, { reason: 'interrupted', message: 'Toil UI stopped while this run was under way, so it never finished.', fix: 'Send the item to an agent again.' }, true);
         r.endedAt = o.now();
-        r.stop = { reason: 'interrupted', message: 'Toil UI stopped while this run was under way, so it never finished.', fix: 'Send the item to an agent again.' };
         o.keeper.save(r);
       } else if (r.state === 'needs-you' && settledState(r) !== 'needs-you') {
         // Saved before an applied proposal settled its questions too (#657, round 4): it settles as it would today.
@@ -315,6 +332,7 @@ export class AssignmentQueue {
         o.keeper.save(r);
       }
       this.records.set(r.id, r);
+      if (this.held.has(r.id)) o.played?.({ assignment: this.summary(r), inbox: this.inboxFor(r), record: (e) => this.note(r, e.kind, e.title, e.detail), progress: (line) => this.live(r, line) });
     }
     queueMicrotask(() => this.pump());
   }
@@ -659,6 +677,104 @@ export class AssignmentQueue {
   }
 
   /**
+   * Writes to a run's agent (`sayTo` says what that does, or why not). While it works, the message goes into its inbox
+   * and waits there until the agent has it. Otherwise the same assignment queues again to do what the message asks,
+   * with what it made before in its prompt. The press that sends it is the press that starts the run again, sandbox
+   * included, as an answer's is. Everything here happens at once, so a message sent as a run ends finds it either
+   * still working (and is then read, or marked missed) or ended (and then starts it again), never in between.
+   */
+  say(id: string, text: unknown): Assignment {
+    const r = this.mutable(id);
+    if (typeof text !== 'string' || !text.trim()) throw new AssignError('Write a message first.', 'Send { "id": "<assignment id>", "text": "<your message>" }.');
+    if (text.trim().length > MAX_SAID) throw new AssignError(`A message is at most ${MAX_SAID} characters.`, 'Shorten it, or send it in parts.');
+    const to = sayTo(r);
+    if ('refused' in to) throw new AssignError(to.refused, to.fix, 409);
+    if ((r.said ?? []).filter((s) => s.state === 'waiting').length >= MAX_WAITING_SAID) throw new AssignError(`${MAX_WAITING_SAID} messages already wait for this agent.`, 'Wait until it has read them, then write again.', 409);
+    if (to.does !== 'now') this.reopen(r);
+    const said: Said = { id: this.o.newId(), at: this.o.now(), text: text.trim(), state: 'waiting' };
+    r.said = [...(r.said ?? []), said];
+    this.note(r, 'you', said.text);
+    this.inboxes.get(r.id)?.put({ id: said.id, text: said.text });
+    if (to.does === 'now') {
+      this.save(r, 'said', r.state, 'A person wrote to the agent.');
+      return this.summary(r);
+    }
+    this.note(r, 'note', to.does === 'retry' ? 'The run tries again with that message.' : 'The run starts again to make that change.');
+    const previous = r.state;
+    r.changing = { from: previous as 'needs-you' | 'done' | 'failed', ...(to.does === 'retry' && r.stop ? { why: r.stop.message } : {}) };
+    r.state = 'queued';
+    r.waiting = 'slot';
+    r.endedAt = null;
+    r.stop = null;
+    r.live = null;
+    r.runs = (r.runs ?? 1) + 1;
+    this.save(r, 'state', previous, to.does === 'retry' ? 'Trying again with your message; waiting for a free slot.' : 'Asked for a change; waiting for a free slot.');
+    this.pump();
+    return this.summary(r);
+  }
+
+  /** What only the queue can see before a finished or failed run starts again on a message; refused where it can't. */
+  private reopen(r: AssignmentRecord) {
+    if (!r.adapter) throw new AssignError('That run has no agent to start again on.', 'Send the item to an agent again, choosing one.');
+    this.usable(r.adapter, r.mode);
+    if ([...this.applying].some((k) => k.startsWith(`${r.id}/`))) throw new AssignError('Something on this card is being applied now.', 'Wait for it to finish, then send your message.', 409);
+    const word = stepWord(r.mode);
+    const others = [...this.records.values()].filter((x) => x.id !== r.id && x.toilProject === r.toilProject && x.item === r.item);
+    const newer = others.find((x) => x.mode === r.mode && Boolean(x.rules?.length) === Boolean(r.rules?.length) && x.createdAt > r.createdAt);
+    if (newer) throw new AssignError(`A newer ${word} of this item took this one's place.`, `Open the newer ${word} and write to its agent.`, 409);
+    // One agent at a time in a task's folder: two would write over each other.
+    const inFolder = worksInCode(r.mode) ? others.find((x) => worksInCode(x.mode) && (x.state === 'working' || x.state === 'queued')) : undefined;
+    if (inFolder) throw new AssignError(`An agent is already working in this item's folder (${stepWord(inFolder.mode)}).`, 'Wait for it to finish, or stop it from its card, then send your message.', 409);
+    this.item(r.toilProject, r.item);
+  }
+
+  /** A run's inbox, holding what already waits; each message is marked read once, when the agent has it. */
+  private inboxFor(r: AssignmentRecord): Inbox {
+    const inbox = new Inbox((id) => {
+      const s = r.said?.find((x) => x.id === id);
+      if (s?.state !== 'waiting') return;
+      s.state = 'read';
+      this.save(r, 'said', r.state, 'The agent has your message.');
+    });
+    for (const s of r.said ?? []) if (s.state === 'waiting') inbox.put({ id: s.id, text: s.text });
+    this.inboxes.set(r.id, inbox);
+    return inbox;
+  }
+
+  /** Closes a run's inbox as it ends: what the agent never read is missed, and its card says so. */
+  private missed(r: AssignmentRecord) {
+    this.inboxes.get(r.id)?.close();
+    this.inboxes.delete(r.id);
+    const lost = (r.said ?? []).filter((s) => s.state === 'waiting');
+    for (const s of lost) s.state = 'missed';
+    if (lost.length) this.note(r, 'note', `The run ended before the agent read ${lost.length === 1 ? 'your last message' : `your last ${lost.length} messages`}. Send ${lost.length === 1 ? 'it' : 'them'} again if you still want it done.`);
+  }
+
+  /**
+   * How a run that stopped short leaves its record. One that was making a change a person asked for goes back to where it
+   * stood, with what it had made and why the change wasn't: a change that failed is no reason to lose the first answer.
+   * A change to the code that had started is left failed, since its folder may hold half of it.
+   */
+  private stopped(r: AssignmentRecord, stop: Stop, started: boolean) {
+    const from = r.changing?.from;
+    r.changing = null;
+    r.waiting = null;
+    if (from && from !== 'failed' && !(started && worksInCode(r.mode))) {
+      r.stop = { ...stop, message: `The change wasn't made. ${stop.message} What the agent made before is still here.` };
+      r.state = settledState({ ...r, stop: null });
+      return;
+    }
+    r.stop = stop;
+    r.state = stop.reason === 'injection' ? 'needs-you' : 'failed';
+  }
+
+  /** The agent's live line, as the card shows it. */
+  private live(r: AssignmentRecord, line: string) {
+    r.live = line.replace(/\s+/g, ' ').trim().slice(0, MAX_LIVE) || null;
+    if (r.live) this.note(r, 'activity', `Now: ${r.live}`);
+  }
+
+  /**
    * The rewrite the newest Refine of an item proposed, as text, for a Plan of the same item: the plan builds on it rather
    * than drafting acceptance criteria again. A dismissed rewrite was turned down, so it counts for nothing.
    */
@@ -773,6 +889,7 @@ export class AssignmentQueue {
     const run = this.running.get(id);
     if (run && this.held.delete(id)) {
       this.running.delete(id);
+      this.missed(r);
       this.end(r, 'failed', { reason: 'cancelled', message: 'Stopped by a person in Toil UI.', fix: null });
       this.pump();
       return this.summary(r);
@@ -782,7 +899,8 @@ export class AssignmentQueue {
       return this.summary(r);
     }
     if (r.state !== 'queued') throw new AssignError(`Run ${id} is ${r.state}, so there is nothing to stop.`, 'Only a queued or working run can be stopped.', 409);
-    this.end(r, 'failed', { reason: 'cancelled', message: 'Taken off the queue by a person before it started.', fix: null });
+    this.missed(r);
+    this.halt(r, { reason: 'cancelled', message: 'Taken off the queue by a person before it started.', fix: null }, false);
     return this.summary(r);
   }
 
@@ -791,6 +909,7 @@ export class AssignmentQueue {
     const r = this.mutable(id);
     const p = r.proposals.find((x) => x.id === proposalId);
     if (!p) throw new AssignError(`Run ${id} has no proposal ${proposalId}.`, 'Reload it; its proposals are listed in its drawer on the board.', 404);
+    this.settledFor(r, 'apply');
     if (p.status === 'applied') throw new AssignError(`That proposal was applied ${p.outcome?.at ?? 'already'}.`, 'Nothing to do: it is in the tracker.', 409);
     if (p.status === 'dismissed') throw new AssignError('That proposal was dismissed.', 'Send the item to an agent again for a fresh proposal.', 409);
     if (!p.command || !p.input) throw new AssignError("toil has no command for this proposal, so there is nothing to apply here.", p.note ?? 'Make the change by hand.');
@@ -864,10 +983,16 @@ export class AssignmentQueue {
     return this.summary(r);
   }
 
+  /** A proposal of a run that is under way again is about to be replaced, so nobody applies or dismisses it meanwhile. */
+  private settledFor(r: AssignmentRecord, what: string) {
+    if (r.state === 'working' || r.state === 'queued') throw new AssignError('The agent is working on this again now.', `Wait for it to finish, then ${what} what it comes back with; or stop it first.`, 409);
+  }
+
   dismiss(id: string, proposalId: string): Assignment {
     const r = this.mutable(id);
     const p = r.proposals.find((x) => x.id === proposalId);
     if (!p) throw new AssignError(`Run ${id} has no proposal ${proposalId}.`, 'Reload it; its proposals are listed in its drawer on the board.', 404);
+    this.settledFor(r, 'dismiss');
     if (!pending(p) && p.status !== 'failed') throw new AssignError(`That proposal is ${p.status}.`, 'Only a proposal still waiting can be dismissed.', 409);
     p.status = 'dismissed';
     this.note(r, 'proposal', `Dismissed: ${p.title}`);
@@ -895,6 +1020,8 @@ export class AssignmentQueue {
     const item = this.o.items(r.toilProject)?.find((i) => i.id === r.item);
     const at = this.o.now();
     const set = (c: RulesCheck, message: string) => {
+      // The rewrite was replaced while it was judged (a change a person asked for): the verdict is about text nobody has any more.
+      if (rewriteOf(r) !== p) return;
       r.rulesCheck = c;
       this.save(r, 'proposal', r.state, message);
     };
@@ -902,6 +1029,7 @@ export class AssignmentQueue {
     set({ proposal: p.id, state: 'checking', rules: 0, verdicts: [], by: null, at, message: null }, 'Checking the rewrite against the ticket rules.');
     try {
       const j = await this.o.checkRewrite(r.toilProject, rewrittenItem(item, p.diff));
+      if (rewriteOf(r) !== p) return;
       const notes = j.notes.length ? j.notes.join(' ') : null;
       this.note(r, 'note', j.rules === 0 ? 'The Toil project names no ticket rules, so the rewrite was not checked against any.' : `The rewrite was checked against ${j.rules === 1 ? 'the ticket rule' : `${j.rules} ticket rules`} by ${j.by}`, notes ?? undefined);
       set(j.rules === 0 ? { proposal: p.id, state: 'none', rules: 0, verdicts: [], by: null, at: j.at, message: null } : { proposal: p.id, state: 'read', rules: j.rules, verdicts: j.verdicts, by: j.by, at: j.at, message: notes }, 'The rewrite was checked against the ticket rules.');
@@ -1118,6 +1246,15 @@ export class AssignmentQueue {
     this.save(r, 'state', previous, stop?.message ?? (r.ask && !r.ask.answer ? `The agent asks: ${r.ask.question}` : r.interview && !r.interview.answers ? `The agent asks ${r.interview.questions.length === 1 ? 'a question' : `${r.interview.questions.length} questions`}.` : state === 'needs-you' ? 'Finished: proposals or questions wait on you.' : 'Finished.'));
   }
 
+  /** Ends a run that stopped short, wherever that leaves it (`stopped`). `started`: the agent had begun. */
+  private halt(r: AssignmentRecord, stop: Stop, started: boolean) {
+    const previous = r.state;
+    this.stopped(r, stop, started);
+    r.endedAt = this.o.now();
+    this.note(r, stop.reason === 'injection' ? 'note' : 'error', r.stop!.message, r.stop!.fix ?? undefined);
+    this.save(r, 'state', previous, r.stop!.message);
+  }
+
   /** Starts queued assignments, oldest first, while slots are free. */
   private pump() {
     const { concurrent } = this.o.settings();
@@ -1142,6 +1279,7 @@ export class AssignmentQueue {
     r.endedAt = null;
     r.live = null;
     this.note(r, 'note', `Started on ${r.adapter ? ADAPTER_NAME[r.adapter] : 'no adapter'}, with a time limit of ${timeLimitMinutes} minutes.`);
+    const inbox = this.inboxFor(r);
     this.save(r, 'state', previous, 'Working.');
     try {
       const item = this.item(r.toilProject, r.item);
@@ -1153,16 +1291,15 @@ export class AssignmentQueue {
         signal: controller.signal,
         record: (e) => this.note(r, e.kind, e.title, e.detail),
         started: (on) => void ((r.startedOn = on), this.o.keeper.save(r)),
-        progress: (line) => {
-          r.live = line.replace(/\s+/g, ' ').trim().slice(0, MAX_LIVE) || null;
-          if (r.live) this.note(r, 'activity', `Now: ${r.live}`);
-        },
+        progress: (line) => this.live(r, line),
+        inbox,
         found: (findings) => void (r.findings = findings),
         worktree: (w) => void ((r.worktree = w), this.o.keeper.save(r)),
         ...(r.mode === 'plan' ? { refined: this.refinedText(r) } : {}),
       });
       if (controller.signal.aborted) throw controller.signal.reason;
       r.live = null;
+      this.missed(r);
       r.ask = result.ask ? { question: result.ask.question, options: result.ask.options, at: this.o.now() } : null;
       r.interview = result.interview?.length ? { questions: result.interview, at: this.o.now() } : null;
       r.summary = result.summary ? { ...result.summary, at: this.o.now() } : null;
@@ -1170,20 +1307,33 @@ export class AssignmentQueue {
       if (result.planUnread !== undefined) r.planUnread = result.planUnread;
       if (result.session !== undefined) r.session = result.session;
       r.report = result.report;
-      r.questions = result.questions;
+      // A change replaces what it made again, and leaves what it didn't as it was: the plan's proposal and the rest are
+      // each replaced only by new ones of their kind, so a person who only asked something loses neither.
+      const isPlan = (p: Pick<Proposal, 'id'>) => p.id.endsWith(PLAN_PROPOSAL);
+      const stands = r.changing ? r.proposals.filter((p) => pending(p) && !result.proposals.some((n) => isPlan(n) === isPlan(p))) : [];
+      if (!stands.some((p) => !isPlan(p)) || result.questions.length) r.questions = result.questions;
+      // What a person applied stays on the record; anything else nobody applied gives way to what this run made.
+      const applied = r.changing ? r.proposals.filter((p) => p.status === 'applied') : [];
       // Each proposal is based on its item as synced when the run started: that updated time goes with the Apply (#667).
-      r.proposals = result.proposals.map((p) => {
+      const made = result.proposals.map((p) => {
         const target = p.item === item.id ? item : started.find((i) => i.id === p.item);
         return { ...p, status: 'pending' as const, diff: proposalDiff(p, target), basedOn: target?.updated ?? null };
       });
+      // An applied one's id is made its own again where the new one took it, so a press names exactly one of them.
+      r.proposals = [...made, ...stands, ...applied.map((p) => (made.some((m) => m.id === p.id) ? { ...p, id: `run-${(r.runs ?? 2) - 1}:${p.id}` } : p))];
       r.usage = result.usage;
       r.startedOn = result.startedOn;
       r.branch = this.knownBranch(r, result.branch);
-      for (const p of r.proposals) this.note(r, 'proposal', `Proposed: ${p.title}`, p.command ? `toil ${p.command} ${JSON.stringify(p.input)}` : (p.note ?? undefined));
-      r.rulesCheck = null;
+      for (const p of made) this.note(r, 'proposal', `Proposed: ${p.title}`, p.command ? `toil ${p.command} ${JSON.stringify(p.input)}` : (p.note ?? undefined));
+      if (stands.length) this.note(r, 'note', 'What the agent proposed before and did not change still waits on you.');
+      const rewrite = rewriteOf(r);
+      const fresh = rewrite !== null && !stands.includes(rewrite);
+      if (fresh || !rewrite) r.rulesCheck = null;
+      // A change that stopped on a question is still being made: the answer goes on with it.
+      if (!r.ask && !r.interview) r.changing = null;
       this.end(r, settledState(r), null);
       // The rewrite is checked against the ticket rules as soon as it is ready, before anyone applies it; the run has ended either way.
-      if (rewriteOf(r) && this.o.checkRewrite) void this.checkRules(r);
+      if (fresh && this.o.checkRewrite) void this.checkRules(r);
     } catch (e) {
       const why = controller.signal.aborted ? controller.signal.reason : null;
       if (e instanceof RunStopped && e.usage) r.usage = e.usage;
@@ -1194,7 +1344,10 @@ export class AssignmentQueue {
       else if (e instanceof AssignError) stop = { reason: 'error', message: e.message, fix: e.fix };
       else stop = { reason: 'error', message: e instanceof Error ? e.message : String(e), fix: null };
       r.live = null;
-      this.end(r, stop.reason === 'injection' ? 'needs-you' : 'failed', stop);
+      // A change to the code that stopped part way: the card shows what its folder holds now, not what it held before.
+      if (r.changing && worksInCode(r.mode) && r.branch && this.o.branch) r.branch = (await this.o.branch(this.summary(r)).catch(() => null)) ?? r.branch;
+      this.missed(r);
+      this.halt(r, stop, true);
     } finally {
       clearTimer(timer);
       this.running.delete(r.id);

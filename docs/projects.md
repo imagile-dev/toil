@@ -353,7 +353,7 @@ prompts. The names are used through **one fixed input**, never through generated
   may name `fields.acceptanceCriteria`, the field that holds acceptance criteria
   (also a `--field` alias like any other), and keep `readiness`, reference data
   `{ "minWords": 25, "templates": ["## What\n## Why"] }`. Toil UI's readiness gate
-  (#307) reads both (`ui/README.md`, Readiness and the Command Center); nothing else
+  (#307) reads both (`ui/docs/reference/backlog.md`, The Backlog and its ready check); nothing else
   reads them.
 
 ### Pinned transitions

@@ -21,7 +21,7 @@ import { useData } from '../data.ts';
 import { dateTime, shortKey, sourceLabel, timeOnDay } from '../format.ts';
 import { Unread } from '../components/unread.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
-import { ExternalIcon } from '../components/icons.tsx';
+import { CheckIcon, ExternalIcon } from '../components/icons.tsx';
 import { fieldName, readiness, withRules } from '../model/readiness.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 
@@ -64,6 +64,30 @@ export function AfterText({ text }: { text: string }) {
           </span>
         ),
       )}
+    </span>
+  );
+}
+
+/**
+ * The changes pressed in this visit, and when each was first seen applied: the stamp lands where the button was, once,
+ * although the panel lays itself out again around it. Stamped, for a change, by the person who did the work.
+ */
+const pressed = new Map<string, number | null>();
+const LANDS_MS = 400;
+
+function AppliedStamp({ id }: { id: string }) {
+  const el = useRef<HTMLSpanElement>(null);
+  const [lands] = useState(() => {
+    const at = pressed.get(id);
+    return at === null || (at !== undefined && performance.now() - at < LANDS_MS);
+  });
+  useEffect(() => {
+    if (pressed.get(id) === null) pressed.set(id, performance.now());
+    if (lands) el.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
+  return (
+    <span className="applied-stamp" ref={el} data-lands={lands || undefined} aria-hidden="true">
+      <CheckIcon size={18} /> Applied
     </span>
   );
 }
@@ -141,7 +165,7 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
         open ? (
           <>
             {p.command && p.input && (
-              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy || gaps.length > 0} data-apply="">
+              <Button className="btn btn--accent" onPress={() => (pressed.set(p.id, null), onApply())} isDisabled={busy || gaps.length > 0} data-apply="">
                 {p.changed ? 'Apply again' : 'Apply'}
                 <span className="sr-only"> {p.title}</span>
               </Button>
@@ -150,6 +174,9 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
               Dismiss<span className="sr-only"> {p.title}</span>
             </Button>
           </>
+        ) : applied && pressed.has(p.id) ? (
+          // What the line under it says in full, and a screen reader hears from there.
+          <AppliedStamp id={p.id} />
         ) : null
       }
     >

@@ -49,6 +49,16 @@ describe("Refine's interview tool", () => {
     for (const t of f.tools) expect(t.inputSchema.additionalProperties).toBe(false);
   });
 
+  it('takes a suggestion or source that only says there is none as none, and leaves a real one that starts alike', async () => {
+    const { f, call } = make(0);
+    await call('interview', { questions: [
+      { question: 'When?', why: 'Timing.', suggestion: 'No suggestion: the item does not settle payout timing.', source: 'No source' },
+      { question: 'What?', why: 'Scope.', suggestion: 'None of the existing screens change.', source: 'No source' },
+      { question: 'Who?', why: 'Story.', suggestion: 'None', source: 'PAY-1' },
+    ] });
+    expect(f.interviewed()!.map((q) => [q.suggestion, q.source])).toEqual([[null, null], ['None of the existing screens change.', null], [null, null]]);
+  });
+
   it(`takes at most ${MAX_INTERVIEW_QUESTIONS} questions, each with why, keeps a suggestion's source only with the suggestion, and stops the run`, async () => {
     const { f, call } = make(0);
     const many = Array.from({ length: 7 }, (_, i) => ({ question: `Q${i}?`, why: 'Because.' }));

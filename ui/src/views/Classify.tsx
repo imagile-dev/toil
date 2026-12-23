@@ -1,5 +1,5 @@
 /**
- * Sort work into categories (#566): the Backlog's Sort section
+ * Sort work into categories (#566): the Backlog's Categories section
  * (`…/command-center/sort`, views/CommandCenter.tsx), where its old addresses
  * under the board and the jobs land too. It lists what needs a person, the items not sorted yet and the
  * ones where a rule or signal and a label already on the item disagree, each
@@ -18,13 +18,14 @@
  * "Ask your AI agent" gives the agent toil's own question for the items not sorted yet
  * and shows what comes back as suggestions with the agent's reason and badge,
  * which a person accepts one by one or all together. The agent has no way to
- * apply anything. "How it's doing" is folded at the top. Nothing here is a
+ * apply anything. How well the categories fit is folded at the foot. Nothing here is a
  * score of a person: the figures are about the categories. Fourteen decisions
  * that each took a meeting, in a column that takes a keystroke.
  */
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, Select, SelectValue, Popover, ListBox, ListBoxItem } from 'react-aria-components';
+import { Rearrange } from '../rearrange.tsx';
 import type { AgentChoice, ApplyWork } from '../classify-api.ts';
 import { ApplyCard, byConnection } from '../components/classify-apply.tsx';
 import { HowItsDoing } from '../components/classify-doing.tsx';
@@ -33,9 +34,10 @@ import { FilterBar } from '../components/filter-bar.tsx';
 import { Help, InfoTip } from '../components/help.tsx';
 import { ItemLink } from '../components/items.tsx';
 import { useClassify } from '../classify-state.tsx';
+import { isSecondPress } from '../pressing.ts';
 import { useData } from '../data.ts';
 import { toWhere } from '../filters.ts';
-import { chartsHref } from '../format.ts';
+import { AGENT_SETTINGS_HREF, chartsHref } from '../format.ts';
 import { useAddress, useWorkInsights } from '../insights-data.ts';
 import { NOT_SORTED } from '../model/work-insights.ts';
 import { choiceForKey, choicesOf, sourcePhrase, workRead, type NeedsRow } from '../model/classify.ts';
@@ -44,8 +46,12 @@ import { useWords } from '../skins.tsx';
 import { plainDates } from './charts/format.ts';
 import '../components/classify.css';
 import { AgentMark } from '../components/agent-mark.tsx';
+import { BacklogLead } from '../components/backlog-lead.tsx';
+import { ChevronDownIcon } from '../components/icons.tsx';
+import { NavButton } from '../components/nav-button.tsx';
 import { CodeOffers } from '../components/code-offers.tsx';
 import { Truncate } from '../components/layout.tsx';
+import { homeText } from '../home-path.ts';
 
 /** The most items one question to the agent holds from this view: more than a person would sort in a sitting. */
 export const ASK_AT_MOST = 100;
@@ -69,7 +75,7 @@ export function pickKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; al
 
 /** Why an item is in the list, in sentences: said once, behind the row's (i), never printed on every row. */
 function whyOf(row: NeedsRow, follow: number, name: (id: string | null) => string): string[] {
-  const children = follow > 0 ? [`${plural(follow, 'item')} under it in this list ${follow === 1 ? 'follows' : 'follow'} its answer.`] : [];
+  const children = follow > 0 ? [`${plural(follow, 'child item')} in this list ${follow === 1 ? 'gets' : 'get'} the same answer.`] : [];
   if (row.kind === 'unsure') return [`${NOT_SORTED}: no label, rule or parent says what it is.`, ...children];
   const now = row.carried!;
   const fresh = row.suggested!;
@@ -81,7 +87,7 @@ function whyOf(row: NeedsRow, follow: number, name: (id: string | null) => strin
  * answers ("Its label says Feature, but your rules say Keep the lights on"), or how many rows follow this one's answer.
  */
 function tagOf(row: NeedsRow, follow: number, name: (id: string | null) => string): string {
-  return [row.kind === 'disagree' ? `Its ${row.carried!.source === 'field' ? 'field' : 'label'} says ${name(row.carried!.category)}, but your rules say ${name(row.suggested!.category)}` : null, follow > 0 ? `${follow} follow` : null].filter(Boolean).join(' · ');
+  return [row.kind === 'disagree' ? `Its ${row.carried!.source === 'field' ? 'field' : 'label'} says ${name(row.carried!.category)}, but your rules say ${name(row.suggested!.category)}` : null, follow > 0 ? `${plural(follow, 'child item')} ${follow === 1 ? 'gets' : 'get'} the same answer` : null].filter(Boolean).join(' · ');
 }
 
 /** The row's one quiet (i): the reason it is here, the AI agent's reason when it suggested something, and "Not this" to dismiss that. */
@@ -163,7 +169,10 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
           const value = c.id ?? 'unsure';
           const isMarked = marked?.id === value;
           return (
-            <Button key={value} className="sortrow__choice" excludeFromTabOrder onPress={() => answer(value)} data-choice={value} data-marked={isMarked ? marked!.by : undefined} {...(isMarked && marked!.by === 'ai' ? { 'data-proposal': row.item.id } : {})} aria-keyshortcuts={c.key}>
+            <Button key={value} className="sortrow__choice" excludeFromTabOrder onPress={(e) => {
+              // The next item has slid under the pointer: the second half of a double press is not its answer.
+              if (!isSecondPress(e)) answer(value);
+            }} data-choice={value} data-marked={isMarked ? marked!.by : undefined} {...(isMarked && marked!.by === 'ai' ? { 'data-proposal': row.item.id } : {})} aria-keyshortcuts={c.key}>
               {c.name} <kbd className="sortrow__key">{c.key}</kbd>
               {isMarked && (
                 <>
@@ -184,7 +193,10 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
   );
 }
 
-/** The Backlog's Sort section. Its segmented control names it, so it has no heading of its own. */
+/**
+ * The Backlog's Categories section: one sentence saying how many items need a category, one button for the next step,
+ * then the rows. The section bar names it, so it has no heading of its own.
+ */
 export function Classify() {
   const { toilProject, now, sync } = useData();
   const words = useWords();
@@ -235,12 +247,14 @@ export function Classify() {
 
   // After a row is answered it leaves the list, and focus goes to the row that took its place.
   useEffect(() => {
-    const id = focusNext.current;
+    // Undo went with the press, and the item it brought back is where to go on.
+    const back = focusNext.current === null && c.notice?.kind === 'reverted' && document.activeElement === document.body ? c.notice.key : null;
+    const id = focusNext.current ?? rows.find((r) => r.item.source.key === back)?.item.id;
     if (!id) return;
     focusNext.current = null;
     const el = list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`) ?? list.current?.querySelector<HTMLElement>('[data-row]');
     el?.focus();
-  }, [rows.length]);
+  }, [rows.length, c.notice]);
 
   // Pressing a choice is the answer: it is recorded in the person's ledger at once, the row leaves the list, and the line under the tabs
   // offers Undo, which records the item back where it stood (and puts an unanswered one back in the list).
@@ -302,6 +316,18 @@ export function Classify() {
       byConnection(pending.map((p) => p.item)).map((g) => ({ connection: g.connection, work: { items: g.items } })),
     );
 
+  const line = asking
+    ? 'Your AI agent is reading the items…'
+    : proposed.length > 0
+      ? `Your AI agent suggested a category for ${plural(proposed.length, 'item')}.`
+      : rows.length > 0
+        ? `${plural(rows.length, 'item')} ${rows.length === 1 ? 'needs' : 'need'} a category.`
+        : allowed
+          ? 'No item matching these filters needs a category.'
+          : partial
+            ? 'Nothing in what was read needs a category.'
+            : 'Every item has a category.';
+
   if (read.state === 'unread') {
     return (
       <section aria-labelledby="needs-head" className="classify__rows" data-classify-unread="">
@@ -318,62 +344,64 @@ export function Classify() {
 
   return (
     <>
-      <div className="classify__head">
-        <p className="lede">
-          Pick a category for each item, read {plainDates(now.slice(0, 10))}. <Help topic="classify" />
-        </p>
+      <BacklogLead
+        label="Where the categories stand"
+        line={line}
+        help={<Help topic="classify" note={`Read ${plainDates(now.slice(0, 10))}.`} />}
+        note={ready.length > 0 && leftOutNote(unsure.length) ? <span data-ask-left-out="">{leftOutNote(unsure.length)}</span> : undefined}
+        action={
+          (proposed.length > 0 || unsure.length > 0 || asking) && <>
+            {proposed.length > 0 && (
+              <Button className="btn btn--accent" onPress={() => void acceptThese(proposed)} isDisabled={busy} data-accept-all="">
+                Accept all {proposed.length}
+              </Button>
+            )}
+            {(unsure.length > 0 || asking) && (
+              <Button className={proposed.length > 0 ? 'btn' : 'btn btn--accent'} onPress={() => void ask()} isDisabled={asking || unsure.length === 0 || !picked || !c.api} data-ask-agent="">
+                <AgentMark />
+                {asking ? 'Asking your AI agent…' : words('classify.ask')}
+              </Button>
+            )}
+            {unsure.length > 0 && ready.length > 0 && (agents.length > 1 || !picked) && (
+              <Select className="classify__adapter" selectedKey={picked ?? null} onSelectionChange={(k) => setAdapter(k === null ? undefined : String(k))} aria-label="Which AI agent" placeholder="Pick an AI agent">
+                <Button className="btn">
+                  <SelectValue />
+                  <ChevronDownIcon size={14} />
+                </Button>
+                <Popover className="popover">
+                  <ListBox className="menu">
+                    {agents.map((a) => (
+                      <ListBoxItem key={a.name} id={a.name} className="menu-item" isDisabled={!a.ready} textValue={a.label}>
+                        {a.label}
+                        {a.problem ? ` (${homeText(a.problem)})` : ''}
+                      </ListBoxItem>
+                    ))}
+                  </ListBox>
+                </Popover>
+              </Select>
+            )}
+            {(unsure.length > 0 || asking) && <Help topic="classify-ask" />}
+          </>
+        }
+      >
         {ins.schemeNote && (
           <p role="note" className="failure">
             {ins.schemeNote}
           </p>
         )}
-      </div>
-
-      <FilterBar period={false} />
-
-      <HowItsDoing agents={agents} adapter={picked} />
-      <CodeOffers />
-
-      <section className="classify__bar" aria-label="Ask your AI agent">
-        <Button className="btn" onPress={() => void ask()} isDisabled={asking || unsure.length === 0 || !picked || !c.api} data-ask-agent="">
-          <AgentMark />
-          {asking ? 'Asking your AI agent…' : words('classify.ask')}
-        </Button>
-        {ready.length > 0 && (agents.length > 1 || !picked) && (
-          <Select className="classify__adapter" selectedKey={picked ?? null} onSelectionChange={(k) => setAdapter(k === null ? undefined : String(k))} aria-label="Which AI agent" placeholder="Pick an AI agent">
-            <Button className="btn btn--small">
-              <SelectValue />
-            </Button>
-            <Popover className="popover">
-              <ListBox className="menu">
-                {agents.map((a) => (
-                  <ListBoxItem key={a.name} id={a.name} className="menu-item" isDisabled={!a.ready} textValue={a.label}>
-                    {a.label}
-                    {a.problem ? ` (${a.problem})` : ''}
-                  </ListBoxItem>
-                ))}
-              </ListBox>
-            </Popover>
-          </Select>
-        )}
-        <Help topic="classify-ask" />
-        {ready.length > 0 && leftOutNote(unsure.length) && (
-          <p className="note" data-ask-left-out="">
-            {leftOutNote(unsure.length)}
-          </p>
-        )}
-        {(ready.length === 0 || unsure.length === 0) && (
+        {ready.length === 0 && unsure.length > 0 && (
           <p className="note">
-            {ready.length === 0
-              ? 'No AI agent is set up yet. Choose one under Settings, AI agent. You can sort these by hand.'
-              : partial
-                ? 'Nothing in what was read is still not sorted, so there is nothing to ask.'
-                : 'Nothing is left that is not sorted yet, so there is nothing to ask.'}
+            No AI agent is set up yet, so pick each category by hand.{' '}
+            <NavButton href={AGENT_SETTINGS_HREF} size="sm">
+              Choose an AI agent
+            </NavButton>
           </p>
         )}
-        {asked && (
-          <p role="status" data-asked="">
-            {asked.by || 'Your AI agent'} suggested a category for {plural(asked.count, 'item')}.{asked.omitted > 0 ? ` ${plural(asked.omitted, 'more item')} left out: one question holds only so many. Ask again after these.` : ''}
+        {/* Who suggested them, while they wait for an answer; the sentence above says how many. */}
+        {asked && (proposed.length > 0 || asked.count === 0 || asked.omitted > 0) && (
+          <p role="status" className="note" data-asked="">
+            {asked.count === 0 ? `${asked.by ? `${asked.by[0]!.toUpperCase()}${asked.by.slice(1)}` : 'Your AI agent'} suggested no category.` : `Suggested by ${asked.by || 'your AI agent'}.`}
+            {asked.omitted > 0 ? ` ${plural(asked.omitted, 'more item')} left out: one question holds only so many. Ask again after these.` : ''}
           </p>
         )}
         {asked?.warnings.map((w) => (
@@ -386,19 +414,16 @@ export function Classify() {
             {problem}
           </p>
         )}
-        {proposed.length > 0 && (
-          <Button className="btn btn--accent" onPress={() => void acceptThese(proposed)} isDisabled={busy} data-accept-all="">
-            Accept all {proposed.length}
-          </Button>
-        )}
-      </section>
+      </BacklogLead>
+      <CodeOffers />
 
-      {(pending.length > 0 || cards) && (
+      {/* There from the first row to answer, so an answer never pushes the next row down the page as it is about to be pressed. */}
+      {(pending.length > 0 || cards || rows.length > 0) && (
         <section className="classify__pending" aria-label="Changes waiting for the tracker" data-pending="">
-          <h2>{pending.length === 0 ? 'Nothing is waiting for the tracker' : `${plural(pending.length, 'change')} waiting for the tracker`}</h2>
+          <h2>{pending.length === 0 ? (cards ? 'Nothing is waiting for the tracker' : 'Your answers wait here') : `${plural(pending.length, 'change')} waiting for the tracker`}</h2>
           {pending.length === 0 && cards && <p className="note">{words('classify.allWritten')}</p>}
           {!cards ? (
-            <Button className="btn btn--accent" onPress={review} isDisabled={busy} data-review-apply="">
+            <Button className={rows.length > 0 ? 'btn' : 'btn btn--accent'} onPress={review} isDisabled={busy || pending.length === 0} data-review-apply="">
               Review and apply
             </Button>
           ) : (
@@ -412,18 +437,26 @@ export function Classify() {
       )}
 
       <section aria-labelledby="needs-head" className="classify__rows">
-        <div className="classify__rows-head">
-          <h2 id="needs-head">{rows.length === 0 ? (partial ? 'Nothing in what was read needs an answer' : 'Nothing needs an answer') : `${plural(rows.length, 'item')} ${rows.length === 1 ? 'needs' : 'need'} an answer`}</h2>
-          {rows.length > 0 && (
-            <p className="note sortrows__legend" data-legend="">
-              {choicesOf(ins.scheme).map((ch) => (
-                <kbd key={ch.key} className="sortrow__key">
-                  {ch.key}
-                </kbd>
-              ))}{' '}
-              answer, Up and Down move
-            </p>
-          )}
+        <h2 id="needs-head" className="sr-only">
+          Items that need a category
+        </h2>
+        <div className="backlog-toolbar">
+          <p className="note backlog-toolbar__count">
+            {rows.length > 0 && (
+              <span className="sortrows__legend" data-legend="">
+                Press{' '}
+                {choicesOf(ins.scheme).map((ch) => (
+                  <kbd key={ch.key} className="sortrow__key">
+                    {ch.key}
+                  </kbd>
+                ))}{' '}
+                to answer a row, Up and Down to move
+              </span>
+            )}
+          </p>
+          <div className="backlog-toolbar__controls">
+            <FilterBar period={false} />
+          </div>
         </div>
         {partial &&
           read.failed.map((label) => (
@@ -433,17 +466,20 @@ export function Classify() {
           ))}
         {rows.length === 0 ? (
           <Empty
-            message={allowed ? 'No item matching these filters needs an answer.' : pending.length > 0 ? 'Every item has an answer. The changes above are what is left.' : partial ? 'Nothing in what was read needs an answer.' : 'Everything is sorted. Nothing here needs you.'}
-            action={allowed ? <EmptyButton onPress={() => (window.location.hash = window.location.hash.split('?')[0]!)}>Show every item</EmptyButton> : pending.length > 0 ? <EmptyButton onPress={review} disabled={busy}>Review and apply</EmptyButton> : <EmptyLink href={chartsHref(toilProject.name, 'mix')}>See the work mix</EmptyLink>}
+            message={allowed ? 'Other items may still need one.' : pending.length > 0 ? 'The changes above are what is left.' : 'Nothing here needs you.'}
+            action={allowed ? <EmptyButton onPress={() => (window.location.hash = window.location.hash.split('?')[0]!)}>Show every item</EmptyButton> : <EmptyLink href={chartsHref(toilProject.name, 'mix')}>See the work mix</EmptyLink>}
           />
         ) : (
           <ul className="sortrows plain" ref={list}>
+            <Rearrange on={rows.map((r) => r.item.id).join()} within={list} items=":scope > [data-row]" known="data-row" />
             {rows.map((r) => (
               <Row key={r.item.id} row={r} follow={followers.get(r.item.id) ?? 0} onAnswer={(v) => void answer(r, v)} onAccept={() => void acceptThese([r.item.id])} />
             ))}
           </ul>
         )}
       </section>
+
+      <HowItsDoing agents={agents} adapter={picked} />
     </>
   );
 }

@@ -4,20 +4,21 @@
  * query (filters.ts), so Back undoes a chip, a copied link opens the same view,
  * and the Board can read the same keys. Quiet by default (principle 11): with
  * no filter it is one line, a period and "Add filter"; each chip is one filter
- * you can see and remove. Add filter offers every dimension the data holds, then
- * that dimension's values with their counts; one nobody read is listed, greyed,
- * as "not read yet" rather than left out, so its absence is never a mystery.
+ * you can see and remove. Add filter offers the six people reach for first, a
+ * field that finds any other by name, and the rest under More, then that
+ * filter's values with their counts; one nobody read isn't offered.
  * The meeting where we agreed which filters to offer was itself unfiltered.
  */
 
-import { useState } from 'react';
-import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Dialog, DialogTrigger, Input, Menu, MenuItem, MenuTrigger, Popover, TextField } from 'react-aria-components';
 import { addDays } from '../../../src/core/insights/dimensions.ts';
 import { useDerived } from '../data.ts';
 import { addValue, removeValue, writeFilters, type DimensionFilter, type Filters } from '../filters.ts';
 import { useAddress, useWorkInsights } from '../insights-data.ts';
 import { FILTER_MENU, labelOfDimension, NOT_SORTED, periodOf, periodWords, type WorkInsights } from '../model/work-insights.ts';
-import { ChevronDownIcon, CloseIcon, ArrowLeftIcon } from './icons.tsx';
+import { ChevronDownIcon, ChevronRightIcon, CloseIcon, ArrowLeftIcon } from './icons.tsx';
+import { matches } from '../shortcuts.ts';
 import './filter-bar.css';
 
 /** The words a chip says for one filter value: a category by its name, a "none" bucket by its own name. */
@@ -51,7 +52,7 @@ function PeriodChip({ ins, filters, apply }: { ins: WorkInsights; filters: Filte
   return (
     <div className="filter-bar__period">
       <MenuTrigger>
-        <Button className="btn btn--small filter-chip filter-chip--period" aria-label={`Period: ${text}`} data-filter-period="">
+        <Button className="btn btn--sm filter-chip filter-chip--period" aria-label={`Period: ${text}`} data-filter-period="">
           {text} <ChevronDownIcon size={14} />
         </Button>
         <Popover className="popover" placement="bottom start">
@@ -82,7 +83,7 @@ function CustomRange({ from, to, apply }: { from: string; to: string; apply: (fr
   const ok = /^\d{4}-\d{2}-\d{2}$/.test(a) && /^\d{4}-\d{2}-\d{2}$/.test(b) && a <= b;
   return (
     <DialogTrigger>
-      <Button className="btn btn--small" data-filter-custom="">
+      <Button className="btn btn--sm" data-filter-custom="">
         Pick dates
       </Button>
       <Popover className="popover filter-popover" placement="bottom start">
@@ -119,6 +120,96 @@ function CustomRange({ from, to, apply }: { from: string; to: string; apply: (fr
 /** The value a menu pick is written as: a category by its id, a "none" bucket as `none`, anything else by its name. */
 const pickValue = (dimension: string, v: { key: string; label: string }): string => (v.key === '(none)' ? 'none' : dimension === 'category' ? v.key.replace(/^v:/, '') : v.label);
 
+/** The six filters people reach for first, in the order they are offered; every other one is under More. */
+const COMMON = ['assignee', 'status', 'type', 'priority', 'sprint', 'label'];
+/** A list longer than this gets a field to find in it. */
+const LONG = 8;
+
+const holds = (label: string, find: string) => label.toLowerCase().includes(find.trim().toLowerCase());
+
+function FindField({ value, onChange, onEnter, label }: { value: string; onChange: (v: string) => void; onEnter: () => void; label: string }) {
+  return (
+    // Enter takes the first match, so a filter can be found and picked without leaving the keys. Every other key goes on, or
+    // Escape would stop here and the list could not be closed with it.
+    <TextField className="filter-find" aria-label={label} value={value} onChange={onChange} onKeyDown={(e) => (matches('filterPick', e) ? onEnter() : e.continuePropagation())} autoFocus>
+      <Input placeholder={label} spellCheck={false} autoComplete="off" data-filter-find="" />
+    </TextField>
+  );
+}
+
+/** What to filter by: the common six, a field that finds any by name, and the rest under More. One whose values nobody has read isn't offered, since picking it could only show nothing. */
+function Dimensions({ ins, onPick }: { ins: WorkInsights; onPick: (spec: string) => void }) {
+  const [find, setFind] = useState('');
+  const [more, setMore] = useState(false);
+  const offered = useMemo(() => FILTER_MENU.filter((d) => ins.valuesIn(d.spec) !== null), [ins]);
+  const common = COMMON.flatMap((spec) => offered.filter((d) => d.spec === spec));
+  const rest = offered.filter((d) => !common.includes(d));
+  const shown = find.trim() ? offered.filter((d) => holds(d.label, find)) : more ? [...common, ...rest] : common;
+  return (
+    <>
+      <FindField value={find} onChange={setFind} onEnter={() => find.trim() && shown[0] && onPick(shown[0].spec)} label="Find a filter" />
+      <ul className="filter-list" aria-label="Filter by">
+        {shown.map((d) => (
+          <li key={d.spec}>
+            <button type="button" className="filter-list__item" onClick={() => onPick(d.spec)} data-filter-dimension={d.spec}>
+              <span>{d.label}</span>
+              <ChevronRightIcon size={14} className="filter-list__open" />
+            </button>
+          </li>
+        ))}
+        {!find.trim() && !more && rest.length > 0 && (
+          <li>
+            <button type="button" className="filter-list__item filter-list__more" onClick={() => setMore(true)} data-filter-more="">
+              <span>More</span>
+              <span className="note">{rest.length}</span>
+            </button>
+          </li>
+        )}
+      </ul>
+      {find.trim() && shown.length === 0 && (
+        <p className="note filter-list__none" role="status">
+          No filter by that name.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** One dimension's values with how many items each holds, and the way back to the list of filters. */
+function Values({ ins, dim, onBack, onPick }: { ins: WorkInsights; dim: string; onBack: () => void; onPick: (v: { key: string; label: string }) => void }) {
+  const [find, setFind] = useState('');
+  const values = ins.valuesIn(dim) ?? [];
+  const shown = find.trim() ? values.filter((v) => holds(v.label, find)) : values;
+  const back = useRef<HTMLButtonElement>(null);
+  // The button that was pressed to get here is gone, so focus is put where the way back is.
+  useEffect(() => {
+    if (values.length <= LONG) back.current?.focus();
+  }, []);
+  return (
+    <>
+      <button ref={back} type="button" className="filter-list__back" onClick={onBack} aria-label={`Back to every filter, from ${labelOfDimension(dim)}`}>
+        <ArrowLeftIcon size={14} /> {labelOfDimension(dim)}
+      </button>
+      {values.length > LONG && <FindField value={find} onChange={setFind} onEnter={() => find.trim() && shown[0] && onPick(shown[0])} label={`Find in ${labelOfDimension(dim).toLowerCase()}`} />}
+      <ul className="filter-list" aria-label={`${labelOfDimension(dim)} values`}>
+        {shown.map((v) => (
+          <li key={v.key}>
+            <button type="button" className="filter-list__item" data-filter-value={v.label} onClick={() => onPick(v)}>
+              <span>{v.label}</span>
+              <span className="note">{v.count}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {shown.length === 0 && (
+        <p className="note filter-list__none" role="status">
+          {values.length ? 'Nothing by that name.' : 'No item has one.'}
+        </p>
+      )}
+    </>
+  );
+}
+
 function AddFilter({ ins, filters, apply }: { ins: WorkInsights; filters: Filters; apply: (f: Filters) => void }) {
   const [dim, setDim] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -130,50 +221,24 @@ function AddFilter({ ins, filters, apply }: { ins: WorkInsights; filters: Filter
         if (!o) setDim(null);
       }}
     >
-      <Button className="btn btn--small" data-filter-add="">
+      <Button className="btn btn--sm" data-filter-add="">
         Add filter
       </Button>
       <Popover className="popover filter-popover" placement="bottom start">
         <Dialog className="filter-popover__dialog" aria-label="Add a filter">
-          {dim === null ? (
-            <ul className="filter-list" aria-label="Filter by">
-              {open &&
-                FILTER_MENU.map((d) => {
-                  const values = ins.valuesIn(d.spec);
-                  return (
-                    <li key={d.spec}>
-                      <button type="button" className="filter-list__item" disabled={values === null} onClick={() => setDim(d.spec)} data-filter-dimension={d.spec}>
-                        <span>{d.label}</span>
-                        {values === null && <span className="note">not read yet</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-            </ul>
+          {!open ? null : dim === null ? (
+            <Dimensions ins={ins} onPick={setDim} />
           ) : (
-            <div>
-              <button type="button" className="filter-list__back" onClick={() => setDim(null)}>
-                <ArrowLeftIcon size={14} className="icon--before" /> {labelOfDimension(dim)}
-              </button>
-              <ul className="filter-list" aria-label={`${labelOfDimension(dim)} values`}>
-                {(ins.valuesIn(dim) ?? []).map((v) => (
-                  <li key={v.key}>
-                    <button
-                      type="button"
-                      className="filter-list__item"
-                      data-filter-value={v.label}
-                      onClick={() => {
-                        apply(addValue(filters, dim, pickValue(dim, v)));
-                        setOpen(false);
-                      }}
-                    >
-                      <span>{v.label}</span>
-                      <span className="note">{v.count}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <Values
+              key={dim}
+              ins={ins}
+              dim={dim}
+              onBack={() => setDim(null)}
+              onPick={(v) => {
+                apply(addValue(filters, dim, pickValue(dim, v)));
+                setOpen(false);
+              }}
+            />
           )}
         </Dialog>
       </Popover>

@@ -30,7 +30,7 @@ const settingFiles = import.meta.glob<SiteSetting[]>('../../data/settings/*.json
 const settings: SiteSetting[] = settingFiles[`../../data/settings/${area}.json`] ?? [];
 ---
 
-<SkillPage file={doc.file} title={name} root={{ label: 'Connect', href: '/connect/' }} trail={board ? [board.group] : []}>
+<SkillPage file={doc.file} title={name} root={{ label: 'Connect', href: '/connect/' }} trail={board ? [board.group] : []} art="docs-connect">
   <dl slot="facts">
     <div><dt>Area</dt><dd><code>toil {area}</code></dd></div>
     {board && <div><dt>Status</dt><dd><span class={`status status--${board.status}`}>{board.status}</span><span class="status__meaning">{statusMeaning(board)}</span></dd></div>}
@@ -69,7 +69,7 @@ const settings: SiteSetting[] = settingFiles[`../../data/settings/${area}.json`]
 <style>
   .status {
     display: inline-flex; align-items: center; gap: 0.4em;
-    font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase;
+    font-family: var(--font-mono); font-size: var(--text-min); letter-spacing: 0.06em; text-transform: uppercase;
     border-radius: 999px; padding: 0.1rem 0.55rem; border: 1px solid transparent; color: var(--color-muted);
     background: color-mix(in srgb, currentColor 13%, transparent);
   }
@@ -89,7 +89,7 @@ const settings: SiteSetting[] = settingFiles[`../../data/settings/${area}.json`]
   .setting__env code { font-size: 0.72rem; overflow-wrap: anywhere; border: 1px solid var(--color-line); border-radius: 4px; padding: 0 0.3rem; }
   .setting__or { font-size: var(--text-sm); color: var(--color-faint); }
   .tag {
-    font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase;
+    font-family: var(--font-mono); font-size: var(--text-min); letter-spacing: 0.08em; text-transform: uppercase;
     border-radius: 999px; padding: 0.05rem 0.45rem; border: 1px solid var(--color-line-strong); color: var(--color-muted);
   }
 

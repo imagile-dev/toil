@@ -32,7 +32,11 @@ import { ANALYZE } from '../agent.ts';
 import { SummaryCharts } from './summary-charts.tsx';
 import { useBriefingPrefs } from '../briefing-prefs.ts';
 import { AnswerHero, ExtraCard, NeedsAttention } from '../components/summary.tsx';
+import { Dock } from '../components/dock.tsx';
+import { assetUrl } from '../moments/assets.ts';
 import { NavButton } from '../components/nav-button.tsx';
+import { Passing } from '../components/passing.tsx';
+import { motionWelcome } from '../motion.ts';
 import { FixRuleButton } from '../assign/views.tsx';
 import { firstToFix, lineWhat, ruleLines } from '../rules.ts';
 import { blockedBesidesRules } from '../model/readiness.ts';
@@ -41,6 +45,7 @@ import { parseRoute } from '../App.tsx';
 import { Help } from '../components/help.tsx';
 import { Cited, PrLink } from '../components/items.tsx';
 import { useData, useDerived } from '../data.ts';
+import { useTheme } from '../theme-context.ts';
 import { analysesHref, analysisHref, backlogHref, boardHref, commandCenterHref, itemHref, peekHref, personText, prsHref, relativeTime, shortKey, sourceLabel, toilProjectEditHref } from '../format.ts';
 import { whoText } from '../components/analysis.tsx';
 import { useViewedAt } from '../components/relative-time.tsx';
@@ -108,6 +113,7 @@ export function Overview() {
   const here = typeof window === 'undefined' ? '#/' : window.location.hash;
   // Whose settings tuned this briefing, whenever a toil project tunes it (#494): its file, and whether it's the reader's own.
   const tuned = toilProject.analyze && Object.keys(toilProject.analyze).length ? toilProject.origin : null;
+  const dock = assetUrl(useTheme(), 'dockTruck') ? <Dock of={toilProject.name} status={answer.status} points={view.code.sprint?.points ?? null} /> : null;
   return (
     <section className="briefing" aria-label="Briefing" data-rec-source={view.by === 'analyze' ? 'analysis' : 'code'}>
       {/* Who worked it out is muted words after the line on why, by code or by an AI agent, the whole sentence in its tooltip, so
@@ -117,6 +123,7 @@ export function Overview() {
         answer={answer}
         badge={view.by === 'analyze' ? { text: 'By an AI agent', title: briefingSource(view, plain.on), by: 'analyze' } : { text: plain.on ? 'No AI agent used' : 'No agent used', title: briefingSource(view, plain.on) }}
         actions={<GetBriefing view={view} onWritten={() => setFullOpen(true)} />}
+        scene={dock}
       />
       {/* A sprint not read yet sits beside the action that reads it (principle 12). */}
       {unsynced && sync && (
@@ -207,29 +214,28 @@ export function Overview() {
           )}
         </div>
       )}
-      {/* The two folds, named for what they hold, each opening its own body below. Drawn as disclosure rows, a chevron and
+      {/* The two folds, named for what they hold, each opening its own body right under it. Drawn as disclosure rows, a chevron and
           words with no frame, so opening something here reads apart from the framed buttons above that go somewhere. */}
       <div className="summary-folds" data-folds="">
         <Button className="btn btn--quiet btn--sm briefing__toggle" aria-expanded={moreOpen} aria-controls="summary-more-body" onPress={toggleMore} data-more-toggle="">
           {moreOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
           {worklog ? 'Stand-up and charts' : 'Charts'}
         </Button>
+        <div className="briefing__more" data-more="">
+          {/* Drawn only when open: the stand-up reads the worklog, and nobody asked for it yet. */}
+          <div id="summary-more-body" className="briefing__more-body" hidden={!moreOpen}>
+            {moreOpen && (
+              <>
+                {worklog && <StandupCard api={worklog} />}
+                <SummaryCharts />
+              </>
+            )}
+          </div>
+        </div>
         <Button className="btn btn--quiet btn--sm briefing__toggle" aria-expanded={fullOpen} aria-controls="full-briefing-body" onPress={() => setFullOpen((o) => !o)} data-full-toggle="">
           {fullOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
           Full briefing
         </Button>
-      </div>
-      <div className="briefing__more" data-more="">
-        {/* Drawn only when open: the stand-up reads the worklog, and nobody asked for it yet. */}
-        <div id="summary-more-body" className="briefing__more-body" hidden={!moreOpen}>
-          {moreOpen && (
-            <>
-              {worklog && <StandupCard api={worklog} />}
-              <SummaryCharts />
-            </>
-          )}
-        </div>
-      </div>
       <div className="briefing__full" data-full-briefing="">
         {/* Hidden, not left out of the page: it renders as a closed details did, and an item shown from a line outside it can open it. */}
         <div id="full-briefing-body" className="briefing__full-body" hidden={!fullOpen}>
@@ -311,6 +317,7 @@ export function Overview() {
         </details>
         </div>
       </div>
+      </div>
     </section>
   );
 }
@@ -370,6 +377,16 @@ function GetBriefing({ view, onWritten }: { view: ReturnType<typeof useBriefing>
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   // The analysis on screen when it was asked, so the one that replaces it is known when it arrives.
   const asked = useRef<{ was: string | null } | null>(null);
+  const [ready, setReady] = useState(false);
+  const show = () => {
+    onWritten();
+    // The fold opens on the next paint; the briefing is then brought into view and the keyboard put on it.
+    setTimeout(() => {
+      const d = document.querySelector<HTMLElement>('[data-full-briefing]');
+      d?.scrollIntoView?.({ block: 'start', behavior: motionWelcome() ? 'smooth' : 'auto' });
+      document.querySelector<HTMLElement>('[data-full-toggle]')?.focus({ preventScroll: true });
+    }, 50);
+  };
   const seen = useRef<string | null>(null);
   const label = plain.pw('Analyze now', 'Get a briefing');
   const id = view.analysis?.id ?? null;
@@ -377,15 +394,10 @@ function GetBriefing({ view, onWritten }: { view: ReturnType<typeof useBriefing>
     const ask = asked.current;
     if (ask && id && id !== ask.was) {
       asked.current = null;
-      onWritten();
       // The line on why already says who wrote it; this is only the confirmation, read aloud.
       setSaid({ ok: true, text: 'Briefing updated' });
-      // The fold opens on the next paint; the briefing is then brought into view and the keyboard put on it.
-      setTimeout(() => {
-        const d = document.querySelector<HTMLElement>('[data-full-briefing]');
-        d?.scrollIntoView?.({ block: 'start' });
-        d?.querySelector<HTMLElement>('[data-full-toggle]')?.focus({ preventScroll: true });
-      }, 50);
+      // The page is the person's by now, reading or not: it offers the briefing and never goes to it by itself.
+      setReady(true);
     }
     seen.current = id;
   }, [id, view.analysis]);
@@ -402,9 +414,11 @@ function GetBriefing({ view, onWritten }: { view: ReturnType<typeof useBriefing>
     <span className="briefing__actions" data-briefing-actions="">
       <Button
         className="btn btn--secondary btn--sm"
-        isDisabled={chat.busy}
+        // Off while it writes, but not taken from under the keyboard, as a disabled button is.
+        isPending={chat.busy}
         onPress={() => {
           asked.current = { was: seen.current };
+          setReady(false);
           setSaid(null);
           void chat.ask(ANALYZE, plain.pw('Analyze', 'Get a briefing'));
         }}
@@ -417,6 +431,16 @@ function GetBriefing({ view, onWritten }: { view: ReturnType<typeof useBriefing>
         <span className={said.ok ? 'note' : 'failure'} role="status" data-briefing-said="">
           {said.text}
         </span>
+      )}
+      {ready && (
+        <Passing message="briefing" onGone={() => setReady(false)}>
+          <p className="passing__line" data-briefing-ready="">
+            Your briefing is ready.{' '}
+            <Button className="btn btn--small" onPress={() => (setReady(false), show())} data-briefing-show="">
+              Show it
+            </Button>
+          </p>
+        </Passing>
       )}
     </span>
   );

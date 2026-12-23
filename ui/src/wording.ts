@@ -37,7 +37,7 @@ export const FUNCTIONAL = {
   'sample.look': 'Look around with a sample team',
   'sample.leave': 'Leave the sample',
   // Sorting work into categories (#566): the Backlog section's name, one plain text in every theme (#709: one name per screen).
-  'classify.title': 'Sort',
+  'classify.title': 'Categories',
   // Plain words turn "agent" into "AI agent", so the key says "Ask your agent" and the button reads "Ask your AI agent".
   'classify.ask': 'Ask your agent',
   // A Toil project whose work was never read has nothing to sort, which is not the same as everything being sorted (principle 12).

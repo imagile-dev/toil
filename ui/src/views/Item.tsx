@@ -4,12 +4,13 @@
  * listed, not hidden (principle 4). Full disclosure, without the twelve-page form.
  */
 
+import { Rearrange } from '../rearrange.tsx';
 import { Avatar, Outcome, PLAIN_INSIGHT_LABEL, SourceTip, StatusChip } from '../components/bits.tsx';
 import { ExternalLink } from '../components/external-link.tsx';
 import { Cited, ItemLink, typeText } from '../components/items.tsx';
 import { ReclassifyChip } from '../components/reclassify.tsx';
 import { ReadinessPanel } from '../components/readiness.tsx';
-import { Card, DataTable } from '../components/layout.tsx';
+import { DataTable } from '../components/layout.tsx';
 import { EditLink } from '../components/help.tsx';
 import { useData, useDerived } from '../data.ts';
 import { Empty, EmptyButton, EmptyLink } from '../components/empty.tsx';
@@ -21,8 +22,14 @@ import { entry } from '../model/sprint.ts';
 import { useTerm, useTheme } from '../skins.tsx';
 import { usePlain } from '../plain-words.ts';
 import { ItemAssignments } from '../assign/journey-strip.tsx';
+import type { Assignment } from '../assign/model.ts';
 import { useAssignments } from '../assign/live.ts';
 import { SummaryChevron } from '../components/disclosure.tsx';
+import { ItemSays } from '../components/item-text.tsx';
+import { Station } from '../components/stage.tsx';
+import { useActivities } from '../pixel/activities.ts';
+import { workersOf } from '../pixel/where.ts';
+import './item.css';
 
 const DUPLICATES_HOW = 'Matched on shared words, labels and links, not meaning.';
 
@@ -75,115 +82,209 @@ export function ItemView({ id }: { id: string }) {
   const inProgress = age(item, now);
   const round1 = (n: number) => Math.round(n * 10) / 10;
   const duplicates = possibleDuplicates(toilProject.items, id);
-  // Whether an AI agent has run any step on it: then the strip is the page's first focus (#709).
-  // A request the tracker made that nobody started has not run yet.
-  const ran = Boolean(agentRuns?.assignments.some((a) => a.item === id && a.waiting !== 'start'));
   const nameOf = (other: string) => {
     const it = byId.get(other);
     return it ? `${sourceLabel(it.source.area)} ${shortKey(it)}` : other;
   };
 
-  const timeLine = (
+  // An item nobody has started has no time to tell, and its status says so already.
+  const timeLine = (cycle || inProgress) && (
     <p className="note" data-item-time="">
       {cycle
         ? cycle.days !== null
           ? `Cycle time ${round1(cycle.days)} days, from ${dateTime(cycle.start)} to ${dateTime(cycle.end)}.`
           : `Cycle time unknown: ${cycle.reason}.`
-        : inProgress
-          ? inProgress.days !== null
+        : inProgress &&
+          (inProgress.days !== null
             ? `In progress for ${round1(inProgress.days)} days, since ${dateTime(inProgress.since)}.`
-            : `Time in progress unknown: ${inProgress.reason}.`
-          : 'Not started.'}
+            : `Time in progress unknown: ${inProgress.reason}.`)}
     </p>
   );
   return (
-    <>
-      <div className="view-head">
-        <p className="eyebrow">
-          {source} {shortKey(item)}
-        </p>
-        <h1 tabIndex={-1}>{item.title}</h1>
-        <p className="item-meta">
-          <StatusChip category={item.statusCategory} status={item.status} /> <ReclassifyChip item={item} /> <Avatar person={item.assignee} /> {personText(item.assignee)}
-          {item.url && (
-            <>
-              {' '}
-              {/* A control that leaves the app: a button to the eye, a link underneath, with the external mark (#657). */}
-              <ExternalLink className="btn btn--secondary btn--sm item-open" href={item.url} data-open-tracker="">
-                Open in {source}
-              </ExternalLink>
-            </>
-          )}
-        </p>
-        {blockedBy.length > 0 && (
-          <ul className="plain item-blocked" data-blocked-by="">
-            {blockedBy.map((i) => (
-              <li key={i.text}>
-                <Cited text={i.text} />. <SourceTip source={i.evidence} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {/* Once any step has run on the item, where it stands and what is next lead the page, right under its title (#709). */}
-      {ran && <ItemAssignments item={item} />}
-      {/* Worth a look only when something does stand out (#657): "Nothing stands out" was a panel saying there was no panel. The time it has taken stays, as one line. */}
-      {found.length > 0 ? (
-        <Card as="section" className="panel insights-panel" aria-labelledby="insights">
-          <h2 id="insights" title={plain.title('Insights')}>
-            {plain.pw('Insights', 'Worth a look')}
-          </h2>
-          <ul className="rows">
-            {found.map((i) => (
-              <li key={i.code} className={`insight-row insight-row--w${i.weight}`}>
-                <span className={`insight insight--w${i.weight}`}>{PLAIN_INSIGHT_LABEL[i.code] ?? INSIGHT_LABEL[i.code]}</span> <Cited text={i.text} />. <SourceTip source={i.evidence} />
-              </li>
-            ))}
-          </ul>
-          {timeLine}
-        </Card>
-      ) : (
-        timeLine
-      )}
-      {/* Keyed by item, so a live read made on one item's page never shows on the next one's. */}
-      <ReadinessPanel key={item.id} item={item} blockedAbove={blockedBy.length > 0} />
-      <Card as="section" className="panel duplicates-panel" aria-labelledby="duplicates">
-        {duplicates.length ? (
-          // One line until it's asked for: the item is the page's focus, and a list of maybes is a step in (principle 11).
-          // The chevron alone says it opens (#657): a "· Show" beside it was a second control for the same press.
-          <details className="duplicates" data-duplicates="">
-            <summary>
-              <SummaryChevron />
-              <h2 id="duplicates" className="duplicates__head">
-                {duplicates.length === 1 ? '1 possible duplicate' : `${duplicates.length} possible duplicates`}
-              </h2>
-            </summary>
-            <ul className="rows">
-              {duplicates.map((d) => (
-                <li key={d.id} className="duplicate">
-                  <ItemLink id={d.id} withTitle /> <span className="score">· {Math.round(d.score * 100)}% alike</span>
-                  <details className="duplicate-why">
-                    <summary><SummaryChevron />
-                      Why?<span className="sr-only"> {d.title}</span>
-                    </summary>
-                    <p className="note">{duplicateWhy(d.why, nameOf)}</p>
-                  </details>
+    <div className="item-page">
+      <div className="view-head item-head">
+        <div className="item-head__words">
+          <h1 tabIndex={-1}>
+            {item.title}{' '}
+            <span className="item-key" data-item-key="">
+              {source} {shortKey(item)}
+            </span>
+          </h1>
+          <p className="item-meta">
+            <StatusChip category={item.statusCategory} status={item.status} /> <ReclassifyChip item={item} /> <Avatar person={item.assignee} /> {personText(item.assignee)}
+            {item.url && (
+              <>
+                {' '}
+                {/* A control that leaves the app: a button to the eye, a link underneath, with the external mark (#657). */}
+                <ExternalLink className="btn btn--secondary btn--sm item-open" href={item.url} data-open-tracker="">
+                  Open in {source}
+                </ExternalLink>
+              </>
+            )}
+          </p>
+          {blockedBy.length > 0 && (
+            <ul className="plain item-blocked" data-blocked-by="">
+              {blockedBy.map((i) => (
+                <li key={i.text}>
+                  <Cited text={i.text} />. <SourceTip source={i.evidence} />
                 </li>
               ))}
             </ul>
-            <p className="note">{DUPLICATES_HOW}</p>
-          </details>
-        ) : (
-          <>
-            <h2 id="duplicates">Possible duplicates</h2>
-            <p>None in {toilProject.name}: no item shares enough words with this one.</p>
-            <p className="note">{DUPLICATES_HOW}</p>
-          </>
-        )}
-      </Card>
-      {!ran && <ItemAssignments item={item} />}
-      <div className="item-grid">
-        <section aria-labelledby="fields">
+          )}
+        </div>
+      </div>
+      <div className="item-columns">
+        <div className="item-main">
+          {/* Where it stands and what is next lead the page (#709), in the one place whether or not anything has run, so starting a run moves nothing. */}
+          <Rearrange on={(agentRuns?.assignments ?? []).filter((a) => a.item === id).map((a) => `${a.id}:${a.state}`).join()} within=".item-main" items=":scope > *" />
+          <div className="item-stands">
+            <ItemStation id={id} runs={agentRuns?.assignments ?? null} />
+            <ItemAssignments item={item} />
+          </div>
+          <ItemSays key={`says-${item.id}`} item={item} settings={toilProject.readiness} />
+          {/* Worth a look only when something does stand out (#657): "Nothing stands out" was a panel saying there was no panel. The time it has taken stays, as one line. */}
+          {found.length > 0 ? (
+            <section className="item-section insights-panel" aria-labelledby="insights">
+              <h2 id="insights" title={plain.title('Insights')}>
+                {plain.pw('Insights', 'Worth a look')}
+              </h2>
+              <ul className="rows">
+                {found.map((i) => (
+                  <li key={i.code} className={`insight-row insight-row--w${i.weight}`}>
+                    <span className={`insight insight--w${i.weight}`}>{PLAIN_INSIGHT_LABEL[i.code] ?? INSIGHT_LABEL[i.code]}</span> <Cited text={i.text} />. <SourceTip source={i.evidence} />
+                  </li>
+                ))}
+              </ul>
+              {timeLine}
+            </section>
+          ) : (
+            timeLine
+          )}
+          {/* Keyed by item, so a live read made on one item's page never shows on the next one's. */}
+          <ReadinessPanel key={item.id} item={item} blockedAbove={blockedBy.length > 0} />
+          <section className="item-section duplicates-panel" aria-labelledby="duplicates">
+            {duplicates.length ? (
+              // One line until it's asked for: the item is the page's focus, and a list of maybes is a step in (principle 11).
+              // The chevron alone says it opens (#657): a "· Show" beside it was a second control for the same press.
+              <details className="duplicates" data-duplicates="">
+                <summary>
+                  <SummaryChevron />
+                  <h2 id="duplicates" className="duplicates__head">
+                    {duplicates.length === 1 ? '1 possible duplicate' : `${duplicates.length} possible duplicates`}
+                  </h2>
+                </summary>
+                <ul className="rows">
+                  {duplicates.map((d) => (
+                    <li key={d.id} className="duplicate">
+                      <ItemLink id={d.id} withTitle /> <span className="score">· {Math.round(d.score * 100)}% alike</span>
+                      <details className="duplicate-why">
+                        <summary><SummaryChevron />
+                          Why?<span className="sr-only"> {d.title}</span>
+                        </summary>
+                        <p className="note">{duplicateWhy(d.why, nameOf)}</p>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+                <p className="note">{DUPLICATES_HOW}</p>
+              </details>
+            ) : (
+              <>
+                <h2 id="duplicates">Possible duplicates</h2>
+                <p>None in {toilProject.name}: no item shares enough words with this one.</p>
+                <p className="note">{DUPLICATES_HOW}</p>
+              </>
+            )}
+          </section>
+          <section className="item-section" aria-labelledby="related">
+            <h2 id="related">Related work</h2>
+            {item.children.length > 0 && (
+              <>
+                <h3 title={plain.title('Children')}>{plain.pw('Children', 'Sub-items')}</h3>
+                <ul className="rows">
+                  {item.children.map((c) => (
+                    <li key={c}>
+                      <ItemLink id={c} withTitle />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <h3>Links</h3>
+            {links.length ? (
+              <ul className="rows">
+                {links.map((l, i) => (
+                  <li key={i}>
+                    {LINK_WORD[l.type]![l.direction === 'outward' ? 0 : 1]} <ItemLink id={l.target} withTitle />{' '}
+                    <span className="field">({l.name})</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>{item.links.length ? 'Only what blocks it, named at the top.' : 'None.'}</p>
+            )}
+            <h3 title={plain.title('Pull requests and builds')}>{plain.pw('Pull requests and builds', 'Code reviews and builds')}</h3>
+            {mine.length ? (
+              <ul className="rows">
+                {mine.map((c) => (
+                  <li key={c.id}>
+                    {c.url ? <ExternalLink href={c.url}>{c.title}</ExternalLink> : c.title} <Outcome of={c} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>None linked.</p>
+            )}
+            <h3>Deployed to</h3>
+            {deployedTo.length ? (
+              <ul className="rows">
+                {deployedTo.map((d) => (
+                  <li key={d.id}>
+                    {d.environment}: {d.name}, commit <code>{d.commit}</code>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>Not deployed anywhere the Toil project names.</p>
+            )}
+          </section>
+
+          <section className="item-section" aria-labelledby="history">
+            <h2 id="history">History</h2>
+            {!item.history ? (
+              <p>
+                No history synced for this item. {sync && <EmptyButton onPress={sync}>Sync now</EmptyButton>}
+              </p>
+            ) : item.history.transitions.length === 0 ? (
+              <p>No status changes recorded.</p>
+            ) : (
+              <DataTable
+                label={`${shortKey(item)}'s status changes`}
+                rows={item.history.transitions.map((t, i) => ({ ...t, i }))}
+                rowKey={(t) => String(t.i)}
+                columns={[
+                  { header: 'When', label: 'When', cell: (t) => dateTime(t.at) },
+                  { header: 'From', label: 'From', cell: (t) => t.from ?? 'Created' },
+                  { header: 'To', label: 'To', cell: (t) => t.to },
+                  { header: 'By', label: 'By', cell: (t) => (t.by ? personText(t.by) : 'Unknown') },
+                ]}
+              />
+            )}
+            {item.unmapped.length > 0 && (
+              <>
+                <h3>Not mapped</h3>
+                <ul className="rows">
+                  {item.unmapped.map((u) => (
+                    <li key={u.field}>
+                      {fieldText(u.field)}: {u.reason}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        </div>
+        <section className="item-fields" aria-labelledby="fields">
           <div className="edit-head">
             <h2 id="fields">Fields</h2>
             <EditLink href={toilProjectEditHref(toilProject.name, 'fields')} label={`Edit ${toilProject.name}'s field names`} />
@@ -241,95 +342,25 @@ export function ItemView({ id }: { id: string }) {
             )}
           </dl>
         </section>
-
-        <section aria-labelledby="related">
-          <h2 id="related">Related work</h2>
-          {item.children.length > 0 && (
-            <>
-              <h3 title={plain.title('Children')}>{plain.pw('Children', 'Sub-items')}</h3>
-              <ul className="rows">
-                {item.children.map((c) => (
-                  <li key={c}>
-                    <ItemLink id={c} withTitle />
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <h3>Links</h3>
-          {links.length ? (
-            <ul className="rows">
-              {links.map((l, i) => (
-                <li key={i}>
-                  {LINK_WORD[l.type]![l.direction === 'outward' ? 0 : 1]} <ItemLink id={l.target} withTitle />{' '}
-                  <span className="field">({l.name})</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>{item.links.length ? 'Only what blocks it, named at the top.' : 'None.'}</p>
-          )}
-          <h3 title={plain.title('Pull requests and builds')}>{plain.pw('Pull requests and builds', 'Code reviews and builds')}</h3>
-          {mine.length ? (
-            <ul className="rows">
-              {mine.map((c) => (
-                <li key={c.id}>
-                  {c.url ? <ExternalLink href={c.url}>{c.title}</ExternalLink> : c.title} <Outcome of={c} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>None linked.</p>
-          )}
-          <h3>Deployed to</h3>
-          {deployedTo.length ? (
-            <ul className="rows">
-              {deployedTo.map((d) => (
-                <li key={d.id}>
-                  {d.environment}: {d.name}, commit <code>{d.commit}</code>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Not deployed anywhere the Toil project names.</p>
-          )}
-        </section>
-
-        <section aria-labelledby="history">
-          <h2 id="history">History</h2>
-          {!item.history ? (
-            <p>
-              No history synced for this item. {sync && <EmptyButton onPress={sync}>Sync now</EmptyButton>}
-            </p>
-          ) : item.history.transitions.length === 0 ? (
-            <p>No status changes recorded.</p>
-          ) : (
-            <DataTable
-              label={`${shortKey(item)}'s status changes`}
-              rows={item.history.transitions.map((t, i) => ({ ...t, i }))}
-              rowKey={(t) => String(t.i)}
-              columns={[
-                { header: 'When', label: 'When', cell: (t) => dateTime(t.at) },
-                { header: 'From', label: 'From', cell: (t) => t.from ?? 'Created' },
-                { header: 'To', label: 'To', cell: (t) => t.to },
-                { header: 'By', label: 'By', cell: (t) => (t.by ? personText(t.by) : 'Unknown') },
-              ]}
-            />
-          )}
-          {item.unmapped.length > 0 && (
-            <>
-              <h3>Not mapped</h3>
-              <ul className="rows">
-                {item.unmapped.map((u) => (
-                  <li key={u.field}>
-                    {fieldText(u.field)}: {u.reason}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
       </div>
-    </>
+    </div>
   );
 }
+
+/**
+ * The page's one picture: the place on the board's floor where the item's run stands, worked out as the floor works it out,
+ * so the two always agree. It stands on the steps, beside the title, in room the words never use, so an item with no run
+ * draws none and keeps no gap for it (item.css).
+ */
+function ItemStation({ id, runs }: { id: string; runs: readonly Assignment[] | null }) {
+  const mine = (runs ?? []).filter((a) => a.item === id);
+  const activity = useActivities(mine);
+  const worker = workersOf(runs ?? [], { seen: NONE_SEEN, activity, plain: true, name: (other) => other, on: new Set([id]) })[0];
+  const run = worker && mine.find((a) => a.id === worker.id);
+  return run ? (
+    <div className="item-station">
+      <Station place={worker.place} adapter={run.adapter} state={run.state} />
+    </div>
+  ) : null;
+}
+const NONE_SEEN: ReadonlySet<string> = new Set();

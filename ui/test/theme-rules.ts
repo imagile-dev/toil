@@ -29,6 +29,8 @@ const extOf = (path: string) => {
 /** Problems with one file in a theme folder, by its path inside the folder and its text (for CSS, JSON and SVG). */
 export function fileProblems(path: string, text: string | null): string[] {
   const ext = extOf(path);
+  // The one binary a theme may hold: the numbers of its 3D icons, which src/live-icons/model.ts reads and nothing can run.
+  if (path.split(/[\\/]/).join('/') === 'assets/3d/icons.bin') return [];
   if (!THEME_FILE_TYPES.has(ext)) return [`${path}: a theme holds only CSS, JSON and assets (${[...THEME_FILE_TYPES].join(', ')}), never script or anything else.`];
   if (text !== null && (ext === '.css' || ext === '.svg') && SCRIPT.test(text)) return [`${path}: holds something that runs script (${SCRIPT.exec(text)![0]}).`];
   return [];
@@ -44,13 +46,15 @@ export function selectorsOf(css: string): string[] {
     .filter((s) => !s.startsWith('@') && !/^(from|to|\d+(\.\d+)?%)(\s*,\s*(from|to|\d+(\.\d+)?%))*$/.test(s));
 }
 
-/** Problems with a theme's stylesheet: every selector scoped to `[data-theme="<name>"]`. */
+/** Problems with a theme's stylesheet: every selector scoped to `[data-theme="<name>"]`, and no blurred glass, which src/depth.css has no use for. */
 export function cssProblems(name: string, css: string): string[] {
   const out: string[] = [];
   const selectors = selectorsOf(css);
   if (!selectors.length) out.push('theme.css: has no rules.');
   const scope = `[data-theme="${name}"]`;
-  for (const s of selectors) for (const part of s.split(',')) if (!part.trim().startsWith(scope)) out.push(`theme.css: "${part.trim()}" isn't scoped to ${scope}.`);
+  // A comma inside :is(…) parts nothing: what is scoped in front of it is scoped for all of it.
+  for (const s of selectors) for (const part of s.split(/,(?![^(]*\))/)) if (!part.trim().startsWith(scope)) out.push(`theme.css: "${part.trim()}" isn't scoped to ${scope}.`);
+  if (/backdrop-filter\s*:/.test(stripComments(css))) out.push('theme.css: sets backdrop-filter. Depth is a solid side and a lit edge (src/depth.css), never blur.');
   return out;
 }
 
@@ -242,4 +246,18 @@ export function alignmentProblems(alignments: unknown): string[] {
     else if (JUDGEMENT.test(v as string)) out.push(`theme.json: alignments.values "${v as string}" judges a person; a rolled label never does.`);
   }
   return out;
+}
+
+/** WCAG 2.2 relative luminance and contrast ratio. */
+function luminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
 }

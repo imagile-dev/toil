@@ -13,7 +13,7 @@
  * An AI agent's answer that no person has confirmed reads as a suggestion, never as
  * a fact (#709): "Suggested" before the category, in grey, with the agent's reason
  * in the tooltip. That is a verdict the engine took from the agent, or, on a board
- * card, an answer of the agent's still waiting in Backlog, Sort (`suggestion`) for an
+ * card, an answer of the agent's still waiting in Backlog, Categories (`suggestion`) for an
  * item nothing else has decided. Once a person accepts it, it is their word and
  * reads like any other category.
  *
@@ -26,7 +26,7 @@
 
 import { Button, Focusable, Tooltip, TooltipTrigger } from 'react-aria-components';
 import type { ReactNode } from 'react';
-import type { AgentVerdict, Verdict } from '../../../src/core/classify/types.ts';
+import type { AgentVerdict, PersonSay, Verdict } from '../../../src/core/classify/types.ts';
 import { fromCode } from '../../../src/core/classify/code.ts';
 import { HELP, helpHref } from '../help.ts';
 import { NOT_SORTED, type WorkInsights } from '../model/work-insights.ts';
@@ -34,12 +34,17 @@ import './items-drawer.css';
 import './help.css';
 import { ExternalMark } from './external-link.tsx';
 
-/** How a verdict was reached, in the words a person would use. */
-export function decidedBy(source: Verdict['source']): string {
+/**
+ * How a verdict was reached, in the words a person would use. The record of what people said is this computer's own, so a
+ * say made in Toil UI is yours. One made at the terminal may be yours or an agent's with a shell, so it names only the
+ * terminal; one an AI agent recorded, or that somebody made in the tracker, says so, and one the record names no door for
+ * is only a person's.
+ */
+export function decidedBy(source: Verdict['source'], door?: PersonSay['via']): string {
   if (source === 'label' || source === 'field') return 'label';
   if (fromCode(source)) return 'the code';
   if (source === 'agent') return 'AI agent';
-  if (source === 'person') return 'person';
+  if (source === 'person') return door === 'api' ? 'set by you' : door === 'cli' ? 'set in the terminal' : door === 'mcp' ? 'set by an AI agent' : door === 'tracker' ? 'set in the tracker' : 'set by a person';
   if (source === 'unsure') return 'not decided';
   return 'rules';
 }
@@ -52,17 +57,17 @@ export function categoryHint(ins: WorkInsights, id: string | null): string {
 }
 
 /** The lines the tooltip shows for a category: its short form and name, its definition, and, for an item, how it was decided. */
-export function categoryTip(ins: WorkInsights, id: string | null, verdict?: Pick<Verdict, 'source' | 'reason'> | undefined): { title: string; definition: string; decided: string | null } {
+export function categoryTip(ins: WorkInsights, id: string | null, verdict?: Pick<Verdict, 'source' | 'reason'> | undefined, door?: PersonSay['via']): { title: string; definition: string; decided: string | null } {
   const c = id === null ? null : ins.definitions[id];
   const title = id === null ? NOT_SORTED : c ? `${c.short} (${c.name})` : id;
   const definition = id === null ? 'No rule, label or person has decided this one yet.' : (c?.definition ?? '');
-  const decided = verdict && id !== null ? (verdict.source === 'agent' ? `Suggested by your AI agent, not confirmed yet: ${verdict.reason} A person confirms it in Backlog, under Sort.` : `Decided by ${decidedBy(verdict.source)}: ${verdict.reason}`) : null;
+  const decided = verdict && id !== null ? (verdict.source === 'agent' ? `Suggested by your AI agent, not confirmed yet: ${verdict.reason} A person confirms it in Backlog, under Categories.` : verdict.source === 'person' ? (decidedBy('person', door) === 'set by you' ? verdict.reason.replace(/^A person chose /, 'You chose ') : verdict.reason) : `Decided by ${decidedBy(verdict.source)}: ${verdict.reason}`) : null;
   return { title, definition, decided };
 }
 
 /** The tooltip itself: the app's Tooltip, in the (i)'s own look, with the Read more link of the Work mix topic. */
-function Tip({ ins, id, verdict }: { ins: WorkInsights; id: string | null; verdict?: Pick<Verdict, 'source' | 'reason'> | undefined }) {
-  const t = categoryTip(ins, id, verdict);
+function Tip({ ins, id, verdict, door }: { ins: WorkInsights; id: string | null; verdict?: Pick<Verdict, 'source' | 'reason'> | undefined; door?: PersonSay['via'] }) {
+  const t = categoryTip(ins, id, verdict, door);
   return (
     <Tooltip className="help-tooltip cat-tip" offset={6} data-category-tip="">
       <strong className="cat-tip__title">{t.title}</strong>
@@ -100,7 +105,7 @@ export interface CategoryChipProps {
   skipTab?: boolean;
   /** Reclassify: makes the chip a button. Absent, it is display-only. */
   onPress?: () => void;
-  /** An AI agent's answer not yet accepted (Backlog, Sort), shown as a suggestion where nothing has decided the item. */
+  /** An AI agent's answer not yet accepted (Backlog, Categories), shown as a suggestion where nothing has decided the item. */
   suggestion?: Pick<AgentVerdict, 'category' | 'reason'> | undefined;
 }
 
@@ -118,7 +123,8 @@ export function CategoryChip({ ins, itemId, compact = false, skipTab = false, on
   const v = suggested ? { source: 'agent' as const, reason: suggested.reason } : verdict;
   const id = suggested ? suggested.category : (verdict?.category ?? null);
   const name = id === null ? NOT_SORTED : (ins.definitions[id]?.name ?? id);
-  const how = suggested ? 'suggested by your AI agent, not confirmed yet' : v ? `decided by ${decidedBy(v.source)}` : 'not decided';
+  const door = ins.doors?.[itemId];
+  const how = suggested ? 'suggested by your AI agent, not confirmed yet' : v ? (v.source === 'person' ? decidedBy('person', door) : `decided by ${decidedBy(v.source)}`) : 'not decided';
   const className = `cat-chip${id === null ? ' cat-chip--unsure' : ''}${suggested ? ' cat-chip--suggested' : ''}${compact ? ' cat-chip--compact' : ''}`;
   const face: ReactNode = suggested ? (
     <>
@@ -127,7 +133,7 @@ export function CategoryChip({ ins, itemId, compact = false, skipTab = false, on
   ) : (
     <>
       {name}
-      {id !== null && !compact && <span className="cat-chip__how"> · {decidedBy(v!.source)}</span>}
+      {id !== null && !compact && <span className="cat-chip__how"> · {decidedBy(v!.source, door)}</span>}
     </>
   );
   return (
@@ -143,7 +149,7 @@ export function CategoryChip({ ins, itemId, compact = false, skipTab = false, on
           </span>
         </Focusable>
       )}
-      <Tip ins={ins} id={id} verdict={v} />
+      <Tip ins={ins} id={id} verdict={v} door={door} />
     </TooltipTrigger>
   );
 }

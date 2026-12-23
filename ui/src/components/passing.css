@@ -1,0 +1,43 @@
+/* The bar at the foot of the window (passing.tsx). While it is there the window is that much shorter: what is fixed to
+   the foot stands on it, the page keeps room at its end, and a control reached by keyboard scrolls clear of it. Below a
+   panel or a dialog (z-index 30 and up), so a dialog covers it. */
+.passing { position: fixed; inset: auto 0 0; z-index: 29; padding-bottom: env(safe-area-inset-bottom); background: var(--surface); color: var(--ink); }
+.passing:not(:has(.notice, [data-passing-message])) { padding: 0; }
+.passing:has([data-passing-message]), :root:not([data-passing="under"]) .passing:has(.notice) { border-top: 1px solid var(--line); box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 0.12); }
+.passing__message { display: flex; justify-content: center; padding: 0.35rem 16px; }
+.passing__message > * { margin: 0; }
+.passing__message:not(:last-child) { border-bottom: 1px solid var(--line); }
+.passing__slot:has([data-passing-message]) + .notices .notice { border-top: 1px solid var(--line); }
+
+/* What a message looks like here: one line of words with its buttons after it, no box of its own inside the bar. */
+.passing .classify-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem 0.6rem; min-height: 44px; color: var(--ink); font-size: 0.9375rem; }
+.passing .board-notice { position: static; justify-content: center; max-width: 60rem; max-height: 50vh; overflow-y: auto; padding: 0; border: 0; background: none; }
+.passing .board-notice > p { flex: 0 1 auto; }
+.passing__message:has(.board-notice--blocked, .board-notice--failed, .board-notice--changed, .failure) { background: var(--tint-danger); }
+
+/* The agents that need you: the whole bar in the warning's tint. */
+.passing .notices:not(:empty), .passing .notices { padding: 0; }
+.passing .notices .notice { justify-content: center; padding: 0.35rem 16px; border-width: 0; border-radius: 0; }
+.passing .notices .notice__lines { flex: 0 1 auto; }
+
+:root[data-passing] { scroll-padding-bottom: calc(var(--passing-h, 0px) + 0.75rem); }
+:root main { padding-bottom: calc(3rem + var(--passing-room, 0px)); }
+:root[data-passing] .sync-card { bottom: calc(1rem + var(--passing-h, 0px)); }
+:root[data-passing] .picked-bar { bottom: calc(0.75rem + var(--passing-h, 0px)); }
+:root[data-passing] .talk-bubble.talk-bubble--sheet { bottom: var(--passing-h, 0px); }
+/* A panel that leaves no room beside it ends above the bar. What an agent asks is on that panel, so the notice about it waits. */
+:root[data-passing="under"] .toil-project-shell:not([data-wide-sidebar]) .item-drawer { bottom: var(--passing-h, 0px); }
+:root[data-passing="under"] .passing .notices { display: none; }
+:root[data-passing="under"] .passing:not(:has([data-passing-message])) { padding: 0; }
+
+@media (max-width: 599px) {
+  :root[data-passing] .sync-card { bottom: var(--passing-h, 0px); }
+  .passing .notices .notice__lines { justify-self: stretch; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .passing :is(.notice, [data-passing-message]) { animation: passing-in var(--dur-2) var(--ease-motion) both; }
+  :root:not([data-motion="reduced"]) .passing [data-leaving] { animation: passing-out var(--dur-2) ease-in both; }
+}
+@keyframes passing-in { from { opacity: 0; transform: translateY(0.5rem); } }
+@keyframes passing-out { to { opacity: 0; transform: translateY(0.5rem); } }

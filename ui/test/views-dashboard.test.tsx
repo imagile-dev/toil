@@ -95,7 +95,15 @@ describe('a dashboard', () => {
     // Typed into the bar and sent with Enter: the focused view opens with the question in it.
     await userEvent.type(within(askBar('checkout-web')).getByRole('textbox', { name: 'Your question' }), 'Should we cut scope?{Enter}');
     const chat = await screen.findByRole('dialog', { name: 'Ask about checkout-web' });
-    await waitFor(() => expect(chat.textContent).toMatch(/answers only its starter questions/));
+    await waitFor(() => expect(chat.textContent).toMatch(/can only answer the questions below/));
+    // What it can answer is one press away, right under the sentence, and an answer that isn't one claims no confidence and no usage.
+    const offer = await within(chat).findByRole('group', { name: 'Questions this sample can answer' });
+    expect(chat.textContent).not.toMatch(/How sure is this\?/);
+    expect(chat.querySelector('.log')!.textContent).not.toMatch(/of usage/);
+    const [first] = within(offer).getAllByRole('button');
+    await userEvent.click(first!);
+    await waitFor(() => expect(chat.querySelectorAll('.turn')).toHaveLength(2));
+    await waitFor(() => expect(chat.querySelectorAll('.turn')[1]!.textContent).toMatch(/How sure is this\?/));
     expect(within(chat).getByRole('textbox', { name: 'Your question' })).toHaveProperty('value', '');
   });
 });

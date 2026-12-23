@@ -212,7 +212,7 @@ describe('the event moments', () => {
     );
   }
 
-  it("say the plain word with the theme's beside it, hidden from screen readers, under a second each", async () => {
+  it("say the plain word with the theme's beside it, hidden from screen readers, up long enough to read and then gone", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(inTheme('crate', <Player moments={[SAMPLE_MOMENTS['item-done']]} />));
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: 'play' }));
@@ -220,6 +220,8 @@ describe('the event moments', () => {
     expect(card.getAttribute('aria-hidden')).toBe('true');
     expect(card.textContent).toContain('Signed off (Done)');
     expect(card.textContent).toContain('PAY-102 Store tokens in the vault');
+    act(() => vi.advanceTimersByTime(2000));
+    expect(document.querySelector('[data-moment]')).not.toBeNull();
     act(() => vi.advanceTimersByTime(1000));
     expect(document.querySelector('[data-moment]')).toBeNull();
   });

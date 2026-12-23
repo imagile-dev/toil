@@ -23,6 +23,7 @@ import { agentFailure } from './failure.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { InboxReader } from '../../src/assign/inbox.ts';
 import { NO_AGENT_DETAILS, NO_AGENT_FIX, NO_AGENT_NOTICE, type AdapterList, type AdapterOption, type Answer, type AnswerActivity, type AskExtra, type Starter } from '../../src/agent.ts';
 import type { AreaInfo, ConnectionsData } from '../../src/config.ts';
 import { GUIDE_MAX, GUIDE_REFUSAL, GUIDE_REFUSAL_FIX, looksLikeSecret, type GuideRequest } from '../../src/guide.ts';
@@ -66,6 +67,8 @@ export interface TaskRequest {
   /** The adapter's own session to pick up again, and where it says which session a run is. */
   resume?: string | null;
   onSession?(id: string): void;
+  /** What the person writes to the agent while it works; absent where nobody can. */
+  inbox?: InboxReader;
   signal: AbortSignal;
   onText(text: string): void;
   onActivity?(activity: Activity): void;
@@ -545,12 +548,12 @@ export class AgentHost implements Agent {
   }
 
   /** The adapters, for the Assign dialog: whether each can run here, and why it can't work in a sandboxed folder (implement and verify), or null when it can. */
-  adapterChoices(): Array<{ name: AdapterName; label: string; model: string | null; problem: string | null; sandbox: string | null; bare: string | null }> {
+  adapterChoices(): Array<{ name: AdapterName; label: string; model: string | null; problem: string | null; sandbox: string | null; bare: string | null; hears?: 'now' | 'turn' }> {
     const platform = this.o.platform ?? process.platform;
     return this.adapterOptions().options.map((a) => {
       const runtime = this.runtimes.find((r) => r.name === a.name);
       const sandbox = sandboxProblem(runtime, platform);
-      return { name: a.name as AdapterName, label: a.label, model: a.model, problem: a.problem, sandbox, bare: sandbox === null ? null : (runtime?.bare?.(platform) ?? null) };
+      return { name: a.name as AdapterName, label: a.label, model: a.model, problem: a.problem, sandbox, bare: sandbox === null ? null : (runtime?.bare?.(platform) ?? null), ...(runtime?.hears ? { hears: runtime.hears } : {}) };
     });
   }
 
@@ -723,6 +726,7 @@ export class AgentHost implements Agent {
         workspace: s.workspace,
         ...(s.resume ? { resume: s.resume } : {}),
         ...(s.onSession ? { onSession: s.onSession } : {}),
+        ...(s.inbox ? { inbox: s.inbox } : {}),
         dataDir: this.o.dataDir,
         // Only what this CLI needs: never toil's variables, GITHUB_TOKEN or CI tokens (env.ts). A task in a sandbox keeps its
         // temp files and tool caches in its own temp folder, the only place beside the worktree it may write.

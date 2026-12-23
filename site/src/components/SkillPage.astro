@@ -1,18 +1,26 @@
 ---
 // A page that is one file of the toil skill (skills/toil/<file>), rendered.
-// The hero's title and lead are the file's own heading and description; the
-// page adds a facts panel (slot "facts") and generated reference after the
-// body (the default slot), and nothing written here. A docs page takes its
+// The hero's title is the file's own heading, and its lead the file's
+// description, or the line data/docs-path.mjs keeps for a page whose
+// description is written for an agent. When the file opens by saying its
+// description again, more fully, the hero leaves it out. The page adds a facts
+// panel (slot "facts"), generated reference after the body (the default slot)
+// and, on a long page, its contents (OnThisPage), and nothing written here. A docs page takes its
 // breadcrumb and its previous and next links from the docs path
 // (data/docs-path.mjs); a page under another root (/connect/) names that root
 // and its own trail, and brings its own pager.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Layout from '../layouts/Layout.astro';
 import PageHero from './PageHero.astro';
 import Crumb from './Crumb.astro';
 import DocsCrumb from './DocsCrumb.astro';
 import DocsPager from './DocsPager.astro';
-import { docsPlace } from '../data/docs-path.mjs';
+import OnThisPage from './OnThisPage.astro';
+import { docsLeads, docsPlace } from '../data/docs-path.mjs';
+import { repeatsLead } from '../lib/doc-page.mjs';
 import { skillDoc } from '../lib/skill';
+import { skillDir } from '../lib/skill-pages.mjs';
 import { repoUrl, sitePath } from '../lib/url';
 
 interface Props {
@@ -22,62 +30,67 @@ interface Props {
   /** A root other than Docs, with the trail after it: `{ label: 'Connect', href: '/connect/' }` and `['Work tracking']`. */
   root?: { label: string; href: string };
   trail?: string[];
+  /** The hero's still, when it isn't the docs group's own. */
+  art?: string;
+  /** The docs index: its lists take the whole width, and need no contents list of their own. */
+  index?: boolean;
+  /** A page whose drawings need the whole container; its prose keeps its measure. */
+  wide?: boolean;
 }
 
-const { file, title, root, trail = [] } = Astro.props;
+const { file, title, root, trail = [], art, index = false, wide = false } = Astro.props;
 const doc = skillDoc(file);
 const name = title ?? doc.title;
 const Content = doc.Content;
 const hasFacts = Astro.slots.has('facts');
-const group = docsPlace(sitePath(Astro.url.pathname)).stop?.group.title;
+const path = sitePath(Astro.url.pathname);
+const place = docsPlace(path);
+const group = (place.stop ?? place.parent)?.group.title;
+const lead = docsLeads[path] ?? doc.description;
+// Only a description can say the opening again; a line written for this page never does.
+const said = !docsLeads[path] && repeatsLead(lead, readFileSync(join(skillDir, file), 'utf8'));
+// A page with nothing beside its text but its contents list is read in a narrower frame, so the two sit together in the middle.
+const read = !hasFacts && !index && !wide;
 const eyebrow = root ? [`<b>${root.label}</b>`, ...trail] : ['<b>Docs</b>', ...(group ? [group] : [])];
 ---
 
-<Layout title={name} description={doc.description}>
-  <PageHero eyebrow={eyebrow.join(' · ')} title={name} lead={doc.description}>
+<Layout title={name} description={lead}>
+  <PageHero eyebrow={eyebrow.join(' · ')} title={name} lead={said ? undefined : lead} art={art} still frame={read}>
     {root ? <Crumb steps={[root, ...trail.map((label) => ({ label })), { label: name }]} /> : <DocsCrumb name={name} />}
   </PageHero>
 
   <section class="section--tight">
-    <div class={`container doc${hasFacts ? '' : ' doc--wide'}`}>
-      {hasFacts && (
-        <aside class="doc__facts" data-reveal>
-          <slot name="facts" />
-          <p class="doc__source"><a href={`${repoUrl}/blob/main/skills/toil/${file}`}><code>skills/toil/{file}</code></a></p>
-        </aside>
-      )}
-      <article class="doc__body">
-        <slot name="before" />
-        <div class="skill-doc">
-          <Content />
-        </div>
-        <slot />
-        {!hasFacts && <p class="doc__source"><a href={`${repoUrl}/blob/main/skills/toil/${file}`}><code>skills/toil/{file}</code></a></p>}
-        {!root && <DocsPager />}
-      </article>
+    <div class:list={['container', { 'container--read': read, 'doc--index': index }]}>
+      <OnThisPage contents={!index}>
+        {hasFacts && (
+          <aside class="doc__facts" slot="aside">
+            <slot name="facts" />
+            <p class="doc__source"><a href={`${repoUrl}/blob/main/skills/toil/${file}`}><code>skills/toil/{file}</code></a></p>
+          </aside>
+        )}
+        <article class:list={['doc__body', { 'doc__body--wide': wide }]}>
+          <slot name="before" />
+          <div class="skill-doc">
+            <Content />
+          </div>
+          <slot />
+          {!hasFacts && <p class="doc__source"><a href={`${repoUrl}/blob/main/skills/toil/${file}`}><code>skills/toil/{file}</code></a></p>}
+          {!root && <DocsPager />}
+        </article>
+      </OnThisPage>
     </div>
   </section>
 </Layout>
 
 <style>
-  .doc { display: grid; gap: var(--space-lg); align-items: start; padding-block: var(--space-lg); }
-  .doc > * { min-width: 0; }
-
   .doc__facts { border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); padding: var(--space-md); }
   .doc__facts :global(dl) { display: grid; gap: var(--space-sm); }
-  .doc__facts :global(dt) { font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-faint); }
+  .doc__facts :global(dt) { font-family: var(--font-mono); font-size: var(--text-min); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-faint); }
   .doc__facts :global(dd) { margin: 0.2rem 0 0; color: var(--color-ink); font-size: var(--text-sm); overflow-wrap: anywhere; }
   .doc__facts :global(code) { color: var(--color-accent); }
-  .doc__source { margin-top: var(--space-sm); font-size: var(--text-xs); }
-  .doc__source a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted); }
-  .doc__source a:hover code { color: var(--color-accent); }
+  /* The generated lists carry their id on the section, so it is the section that stops clear of the header. */
+  .doc__body :global(section[id]) { scroll-margin-top: 72px; }
 
-  .doc__body { display: grid; gap: var(--space-lg); max-width: 72ch; }
-  .doc__body > * { min-width: 0; }
-
-  @media (min-width: 900px) {
-    .doc { grid-template-columns: 16rem minmax(0, 1fr); }
-    .doc--wide { grid-template-columns: minmax(0, 1fr); }
-    .doc__facts { position: sticky; top: 88px; }
-  }
+  .doc--index .doc__body { max-width: none; }
+  .doc--index :global(.skill-doc) { max-width: 72ch; }
 </style>

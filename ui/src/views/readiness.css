@@ -33,27 +33,61 @@
    word. `:root` outranks the frame a theme draws round a segmented control, and Team's pages use the same strip. */
 :root .segmented.backlog-sections { display: flex; flex-wrap: wrap; justify-self: stretch; gap: 0 0.25rem; margin: 0 0 1rem; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
 .backlog-sections .segmented__item { border-radius: 0; }
-.backlog-sections .segmented__item[aria-current="page"]::before { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; }
 .segmented__count { margin-inline-start: 0.35rem; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 /* On a phone the four sections are an even two by two, each cell the same width with its word at the same left edge, and
    each on a hairline of its own, so the marker under the one shown sits on a line in either row. */
 @media (max-width: 599px) {
   :root .segmented.backlog-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 0; }
+  /* In two rows there is no one line to slide along. */
+  .backlog-sections[data-tab-ink]::after { display: none; }
   .backlog-sections .segmented__item { justify-content: flex-start; width: 100%; }
   .backlog-sections .segmented__item::before { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 1px; background: var(--line); pointer-events: none; }
   .backlog-sections .segmented__item[aria-current="page"]::before { height: 2px; background: var(--accent); }
 }
-.backlog-section { display: grid; gap: 1rem; min-width: 0; }
-.backlog-section > * { margin-block: 0; }
-.backlog-section__also { margin: 0; }
+/* The page as one column: the heading with the way to the board at its end, the sections, what a section leads with, and
+   what it lists, all on the same two edges. The section's own box steps aside (display: contents), as do Rules' and Hidden
+   blockers' own, so every part keeps one rhythm whichever section it belongs to. */
+.backlog-frame { min-width: 0; }
+.backlog-page { display: grid; grid-template-columns: minmax(0, 1fr); }
+.backlog-page > * { min-width: 0; }
+/* When the records were read sits on the heading's own baseline, and the way to the board at the row's far end; on a phone
+   the source takes the next line, under both. */
+.backlog-page .view-head__row { align-items: baseline; justify-content: flex-start; row-gap: 0; }
+.backlog-page .view-head__row [data-open-board] { margin-inline-start: auto; }
+.backlog-source { margin: 0; }
+.backlog-source .info-trigger { margin-block: -0.5rem; vertical-align: middle; }
+@media (max-width: 599px) {
+  .backlog-page .view-head__row { align-items: center; }
+  .backlog-source { order: 1; flex-basis: 100%; }
+}
+.backlog-section, .backlog-section > :is(.readiness-rules, .hidden-blockers) { display: contents; }
+.backlog-page :is(.backlog-section, .readiness-rules, .hidden-blockers) > * { min-width: 0; margin-block: 0 1rem; order: 2; }
+.backlog-page .backlog-lead.backlog-lead { order: 0; }
+
+/* What a section leads with: one sentence, at the size of a heading since it is what to read first, a quiet line under
+   it, then its button and the menu with the rest. */
+.backlog-lead { display: grid; gap: 0.75rem; min-width: 0; }
+.backlog-lead > * { margin: 0; }
+.backlog-lead__words { display: grid; gap: 0.25rem; }
+.backlog-lead__line { margin: 0; font-size: 1.25rem; font-weight: 500; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.backlog-lead__line .info-trigger { margin-block: -0.25rem; vertical-align: middle; }
+.backlog-lead__note { margin: 0; max-width: 90ch; }
+.backlog-lead__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+/* While rows are picked, the bar at the foot of the window has the actions: these step back and keep their place. */
+.backlog-lead__actions[data-held] { visibility: hidden; }
+.backlog-lead__further { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.backlog-lead .bulk-result { margin: 0; }
+.lead-menu { min-width: 17rem; max-width: min(24rem, calc(100vw - 2rem)); }
+.menu-item.lead-menu__item { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.1rem; padding-block: 0.4rem; }
+.menu-item.lead-menu__item[data-disabled] { opacity: 0.55; cursor: default; }
+.lead-menu__text { display: grid; justify-items: start; gap: 0.1rem; }
+.lead-menu__label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.lead-menu__detail { font-size: 0.8125rem; }
 
 /* The tally on one line above the table (UI-11): each verdict a quiet button that filters the list to it. */
 .readiness-tally-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0.5rem 0; }
 .readiness-tally-line__item[aria-current="true"] { background: var(--tint-accent); border-color: var(--accent); }
 .readiness-tally-line__n { font-weight: 700; font-variant-numeric: tabular-nums; }
-.readiness-start { align-items: center; margin-top: 0.75rem; }
-.readiness-start .note { margin: 0; max-width: 60ch; }
-.readiness-filters { align-items: end; margin: 0.5rem 0 0.75rem; }
 .why-not { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.2rem; overflow-wrap: anywhere; }
 
 /* Ticket rules (#657): a group of their own under the five rows, set in behind a rule line so they never read as more of
@@ -77,22 +111,21 @@
   .readiness-row__action .btn, .readiness-standard__fix .btn { width: 100%; justify-content: center; }
   .readiness-standard__fix { display: grid; justify-content: stretch; }
 }
-.readiness-rules { margin: 0 0 1.5rem; }
-.readiness-rules ul { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.3rem; overflow-wrap: anywhere; }
+.readiness-rules ul { list-style: none; padding: 0; margin: 0; display: grid; overflow-wrap: anywhere; }
+.readiness-rules__lines > li { border-bottom: 1px solid var(--line); }
+.readiness-rules__lines > li:first-child { border-top: 1px solid var(--line); }
+/* The rule on the left and its figures on the right, on one edge down the list. */
+.readiness-rules__lines .btn__text { flex: 1 1 auto; }
+.readiness-rules__lines .btn__text, .readiness-rules__quiet { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.1rem 1rem; }
+.readiness-rules__quiet { margin: 0; min-height: 44px; align-items: center; padding-inline: 0.6rem 2.1rem; }
+.rule-line__name { min-width: 0; }
+.rule-line__figures { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .readiness-rule-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0 0 0.5rem; }
 .readiness-rules__lines .btn--row { width: 100%; min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
 .readiness-rules__lines .btn--row[aria-current="true"] { background: var(--raised); }
-.readiness-board { margin: 0 0 0.75rem; }
 /* A quiet button, so .btn would centre it: it starts on the rows' own left edge instead (#657). */
 .readiness-passing > summary { list-style: none; justify-content: flex-start; width: fit-content; margin-inline-start: -0.6rem; cursor: pointer; }
 .readiness-passing > summary::-webkit-details-marker { display: none; }
-/* What would start on one line (#657): "16 ready to start" and its Start button, the items one press in. */
-.readiness-slate__line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
-.readiness-slate__line h2 { margin: 0; }
-.readiness-slate__items { margin-top: 0.5rem; }
-.readiness-slate__items > summary { min-height: 44px; margin-inline-start: -0.6rem; padding-inline: 0.6rem; border-radius: var(--radius); }
-.readiness-slate .note { margin: 0.5rem 0 0; max-width: 60ch; }
-
 /* "Why not ready" as a figure with its sentences one press in: the reasons open under the figure, at the cell's width. */
 .cell-more.cell-more--block { display: block; margin: 0; }
 .cell-more--block > .why-not { margin-top: 0.35rem; }
@@ -106,8 +139,7 @@
 .readiness-row__by { white-space: normal; }
 .readiness-row__quote { margin: var(--space-2, 0.5rem) 0 0; padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem); background: var(--raised); border-radius: var(--radius); font-style: italic; overflow-wrap: anywhere; }
 .readiness-row__note { grid-column: 2 / -1; margin: 0; }
-.readiness-rules__check { margin: 0 0 var(--space-2, 0.5rem); }
-.find-refine { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 0.5rem); }
+.find-refine { display: inline-flex; align-items: center; gap: var(--space-2, 0.5rem); }
 .find-refine__note { flex-basis: 100%; }
 
 /* A small badge for what an AI agent read, not code (#657): the Rules section's "AI agent's reading", and the item page's short tag when Toil UI kept a verdict as unsure. Filled, never a side stroke. */
@@ -120,8 +152,22 @@ h2 .rule-badge { font-size: 0.75rem; }
 .backlog-toolbar__count { margin: 0; font-variant-numeric: tabular-nums; }
 .backlog-toolbar__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; min-width: 0; }
 .backlog-toolbar .filter-bar, .backlog-toolbar .readiness-tally-line { margin: 0; }
-/* The started items' toggle under the list: a quiet button set in from the row edge by its own padding, no box. */
+/* The (i)'s circle, not the clear space around it, ends on the table's edge. */
+.backlog-toolbar .readiness-tally-line > .info-trigger { justify-content: flex-end; padding-inline-end: 0; }
+/* The count beside it says what the list is, so the list's own name is for a screen reader only. */
+.backlog-section > .panel--open h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 599px) {
+  .backlog-toolbar .readiness-tally-line { gap: 0; }
+  /* The (i) ends the row above, where there is always room, so it never takes a line of its own. */
+  .backlog-toolbar__controls { position: relative; width: 100%; }
+  .backlog-toolbar .filter-bar { flex: 1 0 100%; padding-inline-end: 3rem; }
+  .backlog-toolbar .readiness-tally-line > .info-trigger { position: absolute; top: 0; right: 0; }
+  .backlog-toolbar .readiness-tally-line__item.btn { padding-inline: 0.25rem; }
+  .backlog-toolbar .readiness-tally-line__item.btn:first-child { padding-inline-start: 0; }
+}
+/* The started items' toggle under the list: a quiet button with no box, its words on the table's edge. */
 .backlog-started { margin: 0.5rem 0 0; }
+.backlog-started > .btn.btn--quiet { padding-inline-start: 0; }
 
 /* The item a row is about: a quiet button to its page in the app, so its key is the muted mono every key is, not link blue. */
 /* `:root` so a theme's size for a small button (Crate's 13px) doesn't shrink the row's own words below its other cells. */
@@ -132,51 +178,59 @@ h2 .rule-badge { font-size: 0.75rem; }
 .readiness-list .backlog-open { min-width: 32px; padding: 0 0.4rem; color: var(--muted); }
 /* "Why not ready" is plain words with a disclosure's chevron, not a dotted link: pressing it opens the reasons under it. */
 .cell-more.cell-more--block > summary { display: inline-flex; align-items: center; gap: 0.35rem; width: fit-content; max-width: 100%; color: var(--ink); text-decoration: none; border-radius: var(--radius); padding-inline-end: 0.25rem; }
+/* Where the words run to two lines, the chevron stays level with the first. */
+.readiness-list .cell-more--block > summary { align-items: flex-start; }
+.readiness-list .cell-more--block > summary > span { min-width: 0; }
+.readiness-list .cell-more--block > summary .disclosure-chevron { margin-block-start: 0.22rem; }
 .cell-more--block > summary .disclosure-chevron { margin-inline-start: -0.1rem; }
 .cell-more--block > .disclosure-body, .cell-more--block > .why-not { margin-inline-start: 1.35rem; }
 
-/* The Ready check's rows on a phone (#709): two lines each, the item on the first, and its verdict, why, assignee and
-   status run on under it, spaced apart, instead of four labelled lines. No separator glyph: where the line wraps, a dot
-   would start the next line. The words say what each is (the verdict is a word, the why names a check, the status is
-   the tracker's own), so the labels go. */
-@container l-table (max-width: 28rem) {
-  .l-table.readiness-list tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 1rem; }
-  .l-table.readiness-list tr > th[role="rowheader"] { flex: 1 0 100%; }
-  .l-table.readiness-list tr > td { display: inline-flex; align-items: baseline; width: auto; max-width: 100%; padding: 0; font-size: 0.8125rem; color: var(--muted); }
-  .l-table.readiness-list tr > td .l-table__label { display: none; }
-  .l-table.readiness-list .verdict-text { color: var(--ink); }
-  /* Who and the status start a line of their own on every row, not only where "why" is long enough to push them there: an
-     empty full-width break between the two pairs (its negative margin takes back the row gap the extra line would add). */
-  .l-table.readiness-list tr::after { content: ""; flex-basis: 100%; height: 0; margin-top: -0.15rem; order: 1; }
-  .l-table.readiness-list tr > td:nth-child(n + 4) { order: 2; }
-  /* The chevron stays at the row's trailing edge, level with the item's title, as on a wide page. */
-  .l-table.readiness-list tr > td.l-table__actions { display: block; position: absolute; top: 0.35rem; right: 0; width: auto; }
-  .l-table.readiness-list tr > th[role="rowheader"] { padding-right: 2.5rem; }
-  /* An open "why" takes the row's width, so its reasons read as a list under the line, not squeezed beside the status. */
-  .l-table.readiness-list tr > td:has(details[open]) { flex-basis: 100%; }
-}
+/* The list's columns keep their width whatever a row holds or opens, so opening "Why not ready" moves nothing but the rows
+   under it. The item takes what the rest leave. */
+.readiness-list table { table-layout: fixed; }
+.readiness-list th[role="columnheader"] { vertical-align: middle; }
+.readiness-list td, .readiness-list tbody th.col-item { vertical-align: top; }
+/* Every cell's first line sits level with the item's own, which is a button 32px tall. */
+.readiness-list td { font-size: 0.875rem; }
+.readiness-list td:is(.col-verdict, .col-why, .col-assignee, .col-status) > .l-table__value { display: block; padding-block: 0.35rem; line-height: 1.5; }
+.readiness-list .col-verdict { width: 18%; }
+.readiness-list .col-why { width: 23%; }
+.readiness-list .col-assignee { width: 12%; }
+.readiness-list .col-status { width: 12%; }
+.readiness-list th.l-table__actions, .readiness-list td.l-table__actions { width: 2.75rem; }
+.readiness-list tbody tr:last-child > * { border-bottom: 0; }
+.readiness-list .btn.backlog-item { white-space: normal; text-align: start; }
 
-/* The Ready check as a funnel: four steps, one row each, its name, what it holds and at most one action, on hairlines
-   like the list under it (ui/DESIGN.md): no box, no colour but a status's. On a phone each step stacks, the action under
-   its words. */
-.funnel { display: grid; gap: 0.5rem; min-width: 0; }
-.funnel__steps { list-style: none; margin: 0; padding: 0; display: grid; container-type: inline-size; container-name: funnel; }
-.funnel__step { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; min-height: 44px; padding: 0.35rem 0; border-bottom: 1px solid var(--line); font-size: 0.875rem; }
-.funnel__step:first-child { border-top: 1px solid var(--line); }
-.funnel__name { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 500; }
-.funnel__figure { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.funnel__action { display: inline-flex; justify-self: end; align-items: center; gap: 0.5rem; }
-.funnel__pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.funnel__action .find-refine { justify-content: flex-end; }
-@container funnel (max-width: 36rem) {
-  /* One column: the step's name, its words, then its action, so a long action never squeezes the name (a wider
-     theme face made "Checked" overflow beside "Find items to refine"). */
-  .funnel__step { grid-template-columns: minmax(0, 1fr); padding: 0.5rem 0; }
-  .funnel__name { grid-column: 1; }
-  .funnel__figure { grid-column: 1; grid-row: 2; }
-  .funnel__action { grid-column: 1; grid-row: 3; justify-self: start; flex-wrap: wrap; }
-  .funnel__action .find-refine { justify-content: flex-start; }
-  .funnel__action:empty { display: none; }
+/* Narrower than its columns need, each row stacks: the item across the top, then its four facts two by two on one grid, so
+   every verdict, status, name and reason starts on the same edge down the list. Opened, the reasons run the row's width
+   under their own line. The words say what each is, so the labels go. */
+@container l-table (max-width: 52rem) {
+  .l-table.readiness-list table, .l-table.readiness-list tbody { display: block; width: 100%; }
+  .l-table.readiness-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .l-table.readiness-list tr { position: relative; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 0.35rem 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .l-table.readiness-list tr > * { display: block; width: auto; min-width: 0; padding: 0; border: 0; }
+  .l-table.readiness-list tr > th.col-item { grid-column: 1 / -1; padding-inline-end: 2.75rem; font-weight: 400; }
+  .l-table.readiness-list td > .l-table__value { padding-block: 0; }
+  .l-table.readiness-list tr > td .l-table__label { display: none; }
+  .l-table.readiness-list .col-verdict { grid-area: 2 / 1; }
+  .l-table.readiness-list .col-status { grid-area: 2 / 2; }
+  .l-table.readiness-list .col-assignee { grid-area: 3 / 1; color: var(--muted); }
+  .l-table.readiness-list .col-why { grid-area: 3 / 2; }
+  .l-table.readiness-list .col-why .why-not { margin-inline-start: calc(-135% - 0.75rem); padding-block: 0.25rem; }
+  .l-table.readiness-list tr > td.l-table__actions { position: absolute; top: 0.6rem; right: 0; }
+  .l-table.readiness-list .col-verdict .state-button { white-space: nowrap; }
+  .l-table.readiness-list .col-why .rule-badge { white-space: normal; }
+  .l-table.readiness-list tr:last-child { border-bottom: 0; }
+  .l-table.readiness-list--pick tr { padding-inline-start: 2.25rem; }
+  .l-table.readiness-list--pick tr > td.pick-cell { position: absolute; top: 0.6rem; left: 0; }
+}
+/* On a phone the verdict takes more of the row, and in a wide face its chip may take two lines. */
+@container l-table (max-width: 24rem) {
+  .l-table.readiness-list tr { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 0.5rem; }
+  .l-table.readiness-list .col-why .why-not { margin-inline-start: calc(-150% - 0.5rem); }
+  .l-table.readiness-list--pick tr { padding-inline-start: 2rem; }
+  .l-table.readiness-list .col-verdict .state-button { white-space: normal; text-align: start; }
+  .l-table.readiness-list .cell-more--block > summary { padding-inline-end: 0; }
 }
 
 /* The label as a person types it in a tracker: the mono face keys and code use, on the raised surface, no colour. */
@@ -186,15 +240,13 @@ h2 .rule-badge { font-size: 0.75rem; }
 .verdict-cell { display: inline-grid; gap: 0.1rem; }
 .handed-off { color: var(--muted); font-size: 0.8125rem; }
 
-/* The pick column: a narrow first column of checkboxes, the list's own way to pick rows. */
-.readiness-list .pick-cell { width: 2.75rem; padding-inline-end: 0; }
-.pick-box { min-height: 32px; }
-@container l-table (max-width: 28rem) {
-  .l-table.readiness-list--pick tr > td.pick-cell { display: block; position: absolute; top: 0.2rem; left: 0; width: auto; padding: 0; }
-  .l-table.readiness-list--pick tr > th[role="rowheader"] { padding-left: 2.25rem; }
-  .l-table.readiness-list--pick tr > td:nth-child(n + 4) { order: 0; }
-  .l-table.readiness-list--pick tr > td:nth-child(n + 5) { order: 2; }
-}
+/* The pick column: a narrow first column of checkboxes, each level with its row's first line. A row that can't be picked
+   keeps its box, drawn off, and says why. */
+.readiness-list .pick-cell { width: 2.5rem; padding-inline-end: 0; }
+.readiness-list .pick-box { min-height: 32px; }
+.pick-box--off { cursor: help; border-radius: var(--radius); }
+[data-theme] .pick-box--off .box { border-color: var(--line); background: var(--surface); opacity: 0.6; }
+.pick-box--off:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* What the picked items get: one bar that stays in view at the foot of the window while the list scrolls, the one place
    a shadow is allowed, since it floats over the rows. */
@@ -202,9 +254,10 @@ h2 .rule-badge { font-size: 0.75rem; }
 .picked-bar:empty { display: none; }
 .picked-bar__line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
 .picked-bar__count { font-weight: 500; font-variant-numeric: tabular-nums; }
+.picked-bar__clear { margin-inline-end: auto; }
 .picked-bar__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 
-/* What a press for many items came to: in the page's flow under the funnel, never over the list or the picked bar. */
+/* What a press for many items came to: in the page's flow under its sentence, never over the list or the picked bar. */
 .bulk-result { display: grid; gap: 0.35rem; margin: 0.5rem 0 0.75rem; }
 .bulk-result__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0; }
 .bulk-result__items { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
@@ -212,22 +265,22 @@ h2 .rule-badge { font-size: 0.75rem; }
 .bulk-result__why .bulk-result__items { margin-top: 0.35rem; }
 .bulk-result__why .bulk-result__items li { display: grid; justify-content: start; gap: 0.1rem; }
 
-/* A row whose Refine waits on the person: the step that opens its run, a small button under the verdict. */
-.verdict-cell .refine-wait { justify-self: start; margin-top: 0.25rem; }
+/* Where an item stands with an AI agent, under its verdict: the status chip the panel draws, with the edge and the reach
+   everything pressable has. */
+[data-theme] .assign-state.state-button { position: relative; justify-self: start; border-color: color-mix(in srgb, currentColor 55%, transparent); text-decoration: none; cursor: pointer; white-space: normal; }
+[data-theme] .assign-state.state-button:hover { border-color: currentColor; background: color-mix(in srgb, currentColor 22%, var(--raised)); }
+.state-button::after { content: ""; position: absolute; inset: -4px 0; }
+.state-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.verdict-cell .state-button { margin-top: 0.2rem; }
 
-/* The list as a place Pick from the list lands on: focused without a ring, since the rows hold the next stop. */
+/* The list as a place Pick items to refine lands on: focused without a ring, since the rows hold the next stop. */
+.backlog-list { scroll-margin-top: 5rem; }
 .backlog-list:focus { outline: none; }
 .backlog-list:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: 4px; border-radius: var(--radius); }
 
 /* The label screen: what goes to which item, one line each, the commands one press in. */
 .label-confirm { display: grid; gap: 0.75rem; }
 .label-confirm__what { margin: 0; }
+.label-confirm__table tbody > tr > * { height: 2rem; padding-block: 0; vertical-align: middle; }
 .label-confirm__table th:nth-child(1) { width: 8rem; }
 .label-confirm__table th:nth-child(3) { width: 40%; }
-/* The Handed off step's menu sits in its row, after its action, not in a card's corner. */
-.funnel__action .card-menu__trigger { position: static; }
-/* The ready items an AI agent already has, by where each stands: a line of its own under Ready's figure (#709). */
-.funnel__further { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; color: var(--muted); }
-/* What the stage's last press came to, across the whole row under it (Refine's under Needs more detail, Plan's under Ready). */
-.funnel__below { grid-column: 1 / -1; min-width: 0; }
-.funnel__below .bulk-result { margin: 0.25rem 0 0.5rem; }

@@ -67,8 +67,8 @@ export const lanes: MapLane[] = [
     id: 'ci',
     title: 'CI/CD',
     nodes: [
-      node('env vars', 'Env vars', '/docs/core/#configuration', 'Every connection set from the environment'),
-      node('JSON', 'The JSON envelope', '/docs/core/#the-envelope-and-errors', 'One envelope shape from every command'),
+      node('env vars', 'Set up with no config file', '/docs/core/#configuration', 'Every connection set from environment variables'),
+      node('JSON', 'What every answer looks like', '/docs/core/#the-envelope-and-errors', 'The same JSON from every command'),
     ],
   },
 ];

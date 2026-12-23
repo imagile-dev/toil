@@ -54,7 +54,7 @@ export function ItemsDrawer({ spec }: { spec: string }) {
   }, [ins, spec]);
   useEffect(() => {
     // Focus lands on the heading when the list opens, not each time an item drawer closes back onto it.
-    if (!currentQuery().has('item')) heading.current?.focus();
+    if (!currentQuery().has('item')) heading.current?.focus({ preventScroll: true });
   }, [spec]);
 
   const head = (

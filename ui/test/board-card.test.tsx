@@ -52,8 +52,23 @@ describe("the category on a card, when an AI agent suggested it", () => {
     expect(chip.getAttribute('aria-label')).toBe('Feature, suggested by your AI agent, not confirmed yet');
     expect(chip.closest('button, a')).toBeNull();
     expect(categoryTip(ins, 'feature', { source: 'agent', reason: 'It adds a new checkout step.' }).decided).toBe(
-      'Suggested by your AI agent, not confirmed yet: It adds a new checkout step. A person confirms it in Backlog, under Sort.',
+      'Suggested by your AI agent, not confirmed yet: It adds a new checkout step. A person confirms it in Backlog, under Categories.',
     );
+  });
+
+  it('says who set a category, and "you" only for what was set in Toil UI', () => {
+    const say = (via?: 'cli' | 'mcp' | 'api' | 'tracker') => {
+      const ins = { ...insightsWith(verdict('c:9', 'feature', 'person', 'A person chose Feature: it adds a screen.')), doors: { 'c:9': via } } as WorkInsights;
+      const { container } = render(<CategoryChip ins={ins} itemId="c:9" />);
+      return { face: container.querySelector('.cat-chip')!.textContent, tip: categoryTip(ins, 'feature', ins.verdicts.get('c:9'), via).decided };
+    };
+    expect(say('api')).toEqual({ face: 'Feature · set by you', tip: 'You chose Feature: it adds a screen.' });
+    // An agent with a shell can run the terminal's command too, so it is never called "you".
+    expect(say('cli').face).toBe('Feature · set in the terminal');
+    expect(say('mcp').face).toBe('Feature · set by an AI agent');
+    expect(say('tracker').face).toBe('Feature · set in the tracker');
+    // The record names no door: a person set it, and nobody here says which one.
+    expect(say()).toEqual({ face: 'Feature · set by a person', tip: 'A person chose Feature: it adds a screen.' });
   });
 
   it('reads a verdict the engine took from the agent as a suggestion too', () => {
@@ -69,7 +84,7 @@ describe("the category on a card, when an AI agent suggested it", () => {
       const chip = container.querySelector<HTMLElement>('.cat-chip')!;
       expect(chip.textContent).toBe('Keep the lights on');
       expect(chip.classList.contains('cat-chip--suggested')).toBe(false);
-      expect(chip.getAttribute('aria-label')).toMatch(/^Keep the lights on, decided by /);
+      expect(chip.getAttribute('aria-label')).toMatch(source === 'person' ? /^Keep the lights on, set by a person$/ : /^Keep the lights on, decided by /);
     }
   });
 });
@@ -92,7 +107,7 @@ describe('a board card', () => {
     expect(document.querySelectorAll('.board li.card .card-foot .insight-chips')).toHaveLength(0);
   });
 
-  it("shows the AI agent's answers from Backlog, Sort as suggestions, display-only, until a person accepts them", async () => {
+  it("shows the AI agent's answers from Backlog, Categories as suggestions, display-only, until a person accepts them", async () => {
     window.location.hash = `${TEAM}/command-center/sort`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} classify={fixtureClassify()} now={FIXTURE_NOW} preview />);
     await until('[data-row]');

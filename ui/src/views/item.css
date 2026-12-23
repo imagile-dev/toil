@@ -1,0 +1,49 @@
+/* One item's page: its title with its key beside it, where an AI agent's run stands as a picture, then what it says and
+   what is known about it as headings with room between them. Only the AI agents steps keep a box: they are what you act on. */
+
+.item-page { container-type: inline-size; min-width: 0; }
+.item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1.5rem; margin-bottom: 1rem; }
+.item-head .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; }
+.item-head .reclassify__anchor { display: inline-flex; }
+.item-head__words { min-width: 0; flex: 1 1 auto; }
+.item-key { font-family: var(--font-mono); font-size: 0.875rem; font-weight: 400; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+
+/* The picture stands on the steps' top edge, at the end of the main column, and rises beside the title. It takes no room
+   of its own: the words keep clear of its width whether or not there is a run to draw, so starting one moves nothing, and
+   an item nobody has started on has no gap where its picture would be. */
+.item-stands { position: relative; min-width: 0; }
+.item-station { display: none; }
+@container (min-width: 48rem) {
+  .item-head__words { padding-inline-end: 13rem; }
+  .item-station { display: block; position: absolute; inset-inline-end: 0; bottom: calc(100% - 3.4rem); pointer-events: none; }
+  .item-station > * { zoom: 0.8; }
+}
+@container (min-width: 62rem) {
+  .item-head__words { padding-inline-end: 35.5rem; }
+}
+
+.item-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+.item-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; align-content: start; min-width: 0; }
+@container (min-width: 62rem) {
+  .item-columns { grid-template-columns: minmax(0, 1fr) 20rem; gap: 2.5rem; }
+}
+
+.item-section, .item-fields { display: grid; gap: 0.6rem; align-content: start; min-width: 0; margin: 0; }
+.item-section h3 { margin: 0.5rem 0 0; font-size: 0.9375rem; }
+.item-section h2, .item-fields h2 { margin: 0; }
+.item-page .item-agents { margin: 0; }
+/* The steps' heading sits level with Fields', whose row is as tall as its button. */
+.item-page .item-agents > h2 { display: flex; align-items: center; min-height: 2rem; }
+.item-page .edit-head { margin: 0; }
+
+.item-says__text { display: grid; gap: 0.5rem; max-width: 46rem; line-height: 1.55; overflow-wrap: anywhere; }
+.item-says__text p { margin: 0; }
+.item-says__text ul { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: 0.25rem; }
+.item-says__head { font-weight: 600; }
+/* Folded after about six lines, the last of them fading, so it is plain that there is more. */
+.item-says__text[data-folded] { max-height: 9.3rem; overflow: hidden; mask-image: linear-gradient(to bottom, #000 65%, transparent); }
+.item-says__more { justify-self: start; margin-inline-start: -0.6rem; }
+
+/* The gap between sections is the grid's alone. */
+.item-page :is(.insights-panel, .duplicates-panel, .readiness-panel, .item-agents) { margin-bottom: 0; }
+.item-page .item-head { padding-top: 0.5rem; }

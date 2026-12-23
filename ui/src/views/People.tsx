@@ -41,6 +41,7 @@ import { useAddress, useWorkInsights } from '../insights-data.ts';
 import { PERSON_MIX_DIMENSIONS } from '../model/lanes.ts';
 import { PersonMix } from './person-mix.tsx';
 import './lanes.css';
+import './standup.css';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const calendarDays = (n: number) => `${round1(n)} ${round1(n) === 1 ? 'day' : 'days'}`;
@@ -73,6 +74,10 @@ export function People() {
             {toilProject.name}
           </NavButton>
         </p>
+        {/* The one thing to read first (#697): the work nobody has, and the reviews that wait. */}
+        <p className="standup-lead" data-people-lead="">
+          {peopleLead(view, readParts(toilProject))}
+        </p>
         <p className="lede">
           {view.people.length
             ? `${[humans ? count(humans, 'person', 'people') : '', agents ? count(agents, 'agent') : ''].filter(Boolean).join(' and ')}${view.unmapped.length ? `, and ${count(view.unmapped.length, 'account')} not matched to anyone` : ''}.`
@@ -99,7 +104,7 @@ export function People() {
         <h2 id="team" className="sr-only">
           Team figures
         </h2>
-        <TeamStrip view={view} />
+        <TeamStrip view={view} read={readParts(toilProject)} />
       </section>
 
       {view.people.length > 0 && (
@@ -213,12 +218,33 @@ function EditButton({ href, children }: { href: string; children: string }) {
   );
 }
 
+/** A figure, or a dash read aloud as "not read yet" where nothing was read (principle 12): a zero is only ever a count. */
+function TeamFigure({ n, read }: { n: number; read: boolean }) {
+  return <span className="team-figure">{read || n ? n : <Dash what="not read yet" />}</span>;
+}
+
+/**
+ * What needs someone, in one sentence: work in the sprint with nobody on it, anyone over the limit, then the reviews that
+ * wait. With nothing to say it claims only what was read, and names what wasn't (principle 12).
+ */
+export function peopleLead(view: ReturnType<typeof people>, read: { work: boolean; prs: boolean }): string {
+  const { wip, reviewQueue, unassigned } = view.team;
+  const alone = unassigned?.items.length ?? 0;
+  const parts: string[] = [];
+  if (alone) parts.push(`${count(alone, 'item')} this sprint ${alone === 1 ? 'has' : 'have'} nobody on ${alone === 1 ? 'it' : 'them'}`);
+  if (wip.over.length) parts.push(`${count(wip.over.length, 'person is', 'people are')} over the limit`);
+  if (reviewQueue.length) parts.push(count(reviewQueue.length, 'code review waits', 'code reviews wait'));
+  if (parts.length) return `${parts.length > 1 ? `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}` : parts[0]}.`;
+  const work = !read.work ? 'The work items are not read yet' : unassigned ? 'Every item this sprint has someone on it' : `${count(wip.total, 'item is', 'items are')} in progress`;
+  return `${work}, and ${read.prs ? 'no code review waits' : 'the code reviews are not read yet'}.`;
+}
+
 /**
  * The team's three figures as one row under a hairline, each a label and its number, with the control it has (the pencil
  * that sets the limit, the longest-waiting code review, the unassigned items) beside it and one muted line under it.
  * Figures in a row, not three boxes each holding something different (DESIGN.md).
  */
-function TeamStrip({ view }: { view: ReturnType<typeof people> }) {
+function TeamStrip({ view, read }: { view: ReturnType<typeof people>; read: { work: boolean; prs: boolean } }) {
   const { wip, reviewQueue, unassigned } = view.team;
   const oldest = reviewQueue[0];
   return (
@@ -226,12 +252,14 @@ function TeamStrip({ view }: { view: ReturnType<typeof people> }) {
       <li className="team-tile" data-team-figure="wip">
         <div className="team-tile__line">
           <h3>Work in progress</h3>{' '}
-          <span className="team-figure">{wip.total}</span>
+          <TeamFigure n={wip.total} read={read.work} />
           {/* The pencil sets the limit the line under it names (#417). */}
           <EditButton href={toilProjectEditHref(view.toilProject, 'wip')}>Edit limit</EditButton>
         </div>
         <p className="note">
-          {wip.limit === null ? (
+          {!read.work ? (
+            <>The work items are not read yet.</>
+          ) : wip.limit === null ? (
             <>No limit is set in the Toil project.</>
           ) : wip.over.length ? (
             <>
@@ -245,15 +273,17 @@ function TeamStrip({ view }: { view: ReturnType<typeof people> }) {
       <li className="team-tile" data-team-figure="reviews">
         <div className="team-tile__line">
           <h3>Review queue</h3>{' '}
-          <span className="team-figure">{reviewQueue.length}</span>
+          <TeamFigure n={reviewQueue.length} read={read.prs} />
         </div>
         <p className="note">
           {oldest ? (
             <>
               Code reviews waiting. Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
             </>
-          ) : (
+          ) : read.prs ? (
             'No open code review waits on a reviewer.'
+          ) : (
+            'The code reviews are not read yet.'
           )}
         </p>
       </li>

@@ -11,8 +11,14 @@
  * is rejected. The CLI gets an explicit environment, the allowlist in env.ts,
  * rather than inheriting Toil UI's. The system message is replaced with Toil UI's. Options checked
  * against the SDK's types.d.ts at 1.0.16.
+ *
+ * A person's message to a working run (#697) is sent with `mode: 'immediate'`, which steers the turn under way;
+ * a `user.message` event carrying the id `send` returned says the agent has it. `sendAndWait` settles at the first
+ * `session.idle` whatever was sent since, so a message still unread then is waited for apart. The interoffice
+ * envelope comes back signed, for once.
  */
 
+import type { InboxReader } from '../../src/assign/inbox.ts';
 import type { PremiumQuota } from '../../src/model-usage.ts';
 import type { Runtime, UsageReport } from './runtime.ts';
 
@@ -21,6 +27,8 @@ interface CopilotSession {
   /** Every session event, whatever its name (`session.on(handler)` at 1.0.16). */
   on(handler: (e: { type?: string; id?: string; data?: Record<string, unknown> }) => void): () => void;
   sendAndWait(options: { prompt: string }, timeout?: number): Promise<{ data?: { content?: string } } | undefined>;
+  /** Resolves with the message's id once it is queued. */
+  send(options: { prompt: string; mode?: 'enqueue' | 'immediate' }): Promise<string>;
   abort(): Promise<void>;
   disconnect(): Promise<void>;
 }
@@ -39,6 +47,9 @@ interface CopilotSdk {
 
 /** How long one question may take before the adapter gives up waiting (Bounds). */
 export const COPILOT_TIMEOUT_MS = 10 * 60_000;
+
+/** How long a run that has answered waits for a late message to be taken up, with nothing heard, before it ends without it. */
+export const COPILOT_LATE_MS = 20_000;
 
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
 
@@ -70,6 +81,94 @@ export function premiumQuota(result: unknown): PremiumQuota | null {
   return { unlimited, entitlement: unlimited ? null : entitlement, remaining: unlimited || entitlement === null || used === undefined ? null : Math.max(0, entitlement - used), resetDate: typeof snap.resetDate === 'string' ? snap.resetDate : null };
 }
 
+type Reply = { data?: { content?: string } } | undefined;
+
+/** One run a person can write to: the prompt sent as ever, each message steered in as it arrives, and no end while one is still on its way. */
+async function talked(session: CopilotSession, prompt: string, inbox: InboxReader, signal: AbortSignal): Promise<Reply> {
+  // Sent and not yet read, by the id `send` gave it; and the ids the session has named, since either may come first.
+  const sent = new Map<string, string>();
+  const named = new Set<string>();
+  const run: { idle: boolean; over: boolean; sending: number; written: boolean; failed: Error | null; reply: Reply; wake: () => void } = { idle: false, over: false, sending: 0, written: false, failed: null, reply: undefined, wake: () => undefined };
+  const settle = () => {
+    for (const [message, id] of [...sent]) {
+      if (!named.has(message)) continue;
+      sent.delete(message);
+      inbox.read([id]);
+    }
+  };
+  const wake = () => run.wake();
+  const offs = [
+    session.on('user.message', (e) => {
+      // Taken into the turn under way, or the first of a turn of its own: either way that turn's end is still to come.
+      run.idle = false;
+      if (typeof e.data?.messageId === 'string') named.add(e.data.messageId);
+      settle();
+      wake();
+    }),
+    session.on('assistant.message', (e) => {
+      if (e.data?.content) run.reply = e as Reply;
+    }),
+    session.on('session.idle', () => {
+      run.idle = true;
+      wake();
+    }),
+    session.on('session.error', (e) => {
+      run.failed = new Error(String(e.data?.message ?? 'no message'));
+      wake();
+    }),
+  ];
+  let end!: () => void;
+  const ended = new Promise<void>((done) => (end = done));
+  const deliver = async () => {
+    for (;;) {
+      await Promise.race([inbox.arrived(), ended]);
+      if (run.over) return;
+      const taken = inbox.take();
+      if (!taken.length) return;
+      run.written = true;
+      // One at a time, so messages arrive in the order they were written.
+      for (const m of taken) {
+        run.sending++;
+        try {
+          const id = await session.send({ prompt: m.text, mode: 'immediate' });
+          if (typeof id === 'string' && id) sent.set(id, m.id);
+          // No id to follow it by: the session took it, which is all it will say.
+          else inbox.read([m.id]);
+          settle();
+        } catch {
+          // It stays unread, so it is missed and the card says so; the run itself is no worse for it.
+        } finally {
+          run.sending--;
+          wake();
+        }
+      }
+    }
+  };
+  void deliver();
+  signal.addEventListener('abort', wake, { once: true });
+  try {
+    const first = await session.sendAndWait({ prompt }, COPILOT_TIMEOUT_MS);
+    if (!run.written && !inbox.waiting) return first;
+    run.reply = run.reply ?? first;
+    const until = Date.now() + COPILOT_TIMEOUT_MS;
+    // A message the turn ended before taking starts a turn of its own, and that one's end is the run's.
+    while (!signal.aborted && !run.failed && (inbox.waiting || run.sending || sent.size || !run.idle)) {
+      const left = run.idle ? COPILOT_LATE_MS : until - Date.now();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const heard = await Promise.race([new Promise<boolean>((done) => (run.wake = () => done(true))), new Promise<boolean>((done) => (timer = setTimeout(() => done(false), Math.max(0, left))))]);
+      clearTimeout(timer);
+      if (!heard) break;
+    }
+    if (run.failed) throw run.failed;
+    return run.reply;
+  } finally {
+    run.over = true;
+    end();
+    signal.removeEventListener('abort', wake);
+    for (const off of offs) off();
+  }
+}
+
 export function copilotRuntime(): Runtime {
   return {
     name: 'copilot',
@@ -77,6 +176,7 @@ export function copilotRuntime(): Runtime {
     package: '@github/copilot-sdk',
     command: 'copilot',
     cliLabel: 'the Copilot CLI',
+    hears: 'now',
     // RuntimeConnection.forStdio runs a .js path with Node (client.js at 1.0.16), so npm's copilot.cmd resolves to its npm-loader.js.
     scripts: true,
     cliPackage: { name: '@github/copilot', script: 'npm-loader.js' },
@@ -126,7 +226,7 @@ export function copilotRuntime(): Runtime {
         const abort = () => void session.abort();
         r.signal.addEventListener('abort', abort, { once: true });
         try {
-          const reply = await session.sendAndWait({ prompt: r.prompt }, COPILOT_TIMEOUT_MS);
+          const reply = r.inbox ? await talked(session, r.prompt, r.inbox, r.signal) : await session.sendAndWait({ prompt: r.prompt }, COPILOT_TIMEOUT_MS);
           if (r.signal.aborted) throw new Error('The question was stopped.');
           // The premium requests left, where the pinned SDK has the experimental call; its absence or failure costs the answer nothing.
           try {

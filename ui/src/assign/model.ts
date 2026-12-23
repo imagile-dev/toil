@@ -171,10 +171,28 @@ export interface StartedOn {
 /** One line of an assignment's transcript: what was asked, what the agent called and said, and what came of it. */
 export interface TranscriptEntry {
   at: string;
-  kind: 'prompt' | 'text' | 'tool' | 'activity' | 'proposal' | 'note' | 'error';
+  /** `you`: something a person wrote to the agent (`Said`), in its place; its title is their words, whole. */
+  kind: 'prompt' | 'text' | 'tool' | 'activity' | 'proposal' | 'note' | 'error' | 'you';
   title: string;
   detail?: string;
 }
+
+/**
+ * Something a person wrote to an agent, from its card.
+ * - `waiting`: kept, and not with the agent yet.
+ * - `read`: the agent has it.
+ * - `missed`: the run ended or was stopped before the agent got it; nothing sends it again on its own.
+ */
+export interface Said {
+  id: string;
+  at: string;
+  text: string;
+  state: 'waiting' | 'read' | 'missed';
+}
+/** The most one message to an agent holds, in characters. */
+export const MAX_SAID = 2000;
+/** The most messages that may wait for one agent at once. */
+export const MAX_WAITING_SAID = 10;
 
 /** One field a proposal changes: what the item holds now, where the cache knows, and what the proposal sets. */
 export interface DiffRow {
@@ -424,18 +442,18 @@ export interface TaskWorktree {
   base?: string | null;
 }
 
-/** The consent a person gives for one sandboxed run, word for word what the screen showed them (#697). */
+/** The consent a person gives for one sandboxed run, word for word what the screen showed them (#697), in words for somebody who has never opened a terminal. */
 export const SANDBOX_CONSENT = [
   'The agent runs commands on this computer: the project\'s build, tests and anything else it decides it needs.',
-  'It can change files only inside the task\'s own folder and its temporary folder. It can read other files on this computer, but not toil\'s or Toil UI\'s own settings, nor the passwords this computer keeps.',
-  'It can use the network and local ports, so it can install packages and start the app. Once you start the run, what it reaches on the network is your responsibility.',
+  'It can change files only inside the task\'s own folder and a temporary folder. It can read other files on this computer, but not toil\'s or Toil UI\'s own settings, nor the passwords this computer keeps.',
+  'It can use the internet and your network, and connect to other programs running on this computer, so it can install what the project needs and try the app. Once you start it, what it reaches there is your responsibility.',
 ] as const;
 
 /** The same, for a run with no sandbox (Claude on Windows, #730): what the screen says in place of SANDBOX_CONSENT, which would claim a hold nothing here keeps. */
 export const BARE_CONSENT = [
   'The agent runs commands on this computer: the project\'s build, tests and anything else it decides it needs.',
-  'Its file tools change files only in the task\'s own folder and its temporary folder, and can\'t read toil\'s or Toil UI\'s own files. Its commands are not held at all: they run as you and can read and change anything your account can, your sign-ins included, and Toil UI\'s own key, with which a command can act in Toil UI as you, writes included.',
-  'It can use the network and local ports. Once you start the run, what it reaches is your responsibility.',
+  'Its file tools change files only in the task\'s own folder and its temporary folder, and can\'t read toil\'s or Toil UI\'s own files. Nothing limits the commands it runs: they run as you, and can read and change anything your account can. That includes your sign-ins, and Toil UI\'s own key, with which a command can act in Toil UI as you and change whatever you can change there.',
+  'It can use the internet and your network, and connect to other programs running on this computer. Once you start it, what it reaches is your responsibility.',
 ] as const;
 
 /**
@@ -559,6 +577,13 @@ export interface Assignment {
   consent?: { at: string } | null;
   /** How many agent runs it has had: more than one after an answered question. */
   runs?: number;
+  /** What a person wrote to the agent, oldest first: while it worked, or to ask a finished run for a change. */
+  said?: Said[];
+  /**
+   * Set from the press that asked a run for a change until the run that makes it ends: the state it was asked in. What
+   * the run had made (its proposals, plan and report) stays on the record meanwhile, and stands if the change fails.
+   */
+  changing?: { from: 'needs-you' | 'done' | 'failed'; /** Why the run being tried again had stopped. */ why?: string | null } | null;
   /** The adapter's own session, where it can pick one up again after an answer (Codex). */
   session?: string | null;
   /** Refine: the run goes on to the plan in the same run, and its card counts the Plan step as done by it. */
@@ -586,7 +611,8 @@ export interface AssignmentEvent {
   id: string;
   toilProject: string;
   item: string;
-  kind: 'created' | 'state' | 'proposal' | 'renamed' | 'renewed' | 'line';
+  /** `said`: a person's message to the agent was kept, read or missed; the state is what it was. */
+  kind: 'created' | 'state' | 'proposal' | 'renamed' | 'renewed' | 'line' | 'said';
   /** A `line` event: the transcript line that was just written and its place, so an open drawer shows the session as it happens (#697). */
   line?: { n: number; entry: TranscriptEntry };
   /** The card's live line, when this event changed it. */
@@ -627,6 +653,8 @@ export interface AdapterChoice {
   implement: string | null;
   /** Where it can't implement or verify in a sandbox: what is open if a person lets it work with none, or null when it can't work that way here. Absent from an older server. */
   bare: string | null;
+  /** When a message to it arrives while it works: `now`, between two of its steps, or `turn`, once its turn ends. Absent from an older server. */
+  hears?: 'now' | 'turn';
 }
 
 /** A toil project repository a task can work in: Toil UI has, or can make, its own clone of it. */
@@ -688,6 +716,11 @@ export interface AssignmentsApi {
   answer?(id: string, text: string): Promise<Assignment>;
   /** Answers a Refine's interview, one answer a question; the run starts again with them. */
   interview?(id: string, answers: InterviewAnswer[]): Promise<Assignment>;
+  /**
+   * Writes to the run's agent. A working one gets it as it goes (`AdapterChoice.hears`); a finished one, or one whose
+   * proposals wait, runs again to make the change; a failed one tries again with it. `sayTo` says which, or why not.
+   */
+  say?(id: string, text: string): Promise<Assignment>;
   /** Checks a Refine's rewrite against the toil project's ticket rules again, after a check failed or the rules changed. */
   checkRules?(id: string): Promise<Assignment>;
   /** Keeps a plan that couldn't go where the toil project keeps plans privately instead: only on this press. */
@@ -922,6 +955,29 @@ export function settledState(a: Pick<Assignment, 'proposals' | 'questions' | 'st
 
 /** Whether every proposal of a finished assignment was applied: its chip then says Applied, a success, rather than Done. */
 export const allApplied = (a: Pick<Assignment, 'state'> & Partial<Pick<Assignment, 'proposals'>>) => a.state === 'done' && Boolean(a.proposals?.length) && a.proposals!.every((p) => p.status === 'applied');
+
+/** What writing to a run's agent does now: `now` reaches the working agent, `change` runs a finished one again, `retry` a failed one. */
+export type SayTo = { does: 'now' | 'change' | 'retry' } | { refused: string; fix: string };
+
+/**
+ * Whether a person may write to a run's agent, and what that does: the one rule the page offers by and the queue holds
+ * to. A run stopped on its own question takes the answer to it instead, and one whose changes are already applied is
+ * finished: a further change is a new run. What only the queue can see (a newer run of the step, another agent in the
+ * same folder) it refuses itself.
+ */
+export function sayTo(a: Pick<Assignment, 'state' | 'waiting' | 'mode' | 'proposals' | 'stop'> & Partial<Pick<Assignment, 'ask' | 'interview' | 'renewedBy' | 'consent' | 'adapter'>>): SayTo {
+  const step = stepWord(a.mode);
+  if (a.renewedBy) return { refused: 'A newer run took this one over.', fix: 'Open the newer run and write to its agent.' };
+  if (a.state === 'working') return { does: 'now' };
+  if (a.state === 'queued') return a.waiting === 'start' ? { refused: "This run hasn't started.", fix: 'Press Start first, then write to its agent.' } : { does: 'now' };
+  if (a.stop?.reason === 'injection') return { refused: 'This run stopped on text that looked like an instruction, so it takes no message.', fix: `Read the item, then start ${step} again.` };
+  if (a.ask && !a.ask.answer) return { refused: 'The agent asked you a question and waits for its answer.', fix: 'Answer the question; you can add anything else to the answer.' };
+  if (a.interview && !a.interview.answers) return { refused: 'The agent asked you some questions and waits for the answers.', fix: 'Answer them; you can put anything else in an answer.' };
+  if (worksInCode(a.mode) && !a.consent) return { refused: `${step} runs commands on this computer, and this run never had your yes.`, fix: `Start ${step} from the item's card, which shows what the agent can reach first.` };
+  if (a.state === 'failed') return { does: 'retry' };
+  if (a.state === 'done' && a.proposals.some((p) => p.status === 'applied')) return { refused: 'What this run proposed is applied, so it is finished.', fix: `Start ${step} again for a further change.` };
+  return { does: 'change' };
+}
 
 /**
  * Why an assignment can't be renewed now (#305), or null when it can. Only a

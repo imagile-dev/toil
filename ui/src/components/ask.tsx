@@ -52,7 +52,7 @@ import { toolWords } from '../tool-words.ts';
 import { ThinkingIcon, useNow, useThinkingPhrases } from './thinking.tsx';
 import { AnswerChecks, GuidedStart, PHONE } from './guided.tsx';
 import { DiagramCard, FoldedCode } from './diagram-card.tsx';
-import { GROUPS, QUESTIONS, type GuidedQuestion } from '../guided-questions.ts';
+import { QUESTIONS, offered, type GuidedQuestion } from '../guided-questions.ts';
 import { homeText } from '../home-path.ts';
 import { AgentMark } from './agent-mark.tsx';
 import { NavButton } from './nav-button.tsx';
@@ -340,6 +340,9 @@ export function ChatScope({ children }: { children: ReactNode }) {
   return <ChatContext value={chat}>{children}</ChatContext>;
 }
 
+/** Below this width the Ask bar is one button, as the frame around it is a phone's (PHONE_BAR in ToilProjectShell.tsx). */
+const ONE_BUTTON = '(max-width: 599px)';
+
 /** The Ask bar under the header on every toil project page (#343), and the focused view it opens. */
 export function AskBar() {
   const { toilProject } = useData();
@@ -383,8 +386,13 @@ export function AskBar() {
   };
   // The command palette's Ask, Analyze and choice of agent (#416), on this toil project's chat.
   const input = useRef<HTMLInputElement>(null);
+  // On a phone the bar is one button on the title row: the field is in the view it opens.
+  const small = useMediaQuery(ONE_BUTTON);
   useUiCommand((c) => {
-    if (c.kind === 'ask') input.current?.focus();
+    if (c.kind === 'ask') {
+      if (small) openView();
+      else input.current?.focus();
+    }
     else if (c.kind === 'analyze' && !chat.busy) analyze();
     else if (c.kind === 'agent') chat.switchTo(c.name, c.label);
     else if (c.kind === 'job' && !chat.busy) {
@@ -401,7 +409,9 @@ export function AskBar() {
   // What the chat is about and how long it is show while the bar has focus, or while an answer is being written (#657):
   // the rest of the time the bar is a field and a button, and the conversation one press away.
   const [within, setWithin] = useState(false);
-  const extras = within || Boolean(status);
+  // A briefing says how it goes on the button that asked for it, so the page under that button stays where it is.
+  const briefing = chat.turns.some((t) => t.analyze && !t.done);
+  const extras = !small && (within || (Boolean(status) && !briefing));
   return (
     <section
       className="ask-bar"
@@ -411,6 +421,16 @@ export function AskBar() {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setWithin(false);
       }}
     >
+      {small ? (
+        <Button className="btn btn--accent" onPress={openView} data-ask-bar="">
+          {status ? <ThinkingIcon /> : <AgentMark />}
+          Ask
+          {/* The desk's progress line, in words only: the button's mark is the picture of it. */}
+          <span role="status" aria-live="polite" aria-label="Answer progress" className="sr-only">
+            {status && !open ? status.text : ''}
+          </span>
+        </Button>
+      ) : (
       <form className="ask-bar__form" onSubmit={submit}>
         <TextField className="field-text ask-bar__field" value={text} onChange={setText} aria-label="Your question">
           <Input ref={input} placeholder={placeholder} onClick={openView} data-ask-bar="" />
@@ -420,8 +440,9 @@ export function AskBar() {
           Ask
         </Button>
       </form>
+      )}
       {chat.attached && !open && extras && <AboutChip context={chat.attached} onRemove={chat.detach} />}
-      {chat.session?.stale && !open && <StaleNote stale={chat.session.stale} className="ask-bar__stale" />}
+      {chat.session?.stale && !open && !small && <StaleNote stale={chat.session.stale} className="ask-bar__stale" />}
       {last && !open && extras && (
         <p className="ask-bar__resume note">
           <span>
@@ -497,6 +518,7 @@ function Focused({ chat, text, setText }: { chat: Chat; text: string; setText: (
     void chat.ask(prompt);
   };
 
+  const groups = offered(agent.answers && ((q) => agent.answers!(toilProject.name, q)));
   const options = chat.adapters?.options ?? [];
   const from = defaultAgent(chat.adapters);
   // An agent that can answer, with nobody picked yet, is "pick one", not "none set up" (#666).
@@ -594,7 +616,7 @@ function Focused({ chat, text, setText }: { chat: Chat; text: string; setText: (
           </p>
         )}
         <div className="log" role="log" aria-live="polite" aria-busy={busy} aria-label="Conversation">
-          {entries.length === 0 && <GuidedStart noAgent={noAgent} {...(unfinished ? { notice: `${unfinished.label} is installed but can't start yet.`, details: homeText(`${unfinished.problem ?? ''} ${unfinished.fix ?? ''}`.trim()), link: 'Finish setting it up' } : { ...(noAgent && agent.notice ? { notice: agent.notice } : {}), ...(noAgent && agent.noticeDetails ? { details: agent.noticeDetails } : {}) })} busy={busy} onPick={pick} />}
+          {entries.length === 0 && <GuidedStart groups={groups} noAgent={noAgent} {...(unfinished ? { notice: `${unfinished.label} is installed but can't start yet.`, details: homeText(`${unfinished.problem ?? ''} ${unfinished.fix ?? ''}`.trim()), link: 'Finish setting it up' } : { ...(noAgent && agent.notice ? { notice: agent.notice } : {}), ...(noAgent && agent.noticeDetails ? { details: agent.noticeDetails } : {}) })} busy={busy} onPick={pick} />}
           {entries.map((e) =>
             e.kind === 'renew' ? (
               <p key={`r${e.id}`} className="ask-switch note">
@@ -648,7 +670,16 @@ function Focused({ chat, text, setText }: { chat: Chat; text: string; setText: (
                         )}
                         {/* The Diagram job's draft (#582): the model its last passing check was given, one press from kept, straight under what it says about it. */}
                         {e.done && !e.stopped && e.answer.diagram && <DiagramCard draft={e.answer.diagram} />}
-                        {e.done && !e.stopped && <AnswerChecks answer={e.answer} prompt={e.prompt} {...(e.analyze ? { analyze: true } : {})} {...(e.ms !== undefined ? { ms: e.ms } : {})} safe={e.id === firstAnswered} />}
+                        {e.done && e.answer.unanswered && (
+                          <div className="starters" role="group" aria-label="Questions this sample can answer" data-ask-offer="">
+                            {agent.starters(toilProject.name).map((s) => (
+                              <Button key={s.id} className="starter" isDisabled={busy} onPress={() => void chat.ask(s.label)} data-starter={s.id}>
+                                {plain.text(s.label)}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                        {e.done && !e.stopped && !e.answer.unanswered && <AnswerChecks answer={e.answer} prompt={e.prompt} {...(e.analyze ? { analyze: true } : {})} {...(e.ms !== undefined ? { ms: e.ms } : {})} safe={e.id === firstAnswered} />}
                         {/* Who answered is the header's to say; this line is for what is different about this answer. */}
                         {e.done && (e.stopped || (e.answer.unverified && e.answer.unverified.length > 0) || labelOf(e.answer) !== answering || e.answer.carried || e.answer.analysis) && (
                           <p className="by">
@@ -715,7 +746,7 @@ function Focused({ chat, text, setText }: { chat: Chat; text: string; setText: (
             </Button>
             <Popover className="popover menu-popover" placement="top start" offset={6}>
               <Menu className="menu" aria-label="Suggested questions" onAction={(key) => pick(QUESTIONS[key as GuidedQuestion['id']], plain.text(QUESTIONS[key as GuidedQuestion['id']].text))}>
-                {GROUPS.flatMap((g) => g.questions).map((id) => (
+                {groups.flatMap((g) => g.questions).map((id) => (
                   <MenuItem key={id} id={id} className="menu-item">
                     {plain.text(QUESTIONS[id].text)}
                   </MenuItem>

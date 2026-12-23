@@ -248,6 +248,7 @@ async function main(): Promise<number> {
       commit: actions.commit,
       push: actions.push,
       keepPlan: actions.keepPlan,
+      branch: actions.branch,
       // The one write an assignment makes, and only on a person's Apply: toil's own command, through its own gate, labelled with the assignment,
       // and refused by toil if the item changed after the read the proposal was based on (#667).
       // A write that may have landed (it worked, or toil stopped waiting) is read back by key at the next sync, before the rules judge the item again.

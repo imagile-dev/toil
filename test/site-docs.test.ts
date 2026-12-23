@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FIGURE, UI_DOC_PAGES, figureDir, pagePath, skillFiles, uiDocDir } from '../site/src/lib/skill-pages.mjs';
+import { FIGURE, UI_DOCS_OFF_SITE, UI_DOC_PAGES, figureDir, pagePath, skillFiles, uiDocDir } from '../site/src/lib/skill-pages.mjs';
 
 /**
  * The docs are the toil skill (#202): skills/toil/*.md is the one copy of the
@@ -15,9 +15,9 @@ import { FIGURE, UI_DOC_PAGES, figureDir, pagePath, skillFiles, uiDocDir } from 
  * The one page left out is /docs/welcome/: it describes the menu a person
  * sees on a terminal, which no agent reads, so it has no skill file to render.
  * /docs/ui/ renders Toil UI's README (ui/README.md) instead: the UI is its own
- * package, outside the toil skill, and its README is its one copy of the
- * reference, the same file npm shows. /docs/themes/ renders Toil UI's
- * ui/docs/themes.md the same way (#283). /docs/commands/ renders no file at
+ * package, outside the toil skill, and its README is its short guide, the same
+ * file npm shows. /docs/themes/ renders Toil UI's ui/docs/themes.md the same way
+ * (#283), and each file in ui/docs/reference/ is a page under /docs/ui/ (#697). /docs/commands/ renders no file at
  * all: it is the registry's command lists, every area's on one page.
  *
  * The integration and database pages moved to /connect/<area>/ (#431) and are
@@ -29,10 +29,12 @@ const root = join(import.meta.dirname, '..');
 const pagesDir = join(root, 'site', 'src', 'pages');
 const docsDir = join(pagesDir, 'docs');
 const connectDir = join(pagesDir, 'connect');
-const components = ['SkillPage.astro', 'CommandIndex.astro', 'Crumb.astro', 'DocsCrumb.astro', 'DocsPager.astro', 'ConnectPager.astro'].map((f) => join(root, 'site', 'src', 'components', f));
+const components = ['SkillPage.astro', 'CommandIndex.astro', 'Crumb.astro', 'DocsCrumb.astro', 'DocsPager.astro', 'ConnectPager.astro', 'OnThisPage.astro', 'UiDoc.astro'].map((f) => join(root, 'site', 'src', 'components', f));
 const NOT_SKILL = new Set(['docs/welcome.astro', 'connect/index.astro']);
 /** Pages that render one Markdown file from outside the skill, by the file. */
 const RENDERS = new Map([['docs/ui.astro', 'ui/README.md'], ['docs/agents.astro', 'ui/docs/agents.md'], ['docs/themes.astro', 'ui/docs/themes.md'], ['docs/ui-help.astro', 'ui/docs/help.md']]);
+/** The one page that renders a folder of them, through lib/ui-reference.ts: ui/docs/reference/. */
+const FOLDER = 'docs/ui/[page].astro';
 /** Pages that render only the registry's generated lists. */
 const LISTS = new Set(['docs/commands.astro']);
 /** Longest run of literal words a page may carry: a label or a heading, not a sentence of reference. */
@@ -100,12 +102,12 @@ describe('the docs pages render skills/toil/ and carry no reference prose of the
     });
   }
 
-  for (const file of files.filter((f) => !LISTS.has(nameOf(f)))) {
+  for (const file of files.filter((f) => !LISTS.has(nameOf(f)) && nameOf(f) !== FOLDER)) {
     const name = nameOf(file);
     const other = RENDERS.get(name);
     it(other ? `${name} renders ${other}` : `${name} renders a file of the skill`, () => {
       const page = readFileSync(file, 'utf8');
-      if (other) expect(page).toMatch(new RegExp(String.raw`^import \{ Content(, frontmatter)? \} from '\.\./\.\./\.\./\.\./${other.replace(/[./]/g, '\\$&')}';$`, 'm'));
+      if (other) expect(page).toMatch(new RegExp(String.raw`^import \{ Content(, frontmatter|, getHeadings)? \} from '\.\./\.\./\.\./\.\./${other.replace(/[./]/g, '\\$&')}';$`, 'm'));
       else expect(page).toMatch(/<SkillPage file=/);
     });
   }
@@ -119,13 +121,30 @@ describe('the docs pages render skills/toil/ and carry no reference prose of the
     for (const file of workflows) expect(pagePath(`workflows/${file}`), file).toBe(file === 'README.md' ? '/docs/workflows/' : `/docs/workflows/${file.replace(/\.md$/, '')}/`);
   });
 
-  it("every one of Toil UI's own docs has a page that renders it (#283)", () => {
-    for (const file of readdirSync(uiDocDir).filter((f) => f.endsWith('.md'))) {
+  it("every one of Toil UI's own docs has a page that renders it (#283), but the ones for contributors", () => {
+    for (const file of readdirSync(uiDocDir).filter((f) => f.endsWith('.md') && !UI_DOCS_OFF_SITE.includes(f))) {
       const path = UI_DOC_PAGES[file];
       expect(path, file).toBeDefined();
       const page = join(docsDir, `${path!.slice('/docs/'.length, -1)}.astro`);
       expect(readFileSync(page, 'utf8')).toContain(`from '../../../../ui/docs/${file}';`);
     }
+    for (const file of UI_DOCS_OFF_SITE) expect(existsSync(join(uiDocDir, file)) && !(file in UI_DOC_PAGES), file).toBe(true);
+  });
+
+  it("Toil UI's reference is a page a file, each with its title and lines, and its guide links to every one (#697)", () => {
+    const guide = readFileSync(join(root, 'ui', 'README.md'), 'utf8');
+    const reference = readdirSync(join(uiDocDir, 'reference'));
+    expect(reference.length).toBeGreaterThan(3);
+    for (const file of reference) {
+      const text = readFileSync(join(uiDocDir, 'reference', file), 'utf8');
+      const title = /^---\r?\ntitle: (.+)\r?\ndescription: .+\r?\nlead: .+\r?\n---\r?\n/.exec(text)?.[1];
+      expect(title, file).toBeTruthy();
+      expect(guide).toContain(`[${title}](https://imagile-dev.github.io/toil${UI_DOC_PAGES[`reference/${file}`]})`);
+    }
+  });
+
+  it("Toil UI's guide stays short enough to read before starting it (#697)", () => {
+    expect(words(readFileSync(join(root, 'ui', 'README.md'), 'utf8'))).toBeLessThan(1200);
   });
 
   it('every integration on the board has a skill file, so its tile links to a page', () => {

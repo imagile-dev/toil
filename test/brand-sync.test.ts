@@ -265,7 +265,7 @@ describe("Crate wears the site's blue", () => {
 
   // The art was recoloured from the warm originals (#472): a colour in Crate's SVGs is a
   // grey, a blue in the site's band, one of the site's status colours, or Crate's own orange danger (#710).
-  const svgs = ['mark.svg', ...readdirSync(join(root, 'ui/themes/crate/assets/moments')).filter((f) => f.endsWith('.svg')).map((f) => `moments/${f}`)];
+  const svgs = readdirSync(join(root, 'ui/themes/crate/assets'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.svg')).map((f) => f.replaceAll('\\', '/'));
   it.each(svgs)('draws %s in the blue palette', (file) => {
     const status = [...['ok', 'warn'].map((name) => hex(token(name))), crate.schemes.dark!.danger!.toLowerCase()];
     for (const [colour] of read(`ui/themes/crate/assets/${file}`).toLowerCase().matchAll(/#[0-9a-f]{6}\b/g)) {

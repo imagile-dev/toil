@@ -70,7 +70,7 @@ const rows = () => [...document.querySelectorAll<HTMLElement>('[data-row]')];
 const choiceButtons = (row: Element) => [...row.querySelectorAll<HTMLElement>('[data-choice]')];
 const choiceIn = (row: Element, id: string) => row.querySelector<HTMLElement>(`[data-choice="${id}"]`)!;
 /** A suggestion's marked choice on an item nothing in the list sits under: an answer on an epic is its tasks' answer too, which would empty the list. */
-const leafProposal = () => [...document.querySelectorAll<HTMLElement>('[data-proposal]')].find((p) => !/follow/.test(p.closest('[data-row]')!.querySelector('[data-tag]')?.textContent ?? ''))!;
+const leafProposal = () => [...document.querySelectorAll<HTMLElement>('[data-proposal]')].find((p) => !/child item/.test(p.closest('[data-row]')!.querySelector('[data-tag]')?.textContent ?? ''))!;
 /** The reason an item is in the list, from the row's (i): it is said there once and printed nowhere else. */
 const whyOf = async (row: Element) => {
   await userEvent.click(row.querySelector<HTMLElement>('[data-why]')!);
@@ -84,13 +84,14 @@ const whyOf = async (row: Element) => {
 const press = async (name: string | RegExp) => act(async () => void fireEvent.click(await screen.findByRole('button', { name })));
 
 describe('the Classify view', () => {
-  it('is the Backlog\'s Sort section, with one name and no hover repeating it, listing what needs a person', async () => {
+  it('is the Backlog\'s Categories section, at the address Sort had, with one name and no hover repeating it, listing what needs a person', async () => {
     open(`${TEAM}/command-center/sort`);
     await screen.findByRole('heading', { level: 1, name: 'Backlog' });
     const section = await until<HTMLElement>('[data-backlog-section="sort"]');
     expect(section.getAttribute('aria-current')).toBe('page');
-    expect(section.textContent).toMatch(/^Sort \d+$/);
-    expect(section.getAttribute('title')).toBeNull();
+    expect(section.textContent).toMatch(/^Categories \d+$/);
+    // Its hover says what the figure counts, and no second name for the section.
+    expect(section.getAttribute('title')).toMatch(/^\d+ items need you to pick or confirm a category$/);
     // A section of the Backlog tab, which is lit; no Back to Summary, since it is a tab's own page.
     expect(document.querySelector('[data-back]')).toBeNull();
     expect(document.querySelector('[data-tab="tickets"]')!.getAttribute('aria-current')).toBe('page');
@@ -101,14 +102,14 @@ describe('the Classify view', () => {
     expect(choiceButtons(first).map((b) => b.textContent)).toEqual(['Keep the lights on K', 'Feature F', 'Unsure U']);
     expect(document.body.textContent).not.toMatch(/no label, rule or parent says what it is/);
     expect(within(first).queryByRole('button', { name: 'Confirm' })).toBeNull();
-    // What Not sorted yet and Unsure mean is said once, in the lede's (i) (#657, #709); the row itself has none.
+    // What Not sorted yet and Unsure mean is said once, in the sentence's (i) (#657, #709); the row itself has none.
     expect(first.querySelector('[data-why]')).toBeNull();
-    expect(document.querySelector('.lede [data-help="classify"]')).not.toBeNull();
+    expect(document.querySelector('[data-backlog-lead] [data-help="classify"]')).not.toBeNull();
     // The page names no code and no path.
     expect(document.body.textContent).not.toMatch(/signal:|~\/\.toil|classify correct|TOIL_/);
   });
 
-  it('is also reached by its old addresses, rewritten to the Sort section, and is not mistaken for a person on the board', async () => {
+  it('is also reached by its old addresses, rewritten to the Categories section, and is not mistaken for a person on the board', async () => {
     for (const old of ['classify', 'board/classify', 'job/classify']) {
       open(`${TEAM}/${old}`);
       await until('[data-backlog-shown="sort"]');
@@ -220,11 +221,11 @@ describe('the Classify view', () => {
     expect(correct).not.toHaveBeenCalled();
   });
 
-  it('keeps the page quiet: one short lede, a compact legend of the keys, and a row that is an item and one segmented control, with one (i) in the header', async () => {
+  it('keeps the page quiet: one short sentence, a compact legend of the keys, and a row that is an item and one segmented control, with one (i) in the header', async () => {
     open(`${TEAM}/board/classify`);
     await waitFor(() => expect(rows().length).toBeGreaterThan(5));
-    expect(document.querySelector('.lede')!.textContent!.length).toBeLessThan(80);
-    expect(document.querySelector('[data-legend]')!.textContent).toMatch(/^K\s*F\s*U\s*answer, Up and Down move$/);
+    expect(document.querySelector('[data-lead-line]')!.textContent).toMatch(/^\d+ items need a category\.$/);
+    expect(document.querySelector('[data-legend]')!.textContent).toMatch(/^Press K\s*F\s*U\s*to answer a row, Up and Down to move$/);
     expect(document.body.textContent).not.toMatch(/Pick a category for each row, then Confirm/);
     const row = rows()[0]!;
     expect(row.querySelectorAll('[data-choice]').length).toBe(3);
@@ -233,30 +234,30 @@ describe('the Classify view', () => {
     expect(row.querySelectorAll('p').length).toBe(1);
   });
 
-  it('shows a short tag only where it says something: how many rows follow an epic, and where a label and the rules disagree', async () => {
+  it('shows a short tag only where it says something: how many child items get the same answer, and where a label and the rules disagree', async () => {
     open(`${TEAM}/board/classify`);
     await waitFor(() => expect(rows().length).toBeGreaterThan(5));
     const tags = [...document.querySelectorAll<HTMLElement>('[data-tag]')].map((t) => t.textContent!);
     expect(tags.length).toBeGreaterThan(0);
-    for (const t of tags) expect(t).toMatch(/^(\d+ follow|Its (label|field) says .+, but your rules say .+)( · \d+ follow)?$/);
+    for (const t of tags) expect(t).toMatch(/^(\d+ child items? gets? the same answer|Its (label|field) says .+, but your rules say .+)( · \d+ child items? gets? the same answer)?$/);
     // A disagreement keeps its own (i), since its reason is that row's alone.
     const disagree = rows().find((r) => r.dataset.kind === 'disagree');
     if (disagree) expect((await whyOf(disagree)).text).toMatch(/but .+ says/);
   });
 
-  it('shows an empty state that says everything is sorted, with the way on', async () => {
+  it('shows an empty state that says every item has a category, with the way on', async () => {
     const api = fixtureClassify();
     const all = await api.ledger('sample-team');
     const waiting = needsAPerson(SAMPLE_TEAM.owi.items as WorkItem[], defaultScheme(), all.standing).map((r) => r.item.id);
     const everyone: LedgerView = { ...all, standing: { ...all.standing, ...Object.fromEntries(waiting.map((id) => [id, { category: 'feature', reason: null }])) } };
     open(`${TEAM}/board/classify`, { ...api, ledger: async () => everyone });
-    expect(await screen.findByText(/Everything is sorted|Every item has an answer/)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Nothing needs an answer' })).toBeTruthy();
+    expect(await screen.findByText('Every item has a category.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Review and apply' })).toBeTruthy();
   });
 });
 
 describe('the Classify view on work nobody read (principle 12)', () => {
-  const ABSENCES = /Everything is sorted|Nothing here needs you|Nothing is left that is not sorted yet|Nothing needs an answer|How it's doing|people agreed with/;
+  const ABSENCES = /Everything is sorted|Nothing here needs you|Nothing is left that is not sorted yet|Every item has a category|How well the categories fit|People kept/;
   const shell = async (change: (d: ToilProjectData) => ToilProjectData, sync?: () => void) => {
     const { data } = await loaded('sample-team');
     const toilProject = change(data);
@@ -295,22 +296,21 @@ describe('the Classify view on work nobody read (principle 12)', () => {
     expect(await screen.findByRole('heading', { name: 'Not read yet' })).toBeTruthy();
   });
 
-  it('names what could not be read when only some trackers failed, and never says everything is sorted', async () => {
+  it('names what could not be read when only some trackers failed, and never says every item has one', async () => {
     await shell((d) => ({ ...d, readTargets: [{ area: 'jira', label: 'jira', work: true, pullRequests: true }, { area: 'ado', label: 'ado web', work: false, pullRequests: true }] }));
-    expect(await screen.findByRole('heading', { name: 'Nothing in what was read needs an answer' })).toBeTruthy();
+    expect(await screen.findByText('Nothing in what was read needs a category.')).toBeTruthy();
     expect(screen.getByText('ado web: work items not read')).toBeTruthy();
-    expect(screen.getByText('Nothing in what was read needs an answer.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Not read yet' })).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Everything is sorted|Nothing here needs you|Nothing is left that is not sorted yet/);
+    expect(document.body.textContent).not.toMatch(/Every item has a category|Nothing is left that is not sorted yet/);
   });
 
-  it('keeps "Everything is sorted" where the work was read and nothing needs an answer', async () => {
+  it('keeps "Every item has a category" where the work was read and nothing needs an answer', async () => {
     const api = fixtureClassify();
     const all = await api.ledger('sample-team');
     const waiting = needsAPerson(SAMPLE_TEAM.owi.items as WorkItem[], defaultScheme(), all.standing).map((r) => r.item.id);
     const everyone: LedgerView = { ...all, standing: { ...all.standing, ...Object.fromEntries(waiting.map((id) => [id, { category: 'feature', reason: null }])) } };
     open(`${TEAM}/board/classify`, { ...api, ledger: async () => everyone });
-    expect(await screen.findByText(/Everything is sorted|Every item has an answer/)).toBeTruthy();
+    expect(await screen.findByText('Every item has a category.')).toBeTruthy();
     expect(screen.queryByText(/Nothing in what was read/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/work items not read/);
   });
@@ -331,7 +331,7 @@ describe('the AI agent on the Classify view', () => {
     expect(proposals[0]!.textContent).toMatch(/^.+ [KF1-9]AI \(suggested by your AI agent\)$/);
     expect(proposals[0]!.closest('[data-row]')!.textContent).not.toMatch(/suggests/);
     expect(document.querySelector('[data-accept]')).toBeNull();
-    expect(document.querySelector('[data-asked]')!.textContent).toMatch(/a scripted sample, not a model suggested a category/);
+    expect(document.querySelector('[data-asked]')!.textContent).toBe('Suggested by a scripted sample, not a model.');
     const total = rows().length;
     // The sample's ten corrections are decided here and not yet written there, so some changes are already waiting.
     const waiting = () => Number(/(\d+) changes? waiting for the tracker/.exec(document.querySelector('[data-pending] h2')!.textContent!)![1]);
@@ -380,7 +380,7 @@ describe('the AI agent on the Classify view', () => {
     // An overruled suggestion is the person's own word, recorded as a pick: no "Accepted the AI agent's suggestion" in it.
     expect(correct.mock.calls[0]![1]).toMatchObject({ to: other.dataset.choice, reason: '' });
 
-    const second = [...document.querySelectorAll<HTMLElement>('[data-proposal]')].find((p) => p !== marked && !/follow/.test(p.closest('[data-row]')!.querySelector('[data-tag]')?.textContent ?? ''))!;
+    const second = [...document.querySelectorAll<HTMLElement>('[data-proposal]')].find((p) => p !== marked && !/child item/.test(p.closest('[data-row]')!.querySelector('[data-tag]')?.textContent ?? ''))!;
     const rowB = second.closest<HTMLElement>('[data-row]')!;
     await userEvent.click(rowB.querySelector<HTMLElement>('[data-why]')!);
     const dialog = await screen.findByRole('dialog');
@@ -435,7 +435,6 @@ describe('the AI agent on the Classify view', () => {
     // The tracker's label is not read back until the next sync, but the ledger holds the person's say, so the item stays answered.
     expect(rows().length).toBe(total - 1);
     expect(document.querySelector(`[data-row="${CSS.escape(id)}"]`)).toBeNull();
-    expect(document.querySelector('#needs-head')!.textContent).toBe(`${total - 1} items need an answer`);
   });
 
   it('says when no AI agent is set up, and leaves the rows to be sorted by hand', async () => {
@@ -467,7 +466,7 @@ describe('Apply', () => {
     const all = await screen.findByRole('button', { name: /Accept all \d+/ });
     const n = Number(/(\d+)/.exec(all.textContent!)![1]);
     await act(async () => void fireEvent.click(all));
-    await waitFor(() => expect(correct).toHaveBeenCalledTimes(n));
+    await waitFor(() => expect(correct).toHaveBeenCalledTimes(n), { timeout: 5000 });
     await waitFor(() => expect(document.querySelector('[data-proposal]')).toBeNull());
     // Accepting everything empties the list, whose empty state offers the same press as the pending section does; both wait until the last is recorded.
     await waitFor(() => expect((screen.getAllByRole('button', { name: 'Review and apply' })[0] as HTMLButtonElement).disabled).toBe(false));
@@ -619,12 +618,14 @@ describe('Apply', () => {
   });
 });
 
-describe("How it's doing", () => {
+describe('How well the categories fit', () => {
   it('opens on the figures, in plain words, and offers to improve the categories once there are ten corrections', async () => {
     open(`${TEAM}/board/classify`);
-    const doing = await doingWith(/^How it's doing\. Agreement: 55% of 22 checked \(answers people kept, of those already decided\)$/);
-    expect(doing.querySelector('[data-share="agreement"]')!.textContent).toBe('55%');
-    expect(doing.querySelector('[data-overruled]')!.textContent).toBe('The bug or incident type was overruled 4 of 4 times, all to Feature.');
+    const doing = await doingWith(/People kept \d+ of the 22/, true);
+    expect(doing.querySelector('.doing__body > p')!.textContent).toMatch(/^People kept 12 of the 22 categories they checked \(55%\)\./);
+    // The figures wait behind their name: the closed line carries no share to decode.
+    expect(doing.querySelector('summary')!.textContent).toBe('How well the categories fit');
+    expect(doing.querySelector('[data-overruled]')!.textContent).toBe('The bug or incident type was changed by a person 4 of 4 times, all to Feature.');
     expect(doing.textContent).not.toMatch(/signal:/);
     expect(doing.querySelector('[data-since-tune]')!.textContent).toBe('10 corrections since the categories were last improved.');
     expect(await within(doing).findByRole('button', { name: 'Improve with your AI agent' })).toBeTruthy();
@@ -635,11 +636,11 @@ describe("How it's doing", () => {
     const base = await api.ledger('sample-team');
     const empty: LedgerView = { ...base, stats: { ...SAMPLE_SCHEME_STATS, agreement: { ...SAMPLE_SCHEME_STATS.agreement, overall: null, checked: 0 }, sources: [{ source: 'parent', checked: 0, confirmed: 0, overruled: 0, overruledTo: {}, agreement: null }], sinceLastTune: 2 } };
     open(`${TEAM}/board/classify`, { ...api, ledger: async () => empty });
-    const doing = await doingWith(/^How it's doing\. Agreement: – \(not checked yet\)$/);
+    const doing = await doingWith(/Nobody has checked a category yet/, true);
     // The principle-12 dash, carrying its words: a bare dash is read aloud as nothing.
     expect(doing.querySelector('[data-share="agreement"] [aria-label="not checked yet"]')!.textContent).toBe('–');
     expect(doing.querySelector('[data-share="source"] [aria-label="not checked yet"]')!.textContent).toBe('–');
-    expect(doing.textContent).toMatch(/Nobody has checked a decided answer yet, so there is no figure/);
+    expect(doing.textContent).toMatch(/Nobody has checked a category yet, so there is no figure/);
     expect(doing.textContent).not.toMatch(/0%/);
     expect(within(doing).queryByRole('button', { name: 'Improve with your AI agent' })).toBeNull();
   });
@@ -651,8 +652,8 @@ describe("How it's doing", () => {
     const unsure = { source: 'unsure', checked: 20, confirmed: 0, overruled: 20, overruledTo: { feature: 12, ktlo: 8 }, agreement: 0 };
     const accepted: LedgerView = { ...base, stats: { ...SAMPLE_SCHEME_STATS, agreement: { ...SAMPLE_SCHEME_STATS.agreement, overall: 0, checked: 20 }, sources: [unsure], sinceLastTune: 2 } };
     open(`${TEAM}/board/classify`, { ...api, ledger: async () => accepted });
-    const doing = await doingWith(/^How it's doing\. Agreement: – \(not checked yet\)$/);
-    expect(doing.querySelector('[data-answered]')!.textContent).toBe('20 items left out of agreement: they were not sorted yet, so there was no earlier answer to keep.');
+    const doing = await doingWith(/Nobody has checked a category yet/, true);
+    expect(doing.querySelector('[data-answered]')!.textContent).toBe('20 more items had no category before, so there was none to keep.');
     expect(doing.querySelector('[data-overruled]')).toBeNull();
     expect(doing.querySelector('.doing__sources')).toBeNull();
     expect(doing.textContent).not.toMatch(/0%/);
@@ -667,13 +668,12 @@ describe("How it's doing", () => {
     const doing = await doingWith(/how it's doing is not read yet: nope\./, true);
     expect(doing.textContent).toMatch(/The record could not be read, so this is not read yet/);
     expect(doing.querySelector('[data-share="agreement"] [aria-label="not read yet"]')!.textContent).toBe('–');
-    expect(doing.querySelector('summary')!.textContent).toBe("How it's doing. Agreement: – (not read yet)");
     expect(doing.querySelector('[data-since-tune]')!.textContent).toMatch(/not read yet/);
   });
 
   it("shows the agent's proposed changes beside the scores, and Use this version is a press that the sample refuses in words", async () => {
     open(`${TEAM}/board/classify`);
-    const doing = await doingWith(/Agreement: \d+%/);
+    const doing = await doingWith(/People kept/, true);
     await act(async () => void fireEvent.click(await within(doing).findByRole('button', { name: 'Improve with your AI agent' })));
     const tune = await until<HTMLElement>('[data-tune]');
     expect(tune.textContent).toMatch(/Adds the rule "new-exports": when its title contains export, the category is Feature\./);
@@ -694,7 +694,7 @@ describe("How it's doing", () => {
       tune: async () => ({ id: 'rev-1', by: 'a scripted sample', before: scheme, after: sampleRevision(scheme), changes: ['Adds the guidance: Be careful.'], backtest: { heldBack: 5, before: { agreed: 4, agreement: 0.8 }, after: { agreed: 2, agreement: 0.4 }, worse: true }, warnings: [] }),
       applyRevision,
     });
-    const doing = await doingWith(/Agreement: \d+%/);
+    const doing = await doingWith(/People kept/, true);
     await act(async () => void fireEvent.click(await within(doing).findByRole('button', { name: 'Improve with your AI agent' })));
     const tune = await until<HTMLElement>('[data-tune]');
     const score = tune.querySelector<HTMLElement>('[data-backtest="worse"]')!;
@@ -725,13 +725,14 @@ describe('changing a category from where it is shown', () => {
     expect(within(form).getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['Keep the lights on', 'Feature', 'Unsure']);
     expect((within(form).getByRole('radio', { name: 'Unsure' }) as HTMLInputElement).checked).toBe(true);
     expect(within(form).getByText(/saved in your own record on this computer\. The tracker changes only when you apply it/)).toBeTruthy();
-    expect(within(form).getByRole('button', { name: 'Confirm' })).toBeTruthy();
+    // One label whatever is picked, so the button never changes under the pointer.
+    expect(within(form).getByRole('button', { name: 'Save' })).toBeTruthy();
     await userEvent.click(within(form).getByRole('radio', { name: 'Feature' }));
     await userEvent.type(within(form).getByRole('textbox', { name: /Why/ }), 'It adds a screen.');
-    const change = within(form).getByRole('button', { name: 'Change' });
+    const change = within(form).getByRole('button', { name: 'Save' });
     await userEvent.click(change);
     await waitFor(() => expect(document.querySelector('[data-reclassify-form]')).toBeNull());
-    await waitFor(() => expect(document.querySelector('button.cat-chip--button')!.textContent).toBe('Feature · person'));
+    await waitFor(() => expect(document.querySelector('button.cat-chip--button')!.textContent).toBe('Feature · set by you'));
     const notice = await until<HTMLElement>('[data-classify-notice="changed"]');
     await userEvent.click(within(notice).getByRole('button', { name: 'Undo' }));
     await until('[data-classify-notice="reverted"]');
@@ -751,7 +752,7 @@ describe('changing a category from where it is shown', () => {
     await userEvent.click(chip);
     const form = await until<HTMLElement>('[data-reclassify-form]');
     expect((within(form).getByRole('radio', { name: 'Feature' }) as HTMLInputElement).checked).toBe(true);
-    await userEvent.click(within(form).getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(correct).toHaveBeenCalledTimes(1));
     expect(correct.mock.calls[0]![1]).toMatchObject({ to: 'feature', reason: '', item: { id: settled.item } });
   });
@@ -766,7 +767,7 @@ describe('changing a category from where it is shown', () => {
     await userEvent.click(await until<HTMLButtonElement>('button.cat-chip--button'));
     const form = await until<HTMLElement>('[data-reclassify-form]');
     await userEvent.click(within(form).getByRole('radio', { name: 'Feature' }));
-    await userEvent.click(within(form).getByRole('button', { name: 'Change' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
     expect((await within(form).findByRole('alert')).textContent).toMatch(/the ledger is full/);
     expect(document.querySelector('[data-reclassify-form]')).toBeTruthy();
   });

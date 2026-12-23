@@ -29,6 +29,8 @@ import { MAX_NOTE, type ExportWhat, type WorklogApi, type WorklogDay, type Workl
 import { Loader } from '../moments/Moments.tsx';
 import { Dash } from './Standup.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
+import { Failed, NotReadYet } from '../components/empty.tsx';
+import './standup.css';
 
 type Loaded<T> = { ok: true; value: T } | { ok: false; message: string } | null;
 const failedWith = (e: unknown) => ({ ok: false as const, message: e instanceof Error ? e.message : String(e) });
@@ -40,6 +42,7 @@ export function Worklog({ api, day }: { api: WorklogApi | null; day: string | nu
   const [month, setMonth] = useState<string | null>(day ? monthOf(day) : null);
   const [calendar, setCalendar] = useState<Loaded<WorklogMonth>>(null);
   const [page, setPage] = useState<Loaded<WorklogDay>>(null);
+  const [attempt, setAttempt] = useState(0);
   const today = calendar?.ok ? calendar.value.today : null;
   const selected = day ?? today;
 
@@ -54,7 +57,7 @@ export function Worklog({ api, day }: { api: WorklogApi | null; day: string | nu
     return () => {
       live = false;
     };
-  }, [api, toilProject.name, month]);
+  }, [api, toilProject.name, month, attempt]);
 
   useEffect(() => {
     if (!api || !selected) return;
@@ -67,7 +70,7 @@ export function Worklog({ api, day }: { api: WorklogApi | null; day: string | nu
     return () => {
       live = false;
     };
-  }, [api, toilProject.name, selected]);
+  }, [api, toilProject.name, selected, attempt]);
 
   const head = (
     <div className="view-head">
@@ -82,9 +85,7 @@ export function Worklog({ api, day }: { api: WorklogApi | null; day: string | nu
     return (
       <>
         {head}
-        <p role="alert" className="failure">
-          This Toil UI keeps no worklog: it has no cache to fold one from.
-        </p>
+        <Failed message="This Toil UI keeps no worklog, so there is no day to show." fix="Toil UI on your own computer keeps one, from the first time it syncs." />
       </>
     );
   }
@@ -93,19 +94,20 @@ export function Worklog({ api, day }: { api: WorklogApi | null; day: string | nu
       {head}
       <div className="worklog">
         <Panel id="worklog-calendar" title={calendar?.ok ? monthName(calendar.value.month) : 'Calendar'} calls={[]} info={calendar?.ok ? <Help topic="worklog-calendar" note={`Pages last ${plural(calendar.value.retentionDays, 'day')}.`} /> : undefined}>
-          {!calendar ? <Loader size="panel" message="Reading the calendar" /> : calendar.ok ? <Calendar data={calendar.value} selected={selected} onMonth={setMonth} /> : <p role="alert" className="failure">{calendar.message}</p>}
+          {!calendar ? <Loader size="panel" message="Reading the calendar" /> : calendar.ok ? <Calendar data={calendar.value} selected={selected} onMonth={setMonth} /> : <Failed message={<>The calendar didn't load: {calendar.message}</>} retry={() => setAttempt((n) => n + 1)} />}
         </Panel>
-        <Panel id="worklog-day" title={selected ? longDay(selected) : 'The day'} calls={[]} info={<Help topic="worklog" />}>
-          {!page ? (
-            <Loader size="panel" message="Folding the page" />
-          ) : page.ok ? (
-            <DayPage api={api} data={page.value} today={today} onChange={(value) => setPage({ ok: true, value })} />
-          ) : (
-            <p role="alert" className="failure">
-              {page.message}
-            </p>
-          )}
-        </Panel>
+        {/* Which day is today comes with the calendar: without it there is no day to wait for, and the calendar says why. */}
+        {(selected || !calendar || calendar.ok) && (
+          <Panel id="worklog-day" title={selected ? longDay(selected) : 'The day'} calls={[]} info={<Help topic="worklog" />}>
+            {!page ? (
+              <Loader size="panel" message="Reading the day" />
+            ) : page.ok ? (
+              <DayPage api={api} data={page.value} today={today} onChange={(value) => setPage({ ok: true, value })} />
+            ) : (
+              <Failed message={<>The day didn't load: {page.message}</>} retry={() => setAttempt((n) => n + 1)} />
+            )}
+          </Panel>
+        )}
       </div>
     </>
   );
@@ -245,7 +247,7 @@ function Section({ title, events }: { title: string; events: WorklogEvent[] }) {
 /**
  * The sections of a day with nothing in them, as one muted line each way. An empty one is "none" only when a sync read that
  * day; with no read behind it the absence is unknown, not zero (principle 12), so it is a dash read aloud as "not read yet",
- * beside the way to read.
+ * beside the way to read, or the theme's scene saying so when nothing a sync decides has been read.
  */
 function Empties({ none, unread }: { none: string[]; unread: string[] }) {
   const { sync } = useData();
@@ -257,7 +259,8 @@ function Empties({ none, unread }: { none: string[]; unread: string[] }) {
           Nothing recorded: {none.join(' · ')}
         </p>
       )}
-      {unread.length > 0 && (
+      {unread.length === 3 && <NotReadYet message="Not read yet: no sync has read today's work, code reviews or builds." sync={sync} />}
+      {unread.length > 0 && unread.length < 3 && (
         <p className="note" data-not-read="">
           <Dash what="not read yet" /> {unread.join(' · ')}{' '}
           {sync && (

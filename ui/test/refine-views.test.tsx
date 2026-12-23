@@ -41,61 +41,62 @@ async function rewritten(api: AssignmentsApi): Promise<Assignment> {
 }
 
 describe("Refine's interview in the drawer", () => {
-  it('asks every question in one form, a field each with its suggestion in it, and the answers bring back one rewrite', async () => {
+  it('asks one question at a time, its suggestion first, and the answers bring back one rewrite', async () => {
     const base = fixtureAssignments({ delay: 0 });
     const sent: InterviewAnswer[][] = [];
     const api: AssignmentsApi = { ...base, interview: async (id, answers) => (sent.push(answers), base.interview!(id, answers)) };
     const a = await interviewing(api);
+    const asked = a.interview!.questions;
     await open(`#/project/card-payments/board?agent=${a.id}`, { assignments: api });
-    expect(document.documentElement.dataset.theme).toBe('crate');
     const form = await waitFor(() => {
-      const f = document.querySelector<HTMLElement>('[data-agent-interview]');
+      const f = document.querySelector<HTMLElement>('[data-agent-questions="interview"]');
       expect(f).not.toBeNull();
       return f!;
     }, { timeout: 4000 });
-    // The heading says what the form is for, with the agent's name muted, and its (i) leads to how Refine asks.
-    expect(within(form).getByRole('heading', { level: 3 }).textContent).toBe('3 questions before the rewrite from Codex');
-    expect(within(form).getByRole('button', { name: "About Refine's questions" })).toBeTruthy();
-    // What the agent said is a press away while the questions wait.
+    // What the agent said is a press away while the questions wait, and so is why it asks each.
     expect(document.querySelector<HTMLDetailsElement>('[data-agent-report-fold]')!.open).toBe(false);
-    const questions = form.querySelectorAll<HTMLElement>('[data-interview-question]');
-    expect(questions.length).toBe(a.interview!.questions.length);
-    const field = (q: HTMLElement) => within(q).getByRole('textbox') as HTMLTextAreaElement;
-    // A question with a suggestion has it in its field already, says where it came from under it, and why it is asked is its (i).
-    const first = questions[0]!;
-    expect(field(first).value).toBe(a.interview!.questions[0]!.suggestion);
-    expect(first.querySelector('[data-interview-source]')!.textContent).toMatch(/^From Jira PAY-/);
-    expect(first.textContent).not.toContain(a.interview!.questions[0]!.why);
-    expect(within(first).getByRole('button', { name: 'About why question 1 is asked' })).toBeTruthy();
-    // No selectable box holds a link: the answers are fields, not radios.
-    expect(form.querySelectorAll('[role="radio"], input[type="radio"]')).toHaveLength(0);
-    // "I don't know" clears and greys the field, and Undo gives it back.
-    await userEvent.click(within(first).getByRole('button', { name: "I don't know the answer to question 1" }));
-    expect(field(first).disabled).toBe(true);
-    expect(field(first).value).toBe('');
-    await userEvent.click(within(first).getByRole('button', { name: 'Undo "I don\'t know" for question 1' }));
-    expect(field(first).value).toBe(a.interview!.questions[0]!.suggestion);
-    // Changing an answer is typing in its field.
-    const second = questions[1]!;
-    await userEvent.clear(field(second));
-    await userEvent.type(field(second), 'The receipt shows once.');
-    // One with none is an empty field, and empty is "I don't know" on send.
-    const bareAt = a.interview!.questions.findIndex((q) => !q.suggestion);
-    const bare = questions[bareAt]!;
-    expect(field(bare).value).toBe('');
-    expect(field(bare).placeholder).toBe("Leave empty if you don't know");
-    // Every control that starts the agent again carries its mark.
-    const send = within(form).getByRole('button', { name: /Send answers/ });
-    expect(send.querySelector('.agent-mark, [data-agent-mark]')).not.toBeNull();
-    await userEvent.click(send);
-    expect(sent[0]![0]).toEqual({ kind: 'accept', text: a.interview!.questions[0]!.suggestion });
-    expect(sent[0]![1]).toEqual({ kind: 'edit', text: 'The receipt shows once.' });
-    expect(sent[0]![bareAt]).toEqual({ kind: 'edit', text: '' });
+    expect(within(form).getByRole('button', { name: "About Refine's questions" })).toBeTruthy();
+    expect(within(form).getByRole('button', { name: 'About why question 1 is asked' })).toBeTruthy();
+    expect(form.textContent).not.toContain(asked[0]!.why);
+    const count = () => form.querySelector('[data-talk-count]')!.textContent;
+    const send = () => within(form).getByRole('button', { name: 'Send' });
+    for (const [i, q] of asked.entries()) {
+      expect(count()).toBe(`${i + 1} of ${asked.length}`);
+      // At a person's pace: a press sooner than this in the same place is the other half of a double press (src/pressing.ts).
+      await new Promise((r) => setTimeout(r, 420));
+      // Every question can be answered with "I don't know", and one with a suggestion by keeping it.
+      expect(within(form).getByRole('button', { name: "I don't know" })).toBeTruthy();
+      if (i === 1) await userEvent.type(within(form).getByRole('textbox'), 'The receipt shows once.{Enter}');
+      else if (q.suggestion) await userEvent.click(form.querySelector<HTMLElement>('[data-talk-choice="suggested"]')!);
+      else await userEvent.click(within(form).getByRole('button', { name: "I don't know" }));
+    }
+    // Enter on the second went on rather than sent; where the last is typed it would have sent, so only a press is left.
+    expect(sent).toEqual([]);
+    expect(send().querySelector('[data-agent-mark]')).not.toBeNull();
+    await userEvent.click(send());
+    await waitFor(() => expect(sent).toEqual([asked.map((q, i) => (i === 1 ? { kind: 'edit', text: 'The receipt shows once.' } : q.suggestion ? { kind: 'accept', text: q.suggestion } : { kind: 'unknown', text: '' }))]));
     await waitFor(() => expect(screen.getByRole('article', { name: /Proposal: / })).toBeTruthy(), { timeout: 4000 });
-    expect(document.querySelector('[data-agent-interview]')).toBeNull();
+    expect(document.querySelector('[data-agent-questions]')).toBeNull();
     expect(document.querySelector('[data-agent-interviewed]')!.textContent).toContain("I don't know.");
     cleanupView();
   }, 20_000);
+});
+
+describe('where a suggestion came from', () => {
+  it.each([
+    ['corp-jira:PAY-100', /^From Jira PAY-100$/],
+    ['corp-jira:PAY-100 (names the same merchants)', /^From Jira PAY-100 \(names the same merchants\)$/],
+    ['[[corp-jira:PAY-100]], [[corp-jira:PAY-101]]', /^From .*PAY-100.*, .*PAY-101/],
+    ['the team wiki', /^From the team wiki$/],
+  ])('names the item in "%s", never its raw id', async (source, says) => {
+    const base = fixtureAssignments({ delay: 0 });
+    const from = <T extends Assignment>(a: T): T => (a.interview ? { ...a, interview: { ...a.interview, questions: a.interview.questions.map((q, i) => (i ? q : { ...q, suggestion: 'Merchants', source })) } } : a);
+    const a = await interviewing(base);
+    const api: AssignmentsApi = { ...base, get: async (id) => from(await base.get(id)), list: async (name) => { const l = await base.list(name); return { ...l, assignments: l.assignments.map(from) }; } };
+    await open(`#/project/card-payments/board?agent=${a.id}`, { assignments: api });
+    await waitFor(() => expect(document.querySelector('[data-interview-source]')?.textContent?.replace(/\s*\(opens in a new tab\)/g, '').replace(/\s+/g, ' ')).toMatch(says), { timeout: 4000 });
+    expect(document.querySelector('[data-interview-source]')!.textContent).not.toMatch(/corp-jira:|\[\[/);
+  });
 });
 
 describe("a Refine's rewrite in the drawer", () => {
@@ -127,8 +128,15 @@ describe("a Refine's rewrite in the drawer", () => {
     // What became of the build plan, under Apply, with the press that shows it.
     const line = card.querySelector<HTMLElement>('[data-plan-line]')!;
     expect(line.textContent).toMatch(/^Build plan: written, kept /);
+    // The panel is the one decision: everything else about the run is closed under its own plain name, warnings aside.
+    const folds = [...document.querySelectorAll<HTMLDetailsElement>('[data-agent-folds] > details, [data-agent-folds] > [data-agent-plan] > details')];
+    expect(folds.map((f) => f.querySelector('summary')!.textContent)).toEqual([expect.stringMatching(/^What .+ said$/), 'The build plan', 'Your earlier answers (3)', 'What it did', 'What this run started on', 'Run details']);
+    expect(folds.every((f) => !f.open)).toBe(true);
+    expect(document.querySelector('[data-agent-to-check]')!.closest('details')).toBeNull();
+    expect(document.getElementById('assign-questions')!.closest('details')).toBeNull();
     await userEvent.click(within(line).getByRole('button', { name: 'Open the plan' }));
     expect(document.activeElement).toBe(document.getElementById('agent-plan'));
+    expect(document.getElementById('agent-plan')!.closest('details')!.open).toBe(true);
     // What nobody knew is still unknown, and refining again can settle it.
     expect(screen.getByRole('heading', { name: 'Still unknown' })).toBeTruthy();
     expect(document.querySelector('section[aria-labelledby="assign-questions"] p.note')!.textContent).toBe('Refine the item again to answer them, or answer them in Jira.');
@@ -151,7 +159,9 @@ describe('the start dialog, opened on a step', () => {
     expect(within(dialog).queryByRole('radiogroup')).toBeNull();
     expect(within(dialog).getByRole('button', { name: /^Start/ })).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Change the step' }));
-    expect(within(dialog).getByRole('radiogroup', { name: /What should it do|Step/ })).toBeTruthy();
+    const steps = within(dialog).getByRole('radiogroup', { name: /What should it do|Step/ });
+    // A line each in the list, so every step and agent fits one screen; all of what the picked one does is its (i).
+    expect([...steps.querySelectorAll('[data-step-choice] .note')].every((n) => n.textContent!.length <= 75)).toBe(true);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Change the AI agent' }));
     expect(within(dialog).getByRole('radiogroup', { name: 'Which AI agent' })).toBeTruthy();
     cleanupView();
@@ -215,7 +225,8 @@ describe("the sample's backlog", () => {
     await open('#/project/sample-team/command-center', { rules: fixtureStandards() });
     const tally = await screen.findByRole('group', { name: 'Open items by verdict' }, { timeout: 4000 });
     await waitFor(() => expect(tally.querySelector('[data-verdict-tile="ready"] .readiness-tally-line__n')!.textContent).toBe('4'));
-    await userEvent.click(screen.getByRole('button', { name: /Find items to refine/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Other steps for the backlog' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Find items to refine/ }));
     await waitFor(() => expect(tally.querySelector('[data-verdict-tile="ready"] .readiness-tally-line__n')!.textContent).toBe('5'));
     expect(Number(tally.querySelector('[data-verdict-tile="thin"] .readiness-tally-line__n')!.textContent)).toBeGreaterThan(5);
   }, 20_000);
@@ -250,8 +261,8 @@ describe('the Refine button on an item that needs more detail', () => {
     for (let i = 0; i < 200 && !(await api.get(a.id)).proposals.length; i++) await new Promise((r) => setTimeout(r, 5));
     await view();
     said = await note();
-    expect(said.textContent).toContain('Rewrite to apply.');
-    expect(within(said).getByRole('link', { name: 'Open the rewrite' }).getAttribute('href')).toContain(`agent=${a.id}`);
+    expect(said.textContent).toContain('The rewrite is ready.');
+    expect(within(said).getByRole('link', { name: 'Review the changes' }).getAttribute('href')).toContain(`agent=${a.id}`);
     cleanupView();
     const r = await api.get(a.id);
     await api.dismiss(a.id, r.proposals[0]!.id);

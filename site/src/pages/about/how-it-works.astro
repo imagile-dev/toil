@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import PageHero from '../../components/PageHero.astro';
+import WriteGate from '../../components/WriteGate.astro';
 import Crumb from '../../components/Crumb.astro';
 import { url } from '../../lib/url';
 
@@ -74,6 +75,7 @@ const parts = [
     eyebrow="<b>About</b>"
     title="The big picture, <em>briefly.</em>"
     lead="What toil is made of and the promises it keeps. For specifics, such as setup steps, configuration keys and each integration, see the docs."
+    art="runner"
   >
     <Crumb steps={[{ label: 'About', href: '/about/' }, { label: 'How it works' }]} />
   </PageHero>
@@ -103,6 +105,7 @@ const parts = [
               <p class="eyebrow">{p.eyebrow}</p>
               <h2>{p.title}</h2>
               {p.body.map((para) => <p>{para}</p>)}
+              {p.id === 'safety' && <div class="hiw__gate"><WriteGate size="large" /></div>}
               {p.link && <p class="more"><a class="tap" href={url(p.link.href)}>{p.link.label} <span aria-hidden="true">→</span></a></p>}
             </div>
           </section>
@@ -128,6 +131,8 @@ const parts = [
   .hiw__part h2 { font-size: var(--text-2xl); margin: var(--space-2xs) 0 var(--space-xs); }
   .hiw__part p:not(.eyebrow) { color: var(--color-muted); max-width: 62ch; }
   .hiw__part p + p { margin-top: var(--space-xs); }
+
+  .hiw__gate { margin-top: var(--space-lg); }
 
   .more a { color: var(--color-accent); font-family: var(--font-action); font-weight: 500; }
 

@@ -1,6 +1,6 @@
 /**
- * The theme, and how deep it goes (#283), at the top of Settings, General:
- * the same theme picker as the header's, then Appearance (System, Light or
+ * The theme, and how deep it goes (#283), at the top of Settings, Appearance:
+ * a card for each theme (theme-cards.tsx), then Light or dark (System, Light or
  * Dark; it lives here and in the command palette, not the header, #507), then "Themed wording" (the theme's
  * own microcopy) and "Themed agent voice" (its voice in the agent's prompt),
  * both off by default (#552; the team's copy review, 2026-12-14, turned wording back off) and kept in this browser beside the theme. A theme with no
@@ -20,8 +20,8 @@ import { Card } from '../../components/layout.tsx';
 import { Help, InfoTip } from '../../components/help.tsx';
 import { loadFonts, pairProperties, useFont } from '../../fonts.ts';
 import { useTheme, useThemeChoiceContext } from '../../theme-context.ts';
-import { THEMES } from '../../themes.ts';
 import { MomentsPreview } from '../../moments/Preview.tsx';
+import { ThemeCards } from './theme-cards.tsx';
 import { CheckIcon } from '../../components/icons.tsx';
 
 export function ThemeSetting() {
@@ -31,36 +31,38 @@ export function ThemeSetting() {
   const noVoice = theme.voice === undefined;
   return (
     <Card as="section" className="panel theme-setting" aria-labelledby="theme-setting">
-      <h2 id="theme-setting">Theme</h2>
       {/* Each card's sentences are its (i) (#657): the theme's own description, and where to ask for a new one. */}
-      <div className="theme-setting__row">
-        <Choice label="Theme" value={theme.name} onChange={choice.setTheme} options={THEMES.map((t) => ({ id: t.name, label: t.label }))} />
+      <div className="edit-head">
+        <h2 id="theme-setting">Theme</h2>
         <InfoTip label={theme.label} tip={theme.description} triggerProps={{ 'data-theme-about': theme.name }}>
           <p>{theme.description}</p>
           <p>To ask for a new theme, send a feature request from Feedback.</p>
         </InfoTip>
       </div>
-      <div className="theme-setting__row">
-      <Choice
-        label="Light or dark"
-        value={choice.scheme}
-        onChange={(v) => choice.setScheme(v as typeof choice.scheme)}
-        options={[
-          { id: 'system', label: 'System' },
-          { id: 'light', label: 'Light' },
-          { id: 'dark', label: 'Dark' },
-        ]}
-      />
+      <ThemeCards value={theme.name} scheme={choice.scheme} onChange={choice.setTheme} />
+      <div className="theme-fields">
+        <div className="theme-fields__part">
+          <Choice
+            label="Light or dark"
+            value={choice.scheme}
+            onChange={(v) => choice.setScheme(v as typeof choice.scheme)}
+            options={[
+              { id: 'system', label: 'System' },
+              { id: 'light', label: 'Light' },
+              { id: 'dark', label: 'Dark' },
+            ]}
+          />
+          <FontSetting />
+        </div>
+        <div className="theme-fields__part">
+          <div className="theme-setting__row">
+            <Box label="Themed wording" on={choice.wording && !noWording} disabled={noWording} onChange={choice.setWording} describedBy="theme-none-note" />
+            <Help topic="themed-wording" />
+          </div>
+          <Box label="Themed agent voice" on={choice.voice && !noVoice} disabled={noVoice} onChange={choice.setVoice} describedBy="theme-none-note" />
+          <MomentsPreview />
+        </div>
       </div>
-      <FontSetting />
-      <div className="theme-setting__row">
-        <Box label="Themed wording" on={choice.wording && !noWording} disabled={noWording} onChange={choice.setWording} describedBy="theme-none-note" />
-        <Help topic="themed-wording" />
-      </div>
-      <div className="theme-setting__row">
-        <Box label="Themed agent voice" on={choice.voice && !noVoice} disabled={noVoice} onChange={choice.setVoice} describedBy="theme-none-note" />
-      </div>
-      <MomentsPreview />
       {(noWording || noVoice) && (
         <p className="note theme-setting__plain" id="theme-none-note">
           {noWording && noVoice ? `${theme.label} has no wording or voice of its own, so both are off while it's chosen. Pick a game theme to use them.` : `${theme.label} has no ${noWording ? 'wording' : 'voice'} of its own, so that box is off while it's chosen.`}

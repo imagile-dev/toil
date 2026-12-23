@@ -9,6 +9,7 @@ import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { resetSampleWrites } from '../src/fixtures/sample-writes.ts';
+import { setHomes } from '../src/home-path.ts';
 import { withStatus } from './views-kit.tsx';
 import type { AssignmentsApi } from '../src/assign/model.ts';
 import type { RulesApi } from '../src/rules.ts';
@@ -99,12 +100,40 @@ describe('an AI agent that is not set up', () => {
     expect(dialog.textContent).not.toContain('copilot-sdk');
     expect(within(dialog).getByRole('link', { name: 'Set one up in Settings, AI agent' }).getAttribute('href')).toBe('#/settings/agent');
   }, 20_000);
+
+  it('names a path under the home folder from ~, in the dialog and in a run it stopped', async () => {
+    setHomes(['/Users/someone']);
+    const base = fixtureAssignments({ delay: 1 });
+    const problem = "Toil UI signs in with your Codex's auth.json, but there is none at /Users/someone/.codex/auth.json.";
+    const stopped = <A extends { stop: unknown }>(a: A): A => ({ ...a, stop: { reason: 'crashed', message: problem, fix: 'Look in /Users/someone/.codex.' } });
+    const api: AssignmentsApi = {
+      ...base,
+      list: async (d) => { const l = await base.list(d); return { ...l, adapters: l.adapters.map((a) => (a.name === 'codex' ? { ...a, problem } : a)) }; },
+      get: async (id) => { const r = await base.get(id); return { ...stopped(r), transcript: [...r.transcript, { at: r.createdAt, kind: 'error', title: problem }] }; },
+    };
+    try {
+      await open('#/project/card-payments/board?agent=sample-needsyou-0002', api);
+      const drawer = await screen.findByRole('complementary', { name: 'Store tokens in the vault' });
+      await waitFor(() => expect(drawer.querySelector('[data-agent-stop]')!.textContent).toBe("Toil UI signs in with your Codex's auth.json, but there is none at ~/.codex/auth.json. Look in ~/.codex."));
+      expect(document.body.innerHTML).not.toContain('/Users/someone');
+      cleanup();
+      await open('#/project/card-payments/board', api);
+      fireEvent.contextMenu(screen.getByRole('group', { name: 'PAY-103 Charge a stored token' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Send to AI agent…' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
+      await userEvent.click(within(dialog).getByRole('radio', { name: /^Refine/ }));
+      await waitFor(() => expect(dialog.querySelector<HTMLElement>('.agent-missing')!.title).toMatch(/none at ~\/\.codex\/auth\.json\.$/));
+      expect(document.body.innerHTML).not.toContain('/Users/someone');
+    } finally {
+      setHomes(null);
+    }
+  }, 30_000);
 });
 
 describe("the agent drawer, where the assignment page's work went", () => {
   it('shows the report, the question and each proposal with its diff and Apply, with no axe violations', async () => {
     const { container } = await open('#/project/card-payments/board?agent=sample-needsyou-0002');
-    await screen.findByRole('heading', { name: 'Rewrite to apply' });
+    await screen.findByRole('heading', { name: 'Changes to review' });
     // The drawer is named by the item, and says the step beside its state.
     const drawer = screen.getByRole('complementary', { name: 'Store tokens in the vault' });
     expect(drawer.querySelector('[data-agent-step]')!.textContent).toBe('Refine');
@@ -151,7 +180,7 @@ describe("the agent drawer, where the assignment page's work went", () => {
       },
     };
     await open('#/project/card-payments/board?agent=sample-needsyou-0002', changed);
-    await screen.findByRole('heading', { name: 'Rewrite to apply' });
+    await screen.findByRole('heading', { name: 'Changes to review' });
     const card = screen.getAllByRole('article').find((a) => a.textContent?.includes('Changed in Jira since the agent read it'))!;
     expect(card).toBeTruthy();
     expect(within(card).getByRole('button', { name: /^Apply again/ })).toBeTruthy();
@@ -161,9 +190,16 @@ describe("the agent drawer, where the assignment page's work went", () => {
   it('says why a failed run stopped, and keeps its transcript', async () => {
     await open('#/project/card-payments/board?agent=sample-failed-0000004');
     await screen.findByText(/Stopped at the time limit of 20 minutes/, { selector: 'p[role="note"]' });
-    expect(screen.getByText(/Transcript \(4 lines\)/)).toBeTruthy();
-    // Each folded record wears the chevron, so a closed one reads as something to open, not a heading over nothing.
-    for (const d of document.querySelectorAll('details.assign-record, details.assign-transcript')) expect(d.querySelector(':scope > summary > .disclosure-chevron')).toBeTruthy();
+    // What it did is one press in, step by step, and its whole session, word for word, another.
+    const did = document.querySelector<HTMLElement>('[data-agent-did]')!;
+    for (const d of did.querySelectorAll('details')) expect(d.querySelector(':scope > summary .disclosure-chevron, :scope > summary.disclosure-chevron')).toBeTruthy();
+    await userEvent.click(within(did).getByRole('button', { name: 'Full session' }));
+    const session = await screen.findByRole('dialog', { name: "Codex's session" });
+    expect(session.querySelectorAll('[data-session-line]')).toHaveLength(4);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Esc closed the session, not the panel under it.
+    expect(screen.getByRole('complementary', { name: 'Tokenise card numbers at the edge' })).toBeTruthy();
   }, 20_000);
 });
 
@@ -188,49 +224,50 @@ describe('the People view', () => {
 });
 
 describe("the Backlog's start (#307)", () => {
-  it('asks for a plan of each ready item, never a build nobody agreed to, and says so under Ready', async () => {
+  it('asks for a plan of each ready item, never a build nobody agreed to, and says so on the page', async () => {
     const base = fixtureAssignments({ delay: 1 });
     // PAY-101 still to do, and none of the seeded runs on it, so there is one item to start (#721).
     const api: AssignmentsApi = { ...base, list: async (d) => { const l = await base.list(d); return { ...l, assignments: l.assignments.filter((a) => a.item !== 'corp-jira:PAY-101' || a.id.startsWith('sample-new-')) }; } };
-    await open('#/project/card-payments/command-center', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
-    const slate = screen.getByRole('region', { name: 'From checked to ready' });
+    await open('#/project/card-payments/command-center?verdict=ready', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
+    const slate = screen.getByRole('region', { name: 'Where the backlog stands' });
     await userEvent.setup().click(await within(slate).findByRole('button', { name: /^Plan 1 ready item with AI agent/ }));
-    // Said under the stage that was pressed, and where each plan waits: under AI agents (#709).
-    const ready = slate.querySelector<HTMLElement>('[data-funnel-step="ready"]')!;
-    await within(ready).findByText(/^Asked Codex for one plan\. They run 2 at a time; each waits under AI agents/);
+    // Said on the page, with where each plan waits: under AI agents (#709).
+    await screen.findByText(/^Asked Codex for one plan\. It waits under AI agents/);
     const list = await api.list('card-payments');
     // A build runs commands in a sandbox, and each one needs its own yes (#697): the batch starts only what needs none.
     expect(list.assignments.filter((a) => a.id.startsWith('sample-new-')).map((a) => [a.mode, a.item])).toEqual([['plan', 'corp-jira:PAY-101']]);
   }, 20_000);
 
   it('drains Ready of an item an AI agent already has, says where it stands on a line of its own, and marks its row (#709)', async () => {
-    await open('#/project/card-payments/command-center', fixtureAssignments({ delay: 1 }), fixtureStandards(), withStatus('PAY-101', 'todo'));
-    const slate = screen.getByRole('region', { name: 'From checked to ready' });
+    await open('#/project/card-payments/command-center?verdict=ready', fixtureAssignments({ delay: 1 }), fixtureStandards(), withStatus('PAY-101', 'todo'));
+    const slate = screen.getByRole('region', { name: 'Where the backlog stands' });
     // PAY-101 reads Ready, but its plan is done and its build failed: it is further along, never ready to start.
     const further = await waitFor(() => {
-      const f = slate.querySelector<HTMLElement>('[data-further]');
+      const f = document.querySelector<HTMLElement>('[data-further]');
       expect(f).not.toBeNull();
       return f!;
     });
-    expect(slate.querySelector('[data-slate]')!.textContent).toBe('Nothing ready to start');
+    expect(slate.querySelector('[data-lead-line]')!.textContent).toBe('The one ready item is with an AI agent already.');
     expect(within(slate).queryByRole('button', { name: /^Plan \d+ ready item/ })).toBeNull();
     const failed = within(further).getByRole('link', { name: '1 whose Implement failed' });
-    expect(failed.getAttribute('href')).toBe('#/project/card-payments/command-center?agent=sample-failed-0000004');
+    expect(failed.getAttribute('href')).toMatch(/^#\/project\/card-payments\/command-center\?.*agent=sample-failed-0000004$/);
     // The row says where it stands in words, as the button that opens the same run.
     const mark = document.querySelector<HTMLAnchorElement>('[data-agent-stand="build-failed"]')!;
     expect(mark.textContent).toBe('Implement failed for PAY-101');
     expect(mark.getAttribute('href')).toBe(failed.getAttribute('href'));
-    expect(document.querySelector('[data-agent-stand="rewrite"]')!.textContent).toBe('Rewrite to apply for PAY-102');
+    // The items an agent waits on the person for say so in the whole list, blocked or not.
+    cleanup();
+    await open('#/project/card-payments/command-center', fixtureAssignments({ delay: 1 }), fixtureStandards());
+    await waitFor(() => expect(document.querySelector('[data-agent-stand="rewrite"]')?.textContent).toMatch(/ for PAY-102$/));
     expect(document.querySelector('[data-agent-stand="answers"]')!.textContent).toBe('Waiting on your answers for PAY-103');
   }, 20_000);
 
   it("claims nothing ready to start until the AI agents' work is read: a dash, never a count (principle 12)", async () => {
     const base = fixtureAssignments({ delay: 1 });
     const api: AssignmentsApi = { ...base, list: () => new Promise(() => {}) };
-    await open('#/project/card-payments/command-center', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
-    const slate = screen.getByRole('region', { name: 'From checked to ready' });
-    expect(slate.querySelector('[data-slate]')!.getAttribute('data-slate')).toBe('unread');
-    expect(slate.querySelector('[data-slate]')!.textContent).toMatch(/^–/);
+    await open('#/project/card-payments/command-center?verdict=ready', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
+    const slate = screen.getByRole('region', { name: 'Where the backlog stands' });
+    await waitFor(() => expect(slate.querySelector('[data-lead-line]')!.textContent).toMatch(/^What is ready to start isn't known yet/));
     expect(within(slate).queryByRole('button', { name: /^Plan \d+ ready item/ })).toBeNull();
   }, 20_000);
 
@@ -297,42 +334,48 @@ describe("the Backlog's start (#307)", () => {
 });
 
 describe('stale sessions (#305)', () => {
-  it('badges the stale assignments, and Renew all stale lists them first, renewing only the idle ones', async () => {
-    const { container } = await open('#/project/card-payments');
+  it('offers Run again on what is worth running again, never the reason, and lists them before it starts any', async () => {
+    const base = fixtureAssignments({ delay: 1 });
+    // A second one worth it, which the server won't start: said beside the one it did.
+    const two: AssignmentsApi = { ...base, list: async (p) => { const l = await base.list(p); const stale = l.assignments.find((a) => a.stale)!.stale!; return { ...l, assignments: l.assignments.map((a) => (a.id === 'sample-ask-000000006' ? { ...a, state: 'failed' as const, ask: null, stale } : a)) }; } };
+    const { container } = await open('#/project/card-payments', two);
     const lane = await agents();
-    const cards = [...lane.querySelectorAll<HTMLElement>('.agent-card')];
-    expect(cards.map((c) => (c.querySelector('[data-stale]') ? c.querySelector('.assign-state')!.textContent : null)).filter(Boolean)).toEqual(['Needs you', 'Failed']);
-    // What changed is toil's internals: in the chip's tooltip, never on the card (#657).
-    expect(lane.textContent).not.toContain('0.1.0-alpha.3');
-    expect([...lane.querySelectorAll('.agent-card .stale-chip')].map((c) => c.getAttribute('title'))).toContain('Started before an update: started on toil 0.1.0-alpha.3 · now alpha.4 · skills changed: jira.');
+    // What changed is toil's internals: in the run's details, never on the card (#657, #697).
+    expect(lane.querySelector('.stale-chip')).toBeNull();
+    expect(lane.textContent).not.toMatch(/0\.1\.0-alpha\.3|out of date|before an update/i);
+    expect([...lane.querySelectorAll('[data-run-again]')].map((b) => b.closest('.agent-card')!.querySelector('.assign-state')!.textContent)).toEqual(['Failed', 'Failed']);
     const user = userEvent.setup();
-    await user.click(within(lane).getByRole('button', { name: 'Restart out-of-date…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Restart out-of-date sessions' });
+    await user.click(within(lane).getByRole('button', { name: 'Run 2 again…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Run these again' });
     const rows = within(dialog).getAllByRole('listitem').map((li) => li.textContent);
-    expect(rows).toEqual([expect.stringMatching(/^Skipped: Refine PAY-102 on Codex, needs you: .* It is waiting on you/), expect.stringMatching(/^Renews: Implement PAY-101 on Codex, failed: started on toil/)]);
+    expect(rows).toHaveLength(3);
+    expect(rows).toEqual(expect.arrayContaining([expect.stringMatching(/^Skipped: Refine PAY-102 on Codex, needs you: .* It is waiting on you/), expect.stringMatching(/^Runs again: Implement PAY-101 on Codex, failed: started on toil/)]));
     expect(await violations(container.ownerDocument.body)).toEqual([]);
-    await user.click(within(dialog).getByRole('button', { name: 'Renew 1' }));
-    const said = await within(dialog).findByRole('status', { name: 'What was renewed' });
-    expect(said.textContent).toMatch(/^Renewed: Implement PAY-101/);
-    await waitFor(() => expect(within(lane).getAllByText(/Renewed as/).length).toBe(1));
+    await user.click(within(dialog).getByRole('button', { name: 'Run 2 again' }));
+    const said = await within(dialog).findByRole('status', { name: 'What was started again' });
+    expect(said.textContent).toContain('Started again: Implement PAY-101');
+    expect(said.textContent).toContain('Not started again: Implement PAY-103');
+    await waitFor(() => expect(within(lane).getAllByText('Open the newer run').length).toBe(1));
   }, 20_000);
 
-  it("offers Renew in a stale failed assignment's drawer, and says why a needs-you one waits", async () => {
+  it("offers Run again in a stale failed assignment's drawer, and says why a needs-you one waits", async () => {
     await open('#/project/card-payments/board?agent=sample-needsyou-0002');
     await screen.findByText(/It is waiting on you: review its proposals/);
-    expect(screen.queryByRole('button', { name: 'Renew' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
     cleanup();
     await open('#/project/card-payments/board?agent=sample-failed-0000004');
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Renew' }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Run again' }));
     // The renewal opens in the same drawer; a build runs commands, so it waits for Start and its own yes (#697).
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/project\/card-payments\/board\?agent=sample-new-/));
     expect(await screen.findByRole('button', { name: 'Start…' })).toBeTruthy();
   }, 20_000);
 
-  it("says on an agent's card how many of its assignments are stale", async () => {
+  it("keeps the reason off an agent's card", async () => {
     await open('#/project/card-payments/people');
     const section = await screen.findByRole('region', { name: "AI agents' work" });
-    await within(section).findByText(/2 started on instructions that have changed since/);
+    await within(section).findByRole('heading', { name: 'Codex' });
+    expect(section.querySelector('.stale-chip')).toBeNull();
+    expect(section.textContent).not.toMatch(/instructions that have changed/);
   }, 20_000);
 });
 

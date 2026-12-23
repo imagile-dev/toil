@@ -5,7 +5,7 @@
  * collapsed; the chevron is the sign for people who can see it. A disclosure, in other words, with a door sign.
  *
  * `DisclosureBody` wraps what the section reveals, so it can grow from no height and fade in as it opens (src/motion.css,
- * principle 11), and simply appear when motion is off. Closing is instant: leaving is never worth the wait.
+ * principle 11), fold away quicker than it came, and simply appear and go when motion is off.
  */
 
 import type { ReactNode } from 'react';

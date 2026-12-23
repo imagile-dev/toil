@@ -6,8 +6,9 @@
  * runs no step stands on fold under one line. A progress bar, except every segment has to be signed off by hand.
  */
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
+import { useNews } from '../motion.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
 import { ExternalLink } from '../components/external-link.tsx';
@@ -37,7 +38,7 @@ export function JourneySteps({ j, compact = false, current }: { j: Journey; comp
         const body = (
           <>
             <span className="journey__name">{modeInfo(s.step, plain.on).label}</span>
-            <span className="journey__state">
+            <News of={s.state} className="journey__state">
               {stepStateText(s, now)}
               {/* Why a step is not needed is an explanation, so it is the tile's (i) (principle 11). */}
               {s.state === 'not-needed' && (
@@ -48,7 +49,7 @@ export function JourneySteps({ j, compact = false, current }: { j: Journey; comp
                   </InfoTip>
                 </>
               )}
-            </span>
+            </News>
           </>
         );
         const here = Boolean(current && s.run?.id === current);
@@ -66,6 +67,17 @@ export function JourneySteps({ j, compact = false, current }: { j: Journey; comp
         );
       })}
     </ol>
+  );
+}
+
+/** Words that say how something stands, which land when that changes while they are looked at (src/motion.ts). */
+function News({ of, className, children }: { of: string; className: string; children: ReactNode }) {
+  const el = useRef<HTMLSpanElement>(null);
+  useNews(el, of);
+  return (
+    <span ref={el} className={className}>
+      {children}
+    </span>
   );
 }
 

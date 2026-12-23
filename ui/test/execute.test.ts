@@ -1,7 +1,7 @@
 import { Validator } from '@cfworker/json-schema';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import schema from '../../docs/owi/schema.json';
-import { CANNED, fixtureExecute } from '../src/fixtures/execute.ts';
+import { CANNED, NO_SAMPLE, fixtureExecute } from '../src/fixtures/execute.ts';
 import { TOIL_PROJECTS } from '../src/fixtures/toil-projects.ts';
 import { NAMES, cardSearch, loaded } from './harness.ts';
 
@@ -27,10 +27,15 @@ describe('the fixture execute()', () => {
 
   it("refuses, as an envelope with a fix, a call it has no answer for", async () => {
     const { execute, calls } = fixtureExecute();
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const env = await execute('jira issue search', { toilProject: 'card-payments', jql: 'project = NOPE' }, read);
     expect(env.ok).toBe(false);
     expect(!env.ok && env.error.code).toBe('INVALID_INPUT');
-    expect(!env.ok && env.error.fix).toMatch(/CANNED/);
+    // The envelope's words reach a screen, so they are for the person there; what to add to the fixture goes to the console.
+    expect(!env.ok && env.error).toMatchObject(NO_SAMPLE);
+    expect(JSON.stringify(env)).not.toMatch(/CANNED/);
+    expect(info.mock.calls.flat().join(' ')).toMatch(/No sample answer for .*CANNED/s);
+    info.mockRestore();
     expect(calls).toHaveLength(1);
     expect(calls[0]!.ok).toBe(false);
   });

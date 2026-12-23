@@ -1,5 +1,5 @@
 /**
- * "How it's doing", folded at the top of the Classify view (#566): how often
+ * How well the categories fit, folded at the foot of the Categories section (#566): how often
  * people agreed with the answers they checked, which source they overrule most
  * (said in plain words, never a code name), and how many corrections have come
  * in since the categories were last improved. Once there are ten, "Improve with
@@ -54,7 +54,7 @@ export function overruledLine(stats: ClassifyStats | null, scheme: Parameters<ty
   const to = Object.entries(top.overruledTo).sort((a, b) => b[1] - a[1]);
   const where = to.length === 1 ? `, all to ${names[to[0]![0]] ?? to[0]![0]}` : `, to ${to.map(([id, n]) => `${names[id] ?? id} ${n}`).join(' and ')}`;
   const what = sourceName(top.source, scheme);
-  return `${what.charAt(0).toUpperCase()}${what.slice(1)} was overruled ${timesText(top.overruled, top.checked)}${where}.`;
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)} was changed by a person ${timesText(top.overruled, top.checked)}${where}.`;
 }
 
 export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapter: string | undefined }) {
@@ -102,24 +102,29 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
   return (
     <details className="doing" data-how-its-doing="">
       <summary>
-        {/* One line (#657): the figure, or a dash and why there is none, never a 0 (principle 12). The rest is behind the expand. */}
-        <span className="sr-only">How it's doing. </span>
-        {agreement
-          ? agreement.share === null
-            ? 'Agreement: – (not checked yet)'
-            : `Agreement: ${shareWords(agreement.share)} of ${agreement.checked} checked (answers people kept, of those already decided)`
-          : 'Agreement: – (not read yet)'}
+        {/* The figures explain the page rather than call for anything, so they wait behind their name (principle 11). */}
+        How well the categories fit
         <ChevronDownIcon size={14} className="doing__chevron" />
       </summary>
       <div className="doing__body">
         <p>
-          Agreement: <strong data-share="agreement">{agreement?.share != null ? shareText(agreement.share) : <Unread label={agreement ? 'not checked yet' : 'not read yet'} />}</strong>
-          {agreement ? (agreement.checked > 0 ? <> of {agreement.checked} decided answers people checked.</> : <>. Nobody has checked a decided answer yet, so there is no figure.</>) : <>. The record could not be read, so this is not read yet.</>}{' '}
+          {agreement?.share != null ? (
+            <>
+              People kept <strong data-share="agreement">{Math.round(agreement.share * agreement.checked)}</strong> of the {agreement.checked} categories they checked ({shareText(agreement.share)}).
+            </>
+          ) : (
+            <>
+              <strong data-share="agreement">
+                <Unread label={agreement ? 'not checked yet' : 'not read yet'} />
+              </strong>{' '}
+              {agreement ? 'Nobody has checked a category yet, so there is no figure.' : 'The record could not be read, so this is not read yet.'}
+            </>
+          )}{' '}
           <Help topic="classify-doing" />
         </p>
         {agreement && agreement.answered > 0 && (
           <p data-answered="">
-            {agreement.answered} {agreement.answered === 1 ? 'item' : 'items'} left out of agreement: {agreement.answered === 1 ? 'it was' : 'they were'} not sorted yet, so there was no earlier answer to keep.
+            {agreement.answered} more {agreement.answered === 1 ? 'item' : 'items'} had no category before, so there was none to keep.
           </p>
         )}
         {overrule && <p data-overruled="">{overrule}</p>}

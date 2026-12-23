@@ -4,9 +4,9 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseRoute, upgradeHash } from '../src/App.tsx';
-import { LIVE_LINES } from '../src/assign/drawer.tsx';
 import { withLine } from '../src/assign/live.ts';
-import { DEFAULT_TASK_SETTINGS, SANDBOX_CONSENT, type AssignmentEvent, type AssignmentsApi, type AssignRequest, type Finding, type TaskSettings, type TranscriptEntry } from '../src/assign/model.ts';
+import { resetTalk } from '../src/assign/talk.tsx';
+import { BARE_CONSENT, DEFAULT_TASK_SETTINGS, SANDBOX_CONSENT, type AssignmentEvent, type AssignmentsApi, type AssignRequest, type Finding, type TaskSettings, type TranscriptEntry } from '../src/assign/model.ts';
 import { MAX_TRANSCRIPT } from '../src/assign/queue.ts';
 import { SAMPLE_IDS, SAMPLE_REMOTE, fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { fixtureClassify } from '../src/fixtures/classify.ts';
@@ -19,7 +19,10 @@ import { cleanupView, item, open, resetBrowserState, violations } from './views-
  * assign form's findings and consent screen, and the toil project's agent settings.
  */
 
-beforeEach(resetBrowserState);
+beforeEach(() => {
+  resetBrowserState();
+  resetTalk();
+});
 
 const drawerAt = (id: string) => `#/project/card-payments/board?agent=${id}`;
 const drawer = async (name: string) => screen.findByRole('complementary', { name }, { timeout: 4000 });
@@ -58,6 +61,17 @@ describe("the drawer's address", () => {
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Tokenise card numbers at the edge' })).toBeNull());
   }, 20_000);
 
+  it('gives the keyboard back to what opened it when Esc closes it', async () => {
+    await open('#/project/card-payments/board', { assignments: fixtureAssignments({ delay: 0 }) });
+    const row = () => document.querySelector<HTMLElement>(`[data-card-agent][data-agent-open="${SAMPLE_IDS.ask}"]`);
+    await waitFor(() => expect(row()).not.toBeNull(), { timeout: 4000 });
+    await userEvent.click(row()!);
+    await drawer('Charge a stored token');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Charge a stored token' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(row()));
+  }, 20_000);
+
   it('says so when the address names no assignment', async () => {
     await open(drawerAt('no-such-assignment'), { assignments: fixtureAssignments({ delay: 0 }) });
     const aside = await drawer('No such agent run');
@@ -92,7 +106,6 @@ describe('a run that is working', () => {
     const stream = aside.querySelector<HTMLElement>('[data-agent-stream]')!;
     const before = stream.querySelectorAll('li').length;
     expect(before).toBeGreaterThan(0);
-    expect(before).toBeLessThanOrEqual(LIVE_LINES);
     expect(within(aside).getByRole('button', { name: 'Stop' })).toBeTruthy();
     // One stream for the whole app: the notices, the board's cards and the drawer all listen on it.
     await waitFor(() => expect(s.listening()).toBe(1));
@@ -101,7 +114,7 @@ describe('a run that is working', () => {
     s.emit({ seq: 900, at: '2026-10-13T07:59:00.000Z', id: record.id, toilProject: 'card-payments', item: record.item, kind: 'line', state: 'working', previous: 'working', message: '', live: 'Running the refund tests', line: { n: record.transcript.length, entry: { at: '2026-10-13T07:59:00.000Z', kind: 'activity', title: 'Now: Running the refund tests' } } });
     await waitFor(() => expect(live.textContent).toBe('Running the refund tests'));
     expect(stream.querySelectorAll('li').length).toBe(before + 1);
-    expect(stream.lastElementChild!.textContent).toContain('Now: Running the refund tests');
+    expect(stream.lastElementChild!.textContent).toContain('Running the refund tests');
     expect(reads).toBe(readsBefore);
     // The card on the board says the same line, from the same event.
     expect(document.querySelector(`[data-card-agent][data-agent-open="${SAMPLE_IDS.working}"]`)!.textContent).toContain('Running the refund tests');
@@ -137,31 +150,31 @@ describe('a run that stopped on a question', () => {
     await open(drawerAt(SAMPLE_IDS.ask), { assignments: api });
     let aside = await drawer('Charge a stored token');
     const user = userEvent.setup();
-    await user.type(within(aside).getByRole('textbox', { name: 'Your answer' }), 'Fail straight away, and');
+    await user.type(within(aside).getByRole('textbox', { name: 'Or in your own words' }), 'Fail straight away, and');
     // A chip in the agent's own words opens the item's drawer over this one, as the key in the drawer's head does, not the item's page.
-    const chip = aside.querySelector<HTMLAnchorElement>('[data-agent-ask] a[data-cite], [data-agent-ask] a.ticket-chip');
+    const chip = aside.querySelector<HTMLAnchorElement>('[data-agent-questions] a[data-cite], [data-agent-questions] a.ticket-chip');
     expect(chip).not.toBeNull();
     expect(chip!.getAttribute('href')).toMatch(/^#\/project\/card-payments\/board\?agent=sample-ask-000000006&item=/);
     cleanupView();
     await open(drawerAt(SAMPLE_IDS.ask), { assignments: api });
     aside = await drawer('Charge a stored token');
-    const box = within(aside).getByRole('textbox', { name: 'Your answer' }) as HTMLInputElement;
+    const box = within(aside).getByRole('textbox', { name: 'Or in your own words' }) as HTMLTextAreaElement;
     expect(box.value).toBe('Fail straight away, and');
     // Emptying the field forgets it, so the next test starts from nothing.
     await user.clear(box);
     cleanupView();
     await open(drawerAt(SAMPLE_IDS.ask), { assignments: api });
     aside = await drawer('Charge a stored token');
-    expect((within(aside).getByRole('textbox', { name: 'Your answer' }) as HTMLInputElement).value).toBe('');
+    expect((within(aside).getByRole('textbox', { name: 'Or in your own words' }) as HTMLInputElement).value).toBe('');
   }, 20_000);
 
-  it('shows the question, its answers as buttons that fill the field, and Send, which says the agent starts again as agreed', async () => {
+  it('shows the question, its answers as buttons, and Send, which says the agent starts again as agreed', async () => {
     const base = fixtureAssignments({ delay: 0 });
     const sent: Array<[string, string]> = [];
     const api: AssignmentsApi = { ...base, answer: async (id, text) => (sent.push([id, text]), base.answer!(id, text)) };
     await open(drawerAt(SAMPLE_IDS.ask), { assignments: api });
     const aside = await drawer('Charge a stored token');
-    const ask = aside.querySelector<HTMLElement>('[data-agent-ask]')!;
+    const ask = aside.querySelector<HTMLElement>('[data-agent-questions="ask"]')!;
     expect(ask.textContent).toContain('should the charge be tried once more, or fail straight away?');
     // Up front: the branch and whose copy it is. The folder's path is one step in, under Run details.
     expect(aside.querySelector('[data-agent-worktree]')!.textContent).toBe('Its work is on toil/PAY-103, in a copy of payments-core of its own.');
@@ -171,7 +184,8 @@ describe('a run that stopped on a question', () => {
     expect((send as HTMLButtonElement).disabled).toBe(true);
     const user = userEvent.setup();
     await user.click(within(ask).getByRole('button', { name: 'Try once more, then fail' }));
-    expect((within(ask).getByRole('textbox', { name: 'Your answer' }) as HTMLInputElement).value).toBe('Try once more, then fail');
+    expect(within(ask).getByRole('button', { name: 'Try once more, then fail' }).getAttribute('aria-pressed')).toBe('true');
+    expect(sent).toEqual([]);
     // What Send starts is in its tooltip, not in a sentence beside it (principle 11).
     expect(ask.textContent).not.toContain('Sending your answer starts');
     await user.hover(send);
@@ -179,7 +193,7 @@ describe('a run that stopped on a question', () => {
     await user.click(send);
     await waitFor(() => expect(sent).toEqual([[SAMPLE_IDS.ask, 'Try once more, then fail']]));
     // The same assignment runs again; the question and its answer stay on the record, one step in.
-    await waitFor(() => expect(aside.querySelector('[data-agent-ask]')).toBeNull());
+    await waitFor(() => expect(aside.querySelector('[data-agent-questions]')).toBeNull());
     await waitFor(() => expect(aside.querySelector('[data-agent-answered]')?.textContent).toContain('You answered: Try once more, then fail'));
   }, 20_000);
 });
@@ -211,23 +225,21 @@ describe('a finished plan', () => {
     // The press settled the step, the agent and the repository, so the dialog opens on the yes, with them as one line and Change for the rest.
     const dialog = await screen.findByRole('dialog', { name: 'Before Codex starts' });
     expect(dialog.querySelector('[data-consent-line]')!.textContent).toMatch(/^StartsImplement · Codex · payments-core/);
-    expect(within(dialog).getByRole('button', { name: /Start in the sandbox/ })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Start' })).toBeTruthy();
     expect(within(dialog).queryByRole('radiogroup', { name: /What should it do|Step/ })).toBeNull();
     // Opening it once is having seen it: the card goes quiet, since nothing is left to do on a plan that is kept.
     expect(document.querySelector(`[data-card-agent][data-agent-open="${SAMPLE_IDS.plan}"]`)).toBeNull();
   }, 20_000);
 
-  it('leads with Review and apply while a change waits, and offers the next step only once each is applied or dismissed (#709)', async () => {
+  it('puts the change and its one Apply right under the state while it waits, and offers the next step only once each is applied or dismissed (#709)', async () => {
     await open(drawerAt(SAMPLE_IDS.proposals), { assignments: fixtureAssignments({ delay: 0 }) });
     const aside = await screen.findByRole('complementary', undefined, { timeout: 4000 });
-    const review = await within(aside).findByRole('button', { name: 'Review and apply' });
-    expect(review.classList.contains('btn--accent')).toBe(true);
-    expect(within(aside).getByRole('heading', { name: 'Rewrite to apply' })).toBeTruthy();
+    const changes = await within(aside).findByRole('heading', { name: 'Changes to review' });
+    expect(within(aside).getAllByRole('button', { name: /^Apply/ })).toHaveLength(1);
+    // What the agent did comes after it.
+    expect(changes.compareDocumentPosition(aside.querySelector('[data-agent-did]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing after it is offered while the change waits: Apply is the next press.
     expect(aside.querySelector('[data-agent-next]')).toBeNull();
-    await userEvent.click(review);
-    const apply = aside.querySelector<HTMLElement>('[data-apply]')!;
-    await waitFor(() => expect(document.activeElement).toBe(apply));
     // Dismissed, the step that follows the Refine appears: the plan, never Implement from nothing.
     await userEvent.click(within(aside).getByRole('button', { name: /^Dismiss/ }));
     const next = await waitFor(() => {
@@ -238,7 +250,7 @@ describe('a finished plan', () => {
     expect(aside.querySelector('[data-agent-next="implement"]')).toBeNull();
     const build = within(next).getByRole('button', { name: /^Plan it/ });
     expect(build.querySelector('[data-agent-mark]')).not.toBeNull();
-    expect(within(aside).queryByRole('button', { name: 'Review and apply' })).toBeNull();
+    expect(within(aside).queryByRole('button', { name: /^Apply/ })).toBeNull();
   }, 20_000);
 
   it('says when the plan is not kept where the toil project keeps plans, and keeps it privately on a press', async () => {
@@ -435,8 +447,8 @@ describe("the board card's agent row", () => {
     expect(now('PAY-104')).toBe('Reading the code reviews linked to PAY-104');
     expect(now('PAY-103')).toMatch(/^Codex asks: The plan charges through the vault's token/);
     // Its Refine proposes a rewrite of the item, named as one on every screen (#709).
-    expect(now('PAY-102')).toBe('Rewrite to apply');
-    expect(now('PAY-101')).toMatch(/^Failed: Stopped at the time limit of 20 minutes/);
+    expect(now('PAY-102')).toBe('Changes to review');
+    expect(now('PAY-101')).toMatch(/^(?:Failed: )?Stopped at the time limit of 20 minutes/);
     // A done item with no agent on it carries no row, and the card's menu still gives it to one.
     expect(screen.getByRole('group', { name: /^PAY-105/ }).querySelector('[data-card-agent]')).toBeNull();
     expect(rows.get('PAY-103')!.getAttribute('href')).toBe(drawerAt(SAMPLE_IDS.ask));
@@ -589,13 +601,36 @@ describe('the assign form', () => {
     // The screen took the form's place, so focus is on its heading, not on a button that is gone.
     await waitFor(() => expect(document.activeElement).toBe(within(consent).getByRole('heading', { level: 2, name: 'Before Codex starts' })));
     expect([...consent.querySelectorAll('.assign-consent li')].map((li) => li.textContent)).toEqual([...SANDBOX_CONSENT]);
-    expect(consent.querySelector('[data-consent-where]')!.textContent).toContain('toil/PAY-107');
-    const start = within(consent).getByRole('button', { name: 'Start in the sandbox' });
+    // Where it works is one step in; what it can reach never is.
+    const where = consent.querySelector<HTMLDetailsElement>('details[data-consent-where]')!;
+    expect(where.open).toBe(false);
+    expect(where.textContent).toMatch(/^Where it works.*toil\/PAY-107.*Codex's own sandbox/);
+    expect(consent.querySelector('details .assign-consent')).toBeNull();
+    const start = within(consent).getByRole('button', { name: 'Start' });
     expect(start.querySelector('[data-agent-mark]')).not.toBeNull();
     await user.click(start);
     await waitFor(() => expect(asked).toHaveLength(1));
     expect(asked[0]).toMatchObject({ item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex', consent: true });
     await waitFor(() => expect(window.location.hash).toMatch(/[?&]agent=sample-new-/));
+  }, 20_000);
+
+  it('says nothing limits the commands of an agent with no sandbox, on screen and not folded away, before it can start (#730)', async () => {
+    const base = fixtureAssignments({ delay: 0 });
+    const api: AssignmentsApi = { ...base, findings: async () => [], list: async (d) => { const l = await base.list(d); return { ...l, task: { ...l.task!, bare: true }, adapters: l.adapters.map((x) => (x.name === 'claude' ? { ...x, problem: null, implement: 'Claude Code has no sandbox on Windows.', bare: 'Claude Code has no sandbox on Windows.' } : x)) }; } };
+    const dialog = await formOn(api);
+    const user = userEvent.setup();
+    await user.click(within(dialog).getByRole('radio', { name: /^(Build|Implement)/ }));
+    await user.click(within(dialog).getByRole('radio', { name: /^Claude/ }));
+    const next = within(dialog).getByRole('button', { name: 'Continue' });
+    await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
+    await user.click(next);
+    const consent = await waitFor(() => { const f = document.querySelector<HTMLElement>('form[data-consent]'); expect(f).not.toBeNull(); return f!; });
+    expect([...consent.querySelectorAll('.assign-consent li')].map((li) => li.textContent)).toEqual([...BARE_CONSENT]);
+    const warning = consent.querySelector('[data-bare-warning]')!;
+    expect(warning.textContent).toBe('Nothing limits the commands it runs. Claude Code has no sandbox on Windows.');
+    expect(warning.closest('details')).toBeNull();
+    expect(consent.querySelector('[data-consent-where]')!.textContent).toContain('Nothing for its commands: Claude has no sandbox on this computer.');
+    expect(within(consent).getByRole('button', { name: 'Start without limits' })).toBeTruthy();
   }, 20_000);
 
   it('says the sandbox is off for the toil project, with the way to its settings, and offers no start', async () => {
@@ -632,7 +667,7 @@ describe('the assign form', () => {
     const next = within(dialog).getByRole('button', { name: 'Continue' });
     await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
     await user.click(next);
-    await user.click(await screen.findByRole('button', { name: 'Start in the sandbox' }));
+    await user.click(await screen.findByRole('button', { name: 'Start' }));
     await waitFor(() => expect(started).toEqual([[renewed.id, 'codex', true, 'payments-core']]));
   }, 20_000);
 });

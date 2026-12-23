@@ -7,8 +7,16 @@
 .subnav ul { display: flex; flex-wrap: nowrap; gap: 0 1.25rem; list-style: none; padding: 0; margin: 0; width: max-content; min-width: 100%; }
 .subnav { margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
 .subnav li { flex: none; }
-@media (max-width: 37.5rem) { .subnav ul { gap: 0 0.25rem; } }
-.subnav a { display: flex; align-items: center; min-height: 44px; padding: 0 0.75rem; color: var(--ink); text-decoration: none; border-bottom: 3px solid transparent; }
+/* Every tab fits from 768px on; narrower, the row stops at whole tabs (layout.css, data-tabs). */
+@media (max-width: 1023px) {
+  .subnav ul { gap: 0 0.125rem; }
+  .subnav .subnav__tab.subnav__tab { gap: 0.35rem; padding-inline: 0.4rem; }
+  .subnav .tab-art { width: 22px !important; height: 22px !important; }
+}
+/* The gap between a tab's 3D icon and its word is set here, once, for every theme. */
+.subnav a { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.75rem; color: var(--ink); text-decoration: none; border-bottom: 3px solid transparent; }
+.subnav a > .tab-art { flex: none; margin-inline-end: 0; }
+[data-theme] .subnav a > .tab-art { margin-inline-end: 0; }
 .subnav a:hover { border-bottom-color: var(--line); }
 .subnav a[aria-current="page"] { border-bottom-color: var(--accent); font-weight: 600; }
 
@@ -66,13 +74,14 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .outcome-line--ok { border-color: var(--ok); }
 .outcome-line--failed { border-color: var(--danger); }
 
-.motion-setting, .theme-setting { margin-bottom: 1.5rem; }
-/* The Agent page: the adapter, then the person's instructions (#283). */
-.instructions { margin-top: 1.5rem; }
 .theme-setting .choice { justify-self: start; }
 .font-sample strong { font-family: var(--font-display); font-weight: 600; }
 /* A checkbox and the (i) that explains it (#346), on one line where they fit. */
 .theme-setting__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+/* A long label wraps beside its (i), so the (i) never drops to a line of its own. */
+.theme-setting__row:has(> .check) { flex-wrap: nowrap; }
+.theme-setting__row > .check { min-width: 0; }
+.theme-setting__row:has(> .check) > :not(.check) { flex: none; white-space: nowrap; }
 
 /* Usage (#309) */
 .usage-totals { margin-bottom: 1rem; }
@@ -105,18 +114,18 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 
 /* A connection card: its name and status, then the host and login as two plain facts, and where each setting comes from one step in. */
 .conn-sources { font-size: 0.875rem; color: var(--muted); }
-.conn-sources > summary { cursor: pointer; min-height: 2rem; display: flex; align-items: center; }
+.conn-sources > summary { min-height: 44px; margin-inline-start: -0.25rem; padding-inline: 0.25rem; border-radius: var(--radius-control); color: var(--ink); }
 .conn-sources__list { display: grid; gap: 0.25rem; margin: 0.25rem 0 0; }
 .conn-sources__list > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 0.5rem; }
 .conn-sources__list dt { font-weight: 600; }
 .conn-sources__list dd { margin: 0; overflow-wrap: anywhere; }
 
-/* A choice with its (i) in a row still keeps the card's one label column and control width (ui/README.md, Forms and rows of controls). */
+/* A choice with its (i) in a row still keeps the card's one label column and control width (ui/docs/contributing.md, Forms and rows of controls). */
 .panel > .theme-setting__row > .choice { display: grid; grid-template-columns: 8.5rem minmax(12rem, 18rem); align-items: center; gap: 0.4rem 0.75rem; }
 .panel > .theme-setting__row > .choice .choice-button { min-width: 0; width: 100%; }
 @media (max-width: 29.99rem) { .panel > .theme-setting__row > .choice { grid-template-columns: minmax(0, 1fr); flex: 1 1 auto; } }
 
-/* Settings, Ticket rules (#657): one label column and one control width in every row of a form (ui/README.md, Forms and rows of controls); a rule's instructions are prose, not code. */
+/* Settings, Ticket rules (#657): one label column and one control width in every row of a form (ui/docs/contributing.md, Forms and rows of controls); a rule's instructions are prose, not code. */
 .rules-edit .field-row, .rules-use .field-row:not(.field-row--check) { max-width: 48rem; }
 @media (min-width: 30rem) {
   .rules-edit .field-row, .rules-use .field-row:not(.field-row--check) { grid-template-columns: 9rem minmax(0, 1fr); column-gap: 1rem; align-items: baseline; }
@@ -164,29 +173,104 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 /* The state word stays whole beside a label that wraps: at 375px it broke one letter a line. */
 .toggle__state { flex: none; font-weight: 400; white-space: nowrap; }
 
-/* Settings' sections are a heading and space, not boxes inside the page (DESIGN.md: never a box around a box). Each section
-   keeps its card markup, which the themes frame, so the frame is taken off here, with a selector that outranks every
-   theme's: no border, border image, fill, shadow or scan line. A hairline between sections says where one ends. What sits
-   inside a section (a connection's card, a change form) keeps its own surface: that is the one box left. */
-[data-theme] .settings-body > .l-card,
-.settings-body > .l-card {
+/* One card per subject (#697). The page is a grid with no frame of its own, and each section is a flat slab on it: a form
+   is filled in, never picked up, so it has the edge and no lift. Two across where there is room; what holds a list, a
+   picture of each theme or a chart takes the whole row. The selectors outrank depth.css, which draws the body as one slab. */
+:root[data-theme] .settings-body[data-settings-body][data-page] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  max-width: 76rem;
   padding: 0;
   border: 0;
-  border-image: none;
   border-radius: 0;
   background: none;
-  box-shadow: none;
-  animation: none;
 }
-[data-theme] .settings-body > .l-card::before,
-[data-theme] .settings-body > .l-card::after { content: none; }
-[data-theme] .settings-body > * + .l-card,
-.settings-body > * + .l-card { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-/* A heading with space under it. A theme's nameplate stays, but no longer hangs off a frame that isn't there. */
+@media (min-width: 60rem) {
+  :root[data-theme] .settings-body[data-settings-body]:is([data-page="general"], [data-page="appearance"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  /* The tallest card keeps the first column, and the short ones stack beside it. */
+  .settings-body[data-page="general"] > .notify-setting { grid-row: 1 / span 3; }
+  .settings-body[data-page="general"] > :is(.note, details, .failure), .settings-body[data-page="appearance"] > :is(.theme-setting, .note) { grid-column: 1 / -1; }
+}
+[data-theme] .settings-body[data-page] > .l-card.panel,
+[data-theme] .settings-body[data-page] > .advanced,
+[data-theme] .settings-body[data-page] > .agent-form > .l-card.panel {
+  min-width: 0;
+  margin: 0;
+  padding: 1rem 1.25rem 1.25rem;
+  border: 1px solid var(--edge);
+  border-image: none;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: none;
+}
+@media (max-width: 37.49rem) {
+  [data-theme] .settings-body[data-page] > .l-card.panel,
+  [data-theme] .settings-body[data-page] > .agent-form > .l-card.panel { padding: 0.75rem 1rem 1rem; }
+}
 [data-theme] .settings-body > .l-card > h2,
 .settings-body > .l-card > h2,
 .settings-body > .l-card > .edit-head { margin: 0 0 0.5rem; }
-.settings-body > .note, .settings-body > details { margin-top: 1rem; }
+.settings-body > :is(.note, details) { margin: 0; }
+/* A page that is a form keeps a line someone can read across. */
+:root[data-theme] .settings-body[data-settings-body]:is([data-page="rules"], [data-page="agent"]) { max-width: 60rem; }
+/* Advanced is one card, closed to its heading; the sections inside it are headings and space, never slabs on a slab. */
+[data-theme] .settings-body[data-page] > .advanced:not([open]) { padding-block: 0.25rem; }
+[data-theme] .settings-body[data-page] > .advanced .l-card.panel { margin: 1.25rem 0 0; padding: 0; border: 0; background: none; }
+.settings-body > .advanced > summary { font-weight: 600; }
+.settings-body > .advanced :is(.wipe-cache, .advanced-usage) { margin-top: 1.25rem; }
+/* A checkbox is a finger's height on a phone or a touch screen, and closer set where a mouse does the ticking. */
+@media (min-width: 37.5rem) and (pointer: fine) {
+  .settings-body :is(.check, .field-row--check label) { min-height: 2.25rem; }
+  .settings-body .notify-states { gap: 0; }
+}
+.settings-body .check > .box { flex: none; }
+
+/* The themes, each a card with its own scene on its own ground (#697), so choosing one is choosing something you can see.
+   A card sets its theme's colours as `--t-*`, and nothing here is the current theme's but the mark on the chosen one. */
+.theme-cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); margin: 0.25rem 0 1.25rem; }
+.theme-cards__label { grid-column: 1 / -1; font-size: 0.9375rem; color: var(--muted); }
+[data-theme] .theme-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius-card);
+  background: var(--t-surface);
+  color: var(--t-ink);
+  box-shadow: var(--lift-card);
+  cursor: pointer;
+}
+.theme-card__scene { display: grid; place-items: end center; height: 9rem; padding: 0.75rem 0.75rem 0; background: var(--t-bg); }
+.theme-card__scene img { display: block; width: auto; height: 100%; max-width: 100%; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; }
+.theme-card__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; min-height: 44px; padding: 0.5rem 0.75rem; border-top: 1px solid var(--t-line); }
+.theme-card__name { font-weight: 600; }
+.theme-card__chosen { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--t-accent); color: var(--t-accent-ink); font-size: 0.8125rem; font-weight: 600; }
+.theme-card__colours { display: inline-flex; gap: 0.25rem; }
+.theme-card__colours i { width: 0.9rem; height: 0.9rem; border: 1px solid var(--t-line); border-radius: 50%; }
+[data-theme] .theme-card[data-selected] { outline: 3px solid var(--accent); outline-offset: 2px; }
+[data-theme] .theme-card[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: 5px; }
+@media (max-width: 37.49rem) {
+  .theme-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .theme-card__scene { height: 7rem; padding-inline: 0.4rem; }
+  .theme-card__foot { flex-direction: column; align-items: flex-start; justify-content: center; padding-inline: 0.6rem; }
+  .theme-card__colours { height: 1.5rem; align-items: center; }
+}
+/* The scene leans up to meet whoever reaches for it. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .theme-card__scene img { transition: transform 220ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+  :root:not([data-motion="reduced"]) .theme-card:is([data-hovered], [data-focus-visible]) .theme-card__scene img { transform: scale(1.06); }
+}
+/* How the theme is worn, in two columns under the pictures: how it looks, then how it talks. */
+.theme-fields { display: grid; gap: 0.25rem 2.5rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 60rem) { .theme-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.theme-fields__part { display: grid; gap: 0.5rem; justify-items: start; min-width: 0; }
+.theme-fields .choice { display: grid; grid-template-columns: 8.5rem minmax(10rem, 18rem); align-items: center; gap: 0.4rem 0.75rem; }
+.theme-fields .choice .choice-button { min-width: 0; width: 100%; }
+@media (max-width: 29.99rem) { .theme-fields .choice { grid-template-columns: minmax(0, 1fr); justify-self: stretch; } }
 
 /* Refine's "What a ready item holds": the line, then its two buttons on one baseline. */
 .refine-holds { display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
@@ -196,3 +280,9 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 /* The recommended ticket rules, above the sets: one press, then what it chooses. */
 .rules-recommend { display: grid; gap: 0.25rem; margin: 0.5rem 0 0; }
 .rules-recommend p { margin: 0; }
+
+/* The check of a repository is what its card is for, so it is the card, not a box in it. */
+.settings-body .panel > #repo-setup ~ .change { padding: 0; border: 0; background: none; }
+.theme-setting__row > .check > .beta { flex: none; }
+/* A host is one word to a reader, so it gets the width it needs before a second fact sits beside it. */
+.conn-card .facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); }

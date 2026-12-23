@@ -27,13 +27,13 @@ export const INSTALL_PREVIEW = 'This is the preview, so nothing is installed. To
 
 /** Two plain lines on where one helper stands. Package names, file locations and npm's own notes stay out of sight; what must be fixed is said above, and what Install will do is shown before it runs. */
 export function statusLines(a: AdapterStatus): string[] {
-  return [a.installed ? `${a.label} is connected to Toil UI.` : `${a.label} isn't connected to Toil UI yet.`, a.cli.path && !a.signIn ? `Toil UI can start ${a.label}.` : homeText(fixText(a))];
+  return [a.installed ? `${a.label} is connected to Toil UI.` : `${a.label} isn't connected to Toil UI yet.`, a.cli.path && !a.signIn ? `Toil UI can start ${a.label}.` : fixText(a)];
 }
 
 /** What stands between an installed helper and a run, with what to do: its CLI not found, or a CLI that can't sign in for Toil UI (#730). */
 export function fixText(a: AdapterStatus): string {
   const why = a.cli.path && a.signIn ? a.signIn : { problem: a.cli.problem ?? 'Its command-line program was not found.', fix: a.cli.fix };
-  return `${why.problem}${why.fix ? ` ${why.fix}` : ''}`;
+  return homeText(`${why.problem}${why.fix ? ` ${why.fix}` : ''}`);
 }
 
 /**
@@ -43,6 +43,9 @@ export function fixText(a: AdapterStatus): string {
  */
 export const helperState = (a: AdapterStatus): 'ready' | 'new' | 'fix' => (a.installed && a.cli.path !== null && !a.signIn ? 'ready' : a.installed ? 'fix' : 'new');
 export const STATE_WORD = { ready: 'Ready', new: 'Not set up yet', fix: 'Needs one more step' } as const;
+
+/** What Install is, before anyone presses it. The exact command, its version and where it goes are in the window it opens, which runs nothing by itself. */
+export const INSTALL_NOTE = 'Install shows you everything it will do first. Nothing starts until you press Install there.';
 
 /** In plain words, what pressing Install will do for one helper: every package, where it lands, and the rules it runs under. */
 export function willDo(a: AdapterStatus, plan: InstallPlan): string[] {
@@ -98,7 +101,7 @@ export function AdaptersCard({ adapters, client, onInstalled }: { adapters: Adap
               </div>
               {state === 'fix' && (
                 <p className="agent-notice" data-needs-fix="">
-                  {homeText(fixText(a))}
+                  {fixText(a)}
                 </p>
               )}
               <details className="agent-details">
@@ -113,7 +116,7 @@ export function AdaptersCard({ adapters, client, onInstalled }: { adapters: Adap
           );
         })}
       </ul>
-      <p className="note">Install runs one npm command, shown to you first, at the version Toil UI was tested with. Nothing runs until you press Install in that window.</p>
+      <p className="note" data-install-note="">{INSTALL_NOTE}</p>
       {installing && (
         <InstallDialog
           adapter={installing}

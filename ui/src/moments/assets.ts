@@ -10,7 +10,7 @@
 
 import type { ThemeManifest } from '../theme-pack.ts';
 
-const FILES = import.meta.glob('../../themes/*/assets/**/*.{svg,webp,png,avif}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const FILES = import.meta.glob('../../themes/*/assets/**/*.{svg,webp,png,avif,bin}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 /** The URL of the asset a theme lists under `key`, or null. */
 export function assetUrl(theme: Pick<ThemeManifest, 'name' | 'assets'>, key: string | undefined): string | null {

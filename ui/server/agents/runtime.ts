@@ -8,6 +8,7 @@
  * streaming, and the checks in answer.ts. Three plugs, one socket.
  */
 
+import type { InboxReader } from '../../src/assign/inbox.ts';
 import type { ContextUse, PremiumQuota, UsageRecord } from '../../src/model-usage.ts';
 import { AgentError, findCli } from './cli.ts';
 import { existsSync } from 'node:fs';
@@ -123,6 +124,12 @@ export interface RunRequest {
    */
   onAlive?(): void;
   serveTools: ServeTools;
+  /**
+   * What the person writes to the agent while it works (#697). An adapter takes each message, gives it to the agent the
+   * way its SDK allows (`Runtime.hears`), and says so with `read` once the agent has it. Absent, nobody can write to this
+   * run, and it is sent exactly as it always was.
+   */
+  inbox?: InboxReader;
   /** Settings that only one adapter reads (Claude's endpoint). */
   endpoint: Endpoint | null;
   importer: Importer;
@@ -176,6 +183,11 @@ export interface Runtime {
   scripts?: boolean;
   /** The npm package that holds the CLI and the script in it Node runs (Copilot): Install puts it beside Toil UI, and it is used when PATH has no usable CLI. */
   cliPackage?: { name: string; script: string };
+  /**
+   * When the agent gets a message a person writes while it works (#697): `now`, between two of its steps, or `turn`, once
+   * it has done what it was on. Every adapter that takes an assignment's `inbox` says which.
+   */
+  hears?: 'now' | 'turn';
   /** Sends one question; resolves with the final answer's text. */
   run(sdk: unknown, request: RunRequest): Promise<string>;
 }

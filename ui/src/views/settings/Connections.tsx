@@ -24,6 +24,7 @@ import { ScopesDisclosure, TokenKindRadios } from './Scopes.tsx';
 import { checkSecret, type SecretRules } from '../../../../src/core/secret-input.ts';
 import { Loader } from '../../moments/Moments.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
+import { Empty, EmptyButton, Failed } from '../../components/empty.tsx';
 
 /** The keys of a connection's settings, grouped under where each one comes from. */
 function groupBySource(values: Record<string, string>): Record<string, string[]> {
@@ -45,6 +46,7 @@ function loadedFrom(envelope: Envelope): Loaded {
 export function Connections({ config, at, toForm = false }: { config: ConfigApi; at?: string; toForm?: boolean }) {
   const [list, setList] = useState<Loaded | null>(null);
   const [areas, setAreas] = useState<AreaInfo[] | null>(null);
+  const [asked, setAsked] = useState(0);
   const reload = useCallback(async () => {
     try {
       setList(loadedFrom(await config.run('connections list', {})));
@@ -62,11 +64,7 @@ export function Connections({ config, at, toForm = false }: { config: ConfigApi;
   if (!list) return <Loader size="panel" message="Reading your connections…" />;
   if (!list.ok) {
     return (
-      <div role="alert" className="failure">
-        <p>
-          Your connections didn't load: {list.message}
-        </p>
-      </div>
+      <Failed message={<>Your connections didn't load: {list.message}</>} retry={() => (setList(null), void reload())} />
     );
   }
   const { data } = list;
@@ -83,7 +81,12 @@ export function Connections({ config, at, toForm = false }: { config: ConfigApi;
           </p>
         )}
         {data.connections.length === 0 ? (
-          <p>No connections yet. Add one below.</p>
+          <Empty
+            message="No connections yet. A connection lets Toil UI read a tool you use."
+            action={
+              <EmptyButton onPress={() => setAsked((n) => n + 1)}>Add your first connection</EmptyButton>
+            }
+          />
         ) : (
           <CardGrid min="lg" className="conn-cards">
             {data.connections.map((c) => (
@@ -94,7 +97,7 @@ export function Connections({ config, at, toForm = false }: { config: ConfigApi;
           </CardGrid>
         )}
       </Card>
-      <AddConnection areas={areas} config={config} onChanged={reload} startOpen={toForm} existingNames={data.connections.map((c) => c.name)} lenders={data.connections} rows={data.connections} />
+      <AddConnection areas={areas} config={config} onChanged={reload} startOpen={toForm} asked={asked} existingNames={data.connections.map((c) => c.name)} lenders={data.connections} rows={data.connections} />
     </>
   );
 }
@@ -173,7 +176,7 @@ function ConnectionCard({ connection: c, areas, config, siblings, rows, onChange
       </dl>
       {Object.keys(c.values).length > 0 && (
         <details className="conn-sources">
-          <summary>Where its settings come from</summary>
+          <summary><SummaryChevron />Where its settings come from</summary>
           <dl className="conn-sources__list">
             {Object.entries(groupBySource(c.values)).map(([source, keys]) => (
               <div key={source}>
@@ -439,14 +442,14 @@ function BorrowRadios({ choice, reusing, onChange }: { choice: BorrowChoice; reu
   );
 }
 
-function AddConnection({ areas, config, onChanged, existingNames, startOpen, lenders, rows }: { areas: AreaInfo[] | null; config: ConfigApi; onChanged: () => Promise<void>; existingNames: string[]; startOpen: boolean; lenders: LenderRow[]; /** Every connection as last read, to say what the one just added may do. */ rows: ConnectionRow[] }) {
+function AddConnection({ areas, config, onChanged, existingNames, startOpen, asked, lenders, rows }: { /** Goes up each time the empty list's own button asks for the form. */ asked: number; areas: AreaInfo[] | null; config: ConfigApi; onChanged: () => Promise<void>; existingNames: string[]; startOpen: boolean; lenders: LenderRow[]; /** Every connection as last read, to say what the one just added may do. */ rows: ConnectionRow[] }) {
   const [open, setOpen] = useState(startOpen);
   /** The connection this form saved last: it stays on screen with its read-only switch until the page is left. */
   const [added, setAdded] = useState<AddedConnection | null>(null);
   // A link to the form while this page is already open (the address changes, the page doesn't remount) opens it too.
   useEffect(() => {
-    if (startOpen) setOpen(true);
-  }, [startOpen]);
+    if (startOpen || asked) setOpen(true);
+  }, [startOpen, asked]);
   const withFields = (areas ?? []).filter((a) => a.connection.length > 0);
   if (areas === null) return null;
   if (withFields.length === 0) {
@@ -466,11 +469,14 @@ function AddConnection({ areas, config, onChanged, existingNames, startOpen, len
             <ReadOnlySwitch name={added.name} area={added.area} writes={rows.find((c) => c.name === added.name)?.writes ?? added.writes} config={config} onChanged={onChanged} />
           </Card>
         )}
-        <div className="panel-actions">
-          <button type="button" id="conn-add" className="btn btn--accent" onClick={() => setOpen(true)} data-add-connection="">
-            Add a connection
-          </button>
-        </div>
+        {/* With no connections the empty list has the button, so there is one of it. */}
+        {rows.length > 0 && (
+          <div className="panel-actions">
+            <button type="button" id="conn-add" className="btn btn--accent" onClick={() => setOpen(true)} data-add-connection="">
+              Add a connection
+            </button>
+          </div>
+        )}
       </>
     );
   }

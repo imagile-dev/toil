@@ -19,6 +19,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { EditDetails, MiniBurnup, Trend, type Described } from '../components/toil-project-head.tsx';
 import { ArchiveNoticeLine, ArchivedDisclosure, type ArchiveNotice } from '../components/archive.tsx';
 import { CardMenu, type CardMenuItem } from '../components/card-menu.tsx';
+import { CrewGreeter } from '../components/crew.tsx';
 import { ChevronDownIcon, ChevronRightIcon } from '../components/icons.tsx';
 import { Truncate } from '../components/layout.tsx';
 import { Unread } from '../components/unread.tsx';
@@ -100,7 +101,10 @@ export function ToilProjects({ toilProjects, calls, loaded, now, synced, config,
     <>
       <div className="view-head">
         <div className="view-head__row">
-          <h1 tabIndex={-1}>Toil projects</h1>
+          <div className="crew-line">
+            <CrewGreeter />
+            <h1 tabIndex={-1}>Toil projects</h1>
+          </div>
           {/* Into the short wizard that creates a Toil project (#561). */}
           <a className="btn btn--accent" href="#/new-project" data-new-toil-project="">
             New Toil project
@@ -229,6 +233,12 @@ function ToilProjectRow({
               ? `${plural(s.daysLeft, 'working day')} left, ${plural(s.scope, 'point')} in all, how many done not read`
               : `${plural(s.daysLeft, 'working day')} and ${s.scope - s.done} of ${plural(s.scope, 'point')} left`}
         </span>
+        {/* The same figure as a load: only where points were read, since an empty bar would claim none are done (principle 12). */}
+        {s.scope !== null && s.done !== null && s.scope > 0 && (
+          <span className="project-row__load" aria-hidden="true" data-row-load={s.done}>
+            <span style={{ width: `${Math.min(100, (s.done / s.scope) * 100)}%` }} />
+          </span>
+        )}
       </>
     );
   } else sprint = <span className="note">No sprint</span>;
@@ -347,9 +357,9 @@ function RowDetails({ summary: d, preview, read }: { summary: ToilProjectSummary
           // Plain grey words, not tags: a source is an attribute, and chips are kept for status (ui/DESIGN.md).
           <ul className="project-row__sources" aria-label="Sources">
             {d.sources.map((src) => (
-              <li key={src.area} title={src.connection ? `${sourceLabel(src.area)}, connection ${src.connection}` : `${sourceLabel(src.area)}, your default connection`}>
+              <li key={src.area} title={src.connection ? `${sourceLabel(src.area)}, through your connection ${src.connection}` : `${sourceLabel(src.area)}, your default connection`}>
                 {sourceLabel(src.area)}
-                {src.connection && <span className="sr-only">, connection {src.connection}</span>}
+                {src.connection && <span className="sr-only">, through {src.connection}</span>}
               </li>
             ))}
           </ul>

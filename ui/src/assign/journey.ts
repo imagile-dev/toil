@@ -15,6 +15,7 @@
  */
 
 import type { DrawerPress } from '../format.ts';
+import { WORDS } from './card.ts';
 import { STEPS, pending, rewriteWaits, stepWord, writesPlan, type Assignment, type AssignMode, type Branch, type Step } from './model.ts';
 
 export type StepState = 'not-started' | 'not-needed' | 'waiting-start' | 'queued' | 'working' | 'needs-you' | 'done' | 'failed';
@@ -83,11 +84,10 @@ export function branchFor(steps: readonly StepView[]): Branch | null {
 
 /** What waits on a person in a run, as the words of the press that opens it. */
 export function waitsFor(a: Assignment): string {
-  if (a.interview && !a.interview.answers) return 'Answer the questions';
+  if (a.interview && !a.interview.answers) return WORDS.answer;
   if (a.ask && !a.ask.answer) return 'Answer its question';
   if (a.stop?.reason === 'injection') return 'Read why it stopped';
-  if (rewriteWaits(a)) return 'Review the rewrite';
-  if (a.proposals.some(pending)) return 'Review its changes';
+  if (a.proposals.some(pending)) return WORDS.review;
   if (a.plan?.waiting) return 'Keep the plan';
   return 'Open it';
 }
@@ -154,7 +154,7 @@ function nextAction(steps: readonly StepView[]): NextAction | null {
     // Refine is the first step, or Plan where the item reads Ready; where a renewed run of it waits for Start, its Start is the press.
     const first = steps[0]!.state === 'not-needed' ? steps[1]! : steps[0]!;
     if (first.state === 'waiting-start' && first.run) return opens(first.run, 'Start it', 'start');
-    return first.step === 'plan' ? { kind: 'start', mode: 'plan', label: 'Plan it', after: null } : { kind: 'start', mode: 'refine', label: 'Refine it', after: null };
+    return first.step === 'plan' ? { kind: 'start', mode: 'plan', label: 'Plan it', after: null } : { kind: 'start', mode: 'refine', label: WORDS.refine, after: null };
   }
   const at = steps[i]!;
   const run = at.run!;
@@ -198,7 +198,8 @@ export function stepStateText(s: StepView, now: string): string {
     case 'failed':
       return 'Failed';
     case 'done':
-      return `${s.byRefine ? 'Done by Refine' : 'Done'}${s.at ? ` ${clock(s.at, now)}` : ''}`;
+      // Refine's own tile, beside this one, has the time.
+      return s.byRefine ? 'Written during Refine' : `Done${s.at ? ` ${clock(s.at, now)}` : ''}`;
   }
 }
 
@@ -288,8 +289,8 @@ export const STAND_ORDER: readonly StandKind[] = ['to-start', 'refining', 'answe
 export const STAND_MARK: Record<StandKind, string> = {
   'to-start': 'Waiting for you to start it',
   refining: 'Being refined',
-  answers: 'Waiting on your answers',
-  rewrite: 'Rewrite to apply',
+  answers: WORDS.toAnswer,
+  rewrite: WORDS.toReview,
   planning: 'Being planned',
   'plan-waits': 'A plan waits for you',
   planned: 'Planned',
@@ -317,7 +318,7 @@ export function standCount(kind: StandKind, n: number): string {
     case 'answers':
       return `${n} waiting on your answers`;
     case 'rewrite':
-      return `${n} with a rewrite to apply`;
+      return `${n} with changes to review`;
     case 'planning':
       return `${n} being planned`;
     case 'plan-waits':

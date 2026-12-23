@@ -1,15 +1,15 @@
 [
   {
     "name": "unit",
-    "meaning": "Shipped, with its logic tested against stubbed HTTP. Never run against a real instance.",
-    "localMeaning": "Shipped, with its logic tested against a stubbed git, and its parsers checked once against the real git in a scratch repository."
+    "meaning": "Built and tested here, not yet tried on a real server. Its tests get made-up answers in place of one.",
+    "localMeaning": "Built and tested here with a stand-in for git. How it reads git's output was checked once with the real git, in a scratch repository."
   },
   {
     "name": "live",
-    "meaning": "Run against a real instance; its common commands work there."
+    "meaning": "Tried on a real server, and its common commands work there."
   },
   {
     "name": "stable",
-    "meaning": "In routine use against real instances, with its commands and output settled."
+    "meaning": "In routine use on real servers, with its commands and output settled."
   }
 ]

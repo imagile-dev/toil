@@ -35,6 +35,8 @@ import { Help, InfoTip } from '../../components/help.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { Card } from '../../components/layout.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
+import { Empty, Failed } from '../../components/empty.tsx';
+import { Loader } from '../../moments/Moments.tsx';
 import { AreaField, CheckField, OutcomeLine, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './parts.tsx';
 import type { Envelope } from '../../toil.ts';
 
@@ -105,8 +107,8 @@ export function TicketRules({ config, at = [] }: { config: ConfigApi; at?: reado
     };
   }, [config, version]);
   const reload = () => setVersion((v) => v + 1);
-  if (problem) return <p className="failure" role="alert">Couldn't read the ticket rules: {problem}</p>;
-  if (!list) return <p className="note">Reading the ticket rules…</p>;
+  if (problem) return <Failed message={<>Couldn't read the ticket rules: {problem}</>} retry={() => (setProblem(null), setList(null), reload())} />;
+  if (!list) return <Loader size="panel" message="Reading the ticket rules…" />;
   return (
     <>
       <UseRules config={config} standards={list} initial={forProject} added={added} />
@@ -176,9 +178,9 @@ function UseRules({ config, standards, initial = null, added = null }: { config:
     return (
       <Card as="section" className="panel change-form rules-use" aria-labelledby="rules-use" data-rules-use="">
         {heading}
-        <p className="failure" role="alert" data-rules-use-failed="">
-          Couldn't read your Toil projects: {projects.message}
-        </p>
+        <div data-rules-use-failed="">
+          <Failed message={<>Couldn't read your Toil projects: {projects.message}</>} />
+        </div>
       </Card>
     );
   }
@@ -186,12 +188,14 @@ function UseRules({ config, standards, initial = null, added = null }: { config:
     return (
       <Card as="section" className="panel change-form rules-use" aria-labelledby="rules-use" data-rules-use="">
         {heading}
-        <p className="note">No Toil project yet, so there is nothing to hold to these rules.</p>
-        <p>
-          <NavButton href="#/settings/projects/+new" data-rules-new-project="">
-            Create a Toil project
-          </NavButton>
-        </p>
+        <Empty
+          message="No Toil project yet, so there is nothing to hold to these rules."
+          action={
+            <NavButton href="#/settings/projects/+new" data-rules-new-project="">
+              Create a Toil project
+            </NavButton>
+          }
+        />
       </Card>
     );
   }
@@ -231,9 +235,9 @@ function UseRules({ config, standards, initial = null, added = null }: { config:
       {use.state === 'reading' ? (
         <p className="note">Reading {chosen}…</p>
       ) : use.state === 'failed' ? (
-        <p className="failure" role="alert" data-rules-use-failed="">
-          Couldn't read {chosen}: {use.message}
-        </p>
+        <div data-rules-use-failed="">
+          <Failed message={<>Couldn't read {chosen}: {use.message}</>} />
+        </div>
       ) : (
         <>
           {none && (

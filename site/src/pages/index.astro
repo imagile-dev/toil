@@ -1,16 +1,17 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import Switchboard from '../components/Switchboard.astro';
 import ToilMap from '../components/ToilMap.astro';
+import WriteGate from '../components/WriteGate.astro';
 import { integrationCount, databaseCount } from '../data/integrations';
 import { principles } from '../data/principles';
 import { startPaths } from '../data/docs-path.mjs';
+import { themeCount } from '../lib/theme-count';
 import { url, repoUrl } from '../lib/url';
 // The two ways to start, copied from README.md; test/start-commands.test.ts keeps them identical.
 import start from '../data/start.json';
 
 const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmCommands, npmPackageUrl } = start;
-
-const teaser = principles.slice(0, 3);
 
 // Five sections and no more (#431, principle 11): the hero, the two ways to
 // start, what toil connects to, Toil UI, and the principles. The rest of what
@@ -34,10 +35,15 @@ const teaser = principles.slice(0, 3);
             <span class="hero__in" style="--i: 2">alternative to MCP.</span>
           </h1>
         </Fragment>
+        <Fragment slot="pitch">
+          <p class="hero__subtitle hero__in" style="--i: 3">toil gives you and your AI agent one way into Jira, GitHub, your databases and the other tools at work.</p>
+        </Fragment>
         <Fragment slot="sub">
-          <p class="hero__subtitle hero__in" style="--i: 3">One CLI between whoever asks and your enterprise tools and databases.</p>
           <div class="hero__agent hero__in" style="--i: 4">
-            <p class="hero__agent-title">Let your agent set it up</p>
+            <div class="hero__ways">
+              <p class="hero__agent-title">Let your agent set it up</p>
+              <p class="hero__lead">Lead a team? <a class="btn btn--ghost" href={url('/ui/')}>See it on a screen</a></p>
+            </div>
             <pre class="start__code"><code>{agentCommands.map((c) => <span class="start__line"><span class="start__prompt" aria-hidden="true">$ </span>{c.split(' ').map((t, n) => <span class="tok">{n ? ' ' : ''}{t}</span>)}</span>)}</code></pre>
             <p class="hero__agent-note">For Codex or GitHub Copilot, leave out <span class="tok">--claude</span>.</p>
             <p class="hero__agent-ask">Then paste this into your coding agent:</p>
@@ -107,27 +113,15 @@ const teaser = principles.slice(0, 3);
   <!-- ============ Connect ============ -->
   <section class="section section--rule" aria-labelledby="connect-title">
     <div class="container">
-      <div class="integrator">
-        <div class="section-head" data-reveal>
-          <p class="eyebrow">Connect</p>
-          <h2 id="connect-title">One switchboard for everything outside the editor.</h2>
-          <p>Your agent asks toil, and toil knows which line to plug in. Databases and every enterprise tool sit behind one interface and one JSON shape, so nothing new to learn per system.</p>
-          <p class="areas__more">
-            <a class="tap" href={url('/connect/')}>See all {integrationCount} integrations and {databaseCount} database engines <span aria-hidden="true">→</span></a>
-          </p>
-        </div>
-        <div class="toon integrator__art" data-reveal style="--d: 120ms">
-          <img
-            src={url('/images/cartoon-switchboard-1536.webp')}
-            srcset={`${url('/images/cartoon-switchboard-960.webp')} 960w, ${url('/images/cartoon-switchboard-1536.webp')} 1536w`}
-            sizes="(min-width: 980px) 460px, 100vw"
-            width="1536"
-            height="1024"
-            alt="A small package character in a hard hat calmly works an old telephone switchboard, plugging cables into sockets for a database, tickets, metrics, code and security."
-            loading="lazy"
-          />
-        </div>
+      <div class="section-head" data-reveal>
+        <p class="eyebrow">Connect</p>
+        <h2 id="connect-title">One switchboard for everything outside the editor.</h2>
+        <p>Your agent asks toil, and toil knows which line to plug in. Databases and every enterprise tool sit behind one interface, and every answer comes back in the same form, so there is nothing new to learn per system.</p>
       </div>
+      <Switchboard />
+      <p class="areas__more">
+        <a class="tap" href={url('/connect/')}>See all {integrationCount} integrations and {databaseCount} database engines <span aria-hidden="true">→</span></a>
+      </p>
     </div>
   </section>
 
@@ -137,7 +131,7 @@ const teaser = principles.slice(0, 3);
       <div class="section-head" data-reveal>
         <p class="eyebrow"><b>Toil UI</b> · Beta</p>
         <h2 id="toilui-title">Rather see it on a screen?</h2>
-        <p>Toil UI is a local web app on toil: one dashboard per toil project, a chat that cites every item it reads, and eight themes that change how it looks and how its agent talks.</p>
+        <p>Toil UI is a local web app on toil: one dashboard per toil project, a chat that cites every item it reads, and {themeCount} themes that change how it looks and how its agent talks.</p>
         <a class="btn btn--primary toilui__go" href={url('/ui/')}>Try it live</a>
       </div>
       <div class="toilui__shot" data-reveal style="--d: 120ms">
@@ -146,8 +140,8 @@ const teaser = principles.slice(0, 3);
           srcset={`${url('/images/ui-toil-project-card-payments-960.webp')} 960w, ${url('/images/ui-toil-project-card-payments-1536.webp')} 1536w`}
           sizes="(min-width: 980px) 640px, 100vw"
           width="1536"
-          height="768"
-          alt="Toil UI's briefing for card-payments in the Crate theme, as an earlier version drew it: the Ask bar, who wrote the briefing and when, the recommendation as a sentence (fix PAY-101's failing checks first: PAY-102 and PAY-103 wait behind it), the first reason open with its item, and the agent inbox. The current Summary tab opens on the sprint's status in one sentence instead."
+          height="960"
+          alt="Toil UI's Summary for card-payments in the Crate theme, on sample data. It opens on one sentence, Behind: 18 of 21 points are left, and 3 working days remain, beside a delivery truck with one crate aboard and a worried crate in a hard hat. Below, four cards need attention: the biggest risk to the sprint, a story that can't start, a code review that has waited 4 working days, and an item that misses a ticket rule."
           loading="lazy"
           decoding="async"
         />
@@ -155,24 +149,17 @@ const teaser = principles.slice(0, 3);
     </div>
   </section>
 
-  <!-- ============ Principles teaser ============ -->
-  <section class="section section--rule">
+  <!-- ============ Principles ============
+       The one people ask about first, to try rather than read (#697); the rest are a page of their own. -->
+  <section class="section section--rule" aria-labelledby="principles-title">
     <div class="container">
       <div class="section-head" data-reveal>
         <p class="eyebrow">How it's built</p>
-        <h2>Principles first. Rules follow.</h2>
-        <p>Every decision in toil traces back to a short list of principles. Here are the first three.</p>
+        <h2 id="principles-title">Reads are free. Changes need two yeses.</h2>
+        <p>Every decision in toil traces back to a short list of principles. This is one you can try: flip the switches and send something through.</p>
       </div>
-      <ol class="teaser">
-        {teaser.map((p, n) => (
-          <li data-reveal style={`--d: ${n * 110}ms`}>
-            <span class="teaser__n">{p.n}</span>
-            <h3>{p.title}</h3>
-            <p>{p.forYou}</p>
-          </li>
-        ))}
-      </ol>
-      <p class="areas__more" data-reveal>
+      <WriteGate />
+      <p class="areas__more">
         <a class="tap" href={url('/about/principles/')}>Read all {principles.length} principles <span aria-hidden="true">→</span></a>
       </p>
     </div>
@@ -183,9 +170,10 @@ const teaser = principles.slice(0, 3);
   /* ---------- Hero: the toil map ---------- */
   .hero { position: relative; overflow: clip; padding-block: var(--space-lg) var(--section-space-tight); }
 
+  /* Both are placed from the top by a length, so they stay put while the hero below them is still arriving. */
   .hero__glow {
     position: absolute;
-    inset: -20% -10% auto auto;
+    inset: -12rem -10% auto auto;
     width: 70vw;
     height: 70vw;
     max-width: 900px;
@@ -195,7 +183,7 @@ const teaser = principles.slice(0, 3);
   }
 
   .hero__glow--warm {
-    inset: auto auto -35% -20%;
+    inset: 34rem auto auto -20%;
     width: 55vw;
     height: 55vw;
     background: radial-gradient(closest-side, color-mix(in oklab, var(--color-highlight) 4%, transparent), transparent 70%);
@@ -228,16 +216,20 @@ const teaser = principles.slice(0, 3);
 
   .hero__subtitle {
     font-size: var(--text-lg);
+    line-height: 1.5;
     color: var(--color-muted);
     max-width: 34ch;
     margin-inline: auto;
   }
 
-  .hero__agent { display: grid; gap: var(--space-xs); justify-items: start; margin-top: var(--space-sm); text-align: left; max-width: 34rem; margin-inline: auto; width: 100%; }
+  .hero__agent { display: grid; gap: var(--space-xs); justify-items: start; text-align: left; max-width: 34rem; margin-inline: auto; width: 100%; }
   .hero__agent > * { min-width: 0; max-width: 100%; }
   .hero__agent-title { font-family: var(--font-action); font-weight: 600; color: var(--color-ink); }
   .hero__agent-note, .hero__agent-ask, .hero__agent-more, .hero__agent-other { color: var(--color-muted); font-size: var(--text-sm); }
   .hero__agent a { color: var(--color-accent); }
+  .hero__ways { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem var(--space-sm); width: 100%; }
+  .hero__lead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; color: var(--color-muted); font-size: var(--text-sm); }
+  .hero__agent .hero__lead .btn { min-height: 44px; padding-block: 0; padding-inline: 0.9rem; color: var(--color-ink); }
   .hero__agent .start__code { width: 100%; }
   /* A flag never breaks across lines: each word of a command is one unbreakable piece. */
   .tok { white-space: nowrap; }
@@ -287,7 +279,7 @@ const teaser = principles.slice(0, 3);
     font-family: var(--font-mono);
     font-style: normal;
     margin-right: 0.5rem;
-    font-size: 0.68rem;
+    font-size: var(--text-min);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--color-accent);
@@ -308,7 +300,7 @@ const teaser = principles.slice(0, 3);
   .path__n {
     display: inline-grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%;
     border: 1px solid color-mix(in oklab, var(--color-accent) 55%, transparent);
-    font-family: var(--font-mono); font-size: 0.7rem; color: var(--color-accent);
+    font-family: var(--font-mono); font-size: var(--text-min); color: var(--color-accent);
   }
   @media (min-width: 860px) { .paths { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); } }
   .start__sub { color: var(--color-muted); margin-bottom: var(--space-md); max-width: var(--measure); }
@@ -332,8 +324,20 @@ const teaser = principles.slice(0, 3);
   /* Long lines wrap with a hanging indent rather than hide off the edge. */
   .start__line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 1.2em; text-indent: -1.2em; }
   .start__prompt { color: var(--color-accent); }
-  .start__more summary { cursor: pointer; color: var(--color-muted); font-size: var(--text-sm); }
-  .start__more[open] summary { color: var(--color-ink); }
+  /* It opens something, so it looks like the button it is, with the one mark that says so. */
+  .start__more summary {
+    justify-self: start; gap: 0.6rem; padding-inline: 1rem; list-style: none; cursor: pointer;
+    border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); background: var(--color-surface-raised);
+    color: var(--color-ink); font-family: var(--font-action); font-weight: 500; font-size: var(--text-sm);
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+  .start__more summary::-webkit-details-marker { display: none; }
+  .start__more summary::after {
+    content: ''; width: 0.5rem; height: 0.5rem; margin-top: -0.25rem; border: solid var(--color-accent); border-width: 0 2px 2px 0;
+    transform: rotate(45deg); transition: transform var(--duration-fast) var(--ease-out);
+  }
+  .start__more summary:hover { border-color: var(--color-accent); }
+  .start__more[open] summary::after { margin-top: 0.25rem; transform: rotate(225deg); }
   .start__more { display: grid; gap: var(--space-xs); }
   .start__more > p { margin-top: var(--space-2xs); }
   .start__links { display: flex; flex-wrap: wrap; gap: 0 1.4rem; margin-top: auto; }
@@ -351,21 +355,6 @@ const teaser = principles.slice(0, 3);
     .toilui .section-head { margin-bottom: 0; }
   }
 
-
-  /* Cartoon spot art: painted on (slightly darker than) the page colour, so
-     lighten drops its background. A small tilt on hover, nothing more. */
-  .toon { mix-blend-mode: lighten; }
-  .toon img { width: 100%; height: auto; transition: transform 600ms var(--ease-out); }
-  .toon:hover img { transform: rotate(-1.2deg) scale(1.02); }
-
-  .integrator { display: grid; gap: var(--space-md); align-items: center; }
-  .integrator .section-head { margin-bottom: 0; }
-  .integrator__art { margin-inline: calc(-1 * var(--gutter)); }
-  @media (min-width: 980px) {
-    .integrator { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: var(--space-xl); }
-    .integrator__art { margin-inline: 0 -6%; }
-  }
-
   .areas__more { margin-top: var(--space-lg); }
   .areas__more a {
     font-family: var(--font-action);
@@ -374,27 +363,6 @@ const teaser = principles.slice(0, 3);
   }
   .areas__more a span { display: inline-block; transition: transform var(--duration-fast) var(--ease-out); }
   .areas__more a:hover span { transform: translateX(4px); }
-
-  /* ---------- Principles teaser ---------- */
-  .teaser { display: grid; gap: var(--space-md); }
-
-  .teaser li {
-    position: relative;
-    padding-top: var(--space-md);
-    border-top: 1px solid var(--color-line-strong);
-  }
-
-  .teaser__n {
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--color-accent);
-    letter-spacing: 0.1em;
-  }
-
-  .teaser h3 { font-size: var(--text-xl); margin: var(--space-2xs) 0; }
-  .teaser p { color: var(--color-muted); font-size: var(--text-sm); }
-
-  @media (min-width: 860px) { .teaser { grid-template-columns: repeat(3, 1fr); gap: var(--space-lg); } }
 </style>
 
 <script>

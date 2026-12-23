@@ -14,7 +14,7 @@
  * Stillness can be requested at any time and requires no countersignature.
  */
 
-import { useEffect, useLayoutEffect, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 // The durations, the easing and the classes views use to move things (principle 11). Loaded here, once, because every
 // entry that draws the app loads this module.
 import './motion.css';
@@ -227,15 +227,60 @@ export function setMotionLevel(next: MotionLevel, theme: { name: string; hasPart
 //    card that was pressed grows into the element marked `data-drill-target` on the page it opens (its heading).
 //  - `focusArrival(el)` or `useFocusArrival(id)`: scrolls the target into view and rings it, the ring fading over 600ms.
 //  - `DisclosureBody` (src/components/disclosure.tsx) inside a `<details>`: it grows in as it opens.
-//  - `data-tab-panel` on a tab's panel, and `useTabInk` on the tab list: the panel fades in, the underline slides.
+//  - `usePageArrival` on what holds a tab's page, and `useTabInk` on the tab list: the page settles in, the underline slides.
+//  - `Rearrange` (src/rearrange.tsx) beside a list: what stays slides, what is new fades up, what left fades out.
+//  - `useDrawerMotion` on what holds a drawer: it slides in and out, and nothing else on the page moves with it.
 // With motion stopped every one of them is an instant change, and the arrival ring stays, still.
 
 /** The tokens in src/motion.css, in milliseconds: hover and press, opening and focus, drilling into a page. */
 export const MOTION_MS = { press: 120, expand: 200, drill: 320, arrive: 600 } as const;
+/** `--ease-motion`, for what script moves. */
+export const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 
 /** Whether motion is welcome right now, read outside React: the OS doesn't ask for less, and neither did the person. */
 export function motionWelcome(): boolean {
   return current() === 'full' && !osReduces();
+}
+
+/**
+ * Shows what has just left the page leaving it: the element the page let go of (or, where the page only hid it, a copy) is
+ * put back where it was, out of reach and unheard, for as long as it takes to go. `at` is where it was before the change,
+ * and `home` something still on the page that its style reads from. The page itself has moved on already.
+ */
+export function leaveBehind(gone: HTMLElement, at: DOMRect, home: HTMLElement, frames: Keyframe[], ms: number): void {
+  if (!motionWelcome() || typeof gone.animate !== 'function') return;
+  const el = gone.isConnected ? (gone.cloneNode(true) as HTMLElement) : gone;
+  el.inert = true;
+  el.setAttribute('aria-hidden', 'true');
+  for (const x of [el, ...el.querySelectorAll('[id]')]) x.removeAttribute('id');
+  el.dataset.leavingBehind = '';
+  Object.assign(el.style, { position: 'fixed', inset: 'auto', left: '0px', top: '0px', width: `${at.width}px`, height: `${at.height}px`, margin: '0', listStyle: 'none', boxSizing: 'border-box', pointerEvents: 'none', transform: 'none' });
+  home.append(el);
+  // Inside something that is itself moved, "fixed" counts from there: so it is put down, looked at, and put right.
+  const put = el.getBoundingClientRect();
+  el.style.left = `${at.left - put.left}px`;
+  el.style.top = `${at.top - put.top}px`;
+  const clear = () => el.remove();
+  el.animate(frames, { duration: ms, easing: 'ease-in', fill: 'forwards' }).finished.then(clear, clear);
+}
+
+/** The spring a finished thing lands with: a little past its place, and back. */
+export const LAND = 'cubic-bezier(0.3, 1.3, 0.5, 1)';
+
+/**
+ * Draws the eye to something that changed where it stands: each time `value` changes, never as the page opens. It `lands`
+ * (a step is done) or `rises` (new words in an old place).
+ */
+export function useNews(ref: RefObject<HTMLElement | null>, value: unknown, how: 'lands' | 'rises' = 'lands'): void {
+  const last = useRef(value);
+  useLayoutEffect(() => {
+    if (Object.is(last.current, value)) return;
+    last.current = value;
+    const el = ref.current;
+    if (!el || !motionWelcome() || typeof el.animate !== 'function') return;
+    if (how === 'lands') el.animate([{ opacity: 0, scale: '0.92' }, { opacity: 1, scale: '1' }], { duration: MOTION_MS.drill, easing: LAND });
+    else el.animate([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], { duration: MOTION_MS.expand, easing: EASE });
+  }, [ref, value, how]);
 }
 
 const DRILL = 'drill';
@@ -246,26 +291,49 @@ function setName(el: Element | null | undefined, name: string) {
   if (el instanceof HTMLElement || el instanceof SVGElement) el.style.setProperty('view-transition-name', name);
 }
 
+// The app draws a new address in slices (a React transition), so hearing the address change is not yet having drawn it:
+// the app says when it has, and whoever is waiting for that is told once.
+let watching = 0;
+const waiting = new Set<() => void>();
+
+/** Says an app that calls `routeShown` is on the page, so a drill-in waits for that; returns what takes it back. */
+export function watchRoutes(): () => void {
+  watching += 1;
+  return () => {
+    watching -= 1;
+  };
+}
+
+/** The page the address names is drawn. */
+export function routeShown(): void {
+  for (const tell of [...waiting]) tell();
+}
+
+/** How long a drill-in waits for a page before it goes on without it: longer than any page takes, shorter than a person's patience. */
+const PAGE_WAIT_MS = 1500;
+
 /**
- * Resolves once the address's change has been heard and the page has drawn the new route, or after a short wait if it
- * never is. Inside a view transition's update callback (`inTransition`) Chrome holds requestAnimationFrame back until the
- * callback settles, so waiting on a frame there waits out the transition's own timeout (about 4 s of a frozen page): it
- * waits one task instead, which is after React has drawn the route the hashchange asked for. Outside a transition it
+ * Resolves once the page has drawn the new route, or after a wait if it never does. Inside a view transition's update
+ * callback (`inTransition`) Chrome holds requestAnimationFrame back until the callback settles, so waiting on a frame there
+ * waits out the transition's own timeout (about 4 s of a frozen page): it waits one task instead. Outside a transition it
  * waits two frames, so the entrance class lands on the drawn page.
  */
 function routeDrawn(changes: boolean, inTransition: boolean): Promise<void> {
   return new Promise((resolve) => {
     let done = false;
+    const told = watching > 0;
     const finish = () => {
       if (done) return;
       done = true;
       window.removeEventListener('hashchange', finish);
+      waiting.delete(finish);
       if (inTransition) setTimeout(resolve, 0);
       else requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     };
     if (!changes) return finish();
-    window.addEventListener('hashchange', finish);
-    setTimeout(finish, MOTION_MS.drill);
+    if (told) waiting.add(finish);
+    else window.addEventListener('hashchange', finish);
+    setTimeout(finish, told ? PAGE_WAIT_MS : MOTION_MS.drill);
   });
 }
 
@@ -274,16 +342,22 @@ function go(href: string) {
   else window.location.assign(href);
 }
 
+const pathOf = (hash: string) => hash.split('?')[0] ?? '';
+
 let enterTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Goes to `href` (a `#/…` address, or any other) with the drill-in: where the browser has the View Transitions API, the
- * page cross-fades and `source` (the card that was pressed) grows into the element marked `data-drill-target` on the new
- * page; elsewhere the new page fades in and rises 8px. With motion stopped it simply goes.
+ * new page fades in over the old one and `source` (the card that was pressed) grows into the new page's heading, inside
+ * the element marked `data-drill-target`; elsewhere the new page fades in and rises 8px. An address that changes only
+ * its query opens a drawer or a filter on the page already here: the page stays, and the drawer brings its own move
+ * (`useDrawerMotion`), since a picture of the whole page stretched into its narrower self is a smear. With motion
+ * stopped it simply goes.
  */
 export function navigateWithTransition(href: string, source?: Element | null): void {
   if (typeof document === 'undefined') return go(href);
   if (!motionWelcome()) return go(href);
+  if (href.startsWith('#') && pathOf(href) === pathOf(window.location.hash)) return go(href);
   const changes = href.startsWith('#') && href !== window.location.hash;
   const doc = document as ViewTransitionDocument;
   if (typeof doc.startViewTransition !== 'function') {
@@ -301,15 +375,96 @@ export function navigateWithTransition(href: string, source?: Element | null): v
   for (const el of document.querySelectorAll('[style*="view-transition-name"]')) setName(el, '');
   setName(source, DRILL);
   let target: Element | null = null;
+  const root = document.documentElement;
+  // The page's own arrival stands aside: one move at a time.
+  root.dataset.drilling = '';
   const transition = doc.startViewTransition(async () => {
     setName(source, '');
     go(href);
     await routeDrawn(changes, true);
-    target = source ? document.querySelector('[data-drill-target]') : null;
+    const page = source ? document.querySelector('[data-drill-target]') : null;
+    target = page?.matches('h1, h2') ? page : (page?.querySelector('h1') ?? null);
     setName(target, DRILL);
   });
-  void transition.finished.finally(() => setName(target, ''));
+  void transition.finished.finally(() => {
+    setName(target, '');
+    delete root.dataset.drilling;
+  });
 }
+
+/**
+ * A drawer's arrival and leaving, beside or over the page: it slides the last of the way in from its edge as it fades,
+ * and leaves quicker than it came. Only the drawer moves; the page takes its new width at once, and `Rearrange` shows its parts going there. Call it in a component that is
+ * on the page exactly as long as a drawer is, with a selector for the drawer.
+ *
+ * What a drawer shows may be drawn twice as it opens ("Reading its work…", then the work), a new element each time, so a
+ * replacement picks the move up where the first one was. Leaving, the element the page has let go of is put back over it,
+ * out of reach, for as long as it takes to go. Its forwarding address is not on file.
+ */
+export function useDrawerMotion(selector: string): void {
+  useLayoutEffect(() => {
+    if (!motionWelcome() || typeof HTMLElement.prototype.animate !== 'function') return;
+    const began = performance.now();
+    let moved: HTMLElement | null = null;
+    const enter = () => {
+      const el = document.querySelector<HTMLElement>(selector);
+      const into = performance.now() - began;
+      if (!el || el === moved || into >= MOTION_MS.expand) return;
+      moved = el;
+      // Over the page it comes from the screen's edge; beside the page, from a little way off its place.
+      const from = getComputedStyle(el).position === 'fixed' ? '100%' : '28px';
+      const move = el.animate([{ transform: `translateX(${from})`, opacity: from === '100%' ? 1 : 0 }, { transform: 'none', opacity: 1 }], { duration: MOTION_MS.expand, easing: EASE });
+      move.currentTime = into;
+    };
+    enter();
+    const watch = new MutationObserver(enter);
+    const home = document.querySelector(selector)?.parentElement;
+    if (home) watch.observe(home, { childList: true });
+    const settled = setTimeout(() => watch.disconnect(), MOTION_MS.expand);
+    return () => {
+      clearTimeout(settled);
+      watch.disconnect();
+      const el = document.querySelector<HTMLElement>(selector);
+      const frame = el?.closest<HTMLElement>('.toil-project-shell');
+      if (!el || !frame || !motionWelcome()) return;
+      const at = el.getBoundingClientRect();
+      const scrolled = el.scrollTop;
+      const fixed = getComputedStyle(el).position === 'fixed';
+      queueMicrotask(() => {
+        // Still on the page: nothing left (React ran the effect twice, as it does in development).
+        if (el.isConnected || !frame.isConnected) return;
+        el.inert = true;
+        el.setAttribute('aria-hidden', 'true');
+        for (const name of el.getAttributeNames()) if (name.startsWith('data-') || name === 'id') el.removeAttribute(name);
+        for (const named of el.querySelectorAll('[id]')) named.removeAttribute('id');
+        Object.assign(el.style, { position: 'fixed', inset: 'auto', left: `${at.left}px`, top: `${at.top}px`, width: `${at.width}px`, height: `${at.height}px`, maxHeight: 'none', margin: '0', zIndex: '29', pointerEvents: 'none' });
+        frame.append(el);
+        el.scrollTop = scrolled;
+        const gone = el.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${fixed ? '100%' : '28px'})`, opacity: fixed ? 1 : 0 }], { duration: MOTION_MS.expand * 0.7, easing: 'ease-in', fill: 'forwards' });
+        const clear = () => el.remove();
+        gone.finished.then(clear, clear);
+      });
+    };
+  }, [selector]);
+}
+
+/**
+ * A tab's page arriving (`key` changes): from most of the way there, never from nothing, because a page that starts
+ * invisible is a blank frame between two pages. A theme's `slide` comes in from the side, the rest from just below.
+ */
+export function usePageArrival(ref: RefObject<HTMLElement | null>, key: string, from: 'side' | 'below'): void {
+  const last = useRef(key);
+  useLayoutEffect(() => {
+    if (last.current === key) return;
+    last.current = key;
+    const el = ref.current;
+    if (!el || !motionWelcome() || document.documentElement.dataset.drilling !== undefined || typeof el.animate !== 'function') return;
+    el.animate([{ opacity: 0.75, transform: from === 'side' ? 'translateX(-10px)' : 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: MOTION_MS.expand, easing: EASE });
+  }, [ref, key, from]);
+}
+
+/** A press that opens the link here, not in a new tab or window. */
+export const plainClick = (e: Pick<ReactMouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>): boolean => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 /**
  * A link's onClick for the drill-in: a plain left click on a link to an address in the app goes through
@@ -317,7 +472,7 @@ export function navigateWithTransition(href: string, source?: Element | null): v
  * modifier, another button or a link elsewhere is left to the browser, so opening in a new tab still works.
  */
 export function drillClick(event: ReactMouseEvent<HTMLElement>): void {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (event.defaultPrevented || !plainClick(event)) return;
   const link = (event.target as Element).closest?.('a[href]') ?? event.currentTarget;
   const href = link.getAttribute('href');
   if (!href || !href.startsWith('#') || link.getAttribute('target')) return;
@@ -388,6 +543,38 @@ export function useFocusArrival(id: string | null | undefined): void {
  * `[aria-current="page"]`, whenever `selected` changes or the list is resized. The list carries `data-tab-ink`; the
  * underline slides between tabs while motion is welcome and jumps when it isn't.
  */
+/**
+ * The tab that is chosen now, which is the one pressed from the moment a mouse goes down on it, while the page it opens is
+ * still being drawn: the wait for the button to come up again and for the page is not the reader's to see. Dragged off
+ * instead, the press is taken back. `until` changes when the page is there.
+ */
+export function usePressedTab<T>(current: T, until: unknown): [chosen: T, on: (tab: T) => Pick<AnchorHTMLAttributes<HTMLAnchorElement>, 'onClick' | 'onPointerDown' | 'onPointerLeave' | 'onPointerCancel'>] {
+  const [pressed, setPressed] = useState<{ tab: T } | null>(null);
+  const went = useRef(false);
+  useEffect(() => setPressed(null), [until]);
+  const back = () => {
+    if (!went.current) setPressed(null);
+  };
+  return [
+    pressed ? pressed.tab : current,
+    (tab) => ({
+      onPointerDown: (e) => {
+        // A finger that comes down may be about to scroll the strip.
+        if (e.pointerType !== 'mouse' || !plainClick(e)) return;
+        went.current = false;
+        setPressed({ tab });
+      },
+      onPointerLeave: back,
+      onPointerCancel: back,
+      onClick: (e) => {
+        if (!plainClick(e)) return;
+        went.current = true;
+        setPressed({ tab });
+      },
+    }),
+  ];
+}
+
 export function useTabInk(list: RefObject<HTMLElement | null>, selected: string | undefined): void {
   useLayoutEffect(() => {
     const el = list.current;

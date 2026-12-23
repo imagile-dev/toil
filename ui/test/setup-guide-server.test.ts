@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import * as zod from 'zod';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { fixtureAgent, noAgent, type Agent } from '../server/agent.ts';
+import { versioned, firstPrompt } from './claude-sdk.js';
 import { GuideRefusal, docPages, guideAnswer, guideContext, guideProposals, guideSystem, guideTools, pagesFor } from '../server/agents/guide.ts';
 import { AgentHost } from '../server/agents/host.ts';
 import { claudeRuntime } from '../server/agents/claude.ts';
@@ -239,18 +240,18 @@ function stub(chunks: string[], calls: Array<{ name: string; input: Record<strin
   const module = {
     tool: (name: string, description: string, shape: unknown, handler: (a: Record<string, unknown>) => Promise<unknown>) => ({ name, description, shape, handler }),
     createSdkMcpServer: (o: { name: string; tools: Array<{ name: string; handler: (a: Record<string, unknown>) => Promise<unknown> }> }) => ({ type: 'sdk', name: o.name, tools: o.tools }),
-    query: ({ prompt, options }: { prompt: string; options: Record<string, unknown> }) => {
+    query: ({ prompt, options }: { prompt: AsyncIterable<unknown>; options: Record<string, unknown> }) => {
       seen.queries++;
       seen.system = options.systemPrompt as string;
-      seen.prompt = prompt;
+      void firstPrompt(prompt).then((text) => (seen.prompt = text));
       const server = (options.mcpServers as Record<string, { tools: Array<{ name: string; handler: (a: Record<string, unknown>) => Promise<unknown> }> }>).toil_ui!;
       seen.tools = server.tools.map((t) => t.name);
-      return (async function* () {
+      return versioned((async function* () {
         for (const c of calls) seen.results.push(await server.tools.find((t) => t.name === c.name)?.handler(c.input));
         yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_start' } };
         for (const text of chunks) yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } };
         yield { type: 'result', subtype: 'success', result: chunks.join('') };
-      })();
+      })());
     },
   };
   return { module, seen };

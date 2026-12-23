@@ -10,10 +10,13 @@
 .standup-fallback { flex: 1 1 100%; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 0.35rem; padding: 0.4rem; }
 .standup-problem { color: var(--warn); }
 
-.standup-source { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; }
+/* The one thing to read first (#697), then the sprint under it, then the days and where they were read from on one line. */
+/* In the theme's reading face, as the Summary's answer is: it leads with figures, and a display face can draw a 2 like an 8. */
+.standup-lead { margin: 0.25rem 0 0; font-size: clamp(1.375rem, 1rem + 1.4vw, 1.875rem); font-weight: 600; line-height: 1.2; text-wrap: balance; }
+.standup-source { margin: 0; min-width: 0; }
 .standup-team > .standup-chip { width: auto; }
-.standup-team { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; padding: 0.35rem 0; border-block: 1px solid var(--line); min-width: 0; }
-.standup-team__sprint { font-weight: 700; margin-inline-end: 0.35rem; }
+.standup-team { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; min-width: 0; }
+.standup-team__sprint { font-weight: 500; margin-inline-end: 0.35rem; }
 
 .standup-gaps { font-size: 0.8125rem; color: var(--muted); }
 .standup-gaps summary { cursor: pointer; }
@@ -25,28 +28,45 @@
 /* People in columns, so a short block and a tall one sit together without gaps. */
 .standup-people { list-style: none; margin: 0; padding: 0; column-width: 18rem; column-gap: 0.6rem; }
 .standup-person { break-inside: avoid; margin: 0 0 0.4rem; padding: 0.25rem 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface); display: grid; gap: 0.15rem; min-width: 0; }
-.standup-person--empty { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.3rem; }
-.standup-person__head { margin: 0; font-size: 0.9375rem; font-weight: 700; line-height: 1.2; }
-.standup-name { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; }
-.standup-name__text { font-weight: 700; overflow-wrap: anywhere; }
+.standup-person--empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.standup-person .avatar { width: 2.5rem; height: 2.5rem; font-size: 0.9375rem; flex: none; }
+.standup-person .avatar--agent { --h: var(--accent); }
+.standup-person__head { margin: 0 0 0.25rem; font-size: 1rem; font-weight: 600; line-height: 1.2; }
+.standup-name { display: inline-flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.standup-name__text { font-weight: 600; overflow-wrap: anywhere; }
 .person-glyph { flex: none; color: var(--muted); }
 .person-glyph--agent { color: var(--accent); }
 
-.standup-rows { display: grid; gap: 0; margin: 0; }
-.standup-row { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: 0.4rem; align-items: start; }
-.standup-row dt { font-size: 0.75rem; color: var(--muted); line-height: 1.5; margin: 0; padding-top: 0.45rem; }
+/* Each row's name is over its items, so an item has the card's whole width for its words. */
+.standup-rows { display: grid; gap: 0.5rem; margin: 0; }
+.standup-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; align-items: start; }
+.standup-row dt { font-size: 0.8125rem; font-weight: 600; color: var(--muted); line-height: 1.4; margin: 0; }
+.standup-row[data-bucket="blocked"] dt { color: var(--warn); }
+/* A row nobody has read is its name and its dash, on one line. */
+.standup-row:has(> dd > .standup-dash) { grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem; align-items: center; }
+.standup-row dd > .standup-dash { line-height: 1; }
 .standup-row dd { margin: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; min-width: 0; }
 .standup-dash { color: var(--muted); }
 
-.standup-chip { display: flex; flex-wrap: wrap; overflow: hidden; align-items: center; gap: 0 0.35rem; width: 100%; max-width: 100%; min-width: 0; font-size: 0.8125rem; line-height: 1.35; }
-/* A chip's item is one quiet row button (#657): key then title, the title cut by the row's width with the whole of it on hover. */
-.standup-chip > .standup-row-btn { flex: 1 1 11rem; justify-content: flex-start; gap: 0.4rem; min-width: 0; padding-inline: 0.35rem; font-size: inherit; }
-.standup-row-btn { display: inline-flex; align-items: center; min-width: 0; overflow: hidden; }
-.standup-key { flex: none; font-family: var(--font-mono); font-weight: 600; white-space: nowrap; color: var(--muted); }
-.standup-title { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.standup-why { flex: 0 1 auto; max-width: 100%; margin-inline-start: 0.35rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.standup-excerpt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; color: var(--ink); }
+/* Nothing here is cut, at any width: a title, a reason and a comment wrap (#697). */
+.standup-chip { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.35rem; width: 100%; max-width: 100%; min-width: 0; font-size: 0.8125rem; line-height: 1.35; }
+/* A chip's item is one quiet row button (#657): its key over its title, with the mark of a link that leaves the app beside both. */
+.standup-chip > .standup-row-btn { flex: 1 1 15rem; }
+[data-theme] .standup-chip .standup-row-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; justify-items: start; gap: 0 0.5rem; min-width: 0; min-height: 2.25rem; padding: 0.25rem 0.5rem; font-size: inherit; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+/* The row's hover surface runs a little past the words on both sides, so the words line up with the row's name. */
+.standup-person .standup-chip { width: auto; margin-inline: -0.5rem; }
+[data-theme] .standup-person .standup-row-btn { margin-inline: 0; }
+.standup-person .standup-chip > .badge, .standup-chip--comment > .standup-q { margin-inline: 0.5rem; }
+.standup-chip--comment > .standup-q { margin-inline-end: 0; }
+.standup-row-btn > :is(.standup-key, .standup-title, .standup-excerpt) { grid-column: 1; min-width: 0; }
+.standup-row-btn > .icon--external-link { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+.standup-key { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+.standup-title, .standup-excerpt { color: var(--ink); font-size: 0.875rem; font-weight: 500; }
+[data-theme] .standup-team .standup-row-btn { grid-template-columns: auto minmax(0, 1fr) auto; }
+.standup-team .standup-row-btn > :is(.standup-title, .icon--external-link) { grid-column: auto; grid-row: auto; }
+[data-theme] .standup-why { flex: 0 1 auto; max-width: calc(100% - 1rem); min-width: 0; margin-block: 0; padding-block: 0.15rem; border-radius: var(--radius-control); line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
 .standup-ext { flex: none; padding-inline: 0.35rem; }
+@media (max-width: 599px), (pointer: coarse) { [data-theme] .standup-chip .standup-row-btn { min-height: 44px; } }
 .standup-q { flex: none; display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; color: var(--warn); }
 .standup-wait { flex: none; color: var(--warn); white-space: nowrap; margin-inline-start: 0.35rem; }
 .standup-chip[data-cited] { border-radius: var(--radius); background: var(--tint-accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -64,15 +84,10 @@
 
 /* The Summary's card: the same rows, a person's name in front of their buckets, one row per person. */
 .sum-standup__rows { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
-.sum-standup__row { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr); gap: 0.4rem; align-items: start; }
+.sum-standup__row { display: grid; grid-template-columns: minmax(8rem, 20rem) minmax(0, 1fr); gap: 0.4rem; align-items: start; }
 .sum-standup__row .standup-rows { min-width: 0; }
 .sum-standup__row .standup-row { grid-template-columns: 5.2rem minmax(0, 1fr); }
 .sum-standup__line { font-size: 0.875rem; font-weight: 600; margin: 0; }
-
-/* On a phone or a tablet a comment has room to run to two lines before it is cut (the full text stays in the chip's tooltip). */
-@media (max-width: 800px) {
-  .standup-excerpt { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-}
 
 @media (max-width: 480px) {
   .standup-copy { margin-inline-start: 0; }
@@ -80,3 +95,20 @@
 }
 .sum-standup__row { align-items: baseline; }
 .sum-standup__counts { font-size: 0.875rem; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+
+/* What happened (#697): the day is a slab beside the calendar's own, at a width someone can read across. */
+.worklog { gap: 1rem; }
+[data-theme] .worklog > .l-card.panel { padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); }
+@media (max-width: 599px) { [data-theme] .worklog > .l-card.panel { padding: 0.75rem; } }
+@media (min-width: 1024px) { .worklog { grid-template-columns: minmax(18rem, 22rem) minmax(0, 60rem); } }
+.worklog .calendar-nav .btn { min-height: 36px; }
+@media (max-width: 599px), (pointer: coarse) { .worklog .calendar-nav .btn { min-height: 44px; } }
+/* The days are the grid: no rule under each week as in a table of figures. */
+[data-theme] .calendar :is(td, th) { border: 0; text-align: center; }
+.calendar td { vertical-align: middle; }
+
+/* A comment: its item and words, the way to it beside them, and how long it has waited under them. */
+.standup-chip--comment { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.standup-chip--comment[data-outstanding] { grid-template-columns: auto minmax(0, 1fr) auto; }
+.standup-chip--comment > .standup-ext { grid-row: 1; grid-column: -2; }
+.standup-chip--comment > .standup-wait { grid-row: 2; grid-column: 2; justify-self: start; }

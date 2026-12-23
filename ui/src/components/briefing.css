@@ -1,7 +1,7 @@
 /* The briefing (#494): one reading column, reasons folded, and the item drawer beside the view. */
 
 /* The page uses the width (the cards sit side by side); only the reading text stays a column. */
-.briefing { display: grid; gap: 1.25rem; max-width: 72rem; }
+.briefing { display: grid; gap: 1.25rem; }
 .briefing__full, .briefing__meta, .briefing__warning { max-width: 46rem; }
 /* On a wide page the full briefing takes the page's width, so the Why rows keep their titles on one line; the
    recommendation alone keeps a reading measure. Below that it stays the one column it was at 375 and 768. */

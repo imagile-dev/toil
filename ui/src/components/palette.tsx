@@ -22,7 +22,7 @@ import type { Route } from '../App.tsx';
 import { sendCommand, type UiCommand } from '../commands.ts';
 import { useCurrentChart } from '../current-chart.ts';
 import type { ViewContext } from '../view-context.ts';
-import { analysesHref, analysisHref, backlogHref, boardHref, chartsHref, classifyHref, dateTime, dependenciesHref, diagramHref, toilProjectHref, itemHref, peopleHref, prsHref, shortKey, standupHref, STATUS_CATEGORY_LABEL, toilProjectEditHref, worklogHref } from '../format.ts';
+import { analysesHref, analysisHref, backlogHref, boardHref, chartsHref, classifyHref, dateTime, dependenciesHref, diagramHref, toilProjectHref, itemHref, peopleHref, prsHref, shortKey, sourceLabel, standupHref, STATUS_CATEGORY_LABEL, toilProjectEditHref, worklogHref } from '../format.ts';
 import { DASHBOARDS } from '../views/charts/index.ts';
 import { exploreHref, viewSpec } from '../model/explore.ts';
 import { fuzzyRank } from '../fuzzy.ts';
@@ -33,6 +33,8 @@ import { TOIL_PROJECT_TABS } from '../views/ToilProjectShell.tsx';
 import { FACE } from '../model/jobs.ts';
 import { jobHref } from './jobs.tsx';
 import { usePlain } from '../plain-words.ts';
+import { PIXEL, usePixelView } from '../pixel/pixel-view.ts';
+import { withQuery } from '../address.ts';
 import type { SyncedAt } from '../views/ToilProjects.tsx';
 import { SETTINGS_PAGES } from '../views/Settings.tsx';
 import { USAGE_HREF } from '../views/settings/General.tsx';
@@ -45,7 +47,7 @@ const DRILL_INS: ReadonlyArray<{ id: string; label: string; plain: string; words
   { id: 'dependencies', label: 'Dependencies', plain: 'What blocks what', words: 'dependencies blocked blockers timeline', href: dependenciesHref },
   { id: 'prs', label: 'Pull requests', plain: 'Code reviews', words: 'pull requests prs code reviews queue', href: prsHref },
   // The Backlog's sections a step past its Ready check, each by its own address.
-  { id: 'classify', label: 'Classify', plain: 'Backlog: Sort', words: 'classify categories ktlo feature sort work into categories', href: classifyHref },
+  { id: 'classify', label: 'Classify', plain: 'Backlog: Categories', words: 'classify categories ktlo feature sort work into categories', href: classifyHref },
   { id: 'rules', label: 'Ticket rules', plain: 'Backlog: Rules', words: 'ticket rules standards find items to refine check', href: (d) => backlogHref(d, 'rules') },
   { id: 'hidden-blockers', label: 'Hidden blockers', plain: 'Backlog: Hidden blockers', words: 'hidden blockers find suggested links waits on', href: (d) => backlogHref(d, 'hidden-blockers') },
   { id: 'people', label: 'People', plain: 'People', words: 'people team who load', href: peopleHref },
@@ -53,15 +55,15 @@ const DRILL_INS: ReadonlyArray<{ id: string; label: string; plain: string; words
   { id: 'worklog', label: 'Worklog', plain: 'What happened', words: 'worklog what happened history', href: (d) => worklogHref(d) },
 ];
 
-export type PaletteGroup = 'commands' | 'toilProjects' | 'tabs' | 'items' | 'analyses' | 'settings' | 'themes';
+export type PaletteGroup = 'commands' | 'toilProjects' | 'tabs' | 'items' | 'analyses' | 'settings' | 'themes' | 'elsewhere';
 
-const GROUP_LABEL: Record<PaletteGroup, string> = { commands: 'Commands', toilProjects: 'Toil projects', tabs: 'Tabs', items: 'Items', analyses: 'Analyses', settings: 'Settings', themes: 'Themes' };
+const GROUP_LABEL: Record<PaletteGroup, string> = { commands: 'Commands', toilProjects: 'Toil projects', tabs: 'Tabs', items: 'Items', analyses: 'Analyses', settings: 'Settings', themes: 'Themes', elsewhere: 'In other Toil projects' };
 /** The groups plain words (src/plain-words.ts) renames. */
 const PLAIN_GROUP_LABEL: Partial<Record<PaletteGroup, string>> = { toilProjects: 'Toil projects', tabs: 'Pages', analyses: 'Earlier briefings' };
 /** The order with nothing typed. With a query, the groups go in the order of their best match. */
-const GROUP_ORDER: PaletteGroup[] = ['commands', 'toilProjects', 'tabs', 'items', 'analyses', 'settings', 'themes'];
+const GROUP_ORDER: PaletteGroup[] = ['commands', 'toilProjects', 'tabs', 'items', 'analyses', 'settings', 'themes', 'elsewhere'];
 /** The most results a group shows for a query: enough to choose from, few enough to read. */
-const GROUP_CAP: Record<PaletteGroup, number> = { commands: 8, toilProjects: 8, tabs: 12, items: 20, analyses: 8, settings: 8, themes: 12 };
+const GROUP_CAP: Record<PaletteGroup, number> = { commands: 8, toilProjects: 8, tabs: 12, items: 20, analyses: 8, settings: 8, themes: 12, elsewhere: 12 };
 
 /** How old a toil project's cache may be before its results say how old. */
 export const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -74,6 +76,8 @@ export interface PaletteEntry {
   detail?: string;
   /** What the query is matched against; the label when absent. */
   text?: string;
+  /** The Toil project it is a page, an item or a briefing of: while another one is on screen it is listed last, under "In other Toil projects". */
+  in?: string;
   /** Found only by typing: one per Toil project would bury the commands that are always shown (principle 11). */
   typed?: true;
   /** A place to go, or something to do. */
@@ -96,8 +100,8 @@ export function ageText(ms: number): string {
 export function staleNote(synced: SyncedAt | undefined, at: number): string | null {
   if (!synced) return null;
   const age = at - Date.parse(synced.at);
-  if (synced.status !== 'ok') return `last sync ${synced.status === 'partial' ? 'partly failed' : 'failed'}, cached ${ageText(age)} ago`;
-  return age > STALE_AFTER_MS ? `cached ${ageText(age)} ago` : null;
+  if (synced.status !== 'ok') return `last sync ${synced.status === 'partial' ? 'partly failed' : 'failed'}, read ${ageText(age)} ago`;
+  return age > STALE_AFTER_MS ? `read ${ageText(age)} ago` : null;
 }
 
 export interface EntriesInput {
@@ -126,8 +130,18 @@ export interface EntriesInput {
   openShortcuts: () => void;
   /** Whether a worklog is kept, which the stand-up is folded from. */
   hasWorklog?: boolean;
+  /** Whether the board's floor view, a beta, is offered (Settings, General). */
+  pixelView?: boolean;
   /** The chart a Charts view is showing, when one is (#567): "Ask about this chart" is offered only then. */
   chart?: ViewContext | null;
+}
+
+/** A briefing's line as plain text: an item it cites (`[[id]]`) reads as its tracker and key, as the briefing's own link to it does. */
+function citedText(text: string, loaded: Loaded | undefined): string {
+  return text.replace(/\[\[([^\]]+)\]\]/g, (_, id: string) => {
+    const item = loaded?.ok ? loaded.value.items.find((i) => i.id === id) : undefined;
+    return item ? `${sourceLabel(item.source.area)} ${shortKey(item)}` : id.slice(id.indexOf(':') + 1);
+  });
 }
 
 /** Every entry the palette can show, before any query. */
@@ -136,7 +150,7 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
   const out: PaletteEntry[] = [];
   const here = x.route.view === 'toilProjects' || x.route.view === 'settings' || x.route.view === 'setup' || x.route.view === 'newProject' ? null : x.route.toilProject;
   const current = here ? x.loaded[here] : undefined;
-  if (x.onSync) out.push({ id: 'cmd:sync', group: 'commands', label: 'Sync now', detail: 'Read every Toil project through toil into the cache', go: { run: x.onSync } });
+  if (x.onSync) out.push({ id: 'cmd:sync', group: 'commands', label: 'Sync now', detail: 'Read every Toil project again', go: { run: x.onSync } });
   if (here && current?.ok) {
     out.push({ id: 'cmd:ask', group: 'commands', label: `Ask about ${here}`, detail: 'Focus the Ask bar', go: { command: { kind: 'ask' } } });
     if (x.chart) out.push({ id: 'cmd:ask-chart', group: 'commands', label: 'Ask about this chart', detail: x.chart.title, text: 'ask chart figures explain graph', go: { command: { kind: 'ask-about', context: x.chart } } });
@@ -150,7 +164,7 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     out.push({ id: 'cmd:job:diagram', group: 'commands', label: pw(`Diagram ${here}`, `Draw the architecture of ${here}`), detail: FACE['map-codebase'].gist, text: 'diagram draw architecture c4 map codebase job', go: { href: jobHref(here, 'map-codebase') } });
     // Find items to refine (the maintainer's call, 2026-12-15): the Backlog's Ready check, where its press is, on the Checked line.
     out.push({ id: 'cmd:find-refine', group: 'commands', label: 'Find items to refine', detail: `Check ${here}'s backlog against the ticket rules`, text: 'find items to refine check ticket rules backlog ready needs more detail label to-refine', go: { href: backlogHref(here) } });
-    out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Classify ${here}`, `Sort the backlog of ${here}`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job backlog', go: { href: classifyHref(here) } });
+    out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Classify ${here}`, `Set the categories of ${here}`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job backlog', go: { href: classifyHref(here) } });
     const item = x.focused ? current.value.items.find((i) => i.id === x.focused) : undefined;
     if (item && x.canAssign) out.push({ id: 'cmd:assign', group: 'commands', label: `Send ${shortKey(item)} to AI agent`, detail: item.title, go: { command: { kind: 'assign', id: item.id } } });
     if (item && x.canAssign && item.statusCategory !== 'DONE') out.push({ id: 'cmd:refine', group: 'commands', label: `Refine ${shortKey(item)} with AI agent`, detail: 'Checks it against the ticket rules, then asks what it leaves out and rewrites it', text: 'refine check ticket rules acceptance criteria story interview rewrite thin', go: { command: { kind: 'assign', id: item.id, mode: 'refine' } } });
@@ -177,20 +191,21 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
   }
   for (const d of x.toilProjects) {
     // A tab is found by its name, or by the names it had before (#709), which still match a search.
-    for (const t of TOIL_PROJECT_TABS) out.push({ id: `tab:${d}:${t.id}`, group: 'tabs', label: pw(t.label, t.plain), detail: d, text: `${pw(t.label, t.plain)} ${t.words ?? ''} ${d}`, go: { href: t.href(d) } });
+    for (const t of TOIL_PROJECT_TABS) out.push({ id: `tab:${d}:${t.id}`, in: d, group: 'tabs', label: pw(t.label, t.plain), detail: d, text: `${pw(t.label, t.plain)} ${t.words ?? ''} ${d}`, go: { href: t.href(d) } });
     // The pages that are steps in rather than tabs (#657): each keeps its address, and the palette is one more way to it.
-    for (const p of DRILL_INS) out.push({ id: `page:${d}:${p.id}`, group: 'tabs', label: pw(p.label, p.plain), detail: d, text: `${pw(p.label, p.plain)} ${p.label} ${p.words} ${d}`, go: { href: p.href(d) } });
+    for (const p of DRILL_INS) out.push({ id: `page:${d}:${p.id}`, in: d, group: 'tabs', label: pw(p.label, p.plain), detail: d, text: `${pw(p.label, p.plain)} ${p.label} ${p.words} ${d}`, go: { href: p.href(d) } });
+    if (x.pixelView) out.push({ id: `page:${d}:pixel`, in: d, group: 'tabs', label: 'Sprint board: Floor view', detail: d, text: `sprint board pixel view beta floor workers ai agents ${d}`, go: { href: withQuery(boardHref(d), (q) => q.set('view', PIXEL)) } });
     // The charts are items on the Summary (#567), so each full page, the earlier briefings and the views the team saved are found by typing, not listed: one more way in to each, never a tab.
-    for (const c of DASHBOARDS) out.push({ id: `chart:${d}:${c.id}`, group: 'tabs', label: c.title, detail: `${d}, a chart`, text: `${c.title} chart dashboard ${d}`, typed: true, go: { href: chartsHref(d, c.id) } });
-    out.push({ id: `briefings:${d}`, group: 'tabs', label: pw('Earlier analyses', 'Earlier briefings'), detail: d, text: `earlier briefings analyses past ${d}`, typed: true, go: { href: analysesHref(d) } });
+    for (const c of DASHBOARDS) out.push({ id: `chart:${d}:${c.id}`, in: d, group: 'tabs', label: c.title, detail: `${d}, a chart`, text: `${c.title} chart dashboard ${d}`, typed: true, go: { href: chartsHref(d, c.id) } });
+    out.push({ id: `briefings:${d}`, in: d, group: 'tabs', label: pw('Earlier analyses', 'Earlier briefings'), detail: d, text: `earlier briefings analyses past ${d}`, typed: true, go: { href: analysesHref(d) } });
     const l = x.loaded[d];
     if (l?.ok) {
       for (const [name, view] of Object.entries(l.value.views ?? {})) {
-        out.push({ id: `view:${d}:${name}`, group: 'tabs', label: view.title ?? name, detail: `${d}, saved by your team`, text: `saved view chart ${view.title ?? name} ${name} ${d}`, typed: true, go: { href: exploreHref(chartsHref(d, 'explore'), viewSpec(view), view.chart) } });
+        out.push({ id: `view:${d}:${name}`, in: d, group: 'tabs', label: view.title ?? name, detail: `${d}, saved by your team`, text: `saved view chart ${view.title ?? name} ${name} ${d}`, typed: true, go: { href: exploreHref(chartsHref(d, 'explore'), viewSpec(view), view.chart) } });
       }
     }
     // How its briefings are made (#494): its page in Settings, one more way in.
-    out.push({ id: `settings:analyze:${d}`, group: 'settings', label: 'How briefings are made', detail: d, text: `how briefings are made analyze settings ${d}`, go: { href: toilProjectEditHref(d, 'analyze') } });
+    out.push({ id: `settings:analyze:${d}`, in: d, group: 'settings', label: 'How briefings are made', detail: d, text: `how briefings are made analyze settings ${d}`, go: { href: toilProjectEditHref(d, 'analyze') } });
   }
   for (const d of x.toilProjects) {
     const l = x.loaded[d];
@@ -198,12 +213,12 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     const stale = staleNote(x.synced?.[d], x.at);
     for (const i of l.value.items) {
       const status = i.status ?? STATUS_CATEGORY_LABEL[i.statusCategory];
-      out.push({ id: `item:${d}:${i.id}`, group: 'items', label: `${shortKey(i)} ${i.title}`, detail: [d, status, stale].filter(Boolean).join(' · '), go: { href: itemHref(d, i.id) } });
+      out.push({ id: `item:${d}:${i.id}`, in: d, group: 'items', label: `${shortKey(i)} ${i.title}`, detail: [d, status, stale].filter(Boolean).join(' · '), go: { href: itemHref(d, i.id) } });
     }
   }
   for (const d of x.toilProjects) {
     for (const a of x.analyses[d] ?? []) {
-      out.push({ id: `analysis:${d}:${a.id}`, group: 'analyses', label: `Briefing on ${d}, ${dateTime(a.at)}`, ...(a.recommendation ? { detail: a.recommendation } : {}), text: `briefing analysis ${d} ${dateTime(a.at)} ${a.recommendation ?? ''}`, go: { href: analysisHref(d, a.id) } });
+      out.push({ id: `analysis:${d}:${a.id}`, in: d, group: 'analyses', label: `Briefing on ${d}, ${dateTime(a.at)}`, ...(a.recommendation ? { detail: citedText(a.recommendation, x.loaded[d]) } : {}), text: `briefing analysis ${d} ${dateTime(a.at)} ${citedText(a.recommendation ?? '', x.loaded[d])}`, go: { href: analysisHref(d, a.id) } });
     }
   }
   for (const p of SETTINGS_PAGES) out.push({ id: `settings:${p.page}`, group: 'settings', label: p.label, detail: 'Settings', text: `settings ${p.label}`, go: { href: `#/settings/${p.page}` } });
@@ -219,20 +234,23 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
  * commands, the toil projects, the tabs of the toil project on screen, settings and
  * themes, since every item of every toil project is too many to read. With a
  * query: everything that matches, best first in each group, and the group
- * with the best match first.
+ * with the best match first. With a Toil project on screen, what matches in
+ * the others comes last, in one group that says so: five of them each with a
+ * Backlog would otherwise bury the one the person is in.
  */
 export function paletteResults(entries: PaletteEntry[], query: string, here: string | null): Array<{ group: PaletteGroup; entries: PaletteEntry[] }> {
   const q = query.trim();
   if (!q) {
-    const shown = entries.filter((e) => !e.typed && e.group !== 'items' && e.group !== 'analyses' && (e.group !== 'tabs' || e.detail === here));
+    const shown = entries.filter((e) => !e.typed && e.group !== 'items' && e.group !== 'analyses' && (e.group !== 'tabs' || e.in === here));
     return GROUP_ORDER.map((group) => ({ group, entries: shown.filter((e) => e.group === group) })).filter((g) => g.entries.length);
   }
   const ranked = fuzzyRank(entries, q, (e) => e.text ?? e.label);
+  const elsewhere = (e: PaletteEntry) => here !== null && e.in !== undefined && e.in !== here;
   const groups = GROUP_ORDER.map((group) => {
-    const hits = ranked.filter((r) => r.entry.group === group).slice(0, GROUP_CAP[group]);
+    const hits = ranked.filter((r) => (elsewhere(r.entry) ? 'elsewhere' : r.entry.group) === group).slice(0, GROUP_CAP[group]);
     return { group, best: hits[0]?.score ?? -Infinity, entries: hits.map((r) => r.entry) };
   }).filter((g) => g.entries.length);
-  return groups.sort((a, b) => b.best - a.best).map(({ group, entries: es }) => ({ group, entries: es }));
+  return groups.sort((a, b) => Number(a.group === 'elsewhere') - Number(b.group === 'elsewhere') || b.best - a.best).map(({ group, entries: es }) => ({ group, entries: es }));
 }
 
 /** Runs after the palette has closed and handed focus back, so a new page's heading or the Ask bar can take it. */
@@ -272,7 +290,8 @@ export function CommandPalette({ isOpen, onOpenChange, agent, analysesApi, readi
   // while it's closed: the App re-renders often (a streaming answer), and every item of every toil project is a lot to list for nothing.
   const plain = usePlain();
   const chart = useCurrentChart();
-  const entries = isOpen ? paletteEntries({ ...input, analyses, adapters, at, chart }) : [];
+  const [pixelView] = usePixelView();
+  const entries = isOpen ? paletteEntries({ ...input, analyses, adapters, at, chart, pixelView }) : [];
   const results = paletteResults(entries, query, here);
   const byId = new Map(entries.map((e) => [e.id, e]));
 
@@ -301,7 +320,7 @@ export function CommandPalette({ isOpen, onOpenChange, agent, analysesApi, readi
               <Input className="palette__input" placeholder={plain.pw('Jump to a Toil project, tab, item or setting, or run a command', 'Jump to a Toil project, page, item or setting, or run a command')} data-palette-input="" />
             </SearchField>
             <p className="palette__status note" role="status">
-              {reading > 0 ? `Reading ${reading} more ${reading === 1 ? 'Toil project' : 'Toil projects'} from the cache for the item search…` : !query.trim() ? 'Type a key or a title to search the items of every Toil project.' : ''}
+              {reading > 0 ? `Reading ${reading} more ${reading === 1 ? 'Toil project' : 'Toil projects'} for the search…` : !query.trim() ? 'Type a key or a title to search the items of every Toil project.' : ''}
             </p>
             <Menu className="palette__list" aria-label="Results" onAction={(k) => choose(String(k))} renderEmptyState={() => <p className="palette__empty">Nothing matches “{query.trim()}”.</p>}>
               {results.map((g) => (

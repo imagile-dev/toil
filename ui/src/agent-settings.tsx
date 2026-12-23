@@ -22,13 +22,15 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button, Input, Label, Radio, RadioGroup, TextArea, TextField } from 'react-aria-components';
 import type { AdapterStatus, AgentSettings, AgentSettingsClient, AgentStatus } from './server-client.ts';
 import { Card } from './components/layout.tsx';
+import { Failed } from './components/empty.tsx';
+import { Loader } from './moments/Moments.tsx';
 import { Help } from './components/help.tsx';
 import type { AskStyle } from './agent.ts';
 import { MAX_INSTRUCTIONS, systemPrompt } from '../server/agents/prompts.ts';
 import { promptStyle } from '../server/agents/voices.ts';
 import { useTheme, useThemeChoiceContext, voiceOn } from './theme-context.ts';
 import { SAMPLE_AS_OF as FIXTURE_NOW } from './fixtures/now.ts';
-import { AdaptersCard, InstallDialog, fixText, helperState, needsInstall, statusLines, STATE_WORD } from './agent-install.tsx';
+import { AdaptersCard, INSTALL_NOTE, InstallDialog, fixText, helperState, needsInstall, statusLines, STATE_WORD } from './agent-install.tsx';
 import { usePlain } from './plain-words.ts';
 import { SAMPLE_ADAPTER_STATUS } from './fixtures/agent-status.ts';
 import { homeText } from './home-path.ts';
@@ -51,6 +53,7 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
   const [installing, setInstalling] = useState<AdapterStatus | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const plain = usePlain();
 
   useEffect(() => {
@@ -66,7 +69,7 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
     return () => {
       live = false;
     };
-  }, [client]);
+  }, [client, attempt]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -119,13 +122,13 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
       </h2>
       <p className="note">{plain.text('Each runs on the subscription you already have, through its own program on this machine. Toil UI stores no keys, and the agent changes nothing in your tools: a change it suggests comes back as a proposal for you to apply.')}</p>
       {status?.problem && <p className="failure">{homeText(status.problem)}</p>}
-      {problem && (
+      {problem && status && (
         <p role="alert" className="failure">
           {problem}
         </p>
       )}
       {!status || !form ? (
-        !problem && <p className="note">Reading the AI agent settings…</p>
+        problem ? <Failed message={<>The AI agent settings didn't load: {problem}</>} retry={() => (setProblem(null), setAttempt((n) => n + 1))} /> : <Loader size="panel" message="Reading the AI agent settings…" />
       ) : (
         <>
           <RadioGroup
@@ -159,7 +162,7 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
                   )}
                   {state === 'fix' && (
                     <p className="agent-notice helper-row__wide" data-needs-fix="">
-                      {homeText(fixText(a))}
+                      {fixText(a)}
                     </p>
                   )}
                   <details className="agent-details helper-row__wide">
@@ -174,9 +177,9 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
               );
             })}
           </RadioGroup>
-          <p className="note">Install runs one npm command, shown to you first, at the version Toil UI was tested with. Nothing runs until you press Install in that window.</p>
+          <p className="note" data-install-note="">{INSTALL_NOTE}</p>
           <details className="agent-advanced" data-advanced="">
-            <summary><SummaryChevron />Advanced: models, program path and endpoint</summary>
+            <summary><SummaryChevron />Advanced: models and where each agent runs</summary>
             <fieldset className="agent-models">
               <legend>Models, each empty for its program's default</legend>
               <p className="note">Each one runs with its own model, whether it answers by default, in a chat switched to it, or on a run you sent it.</p>
@@ -251,7 +254,7 @@ export function AgentSettingsPreview() {
         <span id="agent-settings">{plain.pw('Agent', 'AI agent')}</span> <Help topic="agent" />
       </h2>
       <p className="note">
-        {plain.text('The preview answers with a scripted agent. The local app answers with the one your organization approved: Claude, GitHub Copilot or Codex, each through its own program on your machine. You choose which one, its model and the program path here; no key is ever stored.')}
+        {plain.text('This sample answers from a script. On your own computer, Toil UI answers with the agent you choose here from the ones your organization approved: Claude, GitHub Copilot or Codex. It uses your own sign-in, and Toil UI never keeps a password or key.')}
       </p>
     </Card>
     <AdaptersCard adapters={SAMPLE_ADAPTER_STATUS} client={null} />

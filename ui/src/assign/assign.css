@@ -47,11 +47,12 @@
 .assign-actions--after { margin-top: 1rem; }
 /* A proposal's diff: a narrow Field, then Now and Proposed side by side at equal width. The widths are on the header cells, which a fixed layout reads them from; where the table stacks (layout.css) its header is hidden, so they don't apply there. */
 .assign-diff-table table { table-layout: fixed; }
-.assign-diff-table thead th.assign-diff-field { width: 9rem; }
-.assign-diff-table thead th.assign-diff-value { width: calc((100% - 9rem) / 2); }
+.assign-diff-table thead th.assign-diff-field { width: 7rem; }
+.assign-diff-table thead th.assign-diff-value { width: calc((100% - 7rem) / 2); }
 .assign-diff-table th, .assign-diff-table td { vertical-align: top; text-align: left; }
 .assign-record, .assign-transcript { margin-top: 1rem; }
 .assign-record summary, .assign-transcript summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.agent-drawer .assign-record summary { color: var(--muted); font-weight: 400; }
 .assign-lines { display: grid; gap: 0.5rem; padding-left: 1.25rem; margin: 0.5rem 0 0; }
 .assign-line { min-width: 0; }
 .assign-line p { overflow-wrap: anywhere; }
@@ -62,6 +63,7 @@
 .assign-lead { font-weight: 600; margin: 0.25rem 0; }
 .assign-run > summary { min-height: 32px; color: var(--muted); font-size: 0.875rem; }
 .assign-run > .note { margin: 0.25rem 0 0; }
+[data-consent-where] .fix-rule { padding: 0.5rem 0 0.25rem; }
 
 /* "Fix with AI agent" (#657): the rule and what toil found, as label and value pairs. */
 .fix-rule { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: 0.35rem 1rem; margin: 0; overflow-wrap: anywhere; }
@@ -91,9 +93,9 @@
 .toil-project-shell[data-side][data-agent] .toil-project-body { grid-template-columns: minmax(0, 1fr) clamp(22rem, calc(100% - 52rem), 40rem); }
 .toil-project-shell:not([data-wide-sidebar]) .agent-drawer { width: min(40rem, 100%); }
 .agent-drawer h3 { margin: 0; font-size: 1rem; }
-.agent-drawer .item-meta { margin: 0; overflow-wrap: anywhere; }
+.agent-drawer .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; overflow-wrap: anywhere; }
 /* A part of the header line and the dot that ends it wrap as one, so no line starts with a dot. */
-.agent-meta__part { white-space: nowrap; }
+.agent-meta__part { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
 .agent-drawer .assign-actions:empty, .agent-drawer .assign-actions:has(> .note:only-child:empty) { display: none; }
 .agent-part, .agent-summary, .agent-live, .agent-ask { display: grid; gap: 0.5rem; min-width: 0; padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .agent-part p, .agent-summary p, .agent-ask p, .agent-live p { margin: 0; }
@@ -102,27 +104,40 @@
 .agent-outcome--blocked { color: var(--danger); }
 .agent-check { margin: 0; font-size: 0.875rem; }
 .agent-drawer .assign-live { margin: 0; font-weight: 600; }
-/* The session's latest lines: a short window that follows the newest line unless the reader scrolled up. */
-.agent-stream { display: grid; gap: 0.25rem; max-height: 14rem; margin: 0; padding: 0.5rem 0.6rem; overflow-y: auto; list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); font-size: 0.8125rem; overflow-wrap: anywhere; }
-.agent-stream:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.agent-stream__line--error { color: var(--danger); }
-.agent-ask__question { font-weight: 600; }
-.agent-ask__options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.agent-ask__options .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--tint-ok); }
-/* A Refine's interview: one form, a question a block, each with its suggestion, "Change it" and "I don't know". */
-.agent-interview__list { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
-.agent-interview__q { display: grid; gap: 0.5rem; min-width: 0; }
-.agent-interview__question { font-weight: 500; }
-.agent-interview__choices { display: grid; gap: 0.4rem; }
-.agent-interview__choices .agent-choice { min-height: 44px; align-content: center; overflow-wrap: anywhere; }
+/* Its worker beside the one line it is on, and the way to the whole session at the right. */
+.agent-live__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2rem; }
+.agent-live__now { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
+.agent-live__now .assign-live { min-width: 0; }
+.agent-live__head > :first-child { margin-right: auto; }
+/* While it works the steps take the height that is left, so the newest is in view above the field, and only they scroll. */
+.agent-drawer > .agent-live { flex: 1 1 auto; grid-template-rows: auto auto minmax(0, 1fr); min-height: 17rem; }
+.agent-live .talk-feed__box { max-height: none; }
+/* The panel is a column with its foot at the bottom: the field to write to the agent is in reach however long the rest is. */
+.item-drawer.agent-drawer { display: flex; flex-direction: column; }
+.agent-drawer > :not(.agent-live) { flex: none; }
+.agent-foot { position: sticky; bottom: -1rem; z-index: 2; display: grid; gap: 0.5rem; margin: auto -1.1rem -1rem; padding: 0.75rem 1.1rem; border-top: 1px solid var(--line); background: var(--raised); }
 .agent-plan__text { max-height: 24rem; }
+/* What else there is about a run: one even list of names, each opening under its own. */
+.agent-folds { display: grid; min-width: 0; border-top: 1px solid var(--line); }
+.agent-folds > * { min-width: 0; }
+.agent-folds > * + * { border-top: 1px solid var(--line); }
+.agent-drawer .agent-folds details > summary:not(.usage-line) { display: flex; align-items: center; min-height: 44px; margin: 0; color: var(--ink); font-size: 0.9375rem; font-weight: 500; cursor: pointer; }
+.agent-drawer .agent-folds > details[open], .agent-folds > * > details[open] { padding-bottom: 0.75rem; }
+.agent-fold__body { display: grid; gap: 0.6rem; min-width: 0; }
+.agent-fold__body p { margin: 0; }
+.agent-fold__part { display: grid; gap: 0.35rem; min-width: 0; }
+/* Where the panel holds more than it shows, its last lines fade into its edge, so a cut-off row reads as more to come. The
+   fade is as tall as the clear space left under the last row, so scrolled to the end it covers nothing. */
+.agent-drawer > .agent-folds { margin-bottom: 0.5rem; }
+.agent-foot::before, .agent-drawer:not(:has(> .agent-foot))::after { content: ""; height: 1.35rem; background: linear-gradient(to bottom, transparent, var(--raised)); pointer-events: none; }
+.agent-foot::before { position: absolute; inset: auto 0 calc(100% + 1px); }
+.agent-drawer:not(:has(> .agent-foot))::after { position: sticky; bottom: -1rem; flex: none; margin: -0.85rem -1.1rem -1rem; }
 .agent-next { padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .agent-push { display: grid; gap: 0.4rem; }
 /* What came of a press, beside the control that was pressed. */
 .agent-drawer .agent-said { margin: 0; }
-.agent-drawer .assign-record, .agent-drawer .assign-transcript, .agent-drawer .assign-run { margin-top: 0; }
+.agent-drawer .assign-record, .agent-drawer .assign-run { margin-top: 0; }
 .agent-drawer .assign-run > summary { cursor: pointer; display: flex; align-items: center; }
-.agent-drawer .stale-block > .btn { margin-top: 0.5rem; }
 .agent-drawer .assign-run > .agent-where { margin-top: 0.25rem; }
 .agent-drawer .proposals { display: grid; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
 
@@ -146,7 +161,11 @@
 .assign-after__text { white-space: pre-wrap; }
 .assign-after__text:empty { display: none; }
 .assign-after__list { margin: 0; padding-left: 1.25rem; white-space: normal; }
-.assign-diff-table--new thead th.assign-diff-value { width: calc(100% - 9rem); }
+.assign-diff-table--new thead th.assign-diff-value { width: calc(100% - 7rem); }
+/* Stacked on a phone, the new text takes the whole width under its own small label. */
+@container l-table (max-width: 28rem) {
+  .assign-diff-table tr > td { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+}
 
 /* The start dialog's chosen step and agent, each one line: its name, its (i), and Change at the right. */
 .assign-pick { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: 0 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
@@ -159,17 +178,6 @@
 
 /* The item page's note while a Refine of the item is under way, or its rewrite waits: the note and the way into its drawer. */
 .refine-note { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; }
-
-/* A Refine's interview: a field a question, the suggestion already in it; where it came from and "I don't know" under it. */
-.agent-interview__head { display: flex; align-items: flex-start; gap: 0.25rem; }
-.agent-interview__head h3 { flex: 0 1 auto; min-width: 0; }
-.agent-interview__ask { display: flex; align-items: flex-start; gap: 0.25rem; }
-.agent-interview__ask .agent-interview__question { flex: 1 1 auto; min-width: 0; padding-top: 0.35rem; }
-.agent-interview .field-text--area textarea { min-height: 2.75rem; field-sizing: content; resize: vertical; }
-.agent-interview .field-text--area textarea[data-disabled] { color: var(--muted); background: var(--surface); border-style: dashed; cursor: not-allowed; }
-.agent-interview__under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; min-height: 2rem; }
-.agent-interview__under .btn { margin-left: auto; }
-.agent-interview__source { margin: 0; overflow-wrap: anywhere; }
 
 /* A Refine rewrite's rules check: one line, then each rule it misses. */
 .rules-check { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; }
@@ -187,7 +195,19 @@ p.rules-check { display: block; }
 /* A step already done, in the start screen's list of steps. */
 .assign-step-done { color: var(--ink); font-weight: 600; }
 /* The start screen's Continue and Start stay in reach on a short phone screen, under a long form. */
-.assign-actions--sticky { position: sticky; bottom: -1px; background: var(--surface); padding-block: 0.5rem; z-index: 1; }
+.assign-actions--sticky { position: sticky; bottom: -1px; background: var(--surface); margin: 0 -1.25rem -1.25rem; padding: 0.75rem 1.25rem; border-top: 1px solid var(--line); z-index: 1; }
+/* A form longer than its frame fades into this edge, over the gap the form keeps above it: at the end it covers nothing. */
+.assign-actions--sticky::before { content: ""; position: absolute; inset: auto 0 calc(100% + 1px); height: 1rem; background: linear-gradient(to bottom, transparent, var(--surface)); pointer-events: none; }
+
+/* The start screen's choices: a step a line, its name in a column of its own, and the agents side by side, so all of it fits one screen. */
+.assign-steps { gap: 0.35rem; }
+.assign-steps .agent-choice { grid-template-columns: 7rem minmax(0, 1fr); align-items: baseline; align-content: center; gap: 0 0.75rem; padding-block: 0.35rem; }
+.assign-agents { grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
+.assign-agents > .react-aria-Label { grid-column: 1 / -1; }
+.assign-agents .agent-choice { align-content: start; }
+@media (max-width: 30rem) {
+  .assign-steps .agent-choice { grid-template-columns: minmax(0, 1fr); }
+}
 
 /*
  * Where an item stands (journey-strip.tsx): four tiles in a row, Refine to Verify, each filled whole by its state's
@@ -236,3 +256,22 @@ a.journey__open:focus-visible { outline: 2px solid var(--focus); outline-offset:
 @media (max-width: 480px) {
   .feedback-modal:has(.assign-actions--sticky) { max-height: calc(100dvh - 1.5rem); }
 }
+
+/* The panel's cards: who has it, small, beside its state. The crew stays in the picture without being all of it. */
+.agent-card__top > .crew-member { margin: -0.1rem 0; }
+.agent-card__who { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+
+/* The AI agents list beside a page (#697) ends inside the window, under the page's head, and scrolls within itself: its foot fades where
+   more is below, so a card is never sliced through, and the room under the last card is the fade's own height, so the last one always comes clear of it. */
+.agents-side .agents-side__scroll {
+  position: sticky;
+  inset: 1rem 0 auto;
+  max-height: max(20rem, calc(100dvh - 16rem));
+  padding-bottom: 3.5rem;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 3.5rem), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - 3.5rem), transparent);
+}
+/* The part after it draws the line between them. */
+.rows.assign-confirm > li:last-child { border-bottom: 0; }

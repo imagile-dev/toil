@@ -13,7 +13,7 @@ import { basename, dirname, join, sep } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registry } from '@imagile-dev/toil/api';
 import { findingsFor, tooBig } from '../src/assign/checks.ts';
-import { DEFAULT_TASK_SETTINGS, MODES, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
+import { BARE_CONSENT, DEFAULT_TASK_SETTINGS, MODES, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
 import { AssignmentQueue, MAX_TRANSCRIPT, PLAN_PROPOSAL, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
@@ -64,7 +64,9 @@ describe('the steps', () => {
   it('says in the consent what the agent can change, what it cannot read, and whose the network is', () => {
     expect(SANDBOX_CONSENT.join(' ')).toMatch(/only inside the task's own folder/);
     expect(SANDBOX_CONSENT.join(' ')).toMatch(/not toil's or Toil UI's own settings, nor the passwords/);
-    expect(SANDBOX_CONSENT.join(' ')).toMatch(/what it reaches on the network is your responsibility/);
+    expect(SANDBOX_CONSENT.join(' ')).toMatch(/can use the internet and your network, and connect to other programs running on this computer.*what it reaches there is your responsibility/);
+    // With no sandbox it says the opposite about its commands, and still says whose the network is (#730).
+    expect(BARE_CONSENT.join(' ')).toMatch(/Nothing limits the commands it runs.*anything your account can.*your sign-ins.*Toil UI's own key.*what it reaches is your responsibility/);
   });
 });
 

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConfigApi } from '../src/config.ts';
 import { fixtureConfig } from '../src/fixtures/config.ts';
 import { open, panel, tabs, resetBrowserState } from './views-kit.tsx';
-import { emptyParts } from '../src/views/People.tsx';
+import { emptyParts, peopleLead } from '../src/views/People.tsx';
 import type { Card } from '../src/model/people.ts';
 
 beforeEach(resetBrowserState);
@@ -51,6 +51,15 @@ describe('the people view (#292)', () => {
     expect(document.body.textContent).toContain('1 code review was written with an agent the Toil project\'s people don\'t name (branch copilot/receipt-currency).');
     // Load, never a score.
     expect(document.querySelector('main')!.textContent).not.toMatch(/\b(score|rank(ed|ing)?|leaderboard|productivity)\b/i);
+  });
+
+  it('leads with what needs someone, and names what no sync has read instead of calling it none (principle 12)', async () => {
+    await open('#/project/checkout-web/people');
+    expect(document.querySelector('[data-people-lead]')!.textContent).toMatch(/nobody on (it|them).*code reviews? waits?\.$/);
+    const none = { people: [], team: { wip: { total: 0, limit: 2, over: [] }, reviewQueue: [], unassigned: null } } as unknown as Parameters<typeof peopleLead>[0];
+    expect(peopleLead(none, { work: true, prs: true })).toBe('0 items are in progress, and no code review waits.');
+    expect(peopleLead(none, { work: false, prs: false })).toBe('The work items are not read yet, and the code reviews are not read yet.');
+    expect(peopleLead(none, { work: true, prs: false })).toBe('0 items are in progress, and the code reviews are not read yet.');
   });
 
   it('folds each card to one summary line, and the sprint\'s unassigned items to their count, so the page scans (principle 11)', async () => {

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
 import { Ambient } from '../src/ambient/Ambient.tsx';
-import { blank, fill, particleCount, stepAll, type Preset, type Viewport } from '../src/ambient/engine.ts';
+import { blank, clearance, fill, particleCount, stepAll, type Preset, type Viewport } from '../src/ambient/engine.ts';
 import { PRESETS, glowAt } from '../src/ambient/presets.ts';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { fixtureConfig } from '../src/fixtures/config.ts';
@@ -154,6 +154,27 @@ describe('the particle presets', () => {
       expect(ps.filter((p) => p.kind === 1).every((p) => p.vy > 0)).toBe(true);
       expect(ps.filter((p) => p.kind === 0).every((p) => p.vy < 0)).toBe(true);
     }
+  });
+});
+
+describe('particles and words', () => {
+  const words = [{ left: 100, top: 100, right: 300, bottom: 120 }];
+  const at = (x: number, y: number, size = 10) => clearance(words, { x, y, size });
+
+  it('draws nothing on a word or touching one, whatever size it is', () => {
+    expect(at(200, 110)).toBe(0);
+    expect(at(305, 110)).toBe(0);
+    expect(at(310, 110)).toBe(0);
+    expect(at(330, 110, 60)).toBe(0);
+  });
+
+  it('fades a particle out as it nears a word, and leaves it whole in the open', () => {
+    const near = [312, 318, 324, 330, 336].map((x) => at(x, 110));
+    expect(near).toEqual([...near].sort((a, b) => a - b));
+    expect(near[0]).toBeGreaterThan(0);
+    expect(near.at(-1)).toBeLessThan(1);
+    expect(at(400, 110)).toBe(1);
+    expect(clearance([], { x: 200, y: 110, size: 10 })).toBe(1);
   });
 });
 

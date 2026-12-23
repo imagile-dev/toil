@@ -11,7 +11,7 @@
 //
 //   npm run screens:sheet -w ui [-- --theme crate] [--width 375 --width 768] [--motion full] [--no-build]
 //
-// Like moments:measure it never runs in CI (ui/README.md, Measuring theme moments). Repo tooling
+// Like moments:measure it never runs in CI (ui/docs/contributing.md, Measuring theme moments). Repo tooling
 // only; nothing here ships. Every frame is filed in triplicate, as the sheet itself requires.
 /* global window, Element -- the hook runs in the page */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';

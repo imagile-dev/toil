@@ -26,10 +26,12 @@
  * delivered as `gap`.
  */
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ElementType, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ElementType, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import './layout.css';
 import { homeShort } from '../home-path.ts';
 import { matches } from '../shortcuts.ts';
+import { motionWelcome } from '../motion.ts';
+import { ChevronRightIcon } from './icons.tsx';
 
 type Space = 'xs' | 'sm' | 'md' | 'lg';
 const cx = (...names: Array<string | false | undefined | null>) => names.filter(Boolean).join(' ');
@@ -90,16 +92,57 @@ function useOverflow<T extends HTMLElement>() {
   return { ref, edges, overflowing: edges.start || edges.end };
 }
 
+/** An arrow's width at the edge of a row of tabs (layout.css). */
+const ARROW_PX = 36;
+
+/** Marks each tab that is only partly in view, so the row shows whole words and its arrows say there is more. */
+function useWholeTabs(ref: RefObject<HTMLDivElement | null>, on: boolean, edges: { start: boolean; end: boolean }) {
+  useEffect(() => {
+    const box = ref.current;
+    if (!on || !box) return;
+    const mark = () => {
+      const b = box.getBoundingClientRect();
+      const [from, to] = [b.left + (edges.start ? ARROW_PX : 0) - 2, b.right - (edges.end ? ARROW_PX : 0) + 2];
+      for (const li of box.querySelectorAll<HTMLElement>('li')) {
+        const r = li.getBoundingClientRect();
+        li.toggleAttribute('data-cut', r.width > 0 && (r.left < from || r.right > to));
+      }
+    };
+    mark();
+    box.addEventListener('scroll', mark, { passive: true });
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(mark) : null;
+    observer?.observe(box);
+    if (box.firstElementChild) observer?.observe(box.firstElementChild);
+    return () => {
+      box.removeEventListener('scroll', mark);
+      observer?.disconnect();
+    };
+  }, [ref, on, edges.start, edges.end]);
+}
+
 /**
  * A box whose content may be wider than it: it scrolls sideways, and when it
  * does, it can be focused and scrolled with the keyboard, shows a shadow at
  * each edge that has more, and tells a screen reader there is more.
  */
-export function Scroller({ label, className, children, hint = 'Scroll sideways for more.' }: { label: string; className?: string; children: ReactNode; hint?: string }) {
+export function Scroller({ label, className, children, hint = 'Scroll sideways for more.', tabs = false }: { label: string; className?: string; children: ReactNode; hint?: string; /** A row of tabs: it stops at whole tabs, never part of a word, with an arrow at each edge that has more. */ tabs?: boolean }) {
   const { ref, edges, overflowing } = useOverflow<HTMLDivElement>();
   const hintId = useId();
+  useWholeTabs(ref, tabs, edges);
+  const step = (way: 1 | -1) => ref.current?.scrollBy({ left: way * (ref.current.clientWidth - 2 * ARROW_PX) * 0.75, behavior: motionWelcome() ? 'smooth' : 'instant' });
   return (
-    <div className={cx('l-scroll', className)} data-more-start={edges.start || undefined} data-more-end={edges.end || undefined}>
+    <div className={cx('l-scroll', className)} data-tabs={tabs || undefined} data-more-start={edges.start || undefined} data-more-end={edges.end || undefined}>
+      {/* The arrows are for a pointer: the keyboard reaches every tab as it is, so they are out of its way. */}
+      {tabs && edges.start && (
+        <button type="button" className="l-scroll__arrow" data-way="back" tabIndex={-1} aria-hidden="true" onClick={() => step(-1)}>
+          <ChevronRightIcon size={16} />
+        </button>
+      )}
+      {tabs && edges.end && (
+        <button type="button" className="l-scroll__arrow" data-way="on" tabIndex={-1} aria-hidden="true" onClick={() => step(1)}>
+          <ChevronRightIcon size={16} />
+        </button>
+      )}
       <div ref={ref} className="l-scroll__body" data-scroller="" role="region" aria-label={label} tabIndex={0} aria-describedby={overflowing ? hintId : undefined}>
         {children}
       </div>

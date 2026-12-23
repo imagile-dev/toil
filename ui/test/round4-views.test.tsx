@@ -40,10 +40,10 @@ describe('a running assignment (#657, round 4)', () => {
     await open('#/project/card-payments/board?agent=sample-working-0001', { assignments: fixtureAssignments({ delay: 0 }) });
     await waitFor(() => expect(document.querySelector('[data-assignment-live]')).not.toBeNull(), { timeout: 4000 });
     expect(document.querySelector('.assign-record')).toBeNull();
-    expect(document.querySelector('.assign-transcript')).toBeNull();
+    expect(document.querySelector('[data-agent-did]')).toBeNull();
     // A finished one keeps both as disclosures.
     cleanupView();
     await open('#/project/card-payments/board?agent=sample-needsyou-0002', { assignments: fixtureAssignments({ delay: 0 }) });
-    await waitFor(() => expect(document.querySelector('.assign-transcript')).not.toBeNull(), { timeout: 4000 });
+    await waitFor(() => expect(document.querySelector('[data-agent-did]')).not.toBeNull(), { timeout: 4000 });
   });
 });

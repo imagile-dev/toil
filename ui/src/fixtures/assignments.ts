@@ -23,7 +23,8 @@ import { loadToilProject, type ToilProjectData } from '../load.ts';
 import type { Proposal } from '../proposal.ts';
 import type { Envelope, Execute, WorkItem } from '../toil.ts';
 import { ADAPTER_NAME, answerWords, branchName, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
-import { AssignmentQueue, type Keeper, type RunContext, type RunResult, type Runner } from '../assign/queue.ts';
+import { AssignmentQueue, type Keeper, type RunContext, type RunResult, type QueueOptions, type Runner } from '../assign/queue.ts';
+import type { InboxReader } from '../assign/inbox.ts';
 import { findingsFor } from '../assign/checks.ts';
 import { stepsOf, taskFrom } from '../assign/steps.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
@@ -693,6 +694,77 @@ export function sampleRecords(cards: ToilProjectData): AssignmentRecord[] {
   ];
 }
 
+/** What a person asked the sample's agent, as it answers it: "make it shorter", a question, or something to add. */
+const asksShorter = (text: string) => /\b(short(er|en)?|brief(er)?|trim|concise|less|simpler|simplify|cut)\b/i.test(text);
+const asksOnly = (text: string) => /^(why|what|how|who|when|where|which|is|are|does|do|did|can)\b[\s\S]*\?$/i.test(text.trim());
+const sentence = (text: string) => `${text.trim().charAt(0).toUpperCase()}${text.trim().slice(1)}`.replace(/[.!\s]*$/, '.');
+
+/** One text of the sample's, changed as a message asked: its first lines alone when shorter was asked for, else with the request worked in at its end. */
+function reworded(text: string, asked: string): string {
+  if (!asksShorter(asked)) return `${text}\n- ${sentence(asked)}`;
+  // Each part keeps its heading and its first line, which is as short as a canned text gets without losing a part.
+  const parts = text.split('\n\n').map((part) => {
+    const lines = part.split('\n');
+    return lines.length <= 2 ? part : lines.slice(0, /^\s*(Scenario|#|Acceptance|Out of)/.test(lines[0]!) ? 3 : 2).join('\n');
+  });
+  const out = parts.join('\n\n');
+  if (out.length < text.length) return out;
+  // Nothing in it was long: its last part goes whole, so no heading is left standing over nothing.
+  return parts.length > 1 ? parts.slice(0, -1).join('\n\n') : text.split('\n').slice(0, -1).join('\n') || text;
+}
+
+/**
+ * A canned result as a run asked for a change comes back with it: the same work, changed the way the message says, and
+ * its summary saying so. A plain question changes nothing: the report answers it, and what waited still waits.
+ */
+export function sampleChange(result: RunResult, asked: string): RunResult {
+  const quoted = `"${asked.trim().replace(/\s+/g, ' ').slice(0, 120)}${asked.trim().length > 120 ? '…' : ''}"`;
+  const note = 'A real run reads your message and does it; this sample shows the shape.';
+  if (asksOnly(asked)) return { ...result, proposals: [], questions: [], plan: undefined, report: { parts: [{ text: `You asked ${quoted}. The sample has no model to answer with; a real agent answers from what it read, and leaves what it made as it was.` }], citations: [], unverified: [], warnings: [] }, summary: { text: `Answered your question, ${quoted}, and changed nothing. ${note}`, outcome: 'done', toCheck: [] } };
+  const change = (v: unknown): unknown => (typeof v === 'string' ? reworded(v, asked) : v);
+  const proposals = result.proposals.map((p) => {
+    if (!p.input) return p;
+    const input = { ...p.input };
+    // The one text a proposal is for: its acceptance criteria field where it has one and more was asked for, else its description or comment.
+    if (Array.isArray(input.field) && !asksShorter(asked)) input.field = input.field.map((f) => change(f));
+    else {
+      for (const k of ['description', 'body'] as const) if (k in input) input[k] = change(input[k]);
+      if (Array.isArray(input.field)) input.field = input.field.map((f) => change(f));
+    }
+    return { ...p, input, reason: `${p.reason} Changed as you asked: ${quoted}.` };
+  });
+  return {
+    ...result,
+    proposals,
+    ...(result.plan?.text ? { plan: { ...result.plan, text: reworded(result.plan.text, asked) } } : {}),
+    summary: { text: `Changed as you asked: ${quoted}. ${note}`, outcome: 'done', toCheck: result.summary?.toCheck ?? [] },
+  };
+}
+
+/** What the sample's agent says back when it reads a message mid-run: on the live line, and in the transcript. */
+function heard(ctx: { record: RunContext['record']; progress?: RunContext['progress'] }, inbox: InboxReader): string | null {
+  const taken = inbox.take();
+  if (!taken.length) return null;
+  inbox.read(taken.map((m) => m.id));
+  const last = taken.at(-1)!.text;
+  ctx.record({ kind: 'text', title: 'The agent replied', detail: asksShorter(last) ? "Got it: I'll keep it short." : asksOnly(last) ? "Good question: I'll answer it in what I write up." : "Got it: I'll work that in." });
+  ctx.progress?.(asksShorter(last) ? 'Read your message: keeping it short' : asksOnly(last) ? 'Read your message: looking up the answer' : 'Read your message: working it in');
+  return last;
+}
+
+/** How long the sample's agent takes to notice a message. */
+export const SAMPLE_HEARS_MS = 1000;
+
+/** The seeded working run (`SAMPLE_IDS.working`) has no runner behind it, so this reads what a person writes to it, about a second later. */
+export async function playedInbox(ctx: Parameters<NonNullable<QueueOptions['played']>>[0], ms = SAMPLE_HEARS_MS): Promise<void> {
+  for (;;) {
+    await ctx.inbox.arrived();
+    if (!ctx.inbox.waiting) return;
+    await new Promise((done) => setTimeout(done, ms));
+    heard(ctx, ctx.inbox);
+  }
+}
+
 /** What the sample's scripted run says it is doing, step by step, for the card's live line. */
 const STEPS_SAID: Record<AssignmentRecord['mode'], string[]> = {
   refine: ['Reading the item and what it links to', 'Checking for duplicates and reading the code', 'Writing the questions'],
@@ -708,7 +780,7 @@ const STEPS_SAID: Record<AssignmentRecord['mode'], string[]> = {
  * `toil/<key>`, a check what to look at by hand.
  * `criteriaField` names a Toil project's acceptance criteria field for an area, where a canned fix writes.
  */
-export function scriptedRunner(delay = 600, criteriaField: (toilProject: string, area: string) => string | null = () => null, /** The branch a Verify works on: the task's Implement's, as the real runner reads it from the task's folder. */ builtBranch: (a: Assignment) => Branch | null = () => null): Runner {
+export function scriptedRunner(delay = 600, criteriaField: (toilProject: string, area: string) => string | null = () => null, /** The branch a Verify works on: the task's Implement's, as the real runner reads it from the task's folder. */ builtBranch: (a: Assignment) => Branch | null = () => null): Runner & { work(ctx: RunContext): Promise<RunResult> } {
   const wait = (ms: number, signal: AbortSignal) =>
     new Promise<void>((resolve, reject) => {
       const t = setTimeout(resolve, ms);
@@ -716,9 +788,38 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
     });
   return {
     adapters: (): AdapterChoice[] =>
-      (['claude', 'copilot', 'codex'] as const).map((name) => ({ name, label: ADAPTER_NAME[name], problem: null, implement: name === 'codex' ? null : `${ADAPTER_NAME[name]} can't implement or verify through Toil UI on this computer: its CLI has no sandbox Toil UI can hold it to here.`, bare: null })),
+      (['claude', 'copilot', 'codex'] as const).map((name) => ({ name, label: ADAPTER_NAME[name], problem: null, implement: name === 'codex' ? null : `${ADAPTER_NAME[name]} can't implement or verify through Toil UI on this computer: its CLI has no sandbox Toil UI can hold it to here.`, bare: null, hears: name === 'codex' ? 'turn' : 'now' })),
     preferred: () => 'codex',
     async run(ctx: RunContext): Promise<RunResult> {
+      // A message that already waits is what this run was started to do; one written meanwhile is read as it goes, or, by
+      // Codex, once its turn ends, and the result is changed by the last of them.
+      const inbox = ctx.inbox;
+      const first = inbox?.take() ?? [];
+      inbox?.read(first.map((m) => m.id));
+      let asked = first.at(-1)?.text ?? null;
+      let over = false;
+      let hearing: Promise<void> | null = null;
+      const hears = Math.min(SAMPLE_HEARS_MS, Math.round(delay * 1.6));
+      if (inbox && ctx.assignment.adapter !== 'codex') {
+        void (async () => {
+          while (!over) {
+            await inbox.arrived();
+            if (over || !inbox.waiting) return;
+            hearing = wait(hears, ctx.signal).then(() => void (asked = heard(ctx, inbox) ?? asked), () => undefined);
+            await hearing;
+          }
+        })();
+      }
+      const made = await this.work(ctx);
+      if (inbox?.waiting || hearing) {
+        if (hearing) await hearing;
+        asked = (inbox && heard(ctx, inbox)) ?? asked;
+        await wait(delay, ctx.signal);
+      }
+      over = true;
+      return asked && !made.interview ? sampleChange(made, asked) : made;
+    },
+    async work(ctx: RunContext): Promise<RunResult> {
       const { assignment: a, item, signal } = ctx;
       const said = STEPS_SAID[a.mode];
       ctx.record({ kind: 'prompt', title: 'Task', detail: `${a.mode} [[${item.id}]] (sample: no model is asked)` });
@@ -882,6 +983,8 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
       checkRewrite: (toilProject, item) => rules.checkRewrite(toilProject, item),
       settings: () => SAMPLE_ASSIGN_SETTINGS,
       current: () => SAMPLE_FINGERPRINT_NOW,
+      // The seeded working run hears a person too, though nothing runs behind it.
+      played: (ctx) => void playedInbox(ctx),
       task: async (toilProject) => sampleTask(toilProject, repos(toilProject).length),
       // What the last sync and the queue itself can tell, as everywhere; and, as the server does from its own files, whether the item has a plan to build from.
       findings: async ({ toilProject, item, mode, repo, others }): Promise<Finding[]> => {
@@ -920,6 +1023,7 @@ export function fixtureAssignments(o: { delay?: number } = {}): AssignmentsApi {
     start: async (id, adapter, consent, repo) => (await q()).start(id, adapter, consent, repo),
     findings: async (r, except) => (await q()).findings(r, except),
     answer: async (id, text) => (await q()).answer(id, text),
+    say: async (id, text) => (await q()).say(id, text),
     interview: async (id, answers) => (await q()).interview(id, answers),
     checkRules: async (id) => (await q()).checkRewrite(id),
     keepPlan: async (id) => (await q()).keepPlan(id),

@@ -11,6 +11,8 @@
  * stamped.
  */
 
+import { CLI_PACKAGES } from './tested.ts';
+
 /** A usage, rate or quota limit, in the words the three CLIs and their APIs use. */
 const LIMIT = /usage limit|rate limit|rate-limit|quota|too many requests|\b429\b|credit balance|out of credits|purchase more credits|limit reached|reached your (?:usage|monthly|weekly|daily)/i;
 /** A sign-in or credential failure. */
@@ -18,11 +20,15 @@ const AUTH = /not (?:signed|logged) in|sign(?:ed)? in again|log ?in again|please
 /** When a limit resets, where the message says: "try again at 7:50 PM", "resets in 3 hours", "try again after 14:00". */
 const RESET = /(?:try again|resets?|available again)\s+(at|in|after|on)\s+([^.;\n()]+?)(?=\s*(?:[.;\n(]|$))/i;
 
-export type FailureCause = 'limit' | 'auth' | 'other';
+/** The CLI speaks a newer or older protocol than the SDK Toil UI was tested with. Seen live: the Copilot CLI 1.0.129 on SDK 1.0.16 (#697). */
+const VERSION = /protocol version mismatch/i;
+
+export type FailureCause = 'limit' | 'version' | 'auth' | 'other';
 
 /** Why an agent run failed, read from the CLI's own message. A limit is checked first: its text often mentions an account. */
 export function causeOf(message: string): FailureCause {
   if (LIMIT.test(message)) return 'limit';
+  if (VERSION.test(message)) return 'version';
   if (AUTH.test(message)) return 'auth';
   return 'other';
 }
@@ -46,6 +52,13 @@ export function agentFailure(runtime: { label: string; cliLabel: string; command
     return {
       message,
       fix: `Your ${runtime.label} plan's usage limit was reached${reset ? `; it resets ${reset}` : ''}. Try again ${reset ? 'then' : 'once it resets'}, or pick another AI agent under Settings, AI agent.`,
+    };
+  }
+  if (cause === 'version') {
+    const tested = Object.values(CLI_PACKAGES).find((p) => p.startsWith(`@github/${runtime.command}@`));
+    return {
+      message: `${runtime.label} didn't start: Toil UI doesn't work with this version of ${runtime.cliLabel}.`,
+      fix: tested ? `Install the version Toil UI was tested with (npm install -g ${tested}), or point Settings, AI agent at a copy of it.` : `Install the version of ${runtime.cliLabel} Toil UI was tested with, or pick another AI agent under Settings, AI agent.`,
     };
   }
   if (cause === 'auth') return { message, fix: `Check that ${runtime.cliLabel} is signed in (run ${runtime.command} once on its own), then ask again.` };

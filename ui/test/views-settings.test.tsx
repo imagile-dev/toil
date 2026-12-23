@@ -23,7 +23,7 @@ describe('settings', () => {
     expect(document.body.textContent).toContain('Changes are turned off.');
   });
 
-  it("lays General's settings out as headings and space inside one page body, so the stylesheet can take their frames off (DESIGN.md: never a box around a box)", async () => {
+  it("lays General's settings out as headings and space inside one page body, so each subject can be one card (DESIGN.md: never a box around a box)", async () => {
     await open('#/settings/general');
     const body = document.querySelector<HTMLElement>('[data-settings-body]')!;
     expect(body).toBeTruthy();
@@ -43,6 +43,30 @@ describe('settings', () => {
     expect(screen.queryByRole('form', { name: 'A new connection' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Add a connection' })).toBeTruthy();
     window.location.hash = '#/settings/connections/+add';
+    expect(await screen.findByRole('form', { name: 'A new connection' })).toBeTruthy();
+  });
+
+  it('says what went wrong and what to do when the connections cannot be read, and tries again on a press', async () => {
+    const base = fixtureConfig();
+    let broken = true;
+    const run: ConfigApi['run'] = async (command, input) =>
+      command === 'connections list' && broken ? { ok: false, data: null, error: { code: 'CONFIG_INVALID', message: 'Line 12 is not JSON.', fix: 'Fix line 12.' }, meta: { command, durationMs: 0, version: 'x', contractVersion: 1 } } : base.run(command, input);
+    await open('#/settings/connections', { config: { disabled: null, areas: () => base.areas(), settings: () => base.settings(), run } });
+    expect((await screen.findByRole('alert')).textContent).toContain('Line 12 is not JSON. Fix line 12.');
+    broken = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('article', { name: 'corp-jira' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('has one button to add the first connection, in the empty list itself', async () => {
+    const base = fixtureConfig();
+    const run: ConfigApi['run'] = async (command, input) => {
+      const e = await base.run(command, input);
+      return command === 'connections list' && e.ok ? { ...e, data: { ...(e.data as object), connections: [] } } : e;
+    };
+    await open('#/settings/connections', { config: { disabled: null, areas: () => base.areas(), settings: () => base.settings(), run } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add your first connection' }));
     expect(await screen.findByRole('form', { name: 'A new connection' })).toBeTruthy();
   });
 

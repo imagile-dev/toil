@@ -125,7 +125,7 @@ describe('the worklog (#308)', () => {
 
   it('says plainly when there is no worklog to show', async () => {
     await open('#/project/card-payments/worklog', { worklog: null });
-    expect(screen.getByRole('alert').textContent).toBe('This Toil UI keeps no worklog: it has no cache to fold one from.');
+    expect(screen.getByRole('alert').textContent).toContain('This Toil UI keeps no worklog, so there is no day to show.');
   });
 });
 

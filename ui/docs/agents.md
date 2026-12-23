@@ -7,7 +7,7 @@ lead: Every step is a button. The agent does the reading and the writing; you an
 
 In Toil UI, you give a work item to an AI agent one step at a time, watch the work as it happens, answer the agent's questions, and press for everything that leaves this computer. Jira, Azure DevOps and GitHub stay the record of the work: Toil UI keeps no board of its own, and every change an agent wants in a tracker is a proposal you apply.
 
-This page is the picture. The detail of each part is in Toil UI's reference, [Assigning work to an agent](https://imagile-dev.github.io/toil/docs/ui/#assigning-work-to-an-agent).
+This page is the picture. The detail of each part is in [Assigning work to an agent](https://imagile-dev.github.io/toil/docs/ui/assign/#assigning-work-to-an-agent).
 
 ## One item, from idea to code review
 
@@ -26,6 +26,8 @@ An item goes through six steps, in two halves. Each step starts with a button: t
 6. **Code review.** The pull request is a proposal you apply. Your team reviews it as usual, and a person merges it.
 
 When the agent is in doubt at any step, it asks. The run stops, the card says **Needs you** with the question, and your answer starts it again.
+
+You can write to the agent too. While it works, it reads your message between two steps (Codex, once its turn ends) and takes it into account. When it has finished, write what you want changed: it starts again from what it made, and its new proposals take the place of the ones you hadn't applied. A message changes what the agent makes, never what it is allowed to do.
 
 <!-- figure: agents-workflow -->
 
@@ -50,7 +52,7 @@ Both read the same settings from your Toil project, and both reach Jira, Azure D
 
 Five parts, each with one job:
 
-1. **You, at the board.** A card shows the step an agent is on and one line saying what it is doing. Pressing it opens a drawer with the run as it happens, then the plan and the change, then the full transcript.
+1. **You, at the board.** A card shows the step an agent is on and one line saying what it is doing. Pressing it opens a drawer with the run as it happens, step by step, a field to write to the agent, then the plan and the change, and the full session word for word. On the board's floor, pressing a worker talks to it where it stands.
 2. **Toil UI**, on this computer. It queues the runs, checks the item before a run starts, writes the agent's prompt with the tracker's text fenced off as data, keeps the plan, and holds every change until you press.
 3. **The agent's own CLI** (Claude, Codex or GitHub Copilot), on the subscription you already have. It gets Toil UI's read tools, and three more for talking to you: say what it is doing, ask a question, finish with a summary.
 4. **The task's folder**: a git worktree of Toil UI's own copy of the repository, on a branch named for the item. Implement and Verify run the project's commands here, inside a sandbox, and never in your checkout.
@@ -69,7 +71,7 @@ What only Toil UI's own runs need stays in Toil UI: whether Implement and Verify
 ## What is on by default, and what is not
 
 - **Refine, Plan and Investigate** only read, and propose. They work as soon as an agent is set up.
-- **Implement and Verify** in Toil UI run the project's commands, so they are off until you turn them on for a Toil project, and each run then asks for your yes. They run only on an agent whose CLI can be held to the sandbox: today Codex on macOS and Windows, and Claude on macOS. Claude on Windows, where Claude Code has no sandbox, runs them with none, only where you also turn on **Let Claude build and test without a sandbox**; its commands can then reach anything your Windows account can, and each run's screen says so. Plan, Refine and Investigate run on every agent, on macOS, Windows and Linux. See [The sandbox](https://imagile-dev.github.io/toil/docs/ui/#the-sandbox) for why.
+- **Implement and Verify** in Toil UI run the project's commands, so they are off until you turn them on for a Toil project, and each run then asks for your yes. They run only on an agent whose CLI can be held to the sandbox: today Codex on macOS and Windows, and Claude on macOS. Claude on Windows, where Claude Code has no sandbox, runs them with none, only where you also turn on **Let Claude build and test without a sandbox**; its commands can then reach anything your Windows account can, and each run's screen says so. Plan, Refine and Investigate run on every agent, on macOS, Windows and Linux. See [The sandbox](https://imagile-dev.github.io/toil/docs/ui/assign/#the-sandbox) for why.
 - **Nothing changes in a tracker** until you apply a proposal, and nothing is committed or pushed until you press for it.
 
 ## What the sandbox does and does not do

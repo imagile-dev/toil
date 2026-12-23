@@ -1,96 +1,53 @@
-/* Harvest (#208): a 16-bit farm. Tokens come from theme.json; this file adds
-   a pixel face for headings only (the body is IBM Plex Sans, to read), wooden nine-slice panels, a sky that follows the sprint from
-   dawn on day one to dusk on the last, the board as a farm plot, the
-   dialogue box, a barn beside the name and the farm along the foot of the page. The same layout and click targets as every theme: only the look
-   changes. Every sprite is drawn on a pixel grid and kept crisp with
-   `image-rendering: pixelated`. Art is original and hidden from screen
-   readers; the words beside it say what it shows. */
+/* Harvest (#208): a toy farm in clay (#697), its pages laid on limewashed boards. Tokens
+   come from theme.json, and depth from src/depth.css, whose values are set
+   here: round corners and a warm side to everything that stands up. This file
+   adds heavy headings in the body's own face, a crop on each board card, the
+   dialogue box and the sun or the moon behind the barn. The pixel face is kept
+   for the floor drawn in pixels, and nowhere else. The same layout and
+   click targets as every theme: only the look changes. Sprites are drawn on a
+   pixel grid and kept crisp with `image-rendering: pixelated`. Art is original
+   and hidden from screen readers; the words beside it say what it shows. The
+   planks that framed every panel were found to be load-bearing for nothing. */
 
 @import '@fontsource/pixelify-sans/400.css';
 @import '@fontsource/pixelify-sans/600.css';
 @import '@fontsource/ibm-plex-sans/400.css';
 @import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
 
-/* Harvest keeps two editions of the farm: the day above, and the night by
-   lantern light below. Every colour that depends on the hour lives in these
-   properties, so the rules after them never ask which hour it is. The crop
-   greens and the straw gold read the same in both and stay where they are. */
+/* Two editions of the farm: the day, and the night by lantern light. Every colour that depends on the hour is here. */
 [data-theme="harvest"] {
-  --harvest-check: rgba(92, 63, 36, 0.035);
-  --harvest-wash: transparent;
   --harvest-plank: #8a5226;
-  --harvest-plank-hi: #dea36a;
-  --harvest-soil: #5c3519;
-  --harvest-furrow: rgba(92, 53, 25, 0.06);
   --harvest-red: #a3200f;
   --harvest-portrait: #9fd8ff;
-  --harvest-shadow-moment: rgba(43, 26, 14, 0.35);
-  --harvest-shadow-tip: rgba(43, 26, 14, 0.25);
-  --harvest-glow: #fff4b0;
-  --harvest-straw: #c9932a;
-  --harvest-dew: #9fd8ff;
-  --harvest-lit: #367a23;
-  --harvest-sun: #fff4b0 0 6px, #ffcc4d 6px 9px;
-  --harvest-sky: #f29a6b 0%, #ffd29a 12%, #9fd8ff 30%, #86cbff 50%, #9fd8ff 70%, #ffc27a 88%, #8c5a9c 100%;
+  --harvest-over-barn: url("./assets/sun.svg");
+  --harvest-lamp: transparent;
 }
 
 [data-theme="harvest"][data-scheme="dark"] {
-  --harvest-check: rgba(240, 176, 96, 0.045);
-  --harvest-wash: rgba(10, 18, 14, 0.62);
   --harvest-plank: #6e4220;
-  --harvest-plank-hi: #4a2f16;
-  --harvest-soil: #9a6a3a;
-  --harvest-furrow: rgba(240, 176, 96, 0.07);
   --harvest-red: #e8745c;
   --harvest-portrait: #1b2f4f;
-  --harvest-shadow-moment: rgba(0, 0, 0, 0.5);
-  --harvest-shadow-tip: rgba(0, 0, 0, 0.4);
-  --harvest-glow: #4a3418;
-  --harvest-straw: #4a3a16;
-  --harvest-dew: #1c3556;
-  --harvest-lit: #a6e07f;
-  --harvest-sun: #f4efd0 0 6px, #cfc7a0 6px 9px;
-  --harvest-sky: #3a2230 0%, #4a3040 12%, #14233f 30%, #0d1830 50%, #14233f 70%, #3a2a3a 88%, #2a1838 100%;
+  --harvest-over-barn: url("./assets/moon.svg");
+  --harvest-lamp: rgb(255 186 84 / 0.3);
 }
 
 @media (prefers-color-scheme: dark) {
   [data-theme="harvest"][data-scheme="system"] {
-    --harvest-check: rgba(240, 176, 96, 0.045);
-    --harvest-wash: rgba(10, 18, 14, 0.62);
     --harvest-plank: #6e4220;
-    --harvest-plank-hi: #4a2f16;
-    --harvest-soil: #9a6a3a;
-    --harvest-furrow: rgba(240, 176, 96, 0.07);
     --harvest-red: #e8745c;
     --harvest-portrait: #1b2f4f;
-    --harvest-shadow-moment: rgba(0, 0, 0, 0.5);
-    --harvest-shadow-tip: rgba(0, 0, 0, 0.4);
-    --harvest-glow: #4a3418;
-    --harvest-straw: #4a3a16;
-    --harvest-dew: #1c3556;
-    --harvest-lit: #a6e07f;
-    --harvest-sun: #f4efd0 0 6px, #cfc7a0 6px 9px;
-    --harvest-sky: #3a2230 0%, #4a3040 12%, #14233f 30%, #0d1830 50%, #14233f 70%, #3a2a3a 88%, #2a1838 100%;
+    --harvest-over-barn: url("./assets/moon.svg");
+    --harvest-lamp: rgb(255 186 84 / 0.3);
   }
 }
 
-/* The farm itself along the foot of the page (fields, a fence and the barn)
-   over a faint woven-straw check, close enough to the background that text
-   keeps its contrast. Its sky fades into the page rather than starting at a
-   line. The page keeps the farm's strip clear, so no text ever
-   sits on the art. */
-[data-theme="harvest"] body {
-  background:
-    linear-gradient(var(--bg), transparent 45%) center bottom / 100% 192px no-repeat,
-    linear-gradient(var(--harvest-wash), var(--harvest-wash)) center bottom / 100% 192px no-repeat,
-    url("./assets/fields.webp") center bottom / auto 192px repeat-x,
-    linear-gradient(45deg, var(--harvest-check) 25%, transparent 25%, transparent 75%, var(--harvest-check) 75%) 0 0 / 8px 8px,
-    linear-gradient(45deg, var(--harvest-check) 25%, transparent 25%, transparent 75%, var(--harvest-check) 75%) 4px 4px / 8px 8px,
-    var(--bg);
-}
-
-[data-theme="harvest"] #root {
-  padding-bottom: 192px;
+/* Depth (src/depth.css): limewashed plank. Rounded, and warm underneath. */
+[data-theme="harvest"]:root {
+  --radius-card: 12px;
+  --under: color-mix(in srgb, var(--warn) 12%, color-mix(in srgb, var(--ink) 17%, var(--bg)));
+  --material: url("./assets/boards.svg");
+  --material-size: 720px 288px;
 }
 
 /* The badge as a pixel-art sign beside the name. */
@@ -98,98 +55,46 @@
   background-image: url("./assets/mark.svg");
 }
 
-[data-theme="harvest"] img,
-[data-theme="harvest"] .l-card,
-[data-theme="harvest"] .card,
-[data-theme="harvest"] .ask {
+/* The flat sprites only: the 3D art is not drawn on a pixel grid. */
+[data-theme="harvest"] :is(.harvest-crop, .harvest-portrait) {
   image-rendering: pixelated;
 }
 
-[data-theme="harvest"] h1,
-[data-theme="harvest"] h2 {
-  font-weight: 600;
-  letter-spacing: 0.02em;
+/* One face for headings and text, so weight is what tells a heading from a sentence. */
+[data-theme="harvest"]:root :is(h1, h2, .toil-project-bar__name, .drill-title, .chart-page__title) {
+  font-weight: 700;
 }
 
-/* The Summary's headline is a sentence of two lines, not a label: it reads in the body face, which the pixel face at
-   that size is not. */
+/* Links are rust here, and a rust (i) beside a figure reads as a warning. It only explains, so it is as quiet as a note. */
+[data-theme="harvest"]:root .btn.info-trigger {
+  color: var(--muted);
+}
+
+/* A count's figure is 12px on a tint of its own hue, so it goes further toward ink than the shared 80% to clear 4.5:1 here. */
+[data-theme="harvest"]:root .tab-count {
+  color: color-mix(in srgb, var(--count-hue) 65%, var(--ink));
+}
+
+/* On the floor drawn in pixels the signs are lettered to match it, unless the person picked a font of their own. Only
+   where there is room for 16px: any smaller and the pixel face's C reads as an O, so a phone keeps the body's face. */
+@media (min-width: 48rem) {
+  [data-theme="harvest"][data-font="own"] .pixel:not(:has(.pixel__canvas--smooth)) .pixel__sign {
+    font-family: 'Pixelify Sans', var(--font-body);
+    font-size: 1rem;
+    font-weight: 400;
+  }
+}
+
+/* The Summary's headline is a sentence of two lines, not a label, so it stays a step smaller than a title would be. */
 [data-theme="harvest"] h2.sum-answer {
-  font-family: var(--font-body);
-  letter-spacing: normal;
   font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.125rem);
   line-height: 1.18;
 }
 
-/* The sky: a strip across the top of every view. The sun rises on the
-   sprint's first day and sets on its last (`--sprint-progress`, 0 to 1, from
-   the dashboard); away from a sprint it stands at midday. Decoration only:
-   the sprint panel says the day in words. */
-[data-theme="harvest"] .app-header::before {
-  --p: var(--sprint-progress, 0.5);
-  content: "";
-  display: block;
-  height: 28px;
-  border-bottom: 4px solid #4f9a2a;
-  background:
-    radial-gradient(circle at calc(var(--p) * 100%) calc(100% - sin(calc(var(--p) * 180deg)) * 75%), var(--harvest-sun), transparent 9px),
-    linear-gradient(90deg, var(--harvest-sky)) calc(var(--p) * 100%) 0 / 1000% 100% no-repeat;
-}
-
-[data-theme="harvest"] .banner {
-  border-bottom: 4px solid var(--harvest-plank);
-}
-
-[data-theme="harvest"] .top {
-  border-bottom: 6px solid var(--harvest-plank);
-  box-shadow: inset 0 -2px 0 var(--harvest-plank-hi);
-}
-
-/* Wooden nine-slice panels: plank borders with nails, from wood-panel.svg. The Ask bar is a field and a button, drawn
-   as every theme draws them, never planks around a box. */
-[data-theme="harvest"] .l-card,
-[data-theme="harvest"] .ask,
-[data-theme="harvest"] .stat {
-  border: 8px solid var(--harvest-plank);
-  border-image: url("./assets/wood-panel.svg") 8 / 8px round;
-  border-radius: 0;
-}
-
-[data-theme="harvest"] .ask {
-  border-top-width: 8px;
-}
-
-/* Board cards are small wooden signs. */
-[data-theme="harvest"] .card,
-[data-theme="harvest"] .attention-item,
-[data-theme="harvest"] .proposal {
-  border: 8px solid var(--harvest-plank);
-  border-image: url("./assets/wood-sign.svg") 4 / 8px round;
-  border-radius: 0;
-}
-
-[data-theme="harvest"] button,
-[data-theme="harvest"] .btn,
-[data-theme="harvest"] .starter,
-[data-theme="harvest"] .shell-choice,
-[data-theme="harvest"] .field-text input {
-  border: 2px solid var(--ink);
-  border-radius: 0;
-  box-shadow: 2px 2px 0 var(--line);
-}
-
-/* The shared chip grammar (src/views.css, #714) in pixels: a tag square, a status with
-   its corners just eased, so a neutral status and a tag still differ by shape. */
+/* The shared chip grammar (src/views.css, #714) with this theme's corners: a status is rounder than a tag. */
 [data-theme="harvest"]:root {
-  --chip-status-radius: 3px;
-  --chip-tag-radius: 0;
-}
-
-/* The board as a farm plot: each column a field of furrows, its state in a tinted header rather than a strip along one edge (#657). */
-[data-theme="harvest"] .column {
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background-color: var(--bg);
-  background-image: repeating-linear-gradient(90deg, var(--harvest-furrow) 0 6px, transparent 6px 12px);
+  --chip-status-radius: 8px;
+  --chip-tag-radius: 4px;
 }
 
 /* A crop in each card's corner, kept clear of the estimate beside it. Decoration only: the column's header already
@@ -231,9 +136,9 @@
   display: grid;
   gap: 0.2rem;
   background: var(--raised);
-  border: 2px solid var(--ink);
-  border-top: 8px solid var(--harvest-red);
-  box-shadow: 2px 2px 0 var(--line);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
+  box-shadow: var(--lift-control);
   text-align: center;
 }
 
@@ -272,16 +177,14 @@
 [data-theme="harvest"] .harvest-dialogue {
   grid-template-columns: 48px minmax(0, 1fr);
   align-items: start;
-  border: 4px solid var(--ink);
-  border-radius: 0;
+  border-color: var(--edge);
   background: var(--raised);
-  box-shadow: inset 0 0 0 2px var(--harvest-plank-hi);
 }
 
 [data-theme="harvest"] .harvest-portrait {
   width: 48px;
   height: 48px;
-  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
   background: var(--harvest-portrait);
 }
 
@@ -296,82 +199,12 @@
   color: var(--accent);
 }
 
-[data-theme="harvest"] .bubble--you {
-  border: 2px solid var(--ink);
-  border-radius: 0;
-}
-
 [data-theme="harvest"] .skin-empty--art img {
-  width: 192px;
-  max-width: 100%;
+  max-width: min(100%, 280px);
 }
 
-[data-theme="harvest"] .harvest-loading img {
-  width: 64px;
-}
-
-[data-theme="harvest"] .meter {
-  border-radius: 0;
-  height: 1rem;
-  border: 2px solid var(--ink);
-}
-
-[data-theme="harvest"] .meter > span {
-  background: repeating-linear-gradient(90deg, #4f9a2a 0 6px, #2f6b1f 6px 8px);
-}
-
-[data-theme="harvest"] .avatar {
-  border-radius: 0;
-}
-
-[data-theme="harvest"] .graph {
-  border: 4px solid var(--harvest-plank);
-  border-radius: 0;
-}
-
-[data-theme="harvest"] .gnode {
-  border-radius: 0;
-  box-shadow: 2px 2px 0 var(--line);
-}
-
-/* Motion, only where it is welcome: the watering can tips while a view loads. */
-/* The local app's sync panel (#257). */
-[data-theme="harvest"] .sync-panel {
-  border: 2px solid var(--harvest-plank);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-theme="harvest"] .harvest-can {
-    animation: harvest-pour 0.9s steps(2, jump-none) infinite alternate;
-    transform-origin: 75% 30%;
-  }
-}
-
-@keyframes harvest-pour {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(-16deg); }
-}
-
-/* Gradients for life (#271): a morning wash on the header, panels that warm
-   to straw at the foot, sky-tinted stat cards, and buttons lit from above in
-   two pixel bands. Each stop keeps every text colour at 4.5:1 or better
-   (the darkest, `ok` on the straw, is 5.2:1). */
-[data-theme="harvest"] .top {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--raised) 70%, var(--harvest-glow)), var(--surface));
-}
-
-[data-theme="harvest"] .l-card,
-[data-theme="harvest"] .ask {
-  background: linear-gradient(180deg, var(--raised), var(--surface) 55%, color-mix(in srgb, var(--surface) 90%, var(--harvest-straw)));
-}
-
-[data-theme="harvest"] .stat {
-  background: linear-gradient(180deg, var(--raised), color-mix(in srgb, var(--surface) 82%, var(--harvest-dew)));
-}
-
-[data-theme="harvest"] .btn--accent,
-[data-theme="harvest"] button[aria-pressed="true"] {
-  background: linear-gradient(180deg, var(--harvest-lit) 0 50%, var(--accent) 50%);
+[data-theme="harvest"] .skin-loading.skin-empty--art img {
+  max-width: 128px;
 }
 
 [data-theme="harvest"] .chart .chart-stop--top { stop-color: #4f9a2a; }
@@ -387,19 +220,14 @@
   fill: var(--muted);
 }
 
-/* Moments (#419): the splash is the farm at sunrise in a wooden frame, the
-   moment cards are wooden signs, and the tips come from the almanac. */
-[data-theme="harvest"] .splash {
-  background:
-    linear-gradient(45deg, var(--harvest-check) 25%, transparent 25%, transparent 75%, var(--harvest-check) 75%) 0 0 / 8px 8px,
-    var(--bg);
-}
-
+/* Moments (#419): the splash is a cut-out of the farm, so a patch of earth under it keeps it on the ground. Behind the barn is
+   the sun by day; by night it is the moon, and the lantern and the barn throw their light. The tips come from the almanac. */
 [data-theme="harvest"] .splash__art {
-  border: 8px solid var(--harvest-plank);
-  border-image: url("./assets/wood-panel.svg") 8 / 8px round;
-  box-sizing: content-box;
-  max-width: calc(100% - 16px);
+  background:
+    var(--harvest-over-barn) 25% 1% / 40% auto no-repeat,
+    radial-gradient(9.5% 20% at 9.5% 76%, var(--harvest-lamp), transparent),
+    radial-gradient(40% 48% at 60% 50%, var(--harvest-lamp), transparent),
+    radial-gradient(50% 14% at 50% 84%, color-mix(in srgb, var(--harvest-plank) 38%, transparent), transparent);
 }
 
 [data-theme="harvest"] .splash__ui {
@@ -407,19 +235,11 @@
   background: var(--accent);
 }
 
-[data-theme="harvest"] .moment {
-  border: 8px solid var(--harvest-plank);
-  border-image: url("./assets/wood-panel.svg") 8 / 8px round;
-  border-radius: 0;
-  background: var(--raised);
-  box-shadow: 4px 4px 0 var(--harvest-shadow-moment);
-}
-
 [data-theme="harvest"] .loader-tip {
   padding: 0.75rem;
-  border: 4px solid var(--harvest-plank);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card);
   background: var(--raised);
-  box-shadow: 3px 3px 0 var(--harvest-shadow-tip);
 }
 
 [data-theme="harvest"] .loader__flavour {

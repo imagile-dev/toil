@@ -1,0 +1,7 @@
+/* The crew beside a heading or a name (#697, crew.tsx). */
+.crew-member { flex: none; display: inline-block; background-repeat: no-repeat; }
+.crew-greeter { flex: none; display: block; width: 90px; height: 96px; margin: -0.5rem 0 -0.5rem -0.6rem; }
+.crew-line { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.crew-line > .crew-member { margin: -0.6rem 0 -0.6rem -0.5rem; }
+.agent-card__top > .crew-member { margin: -0.15rem 0 -0.4rem -0.4rem; }
+@media (max-width: 37.5rem) { .crew-greeter { width: 64px; height: 68px; } }

@@ -1,12 +1,10 @@
 /**
- * Starship's skins (#209): a bridge console. Panels and the header get HUD
- * corner brackets, the agent speaks as the ship's computer, loading is a
- * jump to lightspeed that holds still when reduced motion is on (kept as the
- * fallback: a wait shows the moments' sensor sweep, #436), and an empty
- * list is an empty sector on the scanner (#267). The art is
- * drawn for this theme and hidden from screen readers; the words beside it
- * say what it shows.
- * Lightspeed is available pending sign-off from the reduced-motion committee.
+ * Starship's skins (#209): a bridge console. The header gets HUD corner
+ * brackets, the agent speaks as the ship's computer, the ship's robot carries
+ * a canister while something loads, and looks for a signpost where a list is
+ * empty (#267), both in 3D since #697. The art is hidden from screen readers;
+ * the words beside it say what it shows.
+ * The robot is authorised to carry one canister at a time, pending a second form.
  */
 
 import type { ReactNode } from 'react';
@@ -15,7 +13,7 @@ import { useTerm } from '../theme-context.ts';
 
 const art = (file: string) => new URL(`../../themes/starship/assets/${file}`, import.meta.url).href;
 
-/** Four corner brackets, laid over the frame and out of the way of everything in it. */
+/** Four corner brackets, laid over the header and out of the way of everything in it. */
 function Corners() {
   return (
     <span className="hud-corners" aria-hidden="true">
@@ -41,12 +39,6 @@ function Computer({ children }: { children: ReactNode }) {
 }
 
 export const starshipSkins: Partial<Skins> = {
-  Panel: ({ children }) => (
-    <>
-      <Corners />
-      {children}
-    </>
-  ),
   Header: ({ children }) => (
     <>
       <Corners />
@@ -55,15 +47,15 @@ export const starshipSkins: Partial<Skins> = {
   ),
   ChatMessage: ({ from, children }) => (from === 'agent' ? <Computer>{children}</Computer> : <div className="bubble bubble--you">{children}</div>),
   EmptyState: ({ message, children }) => (
-    <div className="skin-empty skin-empty--art starship-empty">
-      <img src={art('empty-sector.webp')} alt="" width={240} height={160} loading="lazy" decoding="async" />
+    <div className="skin-empty skin-empty--art">
+      <img src={new URL('../../themes/starship/assets/3d/lost.webp', import.meta.url).href} alt="" width={320} height={200} />
       <p>{message}</p>
       {children}
     </div>
   ),
   Loading: ({ message }) => (
-    <div className="skin-loading skin-empty--art starship-jump" role="status">
-      <img src={art('lightspeed.svg')} alt="" width={240} height={120} loading="lazy" decoding="async" />
+    <div className="skin-loading skin-empty--art starship-carry" role="status">
+      <img src={new URL('../../themes/starship/assets/3d/carry.webp', import.meta.url).href} alt="" width={128} height={128} />
       <p>{message}</p>
     </div>
   ),

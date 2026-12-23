@@ -15,7 +15,7 @@
 .sum-how { font-size: 0.9375rem; }
 .sum-how > summary { cursor: pointer; list-style: none; }
 .sum-how > summary::-webkit-details-marker { display: none; }
-.sum-how ul { margin: 0.1rem 0 0; padding-left: 1.2rem; max-width: 40rem; color: var(--muted); display: grid; gap: 0.4rem; }
+.sum-how ul { margin: 0.5rem 0 0; padding-left: 1.2rem; max-width: 40rem; color: var(--muted); display: grid; gap: 0.4rem; }
 
 .sum-needs { display: grid; gap: 0.5rem; }
 /* Cards in a row share its height (#657): the face's words at the top, an action such as Fix with AI agent pinned to the
@@ -61,10 +61,11 @@
 /* "Stand-up and charts" (UI-9, UI-10): the stand-up and the charts a step in, opened from one row with the full briefing. */
 /* Each fold a disclosure row: the chevron and its words on the page's left edge, no frame, a hover surface like every
    disclosure's, so it never reads as one more step to another page. */
-.summary-folds { display: grid; justify-items: start; gap: 0; margin-block: 1rem 0.5rem; }
-.summary-folds > .briefing__toggle { justify-content: flex-start; min-height: 44px; margin-inline-start: -0.6rem; }
+.summary-folds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-block: 1rem 0.5rem; }
+.summary-folds > .briefing__toggle { justify-self: start; justify-content: flex-start; min-height: 44px; margin-inline-start: -0.6rem; }
 .summary-folds > .briefing__toggle svg { color: var(--muted); flex: none; }
-.briefing__more-body { display: grid; gap: 1.25rem; margin-top: 0.75rem; }
+.briefing__more-body { display: grid; gap: 1.25rem; margin-block: 0.5rem 1.25rem; }
+.briefing__full-body { margin-block: 0.5rem 1.25rem; }
 .briefing__more-body[hidden] { display: none; }
 /* A fold whose body is closed takes no room: left in the page's grid, the empty wrapper still claimed a gap of its own. */
 .briefing__more:has(> .briefing__more-body[hidden]),
@@ -74,7 +75,10 @@
 .briefing__full > .briefing__meta { margin-bottom: 0.9rem; }
 .briefing__full > * + * { margin-top: 1.25rem; }
 .sum-howrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.25rem; }
-.sum-howrow > .sum-how { flex: 0 1 auto; min-width: 0; }
+/* What it opens is a line of its own under the row, so the controls beside the button stay where they are, open or shut.
+   That line is there while it is shut too, empty: the margin takes back its gap. */
+.sum-howrow > .sum-how { display: contents; }
+.sum-howrow > .sum-how::details-content { order: 1; flex: 0 0 100%; min-width: 0; margin-top: -0.25rem; }
 
 .sum-standup { display: grid; gap: 0.5rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 .sum-standup__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
@@ -84,9 +88,10 @@
 .sum-standup .rows { margin: 0; }
 
 /* A person on the Summary's stand-up card: the name stays on one line, the account after it is small, muted and truncated. */
-.sum-person { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.sum-person { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.35rem; min-width: 0; }
 .sum-person__name { font-weight: 700; white-space: nowrap; flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.sum-person__account { color: var(--muted); font-size: 0.8125rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Whose account a line is, under the name and in line with it. */
+.sum-person__account { flex: 1 0 100%; padding-inline-start: 1.35rem; color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .sum-drill { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0; }
 .sum-drill__note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; }
 .sum-drill__note .reason__dot { flex: none; }

@@ -11,7 +11,8 @@
   display: grid;
   /* One column that can shrink below its content, so a dialog with an unbreakable word in it can't widen the overlay past a phone's width. */
   grid-template-columns: minmax(0, 1fr);
-  place-items: start center;
+  /* In the middle of the screen; one taller than the screen starts at its top and scrolls. */
+  place-items: safe center;
   padding: 2rem 16px;
   overflow-y: auto;
   background: rgb(0 0 0 / 0.55);

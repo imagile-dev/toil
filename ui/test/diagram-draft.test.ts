@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import * as zod from 'zod';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execute, registry } from '../../src/api.ts';
+import { versioned } from './claude-sdk.js';
 import { noAgent } from '../server/agent.ts';
 import { NO_DRAFT, finish, partial, partsOf, writeCommands } from '../server/agents/answer.ts';
 import { claudeRuntime } from '../server/agents/claude.ts';
@@ -173,12 +174,12 @@ describe('a Diagram run end to end, on a stubbed Claude', () => {
       createSdkMcpServer: (o: { name: string; tools: unknown[] }) => ({ type: 'sdk', name: o.name, tools: o.tools }),
       query: ({ options }: { options: Record<string, unknown> }) => {
         const server = (options.mcpServers as Record<string, { tools: Array<{ name: string; handler: (a: Record<string, unknown>) => Promise<unknown> }> }>).toil_ui!;
-        return (async function* () {
+        return versioned((async function* () {
           for (const c of calls) await server.tools.find((t) => t.name === c.name)?.handler(c.input);
           yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_start' } };
           for (const text of chunks) yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } };
           yield { type: 'result', subtype: 'success', result: chunks.join('') };
-        })();
+        })());
       },
     };
   }
@@ -232,7 +233,7 @@ describe('a Diagram run end to end, on a stubbed Claude', () => {
       ...live,
       query: (p: { options: Record<string, unknown> }) => {
         const first = live.query(p) as AsyncGenerator<Record<string, unknown>>;
-        return (async function* () {
+        return versioned((async function* () {
           for await (const m of first) {
             if (m.type === 'result') break;
             yield m;
@@ -240,7 +241,7 @@ describe('a Diagram run end to end, on a stubbed Claude', () => {
           yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Drawing it now.' } } };
           // Deaf to the abort too: the limit has to end the wait however the SDK behaves.
           await new Promise(() => undefined);
-        })();
+        })());
       },
     };
   }
@@ -257,14 +258,14 @@ describe('a Diagram run end to end, on a stubbed Claude', () => {
       ...live,
       query: (p: { options: Record<string, unknown> }) => {
         const rest = live.query(p) as AsyncGenerator<Record<string, unknown>>;
-        return (async function* () {
+        return versioned((async function* () {
           // Events with no text, each well inside the limit, for far longer than the limit in all.
           for (let i = 0; i < 6; i++) {
             await new Promise((r) => setTimeout(r, 60));
             yield { type: 'system', subtype: 'status' };
           }
           yield* rest;
-        })();
+        })());
       },
     };
     const final = await last(host(chatty, { quietMs: 150 }));

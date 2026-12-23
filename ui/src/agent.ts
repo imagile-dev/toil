@@ -81,6 +81,8 @@ export interface Answer {
    * Diagram run that passed no check, so there is nothing to save; absent is every other answer.
    */
   diagram?: DraftDiagram | null;
+  /** The sample had no answer to give: what it can answer (`starters`) is offered as buttons under what it says, and the answer claims no confidence or usage. */
+  unanswered?: boolean;
 }
 
 /**
@@ -178,6 +180,8 @@ export interface Agent {
   label?: string;
   /** The questions offered about a toil project before anyone types. */
   starters(toilProject: string): Starter[];
+  /** Whether a guided question has an answer here. Only the sample says no: an agent takes any question, so it leaves this out. */
+  answers?(toilProject: string, question: string): boolean;
   /** Answers about the named toil project only. */
   ask(toilProject: string, prompt: string, style?: AskStyle, chat?: ChatTurn, extra?: AskExtra): Promise<Answer>;
   /**

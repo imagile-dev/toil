@@ -35,9 +35,9 @@ export function SourceBadges({ sources, toilProject, bare = false }: { sources: 
     <div className="source-badges">
       <ul className="badges" aria-label="Sources">
         {sources.map((s) => (
-          <li key={s.area} className="badge" title={s.connection ? `${label(s.area)}, connection ${s.connection}` : `${label(s.area)}, your default connection`}>
+          <li key={s.area} className="badge" title={s.connection ? `${label(s.area)}, through your connection ${s.connection}` : `${label(s.area)}, your default connection`}>
             {label(s.area)}
-            {s.connection && <span className="sr-only">, connection {s.connection}</span>}
+            {s.connection && <span className="sr-only">, through {s.connection}</span>}
           </li>
         ))}
       </ul>

@@ -24,7 +24,6 @@ import { Help, InfoTip } from './help.tsx';
 import { SummaryChevron, DisclosureBody } from './disclosure.tsx';
 import { Cited } from './items.tsx';
 import { SourceTip } from './bits.tsx';
-import { Card } from './layout.tsx';
 import { CheckIcon, CloseIcon, WarningIcon } from './icons.tsx';
 import '../views/readiness.css';
 
@@ -338,10 +337,13 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
     setLive({ result: liveWorkflow(item, read.command, env.ok ? env.data : null, env.ok ? undefined : `${env.error.message}${env.error.fix ? ` ${env.error.fix}` : ''}`), at: new Date().toISOString() });
     setReading(false);
   };
+  // The workflow is worth asking about only while the last sync doesn't settle whether the item can be finished.
+  const asks = read && execute && (live !== null || reading || r.rows.some((x) => x.check === 'done' && x.state !== 'pass'));
+  const source = sourceLabel(item.source.area);
   return (
-    <Card as="section" className="panel readiness-panel" aria-labelledby="readiness">
+    <section className="item-section readiness-panel" aria-labelledby="readiness">
       <h2>
-        <span id="readiness">Ready for an agent?</span> <Help topic="readiness-checks" {...(read && execute ? { note: 'Check the workflow live asks the tracker once, changing nothing.' } : {})} />
+        <span id="readiness">Ready for an agent?</span> <Help topic="readiness-checks" {...(asks ? { note: `Ask ${source} now reads this item's workflow once, to see whether it can reach Done. It changes nothing.` } : {})} />
       </h2>
       <p className="readiness-verdict">
         {/* What the verdict means for starting it is an explanation, so it sits in the chip's (i), not on the page (#657). */}
@@ -353,19 +355,19 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
         {refine && (
           <>
             {' '}
-            <RefineButton item={item} primary open={refining} onOpenChange={setRefining} />
+            <RefineButton item={item} open={refining} onOpenChange={setRefining} />
           </>
         )}
       </p>
       <ReadinessRows readiness={r} item={item} ruleText={ruleText} blockedAbove={blockedAbove} refine={refine} />
-      {read && execute && (
+      {asks && (
         <p className="readiness-live">
           <Button className="btn btn--sm" onPress={check} isDisabled={reading}>
-            {reading ? 'Reading the workflow…' : live ? 'Read the workflow again' : 'Check the workflow live'}
+            {reading ? 'Reading the workflow…' : `Ask ${source} ${live ? 'again' : 'now'}`}
           </Button>{' '}
-          {/* What the live read was is the result's source, so it stays in view once there is one (principle 4); before then the (i) explains the button. */}
+          {/* What the button settles, then what the read was: the result's source stays in view once there is one (principle 4). */}
           <span className="field" aria-live="polite">
-            {live ? `Read live ${dateTime(live.at)} with toil ${read.command}.` : ''}
+            {live ? `Read live ${dateTime(live.at)} with toil ${read.command}.` : `Whether it can reach Done: one read of its workflow in ${source}.`}
           </span>
         </p>
       )}
@@ -374,6 +376,6 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
           {n}
         </p>
       ))}
-    </Card>
+    </section>
   );
 }

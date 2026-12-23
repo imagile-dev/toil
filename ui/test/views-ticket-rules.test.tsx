@@ -56,9 +56,8 @@ describe('the rule rows on an item (#657)', () => {
     expect(ruleRows()[0]).toMatch(/^–Written as a user story Not judged yetFrom Written as a user story/);
     expect(ruleRows()[1]).toMatch(/^–Acceptance criteria as a checklist Not judged yetFrom Acceptance criteria as a checklist/);
     expect(document.querySelector('[data-rule-state="unjudged"]')).not.toBeNull();
-    // Check, Refine and Answer are one step (the maintainer's call, 2026-12-15): no button checks the rules on its own
-    // (Check the workflow live is the Done state's live read, not the ticket rules).
-    expect(screen.queryAllByRole('button', { name: /^Check/ }).map((b) => b.textContent)).toEqual(['Check the workflow live']);
+    // Check, Refine and Answer are one step (the maintainer's call, 2026-12-15): no button checks the rules on its own.
+    expect(screen.queryByRole('button', { name: /^Check/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Fix with AI agent/ })).toBeNull();
     // Rules not known yet: the panel offers Refine, whose start checks the rules first and goes on, since PAY-107 misses some.
     await userEvent.click(within(panel('Ready for an agent?')).getByRole('button', { name: 'Refine with AI agent' }));
@@ -130,7 +129,8 @@ describe('the rule rows on an item (#657)', () => {
     await go(window.location.hash);
     const card = await waitFor(() => screen.getByRole('article', { name: /Proposal: Rewrite the acceptance criteria of PAY-103/ }), { timeout: 4000 });
     expect(document.querySelector('[data-assignment-rule]')!.textContent).toBe('To meet the ticket rule Acceptance criteria as a checklist.');
-    expect(document.querySelector('[data-assignment-lead]')!.textContent).toBe('Nothing has changed yet: the rewrite waits for you to apply it.');
+    // The change is right under the state, with nothing between that only says it waits.
+    expect(document.querySelector('[data-assignment-lead]')).toBeNull();
     // The run's times and figures are one press in.
     expect(document.querySelector('[data-assignment-run]:not([open])')!.textContent).toMatch(/Created .*sample figures/);
     // Under the title: the field table, by its plain name, then Apply; the command and its advice are in a closed disclosure, never in red.
@@ -147,15 +147,14 @@ describe('the rule rows on an item (#657)', () => {
     expect(card.querySelector('.failure')).toBeNull();
     expect(command.querySelector('[data-command-advice]')?.className ?? 'note').toBe('note');
     expect(within(card).getByRole('button', { name: /^Apply/ })).toBeTruthy();
-    // The proposals lead, above the questions and what the agent said, and name the item's own tracker; the agent's paragraph isn't repeated under Apply.
-    const sections = [...document.querySelectorAll('#assign-proposals, #assign-questions, #assign-report')].map((h) => h.id);
-    expect(sections).toEqual(['assign-proposals', 'assign-questions', 'assign-report']);
-    // The head already says nothing has changed, so the lede doesn't say it again.
-    expect(document.querySelector('[data-assignment-lead]')!.textContent).toBe('Nothing has changed yet: the rewrite waits for you to apply it.');
-    expect(document.querySelector('section.proposals > p.note')!.textContent).toMatch(/^Each change the agent proposes\. $/);
-    expect(document.body.textContent).not.toContain('Nothing changes in Jira');
+    // The proposals lead, above the questions, with what the agent said folded under both while they wait; they name the item's own tracker; the agent's paragraph isn't repeated under Apply.
+    const sections = [...document.querySelectorAll('#assign-proposals, #assign-questions, [data-agent-report-fold]')].map((h) => h.id || 'said');
+    expect(sections).toEqual(['assign-proposals', 'assign-questions', 'said']);
+    expect(document.querySelector('section.proposals [data-proposals-lede]')!.textContent).toContain('Nothing changes in Jira until you press Apply.');
     expect(card.querySelector('.proposal-reason')).toBeNull();
-    expect(document.querySelector('section[aria-labelledby="assign-report"]')!.textContent).toContain('so that is asked as a question.');
+    const saidFold = document.querySelector<HTMLDetailsElement>('[data-agent-report-fold]')!;
+    expect(saidFold.open).toBe(false);
+    expect(saidFold.textContent).toContain('so that is asked as a question.');
     // A checklist's "- " lines read as a list.
     expect(card.querySelector('.assign-after__list')).not.toBeNull();
   });
@@ -248,10 +247,10 @@ describe("the Backlog's Rules section (#657)", () => {
       if (!el) throw new Error('not yet');
       return el.closest<HTMLElement>('[data-ticket-rules]')!;
     });
-    const line = within(card).getByRole('link', { name: '1 item misses Acceptance criteria as a checklist, 1 unsure, 1 not judged yet' });
+    const line = within(card).getByRole('link', { name: /^Acceptance criteria as a checklist ?1 item misses it, 1 unsure, 1 not checked yet$/ });
     expect(line.querySelector('strong')!.textContent).toBe('1');
     // A standard with several rules is one line, and drills to items that miss any of them.
-    const repro = within(card).getByRole('link', { name: '1 item misses Steps to reproduce, expected result or actual result, 1 not judged yet' });
+    const repro = within(card).getByRole('link', { name: /^Steps to reproduce, expected result or actual result ?1 item misses it, 1 not checked yet$/ });
     expect(repro.getAttribute('href')).toContain('rule=bug-repro');
     expect(repro.getAttribute('href')).not.toContain('rule=bug-repro%2F');
     expect(line.getAttribute('href')).toMatch(/^#\/project\/card-payments\/command-center\?rule=/);
@@ -271,12 +270,12 @@ describe("the Backlog's Rules section (#657)", () => {
     await open(RULES, { rules: fixtureStandards() });
     const button = await screen.findByRole('button', { name: 'Find items to refine' });
     expect(button.querySelector('[data-agent-mark]')).not.toBeNull();
-    expect(document.querySelector('[data-find-refine-status]')!.textContent).toBe('');
+    expect(document.querySelector('[data-find-refine-status]')?.textContent ?? '').toBe('');
     await userEvent.click(button);
     // A compact figure, with the sentence in its title.
     await waitFor(() => expect(document.querySelector('[data-find-refine-status]')!.textContent).toBe('Checked 1: 1 needs more detail, 0 ready'));
     expect(document.querySelector('[data-find-refine-status]')!.getAttribute('title')).toMatch(/checked 1 item against the ticket rules/);
-    expect(within(document.querySelector<HTMLElement>('[data-ticket-rules]')!).getByRole('link', { name: '2 items miss Acceptance criteria as a checklist, 1 unsure' })).toBeTruthy();
+    expect(within(document.querySelector<HTMLElement>('[data-ticket-rules]')!).getByRole('link', { name: /^Acceptance criteria as a checklist ?2 items miss it, 1 unsure$/ })).toBeTruthy();
   });
 
   it('offers to choose an AI agent when none is set up, rather than a sentence alone', async () => {
@@ -300,7 +299,7 @@ describe("the Backlog's Rules section (#657)", () => {
     // The section's count is the open items the agent judged to miss a rule, the same reading.
     expect(document.querySelector('[data-backlog-section="rules"] .segmented__count')!.textContent).toBe('2');
     // Filtered to a rule, the Ready check leads each item's Why not ready with it, marked as the agent's reading.
-    await go(within(card).getAllByRole('link')[0]!.getAttribute('href')!);
+    await go(card.querySelector('ul a')!.getAttribute('href')!);
     await waitFor(() => expect(document.querySelector('[data-why-rules]')).not.toBeNull());
     expect([...document.querySelectorAll('[data-why-rules]')].every((b) => b.textContent === "AI agent's reading")).toBe(true);
   });
@@ -309,7 +308,8 @@ describe("the Backlog's Rules section (#657)", () => {
     await open(RULES);
     const card = await waitFor(() => document.querySelector<HTMLElement>('[data-ticket-rules]')!);
     expect(card.textContent).toContain('– not read yet');
-    // The section's count is a dash too, never 0 (principle 12).
+    // The section's count is a dash too, never 0 (principle 12), and its hover says what the dash is for.
+    expect(document.querySelector('[data-backlog-section="rules"]')!.getAttribute('title')).toMatch(/^Items that miss a ticket rule: not read yet/);
     expect(document.querySelector('[data-backlog-section="rules"] .segmented__count')!.textContent).toBe('–');
   });
 

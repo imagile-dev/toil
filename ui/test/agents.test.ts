@@ -6,6 +6,7 @@ import { join, posix, relative, win32 } from 'node:path';
 import * as zod from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
+import { versioned } from './claude-sdk.js';
 import { readingOf } from '../src/rules.ts';
 import { noAgent } from '../server/agent.ts';
 import { finish, named, partial, partsOf, writeCommands } from '../server/agents/answer.ts';
@@ -354,7 +355,7 @@ function claudeStub(script: Script) {
       seen.options = options;
       const server = (options.mcpServers as Record<string, { tools: Array<{ name: string; handler: (a: Record<string, unknown>) => Promise<unknown> }> }>).toil_ui!;
       seen.tools = server.tools.map((t) => t.name);
-      return (async function* () {
+      return versioned((async function* () {
         for (const c of script.calls) {
           const t = server.tools.find((x) => x.name === c.name);
           // A tool the server doesn't have is one the model can't call.
@@ -363,7 +364,7 @@ function claudeStub(script: Script) {
         yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_start' } };
         for (const text of script.chunks) yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } };
         yield { type: 'result', subtype: 'success', result: script.chunks.join('') };
-      })();
+      })());
     },
   };
   return { module, seen };
@@ -560,9 +561,9 @@ describe('the Claude adapter, on a stubbed SDK', () => {
     const module = {
       ...claudeStub(SCRIPT).module,
       query: () =>
-        (async function* () {
+        versioned((async function* () {
           yield { type: 'result', subtype: 'success', is_error: true, result: 'Failed to authenticate: OAuth session expired and could not be refreshed' };
-        })(),
+        })()),
     };
     const { host } = hostFor('claude', module);
     await expect(host.ask(ctx(), 'card-payments', 'q')).rejects.toThrow('Claude failed: Claude Code answered with an error: Failed to authenticate: OAuth session expired and could not be refreshed');
@@ -1500,6 +1501,8 @@ describe('assignments on the agent host (#293)', () => {
     const mac = hostFor('copilot', copilotStub(SCRIPT).module, { platform: 'darwin' }).host;
     await expect(mac.task({ adapter: 'copilot', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/can't hold GitHub Copilot's own program to a sandbox/);
     expect(mac.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', true], ['copilot', false], ['codex', true]]);
+    // When each hears a person who writes to it while it works (#697).
+    expect(mac.adapterChoices().map((a) => [a.name, a.hears])).toEqual([['claude', 'now'], ['copilot', 'now'], ['codex', 'turn']]);
     const win = hostFor('claude', claudeStub({ calls: [], chunks: ['done'] }).module, { platform: 'win32' }).host;
     expect(win.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', false], ['copilot', false], ['codex', true]]);
     expect(win.adapterChoices().find((a) => a.name === 'claude')!.sandbox).toBe("Claude Code has no sandbox on Windows, so Claude doesn't implement or verify on this computer.");
@@ -1547,7 +1550,7 @@ describe('assignments on the agent host (#293)', () => {
     // A Claude that throws as soon as it is asked, so the run really does fail.
     const failing = {
       ...claudeStub(SCRIPT).module,
-      query: () => ({ [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(new Error('the agent fell over')) }) }),
+      query: () => versioned({ [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(new Error('the agent fell over')) }) }),
     };
     const { host, rec, dataDir } = hostFor('claude', failing);
     const runner = hostRunner({ host, dataDir, registry: registry.commands, execute: rec.execute, mapIds: () => [], data: () => data, version: 't', toilVersion: '0.0.0-test', now: () => FIXTURE_NOW });
@@ -1637,8 +1640,10 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     let worktree: TaskWorktree | null = null;
     const result = await runner.run({ assignment: a, item, signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`), worktree: (w) => void (worktree = w) });
     /** Another step on the same task, in the same data folder: the agent acts as it did the first time. */
+    /** The same run again, as a person's message starts it: with what it made, in the folder it had. */
+    const change = (more: Partial<Assignment>) => runner.run({ assignment: { ...a, branch: result.branch, worktree, ...more } as Assignment, item, signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`), worktree: (w) => void (worktree = w) });
     const next = (mode: 'implement' | 'verify') => runner.run({ assignment: { ...a, id: 'abc12345-0000-0000-0000-000000000003', mode } as Assignment, item, signal: new AbortController().signal, record: () => undefined });
-    return { result, seen, source, dataDir, actions, item, lines, next, asked, a: { ...a, branch: result.branch, worktree } as Assignment };
+    return { result, seen, source, dataDir, actions, item, lines, next, change, asked, a: { ...a, branch: result.branch, worktree } as Assignment };
   };
 
   it("works in a worktree of Toil UI's own clone, on the item's branch, and shows the change as a diff Toil UI staged itself", async () => {
@@ -1657,6 +1662,34 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     expect(seen.input).toContain('Run npm test.');
     expect(seen.input).toMatch(/There is no plan for this item/);
     expect(result.session).toBe('thread-1');
+  }, 30_000);
+
+  it('asked for a change (#697), goes on in the same folder and sandbox, and starts only with the switch and the yes it had', async () => {
+    let n = 0;
+    const s = await stepWith((w) => writeFileSync(join(w, 'README.md'), readFileSync(join(w, 'README.md'), 'utf8') + `${++n === 1 ? 'two' : 'three'}\n`));
+    // The profile's paths apart from its other settings: they are read afresh as each run starts, so a file Toil UI made since is refused too.
+    const profile = () => {
+      const all = s.seen.options!.configOverrides as string[];
+      const paths = all.find((o) => o.includes('.filesystem='))!;
+      return { rest: all.filter((o) => o !== paths), paths: [...paths.matchAll(/"([^"]+)"="(\w+)"/g)].map((m) => `${m[1]} ${m[2]}`) };
+    };
+    const before = { thread: s.seen.thread, ...profile() };
+    const again = await s.change({ changing: { from: 'done' }, said: [{ id: 'm', at: FIXTURE_NOW, text: 'Add three.', state: 'read' }] });
+    expect(s.seen.thread).toEqual(before.thread);
+    const after = profile();
+    expect(after.rest).toEqual(before.rest);
+    // Nothing it was refused opens up, and whatever is new is a refusal.
+    expect(after.paths).toEqual(expect.arrayContaining(before.paths));
+    expect(after.paths.filter((p) => !before.paths.includes(p)).every((p) => p.endsWith(' none'))).toBe(true);
+    // The first change is still there, and the diff is the whole of the work.
+    expect(again.branch!.diff).toMatch(/\+two\n\+three/);
+    expect(again.branch!.folder).toBe(s.result.branch!.folder);
+    expect(s.seen.input).toMatch(/Files changed in the task's folder: README\.md/);
+    expect(s.seen.input).toMatch(/go on from there rather than starting again|> Add three\./);
+    await expect(s.change({ changing: { from: 'done' }, consent: null })).rejects.toMatchObject({ message: expect.stringMatching(/needs your yes/) });
+    // Read again after a change that stopped part way, the card shows what the folder holds.
+    writeFileSync(join(s.a.worktree!.folder, 'README.md'), 'half\n');
+    expect((await s.actions.branch({ ...s.a, branch: again.branch } as Assignment))!.diff).toContain('+half');
   }, 30_000);
 
   it('commits only on the press, as the person, exactly the diff the card showed, then pushes to the address it showed', async () => {

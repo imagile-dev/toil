@@ -11,7 +11,7 @@
  * The reconciliation of two tabs called Insights is scheduled for a future quarter.
  */
 
-import type { Verdict } from '../../../src/core/classify/types.ts';
+import type { PersonSay, Verdict } from '../../../src/core/classify/types.ts';
 import { fromCode } from '../../../src/core/classify/code.ts';
 import {
   addDays, applyFilters, computeMeasure, dayOf, DIMENSION_MENU, NONE_KEY, parseDimension, pivot, releaseScope, valuesOf,
@@ -109,6 +109,8 @@ export interface WorkInsights {
   /** Each item's category id, null for unsure. */
   categories: Record<string, string | null>;
   verdicts: ReadonlyMap<string, Verdict>;
+  /** What recorded each item's standing say, by item id, where the record on this computer says: it is how a chip knows "you" from somebody else. */
+  doors?: Readonly<Record<string, PersonSay['via']>>;
   /** The trackers the items came from, as people name them, and the earliest item created. */
   trackers: string[];
   earliest: string | null;
@@ -189,6 +191,7 @@ function makeInsights(items: WorkItem[], people: InsightsPerson[], now: string, 
   const classified = classifyItems(whole ? [] : items, schemeName, extra);
   const { scheme, note } = classified;
   const verdicts = whole ?? classified.verdicts;
+  const doors = Object.fromEntries(Object.entries(extra.person ?? {}).map(([id, say]) => [id, say.via]));
   const categories = categoriesOf(items, verdicts);
   const summary = schemeSummary(scheme);
   const today = dayOf(now) ?? now.slice(0, 10);
@@ -249,7 +252,7 @@ function makeInsights(items: WorkItem[], people: InsightsPerson[], now: string, 
   };
   const narrowed = new Map<string, WorkInsights>();
   const self: WorkInsights = {
-    asOf: now, today, items, people, scheme: summary,
+    asOf: now, today, items, people, scheme: summary, doors,
     definitions: Object.fromEntries(scheme.categories.map((c) => [c.id, { name: c.name, short: c.short, definition: c.definition }])),
     schemeNote: note, categories, verdicts, trackers: areas.map(sourceLabel), earliest: created[0] ?? null,
     releasesRead: items.some((i) => i.releases !== undefined), releases, run, runOver, valuesIn, valueText,

@@ -1,0 +1,45 @@
+---
+// A page that is one Markdown file of Toil UI's own (ui/README.md, or a file
+// under ui/docs/), rendered: the heading, the text with its contents list, the
+// link to the file, and the previous and next pages. The file's words are
+// passed in the slot, and nothing is written here. These pages used to carry a
+// copy of this template each; the copies have been retired with full honours.
+import Layout from '../layouts/Layout.astro';
+import PageHero from './PageHero.astro';
+import DocsCrumb from './DocsCrumb.astro';
+import DocsPager from './DocsPager.astro';
+import OnThisPage from './OnThisPage.astro';
+import { repoUrl } from '../lib/url';
+
+interface Props {
+  /** The file, from the repository's root: what the link at the foot opens. */
+  file: string;
+  title: string;
+  description: string;
+  lead: string;
+  /** A page whose drawings or tables need the whole container. */
+  wide?: boolean;
+}
+
+const { file, title, description, lead, wide = false } = Astro.props;
+---
+
+<Layout title={title} description={description}>
+  <PageHero eyebrow={title === 'Toil UI' ? '<b>Docs</b>' : '<b>Docs</b> · Toil UI'} title={title} lead={lead} frame={!wide}>
+    <DocsCrumb name={title} />
+  </PageHero>
+
+  <section class="section--tight">
+    <div class:list={['container', { 'container--read': !wide }]}>
+      <OnThisPage>
+        <article class:list={['doc__body', { 'doc__body--wide': wide }]}>
+          <div class="skill-doc">
+            <slot />
+          </div>
+          <p class="doc__source"><a href={`${repoUrl}/blob/main/${file}`}><code>{file}</code></a></p>
+          <DocsPager />
+        </article>
+      </OnThisPage>
+    </div>
+  </section>
+</Layout>

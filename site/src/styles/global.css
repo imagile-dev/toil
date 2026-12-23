@@ -12,6 +12,16 @@
    by site/scripts/brand-tokens.mjs; everything below derives from them. */
 @import './brand.generated.css';
 
+/* Until a face arrives, its text is set in one the machine already has, stretched to the same width and line, so nothing
+   moves when the real one lands. The numbers are each face measured against its stand-in over a docs page's own text. */
+@font-face { font-family: 'Plex fallback'; font-weight: 400; src: local('Arial'), local('Liberation Sans'); size-adjust: 100.96%; ascent-override: 101%; descent-override: 26.7%; line-gap-override: 0%; }
+@font-face { font-family: 'Plex fallback'; font-weight: 500; src: local('Arial'), local('Liberation Sans'); size-adjust: 103.15%; ascent-override: 98.9%; descent-override: 26.2%; line-gap-override: 0%; }
+@font-face { font-family: 'Plex fallback'; font-weight: 600; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'); size-adjust: 97.04%; ascent-override: 105.1%; descent-override: 27.8%; line-gap-override: 0%; }
+@font-face { font-family: 'Serif fallback'; font-weight: 600; src: local('Georgia Bold'), local('Georgia-Bold'); size-adjust: 93.06%; ascent-override: 111.8%; descent-override: 36.5%; line-gap-override: 0%; }
+@font-face { font-family: 'Serif fallback 2'; font-weight: 600; src: local('Times New Roman Bold'), local('TimesNewRomanPS-BoldMT'), local('Liberation Serif Bold'); size-adjust: 111.66%; ascent-override: 93.1%; descent-override: 30.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Fira fallback'; font-weight: 400; src: local('Menlo'), local('Menlo-Regular'), local('DejaVu Sans Mono'), local('Courier New'), local('Liberation Mono'); size-adjust: 99.7%; ascent-override: 99.3%; descent-override: 32.1%; line-gap-override: 0%; }
+@font-face { font-family: 'Archivo fallback'; font-weight: 500; src: local('Arial'), local('Liberation Sans'); size-adjust: 100%; ascent-override: 88%; descent-override: 21%; line-gap-override: 0%; }
+
 :root {
   /* ---- color ----
      One hue: the brand's blue, with a lighter tint of it for values, "live"
@@ -31,14 +41,16 @@
   --color-grid: color-mix(in srgb, var(--color-ink) 4.5%, transparent);
 
   /* ---- type ---- */
-  --font-display: 'Source Serif 4', Georgia, 'Times New Roman', serif;
-  --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Fira Code', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --font-action: 'Archivo', var(--font-body);
+  --font-display: 'Source Serif 4', 'Serif fallback', 'Serif fallback 2', Georgia, 'Times New Roman', serif;
+  --font-body: 'IBM Plex Sans', 'Plex fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Fira Code', 'Fira fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-action: 'Archivo', 'Archivo fallback', var(--font-body);
   /* The wordmark's face, for the word "toil" and nothing else. Toil UI sets the
      same token (ui/src/app.css); test/brand-sync.test.ts holds them together. */
   --font-brand: 'Fredoka', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
 
+  /* The floor: nothing on the site is set smaller than this (11.5px), but a terminal drawn to scale. */
+  --text-min: 0.72rem;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -75,6 +87,7 @@
   --radius-md: 12px;
   --grid-size: 24px;
   --max-width: 1280px;
+  --read-width: 1040px;
   --measure: 62ch;
 
   /* ---- motion ---- */
@@ -131,7 +144,8 @@ h4 {
 
 p { text-wrap: pretty; }
 ul, ol { list-style: none; padding: 0; }
-code { font-family: var(--font-mono); font-size: 0.92em; }
+/* Code reads as it is typed: no `!=` drawn as one sign. */
+code { font-family: var(--font-mono); font-size: 0.92em; font-variant-ligatures: none; }
 
 button { font: inherit; color: inherit; }
 
@@ -161,6 +175,9 @@ button { font: inherit; color: inherit; }
   margin-inline: auto;
 }
 
+/* A page people read: the text and its contents list side by side in the middle, not one at each edge. */
+.container--read { width: min(100% - 2 * var(--gutter), var(--read-width)); }
+
 .section { padding-block: var(--section-space); }
 .section--tight { padding-block: var(--section-space-tight); }
 .section--rule { border-top: 1px solid var(--color-line); }
@@ -168,7 +185,7 @@ button { font: inherit; color: inherit; }
 /* Grid items default to min-width: auto, so one long code line would widen
    the whole page on a phone. Every grid child here may shrink. */
 [class*='__inner'] > *,
-.areas > *, .tiles > *, .facts > *, .teaser > *, .stats > *, .levels > *, .nope > * { min-width: 0; }
+.areas > *, .tiles > *, .facts > *, .stats > *, .levels > *, .nope > * { min-width: 0; }
 
 /* The heading may run wide enough to sit on two lines; its paragraphs keep a
    reading measure (#459). */
@@ -311,7 +328,7 @@ button { font: inherit; color: inherit; }
   background: var(--color-bg);
   padding: 0 0.4rem;
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: var(--text-min);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-accent);
@@ -322,7 +339,7 @@ button { font: inherit; color: inherit; }
   align-items: center;
   gap: 0.4em;
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: var(--text-min);
   letter-spacing: 0.04em;
   color: var(--color-muted);
   border: 1px solid var(--color-line);
@@ -387,7 +404,24 @@ pre span[style*="#6A737D" i] { color: var(--color-faint) !important; }
   will-change: transform;
 }
 
-/* The docs pages render the toil skill's Markdown (src/components/SkillPage.astro). */
+/* The docs pages render Markdown: the toil skill's (src/components/SkillPage.astro)
+   and Toil UI's own (src/components/UiDoc.astro). */
+.doc__body { display: grid; gap: var(--space-lg); max-width: 46rem; }
+.doc__body > * { min-width: 0; }
+.doc__body--wide { max-width: none; }
+.doc__source { margin-top: var(--space-sm); font-size: var(--text-xs); }
+.doc__source a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted); }
+.doc__source code { font-size: 1em; }
+.doc__source a:hover code { color: var(--color-accent); }
+
+/* Running text keeps a line the eye can follow back; tables, code and drawings keep the full column. */
+.skill-doc > :is(p, ul, ol, blockquote, h2, h3, h4) { max-width: 70ch; }
+/* A list of steps holding code or a table is not running text: it takes the column, and gives each block some air. */
+.skill-doc > :is(ul, ol):has(pre, .table-scroll) { max-width: none; gap: var(--space-sm); }
+.skill-doc li { min-width: 0; }
+.skill-doc li > :is(pre, .table-scroll) { margin-block: var(--space-2xs); }
+/* No flag split over two lines. */
+.skill-doc .flag { white-space: nowrap; }
 .skill-doc { min-width: 0; color: var(--color-muted); }
 .skill-doc > * { min-width: 0; }
 .skill-doc > * + * { margin-top: var(--space-sm); }
@@ -420,3 +454,15 @@ pre span[style*="#6A737D" i] { color: var(--color-faint) !important; }
 }
 .skill-doc blockquote { border-left: 2px solid var(--color-accent); padding-left: var(--space-sm); }
 .skill-doc hr { border: 0; border-top: 1px solid var(--color-line); }
+
+/* The footer's Stop motion. Every animation is taken straight to its end rather than removed, since some of them carry
+   the thing they move into place. */
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
+  animation-delay: 0s !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

@@ -8,6 +8,10 @@ export interface DocsLink {
 export interface DocsGroup {
   id: string;
   title: string;
+  /** Its still in public/3d/, by name. */
+  art: string;
+  /** One plain sentence for the index. */
+  about: string;
   links: DocsLink[];
 }
 
@@ -28,5 +32,9 @@ export declare const docsPath: DocsGroup[];
 export declare const startPaths: StartPath[];
 /** Every whole docs page, in reading order, each once. */
 export declare const docsWalk: DocsStop[];
-/** Where a docs page sits: its group, and the pages before and after it. The index itself leads to the first page. */
-export declare function docsPlace(path: string): { stop?: DocsStop; prev?: DocsLink; next?: DocsLink };
+/** Where a docs page sits: its group, and the pages before and after it. The index itself leads to the first page. A page under one on the walk gets that page as its parent. */
+export declare function docsPlace(path: string): { stop?: DocsStop; parent?: DocsStop; prev?: DocsLink; next?: DocsLink };
+/** The index's own picture and words. */
+export declare const docsIndex: { art: string; lead: string; start: DocsLink; agentTitle: string; agentAbout: string };
+/** The line under a page's title, by site path, where the skill file's description isn't written for a person. */
+export declare const docsLeads: Record<string, string>;

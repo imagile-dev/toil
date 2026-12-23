@@ -65,6 +65,16 @@ export const GROUPS: GuidedGroup[] = [
   { id: 'others', title: 'For others', questions: ['boss'] },
 ];
 
+/**
+ * The groups to offer: all of them, but on the sample only what it has an answer for, since a button that leads to
+ * "I can't answer that" is a form that exists to be rejected. With no answers at all it offers everything, and says so when asked.
+ */
+export function offered(answers?: (question: string) => boolean): GuidedGroup[] {
+  if (!answers) return GROUPS;
+  const kept = GROUPS.map((g) => ({ ...g, questions: g.questions.filter((id) => answers(QUESTIONS[id].text)) })).filter((g) => g.questions.length);
+  return kept.length ? kept : GROUPS;
+}
+
 /** The question a prompt is, when it reads as one of these as drawn (after plain words); null for a typed one. */
 export function questionFor(prompt: string, text: (standard: string) => string = (s) => s): GuidedQuestion | null {
   return Object.values(QUESTIONS).find((q) => text(q.text) === prompt) ?? null;

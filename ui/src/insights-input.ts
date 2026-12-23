@@ -13,7 +13,7 @@
 
 import { builtinScheme, defaultScheme } from '../../src/core/classify/builtin.ts';
 import { classify } from '../../src/core/classify/engine.ts';
-import type { Scheme, Verdict } from '../../src/core/classify/types.ts';
+import type { PersonSay, Scheme, Verdict } from '../../src/core/classify/types.ts';
 import type { CodeCommit } from '../../src/core/classify/code.ts';
 import { addDays, dayOf, type InsightsCategory, type InsightsPerson, type PivotInput, type ValuesContext } from '../../src/core/insights/index.ts';
 import { DEFAULT_PERIOD_DAYS } from '../../src/core/insights/pivot.ts';
@@ -41,7 +41,7 @@ export interface InsightsBase extends Pick<PivotInput, 'items' | 'categories' | 
 export interface Classification {
   scheme?: Scheme | null | undefined;
   /** An item's standing say from a person (the ledger's last correction), for the engine's `person` input. */
-  person?: Record<string, { category: string; reason: string | null }> | undefined;
+  person?: Record<string, PersonSay> | undefined;
   /** Said when the scheme or the ledger could not be read, so a figure built without them says so rather than passing for the person's own. */
   note?: string | undefined;
   /** The commits behind each item (#692), from the toil project's repositories, for the engine's code signals; absent, the code wasn't read. */

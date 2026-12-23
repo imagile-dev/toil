@@ -1,66 +1,107 @@
 ---
 import SkillPage from '../../components/SkillPage.astro';
 import { categories } from '../../data/integrations';
-import { docsPath } from '../../data/docs-path.mjs';
+import { docsIndex, docsPath } from '../../data/docs-path.mjs';
 import { url } from '../../lib/url';
 
-// The docs index: the docs path first (data/docs-path.mjs), group by group,
-// then the skill's own index, skills/toil/SKILL.md, rendered, then everything
-// /connect/ lists, in its order. A page is added to the path in one place,
+// The docs index: the docs path first (data/docs-path.mjs), drawn as a path, a
+// stop for each group with its still, its sentence and its pages, then
+// everything /connect/ lists, in its order, then the skill's own index,
+// skills/toil/SKILL.md, rendered. A page is added to the path in one place,
 // and shows up here, in the footer and in every page's previous and next.
+// Six stops, in order, and none of them asks you to take a number.
 ---
 
-<SkillPage file="SKILL.md" title="Docs">
-  <section class="pages pages--first" id="the-path" aria-labelledby="the-path-title" slot="before">
-    <h2 id="the-path-title">The docs, in order</h2>
-    <ol class="path">
-      {docsPath.map((g, n) => (
-        <li class="path__group" id={g.id}>
-          <h3><span class="path__n">{n + 1}</span>{g.title}</h3>
-          <ul>
-            {g.links.map((l) => (
-              <li><a class="tap" href={url(l.href)}>{l.label}</a></li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ol>
-  </section>
+<SkillPage file="SKILL.md" title="Docs" art={docsIndex.art} index>
+  <Fragment slot="before">
+    <section id="the-path" aria-labelledby="the-path-title">
+      <h2 id="the-path-title">The docs, in order</h2>
+      <ol class="path">
+        {docsPath.map((g, n) => (
+          <li class="stop" id={g.id}>
+            <img class="stop__art" src={url(`/3d/${g.art}.webp`)} width="96" height="96" alt="" loading={n > 1 ? 'lazy' : undefined} decoding="async" />
+            <div class="stop__what">
+              <h3><span class="stop__n">{n + 1}</span>{g.title}</h3>
+              <p>{g.about}</p>
+              {n === 0 && <a class="btn btn--primary" href={url(docsIndex.start.href)}>{docsIndex.start.label}</a>}
+            </div>
+            <ul>
+              {g.links.map((l) => (
+                <li><a class="tap" href={url(l.href)}>{l.label}</a></li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </section>
 
-  <section class="pages" id="integrations" aria-labelledby="integrations-title">
-    <h2 id="integrations-title">Everything toil connects to</h2>
-    <div class="index">
-      {categories.map((c) => (
-        <section class="index__group">
-          <h3>{c.title}</h3>
-          <ul>
-            {c.items.map((i) => (
-              <li><a class="tap" href={url(i.href)}>{i.name}<span class={`dot dot--${i.status}`} title={i.status}></span></a></li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  </section>
+    <section class="pages" id="integrations" aria-labelledby="integrations-title">
+      <h2 id="integrations-title">Everything toil connects to</h2>
+      <div class="index">
+        {categories.map((c) => (
+          <section class="index__group">
+            <h3>{c.title}</h3>
+            <ul>
+              {c.items.map((i) => (
+                <li><a class="tap" href={url(i.href)}>{i.name}<span class={`dot dot--${i.status}`} title={i.status}></span></a></li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </section>
+
+    <section class="pages pages--agent" id="for-agents" aria-labelledby="for-agents-title">
+      <h2 id="for-agents-title">{docsIndex.agentTitle}</h2>
+      <p>{docsIndex.agentAbout}</p>
+    </section>
+  </Fragment>
 </SkillPage>
 
 <style>
-  .pages { border-top: 1px solid var(--color-line); padding-top: var(--space-md); }
-  .pages h2 { font-size: var(--text-2xl); margin-bottom: var(--space-sm); }
-  .pages--first { border-top: 0; padding-top: 0; }
+  h2 { font-size: var(--text-2xl); margin-bottom: var(--space-sm); }
+  .pages { border-top: 1px solid var(--color-line); padding-top: var(--space-lg); }
+  .pages--agent p { max-width: var(--measure); color: var(--color-muted); }
 
-  .path { display: grid; gap: var(--space-md); }
-  @media (min-width: 640px) { .path { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (min-width: 1000px) { .path { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .path__group { min-width: 0; scroll-margin-top: 88px; }
-  .path__group h3 { display: flex; align-items: baseline; gap: 0.6rem; font-size: var(--text-lg); margin-bottom: var(--space-2xs); }
-  .path__n { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-accent); }
-  .path__group ul { display: grid; }
-  .path__group li { min-width: 0; border-bottom: 1px solid var(--color-line); }
-  .path__group a { color: var(--color-accent); font-family: var(--font-action); font-weight: 500; }
+  /* The path: one dashed line behind the pictures, from the first stop to the last.
+     It is drawn once, down the whole list, so its dashes stay even; the last stop hides the tail. */
+  .path { --pic: 64px; --pad: var(--space-md); position: relative; }
+  .path::before {
+    content: ''; position: absolute; left: calc(var(--pic) / 2 - 1px); top: calc(var(--pad) + var(--pic)); bottom: 0; width: 2px;
+    background: repeating-linear-gradient(var(--color-line-strong) 0 6px, transparent 6px 12px);
+  }
+  .stop {
+    position: relative; min-width: 0; scroll-margin-top: 72px;
+    display: grid; grid-template-columns: var(--pic) minmax(0, 1fr); column-gap: var(--space-sm); row-gap: var(--space-xs);
+    padding-block: var(--pad);
+  }
+  .stop:last-child::before { content: ''; position: absolute; left: 0; width: var(--pic); top: calc(var(--pad) + var(--pic) / 2); bottom: 0; background: var(--color-bg); }
+  /* The picture stands on a patch of the page's own ground, so the line stops short of it. */
+  .stop__art { position: relative; width: var(--pic); height: var(--pic); object-fit: contain; background: var(--color-bg); box-shadow: 0 0 0 6px var(--color-bg); }
+  .stop h3 { display: flex; align-items: baseline; gap: 0.6rem; font-size: var(--text-xl); }
+  .stop__n { font-family: var(--font-mono); font-size: var(--text-base); color: var(--color-accent); }
+  .stop__what p { margin-top: var(--space-2xs); color: var(--color-muted); max-width: 44ch; }
+  .stop__what .btn { margin-top: var(--space-sm); }
+  .stop ul { grid-column: 2; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); column-gap: var(--space-md); align-content: start; }
+  .stop li { min-width: 0; border-bottom: 1px solid var(--color-line); }
+  .stop li a { width: 100%; color: var(--color-accent); font-family: var(--font-action); font-weight: 500; line-height: var(--leading-snug); }
+  .stop li a:hover { color: var(--color-highlight); }
 
-  .index { display: grid; gap: var(--space-lg); }
-  .index > * { min-width: 0; }
+  @media (min-width: 900px) {
+    .path { --pic: 96px; }
+    .stop { grid-template-columns: var(--pic) minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--space-lg); }
+    .stop__what { padding-top: var(--space-2xs); }
+    .stop ul { grid-column: 3; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .stop__art { transition: transform var(--duration-base) var(--ease-out); }
+    .stop:hover .stop__art, .stop:focus-within .stop__art { transform: translateY(-4px) rotate(-3deg); }
+  }
+
+  /* Columns rather than rows, so a short category leaves no hole beside a long one. */
+  .index { columns: 4 13rem; column-gap: var(--space-lg); }
+  .index__group { break-inside: avoid; padding-bottom: var(--space-md); }
   .index__group h3 { font-size: var(--text-lg); margin-bottom: var(--space-2xs); }
   .index__group ul { display: grid; }
   .index__group a {
@@ -73,5 +114,4 @@ import { url } from '../../lib/url';
   .dot--unit { background: var(--color-muted); border: 0; }
   .dot--live { background: var(--color-accent); border: 0; }
   .dot--stable { background: var(--color-ok); border: 0; }
-  @media (min-width: 760px) { .index { grid-template-columns: repeat(2, 1fr); } }
 </style>

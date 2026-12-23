@@ -1,11 +1,10 @@
 /**
- * Sprawl's skins (#412): a terminal in a rain-soaked megacity. Panels and the
- * header get a notched corner and a title-bar tab, the agent answers in a
- * terminal window whose title bar names it as the netrunner, loading is a
- * cyberdeck jacking in under an awning (it flickers only when motion is
- * welcome), and an empty list is a dead drop: an empty alley and a terminal
- * nobody is at. The art is drawn for this theme and hidden from screen
- * readers; the words beside it say what it shows.
+ * Sprawl's skins (#412): a terminal in a rain-soaked megacity. The header
+ * gets a notched corner, the agent answers in a
+ * terminal window whose title bar names it as the netrunner, who carries a
+ * locked shard while a view loads and stands at a dead signpost in an empty
+ * list, in 3D since #697. The art is made for this theme and hidden from
+ * screen readers; the words beside it say what it shows.
  * The corner was cut to spec; the spec was cut from a smaller corner.
  */
 
@@ -15,7 +14,7 @@ import { useTerm } from '../theme-context.ts';
 
 const art = (file: string) => new URL(`../../themes/sprawl/assets/${file}`, import.meta.url).href;
 
-/** The notch and the tab, laid over the frame and out of the way of everything in it. */
+/** The notch, laid over the header and out of the way of everything in it. */
 function Notch() {
   return <span className="sprawl-notch" aria-hidden="true" />;
 }
@@ -34,12 +33,6 @@ function Terminal({ children }: { children: ReactNode }) {
 }
 
 export const sprawlSkins: Partial<Skins> = {
-  Panel: ({ children }) => (
-    <>
-      <Notch />
-      {children}
-    </>
-  ),
   Header: ({ children }) => (
     <>
       <Notch />
@@ -49,14 +42,14 @@ export const sprawlSkins: Partial<Skins> = {
   ChatMessage: ({ from, children }) => (from === 'agent' ? <Terminal>{children}</Terminal> : <div className="bubble bubble--you">{children}</div>),
   EmptyState: ({ message, children }) => (
     <div className="skin-empty skin-empty--art sprawl-art">
-      <img src={art('dead-drop.webp')} alt="" width={240} height={160} loading="lazy" decoding="async" />
+      <img src={new URL('../../themes/sprawl/assets/3d/lost.webp', import.meta.url).href} alt="" width={320} height={200} loading="lazy" decoding="async" />
       <p>{message}</p>
       {children}
     </div>
   ),
   Loading: ({ message }) => (
     <div className="skin-loading skin-empty--art sprawl-art sprawl-loading" role="status">
-      <img src={art('jack-in.webp')} alt="" width={240} height={160} loading="lazy" decoding="async" />
+      <img src={new URL('../../themes/sprawl/assets/3d/carry.webp', import.meta.url).href} alt="" width={128} height={128} loading="lazy" decoding="async" />
       <p>{message}</p>
     </div>
   ),

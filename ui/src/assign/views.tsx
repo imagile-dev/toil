@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Checkbox, Dialog, DialogTrigger, Heading, Input, Label, Modal, ModalOverlay, Radio, RadioGroup, TextField } from 'react-aria-components';
+import { CrewMember } from '../components/crew.tsx';
 import { CheckIcon } from '../components/icons.tsx';
 import { NavButton } from '../components/nav-button.tsx';
 import { Cited, ItemLink } from '../components/items.tsx';
@@ -27,14 +28,13 @@ import type { WorkItem } from '../toil.ts';
 import { ADAPTER_NAME, BARE_CONSENT, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, refineOf, pending, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, stepWord, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
 import { HELP, helpHref } from '../help.ts';
 import { ExternalLink } from '../components/external-link.tsx';
-import { stepLabel } from './card.ts';
+import { WORDS, stepLabel } from './card.ts';
 import { clock, journey, type Journey } from './journey.ts';
 import { useAssignments, useReadsReady } from './live.ts';
 import { useChatScope } from '../components/ask.tsx';
-import { StaleChip } from '../components/stale.tsx';
 import { usePlain } from '../plain-words.ts';
 import './assign.css';
-import { homeShort } from '../home-path.ts';
+import { homeShort, homeText } from '../home-path.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { checkFirst, readyWords, type Checked } from './check-first.ts';
 
@@ -152,11 +152,21 @@ export function RefineSettingsButton({ onLeave }: { onLeave?: (() => void) | und
   );
 }
 
-/** A step's (i): what it may change and where a plan it writes is kept, the docs, and for Refine the way to how it asks. */
-export function StepTip({ mode, plain, onLeave }: { mode: AssignMode; plain: boolean; onLeave?: (() => void) | undefined }) {
+/** Each step in one line, for the list that offers them all at once; the whole of it is the step's (i). */
+const STEP_LINE: Record<AssignMode, string> = {
+  refine: 'Asks what the item leaves out, then rewrites it for you to approve.',
+  plan: 'Sizes the item, splits it if it is too big, and writes the build plan.',
+  implement: 'Builds the item on a branch of its own, and runs its tests.',
+  verify: 'Tries out what was built, and says what to check by hand.',
+  investigate: 'Researches the item, and writes a report with its sources.',
+};
+
+/** A step's (i): what it does, where the line beside it is the short one, then what it may change and where a plan it writes is kept, the docs, and for Refine the way to how it asks. */
+export function StepTip({ mode, plain, whole = false, onLeave }: { mode: AssignMode; plain: boolean; whole?: boolean; onLeave?: (() => void) | undefined }) {
   const info = modeInfo(mode, plain);
   return (
-    <InfoTip label={info.label} tip={info.changes} triggerProps={{ 'data-step-tip': mode }}>
+    <InfoTip label={info.label} tip={whole ? `${info.does} ${info.changes}` : info.changes} triggerProps={{ 'data-step-tip': mode }}>
+      {whole && <p>{info.does}</p>}
       <p>{info.changes}</p>
       <p>
         <ExternalLink href={helpHref(HELP['agent-steps'])}>
@@ -204,7 +214,7 @@ export function stepNote(j: Journey, m: AssignMode, now: string): string | null 
   if (!s?.run) return s?.state === 'not-needed' ? 'Not needed: it reads Ready' : null;
   switch (s.state) {
     case 'done':
-      return s.at ? `${s.byRefine ? 'Done by Refine' : 'Done'} ${clock(s.at, now)} · run again` : null;
+      return s.at ? `${s.byRefine ? 'Written during Refine' : 'Done'} ${clock(s.at, now)} · run again` : null;
     case 'failed':
       return `Failed${s.at ? ` ${clock(s.at, now)}` : ''} · try again`;
     case 'needs-you':
@@ -441,7 +451,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         )}
         {bareRun && (
           <p className="failure" data-bare-warning="">
-            <strong>No sandbox.</strong> {choice?.bare}
+            <strong>Nothing limits the commands it runs.</strong> {choice?.bare}
           </p>
         )}
         <ul className="assign-consent" aria-label="What the agent can and cannot reach">
@@ -449,12 +459,22 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
             <li key={line}>{line}</li>
           ))}
         </ul>
-        <dl className="fix-rule" data-consent-where="">
-          <dt>Folder</dt>
-          <dd className="any-break">{folder ? <Path value={folder} what="folder" /> : `A copy of ${workIn} of its own, which Toil UI makes in its data folder when the run starts. Its drawer then shows where, under Run details.`}</dd>
-          <dt>Branch</dt>
-          <dd className="any-break">{branch ? <code>{branch}</code> : whole ? <><code>{branchName(whole)}</code>{branchIsExact(whole) ? '' : ', with a short mark of its own on the end'}</> : 'toil/, then the item\'s key'}</dd>
-        </dl>
+        <details className="assign-run" data-consent-where="">
+          <summary>
+            <SummaryChevron />
+            Where it works
+          </summary>
+          <DisclosureBody>
+            <dl className="fix-rule">
+              <dt>Folder</dt>
+              <dd className="any-break">{folder ? <Path value={folder} what="folder" /> : `A copy of ${workIn} of its own, which Toil UI makes in its data folder when the run starts. Its drawer then shows where, under Run details.`}</dd>
+              <dt>Branch</dt>
+              <dd className="any-break">{branch ? <code>{branch}</code> : whole ? <><code>{branchName(whole)}</code>{branchIsExact(whole) ? '' : ', with a short mark of its own on the end'}</> : 'toil/, then the item\'s key'}</dd>
+              <dt>Kept there by</dt>
+              <dd>{bareRun ? `Nothing for its commands: ${choice?.label ?? 'the agent'} has no sandbox on this computer.` : `${choice?.label ?? 'The agent'}'s own sandbox.`}</dd>
+            </dl>
+          </DisclosureBody>
+        </details>
         <p className="note">This yes is for this run only. Committing and pushing what it builds each wait for a press of their own.</p>
         {problem && (
           <p role="alert" className="failure">
@@ -464,7 +484,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         <div className="assign-actions assign-actions--sticky">
           <Button type="submit" className="btn btn--accent" isDisabled={!canSend} data-consent-start="">
             <AgentMark />
-            {busy ? 'Starting…' : bareRun ? 'Start without a sandbox' : 'Start in the sandbox'}
+            {busy ? 'Starting…' : bareRun ? 'Start without limits' : 'Start'}
           </Button>
           {skipped ? (
             <Button className="btn" onPress={close} isDisabled={busy}>
@@ -509,17 +529,17 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           <p className="note assign-pick__note">{doneNote(mode) ?? info.does}</p>
         </div>
       ) : (
-        <RadioGroup className="agent-adapters" value={mode} onChange={(v) => setMode(v as AssignMode)}>
+        <RadioGroup className="agent-adapters assign-steps" value={mode} onChange={(v) => setMode(v as AssignMode)}>
           <div className="edit-head">
             <Label className="agent-label">{plain.pw('Step', 'What should it do?')}</Label>
-            <StepTip mode={mode} plain={plain.on} onLeave={close} />
+            <StepTip mode={mode} plain={plain.on} whole onLeave={close} />
           </div>
           {MODES.map((m) => (
             <Radio key={m} value={m} className="agent-choice" data-step-choice={m} data-step-next={m === suggested ? '' : undefined}>
               <strong>{modeInfo(m, plain.on).label}</strong>
-              {/* One sentence a step, or that it is done already; what the chosen one may change is the (i) beside the question. */}
+              {/* One short line a step, or that it is done already; all the chosen one does, and may change, is the (i) beside the question. */}
               <span className={doneNote(m) ? 'note assign-step-done' : 'note'} data-step-done={doneNote(m) ? '' : undefined}>
-                {doneNote(m) ?? modeInfo(m, plain.on).does}
+                {doneNote(m) ?? STEP_LINE[m]}
               </span>
             </Radio>
           ))}
@@ -544,13 +564,13 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           </Button>
         </div>
       ) : (
-        <RadioGroup className="agent-adapters" value={adapter ?? ''} onChange={(v) => setAdapter(v as AssignAdapter)}>
+        <RadioGroup className="agent-adapters assign-agents" value={adapter ?? ''} onChange={(v) => setAdapter(v as AssignAdapter)}>
           <Label>{plain.pw('Adapter', 'Which AI agent')}</Label>
           {list.adapters.map((a) => (
             // An agent that can't run this step can't be chosen for it, and says so in a line (#697), with the server's own reason on hover, as for one not installed: the machine's setup, a quiet note with the detail in Settings.
             <Radio key={a.name} value={a.name} className="agent-choice" isDisabled={a.problem !== null || (code && blocked(a))}>
               <strong>{a.label}</strong>
-              <span className={a.problem || (code && blocked(a)) ? 'agent-missing' : 'note'} title={a.problem ?? (code && blocked(a) ? (a.bare != null ? `Turn on "Let ${a.label} build and test without a sandbox" for ${toilProject.name} under Settings, Toil projects, AI agents.` : a.implement!) : undefined)}>
+              <span className={a.problem || (code && blocked(a)) ? 'agent-missing' : 'note'} title={a.problem ? homeText(a.problem) : (code && blocked(a) ? (a.bare != null ? `Turn on "Let ${a.label} build and test without a sandbox" for ${toilProject.name} under Settings, Toil projects, AI agents.` : a.implement!) : undefined)}>
                 {a.problem ? 'Not set up' : code && blocked(a) ? (a.bare != null ? 'Needs its no-sandbox switch turned on for this Toil project.' : "Can't implement or verify on this computer yet.") : code && a.implement ? 'Runs without a sandbox on this computer.' : a.implement ? 'Refine, plan and investigate.' : plain.pw('Every step.', 'Every step, Implement and Verify included.')}
               </span>
             </Radio>
@@ -631,7 +651,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
       <p className="note">
         It runs on your own AI subscription, {list.settings.concurrent === 1 ? 'one at a time' : `${list.settings.concurrent} at a time`}, for up to {list.settings.timeLimitMinutes} minutes.
       </p>
-      {list.settings.problem && <p className="failure">{list.settings.problem}</p>}
+      {list.settings.problem && <p className="failure">{homeText(list.settings.problem)}</p>}
       {api?.disabled && <p className="failure">{api.disabled}</p>}
       {checking && (
         <p className="note" role="status" data-refine-checking="">
@@ -769,8 +789,8 @@ export function RefineButton({ item, primary = false, open, onOpenChange }: { it
 export function refineWaits(a: Pick<Assignment, 'state' | 'proposals'> & Partial<Pick<Assignment, 'interview' | 'ask'>>): { kind: 'working' | 'answers' | 'rewrite'; text: string; open: string } | null {
   if (a.state === 'queued' || a.state === 'working') return { kind: 'working', text: 'An AI agent is refining this item.', open: 'Open it' };
   if (a.state === 'failed') return null;
-  if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return { kind: 'answers', text: 'Refine is waiting on your answers.', open: 'Answer the questions' };
-  if (a.proposals.some(pending)) return { kind: 'rewrite', text: 'Rewrite to apply.', open: 'Open the rewrite' };
+  if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return { kind: 'answers', text: 'Refine is waiting on your answers.', open: WORDS.answer };
+  if (a.proposals.some(pending)) return { kind: 'rewrite', text: 'The rewrite is ready.', open: WORDS.review };
   return null;
 }
 
@@ -877,7 +897,7 @@ function FixRuleForm({ item, rules, list, close }: { item: FixItem; rules: reado
               <ul className="plain">
                 {list.adapters.map((a) => (
                   <li key={a.name} className="note">
-                    {a.label}: {a.problem}
+                    {a.label}: {a.problem && homeText(a.problem)}
                   </li>
                 ))}
               </ul>
@@ -909,7 +929,7 @@ function FixRuleForm({ item, rules, list, close }: { item: FixItem; rules: reado
           <p className="note assign-pick__note">On your own AI subscription, for up to {list.settings.timeLimitMinutes} minutes.</p>
         </div>
       )}
-      {list.settings.problem && <p className="failure">{list.settings.problem}</p>}
+      {list.settings.problem && <p className="failure">{homeText(list.settings.problem)}</p>}
       {api?.disabled && <p className="failure">{api.disabled}</p>}
       {problem && (
         <p role="alert" className="failure">
@@ -1064,7 +1084,10 @@ export function RenewAll({ list, onDone }: { list: AssignmentList; onDone: () =>
       .filter((a) => a.stale)
       .map((a) => ({ key: a.id, label: `${modeInfo(a.mode, plain.on).label} ${a.item.slice(a.item.indexOf(':') + 1)} on ${a.adapter ? ADAPTER_NAME[a.adapter] : 'no AI agent'}, ${STATE_LABEL[a.state].toLowerCase()}: ${a.stale!.text}`, skip: renewRefusal(a), run: () => api.renew(a.id) })),
   ];
-  if (!rows.length && !open) return null;
+  // One run has its own Run again on its card; this is for several at once, or the chat.
+  const runnable = rows.filter((r) => !r.skip);
+  const several = runnable.length > 1 || runnable.some((r) => r.key === 'chat');
+  if (!several && !open) return null;
   const listed = shown ?? rows;
   const go = listed.filter((r) => !r.skip);
   const renewAll = async () => {
@@ -1073,9 +1096,9 @@ export function RenewAll({ list, onDone }: { list: AssignmentList; onDone: () =>
     for (const r of go) {
       try {
         await r.run();
-        out.push(`Renewed: ${r.label}`);
+        out.push(`Started again: ${r.label}`);
       } catch (e) {
-        out.push(`Not renewed: ${r.label}. ${e instanceof Error ? e.message : String(e)}`);
+        out.push(`Not started again: ${r.label}. ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     setSaid(out);
@@ -1084,15 +1107,12 @@ export function RenewAll({ list, onDone }: { list: AssignmentList; onDone: () =>
   };
   return (
     <>
-      {rows.length > 0 && (
+      {several && (
       <Cluster>
         <Button className="btn" onPress={() => (setSaid(null), setShown(rows), setOpen(true))} data-renew-all="">
           <AgentMark />
-          {plain.pw('Renew all stale…', 'Restart out-of-date…')}
+          {runnable.length > 1 ? `Run ${runnable.length} again…` : 'Start the chat again…'}
         </Button>
-        <span className="note">
-          <StaleChip /> {rows.length === 1 ? 'One session started' : `${rows.length} sessions started`} {plain.pw('on instructions that have changed since.', 'before an update.')}
-        </span>
       </Cluster>
       )}
       <ModalOverlay className="feedback-overlay" data-backdrop="" isDismissable isOpen={open} onOpenChange={setOpen}>
@@ -1101,19 +1121,19 @@ export function RenewAll({ list, onDone }: { list: AssignmentList; onDone: () =>
             {({ close }) => (
               <div className="assign-form">
                 <Heading slot="title" level={2} id="renew-title">
-                  {plain.pw('Renew stale sessions', 'Restart out-of-date sessions')}
+                  Run these again
                 </Heading>
-                <p className="note">Each renews as a fresh session on today's instructions, with what the old one left as context. The old one stays readable. Renew never interrupts a turn, and skips any session waiting on you. <Help topic="stale" /></p>
+                <p className="note">Each starts fresh, with what the old one left. The old one stays readable, and one that is working or waiting on you is skipped. <Help topic="stale" /></p>
                 <ul className="rows renew-list">
                   {listed.map((r) => (
                     <li key={r.key}>
-                      <strong>{r.skip ? 'Skipped' : 'Renews'}</strong>: {r.label}
+                      <strong>{r.skip ? 'Skipped' : 'Runs again'}</strong>: {r.label}
                       {r.skip && <span className="note"> {r.skip}</span>}
                     </li>
                   ))}
                 </ul>
                 {said && (
-                  <ul className="rows" role="status" aria-label="What was renewed">
+                  <ul className="rows" role="status" aria-label="What was started again">
                     {said.map((line, i) => (
                       <li key={i}>{line}</li>
                     ))}
@@ -1122,7 +1142,7 @@ export function RenewAll({ list, onDone }: { list: AssignmentList; onDone: () =>
                 <div className="assign-actions">
                   {!said && (
                     <Button className="btn btn--accent" onPress={() => void renewAll()} isDisabled={busy || !go.length} data-renew-confirm="">
-                      {busy ? 'Renewing…' : go.length ? `Renew ${go.length}` : 'Nothing to renew'}
+                      {busy ? 'Starting…' : go.length ? `Run ${go.length} again` : 'Nothing to run again'}
                     </Button>
                   )}
                   <Button className="btn" onPress={close}>
@@ -1169,13 +1189,13 @@ export function AgentAssignments({ people }: { people: readonly PersonEntry[] })
               <li key={adapter}>
                 <Card className="assign-agent">
                   <Stack gap="xs">
-                    <h3>{who ? `${who.name} (${ADAPTER_NAME[adapter]})` : ADAPTER_NAME[adapter]}</h3>
-                    <p className="note">{stateCounts(mine)}</p>
-                    {mine.some((a) => a.stale) && (
-                      <p className="note" data-stale="">
-                        <StaleChip /> {mine.filter((a) => a.stale).length} started on instructions that have changed since.
-                      </p>
-                    )}
+                    <div className="crew-line">
+                      <CrewMember adapter={adapter} size={44} />
+                      <div>
+                        <h3>{who ? `${who.name} (${ADAPTER_NAME[adapter]})` : ADAPTER_NAME[adapter]}</h3>
+                        <p className="note">{stateCounts(mine)}</p>
+                      </div>
+                    </div>
                     {/* One line per kind of work ("Tidy up · 8"), each opening to its runs: eight near-identical rows were a wall. */}
                     <ul className="assign-kinds">
                       {kindsOf(mine).map(([mode, runs]) => (
@@ -1192,7 +1212,7 @@ export function AgentAssignments({ people }: { people: readonly PersonEntry[] })
                               <ul className="rows">
                                 {runs.map((a) => (
                                   <li key={a.id}>
-                                    <StateChip a={a} /> {a.stale && <StaleChip />}{' '}
+                                    <StateChip a={a} />{' '}
                                     <NavButton href={assignmentHref(a.toilProject, a.id)} kind="quiet" size="sm" data-agent-open={a.id}>
                                       {stepLabel(a, plain.on)}
                                     </NavButton>{' '}

@@ -7,11 +7,12 @@
  * and the browser asked for permission only once a person turns it on.
  */
 
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
 import type { AssignmentEvent } from '../src/assign/model.ts';
+import { Notices, NotifyProvider, useNotify } from '../src/components/notify.tsx';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
@@ -23,7 +24,7 @@ const t = (e: Partial<AssignmentEvent>, mine = false) => transitionOf(event(e), 
 describe('which changes notify', () => {
   it('turns an end state into one line on why, in plain words', () => {
     expect(t({ questions: 1 })).toMatchObject({ notable: 'needs-you', why: 'asked a question', agent: 'Codex' });
-    expect(t({ questions: 2, pending: 3 })!.why).toBe('asked 2 questions, 3 changes to apply');
+    expect(t({ questions: 2, pending: 3 })!.why).toBe('asked 2 questions, 3 changes to review');
     expect(t({ stop: 'injection' })!.why).toMatch(/looked like an instruction/);
     expect(t({ state: 'done' })).toMatchObject({ notable: 'done', why: 'finished' });
     // A usage-cap stop on an assignment recorded before caps were removed reads as any other failure.
@@ -169,7 +170,7 @@ describe('in the page', () => {
     document.title = 'Toil UI';
     await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'investigate', adapter: 'codex' });
     await within(notices).findByText('Codex needs you', { selector: 'strong' }, { timeout: WINDOW_MS + 5000 });
-    expect(within(notices).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^Jira PAY-102 Store tokens in the vault: a change to apply$/)]);
+    expect(within(notices).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^PAY-102 Store tokens in the vault: a change to review$/)]);
     expect(document.title).toBe('(1) Toil UI');
     hidden.mockReturnValue('visible');
     document.dispatchEvent(new Event('visibilitychange'));
@@ -178,6 +179,51 @@ describe('in the page', () => {
     expect(notices.querySelectorAll('.notice')).toHaveLength(1);
     await userEvent.setup().click(within(notices).getByRole('button', { name: /^Dismiss/ }));
     expect(notices.querySelectorAll('.notice')).toHaveLength(0);
+  }, 20_000);
+
+  it('keeps every waiting notice in one bar: how many, the first two, how many more, and one Dismiss', async () => {
+    const tell: { current: ReturnType<typeof useNotify> } = { current: null };
+    const Probe = () => {
+      tell.current = useNotify();
+      return <Notices />;
+    };
+    render(
+      <NotifyProvider assignments={undefined} toilProject={null} mine={() => new Set()}>
+        <Probe />
+      </NotifyProvider>,
+    );
+    const bar = screen.getByRole('status', { name: 'Notifications' });
+    for (const id of ['a1', 'a2', 'a3']) {
+      act(() => tell.current!.report({ ...t({ id, state: 'needs-you', previous: 'working', questions: 1 })!, itemTitle: `Item ${id}` }, 'working'));
+      await waitFor(() => expect(bar.textContent).toMatch(id === 'a1' ? /needs you/ : new RegExp(`^${id.slice(1)} agents need you`)), { timeout: WINDOW_MS + 3000 });
+    }
+    expect(bar.querySelectorAll('.notice')).toHaveLength(1);
+    expect(within(bar).getAllByRole('listitem')).toHaveLength(3);
+    expect(bar.textContent).toContain('and 1 more in Notifications');
+    await userEvent.setup().click(within(bar).getByRole('button', { name: 'Dismiss 3 agents need you' }));
+    expect(bar.querySelectorAll('.notice')).toHaveLength(0);
+  }, 20_000);
+
+  it('takes a notice away once the item it is about is open, and leaves the others', async () => {
+    const tell: { current: ReturnType<typeof useNotify> } = { current: null };
+    const Probe = () => {
+      tell.current = useNotify();
+      return <Notices />;
+    };
+    const page = (open: string | null) => (
+      <NotifyProvider assignments={undefined} toilProject={null} open={open} mine={() => new Set()}>
+        <Probe />
+      </NotifyProvider>
+    );
+    const { rerender } = render(page(null));
+    const bar = screen.getByRole('status', { name: 'Notifications' });
+    for (const id of ['a1', 'a2']) act(() => tell.current!.report({ ...t({ id, state: 'needs-you', previous: 'working', questions: 1 })!, itemTitle: `Item ${id}` }, 'working'));
+    await waitFor(() => expect(bar.textContent).toMatch(/2 agents need you/), { timeout: WINDOW_MS + 3000 });
+    rerender(page('a1'));
+    await waitFor(() => expect(bar.textContent).not.toContain('Item a1'));
+    expect(bar.textContent).toContain('Item a2');
+    rerender(page('a2'));
+    await waitFor(() => expect(bar.querySelector('.notice')).toBeNull());
   }, 20_000);
 
   it('asks the browser for permission only once a person turns browser notifications on', async () => {

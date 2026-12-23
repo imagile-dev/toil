@@ -1,0 +1,40 @@
+---
+/**
+ * A piece of the site that comes alive (#697): a still picture that is complete on its own, and the words and controls that
+ * go with it in the slot (`over` is for what a page draws on the still itself). scripts/stage/engine.ts may lay a canvas over the still once the page is quiet; the still is hidden
+ * only when the first frame is on it (`data-live`), so nothing flickers or shifts, and where 3D never comes nobody can tell.
+ * The picture turns up to the meeting whether or not the presenter does.
+ */
+import { url } from '../lib/url';
+
+interface Props {
+  /** The scene in kit.bin. */
+  name: string;
+  /** The still's site-relative path, `/3d/gate.webp`. */
+  still: string;
+  alt: string;
+  width: number;
+  height: number;
+  loading?: 'lazy' | 'eager';
+  /** The widest it is shown, in CSS pixels. Left out, its own width. */
+  widest?: number;
+}
+const { name, still, alt, width, height, loading = 'lazy', widest = Astro.props.width } = Astro.props;
+---
+
+<figure class="stage" data-stage={name}>
+  <div class="stage__art" data-stage-art style={`aspect-ratio: ${width} / ${height}; max-width: ${widest}px`}>
+    <img class="stage__still" data-stage-still src={url(still)} alt={alt} width={width} height={height} loading={loading} decoding="async" />
+    <slot name="over" />
+  </div>
+  <slot />
+</figure>
+
+<style>
+  .stage { display: grid; gap: var(--space-sm); min-width: 0; margin: 0; }
+  .stage > :global(*) { min-width: 0; }
+  .stage__art { position: relative; width: 100%; margin-inline: auto; }
+  /* Transparent, not display: none, so a screen reader still has the picture's words and the box keeps its size. */
+  .stage__still { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .stage[data-live] .stage__still { opacity: 0; }
+</style>
