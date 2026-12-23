@@ -38,10 +38,10 @@ import { RefineTask } from './RefineTask.tsx';
 import type { ConfigApi } from '../../config.ts';
 import '../../assign/pictures.css';
 
-/** Working with no sandbox, in short: what the consent screen says in full before each run (#730). */
+/** Working with no sandbox, in short: what the consent screen says in full before it starts (#730). */
 const BARE_SHORT: ReadonlyArray<readonly [Reach, string]> = [['commands', 'It has no sandbox on this computer.'], ['everything', "Its file tools change files only in the task's own folder; its commands run as you and can read and change anything your account can, your sign-ins and Toil UI itself included."], ['asks', 'Each start asks first, and shows this again.']];
 
-/** The sandbox, in short: what the consent screen says in full before each run. */
+/** The sandbox, in short: what the consent screen says in full before it starts. */
 const SANDBOX_SHORT: ReadonlyArray<readonly [Reach, string]> = [['commands', 'It runs commands on this computer.'], ['folder', "It can change files only in the task's own folder."], ['network', 'It can use the network.']];
 
 /** What a switch lets an agent do, a line each with the consent screen's picture for it. `whole` is the consent screen's wording, on hover. */

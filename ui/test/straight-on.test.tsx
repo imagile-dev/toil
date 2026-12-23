@@ -159,6 +159,90 @@ describe('the queue, going straight on', () => {
     expect(h.queue.all().filter((x) => x.mode === 'implement')).toHaveLength(1);
   });
 
+  it('stops on a question a Plan leaves in its report, and not on what a Refine could not settle, whose plan is then taken up', async () => {
+    const h = harness();
+    const a = await h.start('plan', { then: ['implement'], consent: true });
+    await h.tick();
+    await h.end({ ...PLAN, questions: ['Which vault?'] });
+    expect(h.queue.all()).toHaveLength(1);
+    expect(heldLine(h.queue.get(a.id).held!)).toMatch(/It left a question for you/);
+    const r = harness();
+    const b = await r.start('refine', { withPlan: true, then: ['implement'], consent: true });
+    await r.tick();
+    await r.end({ ...PLAN, questions: ['Which vault?'] });
+    expect(r.queue.all().filter((x) => x.mode === 'implement')).toHaveLength(1);
+    expect(r.queue.get(b.id).state).toBe('done');
+  });
+
+  it('hands each step the plan the one before it worked from, unless a newer one was written', async () => {
+    const h = harness();
+    await h.start('plan', { then: ['implement', 'verify'], consent: true });
+    await h.tick();
+    await h.end(PLAN);
+    expect(h.runs.at(-1)!.ctx).toMatchObject({ assignment: { mode: 'implement' }, planned: { text: '# Plan' } });
+    await h.end({ ...PLAN, branch: BRANCH });
+    expect(h.runs.at(-1)!.ctx).toMatchObject({ assignment: { mode: 'verify' }, planned: { text: '# Plan' } });
+  });
+
+  it('drops the rest when a run fails, so trying again starts that step alone', async () => {
+    let fail = true;
+    const h = harness();
+    const run = h.queue['o'].runner.run;
+    h.queue['o'].runner.run = (ctx) => (fail ? Promise.reject(new Error('The model went away.')) : run(ctx));
+    const a = await h.start('plan', { then: ['implement'], consent: true });
+    await h.tick();
+    expect(h.queue.get(a.id)).toMatchObject({ state: 'failed' });
+    expect(h.queue.get(a.id).then).toBeUndefined();
+    fail = false;
+    h.queue.say(a.id, 'Try again.');
+    await h.tick();
+    await h.end(PLAN);
+    expect(h.queue.all()).toHaveLength(1);
+  });
+
+  it('starts nothing by itself when Toil UI opens again, a next step that was waiting for a slot included', async () => {
+    const keeper = memoryKeeper();
+    const h = harness({}, keeper);
+    const a = await h.start('plan', { then: ['implement'], consent: true });
+    await h.tick();
+    await h.end(PLAN);
+    const next = keeper.load().find((x) => x.follows === a.id)!;
+    keeper.save({ ...next, state: 'queued', waiting: 'slot', startedAt: null });
+    const again = harness({}, keeper);
+    await again.tick();
+    expect(again.runs).toHaveLength(0);
+    expect(again.queue.get(next.id)).toMatchObject({ state: 'failed', stop: { message: expect.stringMatching(/before this step could start/) } });
+  });
+
+  it('gives way to a step a person starts, or a message they send, while it is going on', async () => {
+    // The first check of the hand-over waits here, as a slow tracker read would.
+    let slow = false;
+    let release: () => void = () => undefined;
+    const h = harness({ settings: () => ({ concurrent: 2, timeLimitMinutes: 20 }), repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }], task: async () => (slow ? ((slow = false), new Promise<void>((r) => (release = r)).then(() => TASK)) : TASK) });
+    const a = await h.start('plan', { then: ['implement'], consent: true });
+    await h.tick();
+    slow = true;
+    await h.end(PLAN);
+    await h.start('implement', { consent: true });
+    release();
+    await h.tick();
+    expect(h.queue.all().filter((x) => x.mode === 'implement')).toHaveLength(1);
+    expect(heldLine(h.queue.get(a.id).held!)).toMatch(/already working in this item's folder/);
+
+    const m = harness({ settings: () => ({ concurrent: 2, timeLimitMinutes: 20 }), task: async () => (slow ? ((slow = false), new Promise<void>((r) => (release = r)).then(() => TASK)) : TASK) });
+    const b = await m.start('plan', { then: ['implement'], consent: true });
+    await m.tick();
+    slow = true;
+    await m.end(PLAN);
+    m.queue.say(b.id, 'Shorter, please.');
+    release();
+    await m.tick();
+    // The run that was started again is still one that can be stopped, and holds its slot.
+    expect(m.queue.get(b.id).state).toBe('working');
+    m.queue.cancel(b.id);
+    expect(m.queue.busy).toBe(true);
+  });
+
   it('stops after this step when a person says so, and when they stop the run', async () => {
     const h = harness();
     const a = await h.start('plan', { then: ['implement', 'verify'], consent: true });

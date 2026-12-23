@@ -168,6 +168,8 @@ export interface RunContext {
   worktree?(w: TaskWorktree): void;
   /** Plan: the rewrite the newest Refine of the item proposed, so the plan builds on it instead of drafting criteria again. */
   refined?: string | null;
+  /** Implement and verify, gone straight on to: the plan the run before them wrote or was given, which may not be where plans are kept yet. */
+  planned?: Plan | null;
   /** What the person writes to the agent while it works; what already waits is what this run was started to do. */
   inbox?: InboxReader;
 }
@@ -344,6 +346,12 @@ export class AssignmentQueue {
       if (r.then?.length && (r.state === 'done' || (r.state === 'needs-you' && !(r.ask && !r.ask.answer) && !(r.interview && !r.interview.answers)))) {
         r.held = { step: r.then[0]!, why: 'Toil UI stopped before it could go on.', at: o.now() };
         delete r.then;
+        o.keeper.save(r);
+      }
+      // A step that was next in line, never started: the person who chose it isn't there to see it begin, so it waits for a new start.
+      if (r.state === 'queued' && r.follows && !r.startedAt) {
+        this.stopped(r, { reason: 'interrupted', message: 'Toil UI stopped before this step could start.', fix: 'Start the step again when you are ready.' }, false);
+        r.endedAt = o.now();
         o.keeper.save(r);
       }
       // A rules check that was under way when Toil UI stopped never came back: it says so, and can be asked for again.
@@ -618,6 +626,7 @@ export class AssignmentQueue {
     const blocked = (await this.ahead(req.toilProject, item, req.mode, then, repo))[0];
     if (blocked) throw new AssignError(blocked.text, blocked.fix ?? 'Settle it, then start the step again.', 409);
     const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true, undefined, withPlan, req.adapter);
+    this.folderFree({ id: '', toilProject: req.toilProject, item: item.id, mode: req.mode }, 'start this step');
     const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(code ? { consent: { at: this.o.now() } } : {}), ...(then.length ? { then } : {}) });
     this.supersede(this.records.get(record.id)!);
     this.pump();
@@ -682,6 +691,8 @@ export class AssignmentQueue {
     const stop = (why: string) => this.heldAt(r, step, why);
     if (r.stop) return stop(r.stop.message);
     if (r.summary && r.summary.outcome !== 'done') return stop(`The agent said ${stepWord(r.mode)} ${r.summary.outcome === 'partial' ? 'is only partly done' : 'could not finish'}.`);
+    // What a Refine couldn't settle is still unknown, and asks nobody; a question any other step left is for the person.
+    if (r.mode !== 'refine' && r.questions.length) return stop(`It left ${r.questions.length === 1 ? 'a question' : `${r.questions.length} questions`} for you.`);
     if (step === 'implement' && !r.plan?.text) return stop('No plan was written to build from.');
     if (step === 'verify' && !r.branch?.files.length && !r.branch?.commits?.length) return stop(`${stepWord(r.mode)} changed no file, so there is nothing to verify.`);
     try {
@@ -691,13 +702,22 @@ export class AssignmentQueue {
       const findings = await this.ready(r.toilProject, item, step, r.repo, Boolean(r.consent), r.id, undefined, adapter);
       // Held, or asked for a change, while that was checked: the person got there first.
       if (r.then?.[0] !== step || r.state === 'queued' || r.state === 'working') return;
+      // Looked at again with nothing awaited after it: a person may have started a step in this folder meanwhile.
+      this.folderFree({ id: r.id, toilProject: r.toilProject, item: r.item, mode: step }, 'start this step');
       delete r.then;
       const next = this.create({ toilProject: r.toilProject, item, mode: step, adapter, waiting: 'slot', repo: r.repo, findings, follows: r.id, ...(r.consent ? { consent: r.consent } : {}), ...(rest.length ? { then: rest } : {}) });
       this.note(r, 'note', `Went straight on to ${stepWord(step)}, ${next.id}, as the person chose when they started it.`);
       this.save(r, 'proposal', r.state, `Went straight on to ${stepWord(step)}.`);
+      this.supersede(next);
     } catch (e) {
       stop(e instanceof AssignError ? `${e.message} ${e.fix}` : e instanceof Error ? e.message : String(e));
     }
+  }
+
+  /** The plan a run that went straight on works from, unless a newer one has been written since. */
+  private plannedFor(r: AssignmentRecord): Plan | null {
+    const newer = [...this.records.values()].some((x) => x.toilProject === r.toilProject && x.item === r.item && writesPlan(x) && x.plan?.text && x.createdAt > r.createdAt);
+    return newer ? null : (this.records.get(r.follows!)?.plan ?? null);
   }
 
   /** Ends a straight run short of a step, keeping why, so its card says it rather than just not going on. */
@@ -719,6 +739,7 @@ export class AssignmentQueue {
     // The repository the person picked on the Start form, where the run named none.
     r.repo = await this.repoOf(r.toilProject, r.mode, r.repo ?? repo, Boolean(r.rules?.length), r.withPlan);
     r.findings = await this.ready(r.toilProject, this.item(r.toilProject, r.item), r.mode, r.repo, consent === true, r.id, r.withPlan, chosen);
+    this.folderFree(r, 'press Start again');
     if (worksInCode(r.mode)) r.consent = { at: this.o.now() };
     r.adapter = chosen;
     r.waiting = 'slot';
@@ -832,7 +853,7 @@ export class AssignmentQueue {
   }
 
   /** One agent at a time in a task's folder: two would write over each other. */
-  private folderFree(r: AssignmentRecord, then: string) {
+  private folderFree(r: Pick<AssignmentRecord, 'id' | 'toilProject' | 'item' | 'mode'>, then: string) {
     if (!worksInCode(r.mode)) return;
     const other = [...this.records.values()].find((x) => x.id !== r.id && x.toilProject === r.toilProject && x.item === r.item && worksInCode(x.mode) && (x.state === 'working' || x.state === 'queued'));
     if (other) throw new AssignError(`An agent is already working in this item's folder (${stepWord(other.mode)}).`, `Wait for it to finish, or stop it from its card, then ${then}.`, 409);
@@ -879,6 +900,9 @@ export class AssignmentQueue {
    * A change to the code that had started is left failed, since its folder may hold half of it.
    */
   private stopped(r: AssignmentRecord, stop: Stop, started: boolean) {
+    // A run that failed goes no further, on a retry either: that starts this step alone, as a stop does.
+    if (r.then?.length) this.note(r, 'note', `It won't go on to ${stepsNamed(r.then)}: this run stopped short.`);
+    delete r.then;
     const from = r.changing?.from;
     r.changing = null;
     r.waiting = null;
@@ -1432,6 +1456,7 @@ export class AssignmentQueue {
         found: (findings) => void (r.findings = findings),
         worktree: (w) => void ((r.worktree = w), this.o.keeper.save(r)),
         ...(r.mode === 'plan' ? { refined: this.refinedText(r) } : {}),
+        ...(r.follows && worksInCode(r.mode) ? { planned: this.plannedFor(r) } : {}),
       });
       // Stopped while it went on to a message, with an answer from before it: that answer stands, unless a newer run took its place.
       if (controller.signal.aborted && (!result.undone || controller.signal.reason instanceof Replaced)) throw controller.signal.reason;
@@ -1477,7 +1502,7 @@ export class AssignmentQueue {
       }
       // The rewrite is checked against the ticket rules as soon as it is ready, before anyone applies it; the run has ended either way.
       if (fresh && this.o.checkRewrite) void this.checkRules(r);
-      // Before the slot is given up, so the next step isn't started by a person as well while it is being made.
+      // Before the slot is given up, so nothing else in the queue starts between two steps of one yes.
       await this.goOn(r);
     } catch (e) {
       const why = controller.signal.aborted ? controller.signal.reason : null;
@@ -1496,7 +1521,8 @@ export class AssignmentQueue {
       this.halt(r, stop, true);
     } finally {
       clearTimer(timer);
-      this.running.delete(r.id);
+      // A message sent while it was going on may have started this same run again: the slot is that run's then.
+      if (this.running.get(r.id) === controller) this.running.delete(r.id);
       this.pump();
     }
   }

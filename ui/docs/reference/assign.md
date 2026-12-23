@@ -253,14 +253,18 @@ and Plan and then a stop, or a stop before Verify alone.
   own time limit, card and drawer (Refine and Plan share one). A run says what it goes on to,
   and **Stop after this step** ends it there. Pressing **Stop** ends all of it.
 - **It still stops when it should**: for a question, and it goes on once your answer has been
-  worked in; when a step fails, or says it is only partly done; when there is no plan to
+  worked in; when a Plan or Implement leaves questions in its report (what a Refine lists as
+  **Still unknown** asks nothing, so it goes on); when a step fails, and trying it again then
+  starts that step alone; when it says it is only partly done; when there is no plan to
   build from, or no change to verify; and when something found before the next step would stop
   any start (another agent on the item, the switch turned off since). The run then says
-  **Stopped before Implement**, and why. Closing Toil UI between two steps stops it too.
+  **Stopped before Implement**, and why. Closing Toil UI between two steps stops it too, a
+  next step still waiting for a free slot included.
 - **It skips the wait, never an approval.** A rewrite, a plan for the work item and any other
   change to the tracker still wait for **Apply**, and the finished change for **Commit** and
   **Push**. So a run that went from Refine to Verify leaves you the rewrite and the change to
-  read together. The plan is written from the refined text whether or not you have applied it.
+  read together. The plan is written from the refined text whether or not you have applied it, and Implement
+  builds from that plan, not an older one still on the work item.
 
 ## What Toil UI checks before a run
 

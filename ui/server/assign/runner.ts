@@ -244,7 +244,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       const choice = o.host.adapterChoices().find((c) => c.name === adapter);
       const bare = code && choice?.sandbox != null && choice.bare != null;
       if (bare && !task?.bare) throw new RunStopped('error', `${choice!.label} has no sandbox on this computer, and working without one is off for ${a.toilProject}.`, bareFix(choice!.label, a.toilProject));
-      if (code && !a.consent) throw new RunStopped('error', `${stepWord(a.mode)} needs your yes on its own screen before each run.`, 'Start the step from its card on the board.');
+      if (code && !a.consent) throw new RunStopped('error', `${stepWord(a.mode)} needs your yes on the screen before it starts.`, 'Start the step from its card on the board.');
 
       // toil's live reads for this run carry the assignment as their actor in the audit log.
       const execute: Execute = (command, input, options) => o.execute(command, input, { ...options, actor });
@@ -294,7 +294,9 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       let planNote: string | null = null;
       let unread: string | null = null;
       if (code) {
-        const found = await findPlan({ storage, dataDir: o.dataDir, toilProject: a.toilProject, item, date, worktree: tree?.folder ?? null, run, own: () => o.ownPlan?.(a.toilProject, item.id) ?? null });
+        // Gone straight on to: the plan just written may still wait for a press to reach the item, where an older one could be.
+        const handed = ctx.planned?.text && (storage === 'item' || ctx.planned.waiting) ? { plan: ctx.planned, note: null } : null;
+        const found = handed ?? await findPlan({ storage, dataDir: o.dataDir, toilProject: a.toilProject, item, date, worktree: tree?.folder ?? null, run, own: () => o.ownPlan?.(a.toilProject, item.id) ?? null });
         plan = found.plan;
         planNote = found.note ?? (found.plan ? null : `none was found ${storagePlace(storage, item)}.`);
         unread = found.plan ? null : (found.note ?? null);

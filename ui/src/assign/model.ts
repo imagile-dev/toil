@@ -86,12 +86,12 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
   implement: {
     label: 'Implement',
     does: "Builds the item from its latest plan in a git worktree of its own, on the branch toil/<key>, and runs the project's build and tests with its own tools.",
-    changes: 'Only that worktree; the screen before each run says what its commands can reach. Committing, pushing and opening a code review wait for your press.',
+    changes: 'Only that worktree; the screen before it starts says what its commands can reach. Committing, pushing and opening a code review wait for your press.',
   },
   verify: {
     label: 'Verify',
     does: 'Builds, tests and tries out what the branch holds, in the same worktree, and reports what it found and what to check by hand.',
-    changes: 'Only that worktree; the screen before each run says what its commands can reach. It is asked to change no source file.',
+    changes: 'Only that worktree; the screen before it starts says what its commands can reach. It is asked to change no source file.',
   },
 };
 
@@ -118,12 +118,12 @@ const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: str
   implement: {
     label: 'Implement',
     does: "Builds the item from its latest plan in a separate copy of the Toil project's code, on a branch of its own, and runs the project's build and tests itself.",
-    changes: 'Only that copy; the screen before each run says what its commands can reach. Committing, pushing and opening a code review each wait for your press.',
+    changes: 'Only that copy; the screen before it starts says what its commands can reach. Committing, pushing and opening a code review each wait for your press.',
   },
   verify: {
     label: 'Verify',
     does: 'Builds, tests and tries out what the branch holds, in the same copy, and says what it found and what to check by hand.',
-    changes: 'Only that copy; the screen before each run says what its commands can reach. It is asked to change no source file.',
+    changes: 'Only that copy; the screen before it starts says what its commands can reach. It is asked to change no source file.',
   },
 };
 

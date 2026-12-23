@@ -26,7 +26,13 @@ What the agent decided by default:
   start, where the yes is.
 - **It holds, with the reason on the card,** on a question (then resumes after the answer), a
   failure, an outcome that isn't done, no plan, no change, or any finding that stops a start.
-  A restart of Toil UI between steps holds too: nothing starts by itself when it opens.
+  A restart of Toil UI between steps holds too, a next step still waiting for a slot included.
+- **Questions a Plan or Implement leaves in its report hold it; a Refine's "Still unknown" doesn't.**
+  The first ask the person something. The second is a list of gaps that, by Refine's own rules, asks
+  nobody, and nearly every thin item has one, so holding on it would make the first switch useless.
+- **A run that fails drops the rest.** Trying it again starts that step alone, as stopping it does.
+- **The next step gets the plan the last one wrote**, handed over directly when it isn't in place yet,
+  so an older plan on the work item is never built instead.
 - **A rewrite nobody applied doesn't hold it.** The plan is written from the refined text, so
   the build doesn't depend on the tracker, and the proposal waits as it always does.
 - **"Start every ready item" stays Plan only.** One press over many items isn't a yes for each
