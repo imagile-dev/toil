@@ -66,7 +66,7 @@ subscription. Set one up under **Settings, AI agent**.
   how to build it, **Implement** changes the code and **Verify** checks the change.
 
 Implement and Verify run your project's own commands on this computer, so they are off until you
-turn them on for a Toil project, and each run asks for your yes. They work in a separate copy of
+turn them on for a Toil project, and starting them asks for your yes. They work in a separate copy of
 the code, never in your own folder. [Agents on the board](https://imagile-dev.github.io/toil/docs/agents/)
 shows the whole path in pictures.
 

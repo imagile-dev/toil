@@ -492,8 +492,8 @@ describe('the assign form', () => {
     expect([...dialog.querySelectorAll('[data-agent-choice]')].map((c) => c.querySelector('[data-crew]')!.getAttribute('data-crew'))).toEqual(['claude', 'copilot', 'codex']);
     expect(dialog.querySelector('[data-step-choice="implement"] [data-step-done]')!.textContent).toBe('Waiting on your answer');
     await userEvent.click(within(steps).getByRole('radio', { name: /^Refine/ }));
-    // Refine goes on to the plan unless this run says otherwise (principle 13: the default is on, and changeable here).
-    expect((within(dialog).getByRole('checkbox', { name: 'Also write the build plan (this run only)' }) as HTMLInputElement).checked).toBe(true);
+    // Every step stops for a person until they say otherwise, so each switch between them starts off.
+    expect([...dialog.querySelectorAll('[data-route-join]')].map((j) => j.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
     // PAY-103 waits on PAY-102, which isn't done.
     const found = await waitFor(() => {
       const f = dialog.querySelector<HTMLElement>('[data-finding="blocked"]');
@@ -735,8 +735,8 @@ describe("a toil project's agent settings", () => {
       ...base,
       list: async (d) => ({ ...(await base.list(d)), task: { ...task, storage: task.planStorage ?? 'repo' } }),
       saveTask: async (_p, change) => {
-        saved.push(change);
-        task = { ...task, ...change, ...(change.instructions !== undefined ? { instructionsAt: '2026-12-14T09:00:00.000Z' } : {}) };
+        saved.push(change as Partial<TaskSettings>);
+        task = { ...task, ...(change as Partial<TaskSettings>), ...(change.instructions !== undefined ? { instructionsAt: '2026-12-14T09:00:00.000Z' } : {}) };
         return task;
       },
       draftInstructions: async (_p, adapter) => ({ text: `Build: npm run build (drafted by ${adapter})`, from: ['README.md', 'package.json'] }),
@@ -754,7 +754,7 @@ describe("a toil project's agent settings", () => {
     expect(sandbox.checked).toBe(false);
     await user.click(sandbox);
     await waitFor(() => expect(saved).toEqual([{ sandbox: true }]));
-    await within(part).findByText(/Each run still asks first\./);
+    await within(part).findByText(/Each start still asks first\./);
     await user.click(within(part).getByRole('radio', { name: /^Private to Toil UI/ }));
     await waitFor(() => expect(saved[1]).toEqual({ planStorage: 'private' }));
     // A draft is the agent's, and stays a draft: it names what it was written from and that it isn't saved.
@@ -828,7 +828,7 @@ describe("a toil project's agent settings", () => {
     const api: AssignmentsApi = {
       ...base,
       list: async (d) => ({ ...(await base.list(d)), task: { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, storage: 'repo' as const } }),
-      saveTask: async (_p, change) => ({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, ...change }),
+      saveTask: async (_p, change) => ({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, ...(change as Partial<TaskSettings>) }),
       draftInstructions: (_p, adapter) => (drafted.push(adapter), new Promise((done) => (land = (text) => done({ text, from: [] })))),
     };
     await open('#/settings/projects/card-payments/agents', { assignments: api });

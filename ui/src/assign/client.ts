@@ -8,7 +8,7 @@
 
 import { AnswerError, type ServerInfo } from '../server-client.ts';
 import type { AnswerUsage } from '../model-usage.ts';
-import type { AssignAdapter, Assignment, AssignmentEvent, AssignmentList, AssignmentRecord, AssignmentsApi, AssignSettings, Finding, TaskSettings } from './model.ts';
+import type { AssignAdapter, Assignment, AssignmentEvent, AssignmentList, AssignmentRecord, AssignmentsApi, AssignSettings, Finding, TaskChange, TaskSettings } from './model.ts';
 
 async function failure(res: Response, what: string): Promise<Error> {
   try {
@@ -48,6 +48,7 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
     keepPlan: (id) => call<Assignment>('assignments/keep-plan', 'Keeping the plan', { id }),
     commit: (id) => call<Assignment>('assignments/commit', 'Committing the change', { id }),
     push: (id) => call<Assignment>('assignments/push', 'Pushing the branch', { id }),
+    hold: (id) => call<Assignment>('assignments/hold', 'Having it stop after this step', { id }),
     cancel: (id) => call<Assignment>('assignments/cancel', 'Stopping the run', { id }),
     apply: (id, proposal) => call<Assignment>('assignments/apply', 'Applying the proposal', { id, proposal }),
     dismiss: (id, proposal) => call<Assignment>('assignments/dismiss', 'Dismissing the proposal', { id, proposal }),
@@ -80,7 +81,7 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
       ? {}
       : {
           saveSettings: (settings: AssignSettings) => call<AssignSettings>('assignments/settings', 'Saving the limits', { concurrent: settings.concurrent, timeLimitMinutes: settings.timeLimitMinutes }),
-          saveTask: (toilProject: string, settings: Partial<TaskSettings>) => call<TaskSettings>('assignments/task', 'Saving the Toil project\'s agent settings', { toilProject, ...settings }),
+          saveTask: (toilProject: string, settings: TaskChange) => call<TaskSettings>('assignments/task', 'Saving the Toil project\'s agent settings', { toilProject, ...settings }),
           moveTask: (toilProject: string) => call<TaskSettings>('assignments/task/move', 'Moving the settings to toil', { toilProject }),
           draftInstructions: (toilProject: string, adapter: AssignAdapter) => call<{ text: string; from: string[] }>('assignments/instructions/draft', 'Drafting the project instructions', { toilProject, adapter }),
         }),

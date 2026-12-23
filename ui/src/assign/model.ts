@@ -284,7 +284,39 @@ export interface RefineSettings {
   /** Whether a Refine goes on to the plan in the same run, unless the person changes it for one run. */
   withPlan: boolean;
 }
-export const DEFAULT_REFINE: RefineSettings = { guide: null, withPlan: true };
+export const DEFAULT_REFINE: RefineSettings = { guide: null, withPlan: false };
+
+/**
+ * Which steps go straight on to the next instead of stopping for a person (the maintainer's call, 2026-12-23), each named by
+ * the step that hands over. Refine's is `RefineSettings.withPlan`, one setting under one name. Every one is off until a
+ * person turns it on, and each is only what they prefer: the yes a run in the code needs is given when it starts.
+ */
+export type GoOn = Record<Handover, boolean>;
+export const HANDOVERS = ['refine', 'plan', 'implement'] as const;
+export type Handover = (typeof HANDOVERS)[number];
+
+/** The step after one, or null after the last and for an investigation, which is no step. */
+export const stepAfter = (mode: AssignMode): Step | null => {
+  const i = (STEPS as readonly AssignMode[]).indexOf(mode);
+  return i < 0 ? null : (STEPS[i + 1] ?? null);
+};
+
+/** The steps that follow `mode` with no stop between them: up to the first one that waits for a person. */
+export function straightOn(mode: AssignMode, goOn: GoOn): Step[] {
+  const out: Step[] = [];
+  let at: AssignMode = mode;
+  for (let next = stepAfter(at); next !== null && goOn[at as Handover]; next = stepAfter(at)) {
+    out.push(next);
+    at = next;
+  }
+  return out;
+}
+
+/** Steps in a sentence: "Plan, Implement and Verify". */
+export const stepsNamed = (steps: readonly AssignMode[], word: (m: AssignMode) => string = stepWord): string => {
+  const w = steps.map(word);
+  return w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} and ${w.at(-1)}`;
+};
 
 /**
  * A step setting a person saved in Toil UI's own data folder before toil kept them in the toil project (`steps`,
@@ -319,17 +351,24 @@ export interface TaskSettings {
   instructionsAt: string | null;
   /** How items are refined; absent from a server older than Refine, which reads as the defaults. */
   refine?: RefineSettings;
+  /** Whether Plan and Implement go straight on to the next step; absent from an older server, which reads as neither. Refine's is `refine.withPlan`. */
+  goOn?: Omit<GoOn, 'refine'>;
   /** The label the Backlog's Ready check hands an item back with (src/model/refine-label.ts); absent or null, `to-refine`. */
   refineLabel?: string | null;
   /** Settings Toil UI kept before toil did, that the toil project doesn't hold yet; absent when there are none. */
   waiting?: OldStepSettings;
 }
+/** What a page saves: only what changed, down to one of Refine's settings or one step's switch. */
+export type TaskChange = Partial<Omit<TaskSettings, 'refine' | 'goOn'>> & { refine?: Partial<RefineSettings>; goOn?: Partial<Omit<GoOn, 'refine'>> };
 export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE };
 /** A toil project's Refine settings, or the defaults where nobody has saved any (or the server is older than Refine). */
 export const refineOf = (task: Pick<TaskSettings, 'refine'> | null | undefined): RefineSettings => {
   const c = task?.refine;
   return { guide: c?.guide ?? DEFAULT_REFINE.guide, withPlan: c?.withPlan ?? DEFAULT_REFINE.withPlan };
 };
+
+/** Which steps this toil project sends straight on, Refine's included; none where nobody has said. */
+export const goOnOf = (task: Pick<TaskSettings, 'refine' | 'goOn'> | null | undefined): GoOn => ({ refine: refineOf(task).withPlan, plan: task?.goOn?.plan === true, implement: task?.goOn?.implement === true });
 
 /** One plan of one item: where it is kept, and its text as Toil UI last read or wrote it. */
 export interface Plan {
@@ -573,8 +612,17 @@ export interface Assignment {
   planUnread?: string | null;
   /** The task's worktree, once it is made. */
   worktree?: TaskWorktree | null;
-  /** A person pressed the sandbox consent for this run. */
+  /** A person pressed the sandbox consent: for this run, and for every step it goes straight on to (`then`). */
   consent?: { at: string } | null;
+  /**
+   * The steps this run goes straight on to once it ends well, in order, as the person chose when they started it. What is
+   * left moves to the next step's run with their yes. Absent or empty, the run stops for them.
+   */
+  then?: Step[];
+  /** Why it didn't go on to the next of those steps, where it stopped short of one. */
+  held?: { step: Step; why: string; at: string } | null;
+  /** The run this one went straight on from. */
+  follows?: string | null;
   /** How many agent runs it has had: more than one after an answered question. */
   runs?: number;
   /** What a person wrote to the agent, oldest first: while it worked, or to ask a finished run for a change. */
@@ -697,6 +745,8 @@ export interface AssignRequest {
   consent?: boolean;
   /** Refine: go on to the plan in the same run, for this run; absent, the toil project's setting decides. */
   withPlan?: boolean;
+  /** The steps to go straight on to afterwards, in order and with none left out. One yes (`consent`) covers them all. */
+  then?: Step[];
 }
 
 /** The page's side: the server's routes, or the preview's sample. Every method throws with a message the page shows. */
@@ -711,7 +761,7 @@ export interface AssignmentsApi {
   start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment>;
   /** What Toil UI finds before a run of this step on this item would start (#697). Absent where nothing checks. */
   /** `except` is the run being started, which is not "another agent" on its own item. */
-  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'withPlan'>, except?: string): Promise<Finding[]>;
+  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'withPlan' | 'then'>, except?: string): Promise<Finding[]>;
   /** Answers the question a run stopped on; the run starts again with it. */
   answer?(id: string, text: string): Promise<Assignment>;
   /** Answers a Refine's interview, one answer a question; the run starts again with them. */
@@ -730,12 +780,14 @@ export interface AssignmentsApi {
   /** Pushes the task's branch to the remote the card shows. */
   push?(id: string): Promise<Assignment>;
   /** Saves a toil project's agent settings: the sandbox in Toil UI, the rest in the toil project through toil. */
-  saveTask?(toilProject: string, settings: Partial<TaskSettings>): Promise<TaskSettings>;
+  saveTask?(toilProject: string, settings: TaskChange): Promise<TaskSettings>;
   /** Moves the settings Toil UI kept before toil did (`waiting`) into the toil project, on a person's press. */
   moveTask?(toilProject: string): Promise<TaskSettings>;
   /** Has an agent draft project instructions from the toil project's code; a person reads, edits and saves them. */
   draftInstructions?(toilProject: string, adapter: AssignAdapter): Promise<{ text: string; from: string[] }>;
   cancel(id: string): Promise<Assignment>;
+  /** Has a run stop for the person when its step ends, instead of going straight on. Absent on an older server. */
+  hold?(id: string): Promise<Assignment>;
   /** Runs one proposal's toil command through the write gate. */
   apply(id: string, proposal: string): Promise<Assignment>;
   dismiss(id: string, proposal: string): Promise<Assignment>;

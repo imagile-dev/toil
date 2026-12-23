@@ -19,7 +19,7 @@ beforeEach(() => {
 
 /** A Refine of PAY-107 in the sample, run until it stops on its questions. */
 async function interviewing(api: AssignmentsApi): Promise<Assignment> {
-  const a = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+  const a = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex', withPlan: true });
   for (let i = 0; i < 200; i++) {
     const now = await api.get(a.id);
     if (now.interview) return now;
@@ -155,7 +155,7 @@ describe('the start dialog, opened on a step', () => {
     expect(step.textContent).not.toContain('Checks the item against your ticket rules first.');
     expect(step.textContent).not.toContain('Nothing directly');
     expect(within(step).getByRole('button', { name: 'About Refine' })).toBeTruthy();
-    expect((within(dialog).getByRole('checkbox', { name: 'Also write the build plan (this run only)' }) as HTMLInputElement).checked).toBe(true);
+    expect(within(dialog).getByRole('group', { name: 'When it stops for you' }).textContent).toContain('Stops for you after each step.');
     expect(dialog.querySelector('[data-assign-agent="codex"] [data-crew="codex"]')).not.toBeNull();
     expect(within(dialog).queryByRole('radiogroup')).toBeNull();
     expect(within(dialog).getByRole('button', { name: /^Start/ })).toBeTruthy();
@@ -189,7 +189,9 @@ describe('How items are refined, in settings', () => {
       expect(p).not.toBeNull();
       return p!;
     }, { timeout: 4000 });
-    expect((within(part).getByRole('checkbox', { name: 'Also write the build plan' }) as HTMLInputElement).checked).toBe(true);
+    // Going on to the plan is a switch between the steps, on this page once and not here as well.
+    expect(within(part).queryByRole('checkbox', { name: /build plan/ })).toBeNull();
+    expect(document.querySelector('[data-agent-route] [data-route-join="refine"]')!.getAttribute('aria-pressed')).toBe('false');
     // No formats or always-ask questions of its own: the ticket rules are the one definition of a ready item.
     expect(within(part).queryAllByRole('radio')).toHaveLength(0);
     expect(within(part).queryByRole('textbox', { name: 'Questions we always ask' })).toBeNull();
@@ -204,10 +206,8 @@ describe('How items are refined, in settings', () => {
     expect(within(holds).getByRole('link', { name: 'Add a rule' }).getAttribute('href')).toBe('#/settings/rules/card-payments/+add');
     expect((within(part).getByRole('textbox', { name: 'How we like items written' }) as HTMLTextAreaElement).placeholder).toBe('Always name the customer. Keep criteria to five or fewer.');
     const preview = () => part.querySelector('[data-refine-preview] pre')!.textContent!;
-    // The preview carries the Toil project's own rules, fenced as data, and the plan block.
+    // The preview carries the Toil project's own rules, fenced as data, and stops before the plan, as Refine does by default.
     await waitFor(() => expect(preview()).toContain('Acceptance criteria as a checklist'));
-    expect(preview()).toContain('```plan');
-    await userEvent.click(within(part).getByRole('checkbox', { name: 'Also write the build plan' }));
     await userEvent.type(within(part).getByRole('textbox', { name: 'How we like items written' }), 'Name the market.');
     expect(preview()).toContain("Don't write a plan");
     expect(preview()).toContain('Name the market.');

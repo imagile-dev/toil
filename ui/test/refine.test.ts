@@ -231,7 +231,7 @@ describe("Refine's prompt", () => {
 describe('the sample runs Refine end to end', () => {
   it('interviews once on the missed rules, then proposes one rewrite in their form, checked against them, and the plan', async () => {
     const api = fixtureAssignments({ delay: 0 });
-    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex' });
+    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex', withPlan: true });
     expect(stepLabel(a, true)).toBe('Refine and plan');
     const waitFor = async (test: (x: Assignment) => boolean) => {
       for (let i = 0; i < 200; i++) {

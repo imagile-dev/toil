@@ -207,10 +207,12 @@ The request it sent was
   for a coding agent following toil's step pages (`workflows/README.md`, **Steps**):
   `{ "planStorage": "repo", "instructions": "<how to build, test, lint and try it>",
   "instructionsAt": "<when saved>", "refine": { "guide": "<how items are refined>", "withPlan":
-  true, "label": "to-refine" } }`. `planStorage` is `repo`, `item` or `private` (absent, `repo`
+  true, "label": "to-refine" }, "plan": { "withImplement": true }, "implement": { "withVerify":
+  true } }`. `planStorage` is `repo`, `item` or `private` (absent, `repo`
   with exactly one repository, else `item`); the instructions are at most 8000 characters and
-  the guide 4000, never shaped like a credential; Refine goes on to plan unless `withPlan` is
-  false; the label defaults to `to-refine`. It holds no connection, host or `writes`. The
+  the guide 4000, never shaped like a credential; each step stops for a person unless
+  `refine.withPlan`, `plan.withImplement` or `implement.withVerify` is true, which sends that
+  step straight on to the next (`workflows/README.md`, **Going straight on**); the label defaults to `to-refine`. It holds no connection, host or `writes`. The
   project instructions and the Refine guide reach an agent as its instructions wherever the
   toil project came from, a checked-in one included, as a repository's own notes for agents
   do; they bring no tool, write or permission. Read them with `toil projects show
@@ -219,7 +221,8 @@ The request it sent was
   `projects import` of a toil project with `steps` is refused for the same reason): `--instructions` or
   `--refine-guide` chooses a text, given with `--input-file <file>` or `--text`, or removed
   with `--clear`; `--plan-storage <repo|item|private|default>`, `--refine-with-plan
-  <true|false>` and `--refine-label <label>` set the rest. `toil projects steps plan
+  <true|false>`, `--plan-with-implement <true|false>`, `--implement-with-verify <true|false>`
+  and `--refine-label <label>` set the rest. `toil projects steps plan
   <toil-project> --item <key>` says where one item's plan goes and is found: its task branch,
   the file in the repository, today's attachment name, the first line of a GitHub comment, and
   the longest plan kept, as Toil UI names them.

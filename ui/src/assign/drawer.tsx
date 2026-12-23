@@ -67,7 +67,7 @@ import { matches, typingIn } from "../shortcuts.ts";
 import { motionWelcome } from "../motion.ts";
 import { useKeptFocus } from "../pressing.ts";
 import type { DrawerPress } from "../format.ts";
-import { WORDS, nextStep, stepLabel } from "./card.ts";
+import { WORDS, heldLine, nextStep, stepLabel } from "./card.ts";
 import { DrawerJourney } from "./journey-strip.tsx";
 import {
   clock,
@@ -95,6 +95,7 @@ import {
   runMs,
   runText,
   sayTo,
+  stepsNamed,
   worksInCode,
   writesPlan,
   type Assignment,
@@ -118,6 +119,7 @@ import {
 } from "./views.tsx";
 import { homeText } from "../home-path.ts";
 import "./assign.css";
+import "./step-route.css";
 
 const when = (iso: string | null) => (iso ? dateTime(iso) : "not yet");
 /** What came of a press, and which control it belongs beside: `head` for the drawer's own actions, else the part's name. */
@@ -787,6 +789,38 @@ function Loaded({
           </p>
         )}
 
+        {/* How far it goes without the person, and the way to change their mind while it is still going. */}
+        {a.then?.length && a.state !== "failed" ? (
+          <div className="agent-onward" data-agent-then={a.then.join(" ")}>
+            <span>
+              Then straight on to{" "}
+              <strong>
+                {stepsNamed(a.then, (m) => modeInfo(m, plain.on).label)}
+              </strong>
+              .
+            </span>
+            {api.hold && (
+              <Button
+                className="btn btn--sm"
+                onPress={() =>
+                  act("head", "It stops for you after this step.", () =>
+                    api.hold!(a.id),
+                  )
+                }
+                isDisabled={busy}
+                data-agent-hold=""
+              >
+                Stop after this step
+              </Button>
+            )}
+          </div>
+        ) : null}
+        {a.held && (
+          <p role="note" className="assign-warn" data-agent-held={a.held.step}>
+            {homeText(heldLine(a.held))}
+          </p>
+        )}
+
         {planned && (
           <p className="assign-lead" data-already-planned={planned.id}>
             {planned.mode === "refine"
@@ -1245,7 +1279,7 @@ function Loaded({
             )}
             {a.consent && (
               <p className="note">
-                You agreed to this run {dateTime(a.consent.at)}, on the screen that said what its commands could reach.
+                You agreed to {a.follows ? "this run and the ones before it" : "this run"} {dateTime(a.consent.at)}, on the screen that said what its commands could reach.
               </p>
             )}
             {a.findings && a.findings.length > 0 && !inRun && (

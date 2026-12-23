@@ -26,6 +26,9 @@ export function stepsOf(shown: unknown): StepsSettings {
   const tp = isRecord(shown) && isRecord(shown.toilProject) ? shown.toilProject : null;
   const s = tp && isRecord(tp.steps) ? tp.steps : {};
   const r = isRecord(s.refine) ? s.refine : {};
+  const on = (step: unknown, key: string) => (isRecord(step) && typeof step[key] === 'boolean' ? (step[key] as boolean) : undefined);
+  const withImplement = on(s.plan, 'withImplement');
+  const withVerify = on(s.implement, 'withVerify');
   const refine = {
     ...(text(r.guide) ? { guide: text(r.guide)! } : {}),
     ...(typeof r.withPlan === 'boolean' ? { withPlan: r.withPlan } : {}),
@@ -36,6 +39,8 @@ export function stepsOf(shown: unknown): StepsSettings {
     ...(text(s.instructions) ? { instructions: text(s.instructions)! } : {}),
     ...(text(s.instructions) && typeof s.instructionsAt === 'string' ? { instructionsAt: s.instructionsAt } : {}),
     ...(Object.keys(refine).length ? { refine } : {}),
+    ...(withImplement !== undefined ? { plan: { withImplement } } : {}),
+    ...(withVerify !== undefined ? { implement: { withVerify } } : {}),
   };
 }
 
@@ -65,6 +70,7 @@ export function taskFrom(steps: StepsSettings, local: { sandbox: boolean; bare?:
     instructions,
     instructionsAt: instructions === null ? null : steps.instructions !== undefined ? (steps.instructionsAt ?? null) : (waiting.instructionsAt ?? null),
     refine: { guide: steps.refine?.guide ?? waiting.guide ?? DEFAULT_REFINE.guide, withPlan: steps.refine?.withPlan ?? waiting.withPlan ?? DEFAULT_REFINE.withPlan },
+    goOn: { plan: steps.plan?.withImplement === true, implement: steps.implement?.withVerify === true },
     refineLabel: steps.refine?.label ?? waiting.refineLabel ?? null,
     ...(Object.keys(waiting).length ? { waiting } : {}),
     storage: planStorage ?? defaultPlanStorage(repos),
@@ -87,12 +93,14 @@ export interface StepsChange {
   instructions?: string | null;
   guide?: string | null;
   withPlan?: boolean;
+  withImplement?: boolean;
+  withVerify?: boolean;
   /** The label to save; null goes back to `to-refine`. */
   refineLabel?: string | null;
 }
 
 /** The settings each `projects steps set` call saves, so what a call saved is dropped from Toil UI's own file. */
-export type StepsKey = 'planStorage' | 'instructions' | 'guide' | 'withPlan' | 'refineLabel';
+export type StepsKey = keyof OldStepSettings & ('planStorage' | 'instructions' | 'guide' | 'withPlan' | 'refineLabel');
 
 /**
  * The `toil projects steps set` inputs that save a change, without the toil project: one call for the settings and
@@ -112,6 +120,9 @@ export function stepsCalls(change: StepsChange, labelSaved: boolean): Array<{ in
     settings.refineWithPlan = change.withPlan;
     keys.push('withPlan');
   }
+  // Newer than Toil UI's own file ever was, so there is no old value to drop with these.
+  if (change.withImplement !== undefined) settings.planWithImplement = change.withImplement;
+  if (change.withVerify !== undefined) settings.implementWithVerify = change.withVerify;
   if (change.refineLabel !== undefined) {
     const label = change.refineLabel?.trim() || null;
     if (label !== null || labelSaved) settings.refineLabel = label ?? DEFAULT_REFINE_LABEL;

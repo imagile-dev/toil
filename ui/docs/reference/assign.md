@@ -81,7 +81,7 @@ asks**, which opens the settings below.
 
 | Step | What the agent does | What it can change |
 |---|---|---|
-| **Refine** | Checks the item against the ticket rules first; one that meets them is Ready, with nothing to ask. Otherwise it asks you up to five questions, then rewrites the item for you to approve. It reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks its questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the form the ticket rules ask for. By default it goes on to the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
+| **Refine** | Checks the item against the ticket rules first; one that meets them is Ready, with nothing to ask. Otherwise it asks you up to five questions, then rewrites the item for you to approve. It reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks its questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the form the ticket rules ask for. Where you switch it to go straight on, it writes the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
 | **Plan** | Sizes the item, splits it if it is too big, checks for duplicates, and writes the build plan. Where Refine hasn't settled the acceptance criteria, it drafts them too (where it has, it builds on its rewrite instead). This step took in what Refine did | Nothing directly: the plan is kept where the Toil project says (below), and every change to the item is a proposal |
 | **Implement** | Finds the plan, takes its latest version, and builds it in the task's own folder: changes the code, and builds and tests it with the project's own commands | Files in the task's folder only. Committing, pushing and opening a pull request each wait for your press |
 | **Verify** | Reads what the branch changed against the plan and the item, runs the project's tests, and tries the change the way a person would (for a web app, in a browser) | Nothing: it reports what it found, and is told not to fix it |
@@ -136,11 +136,11 @@ asks**, which opens the settings below.
   questions for you. "Sent" is said only until the run comes back. Its next step is the
   button straight under how it went. Once Implement starts from its plan, a Refine or Plan
   that waits on nothing but its leftover unknowns is done, and says so in its history.
-- **Refine and plan.** With **Also write the build plan** on (the default, a setting of
-  the Toil project, changeable for one run on the start screen), Refine writes the plan from
-  the refined text after its rewrite, and its card and drawer say **Refine and plan**:
-  the Plan step is done by that run, and the next step offered is Implement. With it off,
-  the next step offered is Plan.
+- **Refine and plan.** Where Refine goes straight on to Plan ([Going straight
+  on](#going-straight-on)), it writes the plan from the refined text after its rewrite, in
+  the same run, and its card and drawer say **Refine and plan**: the Plan step is done by
+  that run, and the next step is Implement. Otherwise, as by default, the next step offered
+  is Plan.
 - **Implement with no plan** says so before it starts, and offers to plan first. You may
   start anyway; the agent is then told there is no plan.
 - **One folder for each task.** Implement and Verify work in a git worktree Toil UI makes
@@ -184,11 +184,12 @@ asks**, which opens the settings below.
   People view shows each agent's assignments as one folded line per kind of work.
 - **From the Backlog**, **Plan N with AI agent** on the "N ready" line asks for a plan for each
   slated item (ready items are written well already, so they skip Refine), in order, on the agent the Toil project starts on. It doesn't start a build:
-  each build needs your yes for that item, on its own screen. An item an agent already has work on (a plan, a build, a
+  a build needs your yes for that item, on its own screen. An item an agent already has work on (a plan, a build, a
   branch, a run under way or waiting) is never slated, and every bulk press skips it the same way.
 - **Only a press starts a step.** Every step starts from a button in Toil UI: the board card, the
   item page, the Backlog or the Start dialog. Nothing on the tracker (a label, an
-  assignee) queues one, so there is nothing to type to ask for an agent.
+  assignee) queues one, so there is nothing to type to ask for an agent. One press may start
+  several steps, where you switch them to go straight on.
 - **Applying a proposal** runs its toil command, the one the server stored when the
   run ended, through toil's write gate: the connection needs `writes: true`, and your
   press of Apply is the call's `--allow-write`. Each call toil makes for an assignment
@@ -223,11 +224,43 @@ asks**, which opens the settings below.
   Assignments are kept under the cache, in `<data folder>/cache/assignments/`, so a wipe
   deletes them.
 - **For programs on the same server**, `api/assignments` lists, reads one, assigns,
-  checks an item before a run (`findings`), starts, stops, answers, finishes, applies,
+  checks an item before a run (`findings`), starts, stops, has a run stop after its step
+  (`hold`), answers, finishes, applies,
   dismisses, keeps a plan privately, commits, pushes and renews, reads and saves a Toil
   project's agent settings (`task`, `settings`) and drafts its instructions, and
   `api/assignments/events?since=<n>` streams every change of state, and each line of a
   running transcript, as NDJSON.
+
+## Going straight on
+
+Every step stops for you when it ends, so you read what it made and start the next one
+yourself. Where you would rather not wait, the start screen's **When it stops for you**
+shows the steps from the one you are starting, with a switch between each two: **Waits
+for you**, or **Straight on**. Any combination works: Refine through Verify in one go, Refine
+and Plan and then a stop, or a stop before Verify alone.
+
+- **One yes covers them all.** When any step it goes on to works in the code, the screen that
+  says what the agent can and cannot reach comes once, before the first step, and names every
+  step the yes covers. Nobody asks again between them. The Toil project's switch for building
+  and testing has to be on, as ever: while it is off, the run stops before Implement.
+- **Your choice is remembered for that Toil project** when you start the run, and other Toil
+  projects keep their own. The same switches are under its settings, **AI agents**, and
+  `toil projects steps set <name> --refine-with-plan true --plan-with-implement true
+  --implement-with-verify true` sets them from a terminal, so a coding agent following
+  toil's own step pages stops where you do. A remembered choice is only what the switches
+  start on. It is never the yes.
+- **Each step is a run of its own**, on the same agent and in the same task folder, with its
+  own time limit, card and drawer (Refine and Plan share one). A run says what it goes on to,
+  and **Stop after this step** ends it there. Pressing **Stop** ends all of it.
+- **It still stops when it should**: for a question, and it goes on once your answer has been
+  worked in; when a step fails, or says it is only partly done; when there is no plan to
+  build from, or no change to verify; and when something found before the next step would stop
+  any start (another agent on the item, the switch turned off since). The run then says
+  **Stopped before Implement**, and why. Closing Toil UI between two steps stops it too.
+- **It skips the wait, never an approval.** A rewrite, a plan for the work item and any other
+  change to the tracker still wait for **Apply**, and the finished change for **Commit** and
+  **Push**. So a run that went from Refine to Verify leaves you the rewrite and the change to
+  read together. The plan is written from the refined text whether or not you have applied it.
 
 ## What Toil UI checks before a run
 
@@ -263,8 +296,10 @@ inside a sandbox, and only where you allowed it twice:
 
 1. **A switch for the Toil project**, off by default, under the Toil project's settings,
    **AI agents**.
-2. **A press for each run.** Before every Implement or Verify, a screen says what the
-   agent can and cannot reach, and the run starts only on your yes. Renewing a stale
+2. **A press before it starts.** Before an Implement or Verify, a screen says what the
+   agent can and cannot reach, and it starts only on your yes. One yes covers the steps you
+   chose to go straight on through, which the screen names ([Going straight
+   on](#going-straight-on)). Renewing a stale
    Implement or Verify queues it and waits for that same press.
 
 Inside the sandbox the agent's commands:
@@ -284,7 +319,7 @@ Inside the sandbox the agent's commands:
   for a Toil project whose code you would not run yourself;
 - **can use the internet and your network, and connect to other programs running on this computer**, so they can install packages and start the
   app. Once you start a run, what it reaches on the network is your responsibility, and
-  the screen says so before every run.
+  the screen says so before you start.
 
 The sandbox is the agent CLI's own, held to those limits by Toil UI's settings for it:
 
@@ -300,7 +335,7 @@ agent dialog says why on its card in a few words, with the whole reason behind t
 **Claude on Windows runs with no sandbox**, because Claude Code has none there. It
 Implements and Verifies only where you also turn on **Let Claude build and test without a
 sandbox** for the Toil project (Settings, Toil projects, AI agents), off by default, and
-each run still asks for your yes on a screen that says what follows:
+each start still asks for your yes on a screen that says what follows:
 
 - Its **file tools** (writing and editing files, reading them) are still held by Claude
   Code's own permission rules: it writes only in the task's folder and its temp folder,
@@ -391,13 +426,16 @@ the first thing under the Toil project's settings, **AI agents**:
   question Refine should always ask is a rule there.
 - **How we like items written**: how your team wants items refined, in your words. It
   reaches the agent as instructions, after the rules Toil UI gives every run, which win.
-- **Also write the build plan**: on by default.
 
 Beside them, **The prompt Refine will send** shows the whole prompt, composed as you edit,
 before you save. Its rules (the item and your answers fenced as data, every change a
 proposal you apply, nothing invented) are part of it and can't be changed; the Toil
 project's ticket rules are in it, fenced as data. A setting is
 saved when you press **Save how items are refined**, in the Toil project's step settings (below).
+
+**When it stops for you** comes next: the four steps with a switch between each two
+([Going straight on](#going-straight-on)), saved as you press it. Whether Refine goes on to the
+plan changes the prompt above it too.
 
 The rest of that page is folded: **Where plans are kept**, **Building and testing** and
 **Project instructions**, each closed to its name and what it is set to now, and open when
@@ -420,8 +458,8 @@ for the agents, under the Toil project's settings, **AI agents**:
 
 ## Where these settings live
 
-Where plans are kept, the project instructions, how items are refined and the refine
-label are the Toil project's step settings, its `steps` key: Toil UI reads them with
+Where plans are kept, the project instructions, how items are refined, which steps go
+straight on and the refine label are the Toil project's step settings, its `steps` key: Toil UI reads them with
 `toil projects show` and saves each on your press with `toil projects steps set`, a
 person's command toil runs for Toil UI only because you pressed. A coding agent following
 toil's step pages (`skills/toil/workflows/`) reads the same values, so a step run here and

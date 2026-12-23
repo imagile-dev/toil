@@ -289,7 +289,7 @@ describe("a toil project's standards key (#657)", () => {
 describe("a toil project's steps key (2026-12-15)", () => {
   const read = (steps: unknown) => validateToilProject({ name: 'payments', steps }, areas);
   const errors = (steps: unknown) => read(steps).problems.filter((p) => p.level === 'error');
-  const full = { planStorage: 'item', instructions: 'Install with npm ci.\nTest with npm test.', instructionsAt: '2026-12-15T09:30:00.000Z', refine: { guide: 'Ask who it is for first.', withPlan: false, label: 'needs-detail' } };
+  const full = { planStorage: 'item', instructions: 'Install with npm ci.\nTest with npm test.', instructionsAt: '2026-12-15T09:30:00.000Z', refine: { guide: 'Ask who it is for first.', withPlan: false, label: 'needs-detail' }, plan: { withImplement: true }, implement: { withVerify: false } };
 
   it('reads every setting, keeps several lines, and writes it back as read', () => {
     const out = read(full);
@@ -303,13 +303,15 @@ describe("a toil project's steps key (2026-12-15)", () => {
   });
 
   it('ignores an unknown key with TOIL_PROJECT_UNKNOWN_KEY, and refuses what a tracker section holds', () => {
-    expect(read({ colour: 'blue', refine: { tone: 'kind' } }).problems.map((p) => [p.code, p.path])).toEqual([
+    expect(read({ colour: 'blue', refine: { tone: 'kind' }, implement: { withPush: true } }).problems.map((p) => [p.code, p.path])).toEqual([
       ['TOIL_PROJECT_UNKNOWN_KEY', 'steps.colour'],
       ['TOIL_PROJECT_UNKNOWN_KEY', 'steps.refine.tone'],
+      ['TOIL_PROJECT_UNKNOWN_KEY', 'steps.implement.withPush'],
     ]);
     for (const key of ['connection', 'host', 'fields', 'transitions', 'writes']) {
       expect(errors({ [key]: 'x' }).map((p) => p.path)).toEqual([`steps.${key}`]);
       expect(errors({ refine: { [key]: true } }).map((p) => p.path)).toEqual([`steps.refine.${key}`]);
+      expect(errors({ plan: { [key]: true } }).map((p) => p.path)).toEqual([`steps.plan.${key}`]);
     }
     expect(errors({ writes: true })[0]!.message).toContain('"steps" never holds "writes"');
   });
@@ -326,6 +328,7 @@ describe("a toil project's steps key (2026-12-15)", () => {
     expect(errors({ refine: 'x' })[0]!.path).toBe('steps.refine');
     expect(errors({ refine: { guide: 'x'.repeat(4001) } })[0]).toMatchObject({ path: 'steps.refine.guide', message: expect.stringContaining('the most is 4000') });
     expect(errors({ refine: { withPlan: 'yes' } })[0]!.path).toBe('steps.refine.withPlan');
+    expect(errors({ plan: { withImplement: 'yes' }, implement: true }).map((p) => p.path)).toEqual(['steps.plan.withImplement', 'steps.implement']);
     for (const label of ['to refine', 'a,b', '-x', 'x'.repeat(51), '', 7]) expect(errors({ refine: { label } }).map((p) => p.path), String(label)).toEqual(['steps.refine.label']);
   });
 });

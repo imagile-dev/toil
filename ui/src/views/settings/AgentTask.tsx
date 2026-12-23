@@ -9,7 +9,7 @@
  * page (principle 2):
  *
  * - **The sandbox is a person's standing yes, off until they give it.** Turning it on lets Implement and Verify be
- *   started here; each run still asks on its own screen, so the switch is permission to be asked, not permission.
+ *   started here; each start still asks on its own screen, so the switch is permission to be asked, not permission.
  * - **Instructions are only ever a person's.** An agent may draft them from the code, and the draft lands in the text
  *   box unsaved. Nothing reaches an agent as its instructions until a person has read it and pressed Save.
  *
@@ -26,8 +26,9 @@ import { SummaryChevron } from '../../components/disclosure.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { AGENT_SETTINGS_HREF, dateTime } from '../../format.ts';
 import { usePlain } from '../../plain-words.ts';
-import { BARE_CONSENT, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type TaskSettings } from '../../assign/model.ts';
+import { BARE_CONSENT, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, goOnOf, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type GoOn, type TaskChange, type TaskSettings } from '../../assign/model.ts';
 import { waitingWords } from '../../assign/steps.ts';
+import { StepRoute } from '../../assign/step-route.tsx';
 import { ReachArt, type Reach } from '../../assign/reach.tsx';
 import { AgentCards, readyCards } from '../../components/agent-card.tsx';
 import { CrewMember } from '../../components/crew.tsx';
@@ -38,7 +39,7 @@ import type { ConfigApi } from '../../config.ts';
 import '../../assign/pictures.css';
 
 /** Working with no sandbox, in short: what the consent screen says in full before each run (#730). */
-const BARE_SHORT: ReadonlyArray<readonly [Reach, string]> = [['commands', 'It has no sandbox on this computer.'], ['everything', "Its file tools change files only in the task's own folder; its commands run as you and can read and change anything your account can, your sign-ins and Toil UI itself included."], ['asks', 'Each run asks first, and shows this again.']];
+const BARE_SHORT: ReadonlyArray<readonly [Reach, string]> = [['commands', 'It has no sandbox on this computer.'], ['everything', "Its file tools change files only in the task's own folder; its commands run as you and can read and change anything your account can, your sign-ins and Toil UI itself included."], ['asks', 'Each start asks first, and shows this again.']];
 
 /** The sandbox, in short: what the consent screen says in full before each run. */
 const SANDBOX_SHORT: ReadonlyArray<readonly [Reach, string]> = [['commands', 'It runs commands on this computer.'], ['folder', "It can change files only in the task's own folder."], ['network', 'It can use the network.']];
@@ -179,6 +180,7 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
   const [outcome, setOutcome] = useState<{ part: string; outcome: Outcome } | null>(null);
   const [storage, setStorage] = useState<PlanStorage>(task.planStorage ?? task.storage);
   const [sandbox, setSandbox] = useState(task.sandbox);
+  const [goOn, setGoOn] = useState<GoOn>(() => goOnOf(task));
   const [bare, setBare] = useState(task.bare === true);
   // An agent whose CLI has no sandbox on this computer may work without one, on its own switch (#730): shown only where there is one.
   const noSandbox = list.adapters.find((a) => a.implement !== null && a.bare != null) ?? null;
@@ -193,7 +195,7 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
   const plain = usePlain();
   const steps = `${modeInfo('implement', plain.on).label} and ${modeInfo('verify', plain.on).label}`;
 
-  const save = async (part: string, change: Partial<TaskSettings>, done: string, undo?: () => void): Promise<TaskSettings | null> => {
+  const save = async (part: string, change: TaskChange, done: string, undo?: () => void): Promise<TaskSettings | null> => {
     if (!api.saveTask) return null;
     setBusy(part);
     setOutcome(null);
@@ -281,6 +283,24 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
         onSave={(next) => save('refine', { refine: next }, `Saved. Refine on ${toilProject} works this way from its next run.`)}
       />
 
+      <section className="agent-task__part" aria-label="When it stops for you" data-agent-route="">
+        <StepRoute
+          heading
+          note={canSave ? null : 'Sample data, so nothing is saved here.'}
+          from="refine"
+          goOn={goOn}
+          toilProject={toilProject}
+          remembers={canSave}
+          disabled={!canSave || busy !== null}
+          onChange={(next) => {
+            const before = goOn;
+            setGoOn(next);
+            void save('route', { ...(next.refine !== before.refine ? { refine: { withPlan: next.refine } } : {}), ...(next.plan !== before.plan ? { goOn: { plan: next.plan } } : next.implement !== before.implement ? { goOn: { implement: next.implement } } : {}) }, `Saved. The next run on ${toilProject} starts with this, and you can change it there.`, () => setGoOn(before));
+          }}
+        />
+        {said('route')}
+      </section>
+
       <Fold id="agent-task-plans" title="Where plans are kept" now={PLAN_STORAGE_INFO[storage].label} set={task.planStorage !== null}>
         <p className="note">
           {task.planStorage === null
@@ -334,7 +354,7 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
             attrs={{ 'data-sandbox-switch': '' }}
             onChange={(on) => {
               setSandbox(on);
-              void save('sandbox', { sandbox: on }, on ? `An agent may now be started on ${steps} in ${toilProject}. Each run still asks first.` : `${steps} are off for ${toilProject}.`, () => setSandbox(!on));
+              void save('sandbox', { sandbox: on }, on ? `An agent may now be started on ${steps} in ${toilProject}. Each start still asks first.` : `${steps} are off for ${toilProject}.`, () => setSandbox(!on));
             }}
           />
           <Reaches id="agent-task-sandbox-reach" lines={SANDBOX_SHORT} whole={SANDBOX_CONSENT} />
@@ -352,7 +372,7 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
                 attrs={{ 'data-bare-switch': '' }}
                 onChange={(on) => {
                   setBare(on);
-                  void save('bare', { bare: on }, on ? `${noSandbox.label} may now be started on ${steps} in ${toilProject} with no sandbox. Each run still asks first.` : `${noSandbox.label} no longer works without a sandbox in ${toilProject}.`, () => setBare(!on));
+                  void save('bare', { bare: on }, on ? `${noSandbox.label} may now be started on ${steps} in ${toilProject} with no sandbox. Each start still asks first.` : `${noSandbox.label} no longer works without a sandbox in ${toilProject}.`, () => setBare(!on));
                 }}
               />
               <Reaches id="agent-task-bare-reach" lines={BARE_SHORT} whole={BARE_CONSENT} />

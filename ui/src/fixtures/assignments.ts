@@ -1029,6 +1029,7 @@ export function fixtureAssignments(o: { delay?: number } = {}): AssignmentsApi {
     keepPlan: async (id) => (await q()).keepPlan(id),
     commit: async (id) => (await q()).commit(id),
     push: async (id) => (await q()).push(id),
+    hold: async (id) => (await q()).hold(id),
     cancel: async (id) => (await q()).cancel(id),
     apply: async (id, p) => (await q()).apply(id, p),
     dismiss: async (id, p) => (await q()).dismiss(id, p),

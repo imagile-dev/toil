@@ -170,7 +170,7 @@ describe('the sample', () => {
   it('refuses a build with no yes for this run, and one where the sandbox was never turned on', async () => {
     const queue = await ready();
     const request = { toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex' } as const;
-    await expect(queue.assign(request)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/each run needs your yes first/) });
+    await expect(queue.assign(request)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/needs your yes first/) });
     await expect(queue.assign({ ...request, consent: false })).rejects.toMatchObject({ status: 409 });
     // settlement's sample has no repository and no sandbox, so nothing there builds whatever was agreed.
     await expect(queue.assign({ toilProject: 'settlement', item: 'corp-ado:2304', mode: 'implement', adapter: 'codex', consent: true })).rejects.toMatchObject({ message: expect.any(String) });

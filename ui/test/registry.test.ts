@@ -387,6 +387,7 @@ describe("a Toil project's step settings (#697)", () => {
   const changes: StepsChange[] = [
     { instructions: 'Test with npm test.', planStorage: 'item', withPlan: false, refineLabel: 'needs-detail', guide: 'Ask who it is for.' },
     { instructions: null, planStorage: null, guide: null, withPlan: true, refineLabel: null },
+    { withImplement: true, withVerify: false },
   ];
   it.each(changes.flatMap((c) => stepsCalls(c, true)).map((c) => [JSON.stringify(c.input), c.input] as const))("projects steps set takes %s, as a person's command", (_label, input) => {
     const def = registry.personCommands.find((c) => c.name === 'projects steps set');

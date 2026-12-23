@@ -297,7 +297,7 @@ describe('the assignment queue', () => {
     // Implement runs the project's commands: off until the Toil project's switch is on, and then only with the press for this run (#697).
     await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex', consent: true })).rejects.toThrow(/that is off for card-payments/);
     const on = harness({ task: async () => ({ planStorage: null, sandbox: true, instructions: null, instructionsAt: null, storage: 'repo' }) });
-    await expect(on.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex' })).rejects.toThrow(/each run needs your yes first/);
+    await expect(on.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex' })).rejects.toThrow(/needs your yes first/);
     const impl = await on.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex', consent: true });
     expect(impl).toMatchObject({ repo: 'payments-core', consent: { at: expect.any(String) } });
   });

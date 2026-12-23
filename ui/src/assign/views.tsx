@@ -26,7 +26,7 @@ import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { ADAPTER_LABEL, addUp, usageParts } from '../model-usage.ts';
 import type { PersonEntry } from '../model/people.ts';
 import type { WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, BARE_CONSENT, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, refineOf, pending, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, stepWord, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding } from './model.ts';
+import { ADAPTER_NAME, BARE_CONSENT, MODES, SANDBOX_CONSENT, allApplied, branchIsExact, branchName, goOnOf, pending, stepsNamed, straightOn, STATE_LABEL, modeInfo, renewRefusal, runMs, runText, stepWord, worksInCode, type AssignAdapter, type Assignment, type AssignmentList, type AssignMode, type Finding, type GoOn, type Step } from './model.ts';
 import { HELP, helpHref } from '../help.ts';
 import { ExternalLink } from '../components/external-link.tsx';
 import { WORDS, stepLabel } from './card.ts';
@@ -40,6 +40,8 @@ import { homeShort, homeText } from '../home-path.ts';
 import { AgentCards, readyCards, type AgentCard } from '../components/agent-card.tsx';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { ReachArt, type Reach } from './reach.tsx';
+import { STEP_ART } from './step-art.ts';
+import { StepRoute } from './step-route.tsx';
 import { checkFirst, readyWords, type Checked } from './check-first.ts';
 
 /**
@@ -86,26 +88,26 @@ const BARE_HEADS: typeof SANDBOX_HEADS = [
 ];
 
 /** The findings of one step on one item, read when the form shows that step: null while reading, and `error` when the check itself failed. */
-function useFindings(item: string, mode: AssignMode, repo: string | null, start: Assignment | undefined, withPlan?: boolean): { findings: Finding[] | null; error: string | null; checked: boolean; /** Reads them again: after a Clone, the finding that asked for it should be gone. */ again: () => void } {
+function useFindings(item: string, mode: AssignMode, repo: string | null, start: Assignment | undefined, withPlan?: boolean, then: readonly Step[] = []): { findings: Finding[] | null; error: string | null; checked: boolean; /** Reads them again: after a Clone, the finding that asked for it should be gone. */ again: () => void } {
   const { assignments: api, toilProject } = useData();
   const [state, setState] = useState<{ key: string; findings: Finding[] | null; error: string | null }>({ key: '', findings: null, error: null });
   const [turn, setTurn] = useState(0);
   const again = () => setTurn((n) => n + 1);
-  const key = `${item}|${mode}|${repo ?? ''}|${withPlan ?? ''}`;
+  const key = `${item}|${mode}|${repo ?? ''}|${withPlan ?? ''}|${then.join()}`;
   const check = api?.findings;
   useEffect(() => {
     if (!check) return;
     let live = true;
     setState({ key, findings: null, error: null });
     // The run being started is named, so the check doesn't count it as another agent on its own item.
-    check({ toilProject: toilProject.name, item, mode, ...(repo ? { repo } : {}), ...(withPlan !== undefined ? { withPlan } : {}) }, start?.id).then(
+    check({ toilProject: toilProject.name, item, mode, ...(repo ? { repo } : {}), ...(withPlan !== undefined ? { withPlan } : {}), ...(then.length ? { then: [...then] } : {}) }, start?.id).then(
       (findings) => live && setState({ key, findings, error: null }),
       (e: unknown) => live && setState({ key, findings: null, error: e instanceof Error ? e.message : String(e) }),
     );
     return () => {
       live = false;
     };
-    // `check` is the API's own method: it changes only when the API does.
+    // `check` is the API's own method: it changes only when the API does. `key` carries `then`.
   }, [check, toilProject.name, item, mode, repo, key, turn, start?.id]);
   if (!check) return { findings: [], error: null, checked: false, again };
   const mine = state.key === key ? state : { findings: null, error: null };
@@ -175,14 +177,7 @@ export function RefineSettingsButton({ onLeave }: { onLeave?: (() => void) | und
   );
 }
 
-/** Each step as a picture from the theme's own set (#697): where on the floor its work is done, and what an agent holds while it plans or looks into something. The strip on an item draws the same ones. */
-export const STEP_ART: Record<AssignMode, string> = {
-  refine: 'floorReading',
-  plan: 'crewList',
-  implement: 'floorBuilding',
-  verify: 'floorChecking',
-  investigate: 'floorItemOpen',
-};
+export { STEP_ART } from './step-art.ts';
 
 /** Each step in a few words, under its picture; the whole of it is the step's (i). */
 const STEP_LINE: Record<AssignMode, string> = {
@@ -293,7 +288,8 @@ export function stepNote(j: Journey, m: AssignMode, now: string): string | null 
  * done says so with its time, so nobody runs it twice by accident. Before anything starts it shows what Toil UI found (a
  * blocker, another agent nearby, no plan, a Refine this one replaces, a queued Plan this one makes needless). Implement
  * and Verify run the project's own commands, so their Start is on a second screen: what the agent can and can't reach,
- * word for word what the server records the yes against, and the one button that gives it. Opened from a next-step
+ * word for word what the server records the yes against, and the one button that gives it. A run that goes straight on into
+ * either (./step-route.tsx) shows that screen once, before its first step, and the one yes covers every step it names. Opened from a next-step
  * button (`direct`), it opens straight on that screen, with the step, the agent and the repository as one line and
  * Change going back to every choice. Verify never asks for a repository: it works in Implement's copy, on its branch.
  * With `start`, it starts an assignment that waits for Start (a renewed step that runs code), whose item and step are fixed.
@@ -312,8 +308,16 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const [pickStep, setPickStep] = useState(!chosen);
   // The agent is one line only where someone chose it before: the Toil project's last, else Settings' default. With neither, the person picks (#666).
   const [pickAgent, setPickAgent] = useState(!chosen || adapter === null);
-  // "Also write the build plan" starts where the toil project's setting says, and this run may differ.
-  const [withPlan, setWithPlan] = useState<boolean>(refineOf(list.task).withPlan);
+  // Which steps go straight on to the next: as this toil project last had it, and remembered again when the run starts.
+  const kept = goOnOf(list.task);
+  const [goOn, setGoOn] = useState<GoOn>(kept);
+  // With building and testing off, nothing can go on into the code: that switch waits, rather than block a Plan that could run.
+  const noCode = !worksInCode(mode) && list.task !== undefined && !list.task.sandbox;
+  const going: GoOn = noCode ? { ...goOn, plan: false } : goOn;
+  const ahead = start || mode === 'investigate' ? [] : straightOn(mode, going);
+  // Refine writes the plan in the same run, so the item is read once; the steps after that are runs of their own.
+  const withPlan = mode === 'refine' && ahead[0] === 'plan';
+  const then = withPlan ? ahead.slice(1) : ahead;
   // Verify works where Implement did: its copy of the code and its branch, so it never asks which repository.
   const built = j.steps.find((s) => s.step === 'implement')?.run ?? null;
   const verifyIn = mode === 'verify' && built?.repo ? built.repo : null;
@@ -325,8 +329,11 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   // the item reads Ready, which ends the Refine with nothing to ask.
   const [checking, setChecking] = useState(false);
   const [readyAfter, setReadyAfter] = useState<Checked | null>(null);
-  const code = worksInCode(mode);
+  const codeStep = [mode, ...then].find(worksInCode) ?? null;
+  const code = codeStep !== null;
   const info = modeInfo(mode, plain.on);
+  const word = (m: AssignMode) => modeInfo(m, plain.on).label;
+  const codeLabel = codeStep ? word(codeStep) : info.label;
   const choice = list.adapters.find((a) => a.name === adapter);
   // An agent whose CLI has no sandbox here may still work, without one, once a person has turned that on for this toil project (#730).
   const blocked = (a: { implement: string | null; bare?: string | null }) => a.implement !== null && !(a.bare != null && list.task?.bare === true);
@@ -334,7 +341,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   // Straight to the yes where a next-step button already settled the rest; `skipped` says the findings weren't on screen yet.
   const [asking, setAsking] = useState(() => direct && !start && code && adapter !== null && !choice?.problem && !(choice && blocked(choice)) && workIn !== null);
   const [skipped, setSkipped] = useState(asking);
-  const { findings, error: findingsError, checked, again } = useFindings(item.id, mode, code ? workIn : null, start, mode === 'refine' ? withPlan : undefined);
+  const { findings, error: findingsError, checked, again } = useFindings(item.id, mode, code ? workIn : null, start, mode === 'refine' ? withPlan : undefined, then);
   // Clone, from a finding that offers it: the same call the Classify view's offer makes, then the findings are read again.
   const [cloning, setCloning] = useState<string | null>(null);
   const [cloneSaid, setCloneSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -377,10 +384,24 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
     if (asking) consentTitle.current?.focus();
   }, [asking]);
 
+  // The switches as they were left, kept for this toil project's next run: only the ones that changed, and only once a run starts on them.
+  const remember = async (): Promise<string | null> => {
+    const change = {
+      ...(goOn.refine !== kept.refine ? { refine: { withPlan: goOn.refine } } : {}),
+      ...(goOn.plan !== kept.plan || goOn.implement !== kept.implement ? { goOn: { ...(goOn.plan !== kept.plan ? { plan: goOn.plan } : {}), ...(goOn.implement !== kept.implement ? { implement: goOn.implement } : {}) } } : {}),
+    };
+    if (!api?.saveTask || !Object.keys(change).length) return null;
+    return api.saveTask(toilProject.name, change).then(() => null, (e: unknown) => (e instanceof Error ? e.message : String(e)));
+  };
+  const route = !start && mode !== 'investigate' && (
+    <StepRoute from={mode} goOn={going} onChange={(next) => setGoOn(noCode ? { ...next, plan: goOn.plan } : next)} toilProject={toilProject.name} remembers={Boolean(api?.saveTask)} disabled={busy} {...(noCode ? { off: { plan: `Building and testing is off for ${toilProject.name}, so it stops before ${word('implement')}. Allow it under its AI agents settings.` } } : {})} />
+  );
+
   const send = async () => {
     if (!canSend || !api || !adapter) return;
     setBusy(true);
     setProblem(null);
+    let first = mode;
     try {
       // A new Refine checks first: an item that meets the ticket rules is Ready, and nobody is interviewed about it.
       if (!start && mode === 'refine') {
@@ -394,11 +415,16 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         } finally {
           setChecking(false);
         }
-        if (c.ready.includes(item.id)) return setReadyAfter(c);
+        // Nothing to ask: a run that was to go straight on starts at the plan, and any other says so and stops.
+        if (c.ready.includes(item.id)) {
+          if (!withPlan) return setReadyAfter(c);
+          first = 'plan';
+        }
       }
       const a = start
         ? await api.start(start.id, adapter, code ? true : undefined, code && workIn ? workIn : undefined)
-        : await api.assign({ toilProject: toilProject.name, item: item.id, mode, adapter, ...(code && workIn ? { repo: workIn } : {}), ...(code ? { consent: true } : {}), ...(mode === 'refine' ? { withPlan } : {}) });
+        : await api.assign({ toilProject: toilProject.name, item: item.id, mode: first, adapter, ...(code && workIn ? { repo: workIn } : {}), ...(code ? { consent: true } : {}), ...(first === 'refine' ? { withPlan } : {}), ...(then.length ? { then } : {}) });
+      const forgot = start ? null : await remember();
       if (queuedPlan && dropPlan) {
         try {
           await api.cancel(queuedPlan);
@@ -408,6 +434,11 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           onDone(a);
           return;
         }
+      }
+      if (forgot) {
+        setProblem(`${info.label} started, but ${toilProject.name} couldn't keep when it stops for you: ${forgot}`);
+        onDone(a);
+        return;
       }
       onDone(a);
       close();
@@ -484,7 +515,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         <div className="assign-pick" data-consent-line="">
           <span className="assign-pick__label">Starts</span>
           <span className="assign-pick__value assign-pick__value--line">
-            <strong>{info.label}</strong> · {choice?.label ?? 'no agent'}{where ? ` · ${where}` : ''}
+            <strong>{stepsNamed([mode, ...ahead], word)}</strong> · {choice?.label ?? 'no agent'}{where ? ` · ${where}` : ''}
           </span>
           {!start ? (
             <Button className="btn btn--sm btn--quiet assign-pick__change" onPress={() => (setAsking(false), setSkipped(false), setPickStep(true), setPickAgent(true))} isDisabled={busy} aria-label="Change the step, the agent or the repository" data-consent-change="">
@@ -494,10 +525,11 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
             <span />
           )}
         </div>
+        {route}
         {skipped && (waiting ? <p className="note">Checking…</p> : (shown.length > 0 || findingsError || cloneSaid) && <section className="assign-found" {...foundName}>{found}</section>)}
         {sandboxOff && (
           <p className="failure" data-sandbox-off="">
-            {info.label} runs this project's own commands, and that is off for {toilProject.name} until you allow it under its agent settings.
+            {codeLabel} runs this project's own commands, and that is off for {toilProject.name} until you allow it under its agent settings.
           </p>
         )}
         {codeOff && (
@@ -540,7 +572,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
             </dl>
           </DisclosureBody>
         </details>
-        <p className="note">This yes is for this run only. Committing and pushing what it builds each wait for a press of their own.</p>
+        <p className="note" data-consent-covers="">{ahead.length ? `Pressing Start covers ${stepsNamed([mode, ...ahead], word)}, and nobody asks again between them.` : 'Pressing Start covers this run only.'} Committing and pushing what it builds each wait for a press of their own.</p>
         {problem && (
           <p role="alert" className="failure">
             {problem}
@@ -651,14 +683,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           />
         </div>
       )}
-      {!start && mode === 'refine' && (
-        <Checkbox className="check" isSelected={withPlan} onChange={setWithPlan} data-with-plan="">
-          <span className="box" aria-hidden="true">
-            {withPlan ? <CheckIcon size={14} /> : null}
-          </span>
-          Also write the build plan (this run only)
-        </Checkbox>
-      )}
+      {route}
       {/* Before the agents, so it is read before Continue on a phone too. It never waits on which agent is picked. */}
       {nothingFound ? (
         // Nothing found is one line; a heading is for findings someone has to read.
@@ -725,7 +750,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
       {sandboxOff && (
         <div className="agent-notice" data-sandbox-off="">
           <p>
-            {info.label} runs this project's own commands, and that is off for {toilProject.name} until you allow it.{' '}
+            {codeLabel} runs this project's own commands, and that is off for {toilProject.name} until you allow it.{' '}
             <NavButton href={toilProjectEditHref(toilProject.name, 'agents')} size="sm">
               Open {toilProject.name}'s agent settings
             </NavButton>
@@ -741,7 +766,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         </Checkbox>
       )}
       <p className="note">
-        It runs on your own AI subscription, {list.settings.concurrent === 1 ? 'one at a time' : `${list.settings.concurrent} at a time`}, for up to {list.settings.timeLimitMinutes} minutes.
+        It runs on your own AI subscription, {list.settings.concurrent === 1 ? 'one at a time' : `${list.settings.concurrent} at a time`}, for up to {list.settings.timeLimitMinutes} minutes{then.length ? ' a step' : ''}.
       </p>
       {list.settings.problem && <p className="failure">{homeText(list.settings.problem)}</p>}
       {api?.disabled && <p className="failure">{api.disabled}</p>}

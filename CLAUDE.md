@@ -121,13 +121,20 @@ gets made again in the next place it applies.
    tools, in its own git worktree under Toil UI's data folder, never the person's
    checkout, and only inside a partial sandbox: its writes stay inside that worktree,
    and it can't read `~/.toil` or the OS credential store. That takes a per-Toil-project
-   setting a person turns on, off by default, plus a press for each run, and an agent
+   setting a person turns on, off by default, plus a press before it starts, and an agent
    whose CLI can't enforce the sandbox doesn't implement or verify (the maintainer's
-   call, 2026-12-14, #697). The one exception is Claude on Windows, where Claude Code
+   call, 2026-12-14, #697). Every step (Refine, Plan, Implement, Verify) stops for a
+   person when it ends, unless they chose before starting for it to go straight on to the
+   next, in any combination: one yes at the start, on a screen naming every step it covers,
+   stands for them all, and nobody is asked again between them. The choice is remembered
+   per Toil project, starts off, and is only what the switches start on, never the yes; a
+   question, a failure or a step with nothing to work from still stops it, and tracker
+   writes, commits and pushes each still wait for a press (the maintainer's call,
+   2026-12-23, #697). The one exception to the sandbox is Claude on Windows, where Claude Code
    has no sandbox: it implements and verifies with none, its file tools changing files only in the
    worktree under Claude Code's own permission rules and its commands not held at all,
    only where a person turned on a second per-Toil-project switch for exactly that, off
-   by default, and each run's consent screen says what those commands can reach (the
+   by default, and the consent screen says what those commands can reach before anything starts (the
    maintainer's call, 2026-12-21, #730). That holds for Toil UI's runs; a coding agent a person starts
    themselves and points at toil's Implement or Verify page works under its own
    permission controls, and the page offers a git worktree (the maintainer's call,
@@ -306,7 +313,7 @@ gets made again in the next place it applies.
     the rules that keep it safe (principle 2): the data fences, writes only on a
     person's press, an agent that invents nothing. The one setting that loosens them is
     principle 2's own exception, Claude working with no sandbox on Windows, which a person
-    turns on per Toil project and confirms on each run (#730). Choices that don't earn a setting are
+    turns on per Toil project and confirms at each start (#730). Choices that don't earn a setting are
     made once, by default, and stay made: one theme for work (Crate), and the game
     themes for those who want one (the maintainer's call, 2026-12-15). Crate is playful
     too: its icons are 3D and move when reached, and its crew go about their work by themselves

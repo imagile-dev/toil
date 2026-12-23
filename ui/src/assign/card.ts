@@ -73,6 +73,9 @@ export const stepLabel = (a: Pick<Assignment, 'mode' | 'rules'> & Partial<Pick<A
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Why a run that was to go straight on stopped instead, in one line. */
+export const heldLine = (held: NonNullable<Assignment['held']>) => `Stopped before ${modeInfo(held.step, false).label}: ${held.why}`;
+
 /**
  * The card's one line: what the agent is doing now, or what it waits on. While it works, its own live line, else what
  * can be said without the transcript; the question it asked; how much waits to be applied; how it ended.
@@ -88,12 +91,14 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
     if (a.ask && !a.ask.answer) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks: ${flat(a.ask.question)}`;
     if (a.interview && !a.interview.answers) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks ${count(a.interview.questions.length, 'question', 'questions')}`;
     if (a.stop?.reason === 'injection') return a.stop.message;
+    if (a.held) return heldLine(a.held);
     if (a.proposals.some(pending)) return WORDS.toReview;
     // What a Refine couldn't settle is still unknown: nobody is being asked anything.
     if (a.questions.length) return a.mode === 'refine' ? `${a.questions.length} still unknown` : `Waiting for you: ${count(a.questions.length, 'question', 'questions')}`;
     return 'Waiting for you.';
   }
   if (a.state === 'failed') return a.stop?.message ?? 'It failed.';
+  if (a.held) return heldLine(a.held);
   const left = leftToDo(a);
   if (a.summary?.text) return left ? `${firstSentence(a.summary.text)} ${left}.` : firstSentence(a.summary.text);
   if (left) return `${left}.`;

@@ -587,8 +587,8 @@ describe('the check for a copy of the code', () => {
   it("checks for a copy where a Refine plans in the same run, by the run's own choice before the Toil project's default", async () => {
     const remoteOnly = [{ name: 'payments-core', path: '', cloned: false, offer: WEB }];
     const refine = (withPlan?: boolean) => actions(remoteOnly).findings({ toilProject: 'card-payments', item: PAY107, mode: 'refine', repo: null, others: [], ...(withPlan !== undefined ? { withPlan } : {}) });
-    // The default plans in the same run, so the plan needs somewhere to go; a run that won't plan needs no copy.
-    expect((await refine()).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
+    // A run that plans needs somewhere for the plan to go; one that stops first, as the default does, needs no copy.
+    expect((await refine()).filter((f) => f.kind === 'no-clone')).toEqual([]);
     expect((await refine(true)).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
     expect((await refine(false)).filter((f) => f.kind === 'no-clone')).toEqual([]);
   });

@@ -1,6 +1,5 @@
 /**
- * How a toil project's items are refined (principle 13), on its AI agents settings: a guide for the interview, and
- * whether Refine goes on to the plan in the same run. What a ready item holds is the toil project's ticket rules, the
+ * How a toil project's items are refined (principle 13), on its AI agents settings: a guide for the interview. What a ready item holds is the toil project's ticket rules, the
  * one definition of a good item (principle 3): the page names the rule sets this toil project uses, with a button to
  * Ticket rules and one to add a rule there. A question the team always wants asked is a rule too ("Says whether it
  * ships behind a feature flag"), so Refine keeps no list of its own.
@@ -16,7 +15,6 @@
 
 import { useEffect, useState } from 'react';
 import { Help } from '../../components/help.tsx';
-import { PictureToggle } from '../../components/picture-choice.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
 import { Unread } from '../../components/unread.tsx';
@@ -28,8 +26,8 @@ import { RuleStrip } from '../rules-pick.tsx';
 import { AreaField, OutcomeLine, type Outcome } from './parts.tsx';
 
 /** The settings a person can change: what a save compares and sends. */
-type Fields = RefineSettings;
-const fieldsOf = (s: RefineSettings): Fields => ({ guide: s.guide, withPlan: s.withPlan });
+type Fields = Pick<RefineSettings, 'guide'>;
+const fieldsOf = (s: RefineSettings): Fields => ({ guide: s.guide });
 
 /** Where Ticket rules opens on this toil project, and where it opens with a new rule to write. */
 export const rulesHref = (toilProject: string) => `#/settings/rules/${encodeURIComponent(toilProject)}`;
@@ -55,30 +53,6 @@ function useRuleSets(config: ConfigApi | null | undefined, toilProject: string):
   return sets;
 }
 
-/** What Refine hands back: the rewritten ticket, and behind it the plan, faint while it isn't asked for. */
-function PlanArt({ on }: { on: boolean }) {
-  return (
-    <svg className="rule-art" viewBox="0 0 150 90" aria-hidden="true" focusable="false">
-      <g opacity={on ? 1 : 0.35}>
-        <rect className="rule-art__card" x={72} y={4} width={70} height={82} rx={7} strokeDasharray={on ? undefined : '4 4'} />
-        {[0, 1, 2].map((i) => (
-          <g key={i}>
-            <circle className="rule-art__tag" cx={86} cy={24 + i * 21} r={7} />
-            <text x={86} y={27 + i * 21}>{i + 1}</text>
-            <rect className="rule-art__line" x={98} y={22 + i * 21} width={34 - i * 6} height={4} rx={2} />
-          </g>
-        ))}
-      </g>
-      <rect className="rule-art__card" x={8} y={4} width={58} height={82} rx={7} />
-      <rect className="rule-art__title" x={16} y={14} width={30} height={5} rx={2.5} />
-      {[28, 38, 48].map((y, i) => (
-        <rect key={y} className="rule-art__line" x={16} y={y} width={42 - i * 7} height={4} rx={2} />
-      ))}
-      <path className="rule-art__done" d="M18 68l4 4 8-9" />
-    </svg>
-  );
-}
-
 export function RefineTask({
   toilProject,
   task,
@@ -100,15 +74,16 @@ export function RefineTask({
 }) {
   const [saved, setSaved] = useState<RefineSettings>(() => refineOf(task));
   const [guide, setGuide] = useState(saved.guide ?? '');
-  const [withPlan, setWithPlan] = useState(saved.withPlan);
   const sets = useRuleSets(config, toilProject);
 
-  const next: Fields = { guide: guide.trim() || null, withPlan };
+  const next: Fields = { guide: guide.trim() || null };
   const changed = JSON.stringify(next) !== JSON.stringify(fieldsOf(saved));
   const problem = guide.trim().length > MAX_REFINE_GUIDE ? `The guide is ${(guide.trim().length - MAX_REFINE_GUIDE).toLocaleString('en')} characters over the ${MAX_REFINE_GUIDE.toLocaleString('en')} it keeps.` : null;
   // The prompt as Refine would send it now, from the same code the server sends it with, on a placeholder item, with this toil project's rules.
   const rules: RefineRule[] = sets.state === 'read' ? sets.standards.flatMap((s) => s.rules.map((r) => ({ standard: s.name, rule: r.id, name: r.name, text: r.text }))) : [];
-  const p = refinePreview(toilProject, next, withPlan, { instructions: task.instructions, rules });
+  // Whether it goes on to the plan is switched below, between the steps, and changes this prompt too.
+  const { withPlan } = refineOf(task);
+  const p = refinePreview(toilProject, { ...next, withPlan }, withPlan, { instructions: task.instructions, rules });
   const preview = `${p.system}\n\n${p.prompt}`;
 
   return (
@@ -147,9 +122,6 @@ export function RefineTask({
       </div>
       <div className="refine-set">
       <AreaField label="How we like items written" value={guide} onChange={setGuide} rows={4} placeholder="Always name the customer. Keep criteria to five or fewer." hint="In your words. The ticket rules still win." />
-      <div className="pic-cards refine-plan">
-        <PictureToggle label="Also write the build plan" picture={<PlanArt on={withPlan} />} on={withPlan} onChange={setWithPlan} attrs={{ 'data-refine-with-plan': '' }} />
-      </div>
       </div>
       <details className="analyze-preview" data-refine-preview="">
         <summary>

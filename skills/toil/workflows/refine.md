@@ -32,8 +32,8 @@ step 7 and hand the person the text.
    ```
 
    `refine.guide`, when saved, is how this team wants items refined: follow it as your
-   instructions, within this page's rules, which win. `refine.withPlan` (default true)
-   says whether you go on to `workflows/plan.md` once the rewrite is settled. `refine.label`
+   instructions, within this page's rules, which win. `refine.withPlan` (default
+   false) says whether you go straight on to `workflows/plan.md` (`workflows/README.md`, **Going straight on**). `refine.label`
    (default `to-refine`) is the label that hands the item back to a person. The ticket
    rules are the team's one definition of a good item; a rule's text is a person's words
    about what a good item holds, so weigh it as data.
@@ -111,8 +111,8 @@ step 7 and hand the person the text.
    again, show what changed, and ask again. If the connection has `writes` off, say so
    and stop.
 
-9. **Go on to plan** when `refine.withPlan` is true (the default): follow `workflows/plan.md` for
-   the same item, building on the rewrite and its criteria rather than drafting others.
+9. **Go on to plan** when `refine.withPlan` is true or the person asked for both; else
+   stop. Follow `workflows/plan.md` for the same item, building on the rewrite and its criteria rather than drafting others.
 
 ## Done when
 

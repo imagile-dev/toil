@@ -155,7 +155,7 @@ export class TaskSettingsStore {
   }
 }
 
-const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "bare": true | false, "instructions": "<text>" | null, "refine": { "guide": "<text>" | null, "withPlan": true | false }, "refineLabel": "<label>" | null.';
+const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "bare": true | false, "instructions": "<text>" | null, "refine": { "guide": "<text>" | null, "withPlan": true | false }, "goOn": { "plan": true | false, "implement": true | false }, "refineLabel": "<label>" | null.';
 
 /** The page's change, checked for its form; what toil checks itself (lengths, credentials, a label's form) toil refuses in its own words. */
 function changeOf(input: Record<string, unknown>): StepsChange {
@@ -178,6 +178,15 @@ function changeOf(input: Record<string, unknown>): StepsChange {
     if ('withPlan' in r) {
       if (typeof r.withPlan !== 'boolean') throw new AssignError('withPlan is true or false.', shape);
       change.withPlan = r.withPlan;
+    }
+  }
+  if ('goOn' in input) {
+    const g = input.goOn;
+    if (!isRecord(g)) throw new AssignError('goOn says which steps go straight on.', shape);
+    for (const [step, key] of [['plan', 'withImplement'], ['implement', 'withVerify']] as const) {
+      if (!(step in g)) continue;
+      if (typeof g[step] !== 'boolean') throw new AssignError(`goOn.${step} is true or false.`, shape);
+      change[key] = g[step] as boolean;
     }
   }
   if ('refineLabel' in input) {

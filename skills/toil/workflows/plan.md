@@ -93,6 +93,10 @@ job as its **Plan** step, and keeps plans where this page does, so it finds your
 
    If the connection has `writes` off, say so and leave the plan in the conversation.
 
+8. **Go straight on to Implement** when `plan.withImplement` is true or the person asked
+   for both: follow `workflows/implement.md` with this plan, on the one yes
+   `workflows/README.md` (**Going straight on**) describes. Else stop, so the person reads the plan first.
+
 ## Done when
 
 The plan is written, kept where the toil project keeps plans (or the person chose

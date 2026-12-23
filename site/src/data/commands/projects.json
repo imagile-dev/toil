@@ -520,6 +520,8 @@
       "--clear",
       "--plan-storage <where>",
       "--refine-with-plan <true|false>",
+      "--plan-with-implement <true|false>",
+      "--implement-with-verify <true|false>",
       "--refine-label <label>"
     ]
   },

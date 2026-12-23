@@ -21,6 +21,10 @@
  *   assignment fails saying so.
  * - **Only a person starts a step.** Every assignment comes from a press in
  *   Toil UI (principle 2); nothing on the tracker queues one.
+ * - **One press may start several.** The person can have a run go straight on to the steps after it (`then`), with one
+ *   yes that covers them all. Each is a run of its own, made when the one before it ends well (`goOn`), and it stops for
+ *   the person instead when there is a question, a failure, or nothing for the next step to work from. What a run
+ *   proposed waits for them all the same: going on skips the wait, never the press that writes.
  * - **Events.** Every change is an event with a sequence number, kept for a
  *   while and handed to subscribers: the page's live view and, later, #306's
  *   notifications.
@@ -80,6 +84,9 @@ import {
   type Report,
   type RulesCheck,
   type StartedOn,
+  type Step,
+  stepAfter,
+  stepsNamed,
   type Stop,
   type TranscriptEntry,
 } from './model.ts';
@@ -333,6 +340,12 @@ export class AssignmentQueue {
         r.state = settledState(r);
         o.keeper.save(r);
       }
+      // A run that ended just as Toil UI stopped never went on; it says so instead of looking as if it still might.
+      if (r.then?.length && (r.state === 'done' || (r.state === 'needs-you' && !(r.ask && !r.ask.answer) && !(r.interview && !r.interview.answers)))) {
+        r.held = { step: r.then[0]!, why: 'Toil UI stopped before it could go on.', at: o.now() };
+        delete r.then;
+        o.keeper.save(r);
+      }
       // A rules check that was under way when Toil UI stopped never came back: it says so, and can be asked for again.
       if (r.rulesCheck?.state === 'checking') {
         r.rulesCheck = { ...r.rulesCheck, state: 'failed', message: 'Toil UI stopped while the rewrite was being checked, so the check never came back.' };
@@ -436,11 +449,37 @@ export class AssignmentQueue {
   }
 
   /** What Toil UI finds before a run of this step on this item would start (#697): the Assign form shows it first. */
-  async findings(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'withPlan'>, except?: string): Promise<Finding[]> {
+  async findings(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'withPlan' | 'then'>, except?: string): Promise<Finding[]> {
     const mode = MODES.includes(request?.mode) ? request.mode : null;
     if (typeof request?.toilProject !== 'string' || typeof request.item !== 'string' || !mode) throw new AssignError('Name the Toil project, the item and the step.', 'Send { "toilProject": "<name>", "item": "<owi id>", "mode": "plan" }.');
     const item = this.item(request.toilProject, request.item);
-    return this.found(request.toilProject, item, mode, typeof request.repo === 'string' ? request.repo : null, except, typeof request.withPlan === 'boolean' ? request.withPlan : undefined);
+    const withPlan = typeof request.withPlan === 'boolean' ? request.withPlan : undefined;
+    const repo = typeof request.repo === 'string' ? request.repo : null;
+    const then = this.later(request, withPlan);
+    return [...(await this.found(request.toilProject, item, mode, repo, except, withPlan)), ...(await this.ahead(request.toilProject, item, mode, then, repo, except))];
+  }
+
+  /** The steps a request goes straight on to, held to their order: each follows the one before it, and none is left out. */
+  private later(request: Partial<AssignRequest>, withPlan?: boolean): Step[] {
+    if (request.then === undefined) return [];
+    let last: AssignMode = request.mode === 'refine' && withPlan ? 'plan' : request.mode!;
+    const wrong = () => new AssignError('then lists the steps to go straight on to, in order, with none left out.', 'Send "then": ["implement", "verify"] with mode plan, for example.');
+    if (!Array.isArray(request.then) || (request.then.length > 0 && request.standard !== undefined)) throw wrong();
+    for (const s of request.then) {
+      if (s !== stepAfter(last)) throw wrong();
+      last = s;
+    }
+    return [...request.then];
+  }
+
+  /**
+   * What would stop the first later step that works in the code, said before the first step starts: a switch that is off or
+   * a repository nobody copied is known now, and finding out an hour in helps nobody. Only what stops it: a warning about
+   * a plan that isn't written yet would be about the step that is going to write it.
+   */
+  private async ahead(toilProject: string, item: WorkItem, mode: AssignMode, then: readonly Step[], repo: string | null, except?: string): Promise<Finding[]> {
+    const code = worksInCode(mode) ? undefined : then.find(worksInCode);
+    return code ? (await this.found(toilProject, item, code, repo, except)).filter((f) => f.level === 'stop') : [];
   }
 
   private async found(toilProject: string, item: WorkItem, mode: AssignMode, repo: string | null, except?: string, withPlan?: boolean): Promise<Finding[]> {
@@ -469,6 +508,7 @@ export class AssignmentQueue {
     const made = x.state === 'needs-you' || (x.changing !== undefined && x.changing !== null && x.changing.from !== 'failed');
     const previous = x.state;
     x.changing = null;
+    delete x.then;
     x.waiting = null;
     x.endedAt ??= this.o.now();
     x.stop = made ? null : { reason: 'cancelled', message: why, fix: null };
@@ -569,9 +609,16 @@ export class AssignmentQueue {
     const item = this.item(req.toilProject, req.item);
     const rules = req.standard ? await this.rulesToFix(req.toilProject, item, req.standard) : null;
     const withPlan = req.mode === 'refine' && !rules ? (req.withPlan ?? (await this.refinePlans(req.toilProject))) : undefined;
-    const repo = await this.repoOf(req.toilProject, req.mode, req.repo, Boolean(rules), withPlan);
+    const then = this.later(req, withPlan);
+    const code = [req.mode, ...then].some(worksInCode);
+    // A run that goes on into the code names the repository now, since nobody is asked again on the way.
+    const repo = await this.repoOf(req.toilProject, code ? 'implement' : req.mode, req.repo, Boolean(rules), withPlan);
+    for (const s of then) this.usable(req.adapter, s);
+    if (code && !worksInCode(req.mode)) await this.allowed(req.toilProject, then.find(worksInCode)!, req.consent === true, req.adapter);
+    const blocked = (await this.ahead(req.toilProject, item, req.mode, then, repo))[0];
+    if (blocked) throw new AssignError(blocked.text, blocked.fix ?? 'Settle it, then start the step again.', 409);
     const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true, undefined, withPlan, req.adapter);
-    const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(worksInCode(req.mode) ? { consent: { at: this.o.now() } } : {}) });
+    const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, waiting: 'slot', repo, ...(rules ? { rules } : {}), ...(withPlan !== undefined ? { withPlan } : {}), findings, ...(code ? { consent: { at: this.o.now() } } : {}), ...(then.length ? { then } : {}) });
     this.supersede(this.records.get(record.id)!);
     this.pump();
     return this.summary(this.records.get(record.id)!);
@@ -598,15 +645,67 @@ export class AssignmentQueue {
 
   /** The findings a run starts with; refused when one of them stops it, or when a step that runs commands has no yes for this run. */
   private async ready(toilProject: string, item: WorkItem, mode: AssignMode, repo: string | null, consent: boolean, except?: string, withPlan?: boolean, adapter?: AssignAdapter | null): Promise<Finding[]> {
-    if (worksInCode(mode) && adapter) {
-      const choice = this.o.runner.adapters().find((a) => a.name === adapter);
-      if (choice?.implement && choice.bare != null && !(await this.o.task?.(toilProject))?.bare) throw new AssignError(`${choice.label} has no sandbox on this computer, and working without one is off for ${toilProject}.`, bareFix(choice.label, toilProject), 409);
-    }
+    if (worksInCode(mode) && adapter) await this.allowed(toilProject, mode, true, adapter);
     const findings = await this.found(toilProject, item, mode, repo, except, withPlan);
     const stop = findings.find((f) => f.level === 'stop');
     if (stop) throw new AssignError(stop.text, stop.fix ?? 'Settle it, then start the step again.', 409);
-    if (worksInCode(mode) && !consent) throw new AssignError(`${stepWord(mode)} runs commands on this computer, and each run needs your yes first.`, 'Start it from the board, which shows what the agent can and cannot reach before it starts.', 409);
+    if (worksInCode(mode) && !consent) await this.allowed(toilProject, mode, false, null);
     return findings;
+  }
+
+  /** Whether a step that runs commands may: the person's yes, and the toil project's own switch for an agent with no sandbox here. */
+  private async allowed(toilProject: string, mode: AssignMode, consent: boolean, adapter: AssignAdapter | null): Promise<void> {
+    const choice = adapter ? this.o.runner.adapters().find((a) => a.name === adapter) : undefined;
+    if (choice?.implement && choice.bare != null && !(await this.o.task?.(toilProject))?.bare) throw new AssignError(`${choice.label} has no sandbox on this computer, and working without one is off for ${toilProject}.`, bareFix(choice.label, toilProject), 409);
+    if (!consent) throw new AssignError(`${stepWord(mode)} runs commands on this computer, and it needs your yes first.`, 'Start it from the board, which shows what the agent can and cannot reach before it starts.', 409);
+  }
+
+  /** Has a run stop for the person when its step ends. Only ever takes steps off: adding one takes the yes a start does. */
+  hold(id: string): Assignment {
+    const r = this.mutable(id);
+    if (!r.then?.length) throw new AssignError(`Run ${id} already stops after this step.`, 'Start the next step yourself when you are ready.', 409);
+    this.note(r, 'note', `A person had it stop after this step, before ${stepsNamed(r.then)}.`);
+    delete r.then;
+    this.save(r, 'proposal', r.state, 'It stops after this step now.');
+    return this.summary(r);
+  }
+
+  /**
+   * Goes straight on to the next step the person chose, once a run ends well: a new run of that step, on the same agent and
+   * in the same repository, with the steps left after it and the yes they gave at the start. Checked again as any start is,
+   * so a switch turned off since stops it. A question keeps the choice, since its answer runs this step again; anything
+   * else in the way ends it, and the card says what. Nothing here applies a proposal: those wait for a press as ever.
+   */
+  private async goOn(r: AssignmentRecord): Promise<void> {
+    const [step, ...rest] = r.then ?? [];
+    if (!step || (r.ask && !r.ask.answer) || (r.interview && !r.interview.answers)) return;
+    const stop = (why: string) => this.heldAt(r, step, why);
+    if (r.stop) return stop(r.stop.message);
+    if (r.summary && r.summary.outcome !== 'done') return stop(`The agent said ${stepWord(r.mode)} ${r.summary.outcome === 'partial' ? 'is only partly done' : 'could not finish'}.`);
+    if (step === 'implement' && !r.plan?.text) return stop('No plan was written to build from.');
+    if (step === 'verify' && !r.branch?.files.length && !r.branch?.commits?.length) return stop(`${stepWord(r.mode)} changed no file, so there is nothing to verify.`);
+    try {
+      const adapter = r.adapter!;
+      this.usable(adapter, step);
+      const item = this.item(r.toilProject, r.item);
+      const findings = await this.ready(r.toilProject, item, step, r.repo, Boolean(r.consent), r.id, undefined, adapter);
+      // Held, or asked for a change, while that was checked: the person got there first.
+      if (r.then?.[0] !== step || r.state === 'queued' || r.state === 'working') return;
+      delete r.then;
+      const next = this.create({ toilProject: r.toilProject, item, mode: step, adapter, waiting: 'slot', repo: r.repo, findings, follows: r.id, ...(r.consent ? { consent: r.consent } : {}), ...(rest.length ? { then: rest } : {}) });
+      this.note(r, 'note', `Went straight on to ${stepWord(step)}, ${next.id}, as the person chose when they started it.`);
+      this.save(r, 'proposal', r.state, `Went straight on to ${stepWord(step)}.`);
+    } catch (e) {
+      stop(e instanceof AssignError ? `${e.message} ${e.fix}` : e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** Ends a straight run short of a step, keeping why, so its card says it rather than just not going on. */
+  private heldAt(r: AssignmentRecord, step: Step, why: string) {
+    delete r.then;
+    r.held = { step, why, at: this.o.now() };
+    this.note(r, 'note', `Stopped before ${stepWord(step)}: ${why}`);
+    this.save(r, 'proposal', r.state, `Stopped before ${stepWord(step)}.`);
   }
 
   /** Starts an assignment that waits for this: a renewed step that runs code, which needs its own yes to the sandbox. */
@@ -911,6 +1010,8 @@ export class AssignmentQueue {
   cancel(id: string): Assignment {
     const r = this.mutable(id);
     const run = this.running.get(id);
+    // Stop means all of it: a retry later is a new decision about this step alone.
+    if (run || r.state === 'queued') delete r.then;
     if (run && this.held.delete(id)) {
       this.running.delete(id);
       this.missed(r);
@@ -1152,7 +1253,7 @@ export class AssignmentQueue {
     return hit;
   }
 
-  private create(o: Pick<Assignment, 'toilProject' | 'mode' | 'adapter' | 'waiting' | 'repo'> & Pick<Partial<Assignment>, 'renews' | 'history' | 'rules' | 'findings' | 'consent' | 'withPlan'> & { item: WorkItem }): AssignmentRecord {
+  private create(o: Pick<Assignment, 'toilProject' | 'mode' | 'adapter' | 'waiting' | 'repo'> & Pick<Partial<Assignment>, 'renews' | 'history' | 'rules' | 'findings' | 'consent' | 'withPlan' | 'then' | 'follows'> & { item: WorkItem }): AssignmentRecord {
     const at = this.o.now();
     const record: AssignmentRecord = {
       id: this.o.newId(),
@@ -1179,11 +1280,15 @@ export class AssignmentQueue {
       ...(o.withPlan !== undefined ? { withPlan: o.withPlan } : {}),
       ...(o.findings?.length ? { findings: o.findings } : {}),
       ...(o.consent ? { consent: o.consent } : {}),
+      ...(o.then?.length ? { then: o.then } : {}),
+      ...(o.follows ? { follows: o.follows } : {}),
       transcript: [],
     };
     const who = o.renews
       ? `Renewed by a person in Toil UI from ${o.renews}, on ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}, with what that run left as context.`
-      : `Sent by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.withPlan ? ' and plan in the same run' : ''}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.consent ? ', with their yes for this run on the screen that said what its commands could reach' : ''}.`;
+      : o.follows
+        ? `Went straight on from ${o.follows}, on ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}, as the person chose when they started it${o.consent ? `, on the yes they gave then (${o.consent.at})` : ''}.`
+      : `Sent by a person in Toil UI to ${o.adapter ? ADAPTER_NAME[o.adapter] : 'an agent'}, to ${stepWord(o.mode).toLowerCase()}${o.withPlan ? ' and plan in the same run' : ''}${o.rules?.length ? `, to meet ${rulesNamed(o.rules)}` : ''}${o.then?.length ? `, then straight on to ${stepsNamed(o.then)}` : ''}${o.consent ? ', with their yes on the screen that said what its commands could reach' : ''}.`;
     record.transcript.push({ at, kind: 'note', title: who });
     this.records.set(record.id, record);
     this.save(record, 'created', null, who);
@@ -1308,6 +1413,7 @@ export class AssignmentQueue {
     r.startedAt = this.o.now();
     r.endedAt = null;
     r.live = null;
+    r.held = null;
     this.note(r, 'note', `Started on ${r.adapter ? ADAPTER_NAME[r.adapter] : 'no adapter'}, with a time limit of ${timeLimitMinutes} minutes.`);
     const inbox = this.inboxFor(r);
     this.save(r, 'state', previous, 'Working.');
@@ -1371,6 +1477,8 @@ export class AssignmentQueue {
       }
       // The rewrite is checked against the ticket rules as soon as it is ready, before anyone applies it; the run has ended either way.
       if (fresh && this.o.checkRewrite) void this.checkRules(r);
+      // Before the slot is given up, so the next step isn't started by a person as well while it is being made.
+      await this.goOn(r);
     } catch (e) {
       const why = controller.signal.aborted ? controller.signal.reason : null;
       if (e instanceof RunStopped && e.usage) r.usage = e.usage;
