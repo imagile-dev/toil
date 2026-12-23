@@ -109,5 +109,7 @@ export default defineConfig(({ mode }) => ({
     maxWorkers: '50%',
     include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}'],
     setupFiles: ['test/setup.ts'],
+    // Fails the run if a test wrote to the real ~/.toil/audit/, as toil's own suite does: `test/temp-home.ts` keeps one out.
+    globalSetup: ['../test/harness/home-guard.ts'],
   },
 }));

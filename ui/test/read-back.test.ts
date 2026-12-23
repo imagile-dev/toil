@@ -13,6 +13,9 @@ import { FIXTURE_NOW } from '../src/fixtures/execute.ts';
 import { itemText } from '../src/rules.ts';
 import type { Execute } from '../src/toil.ts';
 import { stubToil, type StubToil } from './toil-stub.ts';
+import { useTempHome } from './temp-home.ts';
+
+useTempHome();
 
 /**
  * Reading an item back after Toil UI's own write (#657). Seen live: a rewrite

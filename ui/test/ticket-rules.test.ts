@@ -35,6 +35,9 @@ import { Ledger, readinessTools, toilProjectReader } from '../server/agents/tool
 import { firstToFix, itemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, itemText, lineWhat, MAX_QUOTE, missing, noteTag, quoteIn, readingOf, readJudgement, ruleIn, ruleLines, ruleName, textHash, type RuleFound, type RuleVerdict } from '../src/rules.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { letIn } from './let-in.ts';
+import { useTempHome } from './temp-home.ts';
+
+useTempHome();
 
 const cards = await loadToilProject(fixtureExecute().execute, 'card-payments');
 const byId = new Map(cards.items.map((i) => [i.id, i]));
