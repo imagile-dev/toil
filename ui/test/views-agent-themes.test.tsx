@@ -176,9 +176,13 @@ describe('themes', () => {
 
   it('picks Appearance in Settings, not the header', async () => {
     await open('#/settings/appearance');
-    await userEvent.click(await screen.findByRole('button', { name: /Light or dark/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Dark' }));
+    const scheme = within(await screen.findByRole('radiogroup', { name: 'Light or dark' }));
+    expect(scheme.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['Light', 'Dark', 'System']);
+    await userEvent.click(scheme.getByRole('radio', { name: /^Dark/ }));
     expect(document.documentElement.dataset.scheme).toBe('dark');
+    // The arrow keys move it, as in any radio group.
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.documentElement.dataset.scheme).toBe('light');
   });
 
   it('takes the theme and scheme from the address first', async () => {
@@ -241,6 +245,11 @@ describe('how deep the theme goes (#283)', () => {
     expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toMatchObject({ theme: 'crate', wording: true, voice: true });
     expect(within(card).getByRole('button', { name: 'About themed wording' })).toBeTruthy();
     for (const box of [wording, voice]) expect(box.disabled).toBe(false);
+    // Each card shows the plain words and the theme's, the pair in use filled in.
+    const used = () => [...card.querySelectorAll('.look-bubble[data-used]')].map((b) => b.textContent);
+    expect(used()).toEqual(['Bay empty.', 'Pallet in the aisle.']);
+    await userEvent.click(wording);
+    expect(used()).toEqual(['Nothing here.', 'Pallet in the aisle.']);
     expect(await violations(container)).toEqual([]);
   }, AXE_TIMEOUT);
 

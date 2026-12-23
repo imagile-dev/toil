@@ -47,6 +47,9 @@ describe('Settings, Ticket rules (#657)', () => {
     expect(within(picker).getByRole('checkbox', { name: 'Given/When/Then acceptance criteria' })).toBeTruthy();
     expect(within(picker).getByRole('checkbox', { name: 'Written as a user story' })).toBeTruthy();
     expect(within(picker).getByRole('checkbox', { name: 'A bug that can be reproduced' })).toBeTruthy();
+    // Few Toil projects are cards to pick from, and every set is a picture of the ticket it asks for.
+    expect(within(within(picker).getByRole('radiogroup', { name: 'Toil project' })).getAllByRole('radio').length).toBeGreaterThan(1);
+    expect(picker.querySelectorAll('[data-rules-toggle] svg.rule-art').length).toBe(picker.querySelectorAll('[data-rules-toggle]').length);
     const library = document.querySelector<HTMLDetailsElement>('[data-rules-library] details')!;
     expect(library.open).toBe(false);
     // A set's card says whose it is in a word; its revision is the word's tooltip.
@@ -83,12 +86,30 @@ describe('Settings, Ticket rules (#657)', () => {
   it('holds a Toil project to no rule sets on a press, with no terminal command in sight', async () => {
     const { config: api, sent } = config();
     await open('#/settings/rules', { config: api });
-    const none = await screen.findByRole('checkbox', { name: 'No rule sets' });
+    // Nothing changed yet, so there is nothing to use.
+    const save = () => document.querySelector<HTMLButtonElement>('[data-rules-use-save]')!;
+    const none = (await screen.findByRole('radio', { name: /^No rule sets/ })) as HTMLInputElement;
+    expect(save().disabled).toBe(true);
+    expect(save().textContent).toMatch(/^Use these \d rule sets$/);
+    // While any set is on it is simply not picked, and never says Off.
+    expect(none.checked).toBe(false);
+    expect(document.querySelector('[data-rules-none]')!.textContent).not.toContain('Off');
+    await userEvent.click(none);
+    // Either none or some: choosing none turns every set off, and choosing a set turns none off.
+    const on = () => [...document.querySelectorAll('[data-rules-toggle][data-selected]')].map((x) => x.getAttribute('data-rules-toggle'));
+    expect(on()).toEqual([]);
+    expect(none.checked).toBe(true);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Written as a user story' }));
+    expect(on()).toEqual(['user-story']);
+    expect(none.checked).toBe(false);
+    expect(save().textContent).toBe('Use this rule set');
     await userEvent.click(none);
     expect(document.body.textContent).not.toContain('--clear');
     await userEvent.click(screen.getByRole('button', { name: 'Use no rule sets' }));
     await waitFor(() => expect(sent.at(-1)).toMatchObject({ command: 'projects standards set', input: { clear: true } }));
     expect(sent.at(-1)!.input).not.toHaveProperty('use');
+    expect(await screen.findByText(/^Saved\. .+ uses no rule sets now\.$/)).toBeTruthy();
+    expect(save().disabled).toBe(true);
   });
 
   it("gives a new rule an id from its name until the set is saved, and frames every button", async () => {

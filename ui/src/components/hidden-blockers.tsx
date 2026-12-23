@@ -205,6 +205,8 @@ export function HiddenBlockersPanel({ fallback = null, also }: { fallback?: Reac
               : view.run!.found === 0
                 ? 'No hidden blocker was found.'
                 : 'Nothing is left to review.';
+  // Nobody having looked is not a clear road: the cup is for a search that came back with nothing (principle 12).
+  const clear = Boolean(view && looked && list.length === 0 && busy !== 'find' && !ctx.error);
   return (
     <section className="hidden-blockers" aria-labelledby="hidden-blockers-title" data-hidden-blockers="">
       <h2 id="hidden-blockers-title" className="sr-only">
@@ -212,9 +214,10 @@ export function HiddenBlockersPanel({ fallback = null, also }: { fallback?: Reac
       </h2>
       <BacklogLead
         label="Where hidden blockers stand"
+        picture={busy === 'find' ? 'agent' : clear ? 'clear' : 'blocked'}
         line={line}
         help={<Help topic="hidden-blockers" />}
-        note="A hidden blocker is an item that has to wait for another, though nobody has linked the two."
+        note={looked ? undefined : 'Items that wait on each other, though nobody has linked them.'}
         action={
           <>
             <Button

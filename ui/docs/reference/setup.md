@@ -30,19 +30,19 @@ the computer, and the card says so.
 
 ## The setup wizard
 
-For someone new to AI, toil and Toil UI, `#/setup` walks through setup one question a screen, with Back and one Next button, which stays disabled until the page is done (an optional page has a "Not now" choice), and a "Step 3 of 7" line. It opens from **Set it up step by step** on the first run, from **Set up toil, step by step** in the command palette, and by its own address.
+For someone new to AI, toil and Toil UI, `#/setup` walks through setup one question a screen, with Back and one Next button, which stays disabled until the page is done (an optional page has a "Not now" choice), and a "Step 3 of 7" line, whose bar moves on for each tool while they are linked. A step with nothing to ask is left out, of the count too: linking when no tool was picked, and the Jira fields when no Jira is linked or no Toil project was chosen. It opens from **Set it up step by step** on the first run, from **Set up toil, step by step** in the command palette, and by its own address.
 
-1. **Welcome** says in a few short lines what Toil UI shows, what setup takes, and that Toil UI changes your tools only when you press a button: a link you make allows that, and **Make read only** turns it off at any time. Step 4, where the link is made, shows that button beside it.
-2. **An AI agent (optional)** comes first, so it can explain the rest. It is the AI agent page's own Install dialog and Save, explained in a line and three short facts: that it only reads and suggests, that it uses the subscription you already have so Toil UI stores no key, and that it never sees your login. Choose "Not now" and every later step is what it always was, with one small line, "Set up an AI agent to get explanations here", that brings you back here and then returns you to where you were.
-3. **Which tools do you use?** lists the areas toil can connect to, from the server's own registry: GitHub, Jira, Azure DevOps, Bitbucket, Confluence and SonarQube first, the rest under **More tools**. A tool you already have a connection to says so.
-4. **Link your tools** takes each ticked tool in turn with the same form as Settings, Connections: the settings in text boxes, and the login in a masked box that goes to toil's own `connections login` path and the OS credential store, as it does in Settings. The wizard never keeps it, and no AI agent, guide or suggestion ever sees it. The new connection starts with changes allowed (writes on in toil's words; the maintainer's call, 2026-12-14, #697), and the screen says so before Save. Once it is saved, the screen says what the link may do ("Changes are allowed through this link", and that every change still waits for your press) beside **Make read only**, which runs `toil connections writes <name> off` in one press and asks nothing; a connection you already had says what it is set to, the same way. **Test the link** runs `toil connections test`.
-5. **Your Toil project** creates one (`projects init`, an optional repository with `projects add-repo`, then `projects link` for each tool set up) or links the tools to one you already have. When Jira is among the tools, an optional **Jira project key** field goes with it: inside the create panel after the folders, or above the Link button when linking an existing Toil project. The key goes on the Jira link as `--set project=KEY`; what leaving it empty means is in an (i) tooltip (no Jira issues are read unless the Toil project already names a Jira project). For an existing Toil project the step reads `projects show` first: if it names a Jira project it shows "Reads Jira project PAY" (or "Reads a Jira project per repository") instead of a field, since typing over a key is refused without `--replace` and would drop the Jira link; if the read fails it shows no field.
+1. **Welcome** shows what setup does in three pictures (link your tools, make a Toil project, see your work) under the theme's own scene, and says that Toil UI changes your tools only when you press a button: a link you make allows that, and a switch turns it off at any time. Step 4, where the link is made, shows **Make read only** beside it; after that it is the switch on its card in Settings, Connections.
+2. **An AI agent (optional)** comes first, so it can explain the rest. It is the AI agent page's own Install dialog and Save, with each agent a picture card: a grey one isn't ready, and Install is on its card. A line says that it only reads and suggests and never sees your login; its (i) adds that it uses the subscription you already have, so Toil UI stores no key. Choose "Not now" and every later step is what it always was, with one small line, "Set up an AI agent to get explanations here", that brings you back here and then returns you to where you were.
+3. **Which tools do you use?** shows a tile for each area toil can connect to, from the server's own registry: GitHub, Jira, Azure DevOps, Bitbucket, Confluence and SonarQube first, the rest under **More tools**. A tool you already have a connection to says so. **I'll add tools later** moves on with none.
+4. **Link your tools** takes each chosen tool in turn with the same form as Settings, Connections: the settings in text boxes under plain names (Address, Access token, Environment; toil's own name for each is in its (i)), and the login in a masked box that goes to toil's own `connections login` path and the OS credential store, as it does in Settings. The wizard never keeps it, and no AI agent, guide or suggestion ever sees it. The new connection starts with changes allowed (writes on in toil's words; the maintainer's call, 2026-12-14, #697), and the screen says so before Save. Once it is saved, the screen says what the link may do ("Changes are allowed through this link", and "Every change still waits for your press") beside **Make read only**, which runs `toil connections writes <name> off` in one press and asks nothing; a connection you already had says it in one line, "Already linked. Can only read." or "Can make changes.", with its address, kind and login state under **About** its name (a missing login stays on the line itself). With several tools, a small "Tool 1 of 3" sits beside the heading. **Test the link** runs `toil connections test`.
+5. **Your Toil project** creates one (`projects init`, an optional repository with `projects add-repo`, then `projects link` for each tool set up) or links the tools to one you already have, with one button ("Link 6 tools") and the tools listed under it. When Jira is among the tools, an optional **Jira project key** field goes with it: inside the create panel after the folders, or above the Link button when linking an existing Toil project. The key goes on the Jira link as `--set project=KEY`; what leaving it empty means is in an (i) tooltip (no Jira issues are read unless the Toil project already names a Jira project). For an existing Toil project the step reads `projects show` first: if it names a Jira project it shows "Reads Jira project PAY" (or "Reads a Jira project per repository") instead of a field, since typing over a key is refused without `--replace` and would drop the Jira link; if the read fails it shows no field.
 6. **Let toil learn your Jira fields (optional)** is Settings' Find the fields. When the Toil project names no Jira project, it also saves the key it sampled from (`projects link <toil-project> jira --set project=KEY`, never `--replace`), says so before the press, and lists the result as "Jira project key". A per-repository map counts as naming one, and nothing is saved if the Toil project could not be read.
-7. **All set** says what was set up, each link with whether changes are allowed through it or it is read only (as `connections list` last read it, and nothing when that wasn't read), and offers **Sync now**.
+7. **All set** is as big as the welcome: the theme's crew, **Open your Toil projects**, and one line, "Still to do, whenever you like", with a button back to each step put off. It says what was set up, each link with whether changes are allowed through it or it is read only (as `connections list` last read it, and nothing when that wasn't read), and offers **Sync now**.
 
 ### The guide
 
-Once an AI agent is ready (installed, its program found, and chosen here or in Settings), the Tools, Link, Toil project and Jira fields steps show a guide beside the step: two columns from 1000px wide, and below the step behind **Ask the guide**, closed, on a phone or tablet. Each step offers starter questions ("Which scopes does my token need?", "Where do I find my Jira site name?", "Cloud or Data Center?", "What is a Toil project?", "What does Sprint mean here?") and a question box labelled **Ask a question (never paste a token here)**. The chat is kept as you move between steps.
+Once an AI agent is ready (installed, its program found, and chosen here or in Settings), the Tools, Link, Toil project and Jira fields steps show a guide beside the step: in the margin from 1376px wide (its title and starter questions, the rest opening on a press), and below the step behind **Ask the guide**, closed, on anything narrower. Each step offers starter questions ("Which scopes does my token need?", "Where do I find my Jira site name?", "Cloud or Data Center?", "What is a Toil project?", "What does Sprint mean here?") and a question box labelled **Ask a question (never paste a token here)**. The chat is kept as you move between steps.
 
 It is a guide, not an operator. The server gives it its own prompt (`ui/server/agents/guide.ts`) and three read tools: `docs_list` and `docs_read`, which read toil's own skill pages for the tools you chose (the pages the MCP server serves as resources, embedded in the server), and `connection_scopes`, which says what a tool's token needs. Once a Toil project exists it also gets toil's live reads for it; it needs no sync and no Toil project before then. What it is told is built on the server from three places and no others: the wizard's whitelisted state (the step, the tools ticked, the one being linked, a Cloud or Data Center choice and the address the form composed, with no login or query in it, and the Toil project's name), `connections list` run read-only (name, tool, address, writes, and its token state (saved, from an environment variable, missing, or not needed for a connection that takes no secret, such as a SQLite file), never a value), and the docs. A change it suggests comes back as a card with the command it would type and **Run this**, which runs it through the same config call the wizard's own buttons use, after the page checks it again; only `connections add` (with plain `--set` settings, no login), `projects init`, `projects add-repo` and `projects link` are offered a button. Its answers are not in the worklog, which is about work.
 
@@ -55,9 +55,9 @@ The wizard keeps its progress in the page only; it adds no config key. Connectio
 `#/new-project` is a separate, short wizard for the one job of making a Toil project, so nobody who already has their tools set up lands on "Step 5 of 7" of the first run. It looks and behaves like the setup wizard (a "Step 2 of 4" line, Back, one primary button that stays disabled with a plain reason until the page is done, and a **Not now** on each optional page) and has no AI agent guide. The **New Toil project** buttons (the Toil projects page, Settings, the first-run checklist), the command palette's **Create a Toil project**, and the old addresses `#/setup/project` and `#/settings/projects/+new` (which are rewritten to it) all open it.
 
 1. **Name it**: a name (lowercase letters, digits and single hyphens, not already taken) and an optional description.
-2. **Where does it live? (optional)**: folders or repository addresses, or **Not now**.
-3. **Which tools does it use?**: your existing tool links, each tool's main one ticked, one per tool, or **Not now**. Each row says whether changes are allowed through the link or it can only read, and either kind can be ticked (#697). When a Jira link is ticked, an optional **Jira project key** field sits under the first ticked Jira row, with what leaving it empty means in an (i) tooltip.
-4. **Create it**: a summary and one **Create `<name>`** button, which runs `projects init`, `projects add-repo` for each folder, then `projects link` for each tool (the Jira link carrying `--set project=KEY` when a key was typed), never with `--shared`, and says what it is doing as it goes. A folder that fails does not undo the Toil project: it is listed with a **Retry**. Then **Open `<name>`**, and **Name your Jira fields** when Jira was linked. With changes turned off the button stays disabled and says so. The wizard keeps its place in the page only, as the setup wizard does.
+2. **Where does it live? (optional)**: two cards, **In folders or repositories**, with a box for each, or **Not now**.
+3. **Which tools does it use?**: a tile for each tool link you have, each tool's main one chosen, one per tool, or **Not now**. Each says whether the link can make changes or can only read, and either kind can be chosen (#697). When a Jira link is chosen, an optional **Jira project key** field sits under the tiles, with what leaving it empty means in an (i) tooltip.
+4. **Create it**: a summary and one **Create `<name>`** button, which runs `projects init`, `projects add-repo` for each folder, then `projects link` for each tool (the Jira link carrying `--set project=KEY` when a key was typed), never with `--shared`, and says what it is doing as it goes. A folder that fails does not undo the Toil project: it is listed with a **Retry**. Then a picture and its colours to choose for it, **Open `<name>`**, and **Name your Jira fields** when Jira was linked. With changes turned off the button stays disabled and says so. The wizard keeps its place in the page only, as the setup wizard does.
 
 ## What it reads
 
@@ -98,8 +98,10 @@ in any view.
 The Settings pages manage what `toil connections` and `toil projects` manage, by
 running those commands through `@imagile-dev/toil/api`, never by editing a file:
 
-- **Connections:** list, add, test, set the default, turn writes on or off,
-  replace a secret (`toil connections login`) and remove. A secret goes from a
+- **Connections:** a card for each, which leads with its tool and has a switch
+  for whether it can make changes and a **Test** button. Its menu holds **Update
+  login** (`toil connections login`), **Make default**, **Where its settings come
+  from** and **Remove**. **Add a connection** starts from a tile for each tool. A secret goes from a
   password field to toil, which keeps it in the OS credential store; the page
   clears the field, and it is never logged, stored by Toil UI, or sent back.
   A note under the field says how many characters it holds and what trimming
@@ -117,14 +119,14 @@ running those commands through `@imagile-dev/toil/api`, never by editing a file:
   2026-12-14, #697): the form says so before Save, and what it saved is shown
   with **Make read only** beside it, which runs `toil connections writes <name>
   off` in one press and asks nothing (Set up this repo shows the same switch for
-  a connection it adds). Every change still waits for your press. On a
-  connection's card, **Make read only** and **Allow writes** do the same at any
-  time. Turning writes back on asks you to type the connection's name, as the CLI
-  does. A connection made by `TOIL_*` env vars alone is shown read-only, with
-  where it came from.
+  a connection it adds). Every change still waits for your press. The
+  switch on a connection's card does the same at any time: it asks first, and
+  moves only once the change is made. Turning changes back on asks you to type the
+  connection's name, as the CLI does. On a connection made by `TOIL_*` env vars
+  alone the switch is off limits, and the card says it was set outside Toil UI.
 - **Toil projects:** create one, add a repository, link an area, name a field, and
   show and check any of them. A Toil project's name and description are edited in place
-  from its row on the Toil projects list and its dashboard, through `toil projects describe`. The list has **New Toil project** (`#/new-project`) and an edit page for each (`#/settings/projects/<name>/<section>`: Sources, Field names, People, Work in progress limit, How briefings are made). A link to a connection with writes on is yours to make
+  from its row on the Toil projects list and its dashboard, through `toil projects describe`. The list has **New Toil project** (`#/new-project`) and an edit page for each (`#/settings/projects/<name>`, a tile a setting; `…/<section>` opens one). A link to a connection with writes on is yours to make
   here (#697): the server passes the person at the page to toil as the call's `person`, and the New Toil project wizard says
   beside each connection whether changes are allowed through it. toil still refuses that link over MCP, and through its API
   when no person answers for the call.
@@ -220,8 +222,8 @@ by the page: `toil audit list`, read-only, to see whether a proposal was applied
 
 Five built-in themes: Crate (the default), Harvest, Starship, Realm and Sprawl. A theme
 name Toil UI doesn't have, from an address, this browser or toil's setting, opens in Crate. Pick
-one from the palette, or under **Settings, Appearance**, where each theme is a card with its own scene and two checkboxes say how far
-it goes, both off by default (#552; the copy review of 2026-12-14 turned wording back off):
+one from the palette, or under **Settings, Appearance**, where each theme is a card with its own scene and two more cards, each showing
+the plain words beside the theme's, say how far it goes, both off by default (#552; the copy review of 2026-12-14 turned wording back off):
 
 - **Themed wording:** the theme's own lede, eyebrows, dashboard notes, empty
   states and loading lines, and its names for a sprint, a board or an epic beside
@@ -231,10 +233,10 @@ it goes, both off by default (#552; the copy review of 2026-12-14 turned wording
   dockworker in Crate, a patient farmhand in Harvest, a ship's log in Starship, a
   dungeon master in Realm, a laconic netrunner in Sprawl. It changes phrasing only.
 
-Every theme has a light and a dark scheme. **Light or dark**, in Settings, Appearance or the
+Every theme has a light and a dark scheme. **Light or dark**, three small windows in Settings, Appearance and a choice in the
 command palette, picks one; System, the default, follows your operating system.
 
-**Motion**, one select under Settings, Appearance, is Full, Subtle or Off, plus Full, no effects for a theme with particles: Off is what reduced motion was, Subtle also turns the theme's particles off, and Full, no effects keeps the moments at full size without them (where Crate, whose particles start off, begins). The operating system's reduced-motion setting stops everything.
+**Motion**, a row of cards under Settings, Appearance that show how much moves, is Full, Subtle or Off, plus Full, no effects for a theme with particles: Off is what reduced motion was, Subtle also turns the theme's particles off, and Full, no effects keeps the moments at full size without them (where Crate, whose particles start off, begins). The operating system's reduced-motion setting stops everything.
 
 Every theme also has **theme moments**: a launch splash while the first read
 runs, their own loading screens with the real progress and a rotating line of their own,

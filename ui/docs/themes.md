@@ -57,7 +57,7 @@ To add a key: put it in `FUNCTIONAL` or `FLAVOUR` in `src/wording.ts` (a label a
 
 ## Fonts
 
-A theme's fonts are its default, and **Settings, Appearance, Font** lists them first, as "The theme's own", then a curated set of pairings (heading and body, and sometimes mono) made **only of fonts already bundled with Toil UI** (the `@fontsource` files the theme stylesheets import; `test/fonts.test.ts` holds every pair to that). It never fetches a font from the network (principle 9). The pick is applied as `--font-display`, `--font-body` and `--font-mono` on the root, above the theme's CSS, so colour, radius and art stay the theme's; each stack ends with the theme's own and then system fonts, and a pair whose files won't load puts the theme back on its own fonts and says so in the console. It is kept in this browser like the theme, and `?font=<id>` in the address sets it.
+A theme's fonts are its default, and **Settings, Appearance, Font** shows them first, as "The theme's own", then a curated set of pairings (heading and body, and sometimes mono) made **only of fonts already bundled with Toil UI** (the `@fontsource` files the theme stylesheets import; `test/fonts.test.ts` holds every pair to that). It never fetches a font from the network (principle 9). The pick is applied as `--font-display`, `--font-body` and `--font-mono` on the root, above the theme's CSS, so colour, radius and art stay the theme's; each stack ends with the theme's own and then system fonts, and a pair whose files won't load puts the theme back on its own fonts and says so in the console. It is kept in this browser like the theme, and `?font=<id>` in the address sets it.
 
 The curated pairs are IBM Plex Sans, Rounded headings (Fredoka over Plex), Serif headings (Source Serif 4 over Plex), Garamond (EB Garamond), Exo 2, Code face (Fira Code, mono too) and Pixel headings (Pixelify Sans over Plex). Body text stays readable: a pair's body font must be a bundled **text** face, never a pixel or display face, unless it is the theme's own body.
 
@@ -80,16 +80,16 @@ In Realm, a past day on the worklog's calendar with nothing on its page, or no p
 
 ## The checkboxes
 
-Settings, Appearance shows each theme as a card with its own scene, the one in use marked, and, under them, these checkboxes:
+Settings, Appearance shows each theme as a card with its own scene, the one in use marked, and, under them, a card for each of these, which shows the plain words beside the theme's with the pair in use filled in:
 
-| Checkbox | Default | Off means |
+| Card | Default | Off means |
 |---|---|---|
 | Themed wording | Off | The plain text in every theme; with it on, a theme words only its flavour keys (see **Words**) |
 | Themed agent voice | Off | The agent answers in plain wording, whatever the theme |
 
 Particles follow **Motion** (below), not a checkbox of their own. They fade out before they reach text, and pause while the page scrolls.
 
-Both start off: a theme changes the look, and the words stay plain until you tick **Themed wording**. Both are kept in this browser with the theme, like the motion settings, and never in toil's config. `?wording=off` or `?voice=off` in the address switches one off, and `=on` switches it back on; either is then remembered in this browser like a click on the box.
+Both start off: a theme changes the look, and the words stay plain until you switch on **Themed wording**. Both are kept in this browser with the theme, like the motion settings, and never in toil's config. `?wording=off` or `?voice=off` in the address switches one off, and `=on` switches it back on; either is then remembered in this browser like a press on the card. A theme with no wording or voice of its own says so on that card, which can't be switched on.
 
 ## How the agent's prompt is put together
 
@@ -131,7 +131,7 @@ These instructions come from the person using Toil UI. Follow them where they fi
 
 ## Custom instructions and a custom voice
 
-Settings, AI agent has two boxes of your own, each up to 4,000 characters, with a counter under it:
+Settings, AI agent has two boxes of your own under **More options**, which is open when either holds something. Each takes up to 4,000 characters, with a counter under it:
 
 - **General instructions** go into every answer, in any theme, voice on or off. For example: "Answer in British English" or "Lead with risks".
 - **Custom voice** replaces the theme's voice. It's used only while Themed agent voice is on and the theme has a voice.
@@ -156,7 +156,7 @@ Every theme moves a little: in Crate, cards rising into place in a quick stagger
 Two settings decide what moves, in this order:
 
 1. **Your operating system's reduced-motion setting.** When it asks for less, nothing moves, whatever Toil UI is set to.
-2. **Motion**, one select under Settings, Appearance: Full, Subtle or Off, and, for a theme with particles, Full, no effects. Off is what reduced motion was: nothing moves, no animations and no particles. Subtle also turns the theme's particles off and keeps the rest quieter. Full, no effects plays every moment at full size with the particles off; a theme whose `ambient.default` is `"off"` (Crate) starts there, so the setting never says Full while the particles are off, and picking Full turns them on.
+2. **Motion**, one choice under Settings, Appearance: Full, Subtle or Off, and, for a theme with particles, Full, no effects. Off is what reduced motion was: nothing moves, no animations and no particles. Subtle also turns the theme's particles off and keeps the rest quieter. Full, no effects plays every moment at full size with the particles off; a theme whose `ambient.default` is `"off"` (Crate) starts there, so the setting never says Full while the particles are off, and picking Full turns them on.
 
 Each theme says which particles it has in its `theme.json`, as `"ambient": { "particles": "dust" }`, so the setting knows what it controls; `"default": "off"` beside it keeps them off until someone picks Full, as Crate does. The Toil UI choice is kept in this browser only, never in toil's config.
 
@@ -222,6 +222,14 @@ The pixel art is text in the app's source, not image files: a sprite is rows of 
 
 Beyond its floor, Crate's crew, truck, moments and icons are 3D too, from the same models, rendered (`node ui/scripts/art/build.mjs`) into still pictures and one small file of icon models. Only someone changing the art needs Blender: the results are in the repository. The icons are drawn live by three.js, which loads once a page with an icon on it has settled, and never where motion is off; there, and in a browser with no WebGL, the still pictures stay. A theme takes part by listing `icons` and `iconModels` among its assets; one that doesn't has no 3D icons and its screens are as they were.
 
+## A picture for each Toil project
+
+Each Toil project has something that carries its sprint's work: on its card, on its Summary, and in small beside its name. Press that small picture, or **Change picture** in the card's menu, or **Picture** in the Toil project's settings, and pick another: a train, a ship, an airship, a submarine or a dragon, or the theme's own (a truck in Crate, a market cart in Harvest, a shuttle in Starship, an ox wagon in Realm, a hauler in Sprawl). Under the pictures are two rows of colours, **Main colour** and **Second colour**: a red train with teal stripes, a white dragon, or the theme's own colours, which come first in each row. The pick is yours, kept in this browser and never written to the Toil project, and it holds when you change theme, because every theme draws all of them in its own materials. It changes the picture only: the same work is on board whatever carries it. Each moves once when you reach it, and stays still where motion is off.
+
+The ten colours are the same in every theme and scheme (`ui/src/rides.ts`). Each ride has two parts that take one, and a picture of each part alone in white (`rideTrainPaint`, `rideTrainTrim` and so on, `rideOwnPaint` for the theme's own, `ridesPaint` and `ridesTrim` for the small ones), so a colour is laid over the picture with its light and shade kept. In the models they are the materials named `<ride>:paint` and `<ride>:trim`.
+
+They are models like the rest (`ui/scripts/art/rides.py`, `build.mjs --only rides`). A theme lists the large pictures as `rideTrain`, `rideShip`, `rideAirship`, `rideSubmarine` and `rideDragon`, the small ones as `rides`, and their models as `rideModels`; a ride a theme has no picture of isn't offered there.
+
 ## Theme moments
 
 A theme can also have **moments**: a launch splash, its own loading screens, an entrance when a Toil project opens, a transition between a Toil project's tabs, and a short moment when something worth marking happens. Every built-in theme has all of them.
@@ -246,7 +254,7 @@ You can see every moment of the theme you're in from **Preview the theme's momen
 
 ### Motion
 
-**Motion**, the one select under Settings, Appearance, says how much the moments and particles move:
+**Motion**, the one choice under Settings, Appearance, says how much the moments and particles move:
 
 | Setting | What it does |
 |---|---|

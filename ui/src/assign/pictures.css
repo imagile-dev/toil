@@ -1,0 +1,74 @@
+/* The choices about AI agents, drawn (#697): the step and the agent in the start dialog, an item's four steps, and the
+   agents' settings. The cards are picture-choice.css; this is what these screens add to them.
+   Every agent has a face now. Procurement would like it noted that none of them has a badge. */
+
+/* ── The start dialog ───────────────────────────────────────────────────── */
+/* Five steps across need more room than one line does, and the screen that asks for the yes keeps the same frame. */
+.feedback-modal.assign-modal:has(.assign-steps, .assign-consent) { max-width: 56rem; }
+.picks { display: grid; gap: 0.5rem; min-width: 0; }
+.assign-steps .pic-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; }
+.assign-steps .pic-card__art { height: 4.5rem; padding: 0.15rem; }
+.assign-steps .pic-card__foot { padding-inline: 0.6rem; }
+.assign-modal .assign-form { gap: 0.55rem; }
+.assign-step-next { display: block; color: var(--ink); font-weight: 600; }
+.allow .crew-member, .picked .crew-member { max-width: none; max-height: none; }
+.assign-repos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.assign-repos > .react-aria-Label { grid-column: 1 / -1; }
+/* A choice already made: its picture, its name and a line, and Change. */
+.picked { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; min-width: 0; }
+.picked__art { display: grid; place-items: center; height: 4rem; border-radius: var(--radius-card); background: var(--bg); overflow: hidden; }
+.picked__art > .pic-card__img { max-width: 100%; height: 3.5rem; }
+.picked__words { display: grid; min-width: 0; }
+.picked__name { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; overflow-wrap: anywhere; }
+
+/* ── An item's four steps ───────────────────────────────────────────────── */
+/* Each tile is its picture and its words; a small arrow in the gap leads to the next one. */
+.journey__steps:not(.journey__steps--compact) { gap: 1.25rem; }
+.journey__step { position: relative; }
+.journey__steps:not(.journey__steps--compact) .journey__open { grid-template-columns: 3.75rem minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: end; gap: 0.1rem 0.75rem; padding: 0.6rem 0.75rem; }
+.journey__art { position: relative; grid-row: 1 / -1; align-self: center; display: grid; place-items: center; height: 3.5rem; min-width: 0; }
+.journey__art > .pic-card__img { max-width: 100%; max-height: 100%; }
+.journey__steps:not(.journey__steps--compact) .journey__state { align-self: start; }
+.journey__tick { position: absolute; right: -0.35rem; bottom: -0.2rem; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 999px; background: var(--ok); color: var(--bg); box-shadow: 0 0 0 2px var(--raised); }
+@media (min-width: 40.01rem) { .journey__steps:not(.journey__steps--compact) > .journey__step:not(:first-child)::before { content: ""; position: absolute; top: 50%; left: -0.86rem; width: 0.45rem; height: 0.45rem; margin-top: -0.25rem; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); } }
+/* A step still to come is paler than the one the item is at. */
+.journey__step:is(.journey__step--not-started, .journey__step--not-needed):not([aria-current]) .journey__art > .pic-card__img { filter: grayscale(1); opacity: 0.55; }
+[data-theme] .journey__steps:not(.journey__steps--compact) .journey__step[aria-current="step"] .journey__open { border-style: solid; border-color: transparent; box-shadow: none; outline: 3px solid var(--accent); }
+[data-theme] .journey__steps:not(.journey__steps--compact) .journey__step--not-started[aria-current="step"] .journey__open { background: var(--raised); }
+.journey__step[aria-current="step"] .journey__state { color: var(--ink); font-weight: 600; }
+/* Four across a tablet leave no room beside the picture for "Implement", so the words go under it. */
+@media (min-width: 40.01rem) and (max-width: 63.99rem) {
+  .journey__steps:not(.journey__steps--compact) .journey__open { grid-template: auto auto 1fr / minmax(0, 1fr); align-items: start; gap: 0.1rem; padding: 0.5rem 0.6rem; }
+  .journey__art { grid-row: 1; justify-self: start; margin-bottom: 0.25rem; }
+}
+@media (max-width: 40rem) {
+  .journey__steps:not(.journey__steps--compact) { gap: 0.6rem; }
+  .journey__steps:not(.journey__steps--compact) .journey__open { grid-template-columns: 2.75rem minmax(0, 1fr); gap: 0.1rem 0.5rem; padding: 0.5rem; }
+  .journey__art { height: 2.75rem; }
+}
+
+/* ── What an agent may do: the consent screen, and a Toil project's settings ── */
+.places .pic-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 52rem; }
+.place { stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+.place__back, .place__front { fill: color-mix(in srgb, var(--accent) 22%, var(--raised)); stroke: var(--accent); }
+.place__back { fill: color-mix(in srgb, var(--accent) 45%, var(--raised)); }
+.place__page { fill: var(--raised); stroke: var(--ink); }
+.place__warn { fill: var(--tint-warn); stroke: var(--ink); }
+.place__line { stroke: var(--muted); }
+.place__clip { stroke: var(--ink); }
+/* A yes and what it allows, side by side. */
+.allow { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: center; gap: 0.75rem 1.5rem; }
+/* A yes that can't be changed here still shows what it is: on stays in colour. */
+.allow .pic-card[data-selected] .pic-card__art { filter: none; opacity: 1; }
+.reaches { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.reaches li { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); align-items: center; gap: 0.6rem; overflow-wrap: anywhere; }
+
+/* On a phone a step is one row, picture first, so five of them and the agents stay a short scroll with Start in view. */
+@media (max-width: 37.49rem) {
+  .assign-steps .pic-cards, .places .pic-cards { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  [data-theme] :is(.assign-steps, .places) .pic-card { grid-template: 1fr / 5.5rem minmax(0, 1fr); }
+  :is(.assign-steps, .places) .pic-card__art { height: auto; min-height: 4rem; padding: 0.15rem; }
+  :is(.assign-steps, .places) .pic-card__art > * { height: 3.7rem; }
+  :is(.assign-steps, .places) .pic-card__foot { align-content: center; border-top: 0; border-left: 1px solid var(--line); padding-block: 0.3rem; }
+  .allow { grid-template-columns: minmax(0, 1fr); }
+}

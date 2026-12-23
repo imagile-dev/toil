@@ -232,7 +232,12 @@ describe('in the page', () => {
     await open('#/settings/general');
     const panel = screen.getByRole('region', { name: 'Notifications' });
     expect(within(panel).getByRole('checkbox', { name: 'Needs you' })).toHaveProperty('checked', true);
-    expect(within(panel).getByRole('checkbox', { name: 'Done' })).toHaveProperty('checked', false);
+    const done = within(panel).getByRole('checkbox', { name: 'Done' });
+    expect(done).toHaveProperty('checked', false);
+    // Each kind is a card with the crew in that mood, and a press on it is kept.
+    expect(new Set([...panel.querySelectorAll<HTMLImageElement>('[data-notify-kind] img')].map((i) => i.src)).size).toBe(4);
+    await userEvent.setup().click(done);
+    expect(JSON.parse(localStorage.getItem('toil-ui.notify')!).states.done).toBe(true);
     expect(requestPermission).not.toHaveBeenCalled();
     await userEvent.setup().click(within(panel).getByRole('checkbox', { name: /Browser notifications/ }));
     await waitFor(() => expect(requestPermission).toHaveBeenCalledTimes(1));

@@ -4,3 +4,5 @@
 .icon3d__live { position: absolute; inset: -25%; width: 150%; height: 150%; visibility: hidden; }
 .icon3d[data-moving] .icon3d__live { visibility: visible; }
 .icon3d[data-moving] .icon3d__still { visibility: hidden; }
+/* A colour picked for a ride, over the part it replaces (rides.ts). */
+.icon3d__paint { position: absolute; inset: 0; background: var(--colour) var(--layer) var(--at) / var(--size) no-repeat; background-blend-mode: multiply; mask: var(--layer) var(--at) / var(--size) no-repeat; }

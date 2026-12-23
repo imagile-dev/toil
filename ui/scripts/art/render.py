@@ -24,11 +24,25 @@ def under(path, alone):
     a[..., :3] = a[..., :3] * (o / np.maximum(al, 1e-4))[..., None]; a[..., 3] = al
     im = bpy.data.images.new('out', w, h, alpha=True); im.pixels = a.ravel(); im.filepath_raw = path; im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im)
 
-def pic(name, size, look, width, build, pitch=22, yaw=0, samples=40, shadow=True):
+def adrift(path):
+    """The shade under a thing that floats: soft, in the middle and well below it. The studio's own light would throw it to one side, as if it had been dropped."""
+    a = read(path); h, w = a.shape[:2]; o = a[..., 3]; y, x = np.mgrid[0:h, 0:w]; q = ((x / w - .5) / .4) ** 2 + ((y / h - .13) / .075) ** 2 # the picture's rows count from its foot
+    s = np.clip(1 - q, 0, 1) ** 1.6 * .42; al = o + s * (1 - o); a[..., :3] = a[..., :3] * (o / np.maximum(al, 1e-4))[..., None]; a[..., 3] = al
+    im = bpy.data.images.new('out', w, h, alpha=True); im.pixels = a.ravel(); im.filepath_raw = path; im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im)
+
+def swell(path):
+    """Lets a coat run half a pixel past its edge, in its own shade. Laid over the picture exactly edge to edge, the old colour showed through both as a thin line round everything."""
+    a = read(path); h, w = a.shape[:2]; p = np.pad(np.dstack([a[..., :3] * a[..., 3:], a[..., 3:]]), ((1, 1), (1, 1), (0, 0))); near = np.stack([p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]])
+    o = a[..., 3]; al = np.maximum(o, near[..., 3].max(0) * .85); q = near.sum(0) + p[1:-1, 1:-1] * 4; a[..., :3] = np.where(o[..., None] > .98, a[..., :3], q[..., :3] / np.maximum(q[..., 3:], 1e-4)); a[..., 3] = al
+    im = bpy.data.images.new('out', w, h, alpha=True); im.pixels = a.ravel(); im.filepath_raw = path; im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im)
+
+def pic(name, size, look, width, build, pitch=22, yaw=0, samples=40, shadow=True, afloat=False, dress=None):
     if not want(name): return
-    size = [v * 2 for v in size] # drawn at twice the size and scaled down by build.mjs, so every edge comes out even
-    relight(stage(*size, look, width, pitch, yaw, 8 if DRAFT else samples), name); g = Group(); build(g); g.done(); p = os.path.join(OUT, name + '.png')
+    size = [v * (1 if DRAFT else 2) for v in size] # drawn at twice the size and scaled down by build.mjs, so every edge comes out even
+    relight(stage(*size, look, width, pitch, yaw, 8 if DRAFT else samples), name.replace('ride-', 'dock-')); g = Group(); build(g); g.done(); dress and dress(); p = os.path.join(OUT, name + '.png')
+    if dress: shot(p); return swell(p)
     if not shadow: return shot(p)
+    if afloat: shot(p); return adrift(p)
     shot(p + '.alone.png'); floor(); shot(p); under(p, p + '.alone.png')
 
 # ── The floor: each agent's worker, the six places, an item in each column ──
@@ -58,9 +72,9 @@ for l in ('shut', 'open', 'done'): pic(f'item-{l}', (128, 128), (0, 0, .45), 1.6
 
 # ── The dock: the sprint's truck, empty, and its load, a row at a time. Every theme's has ten things in two rows of five,
 # each inside its own fifth of the row, because dock.tsx shows as many as the sprint has done by cutting the row between them. ──
-load = lambda g, i: crate(g, *LOAD(i))
+load = lambda g, i: crate(g, *LOAD(i)); riding = any(o.startswith('ride') for o in ONLY)
 if THEME != 'crate':
-    if not any(want(n) for n in ('dock', 'hero', 'splash', 'lost', 'carry', 'event')): sys.exit(0)
+    if not (riding or any(want(n) for n in ('dock', 'hero', 'splash', 'lost', 'carry', 'event'))): sys.exit(0)
     own = importlib.import_module(f'sets.{THEME}'); truck, load = own.vehicle, own.load
 def held_out(g):
     truck(g)
@@ -71,6 +85,18 @@ def row(n):
     return make
 DOCK = ((960, 480), (-.35, 0, 1.05), 5.7)
 pic('dock-truck', *DOCK, lambda g: truck(g), 14); pic('dock-row1', *DOCK, row(0), 14, shadow=False); pic('dock-row2', *DOCK, row(1), 14, shadow=False)
+# The rides a person can pick instead (rides.py), seen exactly as the theme's own is and lit as it is, because they carry its load.
+# Each has two more pictures, of the parts a person can paint, plain: in a coloured light they would be that light's colour before anybody chose one.
+if riding:
+    import rides; skin = rides.Skin(THEME)
+    def ridden(n):
+        def make(g): skin.ride = n; rides.RIDES[n](g, skin)
+        return make if n != 'own' else lambda g: truck(g)
+    for n in ('own', *rides.RIDES):
+        if n != 'own': pic(f'ride-{n}', *DOCK, ridden(n), 14, afloat=n in rides.AFLOAT)
+        lit = relight; relight = lambda scene, name, lit=lit: (lit(scene, name), rides.plain(scene))
+        for area in ('paint', 'trim'): pic(f'ride-{n}-{area}', *DOCK, ridden(n), 14, shadow=False, dress=lambda area=area, n=n: rides.only(area, rides.OWN[THEME] if n == 'own' else None, .5 if THEME == 'sprawl' else .86))
+        relight = lit
 # A theme's other scenes, each at the size build.mjs packs, seen as Crate's are unless it says otherwise: name: build, or (build, look, width, pitch).
 VIEWS = {'hero': ((300, 320), (0, 0, .92), 2.6, 14), 'splash': ((720, 520), (.1, 0, .95), 4.3, 18), 'lost': ((640, 400), (.25, 0, .85), 4.1, 16), 'carry': ((192, 192), (.05, 0, .82), 2.4, 14), 'event': ((192, 192), (0, 0, .64), 2.15, 18)}
 if THEME != 'crate':

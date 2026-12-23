@@ -21,9 +21,9 @@ deployments themselves.
 
 ## The floor view
 
-A second way to look at the same board, and a beta: off until you tick **Settings, General, Offer the floor view of the board** (kept in this
+A second way to look at the same board, and a beta: off until you switch on **Settings, General, Floor view** (kept in this
 browser). The board then has a switch, **Columns** and **Floor**, and the command palette lists it. Its address is the board's with
-`?view=floor`, which opens it whether or not the box is ticked.
+`?view=floor`, which opens it whether or not the setting is on.
 
 The board is drawn as a floor. Along the back wall is one bay per column, with its items on racks; an item that needs action now carries a
 red **!**. Every AI agent with something to tell is a worker, in a hat the colour of its agent, that has taken its item from the rack (a

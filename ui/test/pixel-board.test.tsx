@@ -40,9 +40,9 @@ describe('what is offered', () => {
     expect(within(views).getByRole('link', { name: /Floor/ }).getAttribute('href')).toBe(PIXEL);
   }, 20_000);
 
-  it('is ticked in Settings, General, and kept in this browser', async () => {
+  it('is switched on in Settings, General, and kept in this browser', async () => {
     await open('#/settings/general', sample());
-    const box = await screen.findByRole('checkbox', { name: /Offer the floor view of the board/ });
+    const box = await screen.findByRole('checkbox', { name: /^Floor view/ });
     expect((box as HTMLInputElement).checked).toBe(false);
     await userEvent.click(box);
     expect(localStorage.getItem('toil-ui.pixel-view')).toBe('on');

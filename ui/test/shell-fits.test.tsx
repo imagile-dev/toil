@@ -3,7 +3,7 @@
  * What the shell, Settings and the timeline do where there is little room, and the words Settings leads with. The
  * drawing itself is measured in a browser by scripts/layout-check.mjs; here is what the page asks the browser to draw.
  */
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INSTALL_NOTE } from '../src/agent-install.tsx';
 import { open, resetBrowserState } from './views-kit.tsx';
@@ -92,15 +92,6 @@ describe('Settings', () => {
     // The arrow is for a pointer; a keyboard and a screen reader already have every tab.
     expect(within(screen.getByRole('navigation', { name: 'Settings pages' })).getAllByRole('link')).toHaveLength(6);
     expect(within(screen.getByRole('navigation', { name: 'Settings pages' })).queryAllByRole('button')).toHaveLength(0);
-  });
-
-  it("opens where a connection's settings come from behind a chevron, with something in it", async () => {
-    await open('#/settings/connections');
-    const card = await screen.findByRole('article', { name: 'corp-jira' });
-    const fold = card.querySelector<HTMLDetailsElement>('.conn-sources')!;
-    expect(fold.querySelector('summary .disclosure-chevron')).toBeTruthy();
-    fireEvent.click(fold.querySelector('summary')!);
-    expect(fold.querySelectorAll('dt').length).toBeGreaterThan(0);
   });
 
   it('leads the AI agent page in plain words, with the technical part a step further in', async () => {

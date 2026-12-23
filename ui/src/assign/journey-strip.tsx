@@ -1,7 +1,9 @@
 /**
  * Where an item stands, as one strip of four steps (Refine, Plan, Implement, Verify), and the one next action beside
  * it (./journey.ts has the rules). The item page leads its AI agents part with it, and the agent drawer carries it
- * compact under its title, so a person always sees which step they are on and what comes after it. A step with a run
+ * compact under its title, so a person always sees which step they are on and what comes after it. On the
+ * page each step has the picture the start dialog gives it (#697), with a tick on it once it is done, and the step the item is at stands out from
+ * the ones still to come, in words ("Up next") as well as its outline. A step with a run
  * is the way into that run's drawer; the next action is the screen's one accent control (principle 11). The earlier
  * runs no step stands on fold under one line. A progress bar, except every segment has to be signed off by hand.
  */
@@ -12,7 +14,9 @@ import { useNews } from '../motion.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
 import { ExternalLink } from '../components/external-link.tsx';
+import { CheckIcon } from '../components/icons.tsx';
 import { NavButton } from '../components/nav-button.tsx';
+import { ThemeArt } from '../components/picture-choice.tsx';
 import { useData } from '../data.ts';
 import { usePlain } from '../plain-words.ts';
 import type { WorkItem } from '../toil.ts';
@@ -20,26 +24,39 @@ import { stepLabel } from './card.ts';
 import { clock, journey, remoteHost, stepStateText, type Journey, type NextAction, type StepView } from './journey.ts';
 import { useAssignments, useReadsReady } from './live.ts';
 import { ADAPTER_NAME, modeInfo, type Assignment } from './model.ts';
-import { AssignButton, AssignModal, StateChip, assignmentHref } from './views.tsx';
+import { AssignButton, AssignModal, STEP_ART, StateChip, assignmentHref, pickedStep } from './views.tsx';
 import { Card } from '../components/layout.tsx';
 import { Help, InfoTip } from '../components/help.tsx';
 import './assign.css';
+import './pictures.css';
 
 /** Why Refine is not needed on an item nobody refined. */
 const NOT_NEEDED = 'It reads Ready: every check passes, so there is nothing for Refine to ask. Plan is the first step.';
 
-/** The four steps, each a way into its run where it has one; `current` marks the run the drawer is open on. */
+/** The four steps, each a way into its run where it has one. The one marked is the step the item is at, or in the drawer the run it is open on (`current`). */
 export function JourneySteps({ j, compact = false, current }: { j: Journey; compact?: boolean; current?: string }) {
   const { now, toilProject } = useData();
   const plain = usePlain();
+  const at = compact ? null : pickedStep(j);
   return (
     <ol className={`journey__steps${compact ? ' journey__steps--compact' : ''}`} aria-label="Where this item stands" data-journey={compact ? 'compact' : 'full'}>
       {j.steps.map((s) => {
+        const isAt = s.step === at && s.state !== 'done';
         const body = (
           <>
+            {!compact && (
+              <span className="journey__art" aria-hidden="true">
+                <ThemeArt art={STEP_ART[s.step]} />
+                {s.state === 'done' && (
+                  <span className="journey__tick">
+                    <CheckIcon size={12} />
+                  </span>
+                )}
+              </span>
+            )}
             <span className="journey__name">{modeInfo(s.step, plain.on).label}</span>
             <News of={s.state} className="journey__state">
-              {stepStateText(s, now)}
+              {isAt && s.state === 'not-started' ? 'Up next' : stepStateText(s, now)}
               {/* Why a step is not needed is an explanation, so it is the tile's (i) (principle 11). */}
               {s.state === 'not-needed' && (
                 <>
@@ -54,7 +71,7 @@ export function JourneySteps({ j, compact = false, current }: { j: Journey; comp
         );
         const here = Boolean(current && s.run?.id === current);
         return (
-          <li key={s.step} className={`journey__step journey__step--${s.state}`} data-journey-step={s.step} data-state={s.state} aria-current={here ? 'step' : undefined}>
+          <li key={s.step} className={`journey__step journey__step--${s.state}`} data-journey-step={s.step} data-state={s.state} aria-current={here || isAt ? 'step' : undefined}>
             {s.run && !here ? (
               // An anchor drawn as a tile, as every step within the app is: the run's drawer has its own address.
               <a className="journey__open" href={assignmentHref(toilProject.name, s.run.id)} data-press="" data-agent-open={s.run.id}>

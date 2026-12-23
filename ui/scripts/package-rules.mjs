@@ -10,11 +10,11 @@ import { delimiter, dirname, isAbsolute, join } from 'node:path';
 export const REQUIRED = ['package.json', 'README.md', 'LICENSE', 'NOTICE', 'dist/server/toil-ui.js', 'dist/app/index.html'];
 
 /**
- * Every path the tarball may hold: the required files, the app's own assets, and the one data file by name, the 3D icons'
- * models (#697, src/live-icons/model.ts), whole numbers that nothing can run. No other `.bin` may ship.
+ * Every path the tarball may hold: the required files, the app's own assets, and the two data files by name, the 3D icons'
+ * and rides' models (#697, src/live-icons/model.ts), whole numbers that nothing can run. No other `.bin` may ship.
  */
 export function allowed(path) {
-  return REQUIRED.includes(path) || /^dist\/app\/assets\/[A-Za-z0-9._-]+\.(js|css|woff2?|webp|png|svg)$/.test(path) || /^dist\/app\/assets\/icons-[A-Za-z0-9_-]+\.bin$/.test(path);
+  return REQUIRED.includes(path) || /^dist\/app\/assets\/[A-Za-z0-9._-]+\.(js|css|woff2?|webp|png|svg)$/.test(path) || /^dist\/app\/assets\/(icons|rides)-[A-Za-z0-9_-]+\.bin$/.test(path);
 }
 
 /**

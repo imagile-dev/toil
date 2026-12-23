@@ -14,15 +14,16 @@ Toil project's other items, and at most one live read, made when you press for i
 (`ui/src/model/readiness.ts`). The Toil project's ticket rules come after them, and those
 are your AI agent's reading, asked for on a press: **Refine with AI agent** on one item, or
 **Find items to refine** on a whole backlog (Ticket rules, below). The verdict is
-**ready**, **thin**, **blocked** or **rules unknown**, with one row per check:
+**ready**, **thin** (the screen says **Needs more detail**), **blocked** or **rules unknown**, with one row per check. Two checks have
+plainer names on the screen, given here in brackets:
 
 | Check | Passes when | Otherwise |
 |---|---|---|
 | Acceptance criteria | The field the Toil project names has them, or the description has an "Acceptance criteria", "Definition of done" or "Done when" heading with text under it, or a checklist | thin |
 | Description | At least `minWords` words (25 by default) of real text, not counting the Toil project's template lines, placeholder lines (TBD, N/A, lorem ipsum) or unfilled `<slots>` | thin |
-| Done state | It isn't done, and a way to Done is known: a GitHub issue closes from any state; otherwise an item of the same type in the Toil project reached Done, or the live read finds a Done state (Azure DevOps) or a move into Done (Jira) | blocked when it's already done, or the workflow has no Done state; thin when it isn't known |
+| Done state (**Can be finished**) | It isn't done, and a way to Done is known: a GitHub issue closes from any state; otherwise an item of the same type in the Toil project reached Done, or the live read finds a Done state (Azure DevOps) or a move into Done (Jira) | blocked when it's already done, or the workflow has no Done state; thin when it isn't known |
 | Blockers | No open item blocks it | blocked by an open item; thin for a blocker the Toil project doesn't hold |
-| Scope | It comes from one of the Toil project's sources, and the Toil project names a repository | blocked from outside the Toil project; thin with no repository |
+| Scope (**Has a place to work**) | It comes from one of the Toil project's sources, and the Toil project names a repository | blocked from outside the Toil project; thin with no repository |
 
 The verdict is blocked when any row is, thin when any row is (a ticket rule judged missed
 included), rules unknown when nothing fails or is thin but a ticket rule isn't judged yet or
@@ -41,26 +42,35 @@ type or a label). Each area's section in the Toil project sets it up:
 `fields.acceptanceCriteria` is also the area's `--field` alias. An Azure DevOps section
 that names none uses `Microsoft.VSTS.Common.AcceptanceCriteria`.
 
-- **On each item's page**, a **Ready for an agent?** panel shows the verdict and its
-  rows, each with where its answer came from as a **Source** badge whose tooltip names it ("Source: last sync" for a row read from what Toil UI last synced). What blocks the item is said once, under its title; the Blockers row points up to it and Links leaves it out. **Open in Jira** (or the item's tracker) is a secondary button with the external mark, since it leaves the app. The labels leave out the sandboxes' seed marks, a Jira custom field's id reads "a custom field" (the id in its tooltip), an item with no category says **Not sorted yet** in a chip the size of the status beside it, and an AI agent's card there names neither the item nor the tokens it used (they are on the assignment's Run details). "Needs more detail"
+- **On each item's page**, a **Ready for an agent?** panel leads with one picture and one word, the verdict, then a line a
+  check: its mark, its name and how it stands in a word or two ("Description: Too short", "Can be finished: Not sure"). Pressing a line
+  opens the sentence behind it and where its answer came from, as a **Source** badge whose tooltip names it ("Source: last sync" for a row read from what Toil UI last synced). What blocks the item is said once, under its title; the Blockers row points up to it and Links leaves it out. **Open in Jira** (or the item's tracker) is a secondary button with the external mark, since it leaves the app. The labels leave out the sandboxes' seed marks, a Jira custom field's id reads "a custom field" (the id in its tooltip), an item with no category says **Not sorted yet** in a chip the size of the status beside it, and an AI agent's card there names neither the item nor the tokens it used (they are on the assignment's Run details). "Needs more detail"
   reads "Something is missing. A person can still decide to start it on its own, but it won't be started automatically." **Ask Jira now** (or the item's
   tracker), shown while the row about reaching Done isn't met, makes the one
-  live read, read-only: `jira issue transitions` for a Jira issue, `ado work-item
+  live read, read-only, and opens that row with the answer: `jira issue transitions` for a Jira issue, `ado work-item
   states` for an Azure DevOps type. A GitHub issue needs none. That the five checks are
   worked out by Toil UI from what it last read, that the ticket rules are
   your AI agent's reading, and what the button reads, are in the panel's (i), with Read more;
   once read, the line beside the button says when and with which command.
 - **Possible duplicates**, under it, is one line until opened, "4 possible duplicates · Show"
-  (or the sentence that says there are none), and opened lists one line per item: its source, key and title and
+  and opened lists one line per item: its source, key and title and
   how alike it is ("Azure DevOps 153 Charge a stored token · 100% alike"). **Why?** opens the
   shared words, how alike the titles are, the shared labels, parent and link, in plain words;
   the sandboxes' seed marks (`toil-seed`, `seed:…`) are never given as a reason.
+- **What it doesn't have** is one line at the end of the item's own part of the page: "Nothing yet: linked items, code
+  reviews and builds, deployments, status changes, possible duplicates", naming only those that were read and had nothing,
+  with the sentence behind each in its (i). **linked items** opens the item in its tracker, where links are made, and
+  **code reviews and builds** opens the Toil project's code reviews. A part nobody has read is never in that line: it keeps
+  its heading, with a dash, why, and what reads it (**Sync now**, the Toil project's sources, or the tracker). So
+  deployments show a dash where the Toil project names no environment, where the code reviews could not be read, or where
+  the item's code review has merged and an environment runs a commit Toil UI can't place. A read that failed keeps its
+  error and its fix under the heading.
 - **The Backlog** (`#/project/<name>/command-center`) has four sections in one segmented
   control, each with its count and its own address: **Ready check** (the default), **Categories** (`/sort`, the items
   that need a category; a dash until the categories are read), **Rules** (`/rules`, the Ticket rules card, below;
   the open items your AI agent judged to miss a rule, a dash until judged) and **Hidden blockers**
   (`/hidden-blockers`, Find hidden blockers and its suggestions, with a button to the timeline on What blocks what;
-  the suggestions waiting, a dash until someone has looked). Each section leads the same way: one sentence saying where it
+  the suggestions waiting, a dash until someone has looked). Each section leads the same way: one picture, one sentence saying where it
   stands, and one button for what is worth doing next. How many are ready, need more
   detail or are blocked is on the filters above the list, and pointing at a section's name says what its number counts. An unknown section address opens the Ready check.
 - **The Ready check** lists every work item with its verdict and, for each one that isn't ready, the rows that say why.
@@ -75,7 +85,7 @@ that names none uses `Microsoft.VSTS.Common.AcceptanceCriteria`.
   another item, or outside this Toil project."), and the count of the whole list, "25 not started, 12 started, 109 done".
   Its columns keep their widths when a row opens, and on a narrow screen each row stacks. Each row says its readiness once (CV-3): the verdict as a word with a
   small dot, and **Why not ready** naming the first check missed and how many more ("Acceptance criteria, +2"), opening to
-  one short line a check ("Done state: No Initiative here has reached Done yet."), the whole sentence on hover.
+  one short line a check ("Can be finished: No Initiative here has reached Done yet."), the whole sentence on hover.
 - **Plan N with AI agent** (with the agent mark, since it starts AI agents; its hover names the agent it asks and
   says what it does) asks for a plan of each ready item ([Sending work to an AI agent](https://imagile-dev.github.io/toil/docs/ui/assign/)). It is disabled
   where there are no assignments to make: nothing is ready, or this Toil UI can't assign (the site preview). What came
@@ -167,12 +177,12 @@ no formats of its own.
 - **The recommended rules.** toil applies no rules on its own. Where a Toil project names
   none, Settings, Ticket rules and the Backlog's Rules section offer **Use the recommended
   rules** (User story, Acceptance criteria as a checklist, Bug repro) as one press, which runs
-  the same `toil projects standards set` as **Use these rules**. Making a Toil project in Toil
-  UI (New Toil project, or the setup wizard) shows the same three ticked, for the person to
-  keep or untick before **Create**. A team that writes Given/When/Then ticks
-  `gherkin` instead of the checklist, under Ticket rules.
-- **Settings, Ticket rules** leads with **Rules a Toil project uses**: the Toil project, a
-  checkbox a set (each shown by its plain title — "Given/When/Then acceptance criteria", not its slug), **No rule sets**, and **Use these rules** (`toil projects standards set
+  the same `toil projects standards set` as **Use these rule sets**. Making a Toil project in Toil
+  UI (New Toil project, or the setup wizard) shows the same three turned on, for the person to
+  keep or turn off before **Create**. A team that writes Given/When/Then turns on
+  **Given/When/Then acceptance criteria** instead of the checklist, under Ticket rules.
+- **Settings, Ticket rules** leads with **Rules a Toil project uses**: the Toil project (a card each, or a list past six), a
+  picture a set, drawn as the ticket it asks for under its plain title ("Given/When/Then acceptance criteria", not its slug), or **No rule sets**, which turns the others off and is let go when one is turned on, and a button that says what it will do, **Use these 3 rule sets** or **Use no rule sets**, once something has changed (`toil projects standards set
   --replace`, or `--clear` for none). Only a person chooses these: the command is a person's,
   never served over MCP. A failed read of the Toil projects says so in toil's words, never as
   none, and with no Toil project yet the card offers **Create a Toil project**. The library
@@ -187,7 +197,7 @@ no formats of its own.
   **Edit a copy**, which saves the person's own under the same name, as the (i) beside
   "Editing" says. `#/settings/rules/<Toil project>` opens the page on that Toil project, and
   `…/+add` (Refine's **Add a rule**) with a new set of rules for it open, one rule ready to
-  write; once saved, the set is ticked for that Toil project, to keep with **Use these rules**.
+  write; once saved, the set is turned on for that Toil project, to keep with **Use these rule sets**.
 - **The check** is what **Refine with AI agent** does first on one item, and what **Find items
   to refine** does for the items the Backlog lists; there is no button for it of its own (the
   maintainer's call, 2026-12-15). Both carry the agent mark, and their tooltips say
@@ -285,8 +295,8 @@ no formats of its own.
   are under a closed **Show the command**.
 - **The Backlog's Rules section** leads with "15 of 37 open items miss a ticket rule.", marked with an **AI agent's reading** badge
   (what that means is in its (i)), **Find items to refine** for the open items listed and **Change the rules**,
-  then one line a standard, such as "Acceptance criteria as Given/When/Then: **2** items miss it,
-  1 unsure, 3 not checked yet", counting open items as the agent judged them;
+  then one line a standard with a bar of the open items as the agent judged them: how many miss it, meet it, it was unsure of,
+  nobody has checked yet (a dashed part of its own) and it doesn't apply to, each part with its mark and its count, and a key above the bars;
   a standard with several rules is one line ("Steps to reproduce, expected result or actual
   result"). A line with a miss is a button that opens the Ready check filtered to those items
   (`?rule=gherkin/scenarios`, `?rule=bug-repro`), with that rule's line first in each item's
@@ -313,7 +323,10 @@ no formats of its own.
 
 The Backlog's **Categories** section (`#/project/<name>/command-center/sort`) leads with one sentence ("15 items need a category.") and **Ask your AI agent**. It is reached from its section bar, the **Set categories** button on the Summary's Work mix and the command palette, and the old `/board/classify`, `/classify` and `/job/classify` addresses open it. Its keys work only on its own rows. It lists the items that need
 a person: the **unsure** ones, and the ones where a rule or a signal and a label or field already on the item disagree. Each item is one line: its source, key and
-title (cut short, whole on hover), the choices as one segmented control ("Keep the lights on", "Feature", "Unsure"), and a quiet (i) with
+title (cut short, whole on hover), and at the end its answer so far, in quiet words ("No category yet", or the category suggested or on its label).
+Point at a row, or move to it with the keyboard, and the choices take that place as one segmented control ("Keep the lights on", "Feature", "Unsure").
+On a touch or narrow screen, where nothing can point, those words are the row's one button: it opens the choices under the row, one row at a time.
+A screen reader finds the choices on every row, or behind that button. Some rows also have a quiet (i) with
 the reason it is here ("Its parent SHOP-12 is Feature"). The reason is never printed on every row; a short tag shows only where it says
 something ("14 child items get the same answer" on an epic, "Its label says Feature, but your rules say Keep the lights on"). **Pressing a choice is the answer**, with no
 Confirm: **K**, **F** and **U** answer on a row (**1** to **9** for any other scheme), the arrow keys move between rows, and focus stays on
@@ -361,7 +374,7 @@ and after. A version that scores worse is shown as worse. **Use this version** s
 ### The Classification editor
 
 On a Toil project's edit page, **Classification** shows which categories the Toil project sorts by ("Keep the lights on / Feature, 2 rules, signals on,
-revision 3", kept as your own copy, shared in the repository, or built in) and opens into steps: pick other categories and the field each tracker keeps
-the category in, and edit the categories themselves: names, definitions, labels, guidance, examples, rules and the built-in signals. Each rule says how many of
+revision 3", kept as your own copy, shared in the repository, or built in), with the sets of categories to choose from as pictures (a list past six) and
+**Use these categories**. The rest opens in steps: the field each tracker keeps the category in, and the categories themselves: names, definitions, labels, guidance, examples, rules and the built-in signals. Each rule says how many of
 the items already read it would catch. Save stays off until toil's own check accepts the draft, with each problem named where it is; saving makes a new
 revision, and a built-in scheme is saved as your own copy.

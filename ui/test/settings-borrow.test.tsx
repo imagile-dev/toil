@@ -43,8 +43,9 @@ function recording(connections: ConnectionRow[]) {
 async function confluenceForm(deployment: 'Cloud' | 'Data Center', site: string) {
   await userEvent.click(await screen.findByRole('button', { name: 'Add a connection' }));
   const form = await screen.findByRole('form', { name: 'A new connection' });
+  await userEvent.click(within(form).getByRole('radio', { name: 'Confluence' }));
+  await userEvent.clear(within(form).getByRole('textbox', { name: /^Name/ }));
   await userEvent.type(within(form).getByRole('textbox', { name: /^Name/ }), 'wiki');
-  await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Tool' }), 'confluence');
   await userEvent.click(within(form).getByRole('radio', { name: deployment }));
   await userEvent.type(within(form).getByRole('textbox', { name: deployment === 'Cloud' ? /^Site name/ : /^Address/ }), site);
   return form;
@@ -56,12 +57,12 @@ describe('reusing the Jira token for Confluence Cloud', () => {
     await open('#/settings/connections', { config });
     const form = await confluenceForm('Cloud', 'example-site');
     expect((within(form).getByRole('radio', { name: /Reuse corp-jira's token/ }) as HTMLInputElement).checked).toBe(true);
-    expect(within(form).queryByLabelText(/^apiToken/)).toBeNull();
+    expect(within(form).queryByLabelText(/^API token/)).toBeNull();
     // No apiTokenFrom box: the choice is the radio.
     expect(within(form).queryByRole('textbox', { name: /^apiTokenFrom/ })).toBeNull();
     expect(form.textContent).toContain('Needs the same email as corp-jira.');
     expect(within(form).getByRole('radiogroup', { name: 'Which API token?' })).toBeTruthy();
-    await userEvent.type(within(form).getByRole('textbox', { name: /^email/ }), 'you@example.com');
+    await userEvent.type(within(form).getByRole('textbox', { name: /^Email/ }), 'you@example.com');
     await userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ command: 'connections add', input: { name: 'wiki', area: 'confluence' }, answers: { secrets: { apiToken: '' } } });
@@ -73,8 +74,8 @@ describe('reusing the Jira token for Confluence Cloud', () => {
     await open('#/settings/connections', { config });
     const form = await confluenceForm('Cloud', 'example-site');
     await userEvent.click(within(form).getByRole('radio', { name: 'A token of its own' }));
-    await userEvent.type(within(form).getByRole('textbox', { name: /^email/ }), 'you@example.com');
-    await userEvent.type(within(form).getByLabelText(/^apiToken/), 'fake-token-abc12345');
+    await userEvent.type(within(form).getByRole('textbox', { name: /^Email/ }), 'you@example.com');
+    await userEvent.type(within(form).getByLabelText(/^API token/), 'fake-token-abc12345');
     await userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.answers).toMatchObject({ answers: { 'borrow:apiToken': 'n' }, secrets: { apiToken: 'fake-token-abc12345' } });
@@ -85,7 +86,7 @@ describe('reusing the Jira token for Confluence Cloud', () => {
     await open('#/settings/connections', { config });
     const form = await confluenceForm('Cloud', 'example-site');
     expect(within(form).queryByRole('radio', { name: /Reuse .*'s token/ })).toBeNull();
-    expect(within(form).getByLabelText(/^apiToken/)).toBeTruthy();
+    expect(within(form).getByLabelText(/^API token/)).toBeTruthy();
   });
 
   it('offers nothing on another site, and nothing on Data Center', async () => {
@@ -93,7 +94,7 @@ describe('reusing the Jira token for Confluence Cloud', () => {
     await open('#/settings/connections', { config });
     const cloud = await confluenceForm('Cloud', 'another-site');
     expect(within(cloud).queryByRole('radio', { name: /Reuse .*'s token/ })).toBeNull();
-    expect(within(cloud).getByLabelText(/^apiToken/)).toBeTruthy();
+    expect(within(cloud).getByLabelText(/^API token/)).toBeTruthy();
     await userEvent.click(within(cloud).getByRole('radio', { name: 'Data Center' }));
     await userEvent.type(within(cloud).getByRole('textbox', { name: /^Address/ }), 'https://jira.imagile.dev');
     expect(within(cloud).queryByRole('radio', { name: /Reuse .*'s token/ })).toBeNull();
@@ -104,12 +105,13 @@ describe('reusing the Jira token for Confluence Cloud', () => {
     const { config, sent } = recording([jiraCloud, wiki]);
     await open('#/settings/connections', { config });
     const card = await screen.findByRole('article', { name: 'wiki' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Update login' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Menu for wiki' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Update login' }));
     const form = within(card).getByRole('form', { name: "Update wiki's login" });
     // It has a token of its own, so that stays chosen until the person picks Jira's.
     expect((within(form).getByRole('radio', { name: 'A token of its own' }) as HTMLInputElement).checked).toBe(true);
     await userEvent.click(within(form).getByRole('radio', { name: /Reuse corp-jira's token/ }));
-    expect(within(form).queryByLabelText(/^apiToken/)).toBeNull();
+    expect(within(form).queryByLabelText(/^API token/)).toBeNull();
     await userEvent.click(within(form).getByRole('button', { name: 'Save securely' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ command: 'connections login', input: { name: 'wiki' }, answers: { answers: { 'borrow:apiToken': 'y' }, secrets: { apiToken: '' } } });
@@ -120,11 +122,12 @@ describe('reusing the Jira token for Confluence Cloud', () => {
     const { config, sent } = recording([jiraDc, wiki]);
     await open('#/settings/connections', { config });
     const card = await screen.findByRole('article', { name: 'wiki' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Update login' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Menu for wiki' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Update login' }));
     expect(within(card).queryByRole('radio', { name: /Reuse .*'s token/ })).toBeNull();
     // Still answers toil's question, n, in case toil judges otherwise: an unanswered one would cancel the call.
     const form = within(card).getByRole('form', { name: "Update wiki's login" });
-    await userEvent.type(within(form).getByLabelText(/^apiToken/), 'fake-token-abc12345');
+    await userEvent.type(within(form).getByLabelText(/^API token/), 'fake-token-abc12345');
     await userEvent.click(within(form).getByRole('button', { name: 'Save securely' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.answers.answers).toMatchObject({ 'borrow:apiToken': 'n' });

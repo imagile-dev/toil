@@ -4,18 +4,22 @@
  * own canvas, because a browser gives a page about sixteen WebGL contexts and this page has more icons than that. The queue
  * for the renderer is short, orderly, and does not require a number from the machine by the door.
  */
-import { AmbientLight, BufferAttribute, BufferGeometry, DirectionalLight, Euler, Group, HemisphereLight, Mesh, MeshStandardMaterial, OrthographicCamera, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { AmbientLight, BufferAttribute, BufferGeometry, DirectionalLight, Euler, Group, HemisphereLight, Mesh, MeshStandardMaterial, NoBlending, OrthographicCamera, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { UNITS, type Models } from './model.ts';
-import { MOVES, type Icon3D, type Nudge } from './moves.ts';
+import { moveOf } from './move-of.ts';
+import type { Nudge } from './moves.ts';
 
 /** How much wider the canvas is than the icon, so a hop or a swing has somewhere to go. */
 export const ROOM = 1.5;
 
 interface Built { scene: Scene; parts: Array<{ name: string; node: Group; t: Vector3; r: Quaternion; s: number }>; camera: OrthographicCamera }
 
+/** What to paint the parts whose material is `<icon>:paint` or `<icon>:trim`; or `only` one of them, in white, with whatever stands before it cut out. */
+export interface Colours { paint?: string | undefined; trim?: string | undefined; only?: 'paint' | 'trim' }
+
 export interface Studio {
   /** Draws an icon at a point in its move, 0 to 1, onto a canvas already sized in device pixels. */
-  draw: (icon: Icon3D, t: number, canvas: HTMLCanvasElement) => void;
+  draw: (icon: string, t: number, canvas: HTMLCanvasElement, as?: Colours) => void;
   /**
    * Gets every icon ready while nobody is waiting: the first drawing of a material makes the graphics card build a program
    * for it, and that held a press up for a fifth of a second. One icon to a quiet moment, so no moment is a long one.
@@ -46,7 +50,7 @@ export function openStudio(models: Models): Studio | null {
   }));
   const built = new Map<string, Built>();
 
-  function build(icon: Icon3D): Built | null {
+  function build(icon: string): Built | null {
     const had = built.get(icon);
     if (had) return had;
     const rec = models.icons[icon];
@@ -87,8 +91,8 @@ export function openStudio(models: Models): Studio | null {
 
   const q = new Quaternion();
   const e = new Euler();
-  function pose(b: Built, icon: Icon3D, t: number) {
-    const nudges: Record<string, Nudge> = t > 0 && t < 1 ? MOVES[icon].at(t) : {};
+  function pose(b: Built, icon: string, t: number) {
+    const nudges: Record<string, Nudge> = t > 0 && t < 1 ? moveOf(icon).at(t) : {};
     for (const p of b.parts) {
       const n = nudges[p.name] ?? {};
       p.node.position.set(p.t.x + (n.x ?? 0), p.t.y + (n.y ?? 0), p.t.z + (n.z ?? 0));
@@ -96,6 +100,33 @@ export function openStudio(models: Models): Studio | null {
       const s = p.s * (n.size ?? 1);
       p.node.scale.set(s, s * (n.high ?? 1), s);
     }
+  }
+
+  /** Dresses the parts that take a colour, and hands back how to undress them: the models are drawn again and again. */
+  const cut = new MeshStandardMaterial({ blending: NoBlending, transparent: true, opacity: 0 });
+  function wear(b: Built, icon: string, as: Colours | undefined): () => void {
+    const dress = (part: 'paint' | 'trim') => mats.get(`${icon}:${part}`);
+    if (!as) return () => undefined;
+    const undo: Array<() => void> = [];
+    for (const part of ['paint', 'trim'] as const) {
+      const m = dress(part);
+      const to = as.only === part ? '#f3f3f3' : as[part];
+      if (!m || !to) continue;
+      const was = [m.color.clone(), m.emissive.clone(), m.metalness] as const;
+      m.color.set(to);
+      m.emissive.setRGB(0, 0, 0);
+      undo.push(() => { m.color.copy(was[0]); m.emissive.copy(was[1]); m.metalness = was[2]; });
+    }
+    if (as.only) {
+      const keep = dress(as.only);
+      b.scene.traverse((o) => {
+        if (!(o instanceof Mesh) || o.material === keep) return;
+        const was = o.material as MeshStandardMaterial;
+        o.material = cut;
+        undo.push(() => { o.material = was; });
+      });
+    }
+    return () => { for (const u of undo) u(); };
   }
 
   /** Fits the camera to the icon at rest, square on, with ROOM around it. */
@@ -124,20 +155,22 @@ export function openStudio(models: Models): Studio | null {
   }
 
   return {
-    draw(icon, t, canvas) {
+    draw(icon, t, canvas, as) {
       const b = build(icon);
       const to = canvas.getContext('2d');
       if (!b || !to) return;
       const { width: w, height: h } = canvas;
       gl.setSize(w * 2, h * 2, false);
       pose(b, icon, t);
+      const undo = wear(b, icon, as);
       gl.render(b.scene, b.camera);
+      undo();
       to.clearRect(0, 0, w, h);
       to.imageSmoothingQuality = 'high';
       to.drawImage(gl.domElement, 0, 0, w, h);
     },
     async ready() {
-      for (const icon of Object.keys(models.icons) as Icon3D[]) {
+      for (const icon of Object.keys(models.icons)) {
         await quiet();
         const b = build(icon);
         if (!b) continue;

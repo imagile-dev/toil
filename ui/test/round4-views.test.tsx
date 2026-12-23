@@ -12,12 +12,7 @@ describe("an item's possible duplicates (#657, round 4)", () => {
   it('fold to one line with their count, and open to the list', async () => {
     await open(item('card-payments', 'corp-jira:PAY-103'));
     const panel = await waitFor(() => screen.getByRole('region', { name: /possible duplicate/i }));
-    const fold = panel.querySelector<HTMLDetailsElement>('details[data-duplicates]');
-    if (!fold) {
-      // No duplicates: the heading and the sentence that says so, with nothing to open.
-      expect(panel.textContent).toContain('None in card-payments');
-      return;
-    }
+    const fold = panel.querySelector<HTMLDetailsElement>('details[data-duplicates]')!;
     expect(fold.open).toBe(false);
     const summary = fold.querySelector('summary')!;
     // The chevron alone says it opens (#657): no "· Show" beside it.

@@ -38,11 +38,14 @@ async function settle(api: AssignmentsApi, id: string) {
 }
 
 describe("the item page's strip", () => {
-  it('shows the four steps, a step nobody ran as not started, and leads with the next one', async () => {
+  it('shows the four steps with a picture each, the next one marked, the rest as not started, and leads with the next one', async () => {
     const { container } = await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: fixtureAssignments({ delay: 0 }) });
     const { part, steps } = await strip();
-    // Nothing ran on it: every step is still to start, and Refine leads.
-    expect(states(steps)).toEqual(['refine:Not started', 'plan:Not started', 'implement:Not started', 'verify:Not started']);
+    // Nothing ran on it: every step is still to start, and Refine leads, marked in words and for a screen reader.
+    expect([...steps.querySelectorAll('[aria-current="step"]')].map((s) => s.getAttribute('data-journey-step'))).toEqual(['refine']);
+    expect(steps.querySelectorAll('.journey__art[aria-hidden="true"] img')).toHaveLength(4);
+    expect(steps.querySelector('.journey__tick')).toBeNull();
+    expect(states(steps)).toEqual(['refine:Up next', 'plan:Not started', 'implement:Not started', 'verify:Not started']);
     // One accent control, the next step, with the agent mark; Send to AI agent stays for any other step.
     const accents = part.querySelectorAll('.btn--accent');
     expect(accents).toHaveLength(1);
@@ -95,7 +98,8 @@ describe('the start screen', () => {
     await userEvent.click(within(part).getByRole('button', { name: 'Send to AI agent' }));
     const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
     const steps = await within(dialog).findByRole('radiogroup', { name: /What should it do|Step/ });
-    // PAY-101's build failed, so Implement is next, and the Plan finished.
+    // PAY-101's build failed, so Implement is next, and the Plan finished: a tick on its picture in the strip.
+    expect([...document.querySelectorAll('.journey__tick')].map((t) => t.closest('[data-journey-step]')!.getAttribute('data-journey-step'))).toEqual(['plan']);
     expect((within(steps).getByRole('radio', { name: /^Implement/ }) as HTMLInputElement).checked).toBe(true);
     expect(within(steps).getByRole('radio', { name: /^Plan/ }).closest('label')!.querySelector('[data-step-done]')!.textContent).toMatch(/^Done (\d\d:\d\d|\d+ \w+) · run again$/);
   }, 20_000);

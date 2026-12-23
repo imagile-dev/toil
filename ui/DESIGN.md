@@ -8,7 +8,15 @@ Every value below is a real token; use the token, never a literal colour, size o
 ## Layout
 
 - **Dense lists over card grids.** One row per thing, columns that line up, hairlines between rows. A card is
-  only for a thing that is itself an object you pick up or move: a board card, a dialog, a popover.
+  only for a thing that is itself an object you pick up, move or choose: a board card, a Toil project on the home page, a
+  picture choice, a dialog, a popover.
+- **A choice is shown, not described.** Where a person picks one of a few, each is a card with a picture of what it gives,
+  its name and at most one short line (`PictureChoice`, `PictureToggle`); the one in use has an accent edge and one
+  mark in the picture's top right corner: a tick for one of several, **On** or **Off** for a switch. Focus is a ring standing off
+  the card, never the same look as in use. The picture stands on `--stage`, which by night is lit from behind. What a person
+  can paint also wears `--rim`, a thin light on its edge by night, so a charcoal truck isn't lost in the dark. The paragraph
+  goes in the (i). A picture never replaces a failure, a consent or what a write will change, and a choice
+  with more than eight answers, or one nobody could draw, stays a list.
 - **Structure from spacing and hairlines, not boxes.** A section is a heading and space; a row ends in a
   `1px solid var(--line)` rule. Never a box around a box.
 - **One focus per screen**, the thing to read first. The rest is one step in: a row that opens, a chevron that
@@ -76,7 +84,7 @@ Each theme sets one palette per scheme (`themes/<name>/theme.json`, turned into 
   beside an icon carries its name.
 - No sparkle, star or magic-wand icon for AI, and no emoji. An agent is marked only by `AgentMark`.
 - Never a font glyph or a unicode character standing in for an icon.
-- **Crate's 3D art** (`ui/themes/crate/assets/3d/`, #697) stands where a page introduces itself: the tabs, a Summary card,
+- **3D art** (`ui/themes/<theme>/assets/3d/`, #697) stands where a page introduces itself: the tabs, a Summary card,
   Settings' pages, a heading, an agent's name, the sprint's truck. Never inside a button, a menu or a table row, where the
   flat set stays, and at most one to a card. It is always beside the words it goes with, hidden from a screen reader, and
   says nothing they don't. A figure drawn as art (the truck's crates) follows principle 12: unread, it isn't drawn.
@@ -86,7 +94,9 @@ Each theme sets one palette per scheme (`themes/<name>/theme.json`, turned into 
   it there and run `node ui/scripts/art/build.mjs` (it needs Blender, cwebp and ffmpeg, which nothing else here does).
 - **Every theme's floor has 3D art and pixel art**, and a person picks (**3D**, **Pixel**). A theme's 3D worker, places and
   items are its own models (`ui/scripts/art/floors/`), never another theme's recoloured, and its worker stands beside its
-  agent's name in any theme. The other 3D pieces (icons, truck, moments) are Crate's.
+  agent's name in any theme. Each theme has its own icons, vehicle and moments too.
+- **A Toil project's picture is the person's** (`ui/src/rides.ts`): what carries its work, in the colours they picked. It says
+  nothing about the project's state, so status never uses those colours or that art, and it is always beside the name.
 
 ## Depth
 

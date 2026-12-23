@@ -15,16 +15,16 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Checkbox } from 'react-aria-components';
 import { Help } from '../../components/help.tsx';
-import { CheckIcon } from '../../components/icons.tsx';
+import { PictureToggle } from '../../components/picture-choice.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
 import { Unread } from '../../components/unread.tsx';
 import type { ConfigApi } from '../../config.ts';
 import { DEFAULT_REFINE, MAX_REFINE_GUIDE, refineOf, type RefineSettings, type TaskSettings } from '../../assign/model.ts';
 import { refinePreview, type RefineRule } from '../../assign/prompts.ts';
-import { listed, standardTitle, type StandardSummary } from '../../rules.ts';
+import type { StandardSummary } from '../../rules.ts';
+import { RuleStrip } from '../rules-pick.tsx';
 import { AreaField, OutcomeLine, type Outcome } from './parts.tsx';
 
 /** The settings a person can change: what a save compares and sends. */
@@ -53,6 +53,30 @@ function useRuleSets(config: ConfigApi | null | undefined, toilProject: string):
     };
   }, [config, toilProject]);
   return sets;
+}
+
+/** What Refine hands back: the rewritten ticket, and behind it the plan, faint while it isn't asked for. */
+function PlanArt({ on }: { on: boolean }) {
+  return (
+    <svg className="rule-art" viewBox="0 0 150 90" aria-hidden="true" focusable="false">
+      <g opacity={on ? 1 : 0.35}>
+        <rect className="rule-art__card" x={72} y={4} width={70} height={82} rx={7} strokeDasharray={on ? undefined : '4 4'} />
+        {[0, 1, 2].map((i) => (
+          <g key={i}>
+            <circle className="rule-art__tag" cx={86} cy={24 + i * 21} r={7} />
+            <text x={86} y={27 + i * 21}>{i + 1}</text>
+            <rect className="rule-art__line" x={98} y={22 + i * 21} width={34 - i * 6} height={4} rx={2} />
+          </g>
+        ))}
+      </g>
+      <rect className="rule-art__card" x={8} y={4} width={58} height={82} rx={7} />
+      <rect className="rule-art__title" x={16} y={14} width={30} height={5} rx={2.5} />
+      {[28, 38, 48].map((y, i) => (
+        <rect key={y} className="rule-art__line" x={16} y={y} width={42 - i * 7} height={4} rx={2} />
+      ))}
+      <path className="rule-art__done" d="M18 68l4 4 8-9" />
+    </svg>
+  );
 }
 
 export function RefineTask({
@@ -90,13 +114,15 @@ export function RefineTask({
   return (
     <section className="agent-task__part" aria-labelledby="agent-task-refine" data-refine-settings="">
       <div className="edit-head">
-        <h4 id="agent-task-refine">How items are refined</h4>
+        <h3 id="agent-task-refine">How items are refined</h3>
         <Help topic="refine" />
       </div>
-      <p className="explain">Refine asks about each ticket rule an item misses, then rewrites it to meet them.</p>
       <div className="refine-holds" data-refine-holds={sets.state === 'read' ? String(sets.standards.length) : sets.state}>
+        <h4 className="refine-holds__head">What a ready item holds</h4>
+        {sets.state === 'read' && sets.standards.length ? (
+          <RuleStrip names={sets.standards.map((s) => s.name)} attrs={{ 'data-refine-rule-sets': '' }} />
+        ) : (
         <p className="refine-holds__line">
-          <strong>What a ready item holds:</strong>{' '}
           {sets.state === 'reading' ? (
             <>
               <Unread /> <span className="note">reading the ticket rules…</span>
@@ -105,12 +131,11 @@ export function RefineTask({
             <span className="failure" role="alert">
               <Unread /> couldn't read the ticket rules: {sets.message}
             </span>
-          ) : sets.standards.length ? (
-            <span data-refine-rule-sets="">{listed(sets.standards.map((s) => `“${standardTitle(s.name)}”`))}.</span>
           ) : (
-            <span data-refine-rule-sets="">no ticket rules yet, so Refine asks about the five readiness checks alone.</span>
+            <span data-refine-rule-sets="">No ticket rules yet: only the five readiness checks.</span>
           )}
         </p>
+        )}
         <p className="control-row__group">
           <NavButton href={rulesHref(toilProject)} size="sm" data-refine-to-rules="">
             Ticket rules
@@ -120,13 +145,12 @@ export function RefineTask({
           </NavButton>
         </p>
       </div>
-      <AreaField label="How we like items written" value={guide} onChange={setGuide} rows={4} placeholder="Always name the customer. Keep criteria to five or fewer." hint="In your words. The agent follows it; the ticket rules and its safety rules still win." />
-      <Checkbox className="check" isSelected={withPlan} onChange={setWithPlan} data-refine-with-plan="">
-        <span className="box" aria-hidden="true">
-          {withPlan ? <CheckIcon size={14} /> : null}
-        </span>
-        Also write the build plan
-      </Checkbox>
+      <div className="refine-set">
+      <AreaField label="How we like items written" value={guide} onChange={setGuide} rows={4} placeholder="Always name the customer. Keep criteria to five or fewer." hint="In your words. The ticket rules still win." />
+      <div className="pic-cards refine-plan">
+        <PictureToggle label="Also write the build plan" picture={<PlanArt on={withPlan} />} on={withPlan} onChange={setWithPlan} attrs={{ 'data-refine-with-plan': '' }} />
+      </div>
+      </div>
       <details className="analyze-preview" data-refine-preview="">
         <summary>
           <SummaryChevron />
@@ -159,8 +183,7 @@ export function RefineTask({
           }}
           data-save-refine=""
         >
-          {busy ? 'Saving…' : 'Save'}
-          <span className="sr-only"> how items are refined</span>
+          {busy ? 'Saving…' : 'Save how items are refined'}
         </button>
         <span className="note" data-refine-saved="">
           {!canSave ? 'Try a setting to see the prompt change; nothing is saved here.' : changed ? '' : JSON.stringify(fieldsOf(saved)) === JSON.stringify(fieldsOf(DEFAULT_REFINE)) ? 'The defaults.' : 'Saved.'}

@@ -252,6 +252,11 @@ export function useLandOn(id: string | null, ready: boolean) {
     if (!el) return;
     if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
     el.scrollIntoView?.({ block: 'start' });
+    // The page moved the focus, not the person's keys, so a heading takes it without a ring (app.css, #657).
+    if (/^H[1-6]$/.test(el.tagName)) {
+      el.setAttribute('data-nav-focus', '');
+      el.addEventListener('blur', () => el.removeAttribute('data-nav-focus'), { once: true });
+    }
     el.focus();
   }, [id, ready]);
 }

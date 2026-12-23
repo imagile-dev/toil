@@ -225,10 +225,18 @@ describe('the Classify view', () => {
     open(`${TEAM}/board/classify`);
     await waitFor(() => expect(rows().length).toBeGreaterThan(5));
     expect(document.querySelector('[data-lead-line]')!.textContent).toMatch(/^\d+ items need a category\.$/);
-    expect(document.querySelector('[data-legend]')!.textContent).toMatch(/^Press K\s*F\s*U\s*to answer a row, Up and Down to move$/);
+    expect(document.querySelector('[data-legend]')!.textContent).toMatch(/^Point at a row to answer it, or press K\s*F\s*U\s*on it\. Up and Down move\.$/);
     expect(document.body.textContent).not.toMatch(/Pick a category for each row, then Confirm/);
     const row = rows()[0]!;
     expect(row.querySelectorAll('[data-choice]').length).toBe(3);
+    // At rest the row says its answer so far; the same words are the one button that opens the choices where nothing can point.
+    const answer = row.querySelector<HTMLElement>('[data-answer]')!;
+    expect(answer.textContent).toMatch(/^No category yet: choose a category for \S+$/);
+    expect(answer.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(answer);
+    expect(answer.getAttribute('aria-expanded')).toBe('true');
+    await userEvent.click(rows()[1]!.querySelector<HTMLElement>('[data-answer]')!);
+    expect(rows().filter((r) => r.hasAttribute('data-open')).length).toBe(1);
     expect(row.querySelectorAll('[data-why]').length).toBe(0);
     expect(document.querySelectorAll('[data-help="classify"]').length).toBe(1);
     expect(row.querySelectorAll('p').length).toBe(1);
@@ -798,7 +806,10 @@ describe('the Classification editor', () => {
     const section = await until<HTMLElement>('[data-classification-editor]');
     expect(section.querySelector('[data-classification-summary]')!.textContent).toMatch(/^Keep the lights on \/ Feature, no rules, signals on, revision 1\. Built in to toil\./);
     const parts = [...section.querySelectorAll('details > summary')].map((s) => s.textContent);
-    expect(parts).toEqual(['Which categories this Toil project uses', 'Where each tool keeps the category', 'The categories (2)', 'Rules (0)', 'Guidance for the AI agent, and the built-in signals']);
+    expect(parts).toEqual(['Where each tool keeps the category', 'The categories (2)', 'Rules (0)', 'Guidance for the AI agent, and the built-in signals']);
+    // The sets to choose from are pictures, on screen at once; choosing one saves nothing until Use these categories.
+    const sets = within(section).getByRole('radiogroup', { name: 'Which categories this Toil project uses' });
+    expect(within(sets).getAllByRole('radio').map((r) => (r as HTMLInputElement).checked)).toEqual([true, false, false]);
     expect(section.textContent).not.toMatch(/~\/\.toil|\.json|toil classify/);
     expect(within(section).queryByRole('button', { name: /Save as revision 2/ })).toBeNull();
   });
@@ -875,15 +886,13 @@ describe('the Classification editor, quieted', () => {
     expect(card.textContent).toMatch(/One word, no spaces\./);
   });
 
-  it("uses the app's checkbox for the built-in signals, not a bare native one", async () => {
+  it('turns the built-in signals off with a picture that says which way it is', async () => {
     open(editor);
     const section = await until<HTMLElement>('[data-classification-editor]');
     const box = section.querySelector<HTMLElement>('[data-signals]')!;
-    expect(box.classList.contains('check')).toBe(true);
-    expect(box.querySelector('.box')).toBeTruthy();
-    expect(box.querySelector('.box svg')).toBeTruthy();
+    expect(box.hasAttribute('data-selected')).toBe(true);
     await userEvent.click(within(section).getByRole('checkbox', { name: /built-in signals/ }));
-    expect(box.querySelector('.box svg')).toBeNull();
+    expect(box.hasAttribute('data-selected')).toBe(false);
   });
 
   it('says how rules settle an item in one line, with no (i) to repeat it (#709)', async () => {

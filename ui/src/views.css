@@ -366,12 +366,7 @@
 /* Install (#344): the exact command, and npm's output as it arrives, each wrapped rather than wider than the dialog. */
 .install-command, .install-output { margin: 0; max-height: 16rem; overflow: auto; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink); font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
 .install-command:focus-visible, .install-output:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.adapter-status { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
-.adapter-status__row { display: grid; gap: 0.3rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
-.adapter-status__row p { margin: 0; overflow-wrap: anywhere; }
-.adapter-status__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
-.adapter-status__head .btn { margin-left: auto; }
-.adapter-status__row .agent-notice { padding: 0.35rem 0.6rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); font-size: 0.875rem; }
+
 .agent-models { border: 0; padding: 0; margin: 0; display: grid; gap: 0.5rem; min-width: 0; }
 .agent-models legend { font-weight: 600; padding: 0; }
 .agent-adapters { display: grid; gap: 0.5rem; }

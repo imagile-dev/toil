@@ -5,7 +5,8 @@
  * ones where a rule or signal and a label already on the item disagree, each
  * with the category toil would suggest and why, and a row of choices: the
  * scheme's categories by their plain names, then Unsure, as one segmented
- * control on a one-line row. Pressing a choice is the answer (K, F and U, or 1
+ * control. A row shows only its answer so far until it is pointed at, focused or opened, so ten items
+ * are ten lines and not thirty buttons. Pressing a choice is the answer (K, F and U, or 1
  * to 9 for any other scheme, on a row): it is saved in the person's own record
  * at once, the row leaves the list and the line under the tabs offers Undo. The
  * tracker changes only when they apply it, on an approval card that shows every
@@ -121,9 +122,12 @@ function WhyTip({ row, follow, onDismiss }: { row: NeedsRow; follow: number; onD
  * One item, one line: where it is and what it is called, the choices as one segmented control, and the (i). Pressing a
  * choice is the answer. A suggestion, the AI agent's or the rules' where they disagree with a label, is marked on its
  * category, and pressing the marked one accepts it. The choices are out of the tab order on purpose: the row is the
- * stop, K, F and U answer on it, Enter presses the marked one and the arrows move to the next row.
+ * stop, K, F and U answer on it, Enter presses the marked one and the arrows move to the next row. At rest the row says
+ * its answer so far in quiet words; the choices take their place where a pointer or the focus is (classify.css), and are
+ * there for a screen reader throughout. A finger has nowhere to point, so on a touch or narrow screen those words are the
+ * one button that opens them.
  */
-function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (value: string) => void; onAccept: () => void; follow: number }) {
+function Row({ row, onAnswer, onAccept, follow, open, onOpen }: { row: NeedsRow; onAnswer: (value: string) => void; onAccept: () => void; follow: number; /** Its choices were opened, and stay until it is answered, closed or another is opened. */ open: boolean; onOpen: (open: boolean) => void }) {
   const ins = useWorkInsights();
   const { proposals, dismiss } = useClassify();
   const choices = choicesOf(ins.scheme);
@@ -131,6 +135,8 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
   const marked = proposal ? { id: proposal.category, by: 'ai' as const } : row.kind === 'disagree' ? { id: row.suggested!.category ?? 'unsure', by: 'rules' as const } : null;
   const answer = (value: string) => (marked?.by === 'ai' && marked.id === value ? onAccept() : onAnswer(value));
   const tag = tagOf(row, follow, (id) => (id ? (ins.definitions[id]?.name ?? id) : NOT_SORTED));
+  // What it is so far: the AI agent's suggestion, the category its label gives it, or nothing yet.
+  const soFar = proposal ? (proposal.category === 'unsure' ? 'Unsure' : (ins.definitions[proposal.category]?.name ?? proposal.category)) : row.carried?.category ? (ins.definitions[row.carried.category]?.name ?? row.carried.category) : 'No category yet';
   const onKeyDown = (e: KeyboardEvent<HTMLLIElement>) => {
     if (typingIn(e.target)) return;
     const down = matches('classifyNext', e);
@@ -153,7 +159,7 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
     }
   };
   return (
-    <li className="sortrow" data-row={row.item.id} data-kind={row.kind} tabIndex={0} onKeyDown={onKeyDown} aria-label={`${row.item.source.key} ${row.item.title}`}>
+    <li className="sortrow" data-row={row.item.id} data-kind={row.kind} data-open={open || undefined} tabIndex={0} onKeyDown={onKeyDown} aria-label={`${row.item.source.key} ${row.item.title}`}>
       <div className="sortrow__what">
         <Truncate as="p" className="sortrow__head" title={row.item.title}>
           <ItemLink id={row.item.id} withTitle />
@@ -164,6 +170,18 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
           </span>
         )}
       </div>
+      <Button className="sortrow__answer" excludeFromTabOrder aria-expanded={open} onPress={() => onOpen(!open)} data-answer="">
+        {soFar}
+        {proposal && (
+          <span className="sortrow__mark" aria-hidden="true">
+            AI
+          </span>
+        )}
+        <span className="sr-only">
+          {proposal ? ', suggested by your AI agent' : ''}: choose a category for {row.item.source.key}
+        </span>
+        <ChevronDownIcon size={14} />
+      </Button>
       <div className="sortrow__choices" role="group" aria-label={`Category for ${row.item.source.key}`}>
         {choices.map((c) => {
           const value = c.id ?? 'unsure';
@@ -211,6 +229,7 @@ export function Classify() {
   const [adapter, setAdapter] = useState<string | undefined>(undefined);
   // The cards are a snapshot of what was decided when Review and apply was pressed, so the result stays on screen after Apply empties the waiting list.
   const [cards, setCards] = useState<Array<{ connection: string; work: ApplyWork }> | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const focusNext = useRef<string | null>(null);
 
@@ -265,6 +284,7 @@ export function Classify() {
     setBusy(true);
     try {
       await c.reclassify(r.item, value === 'unsure' ? null : value, '');
+      setOpened(null);
     } catch {
       focusNext.current = null;
     } finally {
@@ -280,6 +300,7 @@ export function Classify() {
     setBusy(true);
     try {
       await c.accept(ids);
+      setOpened(null);
     } catch {
       focusNext.current = null;
     } finally {
@@ -444,13 +465,13 @@ export function Classify() {
           <p className="note backlog-toolbar__count">
             {rows.length > 0 && (
               <span className="sortrows__legend" data-legend="">
-                Press{' '}
+                Point at a row to answer it, or press{' '}
                 {choicesOf(ins.scheme).map((ch) => (
                   <kbd key={ch.key} className="sortrow__key">
                     {ch.key}
                   </kbd>
                 ))}{' '}
-                to answer a row, Up and Down to move
+                on it. Up and Down move.
               </span>
             )}
           </p>
@@ -473,7 +494,7 @@ export function Classify() {
           <ul className="sortrows plain" ref={list}>
             <Rearrange on={rows.map((r) => r.item.id).join()} within={list} items=":scope > [data-row]" known="data-row" />
             {rows.map((r) => (
-              <Row key={r.item.id} row={r} follow={followers.get(r.item.id) ?? 0} onAnswer={(v) => void answer(r, v)} onAccept={() => void acceptThese([r.item.id])} />
+              <Row key={r.item.id} row={r} follow={followers.get(r.item.id) ?? 0} open={opened === r.item.id} onOpen={(on) => setOpened(on ? r.item.id : null)} onAnswer={(v) => void answer(r, v)} onAccept={() => void acceptThese([r.item.id])} />
             ))}
           </ul>
         )}

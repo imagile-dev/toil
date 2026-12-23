@@ -5,7 +5,7 @@
  * plain reason until the page is done, and a Not now on every optional page).
  * It is separate from the first-run wizard on purpose: someone who already has
  * their tools set up should not be dropped into "Step 5 of 7" to name a folder.
- * Name it, say where it lives, tick the tools it reads from, then one press
+ * Name it, say where it lives, choose the tools it reads from, then one press
  * runs `projects init`, `projects add-repo` for each folder and `projects link`
  * for each tool (src/views/project-create.ts), all commands Settings already
  * runs, none with `--shared`. A folder that fails does not undo the project.
@@ -16,6 +16,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ConfigApi, ConnectionRow } from '../config.ts';
 import { Card } from '../components/layout.tsx';
+import { InfoTip } from '../components/help.tsx';
+import { LiveIcon } from '../live-icons/LiveIcon.tsx';
+import { PictureChoice, PictureToggle } from '../components/picture-choice.tsx';
+import { NotNow, ToolTile } from '../components/tool-tile.tsx';
 import { Loader } from '../moments/Moments.tsx';
 import { toilProjectEditHref, toilProjectHref } from '../format.ts';
 import { locationKind, locationProblems, toolName } from '../setup.ts';
@@ -25,6 +29,7 @@ import { OutcomeLine, TextField, type Outcome } from './settings/parts.tsx';
 import './setup.css';
 import { homeShort } from '../home-path.ts';
 import { NavButton } from '../components/nav-button.tsx';
+import { RidePicker } from '../components/ride-picker.tsx';
 import { RulesPick } from './rules-pick.tsx';
 import { RECOMMENDED_STANDARDS } from '../rules.ts';
 
@@ -37,6 +42,11 @@ type Step = (typeof STEPS)[number];
 const TITLE: Record<Step, string> = { name: 'Name it', folders: 'Where does it live? (optional)', tools: 'Which tools does it use?', create: 'Create it' };
 /** Each step as the primary button names the one it leads to: "Next: Folders". */
 const SHORT: Record<Step, string> = { name: 'Name', folders: 'Folders', tools: 'Tools', create: 'Create it' };
+
+/** What a Toil project is, in the heading's (i). */
+const PROJECT_IS = 'A Toil project groups the tools and repositories for one body of work.';
+/** Why a folder is asked for, in its (i). */
+const FOLDERS_FOR = 'Toil works out which Toil project you are in from the folder you are working in. Nothing is written to that folder.';
 
 /** Where the wizard is, for the page that holds it (src/local.tsx). Choices and typed words only: no secret passes through here. */
 export interface NewProjectProgress {
@@ -126,7 +136,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
   const links: ToolLink[] = connections.filter((c) => chosen.includes(c.name)).map((c) => ({ area: c.area, connection: c.name }));
   const locations = foldersLater ? [] : filled;
   const toolLinks = toolsLater ? [] : withJiraKey(links, jiraKey);
-  // The key is typed once, under the first ticked Jira row, and goes to every Jira link.
+  // The key is typed once, under the tools, and goes to every Jira link.
   const firstJira = toolsLater ? undefined : connections.find((c) => c.area === 'jira' && chosen.includes(c.name))?.name;
   const problem = nameProblem(name, taken);
 
@@ -148,8 +158,8 @@ export function NewProject({ config, keep }: NewProjectProps) {
   };
   const WHY: Record<Step, string> = {
     name: problem ?? 'Name the Toil project first.',
-    folders: dupes.some(Boolean) && !foldersLater ? 'Remove the repeated folder or address first.' : 'Enter a folder or address, or choose Not now, first.',
-    tools: listed === null ? 'Reading your tools…' : 'Tick a tool, or choose Not now, first.',
+    folders: dupes.some(Boolean) && !foldersLater ? 'Remove the repeated folder or address first.' : 'Add a folder or address, or Not now.',
+    tools: listed === null ? 'Reading your tools…' : 'Pick a tool, or Not now.',
     create: off !== null ? 'Changes are turned off, so nothing can be created.' : 'Name the Toil project first.',
   };
   const index = STEPS.indexOf(step);
@@ -206,6 +216,16 @@ export function NewProject({ config, keep }: NewProjectProps) {
           <h1 id="new-project-title" tabIndex={-1} ref={heading} className="focus-quiet">
             {title}
           </h1>
+          {!result && step === 'name' && (
+            <InfoTip label="Toil projects" tip={PROJECT_IS}>
+              <p>{PROJECT_IS}</p>
+            </InfoTip>
+          )}
+          {!result && step === 'folders' && (
+            <InfoTip label="folders" tip={FOLDERS_FOR}>
+              <p>{FOLDERS_FOR}</p>
+            </InfoTip>
+          )}
         </div>
         {!config ? (
           <p className="failure">This app can't change settings here, so a Toil project can't be created.</p>
@@ -220,15 +240,26 @@ export function NewProject({ config, keep }: NewProjectProps) {
             )}
             {step === 'name' && (
               <>
-                <p>A Toil project groups the tools and repos for one body of work.</p>
                 <TextField label="Name" value={name} onChange={setName} required hint={problem ?? 'Lowercase letters, digits and single hyphens, e.g. payments.'} />
                 <TextField label="What is it? (optional)" value={description} onChange={setDescription} />
               </>
             )}
             {step === 'folders' && (
               <>
-                <fieldset className="repo-list" data-new-project-folders="">
-                  <legend>Folders or repository addresses</legend>
+                <PictureChoice
+                  small
+                  hideLabel
+                  className="pair"
+                  label="Where does it live?"
+                  value={foldersLater ? 'later' : 'folders'}
+                  onChange={(v) => setFoldersLater(v === 'later')}
+                  options={[
+                    { id: 'folders', label: 'In folders or repositories', picture: <LiveIcon name="projects" size={60} />, attrs: { 'data-icon-host': '' } },
+                    { id: 'later', label: 'Not now', picture: <NotNow />, line: 'Add them any time.', attrs: { 'data-new-project-later': '' } },
+                  ]}
+                />
+                {!foldersLater && <fieldset className="repo-list" data-new-project-folders="">
+                  <legend className="sr-only">Folders or repository addresses</legend>
                   {rows.map((value, i) => {
                     const kind = locationKind(value);
                     return (
@@ -236,7 +267,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
                         <TextField
                           label={`Folder or address ${i + 1}`}
                           value={value}
-                          onChange={(v) => (setFoldersLater(false), setRows((rs) => rs.map((r, j) => (j === i ? v : r))))}
+                          onChange={(v) => setRows((rs) => rs.map((r, j) => (j === i ? v : r)))}
                           hint={dupes[i] ?? (kind === 'empty' ? undefined : kind === 'address' ? 'Read as a repository address.' : 'Read as a folder. This page cannot see your disk, so it is checked when it is used.')}
                         />
                         {rows.length > 1 && (
@@ -250,9 +281,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
                   <button type="button" className="btn btn--small" onClick={() => setRows((rs) => [...rs, ''])}>
                     Add another
                   </button>
-                  <p className="note">Lets Toil work out which Toil project you are in from the folder you are working in. Nothing is written to that folder.</p>
-                </fieldset>
-                <Later checked={foldersLater} onChange={setFoldersLater} note="Carry on without folders. You can add them any time." />
+                </fieldset>}
               </>
             )}
             {step === 'tools' && (
@@ -261,7 +290,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
                   <Loader size="panel" message="Reading your tools…" />
                 ) : (
                   <fieldset className="setup__tools" data-new-project-tools="">
-                    <legend>Tick the tool links this Toil project reads from.</legend>
+                    <legend>Choose the tools it reads from.</legend>
                     {listed === false && (
                       <p role="alert" className="failure">
                         <span aria-label="not read yet">–</span> Your tool links couldn't be read, so none can be offered here. Choose Not now, then add them in Settings.
@@ -275,27 +304,15 @@ export function NewProject({ config, keep }: NewProjectProps) {
                         </NavButton>
                       </p>
                     )}
-                    <ul className="plain">
+                    <div className="pic-cards pic-cards--small">
                       {connections.map((c) => (
-                        <li key={c.name} className="setup__tool">
-                          <label>
-                            <input type="checkbox" checked={chosen.includes(c.name) && !toolsLater} onChange={() => toggleTool(c)} data-new-project-tool={c.name} />
-                            <span>
-                              <strong>{toolName(c.area)}</strong>
-                              <span className="note">
-                                {c.name}
-                                {c.isDefault ? ', the main one' : ''}
-                                {c.writes ? ', changes allowed' : ', can only read'}
-                              </span>
-                            </span>
-                          </label>
-                          {c.name === firstJira && <JiraKeyField value={jiraKey} onChange={setJiraKey} attr="data-new-project-jira-key" />}
-                        </li>
+                        <PictureToggle key={c.name} label={toolName(c.area)} picture={<ToolTile area={c.area} size={48} />} words={['', '']} on={chosen.includes(c.name) && !toolsLater} onChange={() => toggleTool(c)} line={`${c.name}, ${c.writes ? 'can make changes' : 'can only read'}`} attrs={{ 'data-new-project-tool': c.name }} />
                       ))}
-                    </ul>
+                      <PictureToggle label="Not now" picture={<NotNow />} words={['', '']} on={toolsLater} onChange={setToolsLater} line="Link them any time." attrs={{ 'data-new-project-later': '' }} />
+                    </div>
+                    {firstJira && <JiraKeyField value={jiraKey} onChange={setJiraKey} attr="data-new-project-jira-key" />}
                   </fieldset>
                 )}
-                <Later checked={toolsLater} onChange={setToolsLater} note="Carry on without linking a tool. You can link them any time in Settings." />
               </>
             )}
             {step === 'create' && (
@@ -310,7 +327,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
                 </ul>
                 <RulesPick value={rules} onChange={setRules} attr="data-new-project-rules" />
                 <p className="note" data-new-project-writes="">
-                  Creating it saves one small file on this computer, and nothing in the folders or repositories you list. Where a link allows changes, every change still waits for your press, and Make read only, in Settings, turns them off.
+                  Creating it saves one small file on this computer, and nothing in your folders or repositories. Every change to a tool still waits for your press.
                 </p>
                 {running && (
                   <p role="status" className="note" data-new-project-progress="">
@@ -338,21 +355,6 @@ export function NewProject({ config, keep }: NewProjectProps) {
           </>
         )}
       </Card>
-    </div>
-  );
-}
-
-/** The Not now choice on an optional page, drawn like the setup wizard's. */
-function Later({ checked, onChange, note }: { checked: boolean; onChange: (on: boolean) => void; note: string }) {
-  return (
-    <div className="setup__tool setup__later">
-      <label>
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-new-project-later="" />
-        <span>
-          <strong>Not now</strong>
-          <span className="note">{note}</span>
-        </span>
-      </label>
     </div>
   );
 }
@@ -396,6 +398,8 @@ function Result({ result, retrying, onRetry }: { result: { name: string; links: 
           {!result.linked.ok && <p>Linking its tools failed: {result.linked.message}{result.linked.fix ? ` ${result.linked.fix}` : ''}</p>}
         </div>
       )}
+      {/* It exists, so it can have a face. Any of these is a fine answer, and none is needed to open it. */}
+      {!needsRetry && <RidePicker project={result.name} label="Give it a picture" />}
       <div className="setup__actions">
         {needsRetry && (
           <button type="button" className="btn" onClick={onRetry} disabled={retrying} data-new-project-retry="">

@@ -84,10 +84,15 @@ describe('the deployment radio in the wizard', () => {
     expect(document.querySelector('.change-actions')!.textContent).toContain('Choose Cloud or Data Center first.');
     // Nothing else is asked yet.
     expect(screen.queryByLabelText(/^Address/)).toBeNull();
-    expect(screen.queryByLabelText(/^apiToken/)).toBeNull();
+    expect(screen.queryByLabelText(/^API token/)).toBeNull();
     await userEvent.click(screen.getByRole('radio', { name: 'Cloud' }));
     expect(screen.getByLabelText(/^Site name/)).toBeTruthy();
-    expect(screen.getByLabelText(/^email/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Email/)).toBeTruthy();
+    // Plain names on the screen; toil's own is one hover away, in the (i).
+    expect(document.body.textContent).not.toMatch(/\bapiToken\b/);
+    await userEvent.click(screen.getByRole('button', { name: /API token/ }));
+    expect((await screen.findByRole('dialog')).textContent).toMatch(/Toil calls it apiToken\./);
+    await userEvent.keyboard('{Escape}');
     expect(save().getAttribute('aria-disabled')).toBe('true');
     expect(document.querySelector('.change-actions')!.textContent).toContain('Fill in the address.');
     await userEvent.type(screen.getByLabelText(/^Site name/), 'example-site');
@@ -100,10 +105,10 @@ describe('the deployment radio in the wizard', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Cloud' }));
     await userEvent.type(screen.getByLabelText(/^Site name/), 'example-site');
     expect(document.body.textContent).toContain(`Address: https://example-site.${ATL}.net`);
-    await userEvent.type(screen.getByLabelText(/^email/), 'you@example.com');
-    await userEvent.type(screen.getByLabelText(/^apiToken/), SECRET);
+    await userEvent.type(screen.getByLabelText(/^Email/), 'you@example.com');
+    await userEvent.type(screen.getByLabelText(/^API token/), SECRET);
     // The badges say what is required, live.
-    expect(screen.getByLabelText(/^email/).closest('.field-row')!.textContent).toContain('required');
+    expect(screen.getByLabelText(/^Email/).closest('.field-row')!.textContent).toContain('required');
     expect(document.querySelector('.runs')).toBeNull();
     await userEvent.click(save());
     await waitFor(() => expect(calls.some((c) => c.command === 'connections add')).toBe(true));
@@ -117,12 +122,12 @@ describe('the deployment radio in the wizard', () => {
     const { config, calls } = machine([]);
     await toStep(config, /Jira/, 'Link Jira');
     await userEvent.click(screen.getByRole('radio', { name: 'Cloud' }));
-    await userEvent.type(screen.getByLabelText(/^email/), 'you@example.com');
+    await userEvent.type(screen.getByLabelText(/^Email/), 'you@example.com');
     await userEvent.click(screen.getByRole('radio', { name: 'Data Center' }));
-    expect(screen.queryByLabelText(/^email/)).toBeNull();
-    expect(document.querySelector('[data-cleared]')!.textContent).toContain("email was cleared: it isn't needed for Data Center.");
+    expect(screen.queryByLabelText(/^Email/)).toBeNull();
+    expect(document.querySelector('[data-cleared]')!.textContent).toContain("Email was cleared: it isn't needed for Data Center.");
     await userEvent.type(screen.getByLabelText(/^Address/), 'https://jira.imagile.dev');
-    await userEvent.type(screen.getByLabelText(/^apiToken/), SECRET);
+    await userEvent.type(screen.getByLabelText(/^API token/), SECRET);
     await userEvent.click(save());
     await waitFor(() => expect(calls.some((c) => c.command === 'connections add')).toBe(true));
     const answers = calls.find((c) => c.command === 'connections add')!.extra!.answers!;
@@ -179,7 +184,7 @@ describe('GitHub in the wizard', () => {
     const { config } = machine([]);
     await toStep(config, /GitHub/, 'Link GitHub');
     const token = 'github_pat_000000000000000000000000AB';
-    await userEvent.type(screen.getByLabelText(/^token/), token);
+    await userEvent.type(screen.getByLabelText(/^Access token/), token);
     await userEvent.tab();
     expect(document.body.textContent).toContain('That starts with github_pat_, which is a fine-grained token, and you chose classic token.');
     expect(document.body.textContent).not.toContain(token);
@@ -195,21 +200,21 @@ describe('what already exists', () => {
     const { config, calls } = machine([jira]);
     await toStep(config, /Jira/, 'Link Jira');
     const existing = document.querySelector('[data-setup-existing]')!;
-    expect(existing.textContent).toContain('You already have 1 Jira connection:');
-    expect(existing.textContent).toContain('jira');
+    // One plain line; the address, the kind and the login are one press in.
+    expect(existing.querySelector('p')!.textContent).toBe('Already linked. Can only read.');
+    expect(existing.querySelector('details')!.open).toBe(false);
+    expect(existing.querySelector('summary')!.textContent).toBe('About jira');
     expect(existing.textContent).toContain(`example-site.${ATL}.net`);
-    expect(existing.textContent).toContain('(Cloud)');
-    expect(existing.textContent).toContain('read only');
-    expect(existing.textContent).toContain('token: saved');
-    expect((screen.getByRole('radio', { name: /^Use jira \(already set up\)/ }) as HTMLInputElement).checked).toBe(true);
+    expect(existing.textContent).toContain('Cloud');
+    expect(existing.querySelector('[data-token="saved"]')!.textContent).toBe('Loginsaved');
+    expect((screen.getByRole('radio', { name: /^Use jira/ }) as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByRole('button', { name: 'Save connection' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Test the link' }));
     await screen.findByText(/Jira answered, so its login works/);
     expect(calls.map((c) => c.command)).not.toContain('connections add');
     expect(calls.map((c) => c.command)).not.toContain('connections login');
-    // What it may do is read from the connection itself: this one is read only, so there is nothing to turn off.
-    const linked = document.querySelector('[data-setup-linked="jira"]')!;
-    expect(linked.textContent).toMatch(/jira can only read\. Nothing can change Jira through it\./);
+    // What it may do is read from the connection itself, and said once: this one is read only, so there is nothing to turn off.
+    expect(document.body.textContent!.match(/can only read/gi)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Make read only' })).toBeNull();
   });
 
@@ -218,7 +223,8 @@ describe('what already exists', () => {
     const first = machine([open]);
     await toStep(first.config, /Jira/, 'Link Jira');
     const linked = document.querySelector('[data-setup-linked="jira"]')!;
-    expect(linked.textContent).toMatch(/Changes are allowed through this link\. Toil can change things in Jira through jira, and every change still waits for your press\./);
+    expect(document.querySelector('[data-setup-existing] > p')!.textContent).toBe('Already linked. Can make changes.');
+    expect(linked.textContent).toMatch(/^Every change still waits for your press\./);
     await userEvent.click(screen.getByRole('button', { name: 'Make read only' }));
     await waitFor(() => expect(first.calls.filter((c) => c.command === 'connections writes').map((c) => c.input)).toEqual([{ name: 'jira', state: 'off' }]));
   });
@@ -226,7 +232,7 @@ describe('what already exists', () => {
   it('offers no press it cannot keep: a connection made by variables that allows changes says so, with Make read only off (#697)', async () => {
     const second = machine([row({ name: 'jira', area: 'jira', host: 'jira.imagile.dev', writes: true, definedIn: 'env', values: { baseUrl: 'env', apiToken: 'env', writes: 'env' } })]);
     await toStep(second.config, /Jira/, 'Link Jira');
-    expect(document.querySelector('[data-setup-linked="jira"]')!.textContent).toMatch(/Changes are allowed through this link\./);
+    expect(document.querySelector('[data-setup-existing] > p')!.textContent).toBe('Already linked. Can make changes.');
     expect((screen.getByRole('button', { name: 'Make read only' }) as HTMLButtonElement).disabled).toBe(true);
     expect(document.querySelector('[data-setup-linked="jira"]')!.textContent).toContain("Set outside Toil UI, so it can't be changed here.");
   });
@@ -236,16 +242,25 @@ describe('what already exists', () => {
     const { config } = machine([env]);
     await toStep(config, /Jira/, 'Link Jira');
     const existing = document.querySelector('[data-setup-existing]')!;
-    expect(existing.textContent).toContain('token: set outside Toil UI');
+    expect(existing.textContent).toContain('Loginset outside Toil UI');
     expect(existing.textContent).toContain("Set outside Toil UI, so it can't be changed here.");
-    expect(screen.queryByRole('radio', { name: /Replace the saved token/ })).toBeNull();
-    expect(screen.getByRole('radio', { name: /^Add another Jira connection/ })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /^Replace its login/ })).toBeNull();
+    expect(screen.getByRole('radio', { name: /^Add another/ })).toBeTruthy();
+  });
+
+  it('keeps a missing login on the line itself, not one press in', async () => {
+    const { config } = machine([row({ name: 'jira', area: 'jira', host: 'jira.imagile.dev', values: { baseUrl: 'file' } })]);
+    await toStep(config, /Jira/, 'Link Jira');
+    expect(document.querySelector('[data-setup-existing] > p')!.textContent).toBe('Already linked, but its login is missing. Can only read.');
+    // Nothing is chosen for the person, and using it as it is says where the login goes.
+    await userEvent.click(screen.getByRole('radio', { name: /^Use jira/ }));
+    expect(document.querySelector('[data-setup-login-help] button')!.textContent).toBe('Enter the login here');
   });
 
   it('refuses a name that is taken, proposes one that is free, and blocks Save with the reason', async () => {
     const { config, calls } = machine([jira, row({ name: 'jira-2', area: 'jira', isDefault: false, values: { apiToken: 'store' } })]);
     await toStep(config, /Jira/, 'Link Jira');
-    await userEvent.click(screen.getByRole('radio', { name: /^Add another Jira connection/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Add another/ }));
     const name = screen.getByLabelText(/^Name required/) as HTMLInputElement;
     expect(name.value).toBe('jira-3');
     await userEvent.clear(name);
@@ -260,9 +275,9 @@ describe('what already exists', () => {
   it('Replace names what it overwrites and needs a tick before Save can run', async () => {
     const { config, calls } = machine([jira]);
     await toStep(config, /Jira/, 'Link Jira');
-    await userEvent.click(screen.getByRole('radio', { name: /^Replace the saved token for jira/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Replace its login/ }));
     expect(document.querySelector('[data-setup-replace]')!.textContent).toContain("This replaces the token saved for jira. The old token can't be recovered from toil.");
-    await userEvent.type(screen.getByLabelText(/^apiToken/), SECRET);
+    await userEvent.type(screen.getByLabelText(/^API token/), SECRET);
     const button = screen.getByRole('button', { name: /^Save (securely|to the credential store)/ });
     expect(button.getAttribute('aria-disabled')).toBe('true');
     await userEvent.click(button);

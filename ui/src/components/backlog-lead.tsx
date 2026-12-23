@@ -3,13 +3,19 @@
  * useful thing, and the rest of what can be done in one menu beside it (principle 11). Under the sentence, at most one
  * quiet note, then what the last press came to. It keeps its place whatever it says, so nothing under it jumps as the
  * sentence changes. The menu's items say what they do in a line of their own, since a menu has no room for a tooltip and
- * no patience for one. An executive summary that is the length executives read.
+ * no patience for one. Beside them stands one picture from the theme, saying at a glance what the sentence says in words.
+ * An executive summary that is the length executives read.
  */
 
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Button, Menu, MenuItem, MenuTrigger, Popover, Text } from 'react-aria-components';
 import { AgentMark } from './agent-mark.tsx';
 import { ChevronDownIcon } from './icons.tsx';
+import { LiveIcon } from '../live-icons/LiveIcon.tsx';
+import type { Icon3D } from '../live-icons/moves.ts';
+
+/** The picture for every lead inside, for a section whose own page has no reason to know it has one. */
+export const LeadPicture = createContext<Icon3D | null>(null);
 
 export function BacklogLead({
   label,
@@ -19,6 +25,7 @@ export function BacklogLead({
   action,
   menu,
   held = false,
+  picture,
   children,
 }: {
   /** The region's name, for a screen reader. */
@@ -30,11 +37,16 @@ export function BacklogLead({
   menu?: ReactNode;
   /** Something else has the actions for now (the bar for picked items): they go out of sight, and their place is kept. */
   held?: boolean;
+  /** What the sentence looks like. Decoration, so never the only place anything is said. */
+  picture?: Icon3D;
   /** What the last press came to, and anything else under the sentence. */
   children?: ReactNode;
 }) {
+  const around = useContext(LeadPicture);
+  const icon = picture ?? around;
   return (
-    <section className="backlog-lead" aria-label={label} data-backlog-lead="">
+    <section className="backlog-lead" aria-label={label} data-backlog-lead="" data-icon-host="">
+      {icon && <LiveIcon name={icon} size={88} className="backlog-lead__picture" />}
       <div className="backlog-lead__words">
         <p className="backlog-lead__line" aria-live="polite">
           <span data-lead-line="">{line}</span>

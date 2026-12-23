@@ -19,8 +19,13 @@ import { fixtureFeedback } from './fixtures/feedback.ts';
 import { fixtureModelUsage } from './fixtures/model-usage.ts';
 import { fixtureStandards } from './fixtures/standards.ts';
 import { fixtureWorklog } from './fixtures/worklog.ts';
+import { giveLooks, type Look } from './rides.ts';
+
+/** The sample's projects told apart at a glance; what a visitor picks comes first (rides.ts). */
+const SAMPLE_LOOKS: Record<string, Look> = { 'card-payments': { ride: 'train', paint: 'red' }, settlement: { ride: 'ship', paint: 'teal' }, 'checkout-web': { ride: 'airship', paint: 'orange' } };
 
 export function SampleApp({ onLeave }: { onLeave?: () => void }) {
+  useState(() => giveLooks(SAMPLE_LOOKS));
   const [fixtures] = useState(() => ({
     execute: fixtureExecute().execute,
     agent: scriptedAgent({ delay: 18 }),

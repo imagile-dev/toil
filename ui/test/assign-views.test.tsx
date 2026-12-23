@@ -79,7 +79,7 @@ describe('the Agents sidebar', () => {
 });
 
 describe('an AI agent that is not set up', () => {
-  it('is a quiet, unselectable note in the dialog, never a red failure, with the detail on hover', async () => {
+  it('is a quiet, unselectable note in the dialog, never a red failure, with the detail behind its (i)', async () => {
     const base = fixtureAssignments({ delay: 1 });
     const problem = "The GitHub Copilot adapter needs @github/copilot-sdk, which isn't installed beside Toil UI.";
     const api: AssignmentsApi = { ...base, list: async (d) => { const l = await base.list(d); return { ...l, adapters: l.adapters.map((a) => (a.name === 'copilot' ? { ...a, problem } : a)) }; } };
@@ -93,11 +93,15 @@ describe('an AI agent that is not set up', () => {
     const group = await within(dialog).findByRole('radiogroup', { name: 'Which AI agent' });
     const copilot = within(group).getByRole('radio', { name: /GitHub Copilot/ }) as HTMLInputElement;
     expect(copilot.disabled).toBe(true);
-    const note = group.querySelector<HTMLElement>('.agent-missing')!;
-    // Greyed out and short (#709): "Not set up", the detail on hover, and a way to Settings.
-    expect(note.textContent).toBe('Not set up');
-    expect(note.title).toBe(problem);
-    expect(dialog.textContent).not.toContain('copilot-sdk');
+    const note = group.querySelector<HTMLElement>('[data-agent-choice="copilot"]')!;
+    // Greyed out and short (#709): "Not set up", the detail read out with it and behind its (i), and a way to Settings.
+    expect(note.querySelector('.pic-card__line')!.textContent).toBe('Not set up');
+    expect(document.getElementById(copilot.getAttribute('aria-describedby')!)!.textContent).toBe(problem);
+    expect(copilot.closest('label')!.textContent).not.toContain('copilot-sdk');
+    // The (i) is a button of its own, so a keyboard gets the whole reason too.
+    await user.click(within(dialog).getByRole('button', { name: "About GitHub Copilot" }));
+    expect((await screen.findByRole('dialog', { name: "About GitHub Copilot" })).textContent).toContain(problem);
+    await user.keyboard('{Escape}');
     expect(within(dialog).getByRole('link', { name: 'Set one up in Settings, AI agent' }).getAttribute('href')).toBe('#/settings/agent');
   }, 20_000);
 
@@ -122,7 +126,7 @@ describe('an AI agent that is not set up', () => {
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Send to AI agent…' }));
       const dialog = await screen.findByRole('dialog', { name: 'Send to AI agent' });
       await userEvent.click(within(dialog).getByRole('radio', { name: /^Refine/ }));
-      await waitFor(() => expect(dialog.querySelector<HTMLElement>('.agent-missing')!.title).toMatch(/none at ~\/\.codex\/auth\.json\.$/));
+      await waitFor(() => expect(dialog.querySelector<HTMLElement>('[data-agent-choice="codex"] .agent-tile__more .sr-only')!.textContent).toMatch(/none at ~\/\.codex\/auth\.json\.$/));
       expect(document.body.innerHTML).not.toContain('/Users/someone');
     } finally {
       setHomes(null);

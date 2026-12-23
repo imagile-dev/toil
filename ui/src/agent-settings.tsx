@@ -2,13 +2,15 @@
  * The agent's settings, in the Settings view (#251): which adapter answers
  * (Claude, GitHub Copilot or Codex, or none), the model, the CLI's path and,
  * for Claude, the endpoint (the Anthropic API, Bedrock, Foundry or Vertex).
- * For each adapter it says whether its SDK is installed beside Toil UI and
- * which CLI it would start, or why it can't. The server keeps the choice in
+ * Each adapter is a card with its own worker (#697): picking one makes it the
+ * default, its state is a word on it, and the one thing it needs (Install) is
+ * its button. Whether its SDK is installed beside Toil UI and which CLI it
+ * would start are one fold below them all. The server keeps the choice in
  * `~/.toil-ui/agent.json`, never in toil's config, and there is no field for
  * a key: each SDK signs in the way its own CLI does. A form with one blank
  * left deliberately out. Each adapter keeps its own model (#344), which the
  * chat's switcher uses, and a missing SDK installs in one press from the
- * status card below (agent-install.tsx).
+ * card itself (agent-install.tsx's dialog).
  *
  * Below it, the person's own words (#283): general instructions for every
  * answer, and a custom voice that replaces the theme's while "Themed agent
@@ -30,11 +32,12 @@ import { MAX_INSTRUCTIONS, systemPrompt } from '../server/agents/prompts.ts';
 import { promptStyle } from '../server/agents/voices.ts';
 import { useTheme, useThemeChoiceContext, voiceOn } from './theme-context.ts';
 import { SAMPLE_AS_OF as FIXTURE_NOW } from './fixtures/now.ts';
-import { AdaptersCard, INSTALL_NOTE, InstallDialog, fixText, helperState, needsInstall, statusLines, STATE_WORD } from './agent-install.tsx';
+import { INSTALL_NOTE, InstallDialog, fixText, helperState, needsInstall, statusLines, STATE_WORD } from './agent-install.tsx';
 import { usePlain } from './plain-words.ts';
 import { SAMPLE_ADAPTER_STATUS } from './fixtures/agent-status.ts';
 import { homeText } from './home-path.ts';
 import { SummaryChevron } from './components/disclosure.tsx';
+import { AgentCards } from './components/agent-card.tsx';
 
 const ENDPOINT_LABEL: Record<string, string> = { anthropic: 'Anthropic API', bedrock: 'Amazon Bedrock', foundry: 'Microsoft Foundry', vertex: 'Google Vertex AI' };
 
@@ -120,7 +123,7 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
       <h2>
         <span id="agent-settings">{plain.pw('Agent', 'Your AI agents')}</span> <Help topic="agent" />
       </h2>
-      <p className="note">{plain.text('Each runs on the subscription you already have, through its own program on this machine. Toil UI stores no keys, and the agent changes nothing in your tools: a change it suggests comes back as a proposal for you to apply.')}</p>
+      <p className="note">{plain.text('Each runs on the subscription you already have. Toil UI stores no keys, and the agent changes nothing in your tools: a change it suggests comes back as a proposal for you to apply.')}</p>
       {status?.problem && <p className="failure">{homeText(status.problem)}</p>}
       {problem && status && (
         <p role="alert" className="failure">
@@ -131,53 +134,15 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
         problem ? <Failed message={<>The AI agent settings didn't load: {problem}</>} retry={() => (setProblem(null), setAttempt((n) => n + 1))} /> : <Loader size="panel" message="Reading the AI agent settings…" />
       ) : (
         <>
-          <RadioGroup
-            className="agent-adapters helper-list"
+          <DefaultAgent
+            adapters={status.adapters}
             value={form.adapter}
-            aria-label="Which AI agent answers"
-            onChange={(v) => {
-              const adapter = v as AgentSettings['adapter'];
+            onChange={(adapter) => {
               // Each adapter's own model and CLI path come with it (#344).
               setForm({ ...form, adapter, model: adapter === 'none' ? null : (form.models[adapter] ?? null), cliPath: adapter === 'none' ? null : (form.cliPaths[adapter] ?? null) });
             }}
-          >
-            <div className="helper-row">
-              <Radio value="none" className="agent-choice">
-                <strong>None</strong>
-                <span className="note">{plain.text('The dashboards only; a chat answers only once it is switched to an agent.')}</span>
-              </Radio>
-            </div>
-            {status.adapters.map((a) => {
-              const state = helperState(a);
-              return (
-                <div key={a.name} className="helper-row" data-adapter={a.name} data-state={state}>
-                  <Radio value={a.name} className="agent-choice">
-                    <strong>{a.label}</strong>
-                    <span className={state === 'ready' ? 'agent-pick__ready' : 'note'}>{STATE_WORD[state]}</span>
-                  </Radio>
-                  {needsInstall(a) && (
-                    <Button className="btn btn--accent" onPress={() => setInstalling(a)} data-install={a.name}>
-                      Install {a.label}
-                    </Button>
-                  )}
-                  {state === 'fix' && (
-                    <p className="agent-notice helper-row__wide" data-needs-fix="">
-                      {fixText(a)}
-                    </p>
-                  )}
-                  <details className="agent-details helper-row__wide">
-                    <summary><SummaryChevron />Details for whoever sets it up</summary>
-                    {statusLines(a).map((line, i) => (
-                      <p key={i} className="note">
-                        {line}
-                      </p>
-                    ))}
-                  </details>
-                </div>
-              );
-            })}
-          </RadioGroup>
-          <p className="note" data-install-note="">{INSTALL_NOTE}</p>
+            onInstall={setInstalling}
+          />
           <details className="agent-advanced" data-advanced="">
             <summary><SummaryChevron />Advanced: models and where each agent runs</summary>
             <fieldset className="agent-models">
@@ -244,21 +209,70 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
   );
 }
 
-/** What the preview shows instead: what the local app lets you choose, changing nothing. */
-export function AgentSettingsPreview() {
-  const plain = usePlain();
+/**
+ * The agents side by side, each its own worker, its name, its state in a word and the one thing it needs (#697). Picking
+ * one makes it the default. What stops an installed one from starting stays on screen, under the cards (principle 4); the
+ * rest about each is in one fold, for whoever sets it up. The staff photo board, minus the one who left in March.
+ */
+function DefaultAgent({ adapters, value, onChange, onInstall }: { adapters: readonly AdapterStatus[]; value: AgentSettings['adapter']; onChange: (name: AgentSettings['adapter']) => void; onInstall: (a: AdapterStatus) => void }) {
+  const stuck = adapters.filter((a) => helperState(a) === 'fix');
   return (
     <>
-    <Card as="section" className="panel" aria-labelledby="agent-settings">
-      <h2>
-        <span id="agent-settings">{plain.pw('Agent', 'AI agent')}</span> <Help topic="agent" />
-      </h2>
-      <p className="note">
-        {plain.text('This sample answers from a script. On your own computer, Toil UI answers with the agent you choose here from the ones your organization approved: Claude, GitHub Copilot or Codex. It uses your own sign-in, and Toil UI never keeps a password or key.')}
-      </p>
-    </Card>
-    <AdaptersCard adapters={SAMPLE_ADAPTER_STATUS} client={null} />
-    <PreviewInstructions />
+      <AgentCards
+        hideLabel
+        label="Which AI agent answers"
+        value={value}
+        onChange={(v) => onChange(v as AgentSettings['adapter'])}
+        cards={[
+          ...adapters.map((a) => ({ id: a.name, label: a.label, adapter: a.name, state: helperState(a), line: STATE_WORD[helperState(a)], ...(needsInstall(a) ? { onInstall: () => onInstall(a) } : {}), attrs: { 'data-adapter': a.name } })),
+          { id: 'none', label: 'None', adapter: null, line: 'Dashboards only' },
+        ]}
+      />
+      {stuck.map((a) => (
+        <p key={a.name} className="assign-warn" data-needs-fix={a.name}>
+          <strong>{a.label}:</strong> {fixText(a)}
+        </p>
+      ))}
+      {adapters.some(needsInstall) && (
+        <p className="note" data-install-note="">
+          {INSTALL_NOTE}
+        </p>
+      )}
+      {adapters.length > 0 && (
+        <details className="agent-details" data-agent-details="">
+          <summary>
+            <SummaryChevron />
+            Details for whoever sets it up
+          </summary>
+          {adapters.map((a) => (
+            <p key={a.name} className="note" data-details-for={a.name}>
+              {statusLines(a).join(' ')}
+            </p>
+          ))}
+        </details>
+      )}
+    </>
+  );
+}
+
+/** What the preview shows instead: the same cards over the sample's agents, where picking one saves nothing. */
+export function AgentSettingsPreview() {
+  const plain = usePlain();
+  const [adapter, setAdapter] = useState<AgentSettings['adapter']>('codex');
+  const [installing, setInstalling] = useState<AdapterStatus | null>(null);
+  return (
+    <>
+      <Card as="section" className="panel" aria-labelledby="agent-settings">
+        <h2>
+          <span id="agent-settings">{plain.pw('Agent', 'Your AI agents')}</span> <Help topic="agent" />
+        </h2>
+        <p className="note">
+          {plain.text('This sample answers from a script. On your own computer, Toil UI answers with the agent you choose here. It uses your own sign-in, and Toil UI never keeps a password or key.')}
+        </p>
+        <DefaultAgent adapters={SAMPLE_ADAPTER_STATUS} value={adapter} onChange={setAdapter} onInstall={setInstalling} />
+      </Card>
+      {installing && <InstallDialog adapter={installing} plan={installing.install} client={null} onClose={() => setInstalling(null)} onInstalled={() => undefined} />}
+      <PreviewInstructions />
     </>
   );
 }
@@ -295,6 +309,7 @@ export function InstructionsCard({ value, onChange, saved, prompt, disabled, toi
   const [problem, setProblem] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const promptId = useId();
+  const [more, setMore] = useState(Boolean(instructions || voice));
   const draft: Words = { instructions: instructions.trim() || null, voice: voice.trim() || null };
   const dirty = saved !== undefined && ((saved.instructions ?? '') !== instructions.trim() || (saved.voice ?? '') !== voice.trim());
   // An open prompt follows what it shows: the theme on screen and, where nothing is saved (the preview), what is typed.
@@ -343,8 +358,15 @@ export function InstructionsCard({ value, onChange, saved, prompt, disabled, toi
           {problem}
         </p>
       )}
-      <Counted label="General instructions" hint="For example: answer in British English, or lead with risks." value={instructions} onChange={(v) => onChange({ ...value, instructions: v })} />
-      <Counted label="Custom voice" hint={voiceHint} value={voice} onChange={(v) => onChange({ ...value, voice: v })} />
+      {/* Most people never write either, so the two boxes are a step in, and open where there is something in them. */}
+      <details className="agent-advanced" data-instructions-more="" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
+        <summary>
+          <SummaryChevron />
+          More options
+        </summary>
+        <Counted label="General instructions" hint="For example: answer in British English, or lead with risks." value={instructions} onChange={(v) => onChange({ ...value, instructions: v })} />
+        <Counted label="Custom voice" hint={voiceHint} value={voice} onChange={(v) => onChange({ ...value, voice: v })} />
+      </details>
       <div className="proposal-actions">
         <Button className="btn" onPress={() => void toggle()} aria-expanded={shown !== null} aria-controls={shown !== null ? promptId : undefined} data-full-prompt="">
           {shown !== null ? 'Hide the full prompt' : 'Show the full prompt'}

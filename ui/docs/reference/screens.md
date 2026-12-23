@@ -8,42 +8,48 @@ lead: "What each part of these screens shows, where its figures come from, and w
 
 ## The Toil projects view
 
-Toil UI opens on its Toil projects as a list, one row each, read from the same data the dashboards
+Toil UI opens on its Toil projects as picture cards, one each, read from the same data the dashboards
 read, so it asks no tracker anything: in the local app that is the cache a sync
 filled, plus `projects list` and `projects show` for the Toil projects themselves.
 
-- **What each row shows:** the name and one line of description (cut to fit; the Toil project's own page shows it
-  whole); the current sprint with its days left and points done; how many items are in progress and blocked, and how
-  many code reviews wait on a review; and when it was read ("Read an hour ago", the exact time on hover), with ", some
-  sources failed" or ", the last update failed" when a sync did, and how many work items and code reviews changed since
-  the data this browser last saw on its dashboard was read (its last sync then, so a change the next sync reads still
-  counts). Wide, the figures sit under column names; at 375px each row stacks under its name and each figure says what
-  it counts. The whole row opens the Toil project; its menu (the row's last column, shown on hover or focus where there
-  is a pointer, always on touch) holds Edit, Edit sources, Move earlier / later and Archive.
-- **One press in, under the row's chevron:** the sprint in full with a small burn-up; two small trends for the past 7
+- **What each card shows:** the Toil project's picture (the theme's truck, or what the person picked), as full as the sprint's points are done (the same picture, filled by the
+  same rule, as on the Toil project's Summary); the name; one sentence in the Summary's words ("Behind: 18 of 21 points
+  left, 3 working days"); how many items are blocked and how many code reviews wait on a review, each only when there are
+  any; and when it was read ("Read an hour ago", the exact time on hover), with ", some sources failed", ", code reviews not
+  read" or ", the last update failed" when a read did. Toil UI works the status out itself, so where the
+  Summary is showing an AI agent's briefing, the two can differ between On track and At risk. The whole card opens
+  the Toil project; its menu (top right, shown on hover or focus where there is a pointer, always on touch) holds Edit, Edit
+  sources, Change picture, Move earlier / later and Archive. More than eight Toil projects get smaller cards.
+- **Change picture:** six things to carry the work, and two rows of colours (**Main colour**, **Second colour**), each saved
+  as it is pressed, in this browser only (`ui/src/rides.ts`). The same picture is on the Summary, in small beside the Toil
+  project's name on every page (press it to change it) and in the switcher, and in its settings under **Picture**.
+- **One press in, under the card's chevron:** the description; every count (in progress, blocked, code reviews waiting), zeros
+  included; the sprint in full with a small burn-up; two small trends for the past 7
   days, items done and code reviews merged, a dash rather than 0 when nothing they count has a date, and a caution mark
   (a warning icon whose tooltip says how many had no date) when some are left out, so a partial figure never reads as
-  complete (#685); the people with work in it, as avatars; its sources, as plain words; and whether anything changed
-  since you last looked.
+  complete (#685); the people with work in it, as avatars; its sources, as plain words; and how many work items and code
+  reviews changed since the data this browser last saw on its dashboard was read (its last sync then, so a change the next
+  sync reads still counts).
 - **Unknown is not zero (principle 12):** a Toil project that has never synced has
-  read nothing, so its sprint and counts show a dash (`–`, spoken as "not read yet") instead of
-  `0`, its row says "Not read yet", points nobody read say "no points read" instead of 0 of 0 (#652), and "No sprint"
+  read nothing, so its card has no truck, whatever was picked, and says "– Not read yet", its counts are dashes (spoken as "not read yet") instead of
+  `0`, points nobody read say "No points read" instead of 0 of 0 (#652), and "No sprint running"
   and "since you last looked" stay off until a sync has read something. Its dashboard says the same: its header reads
   "Not read yet" rather than when it was read, and the Summary says its sprint is not read yet, with **Sync now**
-  beside it, never that no sprint is running. Once it has synced, a `0` is a real count.
-- **Row order:** the Toil project opened most recently in this browser, or, before
+  beside it, never that no sprint is running. Once it has synced, a `0` is a real count, and a source that failed keeps its
+  count a dash.
+- **Card order:** the Toil project opened most recently in this browser, or, before
   any was opened, the one with the most in motion (in progress, blocked and waiting on
-  review together), comes first unless the person set an order with a row's **Move earlier** /
+  review together), comes first unless the person set an order with a card's **Move earlier** /
   **Move later** (kept in this browser).
 - **What this browser remembers:** when each dashboard was last opened, in
-  `localStorage`, never sent anywhere. Without it (a private window) the rows just
+  `localStorage`, never sent anywhere. Without it (a private window) the cards just
   say nothing about "since".
 - **A Toil project's top row** shows the description beside the name, the sources and the sprint's day (The Toil
   project page, below).
 
 ### Archiving a Toil project
 
-A row's menu holds Archive, and so does the command palette (type
+A card's menu holds Archive, and so does the command palette (type
 "archive") and each of your own Toil projects under Settings, Toil projects. It runs
 `toil projects archive <toilProject>` on the settings pages' path, so the file is
 changed by toil and nothing is deleted. A bar at the foot of the window says what happened
@@ -63,11 +69,13 @@ its audit log as `caller: "toil-ui"`. Escape cancels, and a refusal shows toil's
 message and fix under the field. Only a Toil project in your own folder can be renamed or
 described; a checked-in one is refused with the `toil projects import` fix.
 
-A row's menu on the Toil projects list has **Edit**, which opens a **Name** and **Description** form with one **Save**: it makes one `toil projects describe` call carrying only what changed. The top row keeps the pencil and the inline field.
+A card's menu on the Toil projects page has **Edit**, which opens a **Name** and **Description** form with one **Save**: it makes one `toil projects describe` call carrying only what changed. The top row keeps the pencil and the inline field.
 
 ### Editing a Toil project
 
-Each of your own Toil projects has an edit page at `#/settings/projects/<name>/<section>`, reached from a Toil projects row's menu, **Edit** or **Edit sources**, from Settings, Toil projects, the command palette, or by its address. Its sections are grouped: **Sources** (repositories and the tools linked), **Field names** (with **Find the fields**, which reads a Jira project's custom fields), **People**, **Work in progress limit** and **How briefings are made**. Each saves through toil's own `projects` commands on the settings pages' path, so the write gate and the audit log apply as they do anywhere else, and a link to a connection with writes on is refused here as it is over MCP.
+Settings, Toil projects lists each one as a card: its picture, name and description, how many tools and people it has, and **Edit**. **Tools and people** opens the detail: which connection each tool uses and whether changes are allowed, everyone's accounts, and the repositories.
+
+**Edit** opens `#/settings/projects/<name>`, a tile for each setting with what it is set to now ("4 tools, 1 repository", "No limit"), or a dash until toil has answered. A tile opens that setting on its own at `#/settings/projects/<name>/<section>`, with **All <name> settings** back to the tiles; a Toil project card's menu, the People view and the command palette link straight to one. The settings are **Picture** (what carries its work on screen, kept in this browser only), **Sources** (the tools linked and the repositories), **People**, **Work in progress limit**, **Classification**, **How briefings are made**, **AI agents** and **Field names** (with **Find the fields**, which reads a Jira project's custom fields). All but the picture save on a press, and what toil keeps goes through its own `projects` commands, so the write gate and the audit log apply as they do anywhere else.
 
 A rename keeps everything Toil UI holds for the Toil project: the server moves its cache
 (responses, items, history, sources, sync runs, notes and agent runs), its agent runs,
@@ -199,8 +207,8 @@ when Toil UI and toil are released together.
 **Customize**, on the briefing's top line, keeps how you like it in this browser
 only: whether the first reason opens, whether the numbers start open, which amber
 reasons are hidden (a red one, failing checks or blocked, can be folded but never
-hidden, and the On track line counts what is), whether an item opens in its drawer
-or on its own page, and **Write a briefing after each sync**, off unless you turn it on,
+hidden, and the On track line counts what is), whether an item opens beside the
+briefing or on its own page (a picture of each), and **Write a briefing after each sync**, off unless you turn it on,
 since each run uses your AI agent's usage. It runs once for each sync that finishes
 while the page is open, never for the one already there when it opened.
 

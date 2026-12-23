@@ -14,20 +14,21 @@
  * guide" and starts closed. A help desk with a sign: bring no keys.
  */
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { Agent, Answer, HistoryTurn } from '../agent.ts';
 import { MAX_HISTORY_ANSWER, MAX_HISTORY_TURNS } from '../agent.ts';
 import type { ConfigApi } from '../config.ts';
 import { GUIDE_MAX, GUIDE_REFUSAL, guideInputProblem, guideLine, guideStarters, looksLikeSecret, type GuideState } from '../guide.ts';
 import type { Proposal } from '../proposal.ts';
 import { useTheme, useThemeChoiceContext, voiceOn } from '../theme-context.ts';
+import { SummaryChevron } from './disclosure.tsx';
 import { Copy, useMediaQuery } from './layout.tsx';
 import { OutcomeLine, failedOutcome, outcomeOf, type Outcome } from '../views/settings/parts.tsx';
 import './guide.css';
 import { AgentMark } from './agent-mark.tsx';
 
 /** The widest a screen may be for the panel to fold; the layout's two columns start just above it. */
-export const GUIDE_NARROW = '(max-width: 999px)';
+export const GUIDE_NARROW = '(max-width: 1375px)';
 
 interface Turn {
   id: number;
@@ -98,7 +99,10 @@ export interface GuidePanelProps {
 }
 
 /** The guide itself: starters, a question box, the conversation. Mount it once per wizard visit and it keeps its chat across steps. */
-export function GuideBody({ guide, config, state, onRan }: GuidePanelProps) {
+export function GuideBody({ guide, config, state, onRan, title }: GuidePanelProps & { /** Its heading, where it stands beside the step: a button that opens the rest, with the questions to start from always under it. */ title?: string }) {
+  const [wide, setWide] = useState(false);
+  const restId = useId();
+  const shut = title !== undefined && !wide;
   const theme = useTheme();
   const choice = useThemeChoiceContext();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -129,6 +133,7 @@ export function GuideBody({ guide, config, state, onRan }: GuidePanelProps) {
     }
     setRefused(false);
     setText('');
+    setWide(true);
     const id = next.current++;
     const history: HistoryTurn[] = turns
       .flatMap((t) => (t.done && !t.error && t.answer?.parts.length ? [{ prompt: t.question, answer: textOf(t.answer).slice(0, MAX_HISTORY_ANSWER + 1) }] : []))
@@ -160,7 +165,14 @@ export function GuideBody({ guide, config, state, onRan }: GuidePanelProps) {
 
   return (
     <div className="guide" data-guide="">
-      <p className="note">The guide explains what each box asks for. It reads toil's own documentation, and it can only suggest changes: you press Run this.</p>
+      {title && (
+        <h2>
+          <button type="button" className="guide__title" aria-expanded={wide} aria-controls={restId} onClick={() => setWide(!wide)} data-guide-toggle="">
+            <SummaryChevron />
+            {title}
+          </button>
+        </h2>
+      )}
       {starters.length > 0 && (
         <div className="starters" role="group" aria-label="Questions to start with">
           {starters.map((q) => (
@@ -171,6 +183,8 @@ export function GuideBody({ guide, config, state, onRan }: GuidePanelProps) {
           ))}
         </div>
       )}
+      <div id={restId} className="guide__rest" hidden={shut}>
+      <p className="note">It reads toil's own documentation, and can only suggest changes: you press Run this.</p>
       <div className="guide__log" ref={log} data-guide-log="">
         {turns.map((t) => (
           <details
@@ -229,13 +243,15 @@ export function GuideBody({ guide, config, state, onRan }: GuidePanelProps) {
           )}
         </div>
       </form>
+      </div>
     </div>
   );
 }
 
 /**
- * The panel as the wizard shows it: beside the step on a wide screen, behind
- * "Ask the guide" on a narrow one, closed until the person opens it. The
+ * The panel as the wizard shows it: beside the step on a wide screen, its title
+ * and starter questions until one is pressed; behind "Ask the guide" on a
+ * narrow one. Both are closed until the person opens them. The
  * chat is kept by the wizard mounting this once, so closing the fold or
  * moving to the next step loses nothing.
  */
@@ -248,8 +264,7 @@ export function GuidePanel(props: GuidePanelProps) {
     </details>
   ) : (
     <aside className="guide-side" aria-label="Guide" data-guide-side="">
-      <h2>Ask the guide</h2>
-      <GuideBody {...props} />
+      <GuideBody {...props} title="Ask the guide" />
     </aside>
   );
 }

@@ -5,7 +5,8 @@
  * one made by env vars), a toil project (`toil projects list`), and a first sync
  * (the sync panel's status). Beside the guided setup sits one quiet way to look
  * around on a sample team first (src/sample-mode.tsx), with nothing connected,
- * restarted or written. Each step's explanation is its (i), never a paragraph,
+ * restarted or written. Each step is a picture of what it gives you, the same three
+ * the setup wizard opens with (src/views/Setup.tsx); its explanation is its (i), never a paragraph,
  * and the list goes once the first sync has finished. Onboarding, in three
  * boxes, none of them a training module.
  *
@@ -26,6 +27,8 @@ import { LookAround } from '../sample-mode.tsx';
 import { Help } from './help.tsx';
 import { CheckIcon } from './icons.tsx';
 import { NavButton } from './nav-button.tsx';
+import { ThemeArt } from './picture-choice.tsx';
+import { ToolTiles } from './tool-tile.tsx';
 
 /** Settings, Connections: each connection's card has the read-only switch. */
 const CONNECTIONS_HREF = '#/settings/connections';
@@ -85,29 +88,27 @@ export function FirstRun({ toilProjects, synced, config, onSync, lede }: FirstRu
         </a>
         <LookAround />
       </p>
-      <div className="first-run__body">
-        <ol className="first-run__steps">
-          <Step n={1} title="Connect a tracker" topic="connections" done={connected} detail={connected ? trackers.names.join(', ') : trackers?.ok === false ? `Your connections didn't load: ${trackers.message}` : null}>
-            <a className="btn" href={ADD_CONNECTION_HREF} data-first-run-step="connect">
-              Add a connection
-            </a>
-          </Step>
-          <Step n={2} title={'Create a Toil project'} topic="toilProjects" done={toilProjects > 0} detail={null}>
-            <a className="btn" href={CREATE_TOIL_PROJECT_HREF} data-first-run-step="toilProject">
-              Create a Toil project
-            </a>
-          </Step>
-          <Step n={3} title="Sync" topic="sync" done={syncedOnce} detail={onSync ? null : 'This Toil UI keeps no cache, so it has nothing to sync.'}>
-            {onSync && (
-              <Button className="btn" onPress={onSync} isDisabled={toilProjects === 0} data-first-run-step="sync">
-                Sync now
-              </Button>
-            )}
-          </Step>
-        </ol>
-      </div>
+      <ol className="first-run__steps">
+        <Step n={1} title="Connect a tracker" picture={<ToolTiles areas={['jira', 'github', 'ado']} size={36} />} topic="connections" done={connected} detail={connected ? trackers.names.join(', ') : trackers?.ok === false ? `Your connections didn't load: ${trackers.message}` : null}>
+          <a className="btn" href={ADD_CONNECTION_HREF} data-first-run-step="connect">
+            Add a connection
+          </a>
+        </Step>
+        <Step n={2} title="Create a Toil project" picture={<ThemeArt art="floorItemOpen" />} topic="toilProjects" done={toilProjects > 0} detail={null}>
+          <a className="btn" href={CREATE_TOIL_PROJECT_HREF} data-first-run-step="toilProject">
+            Create a Toil project
+          </a>
+        </Step>
+        <Step n={3} title="Sync" picture={<ThemeArt art="floorFinished" />} topic="sync" done={syncedOnce} detail={onSync ? null : 'This Toil UI keeps no cache, so it has nothing to sync.'}>
+          {onSync && (
+            <Button className="btn" onPress={onSync} isDisabled={toilProjects === 0} data-first-run-step="sync">
+              Sync now
+            </Button>
+          )}
+        </Step>
+      </ol>
       <p className="note first-run__writes" data-first-run-writes="">
-        A connection you create lets Toil UI make the changes you press for, and nothing else.{' '}
+        A connection you create can make changes, only when you press for one.{' '}
         <NavButton href={CONNECTIONS_HREF} kind="quiet" size="sm" data-first-run-step="read-only">
           Make a connection read-only
         </NavButton>
@@ -116,12 +117,13 @@ export function FirstRun({ toilProjects, synced, config, onSync, lede }: FirstRu
   );
 }
 
-function Step({ n, title, precise, topic, done, detail, children }: { n: number; title: string; precise?: string; topic: HelpTopicId; done: boolean; detail: string | null; children?: ReactNode }) {
+function Step({ n, title, picture, precise, topic, done, detail, children }: { n: number; title: string; picture: ReactNode; precise?: string; topic: HelpTopicId; done: boolean; detail: string | null; children?: ReactNode }) {
   const plain = usePlain();
   return (
     <li className={`first-run__step${done ? ' first-run__step--done' : ''}`} data-done={done || undefined}>
-      <span className="first-run__mark" aria-hidden="true">
-        {done ? <CheckIcon size={14} /> : n}
+      <span className="first-run__picture" aria-hidden="true">
+        {picture}
+        <span className="first-run__mark">{done ? <CheckIcon size={14} /> : n}</span>
       </span>
       <div className="first-run__what">
         <div className="first-run__head">

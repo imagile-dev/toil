@@ -145,23 +145,24 @@ describe("a Refine's rewrite in the drawer", () => {
 });
 
 describe('the start dialog, opened on a step', () => {
-  it('is titled for the action, shows the step and the agent as one line each, and Change opens every choice', async () => {
+  it('is titled for the action, shows the step and the agent as one picture and line each, and Change opens every choice', async () => {
     await open(item('card-payments', 'corp-jira:PAY-107'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await userEvent.click(await screen.findByRole('button', { name: 'Refine with AI agent' }, { timeout: 4000 }));
     const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
     const step = dialog.querySelector<HTMLElement>('[data-assign-step="refine"]')!;
-    expect(step.textContent).toContain('Checks the item against your ticket rules first. One that meets them is Ready, with nothing to ask; otherwise it asks you up to five questions, then rewrites the item for you to approve.');
-    // What it may change is its (i), which ends with the way to how Refine asks.
+    expect(step.textContent).toContain('Asks questions, suggests a rewrite.');
+    // All it does and may change is its (i), which ends with the way to how Refine asks.
+    expect(step.textContent).not.toContain('Checks the item against your ticket rules first.');
     expect(step.textContent).not.toContain('Nothing directly');
     expect(within(step).getByRole('button', { name: 'About Refine' })).toBeTruthy();
     expect((within(dialog).getByRole('checkbox', { name: 'Also write the build plan (this run only)' }) as HTMLInputElement).checked).toBe(true);
-    expect(dialog.querySelector('[data-assign-agent="codex"]')).not.toBeNull();
+    expect(dialog.querySelector('[data-assign-agent="codex"] [data-crew="codex"]')).not.toBeNull();
     expect(within(dialog).queryByRole('radiogroup')).toBeNull();
     expect(within(dialog).getByRole('button', { name: /^Start/ })).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Change the step' }));
     const steps = within(dialog).getByRole('radiogroup', { name: /What should it do|Step/ });
     // A line each in the list, so every step and agent fits one screen; all of what the picked one does is its (i).
-    expect([...steps.querySelectorAll('[data-step-choice] .note')].every((n) => n.textContent!.length <= 75)).toBe(true);
+    expect([...steps.querySelectorAll('[data-step-choice] .note')].every((n) => n.textContent!.length <= 40)).toBe(true);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Change the AI agent' }));
     expect(within(dialog).getByRole('radiogroup', { name: 'Which AI agent' })).toBeTruthy();
     cleanupView();

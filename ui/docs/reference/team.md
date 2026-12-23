@@ -14,7 +14,7 @@ and from the Toil project's `people` section, which says who each person is in e
 system (`toil projects person`, or **Settings, Toil projects**):
 
 - **A card per person**, agents included, in name order, folded to one summary line: the name, **In progress N**
-  (of the limit, when one is set) and **In review N** (their open code reviews), each a `–` read aloud as "not read
+  (of the limit, when one is set, drawn beside it as a box an item, filled for each in progress, empty for room left and striped past the limit) and **In review N** (their open code reviews), each a `–` read aloud as "not read
   yet" where nothing read it. The line opens to the rest: their work in progress by
   status with how long each item has sat in it, their open pull requests and what
   each waits on, the reviews waiting on them (oldest first), their blocked items and
@@ -25,9 +25,9 @@ system (`toil projects person`, or **Settings, Toil projects**):
   requests read at all), shown apart from the others. The accounts behind a name are in the (i)
   beside it. **On the board** opens their items on the board, filtered to them.
   The page's first line is the counts and the read time; what work in progress counts is in the tab's (i).
-- **A team strip:** work in progress against the Toil project's `wipLimit` and who is over
+- **Three picture cards:** work in progress against the Toil project's `wipLimit` and who is over
   it, the review queue, and the current sprint's unassigned items: the count, with the items behind **Show the N items**
-  (the first three as rows, the rest behind **Show all N**), so the three tiles stand the same short height.
+  (the first three as rows, the rest behind **Show all N**), so the three cards stand the same short height.
 - **AI agents:** a person with `kind: "agent"`, matched by the same signals as a pull
   request's author kind (its account, a Co-Authored-By trailer, a branch prefix) where
   the signal names it. A person's own pull request written with an agent says so.
@@ -42,8 +42,8 @@ system (`toil projects person`, or **Settings, Toil projects**):
   source the Toil project uses (GitHub, Jira, Azure DevOps, Bitbucket), the account's own
   prefilled and a likely person from toil's matcher (`src/core/people-match.ts`) as the
   starting choice. Save runs `toil projects person` through the same config path as
-  Settings; nothing is applied until it is pressed. **Save to this repository** (beside
-  the people, in the Map form once it has saved, and in Settings) runs `toil projects
+  Settings; nothing is applied until it is pressed. **Save the people list for the team** (under **Options** above
+  the people, with what each person's work is sorted by; in the Map form once it has saved; and in Settings) runs `toil projects
   people save`, which writes the people into the repository's `.toil/projects/<name>.json`
   for any host (GitHub, Azure DevOps, Bitbucket); the (i) beside the button says which file changes, and
   nothing is staged or committed.

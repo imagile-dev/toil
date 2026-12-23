@@ -32,6 +32,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } 
 import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { AskBar } from '../components/ask.tsx';
 import { ItemDrawer } from '../components/briefing.tsx';
+import { RideButton } from '../components/ride-picker.tsx';
 import { Editable, SourceBadges } from '../components/toil-project-head.tsx';
 import { jobHref } from '../components/jobs.tsx';
 import { Scroller, Truncate, useMediaQuery } from '../components/layout.tsx';
@@ -150,6 +151,7 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
       <div className="toil-project-bar">
         <div className="toil-project-bar__id">
           <div className="toil-project-bar__line">
+            <RideButton project={toilProject.name} />
             {heading ? (
               <h1 tabIndex={-1} className="toil-project-bar__name">
                 {name}

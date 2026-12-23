@@ -21,22 +21,29 @@ describe('the readiness gate (#307)', () => {
     const box = panel('Ready for an agent?');
     expect(box.querySelector('.verdict')!.textContent!.trim()).toBe('Blocked');
     expect(box.querySelector('.verdict [data-icon="close"]')).not.toBeNull();
-    expect(rows().map((r) => /^(Acceptance criteria|Description|Done state|Blockers|Scope) (Passes|Thin|Fails)/.exec(r)?.slice(1).join(' '))).toEqual([
+    // One picture says the verdict beside its word, and each check is one line: its name and how it stands, in plain words.
+    expect(box.querySelector('.readiness-verdict [data-icon3d]')!.getAttribute('data-icon3d')).toBe('blocked');
+    expect([...box.querySelectorAll('.readiness-row > details > summary')].slice(0, 5).map((s) => s.textContent)).toEqual([
       // What fails or is thin first; what passes folds under "3 checks pass" (#657).
-      'Description Thin',
-      'Blockers Fails',
-      'Acceptance criteria Passes',
-      'Done state Passes',
-      'Scope Passes',
-      // card-payments names ticket rules (#657), and this view was given no check of them: one row says so, with a dash.
-      undefined,
+      'Description Too short',
+      'Blockers Blocked',
+      'Acceptance criteria OK',
+      'Can be finished OK',
+      'Has a place to work OK',
     ]);
+    // A check that doesn't pass is on the page as a line; the sentence and its source are one press in.
+    const fails = box.querySelector<HTMLElement>('[data-check="blockers"] > details')!;
+    expect(fails.hasAttribute('open')).toBe(false);
+    expect(fails.closest('details[data-passing]')).toBeNull();
+    // toil's own name for a check is a hover away.
+    expect(box.querySelector('[data-check="scope"] .readiness-row__name')!.getAttribute('title')).toBe('Scope');
+    // card-payments names ticket rules (#657), and this view was given no check of them: one row says so, with a dash.
     expect(rows()[5]).toContain('Ticket rules Not read yet');
     const passing = box.querySelector<HTMLDetailsElement>('[data-passing]')!;
     expect(passing.open).toBe(false);
     expect(passing.querySelector('summary')!.textContent).toBe('3 checks pass');
     // What blocks it is said once, under the title (#657); the Blockers row points up to it.
-    expect(rows()[1]).toContain('Blockers Fails: what blocks it, named at the top, isn’t done.');
+    expect(rows()[1]).toContain('Blockers BlockedWhat blocks it, named at the top, isn’t done.');
     const above = document.querySelector<HTMLElement>('[data-blocked-by]')!;
     expect(above.textContent).toContain('Blocked by Jira PAY-101');
     expect(within(above).getByRole('link', { name: /PAY-101/ }).getAttribute('href')).toBe('#/project/card-payments/item/corp-jira%3APAY-101');
@@ -45,12 +52,22 @@ describe('the readiness gate (#307)', () => {
     expect(fixture.calls.filter((c) => c.command === 'jira issue transitions')).toEqual([]);
   });
 
+  it('says finished work is already done, never that it is blocked', async () => {
+    await open('#/project/sample-team/item/sample-jira%3ASHOP-26');
+    const box = panel('Ready for an agent?');
+    expect(box.querySelector('.verdict')!.textContent!.trim()).toBe('Already done');
+    expect(box.querySelector('.readiness-verdict [data-icon3d]')!.getAttribute('data-icon3d')).toBe('clear');
+  });
+
   it('settles the done state with one read-only live read when pressed', async () => {
     const fixture = fixtureExecute();
     await open(item('card-payments', 'corp-jira:PAY-100'), { execute: fixture.execute });
     expect(rows()[2]).toContain('no Epic in this Toil project has reached Done');
     await userEvent.click(screen.getByRole('button', { name: 'Ask Jira now' }));
     await waitFor(() => expect(rows()[2]).toContain('It can move to Done now: Done.'));
+    // The answer to what was just asked is on screen, not folded away with the checks that pass.
+    expect(document.querySelector('[data-check="done"]')!.closest('details[data-passing]')!.hasAttribute('open')).toBe(true);
+    expect(document.querySelector('[data-check="done"] > details')!.hasAttribute('open')).toBe(true);
     expect(document.querySelector('.readiness-panel [data-source="toil jira issue transitions"]')).not.toBeNull();
     expect(fixture.calls.filter((c) => c.command === 'jira issue transitions')).toEqual([{ command: 'jira issue transitions', input: { toilProject: 'card-payments', key: 'PAY-100' }, ok: true, error: null }]);
     expect(screen.getByRole('button', { name: 'Ask Jira again' })).toBeTruthy();
@@ -77,6 +94,9 @@ describe('the readiness gate (#307)', () => {
     await open(item('settlement', 'corp-ado:2301'), { execute: failing });
     await userEvent.click(screen.getByRole('button', { name: 'Ask Azure DevOps now' }));
     await waitFor(() => expect(rows()[2]).toContain('The live read failed: The token was refused. Renew it.'));
+    // A failed read says so in full without a press, and the check is not sure rather than failed.
+    expect(document.querySelector('[data-check="done"] > details')!.hasAttribute('open')).toBe(true);
+    expect(document.querySelector('[data-check="done"] .readiness-state')!.textContent).toBe('Not sure');
   });
 
   it('lists every item not started yet with its verdict and why, slates only the ready ones, and keeps the start for #293', async () => {
@@ -135,6 +155,9 @@ describe('the readiness gate (#307)', () => {
     expect(chevron.getAttribute('href')).toBe(firstRow.querySelector('[data-item-row]')!.getAttribute('href'));
     expect(chevron.getAttribute('aria-hidden')).toBe('true');
     expect(chevron.getAttribute('tabindex')).toBe('-1');
+    // Each section has its small picture before its word, and the lead under them one that says what its sentence says.
+    expect([...document.querySelectorAll('[data-backlog-section]')].map((s) => s.firstElementChild!.getAttribute('data-icon3d'))).toEqual(['ready', 'projects', 'rules', 'blocked']);
+    expect(document.querySelectorAll('[data-backlog-lead] > [data-icon3d][aria-hidden="true"]').length).toBe(1);
     // Each section's count follows its word, a figure of its own.
     for (const section of document.querySelectorAll('[data-backlog-section]')) expect(section.lastElementChild!.classList.contains('segmented__count')).toBe(true);
     // Each item is a quiet button to its page in the app, not drawn as a link, and with every item Jira's no row says

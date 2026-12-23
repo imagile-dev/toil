@@ -37,9 +37,11 @@ describe('the rule rows on an item (#657)', () => {
     await waitFor(() => expect(document.querySelector('[data-rule-rows]')).not.toBeNull());
     const box = panel('Ready for an agent?');
     expect(within(box).getByRole('heading', { name: /Ticket rules/ })).toBeTruthy();
-    // The reason is the agent's own words, so it is matched loosely here; who judged it and when is always on the row (principle 4).
-    expect(ruleRows()[0]).toMatch(/^Written as a user story Missed: \S.* \(The sample's scripted agent's reading, /);
-    expect(ruleRows()[1]).toMatch(/^Acceptance criteria as a checklist Missed: \S.* \(The sample's scripted agent's reading, /);
+    // The reason is the agent's own words, so it is matched loosely here; who judged it and when is under it, and the heading says whose reading they all are (principle 4).
+    expect(box.querySelector('[data-rules-by]')!.textContent).toBe("AI agent's reading");
+    expect(ruleRows()[0]).toMatch(/^Written as a user story Missed\S.*The sample's scripted agent's reading, /);
+    expect(ruleRows()[1]).toMatch(/^Acceptance criteria as a checklist Missed\S.*The sample's scripted agent's reading, /);
+    expect(document.querySelector('[data-rule-rows] [data-rule-state="missed"] summary')!.textContent).toBe('Written as a user story Missed');
     expect(ruleRows().slice(2).every((r) => r.includes("Doesn't apply"))).toBe(true);
     // The rule set it came from is one press in, in plain words, folded under the row's own disclosure.
     expect([...document.querySelectorAll('[data-rule-rows] details:not([open]) .field')].map((f) => f.textContent).slice(0, 2)).toEqual(['From Written as a user story', 'From Acceptance criteria as a checklist']);
@@ -63,7 +65,7 @@ describe('the rule rows on an item (#657)', () => {
     await userEvent.click(within(panel('Ready for an agent?')).getByRole('button', { name: 'Refine with AI agent' }));
     const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
     await userEvent.click(within(dialog).getByRole('button', { name: /^Start/ }));
-    await waitFor(() => expect(ruleRows()[0]).toMatch(/Missed: .*scripted agent's reading/));
+    await waitFor(() => expect(ruleRows()[0]).toMatch(/Missed.*scripted agent's reading/));
     expect(document.querySelector('[data-refine-ready]')).toBeNull();
   });
 
@@ -100,7 +102,7 @@ describe('the rule rows on an item (#657)', () => {
     expect(dialog.querySelector('[data-assign-agent="codex"]')).not.toBeNull();
     expect(within(dialog).queryByRole('radiogroup', { name: 'Which AI agent' })).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Change the AI agent' }));
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
+    await userEvent.click(within(dialog).getByRole('radio', { name: /^Codex/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for a rewrite' }));
     await waitFor(() => expect(window.location.hash).toMatch(/#\/project\/card-payments\/item\/[^?]+\?agent=/));
     await go(window.location.hash);
@@ -247,10 +249,13 @@ describe("the Backlog's Rules section (#657)", () => {
       if (!el) throw new Error('not yet');
       return el.closest<HTMLElement>('[data-ticket-rules]')!;
     });
-    const line = within(card).getByRole('link', { name: /^Acceptance criteria as a checklist ?1 item misses it, 1 unsure, 1 not checked yet$/ });
-    expect(line.querySelector('strong')!.textContent).toBe('1');
+    const line = within(card).getByRole('link', { name: /^Acceptance criteria as a checklist ?1 item misses it, 1 meets it, 1 unsure, 1 not checked yet, it doesn't apply to 2$/ });
+    // The bar draws the same figures, a part each, and an item nobody checked is a part of its own, never left out (principle 12).
+    const parts = (el: HTMLElement) => [...el.querySelectorAll('[data-rule-bar] [data-rule-part]')].map((p) => `${p.getAttribute('data-rule-part')} ${/\d+/.exec(p.textContent!)![0]}`);
+    expect(parts(line)).toEqual(['miss 1', 'met 1', 'unsure 1', 'unjudged 1', 'na 2']);
+    expect(line.querySelector('[data-rule-bar]')!.getAttribute('aria-hidden')).toBe('true');
     // A standard with several rules is one line, and drills to items that miss any of them.
-    const repro = within(card).getByRole('link', { name: /^Steps to reproduce, expected result or actual result ?1 item misses it, 1 not checked yet$/ });
+    const repro = within(card).getByRole('link', { name: /^Steps to reproduce, expected result or actual result ?1 item misses it, 1 not checked yet, it doesn't apply to 4$/ });
     expect(repro.getAttribute('href')).toContain('rule=bug-repro');
     expect(repro.getAttribute('href')).not.toContain('rule=bug-repro%2F');
     expect(line.getAttribute('href')).toMatch(/^#\/project\/card-payments\/command-center\?rule=/);
@@ -275,7 +280,7 @@ describe("the Backlog's Rules section (#657)", () => {
     // A compact figure, with the sentence in its title.
     await waitFor(() => expect(document.querySelector('[data-find-refine-status]')!.textContent).toBe('Checked 1: 1 needs more detail, 0 ready'));
     expect(document.querySelector('[data-find-refine-status]')!.getAttribute('title')).toMatch(/checked 1 item against the ticket rules/);
-    expect(within(document.querySelector<HTMLElement>('[data-ticket-rules]')!).getByRole('link', { name: /^Acceptance criteria as a checklist ?2 items miss it, 1 unsure$/ })).toBeTruthy();
+    expect(within(document.querySelector<HTMLElement>('[data-ticket-rules]')!).getByRole('link', { name: /^Acceptance criteria as a checklist ?2 items miss it, 1 meets it, 1 unsure, it doesn't apply to 2$/ })).toBeTruthy();
   });
 
   it('offers to choose an AI agent when none is set up, rather than a sentence alone', async () => {
@@ -318,7 +323,9 @@ describe("the Backlog's Rules section (#657)", () => {
     await screen.findByRole('heading', { level: 1 });
     expect(document.querySelector('[data-ticket-rules]')).toBeNull();
     const offer = document.querySelector('[data-rules-recommend]')!;
-    expect(offer.textContent).toContain('Recommended: User story, Acceptance criteria as a checklist, Bug repro.');
+    expect(offer.textContent).toContain('These three are a good start.');
+    // Each is drawn as the ticket it asks for, with its name.
+    expect([...offer.querySelectorAll('.rule-strip li')].map((li) => li.querySelector('.pic-card__name')!.textContent)).toEqual(['Written as a user story', 'Acceptance criteria as a checklist', 'A bug that can be reproduced']);
     // The sample can't change toil's settings, so the press is off and says why; Choose others goes to Ticket rules on this Toil project.
     expect(screen.getByRole('button', { name: 'Use the recommended rules' }).hasAttribute('disabled') || screen.getByRole('button', { name: 'Use the recommended rules' }).getAttribute('data-disabled') !== null).toBe(true);
     expect(screen.getByRole('link', { name: 'Choose others' }).getAttribute('href')).toBe('#/settings/rules/settlement');

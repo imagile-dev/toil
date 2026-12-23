@@ -473,6 +473,9 @@ describe('the assign form', () => {
     // PAY-103's build waits on an answer, so the start screen opens on Implement and says so (#709).
     expect((within(steps).getByRole('radio', { name: /^Implement/ }) as HTMLInputElement).checked).toBe(true);
     expect(dialog.querySelector('[data-step-choice="implement"]')!.hasAttribute('data-step-next')).toBe(true);
+    // Each step is a card with its own picture, all five different, and each agent a card with its own worker.
+    expect(new Set([...steps.querySelectorAll('[data-step-choice] .pic-card__art img')].map((i) => i.getAttribute('src'))).size).toBe(5);
+    expect([...dialog.querySelectorAll('[data-agent-choice]')].map((c) => c.querySelector('[data-crew]')!.getAttribute('data-crew'))).toEqual(['claude', 'copilot', 'codex']);
     expect(dialog.querySelector('[data-step-choice="implement"] [data-step-done]')!.textContent).toBe('Waiting on your answer');
     await userEvent.click(within(steps).getByRole('radio', { name: /^Refine/ }));
     // Refine goes on to the plan unless this run says otherwise (principle 13: the default is on, and changeable here).
@@ -484,7 +487,11 @@ describe('the assign form', () => {
       return f!;
     });
     expect(found.textContent).toContain('PAY-102');
-    expect(within(dialog).getByRole('heading', { name: 'What Toil UI found before the start' })).toBeTruthy();
+    // One box, headed by how many there are, before the agents are asked about.
+    const things = within(dialog).getByRole('heading', { name: /^(1 thing|\d+ things) to know$/ });
+    expect(dialog.querySelectorAll('.assign-things')).toHaveLength(1);
+    expect(parseInt(things.textContent!, 10)).toBe(dialog.querySelectorAll('[data-finding]').length);
+    expect(things.compareDocumentPosition(within(dialog).getByRole('radiogroup', { name: 'Which AI agent' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }, 20_000);
 
   it("won't start past a finding that stops the step, and says what settles it", async () => {
@@ -579,10 +586,11 @@ describe('the assign form', () => {
     // An agent with no sandbox can't be chosen for a step that runs commands, and says why.
     const claude = within(dialog).getByRole('radio', { name: /^Claude/ }) as HTMLInputElement;
     expect(claude.disabled).toBe(true);
-    // One short line on the choice; the server's whole reason is its tooltip.
-    const why = claude.closest('label')!.querySelector<HTMLElement>('.agent-missing')!;
-    expect(why.textContent).toBe("Can't implement or verify on this computer yet.");
-    expect(why.title).toMatch(/can't implement or verify through Toil UI on this computer/);
+    // One short line on the choice; the server's whole reason is read out with it, and behind an (i) a keyboard reaches.
+    expect(within(dialog).getByRole('button', { name: "About Claude" }).closest('label')).toBeNull();
+    const why = claude.closest('label')!;
+    expect(why.querySelector('.pic-card__line')!.textContent).toBe("Can't do this step here yet.");
+    expect(document.getElementById(claude.getAttribute('aria-describedby')!)!.textContent).toMatch(/can't implement or verify through Toil UI on this computer/);
     // No plan yet: the form offers to plan first, which goes back to that step.
     await waitFor(() => expect(dialog.querySelector('[data-finding="no-plan"]')).not.toBeNull());
     expect(within(dialog).getByRole('button', { name: 'Plan first' })).toBeTruthy();
@@ -600,7 +608,10 @@ describe('the assign form', () => {
     expect(asked).toEqual([]);
     // The screen took the form's place, so focus is on its heading, not on a button that is gone.
     await waitFor(() => expect(document.activeElement).toBe(within(consent).getByRole('heading', { level: 2, name: 'Before Codex starts' })));
-    expect([...consent.querySelectorAll('.assign-consent li')].map((li) => li.textContent)).toEqual([...SANDBOX_CONSENT]);
+    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual([...SANDBOX_CONSENT]);
+    // Each sentence has a picture and a few words above it, which leave out no reach the sentence has.
+    expect([...consent.querySelectorAll('.assign-consent li strong')].map((h) => h.textContent)).toEqual(['Runs commands on this computer', 'Changes files only in its own folders', 'Can use the internet and your network']);
+    expect(consent.querySelectorAll('.assign-consent li > svg[aria-hidden="true"]')).toHaveLength(3);
     // Where it works is one step in; what it can reach never is.
     const where = consent.querySelector<HTMLDetailsElement>('details[data-consent-where]')!;
     expect(where.open).toBe(false);
@@ -625,7 +636,9 @@ describe('the assign form', () => {
     await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
     await user.click(next);
     const consent = await waitFor(() => { const f = document.querySelector<HTMLElement>('form[data-consent]'); expect(f).not.toBeNull(); return f!; });
-    expect([...consent.querySelectorAll('.assign-consent li')].map((li) => li.textContent)).toEqual([...BARE_CONSENT]);
+    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual([...BARE_CONSENT]);
+    // Its few words claim no hold that isn't there.
+    expect([...consent.querySelectorAll('.assign-consent li strong')].map((h) => h.textContent)).toEqual(['Runs commands on this computer', 'Its commands can change anything you can', 'Can use the internet and your network']);
     const warning = consent.querySelector('[data-bare-warning]')!;
     expect(warning.textContent).toBe('Nothing limits the commands it runs. Claude Code has no sandbox on Windows.');
     expect(warning.closest('details')).toBeNull();
@@ -682,16 +695,18 @@ describe("a toil project's agent settings", () => {
     }, { timeout: 4000 });
     expect(part.querySelector('[data-agent-task-off]')!.textContent).toMatch(/^Read only here\./);
     const where = within(part).getByRole('radiogroup', { name: 'Where plans are kept' });
-    expect(within(where).getAllByRole('radio').map((r) => r.closest('label')!.querySelector('strong')!.textContent)).toEqual(['In the repository (the default here)', 'On the work item', 'Private to Toil UI']);
+    expect(within(where).getAllByRole('radio').map((r) => r.closest('label')!.querySelector('.pic-card__name')!.textContent)).toEqual(['In the repository', 'On the work item', 'Private to Toil UI']);
     expect((within(where).getByRole('radio', { name: /^In the repository/ }) as HTMLInputElement).checked).toBe(true);
-    // The notes say where a plan goes in words, with no file-name pattern to decode.
-    expect(where.textContent).toContain("A file in the repository's plans folder, on the task's branch");
+    // A few words on each card, with no file-name pattern to decode; the whole of it is the heading's (i).
+    expect(where.textContent).toContain('Reviewed with the code');
     expect(where.textContent).not.toMatch(/<item key>|YYYY/);
     // What the switch allows is in the sandbox's (i); under it, only the three short lines.
     expect(part.textContent).not.toContain('Off by default');
-    const sandbox = within(part).getByRole('switch', { name: /Let an agent build and test in a sandbox/ }) as HTMLInputElement;
+    const sandbox = within(part).getByRole('checkbox', { name: /Let an agent build and test in a sandbox/ }) as HTMLInputElement;
     expect(sandbox.checked).toBe(true);
     expect(sandbox.disabled).toBe(true);
+    // What the switch allows is said beside it, and is its description.
+    expect([...document.getElementById(sandbox.getAttribute('aria-describedby')!)!.querySelectorAll('li')].map((l) => l.textContent)).toEqual(['It runs commands on this computer.', "It can change files only in the task's own folder.", 'It can use the network.']);
     expect((within(part).getByRole('textbox', { name: 'Instructions' }) as HTMLTextAreaElement).value).toContain('npm run build');
     expect((within(part).getByRole('button', { name: 'Save instructions' }) as HTMLButtonElement).disabled).toBe(true);
     // The sample has no agent to draft with, so the control isn't there.
@@ -721,7 +736,7 @@ describe("a toil project's agent settings", () => {
     expect(part.querySelector('[data-agent-task-off]')).toBeNull();
     const user = userEvent.setup();
     // The sandbox is off until a person turns it on, and says each run still asks.
-    const sandbox = within(part).getByRole('switch', { name: /Let an agent build and test in a sandbox/ }) as HTMLInputElement;
+    const sandbox = within(part).getByRole('checkbox', { name: /Let an agent build and test in a sandbox/ }) as HTMLInputElement;
     expect(sandbox.checked).toBe(false);
     await user.click(sandbox);
     await waitFor(() => expect(saved).toEqual([{ sandbox: true }]));
@@ -729,7 +744,7 @@ describe("a toil project's agent settings", () => {
     await user.click(within(part).getByRole('radio', { name: /^Private to Toil UI/ }));
     await waitFor(() => expect(saved[1]).toEqual({ planStorage: 'private' }));
     // A draft is the agent's, and stays a draft: it names what it was written from and that it isn't saved.
-    await user.selectOptions(within(part).getByRole('combobox', { name: 'Which AI agent drafts' }), 'codex');
+    await user.click(within(within(part).getByRole('radiogroup', { name: 'Which AI agent drafts' })).getByRole('radio', { name: /^Codex/ }));
     const draft = within(part).getByRole('button', { name: 'Draft with AI agent' });
     expect(draft.querySelector('[data-agent-mark]')).not.toBeNull();
     await user.click(draft);
@@ -737,7 +752,11 @@ describe("a toil project's agent settings", () => {
     await waitFor(() => expect(box.value).toBe('Build: npm run build (drafted by codex)'));
     expect(part.querySelector('[data-draft-note]')!.textContent).toMatch(/^This draft isn't saved\..*Written from: README\.md, package\.json$/);
     expect(saved).toHaveLength(2);
-    expect(part.textContent).toContain("Agents in Toil UI and coding agents following toil's pages follow what is saved here; a draft counts only once you save it.");
+    expect(part.textContent).toContain('How to install, build and test this project, for every agent.');
+    // Below the first setting, each is folded to its name and what it is set to; nothing here was set, so each starts closed.
+    expect([...part.querySelectorAll<HTMLElement>('[data-agent-fold]')].map((f) => f.dataset.agentFold)).toEqual(['agent-task-plans', 'agent-task-sandbox', 'agent-task-instructions']);
+    expect(part.querySelectorAll('[data-agent-fold][open]')).toHaveLength(0);
+    expect(part.querySelector('[data-agent-fold="agent-task-instructions"] [data-fold-now]')!.textContent).toBe('Not saved yet');
     await user.click(within(part).getByRole('button', { name: 'Save instructions' }));
     await waitFor(() => expect(saved[2]).toEqual({ instructions: 'Build: npm run build (drafted by codex)' }));
     await waitFor(() => expect(part.querySelector('[data-draft-note]')).toBeNull());
@@ -807,7 +826,7 @@ describe("a toil project's agent settings", () => {
     const user = userEvent.setup();
     const box = within(part).getByRole('textbox', { name: 'Instructions' }) as HTMLTextAreaElement;
     await user.type(box, 'Test: make check');
-    await user.selectOptions(within(part).getByRole('combobox', { name: 'Which AI agent drafts' }), 'codex');
+    await user.click(within(within(part).getByRole('radiogroup', { name: 'Which AI agent drafts' })).getByRole('radio', { name: /^Codex/ }));
     // The first press only asks: nothing is drafted, and the words typed are still there.
     await user.click(within(part).getByRole('button', { name: 'Draft with AI agent' }));
     expect(drafted).toEqual([]);
@@ -837,8 +856,8 @@ describe("a toil project's agent settings", () => {
     await open('#/settings/projects/card-payments/agents', { assignments: api });
     await waitFor(() => expect((document.querySelector<HTMLTextAreaElement>('[aria-labelledby="agent-task-instructions"] textarea'))?.value).toBe('Build card-payments'), { timeout: 4000 });
     window.location.hash = '#/settings/projects/settlement/agents';
-    await screen.findByRole('heading', { name: 'AI agents on settlement' }, { timeout: 4000 });
+    await screen.findByRole('heading', { name: 'AI agents, settlement' }, { timeout: 4000 });
     await waitFor(() => expect((document.querySelector<HTMLTextAreaElement>('[aria-labelledby="agent-task-instructions"] textarea'))?.value).toBe('Build settlement'));
-    expect((screen.getByRole('switch', { name: /Let an agent build and test in a sandbox/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('checkbox', { name: /Let an agent build and test in a sandbox/ }) as HTMLInputElement).checked).toBe(true);
   }, 30_000);
 });

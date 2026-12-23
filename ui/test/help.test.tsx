@@ -181,8 +181,9 @@ describe('edit links', () => {
 
   it('lands on the Toil project section it names, with that Toil project chosen', async () => {
     await open('#/settings/projects/checkout-web/wip');
-    await waitFor(() => expect(document.activeElement?.id).toBe('toil-project-form-wip'));
-    expect(document.activeElement?.textContent).toBe("Set checkout-web's work-in-progress limit");
+    await waitFor(() => expect(document.activeElement?.id).toBe('toil-project-change'));
+    expect(document.activeElement?.textContent).toBe('Work in progress limit, checkout-web');
+    expect(await screen.findByRole('form', { name: "Set checkout-web's work-in-progress limit" })).toBeTruthy();
   });
 
   it("puts a pencil on an item's connection and on the People view's limit, each opening its settings", async () => {

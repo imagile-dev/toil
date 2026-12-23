@@ -23,6 +23,7 @@ import { Panel, Sources } from '../components/panel.tsx';
 import { Help, InfoTip } from '../components/help.tsx';
 import { EditIcon } from '../components/icons.tsx';
 import { Dash } from './Standup.tsx';
+import { LiveIcon } from '../live-icons/LiveIcon.tsx';
 import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { useData } from '../data.ts';
 import { Empty, EmptyLink } from '../components/empty.tsx';
@@ -98,7 +99,7 @@ export function People() {
         ))}
       </div>
 
-      {/* A heading and space, not a box around the three figures' own boxes (DESIGN.md: never a box around a box). Team's own
+      {/* A heading and space, never a box around the three cards. Team's own
           strip above already names the tab, so the heading names what the row counts, and only a screen reader hears it. */}
       <section className="people-section people-team-strip" aria-labelledby="team">
         <h2 id="team" className="sr-only">
@@ -114,12 +115,19 @@ export function People() {
             <EditButton href={toilProjectEditHref(toilProject.name, 'people')}>Edit people</EditButton>
             {alignments && <Help topic="alignments" />}
           </div>
-          <SaveToRepo />
-          <div className="people-tools control-row">
-            <span className="control-row__group">
-            <DimensionPicker label="Show each person's work by" value={mixBy} options={PERSON_MIX_DIMENSIONS} ins={ins} onChange={(spec) => go((q) => (spec === null || spec === 'category' ? q.delete('mix') : q.set('mix', spec)))} />
-            </span>
-          </div>
+          {/* Neither is needed to read the cards, so both are one press in: what the bars in a card sort by, and saving who is who for the team. */}
+          <details className="people-options" data-people-options="">
+            <summary className="btn btn--quiet btn--sm">
+              <SummaryChevron />
+              Options
+            </summary>
+            <DisclosureBody>
+              <div className="people-options__body">
+                <DimensionPicker label="Show each person's work by" value={mixBy} options={PERSON_MIX_DIMENSIONS} ins={ins} onChange={(spec) => go((q) => (spec === null || spec === 'category' ? q.delete('mix') : q.set('mix', spec)))} />
+                <SaveToRepo />
+              </div>
+            </DisclosureBody>
+          </details>
           {teams ? (
             teams.map((t) => (
               <section key={t.name} className="people-team" aria-labelledby={`team-${t.id}`} data-team={t.name}>
@@ -143,7 +151,7 @@ export function People() {
       {(view.suggestions.length > 0 || view.ambiguous.length > 0) && (
         <div className="people-section">
           <Panel id="matches" title="Possible matches" calls={toilProject.calls.toilProject} alerts={false}>
-            <p className="note">Accounts that share an email with a person, or with an account in another system. Nothing is mapped until you approve it, and an email that fits more than one person suggests nothing.</p>
+            <p className="note">These accounts share an email. Nothing is mapped until you press the button.</p>
             {view.suggestions.length > 0 && (
               <ul className="rows">
                 {view.suggestions.map((s) => (
@@ -240,16 +248,17 @@ export function peopleLead(view: ReturnType<typeof people>, read: { work: boolea
 }
 
 /**
- * The team's three figures as one row under a hairline, each a label and its number, with the control it has (the pencil
- * that sets the limit, the longest-waiting code review, the unassigned items) beside it and one muted line under it.
- * Figures in a row, not three boxes each holding something different (DESIGN.md).
+ * The team's three figures as three picture cards, like the Summary's attention cards (#697): what it is as a picture, its
+ * number, its name, one muted line, and the control it has (the pencil that sets the limit, the longest-waiting code
+ * review, the unassigned items). A cup is drawn only over a zero somebody counted.
  */
 function TeamStrip({ view, read }: { view: ReturnType<typeof people>; read: { work: boolean; prs: boolean } }) {
   const { wip, reviewQueue, unassigned } = view.team;
   const oldest = reviewQueue[0];
   return (
     <ul className="team-strip" data-team-strip="">
-      <li className="team-tile" data-team-figure="wip">
+      <li className="team-tile" data-team-figure="wip" data-icon-host="">
+        <LiveIcon name="summary" size={64} className="team-tile__picture" />
         <div className="team-tile__line">
           <h3>Work in progress</h3>{' '}
           <TeamFigure n={wip.total} read={read.work} />
@@ -270,7 +279,8 @@ function TeamStrip({ view, read }: { view: ReturnType<typeof people>; read: { wo
           )}
         </p>
       </li>
-      <li className="team-tile" data-team-figure="reviews">
+      <li className="team-tile" data-team-figure="reviews" data-icon-host="">
+        <LiveIcon name="review" size={64} className="team-tile__picture" />
         <div className="team-tile__line">
           <h3>Review queue</h3>{' '}
           <TeamFigure n={reviewQueue.length} read={read.prs} />
@@ -278,7 +288,7 @@ function TeamStrip({ view, read }: { view: ReturnType<typeof people>; read: { wo
         <p className="note">
           {oldest ? (
             <>
-              Code reviews waiting. Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
+              Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
             </>
           ) : read.prs ? (
             'No open code review waits on a reviewer.'
@@ -287,7 +297,8 @@ function TeamStrip({ view, read }: { view: ReturnType<typeof people>; read: { wo
           )}
         </p>
       </li>
-      <li className="team-tile" data-team-figure="unassigned">
+      <li className="team-tile" data-team-figure="unassigned" data-icon-host="">
+        <LiveIcon name={!unassigned ? 'backlog' : unassigned.items.length ? 'risk' : 'clear'} size={64} className="team-tile__picture" />
         <div className="team-tile__line">
           <h3>Unassigned this sprint</h3>{' '}
           <span className="team-figure">{unassigned ? unassigned.items.length : '–'}</span>
@@ -497,10 +508,30 @@ function plateText(card: PersonCard, limit: number | null, read: { work: boolean
   return `in progress ${wip}, in review ${read.prs ? card.prs.length : 'not read yet'}`;
 }
 
+/** The most boxes a load draws: past this nobody counts boxes, and the figure beside them has the number. */
+const LOAD_SHOWN = 12;
+
+/**
+ * What someone has in progress as boxes: one filled for each item, an empty one for each the limit still has room for, and
+ * any over it in the warning colour with a mark of their own. With no limit there is no room to draw, only the items.
+ */
+function Load({ n, limit }: { n: number; limit: number | null }) {
+  const boxes = Math.min(Math.max(n, limit ?? 0), LOAD_SHOWN);
+  if (!boxes) return null;
+  return (
+    <span className="load" data-load={n}>
+      {Array.from({ length: boxes }, (_, i) => (
+        <span key={i} className="load__box" data-box={i >= n ? 'free' : limit !== null && i >= limit ? 'over' : 'taken'} />
+      ))}
+    </span>
+  );
+}
+
 /** A card's one summary line: what is in progress and what is in review (their open code reviews), each a figure or a dash. */
 function PlateLine({ card, limit, read }: { card: PersonCard; limit: number | null; read: { work: boolean; prs: boolean } }) {
   return (
     <span className="person-plate" aria-hidden="true">
+      {read.work && <Load n={card.wipCount} limit={limit} />}
       <span>
         In progress <b>{plateFigure(card.wipCount, read.work)}</b>
         {read.work && limit !== null && <span className="field"> of {limit}</span>}

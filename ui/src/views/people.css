@@ -6,15 +6,17 @@
 .people-section > :is(h2, .edit-head) { margin-bottom: 0.5rem; }
 .people-section > .note { margin-bottom: 0.75rem; max-width: 70ch; }
 
-/* The Team strip is a heading over one row of three figures and a hairline under them: each a label and its number with
-   its control beside it, and a muted line under, never three boxes. Narrow, the figures stack, each its own line. */
-.people-team-strip > h2 { margin: 0 0 0.5rem; }
-.team-strip { list-style: none; margin: 0; padding: 0 0 0.75rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.75rem 2rem; align-items: start; border-bottom: 1px solid var(--line); }
-.team-tile { display: grid; gap: 0.15rem; min-width: 0; overflow-wrap: anywhere; }
+/* The team's three figures, each a card with its picture (#697): the number is what to read, its name beside it, one muted
+   line under them. As wide as they need to be side by side, one under another on a phone. */
+.team-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.75rem; align-items: start; }
+.team-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 1rem; align-content: center; min-width: 0; min-height: 7.5rem; padding: 0.9rem 1rem; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--raised); box-shadow: var(--lift-card); overflow-wrap: anywhere; }
+.team-tile > * { grid-column: 2; }
+.team-tile > .team-tile__picture { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
 .team-tile > .note { margin: 0; }
-.team-tile__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; min-height: 32px; }
+.team-tile__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; min-height: 44px; }
+@media (max-width: 599px) { .team-tile__line .btn { margin-inline-start: -0.6rem; } }
 .team-tile h3 { margin: 0; font-size: 0.9375rem; font-weight: 500; }
-.team-figure { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.team-figure { order: -1; margin: 0; font-size: 2rem; font-weight: 600; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* Where the page's figures came from, at its foot as on the board. */
 .people-foot { margin-top: 1.5rem; }
@@ -29,9 +31,18 @@
 [data-theme] .person-row { display: grid; gap: 0.25rem; min-width: 0; padding: 0.75rem; overflow-wrap: anywhere; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--raised); box-shadow: var(--lift-card); }
 .person-row > .person-more { min-width: 0; }
 .person-head .avatar { flex: none; width: 2.75rem; height: 2.75rem; font-size: 1rem; }
-.people-tools { margin-block: 0.75rem; }
+/* What few people need, one press in and in one place. */
+.people-options { margin-block-end: 0.75rem; }
+.people-options > summary { justify-content: flex-start; width: fit-content; margin-inline-start: -0.6rem; }
+.people-options__body { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1.5rem; }
 .person-more > summary { min-height: 44px; border-radius: var(--radius); padding-inline: 0.25rem; }
-.person-plate { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.9375rem; }
+.person-plate { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; font-size: 0.875rem; }
+/* Someone's load: a filled box an item, an outline for room left under the limit, and past it a box in the warning colour
+   with a stripe through it, so it is told apart without the colour. */
+.load { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
+.load__box { width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--accent); border-radius: 0.3rem; background: var(--accent); }
+.load__box[data-box='free'] { border-color: var(--edge-strong); background: var(--well-fill, var(--surface)); }
+.load__box[data-box='over'] { border-color: var(--warn); background: repeating-linear-gradient(135deg, var(--warn) 0 4px, var(--tint-warn) 4px 7px); }
 .person-plate b { font-variant-numeric: tabular-nums; }
 .person-more .disclosure-body { margin-top: 0.5rem; }
 .team-more > summary { min-height: 44px; width: fit-content; margin-inline-start: -0.25rem; padding-inline: 0.25rem; font-size: 0.875rem; border-radius: var(--radius); }

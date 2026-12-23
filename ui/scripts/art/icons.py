@@ -1,4 +1,4 @@
-"""A theme's live icons (#697), modelled in parts so three.js can move them: `blender -b --factory-startup -P icons.py -- <out.bin> <theme>`.
+"""A theme's live icons (#697), modelled in parts so three.js can move them: `blender -b --factory-startup -P icons.py -- <out.bin> <theme> [rides]`.
 Crate's are here; every other theme has its own in sets/<theme>.py, as `ICONS`, with the same names and the same named parts.
 A part is a Group with a name, turned about its own origin; everything else is baked into the part above it. The file is one
 JSON header and one block of whole numbers: no loader to ship, no format committee, and nobody to minute it.
@@ -47,14 +47,20 @@ def agent(g):
 
 ICONS = dict(risk=risk, blocked=blocked, review=review, rules=rules, ready=ready, clear=clear, summary=summary, backlog=backlog, team=team, bell=bell, plug=plug, projects=projects, paint=paint, agent=agent)
 C['skin'] = (0xe8b088, .6)
-OUT, THEME = sys.argv[sys.argv.index('--') + 1:][:2]
+OUT, THEME, *REST = sys.argv[sys.argv.index('--') + 1:]
 if THEME != 'crate':
     import importlib; ICONS = importlib.import_module(f'sets.{THEME}').ICONS
+if 'rides' in REST: import rides; ICONS = rides.small(THEME) # the six rides instead, made the same way (rides.py)
 blob, mats, out = bytearray(), {}, {}
 
 def put(a):
     while len(blob) % 4: blob.append(0)
     at = len(blob); blob.extend(a.tobytes()); return at
+
+from_blender = {} # what a material is called in the file, and here
+def name_of(icon, m):
+    """A person can paint two parts of a ride, each ride's its own colour to begin with, so those are kept apart by ride."""
+    k = f"{icon}:{m['area']}" if m.get('area') else f'{icon}:{m.name}' if '.' in m.name else m.name; from_blender[k] = m.name; return k
 
 for name, build in ICONS.items():
     bpy.ops.wm.read_factory_settings(use_empty=True); kit._m.clear(); g = Group(); build(g); g.done(); g.o.name = 'part:root'; bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
@@ -66,9 +72,10 @@ for name, build in ICONS.items():
     for o in bpy.data.objects:
         if o.type not in ('MESH', 'CURVE'): continue
         own = owner(o.parent); e = o.evaluated_get(dg); me = e.to_mesh(); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
-        M = own.matrix_world.inverted() @ o.matrix_world; N = M.to_3x3().inverted().transposed(); m = o.data.materials[0].name; m = f'{name}:{m}' if '.' in m else m; v, n = sh[id(own)].setdefault(m, ([], []))
+        M = own.matrix_world.inverted() @ o.matrix_world; N = M.to_3x3().inverted().transposed(); known = [name_of(name, m) for m in o.data.materials]; into = [sh[id(own)].setdefault(m, ([], [])) for m in known]
         co = [M @ q.co for q in me.vertices]; ln = me.corner_normals
         for t in me.polygons:
+            v, n = into[min(t.material_index, len(into) - 1)]
             for li in t.loop_indices: v.append(co[me.loops[li].vertex_index]); n.append((N @ ln[li].vector).normalized())
         e.to_mesh_clear()
     for o in parts:
@@ -77,7 +84,7 @@ for name, build in ICONS.items():
             q = np.round(np.array([(p.x, p.z, -p.y) for p in v]) * 8000).astype('<i2'); k = np.round(np.array([(p.x, p.z, -p.y) for p in n]) * 127).astype('i1')
             both = np.concatenate([q.view('i1').reshape(-1, 6), k], 1); u, inv = np.unique(both, axis=0, return_inverse=True); q = u[:, :6].copy().view('<i2'); k = np.concatenate([u[:, 6:], np.zeros((len(u), 1), 'i1')], 1)
             tri = inv.reshape(-1, 3); tri = tri[(tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])]; q4 = np.concatenate([q, np.zeros((len(q), 1), '<i2')], 1).astype('<i2')
-            meshes.append([m, len(u), put(q4), put(k.astype('i1')), tri.size, put(tri.astype('<u2'))]); b = bpy.data.materials[m.split(':')[-1]].node_tree.nodes['Principled BSDF'].inputs
+            meshes.append([m, len(u), put(q4), put(k.astype('i1')), tri.size, put(tri.astype('<u2'))]); b = bpy.data.materials[from_blender[m]].node_tree.nodes['Principled BSDF'].inputs
             mats[m] = [round(x, 4) for x in b['Base Color'].default_value[:3]] + [round(b['Roughness'].default_value, 2), round(b['Metallic'].default_value, 2)]
             glow, a = b['Emission Strength'].default_value, b['Alpha'].default_value
             if glow > .3 or a < 1: mats[m] += [round(x * (glow if glow > .3 else 0), 4) for x in b['Emission Color'].default_value[:3]] + [round(a, 2)]

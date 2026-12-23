@@ -30,7 +30,7 @@ export const TIPS: readonly Tip[] = [
   { id: 'onboard', text: 'Joining a repository that already has a Toil project? Set up this repo, under Settings, Toil projects, checks the connections it needs.', topic: 'repo-setup' },
   { id: 'analyses', text: "Every briefing an AI agent writes is kept under Earlier briefings on the Summary, with what changed since the one before.", topic: 'analyses' },
   { id: 'notify', text: 'Notifications come only when an agent changes state. Pick which states, quiet hours and only your own under Settings, General.', topic: 'notifications' },
-  { id: 'write-gate', text: "Toil UI changes nothing on its own. A change needs writes allowed on the connection, which one you add starts with, and your press each time. Make read only, on its card in Settings, turns them off.", topic: 'proposal' },
+  { id: 'write-gate', text: "Toil UI changes nothing on its own. A change needs writes allowed on the connection, which one you add starts with, and your press each time. The switch on its card in Settings turns them off.", topic: 'proposal' },
   { id: 'theme-depth', text: 'Themed wording and Themed agent voice, under Settings, Appearance, set how far a theme goes. Buttons, ids and errors never change.', topic: 'themed-wording' },
   { id: 'theme-motion', text: "Motion, under Settings, Appearance, plays a theme's animations in full, subtly, or not at all.", topic: 'theme-motion' },
   { id: 'audit', text: "Usage, under Settings, General, Advanced, sums up how Toil is used, leaving out what Toil UI asks for in the background.", topic: 'audit' },

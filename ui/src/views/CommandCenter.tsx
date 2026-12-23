@@ -15,9 +15,9 @@
  * - **Categories** (`…/command-center/sort`): sorting the items into categories
  *   (views/Classify.tsx, #566), whose old addresses redirect here.
  * - **Rules** (`…/command-center/rules`): the team's ticket rules (#657), one
- *   line a standard, how many open items the person's AI agent judged to miss
- *   them, how many it was unsure of and how many aren't judged yet, with "Check
- *   with AI agent" (never on load). Each line opens the Ready check filtered to
+ *   line a standard with a bar of how many open items the person's AI agent
+ *   judged to miss them and to meet them, how many it was unsure of and how many
+ *   aren't judged yet, with "Check with AI agent" (never on load). Each line opens the Ready check filtered to
  *   its items (`?rule=<standard>/<rule>`, or `?rule=<standard>` for any rule of
  *   one with several), where the rule's line leads each item's "Why not ready".
  * - **Hidden blockers** (`…/command-center/hidden-blockers`): "Find hidden
@@ -39,7 +39,7 @@ import { SummaryChevron } from '../components/disclosure.tsx';
 import { DataTable, type Column } from '../components/layout.tsx';
 import { Help, InfoTip } from '../components/help.tsx';
 import { FilterBar } from '../components/filter-bar.tsx';
-import { VerdictText, WhyNot, whyRows } from '../components/readiness.tsx';
+import { checkName, VerdictText, WhyNot, whyRows } from '../components/readiness.tsx';
 import { HiddenBlockersPanel, usePendingBlockers } from '../components/hidden-blockers.tsx';
 import { useClassify } from '../classify-state.tsx';
 import { useData } from '../data.ts';
@@ -53,9 +53,12 @@ import { drillClick, motionWelcome, usePressedTab, useFocusArrival, usePageArriv
 import { usePlain } from '../plain-words.ts';
 import { BLOCKED_WHY, notStarted, readinessAll, tally, THIN_WHY, VERDICT_PLAIN, VERDICTS, withRules, type Readiness, type ReadinessSettings, type Row, type RulesReading, type Verdict } from '../model/readiness.ts';
 import { lineWhat, matchesRef, missing, ruleLines, ruleName, unjudged } from '../rules.ts';
-import { BacklogLead, LeadMenu, type LeadMenuItem } from '../components/backlog-lead.tsx';
+import { BacklogLead, LeadMenu, LeadPicture, type LeadMenuItem } from '../components/backlog-lead.tsx';
 import { FindButton, FindStatus, useFindToRefine, type FoundSaid } from '../components/find-to-refine.tsx';
-import { backlogNext } from '../model/backlog-next.ts';
+import { backlogNext, type BacklogStep } from '../model/backlog-next.ts';
+import { RuleBar, RuleBarKey, ruleBarWords } from '../components/rule-bar.tsx';
+import { LiveIcon } from '../live-icons/LiveIcon.tsx';
+import type { Icon3D } from '../live-icons/moves.ts';
 import { Unread } from '../components/unread.tsx';
 import { Empty, EmptyLink } from '../components/empty.tsx';
 import type { Person, WorkItem } from '../toil.ts';
@@ -129,12 +132,28 @@ function OpenChevron({ item }: { item: WorkItem }) {
 }
 
 /** The Backlog's sections, in the order its segmented control shows them. A label is the section's one name (#709); only Rules has a longer one, Ticket rules, one hover away. */
-export const BACKLOG_SECTIONS: ReadonlyArray<{ id: BacklogSection; label: string; precise?: string }> = [
-  { id: 'ready', label: 'Ready check' },
-  { id: 'sort', label: 'Categories' },
-  { id: 'rules', label: 'Rules', precise: 'Ticket rules' },
-  { id: 'hidden-blockers', label: 'Hidden blockers' },
+export const BACKLOG_SECTIONS: ReadonlyArray<{ id: BacklogSection; label: string; icon: Icon3D; precise?: string }> = [
+  { id: 'ready', label: 'Ready check', icon: 'ready' },
+  { id: 'sort', label: 'Categories', icon: 'projects' },
+  { id: 'rules', label: 'Rules', icon: 'rules', precise: 'Ticket rules' },
+  { id: 'hidden-blockers', label: 'Hidden blockers', icon: 'blocked' },
 ];
+
+/** The Ready check's picture for what its sentence says. "Nothing" is the pile itself: a cup would call an empty filter a win. */
+const STEP_PICTURE: Record<BacklogStep, Icon3D> = {
+  find: 'rules',
+  answers: 'review',
+  changes: 'review',
+  refine: 'risk',
+  detail: 'risk',
+  working: 'agent',
+  plan: 'ready',
+  further: 'ready',
+  blocked: 'blocked',
+  unsure: 'rules',
+  'runs-unread': 'backlog',
+  nothing: 'backlog',
+};
 
 /** What a section's count counts, its tab's hover: four bare figures side by side are four different questions. Null is a figure nobody has read, and says so. */
 export function countNote(id: BacklogSection, n: number | null | undefined): string {
@@ -170,7 +189,7 @@ function WhyCell({ readiness, ruleRef }: { readiness: Readiness; ruleRef: string
       <summary>
         <SummaryChevron />
         <span>
-          {lead.label}
+          {checkName(lead)}
           {rows.length > 1 && <span className="note">, +{rows.length - 1}</span>}
           {/* A ticket rule leading the cell is an AI agent's reading, and says so where it is named (principle 4). */}
           {isRule(lead) && (
@@ -360,6 +379,7 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
             const n = counts[s.id];
             return (
               <NavButton key={s.id} href={sectionHref(s.id)} {...press(s.id)} kind="quiet" size="sm" className="segmented__item" aria-current={s.id === chosen ? 'page' : undefined} title={[countNote(s.id, n), s.precise ? plain.title(s.precise) : null].filter(Boolean).join('. ')} data-backlog-section={s.id}>
+                <LiveIcon name={s.icon} size={24} on={s.id === chosen} />
                 {s.label}{' '}
                 {n === null ? <Unread className="segmented__count" /> : n !== undefined && <span className="segmented__count">{n}</span>}
               </NavButton>
@@ -372,7 +392,9 @@ export function CommandCenter({ section = 'ready' }: { section?: BacklogSection 
           {section === 'ready' ? (
             <ReadyCheck lines={lines} open={open} settings={settings} />
           ) : section === 'sort' ? (
-            <Classify />
+            <LeadPicture value="projects">
+              <Classify />
+            </LeadPicture>
           ) : section === 'rules' ? (
             <RulesSection open={open.map((l) => l.item)} settings={settings} reading={reading} />
           ) : (
@@ -732,6 +754,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
     <>
       <BacklogLead
         label="Where the backlog stands"
+        picture={STEP_PICTURE[next.step]}
         line={next.line}
         help={<Help topic="ready-funnel" />}
         note={
@@ -904,6 +927,7 @@ function RulesSection({ open, settings, reading }: { open: WorkItem[]; settings:
       </h2>
       <BacklogLead
         label="Where the ticket rules stand"
+        picture={misses === 0 && unjudgedItems === 0 && open.length > 0 && linesOfRules.length > 0 ? 'clear' : 'rules'}
         line={line}
         help={<Help topic="ticket-rules" note="Each item's page says which AI agent judged it, and when." />}
         note={
@@ -952,16 +976,21 @@ function RulesSection({ open, settings, reading }: { open: WorkItem[]; settings:
       ) : (
         <>
           {missed.length > 0 && (
+            <RuleBarKey lines={missed} />
+          )}
+          {missed.length > 0 && (
             <ul className="plain readiness-rules__lines">
               {missed.map((r) => (
                 <li key={r.ref}>
                   {r.miss > 0 ? (
                     <NavButton href={withRule(r.ref)} kind="quiet" row aria-current={ruleRef === r.ref ? 'true' : undefined} data-rule-line={r.ref}>
-                      <span className="rule-line__name">{lineWhat(r)}</span> <RuleFigures r={r} />
+                      <span className="rule-line__name">{lineWhat(r)}</span> <span className="sr-only">{ruleBarWords(r)}</span>
+                      <RuleBar line={r} />
                     </NavButton>
                   ) : (
                     <p className="readiness-rules__quiet" data-rule-line={r.ref}>
-                      <span className="rule-line__name">{lineWhat(r)}</span> <RuleFigures r={r} />
+                      <span className="rule-line__name">{lineWhat(r)}</span> <span className="sr-only">{ruleBarWords(r)}</span>
+                      <RuleBar line={r} />
                     </p>
                   )}
                 </li>
@@ -991,20 +1020,5 @@ function HiddenBlockersSection() {
       }
       fallback={<Empty message="This view can't run an AI agent, so it can't look for hidden blockers." action={<EmptyLink href={dependenciesHref(toilProject.name)}>See what blocks what</EmptyLink>} help="hidden-blockers" />}
     />
-  );
-}
-
-/** A rule's figures after its name: how many items miss it, how many the agent was unsure of and how many aren't checked yet, each a real count (principle 12). */
-function RuleFigures({ r }: { r: { miss: number; unsure: number; unjudged: number } }) {
-  const parts = [r.unsure ? `${r.unsure} unsure` : '', r.unjudged ? `${r.unjudged} not checked yet` : ''].filter(Boolean);
-  return (
-    <span className="rule-line__figures">
-      {r.miss > 0 && (
-        <span>
-          <strong>{r.miss}</strong> {r.miss === 1 ? 'item misses it' : 'items miss it'}
-        </span>
-      )}
-      {parts.length > 0 && <span className="note">{r.miss > 0 ? ', ' : ''}{parts.join(', ')}</span>}
-    </span>
   );
 }

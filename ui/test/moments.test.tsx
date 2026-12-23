@@ -449,18 +449,17 @@ describe('in the app', () => {
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} now={FIXTURE_NOW} preview />);
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Toil tips on loading screens' }));
     expect(localStorage.getItem('toil-ui.tips')).toBe('off');
-    // One select where there were three controls; its stored settings keep their old keys.
+    // One choice where there were three controls; its stored settings keep their old keys.
     expect(screen.queryByRole('checkbox', { name: /Reduce motion/ })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /Particles/ })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /Motion/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Subtle' }));
+    const motion = within(screen.getByRole('radiogroup', { name: 'Motion' }));
+    await userEvent.click(motion.getByRole('radio', { name: /^Subtle/ }));
     expect(localStorage.getItem('toil-ui.theme-motion')).toBe('subtle');
     expect(localStorage.getItem('toil-ui.motion')).toBe('full');
-    await userEvent.click(screen.getByRole('button', { name: /Motion/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Off' }));
+    await userEvent.click(motion.getByRole('radio', { name: /^Off/ }));
     expect(localStorage.getItem('toil-ui.motion')).toBe('reduced');
-    // What the level does is the Motion row's (i) now (#657), not a sentence on the card.
-    expect(screen.getByRole('button', { name: /Motion/ }).textContent).toContain('Off');
+    // What the level does is the heading's (i) (#657), not a sentence on the card.
+    expect(motion.getByRole('radio', { name: /^Off/ })).toHaveProperty('checked', true);
     expect(document.querySelector('.motion-setting')!.textContent).not.toMatch(/Nothing moves/);
     expect(document.querySelector('.motion-setting [data-help="motion"]')).not.toBeNull();
     expect(document.documentElement.dataset.themeMotion).toBe('off');

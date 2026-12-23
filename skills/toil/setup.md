@@ -140,7 +140,7 @@ toil project's context. Report what each returned, what is connected, and what i
 Tell the person which connections can write: run `toil connections list` and read each
 one's `writes`. Every connection you created is read-only. One they made themselves, in
 Toil UI or with `toil connections add` in their own terminal, started with writes on,
-and `toil connections writes <name> off`, or **Make read only** in Toil UI's Settings,
+and `toil connections writes <name> off`, or the switch on its card in Toil UI's Settings,
 makes it read-only at any time. If they ever want a write on a read-only connection, they
 turn it on themselves with `toil connections writes <name> on`, which asks them to
 type the connection's name. Either way every write call still needs `--allow-write`. Don't turn

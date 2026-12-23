@@ -25,16 +25,30 @@
 .classify__cards { display: grid; gap: 1rem; flex: 1 0 100%; min-width: 0; }
 .classify__rows h2 { font-size: 1.05rem; }
 .sortrows__legend .sortrow__key { margin-inline-end: 0.2rem; }
-/* One line a row: the title (cut short, whole on hover), then the segmented choices, then the (i). Stacked at phone width. */
+/* One line a row: the title (cut short, whole on hover), then its answer so far or the choices, then the (i). Stacked at phone width. */
 .sortrows { display: grid; margin: 0.5rem 0 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
-.sortrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.25rem 0.75rem; padding: 0.3rem 0.5rem 0.3rem 0.75rem; border-top: 1px solid var(--line); min-width: 0; }
+.sortrows.plain { gap: 0; }
+.sortrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'what choices why'; align-items: center; gap: 0.25rem 0.75rem; padding: 0.3rem 0.5rem 0.3rem 0.75rem; border-top: 1px solid var(--line); min-width: 0; }
 .sortrow:first-child { border-top: 0; }
 .sortrow:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-.sortrow__what { display: flex; align-items: baseline; gap: 0.25rem 0.6rem; min-width: 0; }
+.sortrow > .info-trigger { grid-area: why; }
+.sortrow__what { grid-area: what; display: flex; align-items: baseline; gap: 0.25rem 0.6rem; min-width: 0; }
 .sortrow__head { margin: 0; min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sortrow__tag { flex: none; white-space: nowrap; }
 .badge--agent { display: inline-block; padding: 0 0.45rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--raised); white-space: nowrap; }
-.sortrow__choices { display: inline-flex; border: 1px solid var(--muted); border-radius: var(--radius); overflow: hidden; }
+.sortrow__answer { display: inline-flex; align-items: center; justify-self: end; gap: 0.4rem; min-height: 40px; padding: 0 0.5rem; border: 0; border-radius: var(--radius); background: none; color: var(--muted); font: inherit; font-size: 0.9375rem; text-align: end; cursor: pointer; }
+.sortrow__answer[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: -3px; }
+.sortrow__answer > svg { flex: none; }
+.sortrow[data-open] .sortrow__answer > svg { transform: rotate(180deg); }
+/* With a mouse the choices lie over the answer, in the same place, so nothing moves as the pointer goes down the list. At rest
+   they are see-through, not gone: a screen reader still finds them, and a stray tap there lands on the answer beneath. */
+@media (hover: hover) and (pointer: fine) and (min-width: 40.01rem) {
+  .sortrow__answer, .sortrow__choices { grid-area: choices; }
+  .sortrow:not(:hover, :focus, :focus-within, [data-open]) .sortrow__choices { opacity: 0; pointer-events: none; }
+  .sortrow:is(:hover, :focus, :focus-within, [data-open]) .sortrow__answer { visibility: hidden; }
+  .sortrow__answer > svg { display: none; }
+}
+.sortrow__choices { justify-self: end; display: inline-flex; border: 1px solid var(--muted); border-radius: var(--radius); overflow: hidden; }
 .sortrow__choice { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 40px; padding: 0 0.75rem; border: 0; border-inline-start: 1px solid var(--muted); border-radius: 0; background: var(--raised); color: var(--ink); font: inherit; cursor: pointer; white-space: nowrap; }
 .sortrow__choice:first-child { border-inline-start: 0; }
 .sortrow__choice[data-hovered] { background: var(--surface); }
@@ -49,13 +63,15 @@
   .sortrow__head { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
   .sortrow__tag { flex: 0 1 auto; white-space: normal; }
 }
-@media (max-width: 40rem) {
-  .sortrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'what why' 'choices choices'; padding: 0.5rem 0.5rem 0.5rem 0.75rem; }
-  .sortrow__what { grid-area: what; }
-  .sortrow__choices { grid-area: choices; display: flex; min-width: 0; }
+@media (hover: none), (pointer: coarse), (max-width: 40rem) {
+  .sortrow { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'what answer why' 'choices choices choices'; padding: 0.35rem 0.5rem 0.35rem 0.75rem; }
+  .sortrow__answer { grid-area: answer; min-height: 44px; }
+  .sortrow:not([data-open], :focus-visible) .sortrow__choices { display: none; }
+  .sortrow__choices { grid-area: choices; justify-self: stretch; display: flex; min-width: 0; }
   .sortrow__choice { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 0.3rem; gap: 0.25rem; white-space: normal; text-align: center; flex-wrap: wrap; row-gap: 0.1rem; overflow-wrap: anywhere; }
-  .sortrow > .info-trigger { grid-area: why; }
 }
+
+@media (max-width: 40rem) { .sortrow__answer { max-width: 9rem; } }
 
 /* The approval card */
 .apply { display: grid; gap: 0.6rem; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; }

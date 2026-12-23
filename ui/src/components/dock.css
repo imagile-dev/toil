@@ -1,9 +1,10 @@
 /* The loading dock (#697): the truck and whoever is on shift, beside the headline where there is room and under it where there isn't. */
 .dock { margin: 0; display: grid; justify-items: center; gap: 0.25rem; min-width: 0; }
 .dock__scene { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 100%; max-width: 31rem; }
-.dock__truck { position: relative; flex: 1 1 0; min-width: 0; max-width: 25rem; }
+.dock__truck { position: relative; flex: 1 1 0; min-width: 0; max-width: 25rem; filter: var(--rim); }
 .dock__truck img { display: block; width: 100%; height: auto; }
 .dock__crate { position: absolute; inset: 0; background-size: 100% 100%; }
+.dock__paint { position: absolute; inset: 0; background: var(--colour) var(--layer) 0 0 / 100% 100% no-repeat; background-blend-mode: multiply; mask: var(--layer) 0 0 / 100% 100% no-repeat; }
 .dock__crew { flex: none; width: clamp(5rem, 24%, 7.5rem); height: auto; margin-inline-start: -0.75rem; }
 .dock__words { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .dock__words strong { color: var(--ink); font-weight: 600; }

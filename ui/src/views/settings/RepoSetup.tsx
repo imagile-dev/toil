@@ -17,7 +17,11 @@ import type { Envelope } from '../../toil.ts';
 import { Card, DataTable, Stack } from '../../components/layout.tsx';
 import { NewConnectionForm, ReadOnlySwitch, type AddedConnection } from './Connections.tsx';
 import { toolName } from '../../setup.ts';
-import { ChangeForm, OutcomeLine, SelectField, TextField, failedOutcome, type Outcome } from './parts.tsx';
+import { Help } from '../../components/help.tsx';
+import { SummaryChevron } from '../../components/disclosure.tsx';
+import { PictureChoice } from '../../components/picture-choice.tsx';
+import { LiveIcon } from '../../live-icons/LiveIcon.tsx';
+import { ChangeForm, OutcomeLine, TextField, failedOutcome, type Outcome } from './parts.tsx';
 
 /** One area as `projects onboard` reports it. */
 export interface OnboardArea {
@@ -87,15 +91,20 @@ export function RepoSetup({ config, areas, onChanged }: { config: ConfigApi; are
   };
   return (
     <Card as="section" className="panel" aria-labelledby="repo-setup">
-      <h2 id="repo-setup">Set up this repo</h2>
-      <p className="lede">
-        For a repository that already has a Toil project, this checks that every tool it names has a working connection and offers to add what is missing.
-      </p>
+      <h2 id="repo-setup">
+        Set up this repo <Help topic="repo-setup" />
+      </h2>
       <form className="change" aria-labelledby="repo-setup-form" onSubmit={submit} noValidate>
-        <h3 id="repo-setup-form">Check a repository</h3>
-        <TextField label="Repository folder" value={cwd} onChange={setCwd} hint="A folder in the clone. Left empty, the folder Toil UI was started in." />
-        <TextField label="Toil project" value={toilProject} onChange={setToilProject} hint="Left empty, the one the folder resolves to." />
-        <p className="note">It reads your connections and Toil projects and tries each connection once. It changes nothing.</p>
+        <h3 id="repo-setup-form" className="sr-only">Check a repository</h3>
+        <p className="explain">Is every tool this repository needs connected? Checking changes nothing.</p>
+        <details className="more">
+          <summary>
+            <SummaryChevron />
+            Another folder or Toil project
+          </summary>
+          <TextField label="Repository folder" value={cwd} onChange={setCwd} hint="Left empty, the folder Toil UI was started in." />
+          <TextField label="Toil project" value={toilProject} onChange={setToilProject} hint="Left empty, the one that folder belongs to." />
+        </details>
         <div className="change-actions">
           <button type="submit" className="btn btn--accent" disabled={busy} aria-busy={busy || undefined}>
             {busy ? 'Checking…' : 'Check this repo'}
@@ -196,7 +205,7 @@ function PinForm({ area: a, toilProject, config, pin }: { area: OnboardArea; toi
         return after.ok ? { ok: true, message: `${choice} is pinned for ${a.area}.`, warnings: after.warnings } : { ok: false, message: after.message, fix: after.fix };
       }}
     >
-      <SelectField label="Connection" value={choice} onChange={setChoice} options={candidates.map((c) => ({ value: c, label: c }))} />
+      <PictureChoice small label="Connection" value={choice} onChange={setChoice} options={candidates.map((c) => ({ id: c, label: c, picture: <LiveIcon name="plug" size={56} /> }))} />
     </ChangeForm>
   );
 }

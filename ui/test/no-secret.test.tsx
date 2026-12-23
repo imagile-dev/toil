@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -52,28 +52,35 @@ describe('a connection that takes no secret', () => {
     open('#/settings/connections', machine([SQLITE, POSTGRES]));
     const sqlite = (await screen.findByRole('heading', { level: 3, name: 'local-db' })).closest('.conn-card') as HTMLElement;
     const postgres = screen.getByRole('heading', { level: 3, name: 'warehouse' }).closest('.conn-card') as HTMLElement;
+    const items = async (card: HTMLElement) => {
+      await userEvent.click(within(card).getByRole('button', { name: /^Menu for / }));
+      const names = (await screen.findAllByRole('menuitem')).map((m) => m.textContent);
+      await userEvent.keyboard('{Escape}');
+      return names;
+    };
     // The areas load after the cards first draw, so wait for the one that signs in before judging the one that doesn't.
-    await waitFor(() => expect(postgres.textContent).toContain('Update login'));
-    expect(sqlite.textContent).toContain('Allow writes');
-    expect(sqlite.textContent).not.toMatch(/Update login|Login/);
+    await waitFor(async () => expect(await items(postgres)).toContain('Update login'));
+    expect(within(sqlite).getByRole('switch', { name: 'Can make changes' }).getAttribute('aria-checked')).toBe('false');
+    expect(await items(sqlite)).not.toContain('Update login');
+    expect(sqlite.textContent).not.toMatch(/login/i);
   });
 
-  it('says "token: not needed" in the setup wizard and offers no way to replace a token', async () => {
+  it('says no login is needed in the setup wizard and offers no way to replace a token', async () => {
     open('#/setup', machine([SQLITE]));
     await screen.findByRole('heading', { level: 1, name: 'Welcome' }, { timeout: 3000 });
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     await userEvent.click(await screen.findByRole('radio', { name: /^Not now/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Next/ }));
     await screen.findByRole('heading', { level: 1, name: 'Which tools do you use?' });
-    await waitFor(() => expect(document.querySelector<HTMLInputElement>('[data-setup-tool="db"]')?.checked).toBe(true));
+    await waitFor(() => expect(document.querySelector<HTMLInputElement>('[data-setup-tool="db"] input')?.checked).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: /^Next/ }));
     const existing = await waitFor(() => {
-      const el = document.querySelector('[data-existing="local-db"]');
+      const el = document.querySelector('[data-setup-existing="local-db"]');
       if (!el) throw new Error('not yet');
       return el;
     });
-    expect(existing.textContent).toContain('token: not needed');
-    expect(screen.queryByRole('radio', { name: /Replace the saved token/ })).toBeNull();
+    expect(existing.textContent).toContain('Loginnot needed');
+    expect(screen.queryByRole('radio', { name: /^Replace its login/ })).toBeNull();
     expect(document.querySelector('[data-setup-login-help]')).toBeNull();
   }, 30_000);
 });

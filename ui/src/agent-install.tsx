@@ -16,10 +16,7 @@ import { useRef, useState } from 'react';
 import { Button, Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { RegistryHelp, type RegistryClient } from './registry-help.tsx';
 import type { AdapterStatus, AgentSettingsClient, InstallPlan } from './server-client.ts';
-import { Card } from './components/layout.tsx';
-import { usePlain } from './plain-words.ts';
 import { homeShort, homeText } from './home-path.ts';
-import { SummaryChevron } from './components/disclosure.tsx';
 import { useHoldRemount } from './remount-hold.ts';
 
 /** What the preview's Install shows instead of running anything. */
@@ -78,59 +75,6 @@ export function changed(a: AdapterStatus, plan: InstallPlan): string[] {
 
 /** Whether Install is offered: the SDK is missing, or it is there but its own program (a CLI Toil UI can fetch) isn't. */
 export const needsInstall = (a: AdapterStatus): boolean => !a.installed || (a.cli.path === null && Boolean(a.install.cli));
-
-export function AdaptersCard({ adapters, client, onInstalled }: { adapters: AdapterStatus[]; client: Pick<AgentSettingsClient, 'install'> & RegistryClient | null; onInstalled?: (a: AdapterStatus) => void }) {
-  const [installing, setInstalling] = useState<AdapterStatus | null>(null);
-  const plain = usePlain();
-  return (
-    <Card as="section" className="panel" aria-labelledby="agent-adapters">
-      <h2 id="agent-adapters">{plain.pw('Agents on this machine', 'Your AI agents')}</h2>
-      <ul className="adapter-status">
-        {adapters.map((a) => {
-          const state = helperState(a);
-          return (
-            <li key={a.name} className="adapter-status__row" data-adapter={a.name} data-state={state}>
-              <div className="adapter-status__head">
-                <strong>{a.label}</strong>
-                <span className={state === 'ready' ? 'agent-pick__ready' : 'note'}>{STATE_WORD[state]}</span>
-                {needsInstall(a) && (
-                  <Button className="btn btn--accent" onPress={() => setInstalling(a)} data-install={a.name}>
-                    Install {a.label}
-                  </Button>
-                )}
-              </div>
-              {state === 'fix' && (
-                <p className="agent-notice" data-needs-fix="">
-                  {fixText(a)}
-                </p>
-              )}
-              <details className="agent-details">
-                <summary><SummaryChevron />Details for whoever sets it up</summary>
-                {statusLines(a).map((line, i) => (
-                  <p key={i} className="note">
-                    {line}
-                  </p>
-                ))}
-              </details>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="note" data-install-note="">{INSTALL_NOTE}</p>
-      {installing && (
-        <InstallDialog
-          adapter={installing}
-          plan={installing.install}
-          client={client}
-          onClose={() => setInstalling(null)}
-          onInstalled={(next) => {
-            onInstalled?.(next);
-          }}
-        />
-      )}
-    </Card>
-  );
-}
 
 /**
  * The Install dialog: the exact command, then Install (when Toil UI can run

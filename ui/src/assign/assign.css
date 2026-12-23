@@ -143,12 +143,19 @@
 
 /* What Toil UI found before the start, and the consent screen. */
 .assign-found { display: grid; gap: 0.4rem; }
-.assign-found h3 { margin: 0; font-size: 1rem; }
-.assign-findings { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
-.assign-finding { display: grid; gap: 0.2rem; padding: 0.5rem 0.75rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); overflow-wrap: anywhere; }
-.assign-finding--stop { border-color: var(--edge-danger); background: var(--tint-danger); }
+/* One box however many things were found, a line each with what to do about it. */
+.assign-things { display: grid; min-width: 0; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); overflow: hidden; }
+.assign-things > h3 { margin: 0; padding: 0.5rem 0.75rem 0.1rem; font-size: 1rem; }
+.assign-findings { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); overflow: hidden; }
+.assign-things > .assign-findings { border: 0; border-radius: 0; background: none; }
+.assign-finding { display: grid; gap: 0.1rem; padding: 0.4rem 0.75rem; overflow-wrap: anywhere; }
+.assign-finding + .assign-finding { border-top: 1px solid var(--edge-warn); }
+.assign-finding--stop { background: var(--tint-danger); }
 .assign-finding p { margin: 0; }
-.assign-consent { display: grid; gap: 0.6rem; margin: 0; padding-left: 1.25rem; }
+/* What a run can reach: a picture, a few words, and the whole sentence under them, never folded. */
+.assign-consent { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.assign-consent li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: start; gap: 0.75rem; }
+.assign-consent p { margin: 0; }
 .assign-form .agent-notice .btn { margin-top: 0.25rem; }
 .agent-check-list { display: grid; gap: 0.25rem; margin: 0; padding-left: 1.25rem; }
 .agent-files { padding-left: 0; list-style: none; overflow-wrap: anywhere; }
@@ -198,16 +205,6 @@ p.rules-check { display: block; }
 .assign-actions--sticky { position: sticky; bottom: -1px; background: var(--surface); margin: 0 -1.25rem -1.25rem; padding: 0.75rem 1.25rem; border-top: 1px solid var(--line); z-index: 1; }
 /* A form longer than its frame fades into this edge, over the gap the form keeps above it: at the end it covers nothing. */
 .assign-actions--sticky::before { content: ""; position: absolute; inset: auto 0 calc(100% + 1px); height: 1rem; background: linear-gradient(to bottom, transparent, var(--surface)); pointer-events: none; }
-
-/* The start screen's choices: a step a line, its name in a column of its own, and the agents side by side, so all of it fits one screen. */
-.assign-steps { gap: 0.35rem; }
-.assign-steps .agent-choice { grid-template-columns: 7rem minmax(0, 1fr); align-items: baseline; align-content: center; gap: 0 0.75rem; padding-block: 0.35rem; }
-.assign-agents { grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
-.assign-agents > .react-aria-Label { grid-column: 1 / -1; }
-.assign-agents .agent-choice { align-content: start; }
-@media (max-width: 30rem) {
-  .assign-steps .agent-choice { grid-template-columns: minmax(0, 1fr); }
-}
 
 /*
  * Where an item stands (journey-strip.tsx): four tiles in a row, Refine to Verify, each filled whole by its state's

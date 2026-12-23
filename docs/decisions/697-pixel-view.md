@@ -85,12 +85,11 @@ Crate in 3D:
   nobody read draw no truck (principle 12). The crew member's mood is the headline's own
   status, never a second opinion.
 - **Every theme has the same art budget** (`ui/test/themes.test.ts`): 72 KB a 3D picture and
-  720 KB of them, 416 KB of models, and 320 KB of flat files at 64 KB each. All five come to
-  about 6 MB in the package; a browser fetches only the theme it shows, and only what is on screen.
-- **`icons.bin` is the one binary a theme may hold**: whole numbers in a fixed layout
-  (`ui/src/live-icons/model.ts`), which nothing can run. `check:package` lets that one
-  file ship by name (`icons-….bin`), and still refuses every other `.bin`.
-- **Each project's row has a bar of points done**, in every theme, beside the words.
+  1,024 KB of them, 416 KB of icon models and 256 KB of rides, and 320 KB of flat files at 64 KB each. All five come to
+  about 8 MB in the package; a browser fetches only the theme it shows, and only what is on screen.
+- **`icons.bin` and `rides.bin` are the only binaries a theme may hold**: whole numbers in a fixed layout
+  (`ui/src/live-icons/model.ts`), which nothing can run. `check:package` lets those two
+  ship by name (`icons-….bin`, `rides-….bin`), and still refuses every other `.bin`.
 
 Every theme's floor in 3D, and a choice:
 
@@ -195,3 +194,30 @@ Three things came out of it:
   this browser. It is a file, not a script in the page, so the page's content policy stays as strict as it was.
 - **A worker whose run is over carries its crate back**, and the rack shows it once it is put down. It used to vanish: any
   change to a crate put everyone in place as if the window had been resized.
+
+## A picture for each Toil project
+
+- **A person picks what carries a Toil project's work** (asked for by the maintainer, 2026-12-23): the theme's own vehicle or
+  one of five more, on its card, its Summary and beside its name.
+- **One pick, not a picture per place.** A set of pictures to choose for each screen would be a form; this is a press.
+- **The pick is the person's, kept in their browser** (`ui/src/rides.ts`), like the theme and the order of the cards. A field
+  in the Toil project's file would show a team one picture, but it would put decoration in a contract (principle 7), and one
+  person's dragon on everyone's screen. It can move there later without breaking anything.
+- **The five are the same models in every theme, in its materials**, as the agent robot is, so a pick survives a change of
+  theme. The bay is where the theme's own vehicle has it, so the picture says the same thing whatever carries it.
+- **Each moves once, when it is reached, picked or arrives.** Nothing loops: a page of cards that never stops moving is noise.
+- **Two parts take a colour, from ten** (asked for by the maintainer, 2026-12-23). A free colour picker would let a truck be the
+  colour of its own background; ten named ones each show on every theme's card, light and dark. More parts would be a paint
+  shop, and faces, glass and lamps are left alone so nothing loses its face.
+- **A colour is laid over the picture, not rendered**: ten by ten by six by five themes would be three thousand pictures. A
+  white picture of each part, multiplied, is two small files a ride.
+- **The sample's projects come with picks**, so the difference is seen before anybody makes one; a person's own come first.
+
+## Pictures to choose from, across the app
+
+- **A setting that is a choice shows what each choice gives you** (asked for by the maintainer, 2026-12-23): a picture, its name,
+  one short line (`ui/src/components/picture-choice.tsx`). What used to be a paragraph is behind its (i). Still words alone:
+  failures, consent, what a write will change, and anything whose picture would be a guess.
+- **The home page is cards, not rows.** DESIGN.md asked for rows over cards; a Toil project is the thing you pick up here, and
+  its picture, one sentence and its two counts are what the row's six columns were read for. The rest is under the chevron.
+- **A Toil project's settings open one at a time from eight pictures**, each saying what is set now, in place of seven folded headings.

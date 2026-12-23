@@ -29,8 +29,8 @@ const extOf = (path: string) => {
 /** Problems with one file in a theme folder, by its path inside the folder and its text (for CSS, JSON and SVG). */
 export function fileProblems(path: string, text: string | null): string[] {
   const ext = extOf(path);
-  // The one binary a theme may hold: the numbers of its 3D icons, which src/live-icons/model.ts reads and nothing can run.
-  if (path.split(/[\\/]/).join('/') === 'assets/3d/icons.bin') return [];
+  // The two binaries a theme may hold: the numbers of its 3D icons and rides, which src/live-icons/model.ts reads and nothing can run.
+  if (['assets/3d/icons.bin', 'assets/3d/rides.bin'].includes(path.split(/[\\/]/).join('/'))) return [];
   if (!THEME_FILE_TYPES.has(ext)) return [`${path}: a theme holds only CSS, JSON and assets (${[...THEME_FILE_TYPES].join(', ')}), never script or anything else.`];
   if (text !== null && (ext === '.css' || ext === '.svg') && SCRIPT.test(text)) return [`${path}: holds something that runs script (${SCRIPT.exec(text)![0]}).`];
   return [];

@@ -4,7 +4,8 @@
  * work by, the field each tracker keeps the category in, and the categories
  * themselves: names, short forms, definitions, labels, guidance, rules and the
  * built-in signals. It opens on one line ("Keep the lights on / Feature, 2
- * rules, signals on, revision 3"), and each part is a step in (principle 11).
+ * rules, signals on, revision 3") and the sets of categories to choose from, a
+ * picture each; every other part is a step in (principle 11).
  *
  * Choosing another scheme and naming a field are toil's own commands for the
  * Toil project (`projects classify set`), run on a press like any change on
@@ -20,15 +21,17 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Checkbox, Input, Label, Text, TextArea, TextField } from 'react-aria-components';
+import { Button, Input, Label, Text, TextArea, TextField } from 'react-aria-components';
 import type { Scheme } from '../../../../src/core/classify/types.ts';
 import type { ClassifyApi, LedgerView, SaveResult } from '../../classify-api.ts';
 import type { ConfigApi } from '../../config.ts';
-import { CheckIcon } from '../../components/icons.tsx';
+import { SummaryChevron } from '../../components/disclosure.tsx';
+import { PictureChoice, PictureToggle } from '../../components/picture-choice.tsx';
+import { LiveIcon } from '../../live-icons/LiveIcon.tsx';
 import '../../components/classify.css';
 import { blankCategory, blankRule, checkDraft, draftOf, ruleCounts, sameDraft, schemeSummaryLine, whenText, type DraftCategory, type DraftRule, type SchemeDraft } from '../../model/scheme-edit.ts';
 import type { WorkItem } from '../../toil.ts';
-import { Info, OutcomeLine, failedOutcome, outcomeOf, type Outcome } from './parts.tsx';
+import { Info, OutcomeLine, SelectField, failedOutcome, outcomeOf, type Outcome } from './parts.tsx';
 
 interface SchemeRow {
   name: string;
@@ -62,6 +65,26 @@ function Field({ label, value, onChange, hint, wide = false }: { label: string; 
         </Text>
       )}
     </TextField>
+  );
+}
+
+/** Up to this many sets of categories are cards; more are a list. */
+const FEW_SCHEMES = 6;
+const KEEPER: Record<string, string> = { 'built-in': 'Built in', user: 'Your own' };
+
+/** A set of categories as piles of work, one a category, each its own height and shade. */
+function SchemeArt({ names }: { names: string[] }) {
+  const n = Math.max(1, Math.min(names.length, 6));
+  const w = 84 / n - 5;
+  return (
+    <svg className="rule-art" viewBox="0 0 100 74" aria-hidden="true" focusable="false">
+      {Array.from({ length: n }, (_, i) => {
+        // From the name, so two sets of four aren't the same picture. It counts nothing.
+        const tall = 1 + ((names[i]?.length ?? 0) % 4);
+        return Array.from({ length: tall }, (_, k) => <rect key={`${i} ${k}`} className="scheme-art__box" x={10 + i * (w + 5)} y={52 - k * 15} width={w} height={13} rx={3} style={{ fillOpacity: 1 - i * 0.16 }} />);
+      })}
+      <path className="scheme-art__floor" d="M4 68h92" />
+    </svg>
   );
 }
 
@@ -130,7 +153,14 @@ export function ClassificationEditor({ config, classify, toilProject, loadItems 
       </section>
     );
   }
-  if (!view || !draft || !base || !shown) return <p className="note">Reading the categories…</p>;
+  if (!view || !draft || !base || !shown) {
+    return (
+      <section aria-labelledby="toil-project-form-classification" className="change-form cedit">
+        <h3 id="toil-project-form-classification" className="sr-only">Classification of {toilProject}</h3>
+        <p className="note">Reading the categories…</p>
+      </section>
+    );
+  }
 
   const set = (change: Partial<SchemeDraft>) => setDraft({ ...draft, ...change });
   const setCategory = (i: number, c: Partial<DraftCategory>) => set({ categories: draft.categories.map((x, n) => (n === i ? { ...x, ...c } : x)) });
@@ -183,31 +213,29 @@ export function ClassificationEditor({ config, classify, toilProject, loadItems 
         {schemeSummaryLine(view.scheme)}. <span className="note">{KEPT[view.kept].charAt(0).toUpperCase()}{KEPT[view.kept].slice(1)}.</span>
       </p>
 
-      <details>
-        <summary>Which categories this Toil project uses</summary>
-        <div className="cedit__part">
-          <label>
-            Categories
-            <select value={chosen} onChange={(e) => setChosen(e.target.value)} data-scheme-pick="">
-              {schemes.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {s.categories.map((c) => c.name).join(' / ')} ({s.source === 'built-in' ? 'built in' : s.source === 'user' ? 'your own' : 'shared'}, revision {s.revision})
-                </option>
-              ))}
-            </select>
-          </label>
-          <div>
-            <Button className="btn" onPress={() => void choose()} isDisabled={Boolean(disabled) || alreadyUsed} data-scheme-use="">
-              Use these categories
-            </Button>
-          </div>
-          <OutcomeLine outcome={picked} />
+      <div className="cedit__pick">
+        {schemes.length > FEW_SCHEMES ? (
+          <SelectField label="Which categories this Toil project uses" value={chosen} onChange={setChosen} options={[...(schemes.some((s) => s.name === chosen) ? [] : [{ value: chosen, label: 'Its own categories' }]), ...schemes.map((s) => ({ value: s.name, label: `${s.categories.map((c) => c.name).join(' / ')} (${(KEEPER[s.source] ?? 'Shared').toLowerCase()})` }))]} />
+        ) : (
+          <PictureChoice
+            label="Which categories this Toil project uses"
+            value={chosen}
+            onChange={setChosen}
+            options={schemes.map((s) => ({ id: s.name, label: s.categories.map((c) => c.name).join(' / '), line: KEEPER[s.source] ?? 'Shared', picture: <SchemeArt names={s.categories.map((c) => c.name)} /> }))}
+            attrs={{ 'data-scheme-pick': '' }}
+          />
+        )}
+        <div>
+          <Button className="btn" onPress={() => void choose()} isDisabled={Boolean(disabled) || alreadyUsed} data-scheme-use="">
+            Use these categories
+          </Button>
         </div>
-      </details>
+        <OutcomeLine outcome={picked} />
+      </div>
 
       {shown.areas.length > 0 && (
         <details>
-          <summary>Where each tool keeps the category</summary>
+          <summary><SummaryChevron />Where each tool keeps the category</summary>
           <div className="cedit__part">
             <p className="note">
               The label is the record; a field, if you name one, mirrors it.{' '}
@@ -229,7 +257,7 @@ export function ClassificationEditor({ config, classify, toilProject, loadItems 
       )}
 
       <details>
-        <summary>The categories ({draft.categories.length})</summary>
+        <summary><SummaryChevron />The categories ({draft.categories.length})</summary>
         <div className="cedit__part">
           {draft.categories.map((c, i) => (
             <div key={i} className="cedit__card" data-category-card={i}>
@@ -259,6 +287,7 @@ export function ClassificationEditor({ config, classify, toilProject, loadItems 
 
       <details>
         <summary>
+          <SummaryChevron />
           Rules ({draft.rules.length})
         </summary>
         <div className="cedit__part">
@@ -304,19 +333,16 @@ export function ClassificationEditor({ config, classify, toilProject, loadItems 
       </details>
 
       <details>
-        <summary>Guidance for the AI agent, and the built-in signals</summary>
+        <summary><SummaryChevron />Guidance for the AI agent, and the built-in signals</summary>
         <div className="cedit__part">
           <label>
             Guidance, one sentence a line
             <textarea rows={4} value={draft.guidance} onChange={(e) => set({ guidance: e.target.value })} />
             <span className="note">What to do with borderline cases. Your AI agent reads it with the definitions.</span>
           </label>
-          <Checkbox className="check check--top" isSelected={draft.signals} onChange={(on) => set({ signals: on })} data-signals="">
-            <span className="box" aria-hidden="true">
-              {draft.signals ? <CheckIcon size={14} /> : null}
-            </span>
-            Use toil's built-in signals (bug and incident types, security ids, dependency bots) below the rules
-          </Checkbox>
+          <div className="pic-cards">
+            <PictureToggle label="Toil's built-in signals" line="Spots bugs, incidents, security fixes and dependency updates when no rule fits." picture={<LiveIcon name="bell" size={76} />} on={draft.signals} onChange={(on) => set({ signals: on })} attrs={{ 'data-signals': '', 'data-icon-host': '' }} />
+          </div>
           {draft.rules.length > 0 && <p className="note">Rules in words: {draft.rules.map((r) => `${r.id || 'a rule'}: when ${whenText(Object.fromEntries([['parent', r.parent], ['label', r.label], ['type', r.type], ['title', r.title]].flatMap(([k, v]) => (v!.trim() ? [[k, v!.split(',').map((s) => s.trim()).filter(Boolean)]] : []))))}`).join('; ')}.</p>}
         </div>
       </details>

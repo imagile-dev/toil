@@ -77,16 +77,16 @@ describe.each(THEMES.map((t) => [t.name, t] as const))('the %s theme', (name, th
     for (const m of css.matchAll(/url\("\.\/([^"]+)"\)/g)) expect(Object.values(theme.assets), m[1]).toContain(m[1]);
   });
 
-  it('keeps its art small (#419, #697): 64 KB a flat file and 320 KB of them, 72 KB a 3D picture and 720 KB of them, 416 KB of models', () => {
+  it('keeps its art small (#419, #697): 64 KB a flat file and 320 KB of them, 72 KB a 3D picture and 1,024 KB of them, 416 KB of icon models and 256 KB of rides', () => {
     const sizes = Object.values(theme.assets).map((path) => ({ path, size: statSync(join(themesDir, name, path)).size }));
-    const kinds = { models: { each: 416, all: 416 }, pictures: { each: 72, all: 720 }, flat: { each: 64, all: 320 } };
-    const kindOf = (path: string) => (path.endsWith('.bin') ? 'models' : path.startsWith('assets/3d/') ? 'pictures' : 'flat');
-    const sums = { models: 0, pictures: 0, flat: 0 };
+    const kinds = { models: { each: 416, all: 416 }, rides: { each: 256, all: 256 }, pictures: { each: 72, all: 1024 }, flat: { each: 64, all: 320 } };
+    const kindOf = (path: string) => (path.endsWith('rides.bin') ? 'rides' : path.endsWith('.bin') ? 'models' : path.startsWith('assets/3d/') ? 'pictures' : 'flat');
+    const sums = { models: 0, rides: 0, pictures: 0, flat: 0 };
     for (const { path, size } of sizes) {
       expect(size, path).toBeLessThanOrEqual(kinds[kindOf(path)].each * 1024);
       sums[kindOf(path)] += size;
     }
-    for (const kind of ['models', 'pictures', 'flat'] as const) expect(sums[kind], kind).toBeLessThanOrEqual(kinds[kind].all * 1024);
+    for (const kind of ['models', 'rides', 'pictures', 'flat'] as const) expect(sums[kind], kind).toBeLessThanOrEqual(kinds[kind].all * 1024);
   });
 
   it('moves only when motion is welcome, and plays no sound by default', () => {

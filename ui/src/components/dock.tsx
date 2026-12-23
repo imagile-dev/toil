@@ -7,6 +7,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { assetUrl } from '../moments/assets.ts';
 import { useTheme } from '../theme-context.ts';
+import { COLOURS, PARTS, rideLayer, rideScene, useLook, type Look } from '../rides.ts';
 import './dock.css';
 
 export type DockStatus = 'on-track' | 'at-risk' | 'behind' | 'none';
@@ -27,6 +28,38 @@ const loaded = new Map<string, number>();
 /** Longer than the last of ten crates takes to land (dock.css). */
 const LOADED_MS = 1800;
 
+/**
+ * What the project's work goes on (rides.ts), with its crates. Every ride's bay is in the one place, so the same crates fit them
+ * all; one the theme has no picture of is the theme's own. `from` is the first crate still to be seen going on; null loads none of them.
+ */
+export function Vehicle({ look, crates, from }: { look: Look; crates: number; from: number | null }) {
+  const theme = useTheme();
+  const picked = assetUrl(theme, rideScene(look.ride));
+  const ride = picked ? look.ride : 'own';
+  const src = picked ?? assetUrl(theme, 'dockTruck');
+  if (!src) return null;
+  const rows = [assetUrl(theme, 'dockRow1'), assetUrl(theme, 'dockRow2')];
+  return (
+    <div className="dock__truck" data-ride={ride}>
+      <img src={src} alt="" width={480} height={240} />
+      {/* A colour goes over the one it replaces: the same part drawn in white, so its light and shade come through (dock.css). */}
+      {PARTS.map((part) => {
+        const colour = look[part];
+        const layer = colour ? assetUrl(theme, rideLayer(ride, part)) : null;
+        return layer && colour ? <span key={part} className="dock__paint" data-part={part} data-colour={colour} style={{ '--layer': `url("${layer}")`, '--colour': COLOURS[colour] } as CSSProperties} /> : null;
+      })}
+      {Array.from({ length: crates }, (_, i) => (
+        <span
+          key={i}
+          className="dock__crate"
+          data-loads={(from !== null && i >= from) || undefined}
+          style={{ backgroundImage: `url("${rows[i < 5 ? 0 : 1] ?? ''}")`, clipPath: `inset(-20% ${(1 - EDGE((i % 5) + 1)) * 100}% 0 ${EDGE(i % 5) * 100}%)`, '--nth': i - (from ?? 0) } as CSSProperties}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function Dock({ of, status, points }: { /** The Toil project it is for. */ of: string; status: DockStatus; points: { done: number | null; total: number | null } | null }) {
   const theme = useTheme();
   const n = points && points.total !== null && points.done !== null ? cratesFor(points.done, points.total) : 0;
@@ -39,27 +72,14 @@ export function Dock({ of, status, points }: { /** The Toil project it is for. *
     const done = setTimeout(() => setFrom(null), LOADED_MS);
     return () => clearTimeout(done);
   }, [of, n]);
-  const truck = assetUrl(theme, 'dockTruck');
-  const rows = [assetUrl(theme, 'dockRow1'), assetUrl(theme, 'dockRow2')];
+  const look = useLook(of);
   const read = points && points.total !== null && points.done !== null && points.total > 0 ? { done: points.done, total: points.total } : null;
   const crew = assetUrl(theme, read && read.done >= read.total ? 'crewHappy' : CREW[status]);
-  if (!truck || !crew) return null;
+  if (!assetUrl(theme, 'dockTruck') || !crew) return null;
   return (
     <figure className="dock" data-dock={status} data-crates={read ? n : undefined} data-arrives={from === 0 || undefined}>
       <div className="dock__scene" aria-hidden="true">
-        {read && (
-          <div className="dock__truck">
-            <img src={truck} alt="" width={480} height={240} />
-            {Array.from({ length: n }, (_, i) => (
-              <span
-                key={i}
-                className="dock__crate"
-                data-loads={(from !== null && i >= from) || undefined}
-                style={{ backgroundImage: `url("${rows[i < 5 ? 0 : 1] ?? ''}")`, clipPath: `inset(-20% ${(1 - EDGE((i % 5) + 1)) * 100}% 0 ${EDGE(i % 5) * 100}%)`, '--nth': i - (from ?? 0) } as CSSProperties}
-              />
-            ))}
-          </div>
-        )}
+        {read && <Vehicle look={look} crates={n} from={from} />}
         <img className="dock__crew" src={crew} alt="" width={150} height={160} />
       </div>
       {read && (
@@ -68,5 +88,24 @@ export function Dock({ of, status, points }: { /** The Toil project it is for. *
         </figcaption>
       )}
     </figure>
+  );
+}
+
+/**
+ * The same scene as a picture on the project's card (the home page): as full as the Summary's truck, by the same rule, and
+ * still. It doesn't count as the truck having been seen loaded, so the Summary's own still loads when it is opened.
+ */
+export function DockPicture({ of, status, points }: { of: string; status: DockStatus; points: { done: number | null; total: number | null } | null }) {
+  const theme = useTheme();
+  const look = useLook(of);
+  const read = points && points.total !== null && points.done !== null && points.total > 0 ? { done: points.done, total: points.total } : null;
+  const crew = assetUrl(theme, read && read.done >= read.total ? 'crewHappy' : CREW[status]);
+  if (!assetUrl(theme, 'dockTruck') || !crew) return null;
+  const crates = read ? cratesFor(read.done, read.total) : 0;
+  return (
+    <div className="dock-picture" aria-hidden="true" data-dock-picture={of} data-crates={read ? crates : undefined}>
+      {read && <Vehicle look={look} crates={crates} from={null} />}
+      <img className="dock__crew" src={crew} alt="" width={150} height={160} />
+    </div>
   );
 }

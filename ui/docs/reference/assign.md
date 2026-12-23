@@ -11,7 +11,8 @@ lead: "What each step does, what it may change, and what the sandbox does and do
 From the board, a work item can be given to Claude, GitHub Copilot or Codex: **Send to
 agent…** in its card's menu (right-click the card, long-press it, or press M while
 it has focus), or from the item's page. The start screen opens on the item's next step
-(Refine, where nothing has run yet), and each step says where it stands on this item, as the strip
+(Refine, where nothing has run yet, marked "Suggested next"), with a card and a picture for each step
+and each AI agent, and each step says where it stands on this item, as the strip
 does ("Done 08:09 · run again", "A plan waits for you", "Not needed: it reads Ready"); an item not started has **Refine with AI agent…** first in its menu, and the command palette offers
 **Refine <key> with AI agent** for the item in view. The agent works on the subscription you already
 have, and nothing it proposes leaves this machine until you apply it. The screen calls
@@ -42,7 +43,7 @@ Refine itself reads each rule with its verdict and judges the ones nobody has.
 **Where an item stands.** The item's page leads its AI agents part with one strip of the
 four steps, each in one state: not started, waiting for Start (a renewed step that runs code), queued,
 working, needs you, failed, or done with its time. A step nobody ran says "Not started",
-never done (principle 12), and the Plan step that a Refine wrote reads "Written during Refine".
+or "Up next" where it is the one to start now, never done (principle 12), and the Plan step that a Refine wrote reads "Written during Refine".
 On an item that reads Ready by its checks and the ticket rules, a Refine nobody ran reads
 "Not needed", with why in its (i), drawn with no frame so it never looks like a step still
 to come; until the rules are read it stays "Not started". Where a newer run of an earlier
@@ -51,7 +52,8 @@ next action names it (**Open the newer plan**). Before any step has run, the str
 the item's ready check; once one has, it sits right under the item's title, above Worth a look
 and the ready check.
 Each step with a run opens that run's drawer, which carries the same strip, compact, with
-its own step marked. Beside the strip is the one next action, the part's only accent
+its own step marked. On a wide screen the place where
+its run stands is drawn at the strip's end. With the strip is the one next action, the part's only accent
 button: what waits on you first (**Answer the questions**, **Review the changes**), else the
 run under way, else the step after the furthest one reached (**Plan it**, **Implement it**,
 **Verify it**, **Write the plan** after a Plan that wrote none, **Try Implement again** after
@@ -68,7 +70,9 @@ shows the step and the AI agent as one line each, with **Change** opening every 
 **Verify it…**) on a step that runs commands opens straight on the sandbox's yes, with the
 step, the agent and where it works as one line at the top and **Change** going back to
 every choice; what Toil UI found before the start is on that screen too, and the yes is
-worded in full as ever. Verify never asks for a repository: it works in Implement's copy,
+worded in full as ever: each sentence has a picture and a few words above it, and none is folded away.
+What was found is one box on either screen, headed by how many things there are to know, each with
+what to do about it, and it comes before the AI agents. Verify never asks for a repository: it works in Implement's copy,
 on its branch, and says so. Where nobody has chosen an agent for
 the Toil project and Settings names none, the agent choice stays open and nothing starts
 until you pick. Opened from **Send to agent…**, it shows every step. What a step may change
@@ -205,7 +209,7 @@ asks**, which opens the settings below.
   found before the start, an earlier run's report and your answers are fenced the same
   way. The Send to AI agent dialog starts on the agent the Toil project last used, else your
   default, and preselects none when neither can answer. An agent that is not set up is
-  greyed out in the dialog, "Not set up", the detail on hover, with a link to Settings,
+  a greyed-out card in the dialog, "Not set up", the detail behind its (i), with a link to Settings,
   AI agent.
 - **Limits.** One assignment runs at a time and each has 20 minutes, both changeable
   in the sidebar's **Limits** (1 to 3 at once, 1 to 240 minutes), kept in
@@ -291,7 +295,7 @@ The sandbox is the agent CLI's own, held to those limits by Toil UI's settings f
 | **GitHub Copilot** | No: its CLI has no sandbox Toil UI can hold it to. It can Plan and Investigate |
 
 An agent that can't be held to the sandbox doesn't Implement or Verify, and the Send to
-agent dialog says why beside its name.
+agent dialog says why on its card in a few words, with the whole reason behind the card's (i).
 
 **Claude on Windows runs with no sandbox**, because Claude Code has none there. It
 Implements and Verifies only where you also turn on **Let Claude build and test without a
@@ -310,7 +314,7 @@ Turn it on only for a Toil project whose code and tracker text you would run you
 
 ## Where plans are kept
 
-Each Toil project keeps its plans in one of three places, chosen under its settings,
+Each Toil project keeps its plans in one of three places, a card each under its settings,
 **AI agents**:
 
 - **In the repository**: `plans/<item key>.md` in the task's folder, where it is part of
@@ -319,7 +323,7 @@ Each Toil project keeps its plans in one of three places, chosen under its setti
 - **On the work item**: a dated attachment, `plan-YYYY-MM-DD.md`, on a Jira issue or an
   Azure DevOps work item; each version is a new file, never a replaced one. A GitHub
   issue takes no attachment, so the plan is a dated comment. The default otherwise.
-- **Privately in Toil UI**: under `<data folder>/plans/`, outside the cache, so a wipe
+- **Private to Toil UI**: under `<data folder>/plans/`, outside the cache, so a wipe
   leaves them.
 
 Putting a plan on a work item is a write to your tracker, so it is a proposal you apply,
@@ -378,11 +382,11 @@ the item to an agent again. The server's call is `POST api/assignments/say { id,
 ## How items are refined
 
 Refine works well with nothing set. What a ready item holds is the Toil project's ticket
-rules, and nothing else: Refine has no formats or always-asked questions of its own. Under
-the Toil project's settings, **AI agents**:
+rules, and nothing else: Refine has no formats or always-asked questions of its own. It is
+the first thing under the Toil project's settings, **AI agents**:
 
-- **What a ready item holds** lists the Toil project's rule sets by name (or says it has
-  none, so Refine asks about the readiness checks alone), with **Ticket rules**, which opens
+- **What a ready item holds** shows the Toil project's rule sets, each drawn as a card of the ticket
+  it asks for with its name (or says it has none, so Refine asks about the readiness checks alone), with **Ticket rules**, which opens
   them for that Toil project, and **Add a rule**, which opens a new set to write for it. A
   question Refine should always ask is a rule there.
 - **How we like items written**: how your team wants items refined, in your words. It
@@ -393,7 +397,11 @@ Beside them, **The prompt Refine will send** shows the whole prompt, composed as
 before you save. Its rules (the item and your answers fenced as data, every change a
 proposal you apply, nothing invented) are part of it and can't be changed; the Toil
 project's ticket rules are in it, fenced as data. A setting is
-saved when you press **Save**, in the Toil project's step settings (below).
+saved when you press **Save how items are refined**, in the Toil project's step settings (below).
+
+The rest of that page is folded: **Where plans are kept**, **Building and testing** and
+**Project instructions**, each closed to its name and what it is set to now, and open when
+someone has set it to something other than the default.
 
 ## Project instructions
 
@@ -489,11 +497,11 @@ call, its progress, or a state that didn't change never notifies.
   notifications** on, the browser's own notification shows them too, drawn on this
   computer: nothing leaves the machine. The browser is asked for permission only when
   you turn that on, never before.
-- **Settings**, under **Settings, General**, kept in this browser: a switch for each
-  kind (**needs you**, **failed** on, **done** off, **stale** on, by
-  default), **only for agents I started** (the chats in this browser and the
-  assignments assigned, started or renewed here), and quiet hours, which hold every
-  notice while the title still counts.
+- **Settings**, under **Settings, General**, kept in this browser: a card for each
+  kind, with the crew in that mood (**needs you**, **failed** on, **done** off, **stale** on, by
+  default), and under **More options** (open where any is set) **only for agents I started** (the chats in this browser and the
+  assignments assigned, started or renewed here), quiet hours, which hold every
+  notice while the title still counts, and the browser's own notifications.
 - **One bar.** However many notices wait, they share that one bar: how many
   agents did what, a button to each of the first two items, how many more there are, and
   one **Dismiss**. The bell keeps them all.

@@ -107,9 +107,10 @@ toil's config, and has no field for a key: each SDK signs in the way its CLI doe
 
 ## Installing an adapter's SDK
 
-**Settings, AI agent** opens on the steps to get going and each
-AI agent with its state (Ready, Not set up yet in a calm tone, or Needs one more step with the
-reason shown), and an **Install** button on each AI agent that isn't installed. Whether its SDK
+**Settings, AI agent** opens on a card for each
+AI agent with its worker and its state (Ready, Not set up yet in a calm tone, or Needs one more step with the
+reason shown under the cards), and an **Install** button on each AI agent that isn't installed. Picking a card
+makes that agent the default, and **None** leaves the dashboards alone; **Save** keeps it. Whether its SDK
 is installed and at which version against the one Toil UI was tested with, which CLI it would
 start, and anything worth knowing, are one step in under **Details for whoever sets it up**;
 models, the CLI path and the endpoint are behind **Advanced**. A missing SDK has an **Install** button, which shows the one

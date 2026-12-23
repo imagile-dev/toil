@@ -106,11 +106,13 @@ const nextEnabled = () => waitFor(() => expect((screen.getByRole('button', { nam
 async function saveJira() {
   await userEvent.click(screen.getByRole('radio', { name: 'Data Center' }));
   await userEvent.type(screen.getByLabelText(/^Address/), 'https://jira.imagile.dev');
-  await userEvent.type(screen.getByLabelText(/^apiToken/), SECRET);
+  await userEvent.type(screen.getByLabelText(/^API token/), SECRET);
   await userEvent.click(screen.getByRole('button', { name: 'Save connection' }));
   await waitFor(() => expect(document.querySelector('[data-setup-linked]')).not.toBeNull());
 }
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+/** Beside the step, the question box is behind the guide's title. */
+const openGuide = () => userEvent.click(screen.getByRole('button', { name: 'Ask the guide' }));
 const box = () => screen.getByLabelText('Ask a question (never paste a token here)') as HTMLTextAreaElement;
 
 describe('the AI agent step, first', () => {
@@ -121,10 +123,13 @@ describe('the AI agent step, first', () => {
     expect(screen.getByText(/^Step 2 of 7/)).toBeTruthy();
     const facts = document.querySelector('[data-setup-helper-facts]')!.textContent!;
     expect(facts).toMatch(/only reads and suggests/);
-    expect(facts).toMatch(/subscription you already have/);
-    expect(facts).toMatch(/Toil UI stores no key/);
     expect(facts).toMatch(/never sees your login/);
     expect(document.querySelector('[data-setup-optional]')!.textContent).toMatch(/Everything else works without one/);
+    // What it costs and what is kept are one press away.
+    await press('About AI agents');
+    const more = (await screen.findByText(/subscription you already have/)).textContent;
+    expect(more).toMatch(/Toil UI stores no key/);
+    expect(more).toMatch(/waits for you to press Run this/);
   });
 
   it('with none set up, the later steps are what they always were, plus one small line offering one', async () => {
@@ -212,13 +217,19 @@ describe('the guide beside the step', () => {
     await heading('Link Jira');
   }
 
-  it('sits beside the step on a wide screen, open, with the starter questions for the step', async () => {
+  it('sits beside the step on a wide screen, its title and the starter questions, and opens on a press', async () => {
     narrow(false);
     const { agent } = spyAgent();
     await toConnect({ agent });
     const side = document.querySelector('[data-guide-side]')!;
     expect(document.querySelector('.setup__layout')!.hasAttribute('data-guided')).toBe(true);
     expect(document.querySelector('[data-guide-fold]')).toBeNull();
+    // The rest is shut until it is asked for: no wall of text beside the step.
+    const title = within(side as HTMLElement).getByRole('button', { name: 'Ask the guide' });
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector<HTMLElement>('[data-guide-input]')!.closest('[hidden]')).not.toBeNull();
+    await userEvent.click(title);
+    expect(document.querySelector('[data-guide-input]')!.closest('[hidden]')).toBeNull();
     const starters = [...side.querySelectorAll('[data-guide-starter]')].map((b) => b.textContent);
     expect(starters).toEqual(expect.arrayContaining(['Which scopes does my token need?', 'Where do I find my Jira site name?', 'Cloud or Data Center?']));
   });
@@ -249,7 +260,7 @@ describe('the guide beside the step', () => {
     await toConnect({ agent });
     await userEvent.click(screen.getByRole('radio', { name: 'Data Center' }));
     await userEvent.type(screen.getByLabelText(/^Address/), 'https://jira.imagile.dev');
-    await userEvent.type(screen.getByLabelText(/^apiToken/), SECRET);
+    await userEvent.type(screen.getByLabelText(/^API token/), SECRET);
     await userEvent.click(screen.getByRole('button', { name: 'Where do I find my Jira site name?' }));
     await screen.findByText(/copy the first part of its address/);
     const sent = JSON.stringify(requests);
@@ -258,7 +269,7 @@ describe('the guide beside the step', () => {
     expect(requests[0]!.request.message).toBe('Where do I find my Jira site name?');
     // The two boxes are different boxes, and the page says which is which.
     expect(box().type).toBe('textarea');
-    expect((screen.getByLabelText(/^apiToken/) as HTMLInputElement).type).toBe('password');
+    expect((screen.getByLabelText(/^API token/) as HTMLInputElement).type).toBe('password');
     expect(document.body.textContent).not.toContain(SECRET);
   }, 30_000);
 
@@ -266,6 +277,7 @@ describe('the guide beside the step', () => {
     narrow(false);
     const { agent, requests } = spyAgent();
     await toConnect({ agent });
+    await openGuide();
     await userEvent.type(box(), `my token is ${TOKEN}`);
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
     expect(screen.getByRole('alert').textContent).toBe(GUIDE_REFUSAL);
@@ -286,6 +298,7 @@ describe('the guide beside the step', () => {
     narrow(false);
     const { agent, requests } = spyAgent();
     await toConnect({ agent });
+    await openGuide();
     await userEvent.type(box(), 'What does a token do?');
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
     await screen.findByText(/copy the first part of its address/);
@@ -296,6 +309,7 @@ describe('the guide beside the step', () => {
     narrow(false);
     const { agent } = spyAgent();
     await toConnect({ agent });
+    await openGuide();
     const ask = async (q: string) => {
       await userEvent.type(box(), q);
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }));

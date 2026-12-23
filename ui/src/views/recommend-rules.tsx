@@ -11,7 +11,8 @@ import { useState } from 'react';
 import { Button } from 'react-aria-components';
 import { Empty, EmptyLink } from '../components/empty.tsx';
 import { useData } from '../data.ts';
-import { RECOMMENDED_STANDARDS, RECOMMENDED_WORDS } from '../rules.ts';
+import { RECOMMENDED_STANDARDS } from '../rules.ts';
+import { RuleStrip } from './rules-pick.tsx';
 import { OutcomeLine, failedOutcome, outcomeOf, type Outcome } from './settings/parts.tsx';
 
 export function RecommendRules() {
@@ -38,8 +39,9 @@ export function RecommendRules() {
   };
   return (
     <div data-rules-recommend="">
+      <RuleStrip names={RECOMMENDED_STANDARDS} />
       <Empty
-        message={`No ticket rules yet. Recommended: ${RECOMMENDED_WORDS}.`}
+        message="No ticket rules yet. These three are a good start."
         action={
           <>
             <Button className="btn btn--small btn--accent" onPress={() => void use()} isDisabled={busy || Boolean(off)} data-rules-recommend-use="">

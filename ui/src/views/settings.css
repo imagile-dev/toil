@@ -75,7 +75,7 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .outcome-line--failed { border-color: var(--danger); }
 
 .theme-setting .choice { justify-self: start; }
-.font-sample strong { font-family: var(--font-display); font-weight: 600; }
+
 /* A checkbox and the (i) that explains it (#346), on one line where they fit. */
 .theme-setting__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
 /* A long label wraps beside its (i), so the (i) never drops to a line of its own. */
@@ -134,12 +134,11 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .rules-edit textarea { font-family: inherit; font-size: 1rem; }
 .rules-edit__rule, .rules-use__sets { border: 0; border-top: 1px solid var(--line); padding: 0.75rem 0 0; margin: 0.5rem 0 0; display: grid; gap: 0.5rem; min-width: 0; }
 .rules-edit__rule legend, .rules-use__sets legend { font-weight: 600; padding: 0 0.5rem 0 0; }
-.rules-use__sets .field-row--check { max-width: none; }
 .rules-edit > p, .rules-use > p, .rules-edit__add { margin: 0.5rem 0 0; }
 .rules-edit, .rules-use, .rules-set { display: grid; gap: 0.5rem; }
 .rules-edit__problems { margin: 0.5rem 0; }
 .rules-set__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
-.rules-set__head h3 { margin: 0; }
+.rules-set__head h3 { min-width: 0; margin: 0; overflow-wrap: break-word; }
 /* A button under a form's rows (Add a rule, Remove this rule) starts at the control column, not the label's edge. */
 @media (min-width: 30rem) { .rules-edit__control { padding-left: 10rem; } }
 .rules-edit__add { display: grid; gap: 0.5rem; }
@@ -157,7 +156,7 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 /* A toil project's agent settings (#697): three parts, each saved on its own press. */
 .agent-task { display: grid; gap: 1rem; }
 .agent-task__part { display: grid; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
-.agent-task__part h4, .agent-task h3 { margin: 0; }
+.agent-task__part :is(h3, h4) { margin: 0; }
 .agent-task__sandbox { display: grid; gap: 0.15rem; margin: 0; }
 .agent-task textarea { width: 100%; font-family: var(--font-mono); font-size: 0.875rem; }
 /* Refine's questions and guide are sentences a person writes, not commands: they read in the body face (DESIGN.md: mono is for keys and code). */
@@ -213,8 +212,8 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .settings-body > .l-card > h2,
 .settings-body > .l-card > .edit-head { margin: 0 0 0.5rem; }
 .settings-body > :is(.note, details) { margin: 0; }
-/* A page that is a form keeps a line someone can read across. */
-:root[data-theme] .settings-body[data-settings-body]:is([data-page="rules"], [data-page="agent"]) { max-width: 60rem; }
+/* Every page's panels are one width, and a sentence in one stops at a line someone can read across. */
+.settings-body .panel :is(p, .note, .explain, .lede, .failure) { max-width: 75ch; }
 /* Advanced is one card, closed to its heading; the sections inside it are headings and space, never slabs on a slab. */
 [data-theme] .settings-body[data-page] > .advanced:not([open]) { padding-block: 0.25rem; }
 [data-theme] .settings-body[data-page] > .advanced .l-card.panel { margin: 1.25rem 0 0; padding: 0; border: 0; background: none; }
@@ -248,11 +247,12 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .theme-card__scene img { display: block; width: auto; height: 100%; max-width: 100%; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; }
 .theme-card__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; min-height: 44px; padding: 0.5rem 0.75rem; border-top: 1px solid var(--t-line); }
 .theme-card__name { font-weight: 600; }
-.theme-card__chosen { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--t-accent); color: var(--t-accent-ink); font-size: 0.8125rem; font-weight: 600; }
 .theme-card__colours { display: inline-flex; gap: 0.25rem; }
 .theme-card__colours i { width: 0.9rem; height: 0.9rem; border: 1px solid var(--t-line); border-radius: 50%; }
-[data-theme] .theme-card[data-selected] { outline: 3px solid var(--accent); outline-offset: 2px; }
-[data-theme] .theme-card[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: 5px; }
+/* Chosen and focused look as they do on every picture card (picture-choice.css). */
+[data-theme] .theme-card[data-selected] { border-color: var(--accent); }
+.theme-card[data-selected]::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--accent); border-radius: calc(var(--radius-card) - 1px); pointer-events: none; }
+[data-theme] .theme-card[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: 3px; }
 @media (max-width: 37.49rem) {
   .theme-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .theme-card__scene { height: 7rem; padding-inline: 0.4rem; }
@@ -265,21 +265,16 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
   :root:not([data-motion="reduced"]) .theme-card:is([data-hovered], [data-focus-visible]) .theme-card__scene img { transform: scale(1.06); }
 }
 /* How the theme is worn, in two columns under the pictures: how it looks, then how it talks. */
-.theme-fields { display: grid; gap: 0.25rem 2.5rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
-@media (min-width: 60rem) { .theme-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.theme-fields__part { display: grid; gap: 0.5rem; justify-items: start; min-width: 0; }
-.theme-fields .choice { display: grid; grid-template-columns: 8.5rem minmax(10rem, 18rem); align-items: center; gap: 0.4rem 0.75rem; }
-.theme-fields .choice .choice-button { min-width: 0; width: 100%; }
-@media (max-width: 29.99rem) { .theme-fields .choice { grid-template-columns: minmax(0, 1fr); justify-self: stretch; } }
 
-/* Refine's "What a ready item holds": the line, then its two buttons on one baseline. */
+
+
+/* Refine's "What a ready item holds": the tickets it asks for, then its two buttons on one baseline. */
 .refine-holds { display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
 .refine-holds p { margin: 0; }
 .refine-holds .control-row__group { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 
 /* The recommended ticket rules, above the sets: one press, then what it chooses. */
-.rules-recommend { display: grid; gap: 0.25rem; margin: 0.5rem 0 0; }
-.rules-recommend p { margin: 0; }
+.rules-recommend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0.5rem 0 0; }
 
 /* The check of a repository is what its card is for, so it is the card, not a box in it. */
 .settings-body .panel > #repo-setup ~ .change { padding: 0; border: 0; background: none; }

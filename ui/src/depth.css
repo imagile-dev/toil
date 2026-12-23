@@ -39,6 +39,10 @@
   /* The theme's picture of what the ground is made of, and the size of one tile. */
   --material: none;
   --material-size: auto;
+  /* What a picture stands on. By night it is lit from behind, so dark art keeps its outline. */
+  --stage: radial-gradient(75% 95% at 50% 60%, color-mix(in srgb, var(--raised) 76%, var(--ink)), color-mix(in srgb, var(--raised) 80%, var(--bg)));
+  /* A thin light along the edge of what stands there, by night, so a dark coat of paint isn't lost in it. */
+  --rim: drop-shadow(0 0 1px color-mix(in srgb, var(--ink) 60%, transparent));
   /* The bar under the tab you are on. */
   --tab-bar: var(--accent);
 }
@@ -55,6 +59,8 @@
   --tint-danger: color-mix(in srgb, tomato 13%, var(--raised));
   --tint-ok: color-mix(in srgb, var(--ok) 8%, var(--raised));
   --ground-light: radial-gradient(120% 70% at 18% 0%, color-mix(in srgb, white 45%, transparent), transparent 60%);
+  --stage: var(--bg);
+  --rim: none;
 }
 
 @media (prefers-color-scheme: light) {
@@ -68,6 +74,8 @@
     --tint-danger: color-mix(in srgb, tomato 13%, var(--raised));
     --tint-ok: color-mix(in srgb, var(--ok) 8%, var(--raised));
     --ground-light: radial-gradient(120% 70% at 18% 0%, color-mix(in srgb, white 45%, transparent), transparent 60%);
+    --stage: var(--bg);
+    --rim: none;
   }
 }
 
@@ -132,10 +140,6 @@
 
 [data-theme] .project-list {
   padding: 0.75rem 1rem 0.25rem;
-}
-
-[data-theme] .project-list__rows > li:last-child {
-  border-bottom: 0;
 }
 
 [data-theme] .settings-body {
@@ -221,7 +225,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-[data-theme] :is(tbody tr, .project-row__line):hover {
+[data-theme] :is(tbody tr):hover {
   background: var(--row-hover);
 }
 
@@ -396,14 +400,14 @@
   box-shadow: var(--well);
 }
 
-[data-theme] :is(.meter, .aging-bar, .project-row__load) {
+[data-theme] :is(.meter, .aging-bar) {
   border: 1px solid var(--edge);
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 10%, var(--bg));
   box-shadow: var(--well);
 }
 
-[data-theme] :is(.meter, .aging-bar, .project-row__load) > span {
+[data-theme] :is(.meter, .aging-bar) > span {
   border-radius: inherit;
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 25%, transparent);
 }

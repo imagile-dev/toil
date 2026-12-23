@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Settings are changed only by a person pressing something, a control no steering group has yet agreed to automate.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { setLook } from '../src/rides.ts';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConfigApi } from '../src/config.ts';
@@ -76,6 +77,22 @@ describe('settings', () => {
     return screen.findByRole('form', { name: 'A new connection' });
   }
 
+  /** Picks the tool from its tile, in the folded list if that is where it is, and types a name over the one suggested. */
+  async function pickTool(form: HTMLElement, tool: string, name: string) {
+    if (!within(form).queryByRole('radio', { name: tool })) await userEvent.click(within(form).getByRole('button', { name: /^More tools/ }));
+    await userEvent.click(within(form).getByRole('radio', { name: tool }));
+    const box = within(form).getByRole('textbox', { name: /^Name/ });
+    await userEvent.clear(box);
+    await userEvent.type(box, name);
+  }
+
+  /** Opens one of a connection's menu items. */
+  async function fromMenu(card: HTMLElement, name: string, item: string) {
+    await userEvent.click(within(card).getByRole('button', { name: `Menu for ${name}` }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: item }));
+  }
+  const canChange = (card: HTMLElement) => within(card).getByRole('switch', { name: 'Can make changes' });
+
   /** The preview's config with changes on, recording what each change sent, and answering it ok. */
   function recording() {
     const base = fixtureConfig();
@@ -95,7 +112,8 @@ describe('settings', () => {
   it('in the preview, shows the connections with every change turned off, and still tests one', async () => {
     await open('#/settings/connections');
     const card = await screen.findByRole('article', { name: 'corp-jira' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Make read only' }));
+    expect(canChange(card).getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(canChange(card));
     const form = within(card).getByRole('form', { name: 'Make corp-jira read only' });
     expect((within(form).getByRole('button', { name: 'Make read only' }) as HTMLButtonElement).disabled).toBe(true);
     expect(form.textContent).toContain('Turned off: This is the preview');
@@ -107,8 +125,12 @@ describe('settings', () => {
   it('shows a connection made by env vars read-only, with where it came from', async () => {
     await open('#/settings/connections');
     const card = await screen.findByRole('article', { name: 'github' });
-    expect(within(card).queryByRole('button', { name: /Remove|Make default|Make read only|Allow writes|Update login/ })).toBeNull();
+    const can = canChange(card) as HTMLButtonElement;
+    expect(can.disabled).toBe(true);
+    expect(document.getElementById(can.getAttribute('aria-describedby')!)!.textContent).toBe("Set outside Toil UI, so it can't be changed here.");
     expect(within(card).getByRole('button', { name: 'Test' })).toBeTruthy();
+    await userEvent.click(within(card).getByRole('button', { name: 'Menu for github' }));
+    expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['Where its settings come from']);
     expect(card.textContent).not.toContain('TOIL_');
     expect(card.textContent).toContain("Set outside Toil UI, so it can't be changed here");
   });
@@ -117,11 +139,17 @@ describe('settings', () => {
     const { config, sent } = recording();
     await open('#/settings/connections', { config });
     const card = await screen.findByRole('article', { name: 'corp-ado' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Allow writes' }));
-    const form = within(card).getByRole('form', { name: 'Allow writes for corp-ado' });
+    await userEvent.click(canChange(card));
+    // The switch asks first: it says what the connection can do now, and moves only once toil has changed it.
+    expect(canChange(card).getAttribute('aria-checked')).toBe('false');
+    expect(card.textContent).toContain('Can only read');
+    const form = within(card).getByRole('form', { name: 'Allow changes for corp-ado' });
     await userEvent.type(within(form).getByRole('textbox', { name: /Type corp-ado to allow writes/ }), 'corp-ado');
-    await userEvent.click(within(form).getByRole('button', { name: 'Allow writes' }));
-    expect(await within(form).findByRole('status')).toBeTruthy();
+    await userEvent.click(within(form).getByRole('button', { name: 'Allow changes' }));
+    // Done, the form goes, its outcome stays on the card, and the switch has the focus again.
+    await waitFor(() => expect(within(card).queryByRole('form')).toBeNull());
+    expect(within(card).getAllByRole('status').some((s) => s.textContent !== '')).toBe(true);
+    expect(document.activeElement).toBe(canChange(card));
     expect(sent).toEqual([{ command: 'connections writes', input: { name: 'corp-ado', state: 'on' }, answers: { answers: { 'confirm-name': 'corp-ado' } } }]);
   });
 
@@ -129,11 +157,10 @@ describe('settings', () => {
     const { config, sent } = recording();
     await open('#/settings/connections', { config });
     const form = await addConnectionForm();
-    await userEvent.type(within(form).getByRole('textbox', { name: /^Name/ }), 'corp-jira-2');
-    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Tool' }), 'jira');
+    await pickTool(form, 'Jira', 'corp-jira-2');
     await userEvent.click(within(form).getByRole('radio', { name: 'Data Center' }));
     await userEvent.type(within(form).getByRole('textbox', { name: /^Address/ }), 'https://jira.imagile.dev');
-    const secret = within(form).getByLabelText(/^apiToken/) as HTMLInputElement;
+    const secret = within(form).getByLabelText(/^API token/) as HTMLInputElement;
     expect(secret.type).toBe('password');
     await userEvent.type(secret, 'fake-pat-abc12345');
     expect(form.textContent).not.toContain('Saves:');
@@ -145,7 +172,7 @@ describe('settings', () => {
     const answers = (sent[0]!.answers as { answers: Record<string, string> }).answers;
     expect(answers).toMatchObject({ confirm: 'y', 'setting:deployment': 'server', 'setting:baseUrl': 'https://jira.imagile.dev', 'setting:project': '', 'setting:email': '' });
     // The form starts over, so the deployment must be chosen again and no secret box is left holding anything.
-    expect(within(form).queryByLabelText(/^apiToken/)).toBeNull();
+    expect(within(form).queryByLabelText(/^API token/)).toBeNull();
     expect(document.body.textContent).not.toContain('fake-pat-abc12345');
   });
 
@@ -168,13 +195,12 @@ describe('settings', () => {
     await open('#/settings/connections', { config });
     const form = await addConnectionForm();
     // Before Save, the form says what the connection will be allowed to do, and how to stop it.
-    expect(form.textContent).toMatch(/It starts with writes allowed: Toil can change things in the tool through it, and every change still waits for your press\. Make read only/);
-    await userEvent.type(within(form).getByRole('textbox', { name: /^Name/ }), 'ocp-lab');
-    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Tool' }), 'openshift');
+    expect(form.textContent).toContain('Changes to the tool are allowed once the link is saved, each on your press; the switch on its card turns them off.');
+    await pickTool(form, 'OpenShift', 'ocp-lab');
     await userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
     const added = await waitFor(() => document.querySelector('[data-conn-added="ocp-lab"]') as HTMLElement);
     expect(added.textContent).toMatch(/ocp-lab was added\./);
-    expect(added.textContent).toMatch(/Changes are allowed through this link\. Toil can change things in OpenShift through ocp-lab, and every change still waits for your press\./);
+    expect(added.textContent).toMatch(/Changes are allowed through this link\. Every change still waits for your press\./);
     expect(sent).toEqual([]);
     await userEvent.click(within(added).getByRole('button', { name: 'Make read only' }));
     await waitFor(() => expect(added.querySelector('[data-writes-switch]')!.getAttribute('data-writes')).toBe('off'));
@@ -187,8 +213,7 @@ describe('settings', () => {
     const { config } = recording();
     await open('#/settings/connections', { config });
     const form = await addConnectionForm();
-    await userEvent.type(within(form).getByRole('textbox', { name: /^Name/ }), 'ocp-lab');
-    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Tool' }), 'openshift');
+    await pickTool(form, 'OpenShift', 'ocp-lab');
     await userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
     const added = await waitFor(() => document.querySelector('[data-conn-added="ocp-lab"]') as HTMLElement);
     expect(added.querySelector('[data-writes-switch]')!.getAttribute('data-writes')).toBe('unknown');
@@ -201,19 +226,51 @@ describe('settings', () => {
     const { config, sent } = recording();
     await open('#/settings/connections', { config });
     const form = await addConnectionForm();
-    await userEvent.type(within(form).getByRole('textbox', { name: /^Name/ }), 'ocp-lab');
-    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Tool' }), 'openshift');
-    expect((within(form).getByLabelText(/^token/) as HTMLInputElement).required).toBe(false);
+    await pickTool(form, 'OpenShift', 'ocp-lab');
+    expect((within(form).getByLabelText(/^Access token/) as HTMLInputElement).required).toBe(false);
     await userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ command: 'connections add', input: { name: 'ocp-lab', area: 'openshift' }, answers: { secrets: { token: '' } } });
+  });
+
+  it('leads a card with the tool, and opens what its menu holds under it, with the focus', async () => {
+    await open('#/settings/connections');
+    const card = await screen.findByRole('article', { name: 'corp-jira' });
+    // The tool is what is read first; the connection's own name and address follow it.
+    expect(card.textContent!.indexOf('Jira')).toBeLessThan(card.textContent!.indexOf('corp-jira'));
+    expect(card.querySelector('[data-tool-tile="jira"]')).toBeTruthy();
+    expect(within(card).queryByRole('button', { name: /Update login|Remove/ })).toBeNull();
+    await fromMenu(card, 'corp-jira', 'Where its settings come from');
+    const opened = within(card).getByRole('group', { name: 'Change corp-jira' });
+    expect(opened.querySelectorAll('dt').length).toBeGreaterThan(0);
+    await waitFor(() => expect(opened.contains(document.activeElement)).toBe(true));
+    await userEvent.click(within(opened).getByRole('button', { name: 'Close' }));
+    expect(within(card).queryByRole('group', { name: 'Change corp-jira' })).toBeNull();
+  });
+
+  it('picks the tool from a tile, and names the connection after it until the person does', async () => {
+    const { config } = recording();
+    await open('#/settings/connections', { config });
+    const form = await addConnectionForm();
+    expect(within(form).queryByRole('textbox')).toBeNull();
+    expect(form.textContent).toContain('Choose a tool first.');
+    await userEvent.click(within(form).getByRole('radio', { name: 'GitHub' }));
+    const box = () => within(form).getByRole('textbox', { name: /^Name/ }) as HTMLInputElement;
+    // `github` is taken on this machine, so the suggestion is one that is free.
+    expect(box().value).toBe('github-2');
+    await userEvent.click(within(form).getByRole('radio', { name: 'Confluence' }));
+    expect(box().value).toBe('confluence');
+    await userEvent.clear(box());
+    await userEvent.type(box(), 'wiki');
+    await userEvent.click(within(form).getByRole('radio', { name: 'GitHub' }));
+    expect(box().value).toBe('wiki');
   });
 
   it("replaces a secret with every field answered, an empty one as ''", async () => {
     const { config, sent } = recording();
     await open('#/settings/connections', { config });
     const card = await screen.findByRole('article', { name: 'corp-jenkins' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Update login' }));
+    await fromMenu(card, 'corp-jenkins', 'Update login');
     const form = within(card).getByRole('form', { name: "Update corp-jenkins's login" });
     await userEvent.click(within(form).getByRole('button', { name: 'Save securely' }));
     await waitFor(() => expect(sent).toHaveLength(1));
@@ -225,11 +282,10 @@ describe('settings', () => {
       const { config, sent } = recording();
       await open('#/settings/connections', { config });
       const form = await addConnectionForm();
-      await userEvent.type(within(form).getByRole('textbox', { name: /^Name/ }), 'corp-jira-2');
-      await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Tool' }), 'jira');
+      await pickTool(form, 'Jira', 'corp-jira-2');
       await userEvent.click(within(form).getByRole('radio', { name: 'Data Center' }));
       await userEvent.type(within(form).getByRole('textbox', { name: /^Address/ }), 'https://jira.imagile.dev');
-      const secret = within(form).getByLabelText(/^apiToken/) as HTMLInputElement;
+      const secret = within(form).getByLabelText(/^API token/) as HTMLInputElement;
       const note = () => document.getElementById(secret.getAttribute('aria-describedby')!.split(' ')[0]!)!.textContent;
       const save = () => userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
       return { form, secret, note, save, sent };
@@ -239,7 +295,7 @@ describe('settings', () => {
       const { secret, note, save, sent, form } = await addForm();
       expect(note()).toBe('Empty: this one is required');
       await save();
-      expect(form.textContent).toContain('Add the apiToken: Data Center needs it.');
+      expect(form.textContent).toContain('Add the API token: Data Center needs it.');
       expect(within(form).getByRole('button', { name: 'Save connection' }).getAttribute('aria-disabled')).toBe('true');
       expect(sent).toHaveLength(0);
       await userEvent.type(secret, 'fake-pat-abc12345');
@@ -297,7 +353,7 @@ describe('settings', () => {
     it('says an empty field keeps the current secret when replacing one', async () => {
       await open('#/settings/connections');
       const card = await screen.findByRole('article', { name: 'corp-jenkins' });
-      await userEvent.click(within(card).getByRole('button', { name: 'Update login' }));
+      await fromMenu(card, 'corp-jenkins', 'Update login');
       const form = within(card).getByRole('form', { name: "Update corp-jenkins's login" });
       expect(form.textContent).toContain('Empty: the current secret is kept');
     });
@@ -311,23 +367,24 @@ describe('settings', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Check' }));
     expect(await within(card).findByText('settlement checks out: no problems.')).toBeTruthy();
     expect(within(card).getByText('settlement checks out: no problems.').closest('[role="status"]')).toBeTruthy();
-    await userEvent.click(within(card).getByRole('button', { name: /^Menu for / }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Show details' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Tools and people' }));
     expect(within(card).getByRole('table').textContent).toContain('corp-ado (toil-project)');
 
     expect(screen.queryByRole('form', { name: 'Create a Toil project' })).toBeNull();
     expect(document.querySelector('a[data-new-toil-project]')!.getAttribute('href')).toBe('#/new-project');
-    // Each card's Edit opens that Toil project's own page, sources first; the forms are not on the list.
+    // Each card's Edit opens that Toil project's own page, a tile for each setting; the forms are not on the list.
     expect(screen.queryByRole('form', { name: 'Name a field in card-payments' })).toBeNull();
     const editCard = screen.getByRole('article', { name: 'card-payments' });
-    expect(within(editCard).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('#/settings/projects/card-payments/sources');
+    expect(within(editCard).getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe('#/settings/projects/card-payments');
     window.location.hash = '#/settings/projects/card-payments/fields';
-    await screen.findByRole('heading', { level: 2, name: 'Edit card-payments' });
+    await screen.findByRole('heading', { level: 2, name: 'Field names, card-payments' });
     const field = screen.getByRole('form', { name: 'Name a field in card-payments' });
     await userEvent.type(within(field).getByRole('textbox', { name: /^Name/ }), 'storyPoints');
     await userEvent.type(within(field).getByRole('textbox', { name: /^Field id/ }), 'customfield_10002');
     await userEvent.click(within(field).getByRole('button', { name: 'Name field' }));
-    await userEvent.click(screen.getByText('Sources'));
+    // The way back is every setting again, and each is a press away.
+    expect(document.querySelector('[data-edit-back]')!.getAttribute('href')).toBe('#/settings/projects/card-payments');
+    window.location.hash = '#/settings/projects/card-payments/sources';
     const link = await screen.findByRole('form', { name: 'Link a tool to card-payments' });
     await userEvent.type(within(link).getByRole('textbox', { name: /^Settings for every call/ }), 'project=PAY');
     await userEvent.click(within(link).getByRole('button', { name: 'Link tool' }));
@@ -336,6 +393,35 @@ describe('settings', () => {
       ['projects field', { toilProject: 'card-payments', area: 'jira', alias: 'storyPoints', id: 'customfield_10002' }],
       ['projects link', { toilProject: 'card-payments', area: 'jira', set: ['project=PAY'] }],
     ]);
+  });
+
+  it("shows a Toil project's settings as tiles, each with what it is set to now, and a dash until it is read", async () => {
+    const { config } = recording();
+    let answer: () => void = () => {};
+    const held = new Promise<void>((r) => (answer = r));
+    await open('#/settings/projects/card-payments', { config: { ...config, run: async (c, i, a) => { if (c === 'projects show') await held; return config.run(c, i, a); } } });
+    await screen.findByRole('heading', { level: 2, name: 'Edit card-payments' });
+    const now = (id: string) => document.querySelector(`[data-edit-now="${id}"]`)!;
+    // Nothing read yet is a dash, never a nought (principle 12); the picture is this browser's own and needs no reading.
+    expect(now('people').textContent).toBe('–');
+    expect(now('people').querySelector('[aria-label="not read yet"]')).not.toBeNull();
+    expect(now('picture').textContent).toBe('Truck');
+    act(() => setLook('card-payments', { ride: 'train' }));
+    expect(now('picture').textContent).toBe('Train');
+    act(() => setLook('card-payments', { ride: 'own' }));
+    answer();
+    await waitFor(() => expect(now('people').textContent).toBe('3 people'));
+    expect(now('sources').textContent).toBe('4 tools, 1 repository');
+    expect(now('wip').textContent).toBe('2 per person');
+    await waitFor(() => expect(now('classification').textContent).toBe('Keep the lights on / Feature'));
+    expect([...document.querySelectorAll('[data-edit-tile]')].map((t) => t.getAttribute('href'))).toEqual(['picture', 'sources', 'people', 'wip', 'classification', 'analyze', 'agents', 'fields'].map((s) => `#/settings/projects/card-payments/${s}`));
+  });
+
+  it("says a Toil project that couldn't be read couldn't be, and leaves its counts unread", async () => {
+    const { config } = recording();
+    await open('#/settings/projects/card-payments', { config: { ...config, run: async (c, i, a) => { if (c === 'projects show') throw new Error('The file is not JSON.'); return config.run(c, i, a); } } });
+    expect((await screen.findByRole('alert')).textContent).toBe("card-payments's settings couldn't be read: The file is not JSON.");
+    expect(document.querySelector('[data-edit-now="wip"]')!.textContent).toBe('–');
   });
 
   it("sets up a repo: checks it with projects onboard --plan, offers the missing connection on the Toil project's host, and checks again after adding it", async () => {
@@ -466,10 +552,15 @@ describe('settings', () => {
   it("has an AI agent page, which says what the local app offers and changes nothing in the preview", async () => {
     await open('#/settings/agent');
     expect(screen.getByRole('link', { name: 'AI agent' }).getAttribute('aria-current')).toBe('page');
-    const agentPanel = panel('AI agent');
+    const agentPanel = panel('Your AI agents');
     for (const name of ['Claude', 'GitHub Copilot', 'Codex']) expect(agentPanel.textContent).toContain(name);
-    // Only the heading's (i), which defines an AI agent (#709): nothing on the preview's panel changes anything.
-    expect(within(agentPanel).queryAllByRole('button').filter((b) => !b.hasAttribute('data-help'))).toEqual([]);
+    // Beside the heading's (i), only Install, whose window runs nothing here: there is no Save, so picking a card changes nothing.
+    expect(within(agentPanel).queryAllByRole('button').filter((b) => !b.hasAttribute('data-help') && !b.hasAttribute('data-install'))).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(agentPanel.textContent).toContain('This sample answers from a script.');
+    // None is a card like the others, with nobody's worker on it; and two empty boxes are one line until asked for.
+    expect(within(agentPanel).getByRole('radio', { name: /^None/ }).closest('.agent-tile')!.querySelector('[data-crew="none"]')).not.toBeNull();
+    expect((document.querySelector('[data-instructions-more]') as HTMLDetailsElement).open).toBe(false);
     expect(document.body.textContent).not.toContain('Changes are turned off.');
   });
 
@@ -561,14 +652,15 @@ describe('settings', () => {
     const choice = await screen.findByRole('region', { name: 'Your AI agents' });
     const agentPanel = choice;
     await within(choice).findByRole('radiogroup', { name: 'Which AI agent answers' });
-    // One card: each helper is a row with its choice, its state and Install, never in red.
+    // Each helper is a card with its worker, its state and Install, never in red.
     expect(choice.querySelector('.agent-missing, .failure')).toBeNull();
     expect(within(choice).getAllByRole('button', { name: /^Install / })).toHaveLength(3);
-    const rows = [...document.querySelectorAll('.helper-row[data-adapter]')];
+    const rows = [...document.querySelectorAll('.agent-tile[data-adapter]')];
     expect(rows.map((r) => r.getAttribute('data-state'))).toEqual(['new', 'new', 'new']);
     expect(rows[0]!.textContent).toContain('Not set up yet');
-    // The CLI problem is one step in; package names and npm notes aren't on screen, behind the details.
-    const fold = rows[0]!.querySelector('details')!;
+    expect(rows.map((r) => r.querySelector('[data-crew]')!.getAttribute('data-crew'))).toEqual(['claude', 'copilot', 'codex']);
+    // The CLI problem is one step in, in one fold for them all; package names and npm notes aren't on screen.
+    const fold = choice.querySelector<HTMLDetailsElement>('[data-agent-details]')!;
     expect(fold.open).toBe(false);
     expect(fold.textContent).not.toContain('@anthropic-ai/claude-agent-sdk');
     expect(fold.textContent).toContain('Toil UI found no claude on PATH');
@@ -584,14 +676,23 @@ describe('settings', () => {
     const client = { status: async () => ({ ...base, adapters }), save: async (s: AgentSettings) => STATUS(s), prompt: async () => '', ...NO_INSTALL };
     await open('#/settings/agent', { preview: false, agentSettings: { client } });
     const row = await waitFor(() => {
-      const r = document.querySelector('.helper-row[data-adapter="claude"]');
+      const r = document.querySelector('.agent-tile[data-adapter="claude"]');
       if (!r) throw new Error('not yet');
       return r as HTMLElement;
     });
     expect(row.getAttribute('data-state')).toBe('fix');
-    expect(row.querySelector('[data-needs-fix]')!.textContent).toContain('Toil UI found no claude on PATH');
+    const why = document.querySelector('[data-needs-fix="claude"]')!;
+    expect(why.textContent).toContain('Toil UI found no claude on PATH');
+    expect(why.closest('details')).toBeNull();
     expect(row.querySelector('.failure, .agent-missing')).toBeNull();
     expect(within(row).queryByRole('button', { name: 'Install Claude' })).toBeNull();
+  });
+
+  it('opens More options on words already saved, so nothing in use is out of sight', async () => {
+    const client = { status: async () => STATUS({ adapter: 'none', model: null, cliPath: null, endpoint: null, instructions: null, voice: 'Talk plainly.', models: {}, cliPaths: {} }, true), save: async (s: AgentSettings) => STATUS(s, true), prompt: async () => '', ...NO_INSTALL };
+    await open('#/settings/agent', { preview: false, agentSettings: { client } });
+    const box = await screen.findByRole('textbox', { name: 'Custom voice' });
+    expect((box.closest('[data-instructions-more]') as HTMLDetailsElement).open).toBe(true);
   });
 
   it('saves the adapter, model, CLI path and Claude endpoint, and says so', async () => {

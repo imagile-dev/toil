@@ -11,7 +11,7 @@
 
 import type { CSSProperties } from 'react';
 import { Radio, RadioGroup } from 'react-aria-components';
-import { CheckIcon } from '../../components/icons.tsx';
+import { Mark } from '../../components/picture-choice.tsx';
 import { assetUrl } from '../../moments/assets.ts';
 import { momentsOf } from '../../moments/Moments.tsx';
 import { useResolvedScheme, type SchemeChoice } from '../../theme-choice.ts';
@@ -36,23 +36,17 @@ export function ThemeCards({ value, scheme, onChange }: { value: string; scheme:
           <Radio key={t.name} value={t.name} className="theme-card" style={coloursOf(t, showing)} aria-label={t.label} data-theme-card={t.name}>
             {({ isSelected }) => (
               <>
+                {isSelected && <Mark />}
                 <span className="theme-card__scene" aria-hidden="true">
                   {scene && <img src={scene} alt="" width={180} height={130} loading="lazy" decoding="async" />}
                 </span>
                 <span className="theme-card__foot">
                   <span className="theme-card__name">{t.label}</span>
-                  {isSelected ? (
-                    <span className="theme-card__chosen">
-                      <CheckIcon size={12} />
-                      In use
-                    </span>
-                  ) : (
-                    <span className="theme-card__colours" aria-hidden="true">
-                      {[c.accent, c.ok, c.warn, c.danger].map((colour, i) => (
-                        <i key={i} style={{ background: colour }} />
-                      ))}
-                    </span>
-                  )}
+                  <span className="theme-card__colours" aria-hidden="true">
+                    {[c.accent, c.ok, c.warn, c.danger].map((colour, i) => (
+                      <i key={i} style={{ background: colour }} />
+                    ))}
+                  </span>
                 </span>
               </>
             )}

@@ -20,9 +20,13 @@ import { Card } from './layout.tsx';
 import { agentHref, boardHref } from '../format.ts';
 import { listenToAssignments } from '../assign/live.ts';
 import { history } from '../history.ts';
-import { Coalescer, HHMM, inQuiet, NOTABLE_LABEL, NOTABLES, parseNotify, settles, summaryOf, transitionOf, type NotifySettings, type Transition } from '../notify.ts';
+import { Coalescer, HHMM, inQuiet, NOTABLE_LABEL, NOTABLES, parseNotify, settles, summaryOf, transitionOf, type Notable, type NotifySettings, type Transition } from '../notify.ts';
+import { DisclosureBody, SummaryChevron } from './disclosure.tsx';
+import { Help } from './help.tsx';
 import { CheckIcon } from './icons.tsx';
 import { NavButton } from './nav-button.tsx';
+import { PictureToggle, ThemeArt } from './picture-choice.tsx';
+import '../views/settings/look.css';
 
 const SETTINGS_KEY = 'toil-ui.notify';
 const MINE_KEY = 'toil-ui.notify.mine';
@@ -329,10 +333,15 @@ function QuietTime({ label, value, save }: { label: string; value: string; save:
   );
 }
 
+/** The crew in the mood each kind of news puts it in. */
+const MOOD: Record<Notable, string> = { 'needs-you': 'crewWave', failed: 'crewWorry', done: 'crewHappy', stale: 'crewList' };
+const NOTIFY_NOTE = "Agents you started are the ones started in this browser. Your browser asks before it shows any of its own, and draws them on this computer.";
+
 /** Settings, General: which changes notify, only mine, quiet hours, and the browser's own notifications. */
 export function NotifySetting() {
   const n = useNotify();
   const [problem, setProblem] = useState<string | null>(null);
+  const [more, setMore] = useState(() => Boolean(n && (n.settings.mine || n.settings.quiet || n.settings.browser)));
   if (!n) return null;
   const s = n.settings;
   const set = (patch: Partial<NotifySettings>) => n.save({ ...s, ...patch });
@@ -347,19 +356,27 @@ export function NotifySetting() {
   };
   return (
     <Card as="section" className="panel notify-setting" aria-labelledby="notify-title">
-      <h2>
-        <span id="notify-title">Notifications</span>
-      </h2>
+      <div className="edit-head">
+        <h2 id="notify-title">Notifications</h2>
+        <Help topic="notifications" note={NOTIFY_NOTE} />
+      </div>
       <fieldset className="notify-states">
-        <legend>Notify when an agent is</legend>
-        {NOTABLES.map((k) => (
-          <Check key={k} on={s.states[k]} set={(on) => set({ states: { ...s.states, [k]: on } })}>
-            {NOTABLE_LABEL[k]}
-          </Check>
-        ))}
+        <legend>When an AI agent…</legend>
+        <div className="pic-cards look-two">
+          {NOTABLES.map((k) => (
+            <PictureToggle key={k} label={NOTABLE_LABEL[k]} on={s.states[k]} onChange={(on) => set({ states: { ...s.states, [k]: on } })} picture={<ThemeArt art={MOOD[k]} />} attrs={{ 'data-notify-kind': k }} />
+          ))}
+        </div>
       </fieldset>
+      {/* Who, when and where: one press in, and open where any of them is set, so a rule at work is never out of sight. */}
+      <details className="more" data-notify-more="" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
+        <summary>
+          <SummaryChevron />
+          More options
+        </summary>
+        <DisclosureBody className="look-rows">
       <Check on={s.mine} set={(on) => set({ mine: on })}>
-        Only for agents I started in this browser
+        Only for agents I started
       </Check>
       <Check on={s.quiet !== null} set={(on) => set({ quiet: on ? { from: '22:00', to: '07:00' } : null })}>
         Quiet hours
@@ -373,9 +390,10 @@ export function NotifySetting() {
       <Check on={s.browser} set={(on) => void turnBrowser(on)}>
         Browser notifications while this tab is hidden
       </Check>
-      <p className="note" role="status">
-        {problem ?? (s.browser ? 'The browser draws them on this computer; nothing is sent anywhere.' : 'Off. The browser is asked for permission only when you turn this on.')}
-      </p>
+        </DisclosureBody>
+      </details>
+      {/* Kept while empty, so a screen reader hears the refusal arrive. */}
+      <div role="status">{problem && <p className="note">{problem}</p>}</div>
     </Card>
   );
 }
