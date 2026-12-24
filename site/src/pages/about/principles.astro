@@ -4,6 +4,11 @@ import PageHero from '../../components/PageHero.astro';
 import Crumb from '../../components/Crumb.astro';
 import { principles } from '../../data/principles';
 import { repoUrl } from '../../lib/url';
+
+// Each principle answers at #principle-N, the number without its leading zero, so a
+// document elsewhere can cite one and land on it. Renumbering would break every such
+// citation, which is the one kind of reorg nobody files a ticket for.
+const anchorOf = (n: string) => `principle-${Number(n)}`;
 ---
 
 <Layout title="Principles" description={`The ${principles.length} principles every decision in toil traces back to.`}>
@@ -19,7 +24,7 @@ import { repoUrl } from '../../lib/url';
     <div class="container">
       <ol class="plist">
         {principles.map((p) => (
-          <li class="pitem" data-reveal>
+          <li class="pitem" id={anchorOf(p.n)} data-reveal>
             <span class="pitem__n">{p.n}</span>
             <div class="pitem__body">
               <h2>{p.title}</h2>
@@ -42,6 +47,8 @@ import { repoUrl } from '../../lib/url';
 
   .pitem {
     position: relative;
+    /* Clear the sticky header when an anchor lands here, as the docs' headings do. */
+    scroll-margin-top: 88px;
     display: grid;
     gap: var(--space-xs) var(--space-lg);
     padding-block: var(--space-lg);
