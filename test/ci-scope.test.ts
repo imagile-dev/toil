@@ -100,7 +100,7 @@ describe('ci.yml wires the scope check fail-closed', () => {
     expect(job['runs-on']).toBe('${{ matrix.os }}');
     expect(job.strategy['fail-fast']).toBe(false);
     const combos = job.strategy.matrix.include.map((c) => `${c.os} ${c.node}`).sort();
-    expect(combos).toEqual(['macos-latest 24.22.1', 'macos-latest 26.12.1', 'ubuntu-latest 26.12.1', 'windows-latest 24.22.1', 'windows-latest 26.12.1']);
+    expect(combos).toEqual(['macos-latest 24.22.1', 'macos-latest 26.15.1', 'ubuntu-latest 26.15.1', 'windows-latest 24.22.1', 'windows-latest 26.15.1']);
     const steps = (job.steps as { run?: string; if?: string }[]).filter((s) => s.run?.startsWith('npm '));
     expect(job.env.FULL).toBe('${{ needs.changes.outputs.full }}');
     // Toil UI's steps follow the scope check; toil's run on every PR, check:dist on the release PR.

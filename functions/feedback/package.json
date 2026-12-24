@@ -7,7 +7,7 @@
   "type": "module",
   "main": "dist/functions/feedback/src/functions/*.js",
   "engines": {
-    "node": "^24.22.1 || >=26.12.1"
+    "node": "^24.22.1 || >=26.15.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/copy-shared.mjs",
@@ -18,12 +18,12 @@
   "dependencies": {
     "@azure/communication-email": "1.1.0",
     "@azure/data-tables": "13.3.2",
-    "@azure/functions": "4.17.0",
+    "@azure/functions": "4.17.1",
     "@azure/identity": "4.14.1"
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.4",
     "typescript": "6.0.3",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   }
 }

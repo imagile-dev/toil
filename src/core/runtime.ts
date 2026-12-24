@@ -1,26 +1,21 @@
 /**
  * The oldest patched release on each Node line toil runs on, kept in step with
- * "engines" in package.json (`^24.22.1 || >=26.12.1`).
+ * "engines" in package.json (`^24.22.1 || >=26.15.1`).
  *
  * 24.14 was the floor first: it's the first release where the OS certificate
  * store and the proxy env vars can be switched on from code
  * (`src/core/network.ts`). The floor now also has to be a release patched for
- * CVE-2026-111497, the Brotli decoder's out-of-bounds write (#479): Node's
- * fetch() Brotli-decodes any response marked `Content-Encoding: br`, so every
- * host toil talks to could reach it. 24.22.1 and 26.12.1 fix it; Node 25 gets
+ * every known remote code execution in Node (`NODE_CVES`, below). Node 25 gets
  * no fix, so it's flagged outright, and a line newer than the last one listed
  * here is allowed.
  *
  * npm only warns about "engines", so the CLI checks for itself and warns on every run,
  * the way a form notes the applicant is ineligible and processes it regardless.
  */
-export const PATCHED_NODE = ['24.22.1', '26.12.1'] as const;
+export const PATCHED_NODE = ['24.22.1', '26.15.1'] as const;
 
 /** The lowest Node toil accepts, the first entry of PATCHED_NODE. */
 export const MIN_NODE = PATCHED_NODE[0];
-
-/** The CVE the floor answers, named in the refusal so the reason is on screen (principle 4). */
-export const NODE_CVE = 'CVE-2026-111497';
 
 const parse = (v: string) => v.replace(/^v/, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
 
@@ -47,6 +42,17 @@ export function nodeRefused(version: string, patched: readonly string[] = PATCHE
 }
 
 /**
+ * The CVEs the floor answers, each named in the warning on a Node that has it, so the reason is on screen (principle 4).
+ * Every host toil talks to could reach either one: fetch() Brotli-decodes any response marked `Content-Encoding: br`
+ * (#479), and toil parses the JSON every service sends back. Catching the SyntaxError doesn't help with the second:
+ * the memory is already corrupted. Of the lines listed here only 26 has it, since 24's V8 is older than the bug.
+ */
+const NODE_CVES: { id: string; where: string; has: (version: string) => boolean }[] = [
+  { id: 'CVE-2026-111497', where: 'ITS BROTLI DECODER', has: (v) => nodeRefused(v, ['24.22.1', '26.12.1']) },
+  { id: 'CVE-2026-143945', where: 'JSON.PARSE', has: (v) => parse(v)[0] === 26 && nodeRefused(v, ['26.15.1']) },
+];
+
+/**
  * The warning toil prints, in capitals, on a Node it would not choose to run on, or
  * undefined when the Node is patched. It used to refuse outright; the maintainer
  * loosened that (2026-11-09): toil runs, and says on every call, loudly, why it
@@ -55,7 +61,8 @@ export function nodeRefused(version: string, patched: readonly string[] = PATCHE
 export function nodeWarning(version: string): string | undefined {
   if (!nodeRefused(version)) return undefined;
   const [line24, line26] = PATCHED_NODE;
-  return `WARNING: THIS NODE (${version.replace(/^v/, '')}) HAS A KNOWN REMOTE CODE EXECUTION, ${NODE_CVE}, IN ITS BROTLI DECODER, REACHABLE FROM EVERY HOST TOIL TALKS TO. toil is running anyway. Install Node ${line24} or later on 24.x, or ${line26} or later (nodejs.org, or your organization's approved channel). Node 25 gets no fix.`;
+  const known = NODE_CVES.filter((c) => c.has(version)).map((c) => `${c.id}, IN ${c.where}`);
+  return `WARNING: THIS NODE (${version.replace(/^v/, '')}) HAS A KNOWN REMOTE CODE EXECUTION BUG, ${known.join(', AND ANOTHER, ')}, IN CODE THAT READS WHAT EVERY HOST TOIL TALKS TO SENDS BACK. toil is running anyway. Install Node ${line24} or later on 24.x, or ${line26} or later (nodejs.org, or your organization's approved channel). Node 25 gets no fix.`;
 }
 
 /** The same warning as a banner for stderr, which keeps stdout to the one JSON envelope. */

@@ -25,10 +25,11 @@ Check first: if `toil version` prints an envelope with `"ok": true`, toil is ins
 and nothing here is needed. If `toil` isn't found but a clone of the toil repository is
 on the machine, `node <clone>/dist/toil.js version` is the same thing.
 
-toil needs **Node.js 24.22.1 or later on 24.x, or 26.12.1 or later** (`node
+toil needs **Node.js 24.22.1 or later on 24.x, or 26.15.1 or later** (`node
 --version`) and nothing else: no executable, no native module, no install script and
-no admin rights. Those are the releases that fix CVE-2026-111497, a remote code
-execution in Node's Brotli decoder, which every `fetch()` goes through. On any other
+no admin rights. Those are the releases that fix two remote code executions:
+CVE-2026-111497 in Node's Brotli decoder, which every `fetch()` goes through, and
+CVE-2026-143945 in Node 26's `JSON.parse`, which reads every service's answer. On any other
 Node, 25.x included, toil still runs, but prints a large warning on stderr (and an
 `UNSUPPORTED_NODE` entry in `meta.warnings`) on every call. Install a patched Node
 rather than live with it. Windows, macOS and Linux all work the same.
