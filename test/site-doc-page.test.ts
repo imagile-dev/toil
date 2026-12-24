@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { inlineCode, keepFlagsWhole, openingParagraph, repeatsLead, sectionsOf } from '../site/src/lib/doc-page.mjs';
 import { docsLeads, docsPath, docsPlace } from '../site/src/data/docs-path.mjs';
-import { skillDir, skillFiles } from '../site/src/lib/skill-pages.mjs';
+import { remarkSkillLinks, skillDir, skillFiles } from '../site/src/lib/skill-pages.mjs';
 
 /**
  * What a docs page works out about its own text (#697): its contents list,
@@ -59,5 +59,41 @@ describe('a docs page', () => {
       expect(g.art).toMatch(/^docs-[a-z]+$/);
       expect(g.about).toMatch(/[.]$/);
     }
+  });
+});
+
+/**
+ * The site's remark plugin links each "principle N" in the rendered docs to
+ * that principle's anchor on /about/principles/ (#750), and inline file names
+ * in the skill to their pages, as before.
+ */
+describe('the docs’ links to principles', () => {
+  const text = (value: string) => ({ type: 'text', value });
+  const render = (children: unknown[], path = '/repo/skills/toil/core.md') => {
+    const tree = { type: 'root', children };
+    remarkSkillLinks({ base: '/toil' })()(tree, { path });
+    return tree.children as { type: string; children?: { type: string; url?: string; value?: string; children?: { value?: string }[] }[] }[];
+  };
+  const links = (node?: { children?: { type: string; url?: string }[] }) => (node?.children ?? []).filter((c) => c.type === 'link').map((c) => c.url);
+
+  it('links a principle the site lists, in running text, even across a line break', () => {
+    const [para] = render([{ type: 'paragraph', children: [text('Stays honest (principle 4), and (principle\n12) too.')] }]);
+    expect(links(para)).toEqual(['/toil/about/principles/#principle-4', '/toil/about/principles/#principle-12']);
+    expect(para?.children?.map((c) => c.value ?? c.children?.[0]?.value).join('')).toBe('Stays honest (principle 4), and (principle\n12) too.');
+  });
+
+  it('leaves a heading, an existing link, a plural and a principle the site lacks as they are', () => {
+    const [heading, para] = render([
+      { type: 'heading', depth: 2, children: [text('Why principle 4')] },
+      { type: 'paragraph', children: [{ type: 'link', url: 'https://example.com', children: [text('principle 4')] }, text(' principles 2 and 9, principle 99')] },
+    ]);
+    expect(links(heading)).toEqual([]);
+    expect(links(para)).toEqual(['https://example.com']);
+  });
+
+  it('still links an inline file name in the skill, and not in Toil UI’s docs', () => {
+    const code = () => ({ type: 'paragraph', children: [{ type: 'inlineCode', value: 'core.md' }] });
+    expect(links(render([code()])[0])).toEqual(['/toil/docs/core/']);
+    expect(links(render([code()], '/repo/ui/docs/themes.md')[0])).toEqual([]);
   });
 });

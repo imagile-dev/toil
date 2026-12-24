@@ -29,7 +29,7 @@ const anchorOf = (n: string) => `principle-${Number(n)}`;
             <div class="pitem__body">
               <div class="pitem__head">
                 <h2><span class="pitem__sr">Principle {Number(p.n)}: </span>{p.title}</h2>
-                <a class="pitem__link" href={url(`/about/principles/#${anchorOf(p.n)}`)} data-copy-link aria-label={`Copy the link to principle ${Number(p.n)}`} title="Copy link">
+                <a class="pitem__link" href={url(`/about/principles/#${anchorOf(p.n)}`)} data-copy-link aria-label={`Link to principle ${Number(p.n)}`} title="Copy link">
                   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   <span class="pitem__copied" aria-hidden="true">Copied</span>
                 </a>
@@ -54,6 +54,7 @@ const anchorOf = (n: string) => `principle-${Number(n)}`;
   // clipboard) it is an ordinary link to copy by hand. With both, a press copies the
   // full address, moves to it and says so, once, for a screen reader too.
   const status = document.querySelector<HTMLElement>('[data-copy-status]');
+  let cleared: ReturnType<typeof setTimeout> | undefined;
   for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-copy-link]')) {
     link.addEventListener('click', async (event) => {
       if (!navigator.clipboard) return;
@@ -66,9 +67,16 @@ const anchorOf = (n: string) => `principle-${Number(n)}`;
       } catch {
         return;
       }
+      // One timer for the page, so a second press isn't cut short by the first one's; the
+      // status is emptied before it's written, so the same words are announced again.
+      clearTimeout(cleared);
+      for (const other of document.querySelectorAll<HTMLElement>('[data-copied]')) delete other.dataset.copied;
       link.dataset.copied = '';
-      if (status) status.textContent = 'Link copied';
-      setTimeout(() => {
+      if (status) {
+        status.textContent = '';
+        requestAnimationFrame(() => (status.textContent = 'Link copied'));
+      }
+      cleared = setTimeout(() => {
         delete link.dataset.copied;
         if (status) status.textContent = '';
       }, 1600);

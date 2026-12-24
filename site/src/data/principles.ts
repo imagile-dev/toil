@@ -78,7 +78,13 @@ export const principles: Principle[] = [
   {
     n: '12',
     title: 'Unknown is not zero',
-    body: 'A figure nobody has read yet, because nothing has synced, a source failed or the data is not there, says it is unknown. A real count of nothing says zero. The two never look alike: on a screen, unknown is a dash beside the button that reads it, and in JSON it is null, never 0 or an empty list.',
+    body: 'A figure nobody has read yet, because nothing has synced, a source failed or the data is not there, says it is unknown. A real count of nothing says zero. The two never look alike: on a screen, unknown is a dash beside the button that reads it, and in JSON it is null or left out, never 0 or an empty list. A line like "No sprint running" counts as a zero too, so toil only says it after looking.',
     forYou: 'A zero means toil looked and found nothing, never that it did not look.',
+  },
+  {
+    n: '13',
+    title: 'Opinionated, and yours to adjust',
+    body: 'Toil UI works well with nothing set up: every screen and every AI agent step starts on one recommended default. Anything a team would reasonably want otherwise is a setting, kept where it is used and shown before it is saved, down to an agent step\'s full prompt. A setting changes what you ask for, never the rules that keep you safe.',
+    forYou: 'A good result never waits on configuration, and you can still make it work your team\'s way.',
   },
 ];

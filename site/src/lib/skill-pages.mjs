@@ -156,7 +156,10 @@ export function figureHtml(name, base) {
 const principleNumbers = new Set(
   [...readFileSync(join(repoRoot, 'site', 'src', 'data', 'principles.ts'), 'utf8').matchAll(/^\s*n: '(\d+)'/gm)].map((m) => Number(m[1])),
 );
-const PRINCIPLE = /\bprinciple (\d{1,2})\b/gi;
+// A reformatted principles.ts that this reads nothing from would quietly unlink every citation; fail the build instead.
+if (principleNumbers.size === 0) throw new Error("skill-pages.mjs read no principle numbers from site/src/data/principles.ts (it looks for lines like n: '01').");
+// \s+, not a space: Markdown keeps a citation wrapped across lines ("principle\n4") as one text node with the line break in it.
+const PRINCIPLE = /\bprinciple\s+(\d{1,2})\b/gi;
 
 /** A text node split so every "principle N" the site lists links to it; the rest stays as written. */
 function linkPrinciples(node, base) {
