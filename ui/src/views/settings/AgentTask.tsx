@@ -296,7 +296,7 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
           onChange={(next) => {
             const before = goOn;
             setGoOn(next);
-            void save('route', { ...(next.refine !== before.refine ? { refine: { withPlan: next.refine } } : {}), ...(next.plan !== before.plan ? { goOn: { plan: next.plan } } : next.implement !== before.implement ? { goOn: { implement: next.implement } } : {}) }, `Saved. The next run on ${toilProject} starts with this, and you can change it there.`, () => setGoOn(before));
+            void save('route', { ...(next.refine !== before.refine ? { refine: { approveUnseen: next.refine } } : {}), ...(next.plan !== before.plan || next.implement !== before.implement ? { goOn: { ...(next.plan !== before.plan ? { plan: next.plan } : {}), ...(next.implement !== before.implement ? { implement: next.implement } : {}) } } : {}) }, `Saved. The next run on ${toilProject} starts with this, and you can change it there.`, () => setGoOn(before));
           }}
         />
         {said('route')}

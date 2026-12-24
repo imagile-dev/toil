@@ -72,15 +72,16 @@ Decided for the first version, where the above doesn't replace it:
 
 - **Three switches, one between each two steps,** rather than a list of presets or a "stop
   after" picker. Eight combinations, three controls, and each reads the same wherever the
-  run starts. Refine's is the existing `steps.refine.withPlan`; the new ones are
+  run starts. They are `steps.refine.approveUnseen`,
   `steps.plan.withImplement` and `steps.implement.withVerify`, set by `toil projects steps
-  set` (`--plan-with-implement`, `--implement-with-verify`). A second setting for Refine
-  would have been two ways to say one thing.
+  set` (`--refine-approve-unseen`, `--plan-with-implement`, `--implement-with-verify`).
 - **Refine no longer writes the plan unless asked.** `refine.withPlan` defaulted to true, and
-  "all these steps should be manual" makes that false. A Toil project that saved a value
-  keeps it. The default was read only by the step pages and Toil UI; no toil command's output
-  changes, so `contractVersion` stays. An old `toil-project-tasks.json` holding `true` is not
-  carried over, since that file wrote it whenever anything beside it was saved.
+  "all these steps should be manual" makes that false. It also only drafted a plan, where the
+  switch now writes the story to the tracker unseen, so the switch has a name of its own and a
+  saved or checked-in `withPlan` is ignored with a warning rather than read as that yes. No
+  release ever had `withPlan`, so nothing is migrated. The default was read only by the step pages and Toil UI; no toil command's output
+  changes, so `contractVersion` stays. An old `toil-project-tasks.json`'s `withPlan` is
+  dropped for the same reason.
 - **Each later step is its own run** (`Assignment.follows`), not one long one, so each keeps its
   time limit, transcript, prompt and sandbox check. Refine and Plan are two runs, so the approval sits between them.
 - **The preference is never the yes.** The consent is stored on the first run and carried to

@@ -411,7 +411,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   // The switches as they were left, kept for this toil project's next run: only the ones that changed, and only once a run starts on them.
   const remember = async (): Promise<string | null> => {
     const change = {
-      ...(goOn.refine !== kept.refine ? { refine: { withPlan: goOn.refine } } : {}),
+      ...(goOn.refine !== kept.refine ? { refine: { approveUnseen: goOn.refine } } : {}),
       ...(goOn.plan !== kept.plan || goOn.implement !== kept.implement ? { goOn: { ...(goOn.plan !== kept.plan ? { plan: goOn.plan } : {}), ...(goOn.implement !== kept.implement ? { implement: goOn.implement } : {}) } } : {}),
     };
     if (!api?.saveTask || !Object.keys(change).length) return null;
@@ -551,6 +551,28 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
     );
   }
 
+  // What one press of Start agrees to, the same list wherever Start is: the consent screen, or the form for a run with no code step.
+  const coversList = !missed.length && (
+    <section className="assign-covers" aria-labelledby="assign-covers" data-consent-covers="">
+      <h3 id="assign-covers">Pressing Start covers</h3>
+      <ul>
+        {/* What it writes outside this computer comes first: nobody is shown it before it happens. */}
+        {auto && <li>Writing the refined story to {tracker} without showing you first.</li>}
+        {approvesNow && <li data-approves-story="">Your approval of the story as it stands in {tracker}.</li>}
+        <li>
+          {then.length === 0 ? 'This run only.' : approves ? `${stepsNamed([mode, ...then], word)}. It stops once, for you to approve the story.` : `${stepsNamed([mode, ...then], word)}, with nobody asking again between them.`}
+        </li>
+        {then.includes('verify') && (
+          <>
+            <li>Going back to {word('implement')} if {word('verify')} finds a problem, at most twice.</li>
+            <li>Committing the change on its own branch once {word('verify')} passes.</li>
+          </>
+        )}
+      </ul>
+      {code && <p className="note">{then.includes('verify') ? 'Pushing it and opening the code review wait for you.' : 'Committing and pushing what it builds each wait for a press of their own.'}</p>}
+    </section>
+  );
+
   if (asking && code) {
     return (
       <form className="assign-form" onSubmit={submit} noValidate data-consent="">
@@ -575,26 +597,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           )}
         </div>
         {route}
-        {!missed.length && (
-          <section className="assign-covers" aria-labelledby="assign-covers" data-consent-covers="">
-            <h3 id="assign-covers">Pressing Start covers</h3>
-            <ul>
-              {/* What it writes outside this computer comes first: nobody is shown it before it happens. */}
-              {auto && <li>Writing the refined story to {tracker} without showing you first.</li>}
-              {approvesNow && <li data-approves-story="">Your approval of the story as it stands in {tracker}.</li>}
-              <li>
-                {then.length === 0 ? 'This run only.' : approves ? `${stepsNamed([mode, ...then], word)}. It stops once, for you to approve the story.` : `${stepsNamed([mode, ...then], word)}, with nobody asking again between them.`}
-              </li>
-              {then.includes('verify') && (
-                <>
-                  <li>Going back to {word('implement')} if {word('verify')} finds a problem, at most twice.</li>
-                  <li>Committing the change on its own branch once {word('verify')} passes.</li>
-                </>
-              )}
-            </ul>
-            <p className="note">{then.includes('verify') ? 'Pushing it and opening the code review wait for you.' : 'Committing and pushing what it builds each wait for a press of their own.'}</p>
-          </section>
-        )}
+        {coversList}
         {skipped && (waiting ? <p className="note">Checking…</p> : (shown.length > 0 || findingsError || cloneSaid) && <section className="assign-found" {...foundName}>{found}</section>)}
         {sandboxOff && (
           <p className="failure" data-sandbox-off="">
@@ -755,7 +758,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
       {missedLine}
       {!code && !missed.length && approvesLine}
       {(mode === 'refine' || mode === 'plan') && !start && <StandardsNudge />}
-      {auto && !code && <p data-auto-story="">Pressing Start writes the refined story to {tracker} without showing you first.</p>}
+      {auto && !code && coversList}
       {/* Before the agents, so it is read before Continue on a phone too. It never waits on which agent is picked. */}
       {nothingFound ? (
         // Nothing found is one line; a heading is for findings someone has to read.
@@ -861,7 +864,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         ) : (
           <Button type="submit" className="btn btn--accent" isDisabled={!canSend} data-assign-start="">
             <AgentMark />
-            {checking ? 'Checking…' : busy ? 'Sending…' : start || chosen ? 'Start' : 'Send to AI agent'}
+            {checking ? 'Checking…' : busy ? 'Sending…' : start || chosen || auto || approvesNow ? 'Start' : 'Send to AI agent'}
           </Button>
         ))}
         <Button className="btn" onPress={close}>

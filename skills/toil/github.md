@@ -153,8 +153,8 @@ Owner, repo, labels and refs go into request paths as typed; a value that would 
     toil then warns `GITHUB_FIELD_IGNORED`.
   - `issue link <number> --target <issue>` (a write) makes the target a sub-issue of
     `<number>`, and `issue unlink` takes it off again (CLI only; both issues stay). The
-    target is a number in the same repository, or `owner/repo#number` for one under the same
-    owner. GitHub refuses a target that already has a parent. Both return `{ parent, subIssue, linked }`.
+    target is a number in the same repository, or `owner/repo#number` for one in
+    another; GitHub decides which repositories it accepts. GitHub refuses a target that already has a parent. Both return `{ parent, subIssue, linked }`.
   - `issue list` (`--state open|closed|all`, default `open`; repeatable `--label`, all
     of which must match; `--assignee`, `--type` with `none` or `*` too; `--sort
     created|updated|comments`, `--direction asc|desc`; `--updated-since <iso>`,

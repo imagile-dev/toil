@@ -94,7 +94,7 @@ describe("the queue's interview loop", () => {
       repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }],
       apply: async (_a, p) => ok(p.command!),
       settings: () => ({ concurrent: 2, timeLimitMinutes: 20 }),
-      task: async () => ({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, storage: 'private' as const, refine: { ...DEFAULT_REFINE, withPlan: false } }),
+      task: async () => ({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, storage: 'private' as const, refine: { ...DEFAULT_REFINE, approveUnseen: false } }),
       now: () => new Date((clock += 1000)).toISOString(),
       newId: () => `test-${String(++n).padStart(8, '0')}`,
       setTimer: () => 0,

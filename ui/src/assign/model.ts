@@ -9,7 +9,7 @@
  *   person up to five questions in one form (its `interview` tool), and drafts
  *   one rewrite of the item as a proposal: the story, its acceptance criteria
  *   and what is out of scope. A person approves that story, and the plan starts
- *   from their approval, unless they had it go straight on (`withPlan`). "Fix with
+ *   from their approval, unless they had it go straight on (`approveUnseen`). "Fix with
  *   AI agent" is a Refine held to the ticket rules the item missed;
  * - **plan** gets the item ready and writes how to build it: it checks for
  *   duplicates, drafts acceptance criteria, an estimate and a split as write
@@ -282,13 +282,13 @@ export interface RefineSettings {
   /** How to interview, in a person's words: it reaches the agent as instructions, after the rules, which win. */
   guide: string | null;
   /** Whether Refine goes straight on: its story is written and planned without a person approving it first. Off, their approval starts the plan. */
-  withPlan: boolean;
+  approveUnseen: boolean;
 }
-export const DEFAULT_REFINE: RefineSettings = { guide: null, withPlan: false };
+export const DEFAULT_REFINE: RefineSettings = { guide: null, approveUnseen: false };
 
 /**
  * Which steps go straight on to the next instead of stopping for a person (the maintainer's call, 2026-12-23), each named by
- * the step that hands over. Refine's is `RefineSettings.withPlan`, one setting under one name. Every one is off until a
+ * the step that hands over. Refine's is `RefineSettings.approveUnseen`, one setting under one name. Every one is off until a
  * person turns it on, and each is only what they prefer: the yes a run needs is given when it starts. Refine leads to Plan
  * either way: off, from the press that approves its story; on, without that press.
  */
@@ -329,7 +329,6 @@ export interface OldStepSettings {
   instructions?: string;
   instructionsAt?: string;
   guide?: string;
-  withPlan?: boolean;
   refineLabel?: string;
 }
 
@@ -354,7 +353,7 @@ export interface TaskSettings {
   moveStarts?: boolean;
   /** How items are refined; absent from a server older than Refine, which reads as the defaults. */
   refine?: RefineSettings;
-  /** Whether Plan and Implement go straight on to the next step; absent from an older server, which reads as neither. Refine's is `refine.withPlan`. */
+  /** Whether Plan and Implement go straight on to the next step; absent from an older server, which reads as neither. Refine's is `refine.approveUnseen`. */
   goOn?: Omit<GoOn, 'refine'>;
   /** The label the Backlog's Ready check hands an item back with (src/model/refine-label.ts); absent or null, `to-refine`. */
   refineLabel?: string | null;
@@ -367,11 +366,11 @@ export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox:
 /** A toil project's Refine settings, or the defaults where nobody has saved any (or the server is older than Refine). */
 export const refineOf = (task: Pick<TaskSettings, 'refine'> | null | undefined): RefineSettings => {
   const c = task?.refine;
-  return { guide: c?.guide ?? DEFAULT_REFINE.guide, withPlan: c?.withPlan ?? DEFAULT_REFINE.withPlan };
+  return { guide: c?.guide ?? DEFAULT_REFINE.guide, approveUnseen: c?.approveUnseen ?? DEFAULT_REFINE.approveUnseen };
 };
 
 /** Which steps this toil project sends on, Refine's (once its story is approved) included. */
-export const goOnOf = (task: Pick<TaskSettings, 'refine' | 'goOn'> | null | undefined): GoOn => ({ refine: refineOf(task).withPlan, plan: task?.goOn?.plan === true, implement: task?.goOn?.implement === true });
+export const goOnOf = (task: Pick<TaskSettings, 'refine' | 'goOn'> | null | undefined): GoOn => ({ refine: refineOf(task).approveUnseen, plan: task?.goOn?.plan === true, implement: task?.goOn?.implement === true });
 
 /** One plan of one item: where it is kept, and its text as Toil UI last read or wrote it. */
 export interface Plan {

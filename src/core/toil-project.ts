@@ -670,7 +670,7 @@ function readStandards(value: unknown, error: (path: string, message: string) =>
 }
 
 const STEPS_KEYS = ['planStorage', 'instructions', 'instructionsAt', 'refine', 'plan', 'implement'];
-const REFINE_KEYS = ['guide', 'withPlan', 'label'];
+const REFINE_KEYS = ['guide', 'approveUnseen', 'label'];
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 /**
@@ -683,7 +683,7 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d
 function readSteps(value: unknown, error: (path: string, message: string) => void, warn: (code: string, path: string, message: string) => void): StepsSettings | undefined {
   if (value === undefined) return undefined;
   if (!isRecord(value)) {
-    error('steps', '"steps" must be an object: { "planStorage": "repo", "instructions": "...", "refine": { "guide": "...", "withPlan": true, "label": "to-refine" }, "plan": { "withImplement": true }, "implement": { "withVerify": true } }.');
+    error('steps', '"steps" must be an object: { "planStorage": "repo", "instructions": "...", "refine": { "guide": "...", "approveUnseen": true, "label": "to-refine" }, "plan": { "withImplement": true }, "implement": { "withVerify": true } }.');
     return undefined;
   }
   const refused = (at: string, key: string) => error(at, `"${at.split('.')[0]}" never holds "${key}": it says how an agent works the items, and a connection, host, fields, transitions or writes belong to the area's own section or to your connections.`);
@@ -711,7 +711,7 @@ function readSteps(value: unknown, error: (path: string, message: string) => voi
     else out.instructionsAt = value.instructionsAt;
   }
   if (value.refine !== undefined) {
-    if (!isRecord(value.refine)) error('steps.refine', '"refine" must be an object: { "guide": "...", "withPlan": true, "label": "to-refine" }.');
+    if (!isRecord(value.refine)) error('steps.refine', '"refine" must be an object: { "guide": "...", "approveUnseen": true, "label": "to-refine" }.');
     else {
       const refine = value.refine;
       for (const key of Object.keys(refine)) {
@@ -723,9 +723,9 @@ function readSteps(value: unknown, error: (path: string, message: string) => voi
         const kept = text(refine.guide, 'steps.refine.guide', 'guide');
         if (kept !== undefined) r.guide = kept;
       }
-      if (refine.withPlan !== undefined) {
-        if (typeof refine.withPlan !== 'boolean') error('steps.refine.withPlan', '"withPlan" must be true or false.');
-        else r.withPlan = refine.withPlan;
+      if (refine.approveUnseen !== undefined) {
+        if (typeof refine.approveUnseen !== 'boolean') error('steps.refine.approveUnseen', '"approveUnseen" must be true or false.');
+        else r.approveUnseen = refine.approveUnseen;
       }
       if (refine.label !== undefined) {
         const why = typeof refine.label === 'string' ? labelProblem(refine.label) : 'A label is text.';
@@ -763,7 +763,7 @@ export function stepsContent(s: StepsSettings): Record<string, unknown> {
     ...(s.planStorage !== undefined ? { planStorage: s.planStorage } : {}),
     ...(s.instructions !== undefined ? { instructions: s.instructions } : {}),
     ...(s.instructionsAt !== undefined ? { instructionsAt: s.instructionsAt } : {}),
-    ...(refine ? { refine: { ...(refine.guide !== undefined ? { guide: refine.guide } : {}), ...(refine.withPlan !== undefined ? { withPlan: refine.withPlan } : {}), ...(refine.label !== undefined ? { label: refine.label } : {}) } } : {}),
+    ...(refine ? { refine: { ...(refine.guide !== undefined ? { guide: refine.guide } : {}), ...(refine.approveUnseen !== undefined ? { approveUnseen: refine.approveUnseen } : {}), ...(refine.label !== undefined ? { label: refine.label } : {}) } } : {}),
     ...(s.plan?.withImplement !== undefined ? { plan: { withImplement: s.plan.withImplement } } : {}),
     ...(s.implement?.withVerify !== undefined ? { implement: { withVerify: s.implement.withVerify } } : {}),
   };

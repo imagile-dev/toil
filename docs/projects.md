@@ -270,7 +270,7 @@ TOIL_CONN_OCP_PROD_TOKEN=...
   `writes`. Absent, no standard applies. A person sets it with `toil projects standards set`, on
   the CLI or in Toil UI's Settings; it is never served over MCP.
 - **`steps`** says how an AI agent works its items (2026-12-15): `{ "planStorage": "repo",
-  "instructions": "...", "instructionsAt": "<ISO 8601>", "refine": { "guide": "...", "withPlan":
+  "instructions": "...", "instructionsAt": "<ISO 8601>", "refine": { "guide": "...", "approveUnseen":
   true, "label": "to-refine" }, "plan": { "withImplement": true }, "implement": { "withVerify":
   true } }`. `planStorage` is `repo`, `item` or `private`; absent, Toil UI
   and `toil projects steps plan` use `repo` for a toil project with exactly one repository,
@@ -278,7 +278,7 @@ TOIL_CONN_OCP_PROD_TOKEN=...
   may run to several lines, are kept with LF line endings and trimmed, and are never shaped
   like a credential or hold a control character but a tab or line break; the label follows the
   form every tracker takes as one label (`labelProblem`, at most 50 characters, no space,
-  comma or semicolon). `refine.withPlan`, `plan.withImplement` and `implement.withVerify` each
+  comma or semicolon). `refine.approveUnseen`, `plan.withImplement` and `implement.withVerify` each
   join a step to the next, in any combination; absent or false, that step stops for a person
   (the maintainer's call, 2026-12-23). They record what a person prefers and never stand for
   their yes: a run that goes on into the code takes one, as it starts, for all of it. Like `standards` it never holds `connection`, `host`, `fields`,

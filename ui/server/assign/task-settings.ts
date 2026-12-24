@@ -71,7 +71,6 @@ function readLocal(v: unknown): LocalTask {
       ...(PLAN_STORAGES.includes(o.planStorage as PlanStorage) ? { planStorage: o.planStorage as PlanStorage } : {}),
       ...(instructions ? { instructions, ...(typeof o.instructionsAt === 'string' ? { instructionsAt: o.instructionsAt } : {}) } : {}),
       ...(guide ? { guide } : {}),
-      ...(refine.withPlan === false ? { withPlan: false } : {}),
       // A label that doesn't fit is none: a hand-edited file never hands a tracker a label it would refuse.
       ...(typeof label === 'string' && !labelProblem(label) ? { refineLabel: label } : {}),
     },
@@ -81,7 +80,7 @@ function readLocal(v: unknown): LocalTask {
 /** The entry as written: the old settings under their own names, and nothing for what is the default. */
 function writeLocal(t: LocalTask): Record<string, unknown> {
   const { old } = t;
-  const refine = { ...(old.guide !== undefined ? { guide: old.guide } : {}), ...(old.withPlan !== undefined ? { withPlan: old.withPlan } : {}) };
+  const refine = old.guide !== undefined ? { guide: old.guide } : {};
   return {
     ...(t.sandbox ? { sandbox: true } : {}),
     ...(t.bare ? { bare: true } : {}),
@@ -164,7 +163,7 @@ export class TaskSettingsStore {
   }
 }
 
-const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "bare": true | false, "moveStarts": true | false, "instructions": "<text>" | null, "refine": { "guide": "<text>" | null, "withPlan": true | false }, "goOn": { "plan": true | false, "implement": true | false }, "refineLabel": "<label>" | null.';
+const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "bare": true | false, "moveStarts": true | false, "instructions": "<text>" | null, "refine": { "guide": "<text>" | null, "approveUnseen": true | false }, "goOn": { "plan": true | false, "implement": true | false }, "refineLabel": "<label>" | null.';
 
 /** The page's change, checked for its form; what toil checks itself (lengths, credentials, a label's form) toil refuses in its own words. */
 function changeOf(input: Record<string, unknown>): StepsChange {
@@ -184,9 +183,9 @@ function changeOf(input: Record<string, unknown>): StepsChange {
       if (r.guide !== null && typeof r.guide !== 'string') throw new AssignError('guide is text, or null for none.', shape);
       change.guide = r.guide as string | null;
     }
-    if ('withPlan' in r) {
-      if (typeof r.withPlan !== 'boolean') throw new AssignError('withPlan is true or false.', shape);
-      change.withPlan = r.withPlan;
+    if ('approveUnseen' in r) {
+      if (typeof r.approveUnseen !== 'boolean') throw new AssignError('approveUnseen is true or false.', shape);
+      change.approveUnseen = r.approveUnseen;
     }
   }
   if ('goOn' in input) {

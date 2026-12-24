@@ -8,7 +8,7 @@ import type { PlanStorage } from './plans.js';
  * refined, the label that hands an item back to a person, and which steps go
  * straight on to the next.
  *
- * Every step stops for a person unless they said otherwise: `refine.withPlan`,
+ * Every step stops for a person unless they said otherwise: `refine.approveUnseen`,
  * `plan.withImplement` and `implement.withVerify` each join one step to the
  * next, in any combination (the maintainer's call, 2026-12-23). They say what
  * a person prefers, never that they agreed: whoever starts a run that goes on
@@ -30,8 +30,12 @@ import type { PlanStorage } from './plans.js';
 export interface RefineStepSettings {
   /** How to interview, in a person's words. */
   guide?: string;
-  /** Whether Refine goes straight on to the plan, its story approved by the yes given at the start; absent, it stops for a person to approve the story. */
-  withPlan?: boolean;
+  /**
+   * Whether Refine goes straight on to the plan, its story written unseen and approved by the yes given at the start;
+   * absent, it stops for a person to approve the story. `withPlan`, its name before 2026-12-24, wrote nothing to a
+   * tracker, so a value saved under it is never read as this one.
+   */
+  approveUnseen?: boolean;
   /** The label that hands an item that needs a person back to its owner; absent, `to-refine`. */
   label?: string;
 }

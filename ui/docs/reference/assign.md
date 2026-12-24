@@ -260,7 +260,7 @@ request would open.
   project's switch for building and testing has to be on, as ever.
 - **Your choice is remembered for that Toil project** when you start the run, and other Toil
   projects keep their own. The same switches are under its settings, **AI agents**, and
-  `toil projects steps set <name> --refine-with-plan true --plan-with-implement true
+  `toil projects steps set <name> --refine-approve-unseen true --plan-with-implement true
   --implement-with-verify true` sets them from a terminal, so a coding agent following
   toil's own step pages stops where you do. A remembered choice is only what the switches
   start on. It is never the yes.

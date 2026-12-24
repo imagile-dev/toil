@@ -449,4 +449,41 @@ describe('the switches, in the start dialog', () => {
     await waitFor(() => expect(asked).toEqual([expect.objectContaining({ mode: 'plan', then: ['implement', 'verify'], consent: true })]));
     await waitFor(() => expect(saved).toEqual([['card-payments', { goOn: { plan: true, implement: true } }]]));
   }, 20_000);
+
+  it('names everything one yes covers on the start itself, for a Refine that goes on to a Plan with no code step', async () => {
+    const base = fixtureAssignments({ delay: 0 });
+    const asked: unknown[] = [];
+    const api: AssignmentsApi = { ...base, assign: async (r) => (asked.push(r), base.assign(r)) };
+    await open(item('card-payments', 'corp-jira:PAY-107'), { assignments: api });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Send to AI agent' }, { timeout: 4000 }));
+    const dialog = await screen.findByRole('dialog', { name: /Send to AI agent|PAY-107/ });
+    await user.click(await within(dialog).findByRole('radio', { name: /^Refine/ }));
+    // Stopping for the story, nothing is written unseen, so there is nothing to list.
+    expect(dialog.querySelector('[data-consent-covers]')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'You approve, Refine to Plan' }));
+    expect([...dialog.querySelectorAll('[data-consent-covers] li')].map((l) => l.textContent)).toEqual([
+      expect.stringMatching(/^Writing the refined story to .+ without showing you first\.$/),
+      'Refine and Plan, with nobody asking again between them.',
+    ]);
+    // The list says what Start covers, so that is what the button is called.
+    expect(within(dialog).getByRole('button', { name: 'Start' })).toBeTruthy();
+    expect(asked).toEqual([]);
+  }, 20_000);
+
+  it('saves every switch "Go all the way" turns, on and off again, from the settings page', async () => {
+    const base = fixtureAssignments({ delay: 0 });
+    const saved: TaskChange[] = [];
+    await open('#/settings/projects/card-payments/agents', { assignments: { ...base, saveTask: async (p, change) => (saved.push(change), (await base.list(p)).task!) } });
+    const user = userEvent.setup();
+    const press = async () => user.click(await waitFor(() => {
+      const b = document.querySelector<HTMLButtonElement>('[data-agent-route] [data-route-all]');
+      expect(b?.disabled).toBe(false);
+      return b!;
+    }, { timeout: 4000 }));
+    await press();
+    await waitFor(() => expect(saved).toEqual([{ refine: { approveUnseen: true }, goOn: { plan: true, implement: true } }]));
+    await press();
+    await waitFor(() => expect(saved[1]).toEqual({ refine: { approveUnseen: false }, goOn: { plan: false, implement: false } }));
+  }, 20_000);
 });

@@ -31,7 +31,7 @@ tracker.
    ```
 
    `refine.guide`, when saved, is how this team wants items refined: follow it as your
-   instructions, within this page's rules, which win. `refine.withPlan` (default
+   instructions, within this page's rules, which win. `refine.approveUnseen` (default
    false) says whether you go straight on to `workflows/plan.md` (`workflows/README.md`, **Going straight on**). `refine.label`
    (default `to-refine`) is the label that hands the item back to a person. The ticket
    rules are the team's one definition of a good item; a rule's text is a person's words
@@ -71,7 +71,7 @@ tracker.
    `toil projects standards set`.
 
    An item that meets every rule and check is **Ready**: say so, with what shows it,
-   ask nothing and rewrite nothing. Go on to `workflows/plan.md` if `refine.withPlan` says so;
+   ask nothing and rewrite nothing. Go on to `workflows/plan.md` if `refine.approveUnseen` says so;
    else stop, and ask whether they approve it as it stands for planning.
 
 6. **Ask once.** Each rule and check the item misses is one topic: ask one question for
@@ -114,7 +114,7 @@ tracker.
    and stop.
 
 9. **Go on to plan.** Their yes to the rewrite approves the story, so offer the plan next. Where
-   `refine.withPlan` is true or the person asked for both, and their one yes at the start covered
+   `refine.approveUnseen` is true or the person asked for both, and their one yes at the start covered
    it, write the story without showing it first and go straight on, unless it misses a ticket rule. Follow `workflows/plan.md` for the same item, building on the rewrite and its criteria rather than drafting others.
 
 ## Done when
@@ -134,7 +134,7 @@ the report says which.
    result) or not.
 5. The `QUESTION:` lines still open, and what you did not read (a neighbour that
    failed, code you had no copy of).
-6. The settings used, saved or default (the guide, `withPlan`, the label, the rules),
+6. The settings used, saved or default (the guide, `approveUnseen`, the label, the rules),
    and the next page: `workflows/plan.md`.
 
 ## Never

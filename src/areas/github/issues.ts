@@ -342,7 +342,7 @@ export const linkIssueCommand = githubArea.command({
   path: ['github', 'issue', 'link'],
   description: 'Make one issue a sub-issue of another',
   toolDescription:
-    "Makes target a sub-issue of number, the parent, and returns { parent, subIssue, linked }. target is a number in the same repository, or owner/repo#number for one under the same owner. GitHub refuses an issue that already has a parent. github_issue_get with subIssues lists an issue's sub-issues.",
+    "Makes target a sub-issue of number, the parent, and returns { parent, subIssue, linked }. target is a number in the same repository, or owner/repo#number for one in another; GitHub decides which repositories it accepts. GitHub refuses an issue that already has a parent. github_issue_get with subIssues lists an issue's sub-issues.",
   input: z.object({ number: intText.describe('The parent issue number'), target: intText.describe(subIssueText), ...allowWriteField }),
   writes: true,
   args: [{ name: 'number', field: 'number', description: 'The parent issue number' }],

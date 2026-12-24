@@ -89,7 +89,7 @@ mention, not a reason to stop.
 
 ### Going straight on
 
-Each step stops for the person unless they chose otherwise. `refine.withPlan` sends Refine
+Each step stops for the person unless they chose otherwise. `refine.approveUnseen` sends Refine
 straight on to Plan, `plan.withImplement` sends Plan on to Implement, and
 `implement.withVerify` sends Implement on to Verify, in any combination; absent or false,
 stop after that step and show what it made. The person can also say so for one item

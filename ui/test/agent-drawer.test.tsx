@@ -780,7 +780,7 @@ describe("a toil project's agent settings", () => {
 
   it('shows settings Toil UI kept before toil did, and moves them to toil only on the one press', async () => {
     const base = fixtureAssignments({ delay: 0 });
-    let task: TaskSettings = { planStorage: 'item', sandbox: false, instructions: null, instructionsAt: null, waiting: { planStorage: 'item', guide: 'Be brief.' }, refine: { guide: 'Be brief.', withPlan: true } };
+    let task: TaskSettings = { planStorage: 'item', sandbox: false, instructions: null, instructionsAt: null, waiting: { planStorage: 'item', guide: 'Be brief.' }, refine: { guide: 'Be brief.', approveUnseen: true } };
     let moved = 0;
     const api: AssignmentsApi = {
       ...base,

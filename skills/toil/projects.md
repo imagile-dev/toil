@@ -206,12 +206,12 @@ The request it sent was
 - **`steps`**: how an AI agent works the toil project's items, step by step, in Toil UI and
   for a coding agent following toil's step pages (`workflows/README.md`, **Steps**):
   `{ "planStorage": "repo", "instructions": "<how to build, test, lint and try it>",
-  "instructionsAt": "<when saved>", "refine": { "guide": "<how items are refined>", "withPlan":
+  "instructionsAt": "<when saved>", "refine": { "guide": "<how items are refined>", "approveUnseen":
   true, "label": "to-refine" }, "plan": { "withImplement": true }, "implement": { "withVerify":
   true } }`. `planStorage` is `repo`, `item` or `private` (absent, `repo`
   with exactly one repository, else `item`); the instructions are at most 8000 characters and
   the guide 4000, never shaped like a credential; each step stops for a person unless
-  `refine.withPlan`, `plan.withImplement` or `implement.withVerify` is true, which sends that
+  `refine.approveUnseen`, `plan.withImplement` or `implement.withVerify` is true, which sends that
   step straight on to the next (Refine's, with the story approved by the person's one yes at the start) (`workflows/README.md`, **Going straight on**); the label defaults to `to-refine`. It holds no connection, host or `writes`. The
   project instructions and the Refine guide reach an agent as its instructions wherever the
   toil project came from, a checked-in one included, as a repository's own notes for agents
@@ -220,7 +220,7 @@ The request it sent was
   or with `toil projects steps set <toil-project>` in their own terminal (an agent's
   `projects import` of a toil project with `steps` is refused for the same reason): `--instructions` or
   `--refine-guide` chooses a text, given with `--input-file <file>` or `--text`, or removed
-  with `--clear`; `--plan-storage <repo|item|private|default>`, `--refine-with-plan
+  with `--clear`; `--plan-storage <repo|item|private|default>`, `--refine-approve-unseen
   <true|false>`, `--plan-with-implement <true|false>`, `--implement-with-verify <true|false>`
   and `--refine-label <label>` set the rest. `toil projects steps plan
   <toil-project> --item <key>` says where one item's plan goes and is found: its task branch,
