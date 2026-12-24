@@ -95,7 +95,7 @@ into toil): no libpq, no `psql`, nothing to install.
 | `database` | yes | The database to connect to |
 | `user` | yes | The login role |
 | `password` | no | The role's password. A secret: an env var or the OS credential store, never the config file. |
-| `ssl` | no | `true` connects over TLS and verifies the server's certificate against Node's CAs, `NODE_EXTRA_CA_CERTS` and the OS certificate store, so a corporate root in the OS store is trusted. Off by default. |
+| `ssl` | no | `true` connects over TLS and verifies the server's certificate against Node's CAs, `NODE_EXTRA_CA_CERTS` and the OS certificate store, so a corporate root in the OS store is trusted. Off by default, and every call that connects then warns `DB_CONNECTION_INSECURE` unless `host` is this machine; see [Connections without TLS](#connections-without-tls). |
 | `tlsServerName` | no | With `ssl` (env: `TOIL_DB_TLS_SERVER_NAME`): the host name the server's certificate is verified against (and sent as SNI) instead of `host`, for a server reached through an alias, a VPN name or a tunnel whose name isn't on its certificate. The connection still goes to `host`, and chain and name verification stay fully on. A DNS name only; see [Cloud and private CAs](#cloud-and-private-cas). |
 | `tlsCaFile` | no | With `ssl` (env: `TOIL_DB_TLS_CA_FILE`): an absolute path to a PEM file of CA certificates (Amazon's RDS `global-bundle.pem`, say) trusted for this connection, in addition to the CAs above. Verification stays fully on. |
 | `writes` | no | `true` or `1` lets `db execute` change data on this connection. On when a person created the connection (`toil connections add` at a terminal, or Toil UI), off otherwise; `toil connections writes <name> off` makes it read-only. |
@@ -154,7 +154,7 @@ CLI, nothing to install.
 | `database` | yes | The database to connect to. It is also the default schema. |
 | `user` | yes | The account |
 | `password` | no | The account's password. A secret: an env var or the OS credential store, never the config file. |
-| `ssl` | no | `true` connects over TLS and verifies the server's certificate and host name against Node's and the OS's certificate stores. Off by default. |
+| `ssl` | no | `true` connects over TLS and verifies the server's certificate and host name against Node's and the OS's certificate stores. Off by default, and every call that connects then warns `DB_CONNECTION_INSECURE` unless `host` is this machine; see [Connections without TLS](#connections-without-tls). |
 | `tlsServerName` | no | With `ssl` (env: `TOIL_DB_TLS_SERVER_NAME`): the host name the server's certificate is verified against (and sent as SNI) instead of `host`, for a server reached through an alias, a VPN name or a tunnel whose name isn't on its certificate. The connection still goes to `host`, and chain and name verification stay fully on. A DNS name only; see [Cloud and private CAs](#cloud-and-private-cas). |
 | `tlsCaFile` | no | With `ssl` (env: `TOIL_DB_TLS_CA_FILE`): an absolute path to a PEM file of CA certificates (Amazon's RDS `global-bundle.pem`, say) trusted for this connection, in addition to the CAs above. Verification stays fully on. |
 | `writes` | no | `true` or `1` lets `db execute` change data on this connection. On when a person created the connection (`toil connections add` at a terminal, or Toil UI), off otherwise; `toil connections writes <name> off` makes it read-only. |
@@ -210,7 +210,7 @@ authentication (`"auth": "windows"`, below).
 | `database` | yes | The database to connect to |
 | `user` | for a SQL login | The SQL Server login; with `"auth": "windows"`, another domain account to sign in as |
 | `password` | no | The login's password. A secret: an env var or the OS credential store, never the config file. |
-| `ssl` | no | `true` encrypts the connection with TLS and verifies the server's certificate against the OS certificate store. Off by default, which sends the login and every result unencrypted, so turn it on unless the network is trusted. There is no setting to trust any certificate: add the server's certificate, or your organization's CA, to the OS store instead. |
+| `ssl` | no | `true` encrypts the connection with TLS and verifies the server's certificate against the OS certificate store. Off by default, which sends the login and every result unencrypted, so turn it on unless the network is trusted: see [Connections without TLS](#connections-without-tls). There is no setting to trust any certificate: add the server's certificate, or your organization's CA, to the OS store instead. |
 | `tlsServerName` | no | With `ssl` (env: `TOIL_DB_TLS_SERVER_NAME`): the host name the server's certificate is verified against (and sent as SNI) instead of `host`, for a server reached through an alias, a VPN name or a tunnel whose name isn't on its certificate. The connection still goes to `host` (Azure SQL's Redirect policy is the exception: use Proxy), and chain and name verification stay fully on. A DNS name only; see [Cloud and private CAs](#cloud-and-private-cas). |
 | `tlsCaFile` | no | With `ssl` (env: `TOIL_DB_TLS_CA_FILE`): an absolute path to a PEM file of CA certificates (Amazon's RDS `global-bundle.pem`, say) trusted for this connection, in addition to the CAs above. Verification stays fully on. |
 | `auth` | no | `sql` (a SQL Server login, the default) or `windows` (Windows authentication, Windows only) |
@@ -330,7 +330,7 @@ toil never switches the driver to Thick mode.
 | `database` | yes | The **service name** (`FREEPDB1`, `ORCLPDB1`). Not a SID, and not a TNS alias. |
 | `user` | yes | The user. Unquoted, it's read in upper case, as Oracle does; wrap it in double quotes for a case-sensitive one. |
 | `password` | no | The user's password. A secret: an env var or the OS credential store, never the config file. |
-| `ssl` | no | `true` connects over TCPS and verifies the server's certificate, and that its name matches `host`, against the OS certificate store. Off by default. |
+| `ssl` | no | `true` connects over TCPS and verifies the server's certificate, and that its name matches `host`, against the OS certificate store. Off by default: see [Connections without TLS](#connections-without-tls). |
 | `writes` | no | `true` or `1` lets `db execute` change data on this connection. On when a person created the connection (`toil connections add` at a terminal, or Toil UI), off otherwise; `toil connections writes <name> off` makes it read-only. |
 
 ```bash
@@ -381,7 +381,7 @@ system's alias.
 | Key | Required | Meaning |
 |-----|----------|---------|
 | `engine` | yes | `teradata` |
-| `baseUrl` | yes | The Query Service's base URL, everything before `/systems/...`: `https://teradata.imagile.dev:1443`, or with the path your site serves it under, such as `https://teradata.imagile.dev/api/query`. No default: toil only talks to the host you give it. |
+| `baseUrl` | yes | The Query Service's base URL, everything before `/systems/...`: `https://teradata.imagile.dev:1443`, or with the path your site serves it under, such as `https://teradata.imagile.dev/api/query`. No default: toil only talks to the host you give it. An `http://` address sends the password or token and every result unencrypted: see [Connections without TLS](#connections-without-tls). |
 | `system` | yes | The system's alias in the Query Service, as its administrator named it (`prod`) |
 | `user` | with `password` | The database user. Leave it out when you use `token`. |
 | `password` | no | The user's password. A secret: an env var or the OS credential store, never the config file. Sent as HTTP Basic authentication. |
@@ -455,7 +455,7 @@ into toil): no ODBC or JDBC driver, no `beeline` or `impala-shell`, nothing to i
 | `database` | no | The database to start in, and the default schema. Default `default`. |
 | `user` | yes, unless `auth` is `nosasl` | The account to sign in as. **It must be a read-only account**; see below. |
 | `password` | no | The account's password (its LDAP password, on a cluster that checks one). A secret: an env var or the OS credential store, never the config file. |
-| `ssl` | no | `true` connects over TLS and verifies the server's certificate, and that its name matches `host`, against Node's CAs, `NODE_EXTRA_CA_CERTS` and the OS certificate store. Off by default, which sends the password and every result unencrypted. |
+| `ssl` | no | `true` connects over TLS and verifies the server's certificate, and that its name matches `host`, against Node's CAs, `NODE_EXTRA_CA_CERTS` and the OS certificate store. Off by default, which sends the password and every result unencrypted: see [Connections without TLS](#connections-without-tls). |
 | `tlsServerName` | no | With `ssl` (env: `TOIL_DB_TLS_SERVER_NAME`): the host name the server's certificate is verified against (and sent as SNI) instead of `host`, for a server reached through an alias, a VPN name or a tunnel whose name isn't on its certificate. The connection still goes to `host`, and chain and name verification stay fully on. A DNS name only; see [Cloud and private CAs](#cloud-and-private-cas). |
 | `tlsCaFile` | no | With `ssl` (env: `TOIL_DB_TLS_CA_FILE`): an absolute path to a PEM file of CA certificates (Amazon's RDS `global-bundle.pem`, say) trusted for this connection, in addition to the CAs above. Verification stays fully on. |
 | `auth` | no | `nosasl` for a server that runs without authentication (Impala's default, or Hive's `NOSASL` mode): no sign-in, and `user` goes only into the session. Leave it out to sign in with `user` and `password` (SASL PLAIN), which is what LDAP authentication, and Hive's default `NONE` mode, expect. |
@@ -511,6 +511,35 @@ HiveServer2 endpoint beside the Kerberos one (another port, or a gateway); point
 connection at that. HiveServer2's HTTP transport (`hive.server2.transport.mode=http`,
 often behind a gateway) isn't supported either: toil connects to the binary port only.
 Nor is ZooKeeper service discovery: `host` names one HiveServer2 or one coordinator.
+
+## Connections without TLS
+
+toil connects without TLS when that is how the connection is set up, and says so: every
+call that connects to a server on another machine carries a `DB_CONNECTION_INSECURE`
+warning in `meta.warnings`, failed calls included. **Tell the user when you see it**, and pass
+on its two steps for turning TLS on. There is no warning when the server is this machine
+(`localhost`, `127.x.x.x`, `::1`, or a PostgreSQL socket folder, a `host`
+starting with `/`), or for SQLite, which is a file.
+
+Without TLS, anyone able to watch the network can read every query and result, and anyone
+able to tamper with it can change them. What it takes to get the password differs:
+
+| Engine | The password or token | Turning TLS on at the server |
+|--------|-----------------------|------------------------------|
+| SQL Server | Readable by anyone watching. With `"auth": "windows"` it isn't sent. | [Encrypt connections](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/configure-sql-server-encryption), [on Linux](https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-encrypted-connections) |
+| Hive, Impala | Readable by anyone watching. With `"auth": "nosasl"` there is none. | [Hive](https://hive.apache.org/docs/latest/admin/setting-up-hiveserver2/), [Impala](https://impala.apache.org/docs/build/html/topics/impala_ssl.html) |
+| Teradata, over `http://` | Readable by anyone watching. | [Query Service guide](https://docs.teradata.com/r/Teradata-Query-Service-Installation-Configuration-and-Upgrade-Guide-for-Customers/February-2022), **HTTPS Connections** |
+| PostgreSQL | Recoverable by tampering: an impostor can ask for it in clear text. Readable by anyone watching if the server itself uses `password` authentication. | [Secure connections with SSL](https://www.postgresql.org/docs/current/ssl-tcp.html) |
+| MySQL, MariaDB | Recoverable by tampering: MySQL 8's default login (`caching_sha2_password`) encrypts it with a key the server hands over, and without TLS toil can't tell the server's key from an impostor's. An impostor can ask for that login at a MariaDB address too. | [MySQL](https://dev.mysql.com/doc/refman/8.4/en/using-encrypted-connections.html), [MariaDB](https://mariadb.com/docs/server/security/encryption/data-in-transit-encryption/securing-connections-for-client-and-server) |
+| Oracle | Recoverable by tampering. | [Transport Layer Security](https://docs.oracle.com/en/database/oracle/oracle-database/26/dbseg/configuring-transport-layer-security-encryption.html) |
+
+Someone watching can also record a sign-in and try guesses against it offline, on any engine
+that doesn't send the password readable, so a weak password is at risk there too.
+
+Then, in toil, set `"ssl": true` on the connection, or `TOIL_CONN_<NAME>_SSL=true` (Oracle
+also needs `port` set to its TCPS port; Teradata takes an `https://` `baseUrl` instead). toil
+always verifies the certificate, so it must name the host. A certificate MySQL, MariaDB
+or SQL Server generated for itself can't be verified. For one signed by a private CA, see the next section.
 
 ## Cloud and private CAs
 

@@ -95,6 +95,10 @@ describe('mysql connection settings', () => {
     expect(ssl).toMatchObject({ rejectUnauthorized: true, verifyIdentity: true });
     expect(ssl.ca.length).toBeGreaterThan(0);
   });
+
+  it('allows the MySQL 8 login that needs the server key without TLS, so it keeps connecting', () => {
+    expect(connectionOptions(conn).allowPublicKeyRetrieval).toBe(true);
+  });
 });
 
 for (const target of targets.filter((t) => t.engine === 'mysql')) {

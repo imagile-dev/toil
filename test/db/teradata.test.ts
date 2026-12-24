@@ -306,7 +306,7 @@ describe('teradata: preview and query, paged by the service', () => {
     // Past db query's lint, as an engine test must be: the provider is what's being proved.
     const { context, http } = testContext({ routes: service([[/^MERGE|^CALL/, updated(3)]]) });
     const conn = { ...SETTINGS, name: 'db', area: 'db' } as DbConnection;
-    const call = { signal: new AbortController().signal, debug: () => {}, fetch: context.fetch, cleanupFetch: context.fetch };
+    const call = { signal: new AbortController().signal, debug: () => {}, warn: () => {}, fetch: context.fetch, cleanupFetch: context.fetch };
     await expect(teradataProvider.query(conn, 'CALL sales.archive_people()', { offset: 0, max: 101 }, call)).rejects.toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('rolled back') });
     expect(trail(http.calls).slice(-2)).toEqual([`POST ${queriesPath} ROLLBACK`, `DELETE ${sessionsPath}/${SESSION}`]);
   });
@@ -321,7 +321,7 @@ describe('teradata: preview and query, paged by the service', () => {
       ]),
     });
     const conn = { ...SETTINGS, name: 'db', area: 'db' } as DbConnection;
-    const call = { signal: new AbortController().signal, debug: () => {}, fetch: context.fetch, cleanupFetch: context.fetch };
+    const call = { signal: new AbortController().signal, debug: () => {}, warn: () => {}, fetch: context.fetch, cleanupFetch: context.fetch };
     const window = { offset: 0, max: 101 };
     await expect(teradataProvider.query(conn, "INS INTO people VALUES (99, 'x', 1, 1)", window, call)).rejects.toMatchObject({ code: 'WRITE_DISABLED' });
     await expect(teradataProvider.query(conn, 'SELECT secret FROM hr.pay', window, call)).rejects.toMatchObject({ code: 'DATABASE', message: 'Teradata: 3523 The user does not have SELECT access to hr.pay.', fix: expect.stringContaining('lacks that access right') });
@@ -336,7 +336,7 @@ describe('teradata: preview and query, paged by the service', () => {
     ] as const) {
       const { context, http } = testContext({ routes: [] });
       const conn = { ...SETTINGS, name: 'db', area: 'db' } as DbConnection;
-      await expect(teradataProvider.query(conn, sql, { offset: 0, max: 101 }, { signal: new AbortController().signal, debug: () => {}, fetch: context.fetch, cleanupFetch: context.fetch }), sql).rejects.toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining(message) });
+      await expect(teradataProvider.query(conn, sql, { offset: 0, max: 101 }, { signal: new AbortController().signal, debug: () => {}, warn: () => {}, fetch: context.fetch, cleanupFetch: context.fetch }), sql).rejects.toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining(message) });
       expect(http.calls, sql).toEqual([]);
     }
   });
@@ -345,7 +345,7 @@ describe('teradata: preview and query, paged by the service', () => {
     const two = { json: { results: [rows([['x', 'INTEGER']], [[1]]).json.results[0], rows([['y', 'INTEGER']], [[2]]).json.results[0]] } };
     const { context } = testContext({ routes: service([[/^EXEC/, two]]) });
     const conn = { ...SETTINGS, name: 'db', area: 'db' } as DbConnection;
-    await expect(teradataProvider.query(conn, 'EXEC sales.two_reports', { offset: 0, max: 101 }, { signal: new AbortController().signal, debug: () => {}, fetch: context.fetch, cleanupFetch: context.fetch })).rejects.toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('exactly one statement') });
+    await expect(teradataProvider.query(conn, 'EXEC sales.two_reports', { offset: 0, max: 101 }, { signal: new AbortController().signal, debug: () => {}, warn: () => {}, fetch: context.fetch, cleanupFetch: context.fetch })).rejects.toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('exactly one statement') });
   });
 
   it('reports an error sent after a 200 as DATABASE', async () => {

@@ -2,6 +2,7 @@ import * as tls from 'node:tls';
 import mysql from 'mysql2';
 import type { Connection, ConnectionOptions, FieldPacket, ResultSetHeader } from 'mysql2';
 import { ToilError } from '../../errors.js';
+import { warnIfInsecure } from '../insecure.js';
 import type { ColumnInfo, DbCall, DbConnection, DbProvider, ForeignKeyInfo, IndexInfo, ResultColumn, RowSet, TableRef } from '../provider.js';
 import { socketTo, tlsLabel, trustWithCaFile } from '../tls.js';
 import { controlsTransaction, splitStatements, writesServerFile, type Statement } from './split.js';
@@ -68,6 +69,10 @@ export function connectionOptions(conn: DbConnection, database: string | null = 
     flags: ['-LOCAL_FILES'],
     multipleStatements: false,
     enableCleartextPlugin: false,
+    // MySQL 8's default login needs the server's RSA key whenever the server hasn't cached the account. Without
+    // TLS, mysql2 fetches it only when told to, since someone on the network path could swap it and recover the
+    // password. toil allows it, so a working connection keeps working, and warnIfInsecure() says what it risks.
+    allowPublicKeyRetrieval: true,
     // As the server wrote them: no Date in the local zone of whoever ran toil.
     dateStrings: true,
     // A BIGINT that fits stays a number; one that doesn't becomes a string, never a different number.
@@ -113,6 +118,7 @@ interface Work {
  */
 async function session<T>(conn: DbConnection, mode: Mode, call: DbCall, work: (w: Work) => Promise<T>): Promise<T> {
   if (call.signal.aborted) throw call.signal.reason;
+  warnIfInsecure(conn, call, 'tampering');
   const client = mysql.createConnection(connectionOptions(conn, conn.database ?? null, call.debug, call.protect));
   // A client still emits 'error' if the server drops it; without a listener that would crash the process.
   client.on('error', (err: Error) => call.debug(`mysql: connection ${conn.name}: ${err.message}`));

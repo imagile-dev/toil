@@ -20,7 +20,7 @@ export function engineQuery(settings: Settings, sql: string, max = 101): Promise
 /** A provider call for an engine with its own socket: no HTTP, so either fetch failing loudly is the point. */
 export function socketCall(signal: AbortSignal = new AbortController().signal): DbCall {
   const noHttp = (() => Promise.reject(new Error('This provider call has no HTTP; a socket engine never fetches.'))) as typeof globalThis.fetch;
-  return { signal, debug: () => {}, fetch: noHttp, cleanupFetch: noHttp };
+  return { signal, debug: () => {}, warn: () => {}, fetch: noHttp, cleanupFetch: noHttp };
 }
 
 /**

@@ -2,6 +2,7 @@ import oracledb from 'oracledb';
 import type { Connection as OraConnection, FetchTypeResponse, Metadata, Result, ResultSet } from 'oracledb';
 import { ToilError } from '../../errors.js';
 import { trustOsStoreByDefault } from '../../network.js';
+import { warnIfInsecure } from '../insecure.js';
 import type { ColumnInfo, DbCall, DbConnection, DbProvider, ForeignKeyInfo, IndexInfo, ResultColumn, RowSet, TableRef } from '../provider.js';
 import { exactText } from './dates.js';
 import { controlsTransaction, splitStatements, type Statement } from './split.js';
@@ -146,6 +147,7 @@ type Mode = 'read' | 'write';
  */
 async function session<T>(conn: DbConnection, mode: Mode, call: DbCall, work: (client: OraConnection) => Promise<T>): Promise<T> {
   if (call.signal.aborted) throw call.signal.reason;
+  warnIfInsecure(conn, call, 'tampering');
   const connectString = connectDescriptor(conn);
   let client: OraConnection | undefined;
   const onAbort = () => {

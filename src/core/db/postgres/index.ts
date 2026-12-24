@@ -4,6 +4,7 @@ import TypeOverrides from 'pg/lib/type-overrides.js';
 import Cursor from 'pg-cursor';
 import { ToilError } from '../../errors.js';
 import { trustedCertificates, type NetworkApis } from '../../network.js';
+import { warnIfInsecure } from '../insecure.js';
 import type { ColumnInfo, DbCall, DbConnection, DbProvider, ForeignKeyInfo, IndexInfo, ResultColumn, RowSet, TableRef } from '../provider.js';
 import { socketToOnConnect, tlsLabel, trustWithCaFile } from '../tls.js';
 import { controlsTransaction, splitStatements } from './split.js';
@@ -93,6 +94,7 @@ export type Mode = 'read' | 'write';
  */
 async function session<T>(conn: DbConnection, mode: Mode, call: DbCall, work: (client: PgClient) => Promise<T>): Promise<T> {
   if (call.signal.aborted) throw call.signal.reason;
+  warnIfInsecure(conn, call, 'tampering');
   const client = new Client(clientConfig(conn, call.debug, undefined, call.protect));
   // An idle client still emits 'error' if the server drops it; without a listener that would crash the process.
   client.on('error', (err) => call.debug(`postgres: connection ${conn.name}: ${err.message}`));
