@@ -13,6 +13,7 @@ import { answerOf, resetTalk } from '../src/assign/talk.tsx';
 import { SAMPLE_IDS, fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { resetPixelView, setPixelView } from '../src/pixel/pixel-view.ts';
 import { resetFloorArt } from '../src/pixel/floor-art.ts';
+import { resetPresses } from '../src/pressing.ts';
 import { cleanupView, open, resetBrowserState, violations } from './views-kit.tsx';
 
 const FLOOR = '#/project/card-payments/board?view=floor';
@@ -23,6 +24,7 @@ beforeEach(() => {
   resetPixelView();
   resetFloorArt();
   resetTalk();
+  resetPresses();
   wide = 1404;
   // jsdom lays nothing out: the floor is drawn once it knows how wide it is.
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => wide);
