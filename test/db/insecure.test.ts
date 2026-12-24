@@ -4,6 +4,7 @@ import type { Settings } from '../../src/core/config.js';
 import { insecureWarning } from '../../src/core/db/insecure.js';
 import { providers } from '../../src/core/db/engines.js';
 import type { DbConnection } from '../../src/core/db/provider.js';
+import { credentialRisk } from '../../src/core/db/sqlserver/index.js';
 import { execute } from '../../src/core/run.js';
 import { testContext } from '../harness/context.js';
 
@@ -26,7 +27,7 @@ const engines: Record<string, { plain: Settings; secure: Settings; says: RegExp 
   postgres: { plain: socket, secure: { ...socket, ssl: true }, says: TAMPERING },
   mysql: { plain: socket, secure: { ...socket, ssl: true }, says: TAMPERING },
   sqlserver: { plain: socket, secure: { ...socket, ssl: true }, says: WATCHING },
-  oracle: { plain: socket, secure: { ...socket, ssl: true }, says: NEITHER },
+  oracle: { plain: socket, secure: { ...socket, ssl: true }, says: TAMPERING },
   hive: { plain: socket, secure: { ...socket, ssl: true }, says: WATCHING },
   impala: { plain: { host: '0.0.0.0', port: 1, auth: 'nosasl' }, secure: { host: '0.0.0.0', port: 1, auth: 'nosasl', ssl: true }, says: NEITHER },
   teradata: {
@@ -92,10 +93,28 @@ describe('a database connection without TLS', () => {
     expect(message.includes('tlsCaFile')).toBe(providers.find((p) => p.engine === engine)!.tlsSettings?.includes('tlsCaFile') ?? false);
   });
 
+  // Windows authentication can't be configured off Windows, so its risk is asked directly.
+  it('says SQL Server exposes a login to anyone watching, and no password with Windows authentication', () => {
+    expect(credentialRisk({ auth: 'windows' })).toBe('neither');
+    for (const auth of ['sql', undefined] as const) expect(credentialRisk({ auth })).toBe('watching');
+  });
+
+  it("isn't silenced or misdirected by a baseUrl, which only Teradata uses", () => {
+    for (const baseUrl of ['https://teradata.imagile.dev', 'http://localhost:1080']) {
+      const message = insecureWarning(make({ baseUrl }), 'tampering')!.message;
+      expect(message).toContain('reaches db.imagile.dev:3306');
+      expect(message).toContain('"ssl": true');
+    }
+  });
+
+  it("reads a PostgreSQL host starting with / as a socket on this machine", () => {
+    expect(insecureWarning(make({ engine: 'postgres', host: '/var/run/postgresql' }), 'tampering')).toBeUndefined();
+  });
+
   it('treats ssl false as off, and a server on this machine as no network to cross', () => {
     expect(insecureWarning(make({ ssl: false }), 'watching')).toBeDefined();
     for (const host of ['localhost', '127.0.0.1', '127.1.2.3', '::1', '[::1]']) expect(insecureWarning(make({ host }), 'watching'), host).toBeUndefined();
-    expect(insecureWarning(make({ host: undefined, baseUrl: 'http://[::1]:1080' }), 'watching')).toBeUndefined();
+    expect(insecureWarning(make({ engine: 'teradata', host: undefined, baseUrl: 'http://[::1]:1080' }), 'watching')).toBeUndefined();
     for (const host of ['localhost.imagile.dev', '127.0.0.1.imagile.dev', '10.0.0.1']) expect(insecureWarning(make({ host }), 'watching'), host).toBeDefined();
   });
 });

@@ -147,7 +147,7 @@ type Mode = 'read' | 'write';
  */
 async function session<T>(conn: DbConnection, mode: Mode, call: DbCall, work: (client: OraConnection) => Promise<T>): Promise<T> {
   if (call.signal.aborted) throw call.signal.reason;
-  warnIfInsecure(conn, call, 'neither');
+  warnIfInsecure(conn, call, 'tampering');
   const connectString = connectDescriptor(conn);
   let client: OraConnection | undefined;
   const onAbort = () => {

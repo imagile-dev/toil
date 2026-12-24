@@ -525,17 +525,20 @@ able to tamper with it can change them. What it takes to get the password differ
 
 | Engine | The password or token | Turning TLS on at the server |
 |--------|-----------------------|------------------------------|
-| SQL Server | Readable by anyone watching. With `"auth": "windows"` it isn't sent. | [Encrypt connections](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/configure-sql-server-encryption) |
+| SQL Server | Readable by anyone watching. With `"auth": "windows"` it isn't sent. | [Encrypt connections](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/configure-sql-server-encryption), [on Linux](https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-encrypted-connections) |
 | Hive, Impala | Readable by anyone watching. With `"auth": "nosasl"` there is none. | [Hive](https://hive.apache.org/docs/latest/admin/setting-up-hiveserver2/), [Impala](https://impala.apache.org/docs/build/html/topics/impala_ssl.html) |
 | Teradata, over `http://` | Readable by anyone watching. | [Query Service guide](https://docs.teradata.com/r/Teradata-Query-Service-Installation-Configuration-and-Upgrade-Guide-for-Customers/February-2022), **HTTPS Connections** |
 | PostgreSQL | Recoverable by tampering: an impostor can ask for it in clear text. Readable by anyone watching if the server itself uses `password` authentication. | [Secure connections with SSL](https://www.postgresql.org/docs/current/ssl-tcp.html) |
 | MySQL, MariaDB | Recoverable by tampering: MySQL 8's default login (`caching_sha2_password`) encrypts it with a key the server hands over, and without TLS toil can't tell the server's key from an impostor's. An impostor can ask for that login at a MariaDB address too. | [MySQL](https://dev.mysql.com/doc/refman/8.4/en/using-encrypted-connections.html), [MariaDB](https://mariadb.com/docs/server/security/encryption/data-in-transit-encryption/securing-connections-for-client-and-server) |
-| Oracle | Never sent readable: it goes encrypted with a key derived from the password itself. | [Transport Layer Security](https://docs.oracle.com/en/database/oracle/oracle-database/26/dbseg/configuring-transport-layer-security-encryption.html) |
+| Oracle | Recoverable by tampering. | [Transport Layer Security](https://docs.oracle.com/en/database/oracle/oracle-database/26/dbseg/configuring-transport-layer-security-encryption.html) |
+
+Someone watching can also record a sign-in and try guesses against it offline, on any engine
+that doesn't send the password readable, so a weak password is at risk there too.
 
 Then, in toil, set `"ssl": true` on the connection, or `TOIL_CONN_<NAME>_SSL=true` (Oracle
 also needs `port` set to its TCPS port; Teradata takes an `https://` `baseUrl` instead). toil
-always verifies the certificate, so it must name the host. The certificate MySQL generates
-for itself doesn't. For one signed by a private CA, see the next section.
+always verifies the certificate, so it must name the host. A certificate MySQL, MariaDB
+or SQL Server generated for itself can't be verified. For one signed by a private CA, see the next section.
 
 ## Cloud and private CAs
 

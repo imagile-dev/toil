@@ -5,7 +5,7 @@ import { RequestTokenHandler } from 'tedious/lib/token/handler.js';
 import type { DoneInProcToken, DoneToken } from 'tedious/lib/token/token.js';
 import { ToilError } from '../../errors.js';
 import { trustedCertificates, type NetworkApis } from '../../network.js';
-import { warnIfInsecure } from '../insecure.js';
+import { warnIfInsecure, type CredentialRisk } from '../insecure.js';
 import type { ColumnInfo, DbCall, DbConnection, DbProvider, ForeignKeyInfo, IndexInfo, ResultColumn, RowSet, TableRef } from '../provider.js';
 import { tlsLabel, trustWithCaFile } from '../tls.js';
 import { notWindows, startSspi, type SspiExchange } from '../../../os/windows-sspi.js';
@@ -136,6 +136,11 @@ function windowsAuth(conn: Pick<DbConnection, 'auth'>): boolean {
   return conn.auth === 'windows';
 }
 
+/** A SQL Server login goes out scrambled with a fixed byte, which anyone can undo; Windows authentication sends no password. */
+export function credentialRisk(conn: Pick<DbConnection, 'auth'>): CredentialRisk {
+  return windowsAuth(conn) ? 'neither' : 'watching';
+}
+
 /** DOMAIN\user, or the user alone. */
 function accountName(conn: DbConnection): string {
   return conn.domain ? `${conn.domain}\\${conn.user}` : String(conn.user);
@@ -209,7 +214,7 @@ class Session {
  */
 async function session<T>(conn: DbConnection, mode: Mode, call: DbCall, work: (s: Session) => Promise<T>): Promise<T> {
   if (call.signal.aborted) throw call.signal.reason;
-  warnIfInsecure(conn, call, windowsAuth(conn) ? 'neither' : 'watching');
+  warnIfInsecure(conn, call, credentialRisk(conn));
   // The connection is built before the SSPI helper starts, so a constructor that throws leaves no process behind.
   const connection = new Connection(connectionConfig(conn, call.debug, undefined, call.protect));
   let exchange: SspiExchange | undefined;

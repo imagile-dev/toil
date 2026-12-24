@@ -105,7 +105,7 @@ export interface DbCall {
   signal: AbortSignal;
   debug: (message: string) => void;
   /** Adds an entry to meta.warnings, for what the caller should know about the connection itself. */
-  warn?: (warning: Warning) => void;
+  warn: (warning: Warning) => void;
   /** toil's own files (its config folder and the --config file), which a file named by a connection setting may never be (`tlsCaFile`). */
   protect?: readonly string[];
   /** The command's fetch, bound to `signal`. */

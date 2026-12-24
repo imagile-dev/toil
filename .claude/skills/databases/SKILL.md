@@ -106,7 +106,11 @@ one they got.
   the site's Databases group. An engine reached over HTTP sends through `call.fetch`
   and core's `restResponse`, never a fetch of its own, and sends what must go out
   after an abort (a server-side cancel, closing a session) through
-  `call.cleanupFetch`, each request with a timeout of its own.
+  `call.cleanupFetch`, each request with a timeout of its own. Its session calls
+  `warnIfInsecure` before connecting (`src/core/db/insecure.ts`), saying what an
+  unencrypted sign-in exposes, read from the driver's code, with its steps for turning
+  TLS on in `SERVER`, a row under `db.md`'s **Connections without TLS** and a case in
+  `test/db/insecure.test.ts`.
 - **Cancellation:** a provider passes `call.signal` to its driver. Hive and Impala send
   CancelOperation on a second connection as well as the call's own
   (`src/core/db/hive/index.ts`), because HiveServer2 answers one request per connection
