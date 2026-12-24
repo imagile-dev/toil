@@ -518,7 +518,8 @@ toil connects without TLS when that is how the connection is set up, and says so
 call that connects to a server on another machine carries a `DB_CONNECTION_INSECURE`
 warning in `meta.warnings`, failed calls included. **Tell the user when you see it**, and pass
 on its two steps for turning TLS on. There is no warning when the server is this machine
-(`localhost`, `127.x.x.x` or `::1`), or for SQLite, which is a file.
+(`localhost`, `127.x.x.x`, `::1`, or a PostgreSQL socket folder, a `host`
+starting with `/`), or for SQLite, which is a file.
 
 Without TLS, anyone able to watch the network can read every query and result, and anyone
 able to tamper with it can change them. What it takes to get the password differs:
