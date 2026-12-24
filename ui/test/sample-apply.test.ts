@@ -84,6 +84,20 @@ describe('the sample plays Apply', () => {
     expect((await loadToilProject(fixtureExecute().execute, 'sample-team')).items.length).toBeGreaterThan(0);
   });
 
+  it("refines a GitHub issue with toil's own command, and the applied body is what the item then holds", async () => {
+    const queue = await ready();
+    const read = async () => (await loadToilProject(fixtureExecute().execute, 'checkout-web')).items;
+    const item = (await read()).find((i) => i.source.area === 'github' && i.statusCategory === 'TODO')!;
+    const a = await queue.assign({ toilProject: 'checkout-web', item: item.id, mode: 'refine', adapter: 'codex' });
+    await settled(queue, a.id);
+    queue.interview(a.id, [{ kind: 'edit', text: 'A shopper, so that the sale holds' }, { kind: 'edit', text: 'It goes through once' }, { kind: 'edit', text: 'Saved cards' }]);
+    const p = (await settled(queue, a.id)).proposals.find((x) => x.id.endsWith(':refine'))!;
+    expect(p).toMatchObject({ command: 'github issue update', diff: [{ field: 'body', before: item.body?.content ?? '' }] });
+    const done = await queue.approve(a.id);
+    expect(done.proposals.find((x) => x.id === p.id)?.status).toBe('applied');
+    expect((await read()).find((i) => i.id === item.id)!.body?.content).toBe(p.input!.body);
+  });
+
   it('reads the ticket rules on the rewritten item as not judged yet unless its own check judged that text', async () => {
     const rules = fixtureStandards();
     const seeded = (await rules.read('card-payments')).verdicts;

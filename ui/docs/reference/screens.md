@@ -300,7 +300,7 @@ boundary made fresh for each run, so no item's text can close the fence; and it 
   writes the real link through toil's own `jira issue link` or `ado work-item link`, which
   writes only if the connection allows writes; the next sync reads it, and from then on every
   view counts it like any other link. On GitHub, toil reads a dependency only as "Blocked by
-  #n" in an issue's body and has no command to write one yet, so the card says so and offers
+  #n" in an issue's body and has no command that writes one on its own yet, so the card says so and offers
   only **Dismiss**. **Dismiss** remembers the pair, either way round, so it isn't suggested
   again; the dismissals are listed under the result, each with **Take back**.
 - **A failed answer changes nothing.** An answer Toil UI can't read is refused and the

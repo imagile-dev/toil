@@ -47,9 +47,14 @@ What the agent decided by default:
 - **A rewrite's check holds only for the rule text it read** (`ruleRev`). A reworded rule is judged again.
 - **"Verified" is about the last build only,** by when each ended, and the commit is refused when its
   message differs from the one the card showed.
-- **A rewrite toil can't write stops for the person** (`byHand`), even on the one yes. toil has no
-  command that edits a GitHub issue's text, and approving unseen would agree to the old text while
-  the new one sat in Toil UI. Found by a live run.
+- **A rewrite with no toil command stops for the person** (`byHand`), even on the one yes: approving
+  unseen would agree to the old text while the new one sat in Toil UI. Found by a live run on GitHub,
+  which had no command that edits an issue's text.
+- **toil gained `github issue update`, `link` and `unlink`** for it (additive; the maintainer asked for
+  them). `update` sets the four fields no other command does (title, body, milestone, type) and takes
+  `--if-unchanged-since`. A milestone or type GitHub ignores is a warning, not a silent success.
+  `link` makes a sub-issue only and has no `--type`: GitHub's blocked-by dependencies would be links
+  toil can't read back yet (#666). `unlink` sends a `DELETE`, so it is CLI only.
 - **Known limit: editing the story in the tracker after approval doesn't take the approval back.** A
   tracker hands text back formatted differently from how it was sent, so comparing the two would
   report edits nobody made. The rules are judged again on an edited story; the approval is not.

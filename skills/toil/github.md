@@ -35,7 +35,7 @@ What each group of commands needs from the token:
 | Commands | Fine-grained token | Classic token |
 |----------|--------------------|---------------|
 | `issue list`, `issue search`, `issue get`, `issue history`, `milestone list` | Issues: read, on the repository | `repo` (`public_repo` for public repositories only) |
-| `issue close`, `issue reopen` | Issues: read and write, on the repository | `repo` (`public_repo` for public repositories only) |
+| `issue update`, `issue close`, `issue reopen`, `issue link`, `issue unlink` | Issues: read and write, on the repository | `repo` (`public_repo` for public repositories only) |
 | `repo file` | Contents: read, on the repository | `repo` (`public_repo` for public repositories only) |
 | `project list`, `project fields`, `project items` | Projects: read, under the organization's permissions. A fine-grained token can't read a user's own projects | `read:project` (plus `repo` to see items from private repositories) |
 | `project status`, `project add` | Projects: read and write, under the organization's permissions (organization projects only) | `project` (plus `repo` to reach an item in a private repository) |
@@ -131,7 +131,7 @@ path with underscores (`github_pr_get`, `github_commit_checks`). Numbers (`<numb
 `<comment-id>`, `--line`) are read as whole numbers from the start of the text, so
 `12abc` is 12. Write commands need `writes` on the connection and `--allow-write`. The
 deletes (`pr delete-comment`, `pr delete-review-comment`, `issue unlabel`,
-`pr remove-reviewers`, `issue unassign`) run on the CLI only and are never MCP tools.
+`issue unassign`, `issue unlink`, `pr remove-reviewers`) run on the CLI only and are never MCP tools.
 Owner, repo, labels and refs go into request paths as typed; a value that would make a
 `.` or `..` path segment is refused with `INVALID_INPUT`.
 
@@ -144,6 +144,16 @@ Owner, repo, labels and refs go into request paths as typed; a value that would 
   has them.
   - `issue create` (`--title`, `--body` or `--body-file <path>` with `-` for stdin,
     repeatable `--label` and `--assignee`).
+  - `issue update <number>` (a write: `--title`, `--body` or `--body-file <path>` with `-` for stdin,
+    `--milestone <number>`, `--type <name>`; `none` takes a milestone or type off). It sends
+    only what you pass, in one `PATCH`, and returns the issue. The body is replaced whole, so
+    read it first and pass its `updated_at` as `--if-unchanged-since`. GitHub ignores a
+    milestone or type from a user who can't push to the repository and still answers 200;
+    toil then warns `GITHUB_FIELD_IGNORED`.
+  - `issue link <number> --target <issue>` (a write) makes the target a sub-issue of
+    `<number>`, and `issue unlink` takes it off again (CLI only; both issues stay). The
+    target is a number in the same repository, or `owner/repo#number` for one under the same
+    owner. GitHub refuses a target that already has a parent. Both return `{ parent, subIssue, linked }`.
   - `issue list` (`--state open|closed|all`, default `open`; repeatable `--label`, all
     of which must match; `--assignee`, `--type` with `none` or `*` too; `--sort
     created|updated|comments`, `--direction asc|desc`; `--updated-since <iso>`,
@@ -263,6 +273,8 @@ pass `--author` and the date filters, `--updated-since` included.
 ```bash
 toil github issue list --state all --sort updated --direction asc --updated-since 2025-01-31T00:00:00Z --limit 100
 toil github issue get 9 10 --sub-issues
+toil github issue update 9 --body-file story.md --if-unchanged-since 2026-11-19T10:15:00Z --allow-write
+toil github issue link 9 --target 10 --allow-write
 toil github --owner imagile project items 3
 toil github --owner imagile --repo toil-probe project status 3 9 --to "In Progress" --allow-write
 toil github project status --item PVTI_abc12345 --to Done --allow-write
@@ -303,11 +315,11 @@ toil github issue search --query "repo:imagile/payments-web is:open assignee:@me
 ```
 
 Then ask the person, as `core.md`, **Ticket the work**, says: attach the work to a
-match (nothing is written), create a sub-task under it, or create a new ticket. toil
-has no sub-issue command, so a sub-task is a new issue that names its parent in the
-body (`Part of #12`); a new ticket is
-`toil github issue create --title "<text>" --allow-write`, in the repository the
-toil project names. Both are writes, made only on the person's yes.
+match (nothing is written), create a sub-task under it, or create a new ticket. A
+new ticket is `toil github issue create --title "<text>" --allow-write`, in the repository
+the toil project names. A sub-task is a new ticket too, then
+`toil github issue link <parent> --target <new number> --allow-write`. All are writes,
+made only on the person's yes.
 
 ## Checking a toil project
 

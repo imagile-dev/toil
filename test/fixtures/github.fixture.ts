@@ -58,6 +58,17 @@ export const issue = (number = 9) => ({
   updated_at: '2025-01-15T10:00:00Z',
 });
 
+/** Issue 9 after a PATCH, for issue close, reopen and update. */
+const patched = (sent: Record<string, unknown>) => ({
+  ...issue(9),
+  ...('title' in sent ? { title: sent.title } : {}),
+  ...('body' in sent ? { body: sent.body } : {}),
+  ...('type' in sent ? { type: sent.type === null ? null : { ...issue(9).type, name: sent.type } } : {}),
+  ...('milestone' in sent ? { milestone: sent.milestone === null ? null : { number: sent.milestone, title: 'v1.0', state: 'open', due_on: null } } : {}),
+  ...(sent.state === 'closed' ? { state: 'closed', state_reason: sent.state_reason ?? 'completed', closed_at: '2025-01-17T10:00:00Z' } : {}),
+  ...(sent.state === 'open' ? { state_reason: 'reopened' } : {}),
+});
+
 /** What the issues endpoint mixes in for a pull request: an issue with a pull_request key. */
 export const prAsIssue = (number = 7) => ({ ...issue(number), title: 'Add the probe', type: null, pull_request: { url: `${API}/repos/imagile/toil-probe/pulls/${number}`, html_url: `${GHE}/imagile/toil-probe/pull/${number}` } });
 
@@ -248,8 +259,11 @@ const routes: Route[] = [
   // issue categorize: the label is there, and GitHub answers an added label with the issue's labels as a bare array.
   { path: `${REPO}/labels/ktlo`, respond: { json: label('ktlo', 3) } },
   { method: 'POST', path: `${REPO}/issues/9/labels`, respond: { json: [label('bug'), label('ktlo', 3)] } },
-  // issue close and reopen: GitHub answers the PATCH with the issue in the state asked for (written from the docs, not captured live).
-  { method: 'PATCH', path: `${REPO}/issues/9`, respond: (request) => ({ json: request.body?.includes('"closed"') ? { ...issue(9), state: 'closed', state_reason: request.body.includes('not_planned') ? 'not_planned' : 'completed', closed_at: '2025-01-17T10:00:00Z' } : { ...issue(9), state_reason: 'reopened' } }) },
+  // issue close, reopen and update: GitHub answers the PATCH with the issue as it now is (written from the docs, not captured live).
+  { method: 'PATCH', path: `${REPO}/issues/9`, respond: (request) => ({ json: patched(JSON.parse(request.body ?? '{}') as Record<string, unknown>) }) },
+  // issue link and unlink: GitHub answers with the parent issue, which toil doesn't pass on.
+  { method: 'POST', path: `${REPO}/issues/9/sub_issues`, respond: { status: 201, json: issue(9) } },
+  { method: 'DELETE', path: `${REPO}/issues/9/sub_issue`, respond: { json: issue(9) } },
   { method: 'POST', path: `${REPO}/issues/7/assignees`, respond: { status: 201, json: issue(7) } },
   { method: 'DELETE', path: `${REPO}/issues/7/assignees`, respond: { json: issue(7) } },
   { method: 'POST', path: '/api/graphql', respond: (request) => ({ json: graphql(request.body) }) },

@@ -598,7 +598,7 @@ export function storyApproved(runs: readonly Assignment[]): boolean {
   return Boolean(said && (said.approved || rewriteOf(said)?.status === 'applied'));
 }
 
-/** A change to the item toil has no command for (it can't edit a GitHub issue's text), so only a person can put it there. */
+/** A change to the item the agent gave no toil command for, or none that fits, so only a person can put it there. */
 export const byHand = (p: Pick<AssignedProposal, 'id' | 'command'>): boolean => !p.command && !p.id.endsWith(':plan');
 
 /** Whether Plan is next and waits only for the story to be approved. */

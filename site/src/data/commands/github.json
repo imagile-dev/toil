@@ -130,6 +130,53 @@
     ]
   },
   {
+    "name": "issue update",
+    "tool": "github_issue_update",
+    "description": "Change an issue's title, body, milestone or type (a pull request's number changes the pull request)",
+    "writes": true,
+    "connection": true,
+    "flags": [
+      "<number>",
+      "--title <title>",
+      "--body <body>",
+      "--body-file <path>",
+      "--milestone <number>",
+      "--type <name>",
+      "--if-unchanged-since <instant>",
+      "--owner <owner>",
+      "--repo <repo>",
+      "--allow-write"
+    ]
+  },
+  {
+    "name": "issue link",
+    "tool": "github_issue_link",
+    "description": "Make one issue a sub-issue of another",
+    "writes": true,
+    "connection": true,
+    "flags": [
+      "<number>",
+      "--target <issue>",
+      "--owner <owner>",
+      "--repo <repo>",
+      "--allow-write"
+    ]
+  },
+  {
+    "name": "issue unlink",
+    "tool": null,
+    "description": "Take a sub-issue off its parent issue; both issues stay",
+    "writes": true,
+    "connection": true,
+    "flags": [
+      "<number>",
+      "--target <issue>",
+      "--owner <owner>",
+      "--repo <repo>",
+      "--allow-write"
+    ]
+  },
+  {
     "name": "issue categorize",
     "tool": "github_issue_categorize",
     "description": "Apply a classification plan: label issues and pull requests with their category, and set a project field",

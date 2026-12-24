@@ -10,8 +10,8 @@
  * A call it has no answer for gets the envelope a real refusal would be
  * (`ok: false`, a message and a fix), never a throw, and so does any call that
  * isn't read-only, but two kinds of write: the refinement label's
- * (`LABEL_WRITES`), and a proposal's `jira issue update`, which the sample keeps
- * and lays over every Jira search after it (fixtures/sample-writes.ts). Every call is recorded, which is how
+ * (`LABEL_WRITES`), and a proposal's `jira issue update` or `github issue update`, which the sample keeps
+ * and lays over every read of those items after it (fixtures/sample-writes.ts). Every call is recorded, which is how
  * the tests know each panel asked only for what it shows. It returns exactly
  * what it was told to, a property the vendor demos never quite managed.
  */
@@ -213,7 +213,7 @@ export function fixtureExecute(canned: Canned[] = CANNED, writes: Canned[] = LAB
       : options.readOnly !== true
       ? refusal(command, 'WRITE_DISABLED', `The preview answers read-only calls only, and this ${command} call didn't pass readOnly.`, 'Pass { readOnly: true }, as every Toil UI call does.')
       : hit
-        ? envelope(command === 'jira issue search' ? { ...hit, data: withSampleWrites(input.toilProject, hit.data) } : hit)
+        ? envelope(command === 'jira issue search' || command === 'github issue get' ? { ...hit, data: withSampleWrites(input.toilProject, hit.data) } : hit)
         : noAnswer(command, input);
     calls.push({ command, input, ok: result.ok, error: result.ok ? null : `${result.error.message} ${result.error.fix ?? ''}`.trim() });
     // A real call takes a moment; so does this one, so loading states render.

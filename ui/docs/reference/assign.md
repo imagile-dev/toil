@@ -242,8 +242,9 @@ request would open.
   Implement, and the start screen says so. While a refined story waits to be approved, neither
   can start; dismiss it to go on with the item as it was. Editing the item in the tracker after
   that doesn't take the approval back: refine it again where the change matters.
-- **Where toil can't write the story**, a GitHub issue's text today, the change is yours to put
-  there: Refine shows it, and stops for you even when it was to go straight on.
+- **Jira, Azure DevOps and GitHub stories are written alike.** Where an agent gives a change with
+  no toil command that fits it, the change is yours to put in the tracker: Refine shows it, and
+  stops for you even when it was to go straight on.
 - **Straight on after Refine skips that stop.** The story is written to the tracker without you
   seeing it first, and the start screen says exactly that before you press Start.
 - **Verify sends a problem back.** Where you let Implement go straight on to Verify, a Verify that

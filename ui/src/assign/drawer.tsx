@@ -980,7 +980,7 @@ function Loaded({
             <h3 id="agent-approve">{WORDS.toApprove}</h3>
             <p className="note">
               {open.length > 0
-                ? `toil can't write this change to ${tracker}, so put it there yourself if you want it. Approving takes the story as ${tracker} has it, and`
+                ? `The agent gave no toil command for this change, so put it in ${tracker} yourself if you want it. Approving takes the story as ${tracker} has it, and`
                 : `${rewrite ? "You dismissed the rewrite" : "The agent changed nothing"}, so the story stays as it is in ${tracker}. Approving it`}{" "}
               starts {stepsNamed(a.then!.slice(0, 1), (m) => modeInfo(m, plain.on).label)}.
             </p>

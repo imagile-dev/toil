@@ -813,7 +813,7 @@ export class AssignmentQueue {
       else if (missed.length) why = `It misses ${missed.length === 1 ? 'a ticket rule' : `${missed.length} ticket rules`}: ${missed.map((v) => `"${v.name}"`).join(', ')}.`;
     }
     // Approving now would agree to the old text, with the new one nowhere but here.
-    if (!why && !rewriteOf(r) && r.proposals.some((p) => p.item === r.item && pending(p) && byHand(p))) why = `toil can't write this change to ${trackerName(this.item(r.toilProject, r.item).source.area)}, so it is yours to put there.`;
+    if (!why && !rewriteOf(r) && r.proposals.some((p) => p.item === r.item && pending(p) && byHand(p))) why = `The agent gave no toil command for this change, so it is yours to put in ${trackerName(this.item(r.toilProject, r.item).source.area)}.`;
     // Someone changed it, stopped it or approved it while it was checked: that press decides.
     if (r.approved || r.state === 'queued' || r.state === 'working' || !r.consent?.covers?.includes('story')) return;
     if (!why) {

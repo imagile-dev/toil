@@ -171,7 +171,7 @@ describe('the queue holds Plan and Implement to them', () => {
     const a = await h.queue.assign({ ...at, mode: 'refine', then: ['plan'], consent: true, autoApprove: true });
     await h.tick();
     await h.end({ proposals: [{ ...(REWRITE as object), command: null, input: null, diff: [], note: 'As a payer, I can pay.' }] });
-    expect(h.queue.get(a.id)).toMatchObject({ state: 'needs-you', held: { why: expect.stringContaining("toil can't write this change to Jira") } });
+    expect(h.queue.get(a.id)).toMatchObject({ state: 'needs-you', held: { why: expect.stringContaining("so it is yours to put in Jira") } });
     expect(h.queue.get(a.id).approved).toBeUndefined();
     expect(h.queue.all()).toHaveLength(1);
     await h.queue.approve(a.id);
