@@ -84,7 +84,7 @@ export function connectionOptions(conn: DbConnection, database: string | null = 
 const LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|::1|\[::1\])$/i;
 
 /**
- * The warning a connection without TLS carries on every call, or undefined
+ * The warning every call that connects without TLS carries, or undefined
  * when there is TLS or no network to cross. It doesn't wait for the key to be
  * fetched: a server someone is impersonating can ask for that login at any
  * time, MariaDB's address included, and by then the password is gone. The
@@ -95,7 +95,7 @@ export function insecureWarning(conn: DbConnection): Warning | undefined {
   return {
     code: 'DB_CONNECTION_INSECURE',
     message:
-      `INSECURE: connection ${conn.name} reaches ${conn.host}:${conn.port ?? DEFAULT_PORT} without TLS. Anyone able to tamper with the network in between can recover this account's password, and can read or change every query and result. ` +
+      `INSECURE: connection ${conn.name} reaches ${conn.host}:${conn.port ?? DEFAULT_PORT} without TLS. Anyone able to watch the network in between can read every query and result, and anyone able to tamper with it can change them and recover this account's password. ` +
       `Set "ssl": true on connection ${conn.name}, with "tlsCaFile" if a private CA signed the server's certificate. Until then, use it only on a network you trust.`,
   };
 }
