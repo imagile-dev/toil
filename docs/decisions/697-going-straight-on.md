@@ -47,6 +47,9 @@ What the agent decided by default:
 - **A rewrite's check holds only for the rule text it read** (`ruleRev`). A reworded rule is judged again.
 - **"Verified" is about the last build only,** by when each ended, and the commit is refused when its
   message differs from the one the card showed.
+- **A rewrite toil can't write stops for the person** (`byHand`), even on the one yes. toil has no
+  command that edits a GitHub issue's text, and approving unseen would agree to the old text while
+  the new one sat in Toil UI. Found by a live run.
 - **Known limit: editing the story in the tracker after approval doesn't take the approval back.** A
   tracker hands text back formatted differently from how it was sent, so comparing the two would
   report edits nobody made. The rules are judged again on an edited story; the approval is not.

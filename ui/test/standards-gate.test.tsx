@@ -166,6 +166,20 @@ describe('the queue holds Plan and Implement to them', () => {
     expect(h.applied).toEqual([]);
   });
 
+  it('stops for the person where toil has no command for the rewrite, and their approval then goes on', async () => {
+    const h = harness({});
+    const a = await h.queue.assign({ ...at, mode: 'refine', then: ['plan'], consent: true, autoApprove: true });
+    await h.tick();
+    await h.end({ proposals: [{ ...(REWRITE as object), command: null, input: null, diff: [], note: 'As a payer, I can pay.' }] });
+    expect(h.queue.get(a.id)).toMatchObject({ state: 'needs-you', held: { why: expect.stringContaining("toil can't write this change to Jira") } });
+    expect(h.queue.get(a.id).approved).toBeUndefined();
+    expect(h.queue.all()).toHaveLength(1);
+    await h.queue.approve(a.id);
+    await h.tick();
+    expect(h.queue.get(a.id)).toMatchObject({ state: 'done', approved: { how: 'read' } });
+    expect(h.queue.all().map((x) => x.mode)).toContain('plan');
+  });
+
   it('ends a Refine whose rewrite was dismissed: nothing is approved, and nothing waits', async () => {
     const h = harness({});
     const a = await h.queue.assign({ ...at, mode: 'refine' });

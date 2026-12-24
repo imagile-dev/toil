@@ -42,6 +42,7 @@ import {
   ADAPTER_NAME,
   awaitsApproval,
   storyApproved,
+  byHand,
   commitMessage,
   evidenceOf,
   type Approval,
@@ -811,6 +812,8 @@ export class AssignmentQueue {
       if (c?.state === 'failed') why = `It couldn't be checked against the ticket rules. ${c.message ?? ''}`.trim();
       else if (missed.length) why = `It misses ${missed.length === 1 ? 'a ticket rule' : `${missed.length} ticket rules`}: ${missed.map((v) => `"${v.name}"`).join(', ')}.`;
     }
+    // Approving now would agree to the old text, with the new one nowhere but here.
+    if (!why && !rewriteOf(r) && r.proposals.some((p) => p.item === r.item && pending(p) && byHand(p))) why = `toil can't write this change to ${trackerName(this.item(r.toilProject, r.item).source.area)}, so it is yours to put there.`;
     // Someone changed it, stopped it or approved it while it was checked: that press decides.
     if (r.approved || r.state === 'queued' || r.state === 'working' || !r.consent?.covers?.includes('story')) return;
     if (!why) {
@@ -1097,6 +1100,7 @@ export class AssignmentQueue {
     const fields = Object.entries(p.input ?? {})
       .filter(([, v]) => v !== null && v !== undefined && v !== '')
       .map(([k, v]) => `${k}:\n${typeof v === 'string' ? v : JSON.stringify(v, null, 2)}`);
+    if (!fields.length && p.note) fields.push(p.note);
     return [`${p.status === 'applied' ? 'Applied' : 'Proposed, not applied yet'}: ${p.title}`, ...fields].join('\n\n');
   }
 

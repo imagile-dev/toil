@@ -98,6 +98,7 @@ import {
   stepsNamed,
   worksInCode,
   writesPlan,
+  byHand,
   awaitsApproval,
   isStory,
   storyWaits,
@@ -974,11 +975,14 @@ function Loaded({
         )}
 
         {/* Nothing was rewritten, or the rewrite was dismissed: the story it has is what the person approves. */}
-        {awaitsApproval(a) && a.state === "needs-you" && !asks && open.length === 0 && api.approve && (
+        {awaitsApproval(a) && a.state === "needs-you" && !asks && open.every(byHand) && api.approve && (
           <section className="agent-part" aria-labelledby="agent-approve" data-agent-approve="">
             <h3 id="agent-approve">{WORDS.toApprove}</h3>
             <p className="note">
-              {rewrite ? "You dismissed the rewrite, so the story stays as it is" : "The agent changed nothing, so the story stays as it is"} in {tracker}. Approving it starts {stepsNamed(a.then!.slice(0, 1), (m) => modeInfo(m, plain.on).label)}.
+              {open.length > 0
+                ? `toil can't write this change to ${tracker}, so put it there yourself if you want it. Approving takes the story as ${tracker} has it, and`
+                : `${rewrite ? "You dismissed the rewrite" : "The agent changed nothing"}, so the story stays as it is in ${tracker}. Approving it`}{" "}
+              starts {stepsNamed(a.then!.slice(0, 1), (m) => modeInfo(m, plain.on).label)}.
             </p>
             <div className="assign-actions">
               <Button className="btn btn--accent" onPress={() => act("approve", "Story approved.", () => api.approve!(a.id))} isDisabled={busy} data-approve="">

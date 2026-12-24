@@ -598,6 +598,9 @@ export function storyApproved(runs: readonly Assignment[]): boolean {
   return Boolean(said && (said.approved || rewriteOf(said)?.status === 'applied'));
 }
 
+/** A change to the item toil has no command for (it can't edit a GitHub issue's text), so only a person can put it there. */
+export const byHand = (p: Pick<AssignedProposal, 'id' | 'command'>): boolean => !p.command && !p.id.endsWith(':plan');
+
 /** Whether Plan is next and waits only for the story to be approved. */
 export const awaitsApproval = (a: Partial<Pick<Assignment, 'mode' | 'then' | 'approved'>>): boolean => isStory(a) && a.then?.[0] === 'plan' && !a.approved;
 
@@ -1097,7 +1100,8 @@ export function settledState(a: Pick<Assignment, 'proposals' | 'questions' | 'st
   // A question the run stopped on waits for its answer (#697).
   if (a.ask && !a.ask.answer) return 'needs-you';
   if (a.interview && !a.interview.answers) return 'needs-you';
-  if (a.proposals.some(pending)) return 'needs-you';
+  // A change only a person can make was read as they approved the story; nothing here can tell whether they made it.
+  if (a.proposals.some((p) => pending(p) && !(a.approved && byHand(p)))) return 'needs-you';
   // Nothing was rewritten, or the rewrite was dismissed, and Plan waits for the story to be approved as it is.
   if (awaitsApproval(a)) return 'needs-you';
   return a.questions.length && !a.proposals.some((p) => p.status === 'applied') ? 'needs-you' : 'done';
