@@ -148,11 +148,11 @@ describe('the rule rows on an item (#657)', () => {
     expect(command.querySelector('summary')!.textContent).toBe('Show the command');
     expect(card.querySelector('.failure')).toBeNull();
     expect(command.querySelector('[data-command-advice]')?.className ?? 'note').toBe('note');
-    expect(within(card).getByRole('button', { name: /^Apply/ })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: /^Approve the story/ })).toBeTruthy();
     // The proposals lead, above the questions, with what the agent said folded under both while they wait; they name the item's own tracker; the agent's paragraph isn't repeated under Apply.
     const sections = [...document.querySelectorAll('#assign-proposals, #assign-questions, [data-agent-report-fold]')].map((h) => h.id || 'said');
     expect(sections).toEqual(['assign-proposals', 'assign-questions', 'said']);
-    expect(document.querySelector('section.proposals [data-proposals-lede]')!.textContent).toContain('Nothing changes in Jira until you press Apply.');
+    expect(document.querySelector('section.proposals [data-proposals-lede]')!.textContent).toContain('Approving writes it to Jira.');
     expect(card.querySelector('.proposal-reason')).toBeNull();
     const saidFold = document.querySelector<HTMLDetailsElement>('[data-agent-report-fold]')!;
     expect(saidFold.open).toBe(false);
@@ -191,13 +191,13 @@ describe('the rule rows on an item (#657)', () => {
     expect(screen.queryByRole('button', { name: 'Mark reviewed' })).toBeNull();
     expect(document.querySelector('section[aria-labelledby="assign-questions"] p.note')?.textContent ?? 'Answer these in Jira, then ask for a new rewrite.').toBe('Answer these in Jira, then ask for a new rewrite.');
 
-    await userEvent.click(within(card).getByRole('button', { name: /^Apply/ }));
+    await userEvent.click(within(card).getByRole('button', { name: /^Approve the story/ }));
     const said = await waitFor(() => {
       const p = card.querySelector('[data-writes-off]');
       if (!p) throw new Error('not yet');
       return p;
     });
-    expect(said.textContent).toBe('Not applied. Writes to Jira are off on this computer, so nothing changed. Turn writes on for the corp-jira connection, then press Apply again.');
+    expect(said.textContent).toBe('Not applied. Writes to Jira are off on this computer, so nothing changed. Turn writes on for the corp-jira connection, then press it again.');
     const details = card.querySelector<HTMLDetailsElement>('details[data-outcome-details]')!;
     expect(details.open).toBe(false);
     expect(details.querySelector('summary')!.textContent).toBe('Details');
@@ -206,7 +206,7 @@ describe('the rule rows on an item (#657)', () => {
     // Refused, it is still unapplied, so still no Mark reviewed.
     expect(screen.queryByRole('button', { name: 'Mark reviewed' })).toBeNull();
 
-    await userEvent.click(within(card).getByRole('button', { name: /^Apply/ }));
+    await userEvent.click(within(card).getByRole('button', { name: /^Approve the story/ }));
     await waitFor(() => expect(within(card).getByRole('columnheader', { name: 'After' })).toBeTruthy());
     expect(within(card).getByRole('rowheader').textContent).toMatch(/\(was empty\)$/);
     expect(card.querySelector('.assign-before, [data-diff="del"].diff-line--del')).toBeNull();
@@ -259,6 +259,8 @@ describe("the Backlog's Rules section (#657)", () => {
     expect(repro.getAttribute('href')).toContain('rule=bug-repro');
     expect(repro.getAttribute('href')).not.toContain('rule=bug-repro%2F');
     expect(line.getAttribute('href')).toMatch(/^#\/project\/card-payments\/command-center\?rule=/);
+    // The figure counts started items as well, so the list it opens does.
+    expect(line.getAttribute('href')).toContain('show=started');
     await go(line.getAttribute('href')!);
     await waitFor(() => expect(document.querySelector('[data-rule-filter]')).not.toBeNull());
     expect(document.querySelector('[data-page-section="ready"]')!.getAttribute('aria-current')).toBe('page');

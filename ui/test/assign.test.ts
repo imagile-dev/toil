@@ -84,7 +84,7 @@ function harness(over: Partial<QueueOptions> = {}, results: Partial<RunResult> =
 describe('the assignment queue', () => {
   it('runs one at a time, oldest first, and settles in needs you while a proposal waits', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'investigate', adapter: 'claude' });
     expect(a.state).toBe('working');
     expect(b).toMatchObject({ state: 'queued', waiting: 'slot' });
@@ -104,7 +104,7 @@ describe('the assignment queue', () => {
 
   it('applies a proposal through the apply function, with the assignment, then settles done', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     const after = await h.queue.apply(a.id, 'p1');
@@ -117,7 +117,7 @@ describe('the assignment queue', () => {
   it('refuses to apply a rewrite that still holds a placeholder, and applies nothing (#657)', async () => {
     const gappy: Proposal = { id: 'p1', from: 'agent', item: 'corp-jira:PAY-107', title: 'Rewrite PAY-107', reason: 'r', command: 'jira issue update', input: { toilProject: 'card-payments', key: 'PAY-107', description: 'Open [GAP: which page], then pay.' }, note: null };
     const h = harness({}, { proposals: [gappy] });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     expect(proposalGaps(h.queue.get(a.id).proposals[0]!)).toEqual(['which page']);
@@ -131,7 +131,7 @@ describe('the assignment queue', () => {
     const gate = new Promise<void>((r) => (release = r));
     let calls = 0;
     const h = harness({ apply: async (_a, p) => (calls++, await gate, ok(p.command!)) });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     const first = h.queue.apply(a.id, 'p1');
@@ -144,7 +144,7 @@ describe('the assignment queue', () => {
 
   it("keeps a proposal toil refused open, saying toil's own reason, and dismissing it settles done", async () => {
     const h = harness({ apply: async (_a, p) => ({ ok: false, data: null, error: { code: 'WRITE_DISABLED', message: 'Writes are off on corp-jira.', fix: 'toil connections writes corp-jira on' }, meta: { command: p.command!, durationMs: 0, version: 't', contractVersion: 1 } }) as unknown as Envelope });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     const tried = await h.queue.apply(a.id, 'p1');
@@ -159,7 +159,7 @@ describe('the assignment queue', () => {
 
     it('is based on the item as the agent read it: its updated time goes with the Apply', async () => {
       const h = harness();
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
       h.runs[0]!.resolve(h.result());
       await h.tick();
       expect(h.queue.get(a.id).proposals[0]!.basedOn).toBe(item('corp-jira:PAY-107').updated);
@@ -175,7 +175,7 @@ describe('the assignment queue', () => {
         apply: async (_a, p) => (tries++ === 0 ? changed(p) : ok(p.command!)),
         reread: async (toilProject, id) => (reads.push(`${toilProject} ${id}`), fresh as never),
       });
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
       h.runs[0]!.resolve(h.result());
       await h.tick();
       const tried = await h.queue.apply(a.id, 'p1');
@@ -199,7 +199,7 @@ describe('the assignment queue', () => {
       let items = ITEMS;
       const other = item('corp-jira:PAY-102');
       const h = harness({ items: () => items }, { proposals: [{ id: 'p2', from: 'agent', item: other.id, title: 'Tidy PAY-102', reason: 'r', command: 'jira issue update', input: { key: 'PAY-102', summary: 'x' }, note: null }] });
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
       // A sync lands while the agent works, with someone's newer edit to PAY-102.
       items = ITEMS.map((i) => (i.id === other.id ? { ...i, updated: '2099-01-01T00:00:00.000Z' } : i));
       h.runs[0]!.resolve(h.result());
@@ -209,7 +209,7 @@ describe('the assignment queue', () => {
 
     it('stays refused when the item can\'t be read again, keeping its old basis, so a second Apply is refused too', async () => {
       const h = harness({ apply: async (_a, p) => changed(p), reread: async () => { throw new Error('corp-jira is unreachable.'); } });
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
       h.runs[0]!.resolve(h.result());
       await h.tick();
       const before = h.queue.get(a.id).proposals[0]!.basedOn;
@@ -221,7 +221,7 @@ describe('the assignment queue', () => {
       const fresh = { ...item('corp-jira:PAY-107'), updated: '2026-10-13T09:30:00.000Z' };
       const unsynced = () => ITEMS.map((i) => (i.id === 'corp-jira:PAY-107' ? { ...i, updated: null } : i));
       const h = harness({ items: unsynced, takes: () => true, reread: async () => fresh as never });
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
       h.runs[0]!.resolve(h.result());
       await h.tick();
       expect(h.queue.get(a.id).proposals[0]!.basedOn).toBeNull();
@@ -232,7 +232,7 @@ describe('the assignment queue', () => {
       expect(h.applied[0]!.proposal).toMatchObject({ basedOn: fresh.updated });
 
       const old = harness({ items: unsynced, takes: () => false });
-      const b = await old.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+      const b = await old.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
       old.runs[0]!.resolve(old.result());
       await old.tick();
       expect((await old.queue.apply(b.id, 'p1')).proposals[0]!.status).toBe('applied');
@@ -241,14 +241,14 @@ describe('the assignment queue', () => {
 
   it('fails a run at the time limit, saying so, and a run the runner stopped for its own reason the same way', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     expect(h.timers[0]!.ms).toBe(20 * 60_000);
     h.timers[0]!.fn();
     expect(h.runs[0]!.ctx.signal.aborted).toBe(true);
     h.runs[0]!.reject(new Error('aborted'));
     await h.tick();
     expect(h.queue.get(a.id)).toMatchObject({ state: 'failed', stop: { reason: 'time', message: 'Stopped at the time limit of 20 minutes, before the agent finished.' } });
-    const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'codex' });
+    const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', storyApproved: true, adapter: 'codex' });
     h.runs[1]!.reject(new RunStopped('error', 'Codex failed: not signed in.', 'Sign in.'));
     await h.tick();
     expect(h.queue.get(b.id)).toMatchObject({ state: 'failed', stop: { reason: 'error' } });
@@ -257,8 +257,8 @@ describe('the assignment queue', () => {
 
   it('stops a run on Stop, and takes a queued one off the queue', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
-    const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
+    const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', storyApproved: true, adapter: 'codex' });
     expect(h.queue.cancel(b.id)).toMatchObject({ state: 'failed', stop: { reason: 'cancelled' } });
     h.queue.cancel(a.id);
     expect(h.runs[0]!.ctx.signal.aborted).toBe(true);
@@ -290,25 +290,25 @@ describe('the assignment queue', () => {
     const h = harness();
     await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'deploy' as never, adapter: 'codex' })).rejects.toThrow(/isn't a step/);
     await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'deploy' as never, adapter: 'codex' })).rejects.toMatchObject({ fix: 'Choose refine, plan, implement, verify or investigate.' });
-    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'copilot' })).rejects.toThrow('Not installed.');
-    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'claude' })).rejects.toThrow('Claude cannot take implement mode.');
-    await expect(h.queue.assign({ toilProject: 'settlement', item: 'corp-ado:2304', mode: 'plan', adapter: 'codex' })).rejects.toThrow(/hasn't synced/);
-    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-1', mode: 'plan', adapter: 'codex' })).rejects.toBeInstanceOf(AssignError);
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'copilot' })).rejects.toThrow('Not installed.');
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', storyApproved: true, adapter: 'claude' })).rejects.toThrow('Claude cannot take implement mode.');
+    await expect(h.queue.assign({ toilProject: 'settlement', item: 'corp-ado:2304', mode: 'plan', storyApproved: true, adapter: 'codex' })).rejects.toThrow(/hasn't synced/);
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-1', mode: 'plan', storyApproved: true, adapter: 'codex' })).rejects.toBeInstanceOf(AssignError);
     // Implement runs the project's commands: off until the Toil project's switch is on, and then only with the press for this run (#697).
-    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex', consent: true })).rejects.toThrow(/that is off for card-payments/);
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', storyApproved: true, adapter: 'codex', consent: true })).rejects.toThrow(/that is off for card-payments/);
     const on = harness({ task: async () => ({ planStorage: null, sandbox: true, instructions: null, instructionsAt: null, storage: 'repo' }) });
-    await expect(on.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex' })).rejects.toThrow(/each run needs your yes first/);
-    const impl = await on.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex', consent: true });
+    await expect(on.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', storyApproved: true, adapter: 'codex' })).rejects.toThrow(/needs your yes first/);
+    const impl = await on.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', storyApproved: true, adapter: 'codex', consent: true });
     expect(impl).toMatchObject({ repo: 'payments-core', consent: { at: expect.any(String) } });
   });
 
   it('fails a run Toil UI lost when it stopped, and starts nothing while the settings are broken', async () => {
     const seed = harness();
-    const a = await seed.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await seed.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     const reopened = harness({ keeper: seed.keeper });
     expect(reopened.queue.get(a.id)).toMatchObject({ state: 'failed', stop: { reason: 'interrupted' } });
     const off = harness({ settings: () => ({ concurrent: 0, timeLimitMinutes: 20, problem: 'broken' }) });
-    const b = await off.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const b = await off.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     expect(b.state).toBe('queued');
     expect(off.runs).toHaveLength(0);
   });
@@ -317,7 +317,7 @@ describe('the assignment queue', () => {
 describe('an applied fix settles (#657, round 4)', () => {
   it('is done, not needs you, once every proposal is applied, even with a question left for the tracker', async () => {
     const h = harness({}, { questions: ['What context applies?'] });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     expect(h.queue.get(a.id).state).toBe('needs-you');
@@ -333,7 +333,7 @@ describe('an applied fix settles (#657, round 4)', () => {
 
   it('settles a record saved as needs you after its proposal was applied, when Toil UI starts again', async () => {
     const seed = harness({}, { questions: ['What context applies?'] });
-    const a = await seed.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await seed.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     seed.runs[0]!.resolve(seed.result());
     await seed.tick();
     // As an older Toil UI left it: the proposal applied, the questions holding it on needs you.
@@ -418,7 +418,7 @@ describe('placeholders in a rewrite (#657)', () => {
     expect(proposalGaps(row('See the [Todo list](https://example.com/todo) first.'))).toEqual([]);
     expect(proposalGaps({ diff: [{ field: 'description', before: 'Owner: [TBD]', after: 'Owner: [TBD]\nGiven a card When it is charged Then a receipt shows' }] })).toEqual([]);
     expect(proposalGaps({ diff: [{ field: 'description', before: 'Owner: [TBD]', after: 'Owner: [TBD]\nOpen [GAP: which page]' }] })).toEqual(['which page']);
-    expect(gapsText(['which page'], 'Jira')).toBe('This rewrite still has one gap to fill: which page. Applying it would write that placeholder into the item as it is, so Apply stays off. Answer the questions in Jira and ask for a new rewrite, or dismiss this one.');
+    expect(gapsText(['which page'], 'Jira')).toBe("This rewrite still has one gap to fill: which page. Applying it would write that placeholder into the item as it is, so it can't be approved yet. Answer the questions in Jira and ask for a new rewrite, or dismiss this one.");
   });
 });
 
@@ -474,7 +474,7 @@ describe('assignment files and settings', () => {
   it('keeps each assignment in its own file under the cache, and skips one it did not write', async () => {
     const dir = mkdtempSync(join(folder, 'data-'));
     const h = harness({ keeper: fileKeeper(dir) });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     const file = join(dir, 'cache', 'assignments', `${a.id}.json`);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ id: a.id, transcript: expect.any(Array) });
     writeFileSync(join(dir, 'cache', 'assignments', 'stray.json'), '{}');
@@ -585,7 +585,7 @@ describe('the assignment routes', () => {
       });
       const next = call(origin, '/api/assignments/events?since=latest');
       await new Promise((r) => setTimeout(r, 50));
-      await call(origin, '/api/assignments', { method: 'POST', headers: post, body: { toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' } });
+      await call(origin, '/api/assignments', { method: 'POST', headers: post, body: { toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'refine', adapter: 'codex' } });
       expect(JSON.parse((await next).body.split('\n')[0]!)).toMatchObject({ kind: 'created', item: 'corp-jira:PAY-103', itemTitle: expect.any(String), adapter: 'codex', stop: null, pending: 0, questions: 0 });
     } finally {
       await ui.close();
@@ -608,7 +608,7 @@ describe("every proposal the sample's assignments make", async () => {
 describe('a Toil project renamed (#342)', () => {
   it("moves its assignments to the new name, saying so in each transcript, and waits for a running one", async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'codex' });
     await h.tick();
     expect(h.queue.runningIn('card-payments')).toBe(true);
     expect(() => h.queue.renameToilProject('card-payments', 'payments-v2')).toThrow(/is under way/);
@@ -643,7 +643,7 @@ describe('the plain words on an assignment page (#657, round 3)', () => {
 
   it('turns a writes-off refusal into plain words naming the tracker and the connection, and leaves any other refusal as toil said it', () => {
     const off = { ok: false, code: 'WRITE_DISABLED', message: 'jira issue update changes data in jira, and writes are off for connection jira. To allow writes, set "writes": true on connection "jira" in your toil config (or TOIL_JIRA_WRITES=true), then pass --allow-write.' };
-    expect(writesOffText(off, 'Jira')).toBe('Not applied. Writes to Jira are off on this computer, so nothing changed. Turn writes on for the jira connection, then press Apply again.');
+    expect(writesOffText(off, 'Jira')).toBe('Not applied. Writes to Jira are off on this computer, so nothing changed. Turn writes on for the jira connection, then press it again.');
     // A record from before codes were kept reads the same.
     expect(writesOffText({ ok: false, message: off.message }, 'Jira')).toContain('Turn writes on for the jira connection');
     expect(writesOffText({ ok: false, code: 'WRITE_DISABLED', message: 'jira issue update changes data in jira, and connection jira was chosen by your toil project, not by you.' }, 'Jira')).toBeNull();

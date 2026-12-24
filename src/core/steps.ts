@@ -5,8 +5,14 @@ import type { PlanStorage } from './plans.js';
  * through Refine, Plan, Implement and Verify, whether Toil UI runs the step or
  * a coding agent follows toil's page for it. Where plans are kept, the project
  * instructions (how to build, test, lint and try the code out), how items are
- * refined and whether Refine goes on to plan, and the label that hands an item
- * back to a person.
+ * refined, the label that hands an item back to a person, and which steps go
+ * straight on to the next.
+ *
+ * Every step stops for a person unless they said otherwise: `refine.approveUnseen`,
+ * `plan.withImplement` and `implement.withVerify` each join one step to the
+ * next, in any combination (the maintainer's call, 2026-12-23). They say what
+ * a person prefers, never that they agreed: whoever starts a run that goes on
+ * into the code still gives one yes, as it starts, that covers all of it.
  *
  * The project instructions and the Refine guide reach an agent as its
  * instructions wherever the toil project comes from, a checked-in one
@@ -24,8 +30,12 @@ import type { PlanStorage } from './plans.js';
 export interface RefineStepSettings {
   /** How to interview, in a person's words. */
   guide?: string;
-  /** Whether Refine goes on to the plan in the same run; absent, it does. */
-  withPlan?: boolean;
+  /**
+   * Whether Refine goes straight on to the plan, its story written unseen and approved by the yes given at the start;
+   * absent, it stops for a person to approve the story. `withPlan`, its name before 2026-12-24, wrote nothing to a
+   * tracker, so a value saved under it is never read as this one.
+   */
+  approveUnseen?: boolean;
   /** The label that hands an item that needs a person back to its owner; absent, `to-refine`. */
   label?: string;
 }
@@ -38,14 +48,22 @@ export interface StepsSettings {
   /** When they were saved, ISO 8601. */
   instructionsAt?: string;
   refine?: RefineStepSettings;
+  plan?: {
+    /** Whether Plan goes straight on to Implement; absent, it stops for a person first. */
+    withImplement?: boolean;
+  };
+  implement?: {
+    /** Whether Implement goes straight on to Verify; absent, it stops for a person first. */
+    withVerify?: boolean;
+  };
 }
 
 /** The most project instructions a toil project keeps, in characters. */
 export const MAX_PROJECT_INSTRUCTIONS = 8000;
 /** The longest Refine guide a toil project keeps, in characters. */
 export const MAX_REFINE_GUIDE = 4000;
-/** Whether Refine goes on to the plan when nobody has said. */
-export const DEFAULT_REFINE_WITH_PLAN = true;
+/** Whether a step goes straight on to the next when nobody has said: each one is started by a person. */
+export const DEFAULT_GO_ON = false;
 
 /** The label an item gets when nobody has chosen another (principle 13): plain words a tracker shows as they are. */
 export const DEFAULT_REFINE_LABEL = 'to-refine';

@@ -22,7 +22,7 @@
 import { loadToilProject, type ToilProjectData } from '../load.ts';
 import type { Proposal } from '../proposal.ts';
 import type { Envelope, Execute, WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, answerWords, branchName, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
+import { ADAPTER_NAME, answerWords, branchName, planFileName, planPath, proposalDiff, stepWord, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
 import { AssignmentQueue, type Keeper, type RunContext, type RunResult, type QueueOptions, type Runner } from '../assign/queue.ts';
 import type { InboxReader } from '../assign/inbox.ts';
 import { findingsFor } from '../assign/checks.ts';
@@ -341,6 +341,7 @@ export function ruleFix(toilProject: string, item: WorkItem, rules: readonly Ass
   const question = worked?.question ?? (bug ? `What exact steps make "${item.title}" happen, and what should have happened instead?` : `What has to be true before "${item.title}" starts: which account, card or data does it begin from?`);
   const place = field ? 'the acceptance criteria' : 'the description';
   const jira = item.source.area.startsWith('jira');
+  const gh = githubPlace(item);
   const names = rules.length === 1 ? `"${r.name}"` : `${rules.length} ticket rules`;
   return {
     proposal: {
@@ -349,13 +350,22 @@ export function ruleFix(toilProject: string, item: WorkItem, rules: readonly Ass
       item: item.id,
       title: `Rewrite ${place} of ${key} to meet ${names}`,
       reason: worked ? `Rewrites ${place} of [[${item.id}]] ${worked.said}` : `${rules.map((x) => x.reason).join(' ')} The rewrite keeps what [[${item.id}]] says and leaves what it doesn't as a gap, asked about below.`,
-      command: jira ? 'jira issue update' : null,
-      input: jira ? { toilProject, key, ...(field ? { field: [`${field}=${text}`] } : { description: text }) } : null,
-      note: jira ? `Replaces ${place}.` : 'The sample proposes this for Jira items only; make the change by hand.',
+      command: jira ? 'jira issue update' : gh ? 'github issue update' : null,
+      input: jira ? { toilProject, key, ...(field ? { field: [`${field}=${text}`] } : { description: text }) } : gh ? { toilProject, ...gh, body: text } : null,
+      note: jira || gh ? `Replaces ${place}.` : NO_SAMPLE_WRITE,
     },
     questions: [question],
     said: worked ? `The proposal rewrites ${place} of [[${item.id}]] ${worked.said}` : `[[${item.id}]] missed ${rules.length === 1 ? `"${r.name}"` : rules.map((x) => `"${x.name}"`).join(', ')}. The proposal rewrites ${place} to meet ${rules.length === 1 ? 'it' : 'them'}, keeping what the item says and leaving what it doesn't as a gap, with one question.`,
   };
+}
+
+/** What an item in Azure DevOps gets in the sample, which keeps changes to Jira and GitHub items only. */
+const NO_SAMPLE_WRITE = 'The sample proposes this for Jira and GitHub items only; make the change by hand.';
+
+/** Where `github issue update` finds an item: the owner, repository and number its key holds. */
+function githubPlace(item: WorkItem): { owner: string; repo: string; number: string } | null {
+  const m = item.source.area === 'github' ? /^([^/]+)\/([^#]+)#(\d+)$/.exec(item.source.key) : null;
+  return m ? { owner: m[1]!, repo: m[2]!, number: m[3]! } : null;
 }
 
 /** The ticket rule sets a sample Toil project names, in its order: what its Refine asks about and writes to. */
@@ -430,6 +440,7 @@ export function refineRewrite(toilProject: string, item: WorkItem, round: Interv
       : outcomes.map((c) => `- ${c.charAt(0).toUpperCase()}${c.slice(1)}.`);
   const description = [story, ...(criteriaField || !criteria.length ? [] : ['', 'Acceptance criteria:', ...criteria]), ...(out ? ['', 'Out of scope:', `- ${out}.`] : [])].join('\n');
   const jira = item.source.area.startsWith('jira');
+  const gh = githubPlace(item);
   const questions = [
     ...(!who ? ['Who is this for? The story needs a who before the team plans it.'] : !why ? ['Why does this matter to them? The story has no "so that" until someone says.'] : []),
     ...(!works ? ['How would someone know it works? The rewrite has no acceptance criteria until someone says.'] : []),
@@ -442,9 +453,9 @@ export function refineRewrite(toilProject: string, item: WorkItem, round: Interv
       item: item.id,
       title: `Rewrite ${key}: ${[who ? 'the story' : null, criteria.length ? 'acceptance criteria' : null, out ? 'what is out of scope' : null].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1') || 'the description'}`,
       reason: `Rewrites [[${item.id}]] from what it says, your answers and the code it touches, so anyone can tell who it is for and when it is done.`,
-      command: jira ? 'jira issue update' : null,
-      input: jira ? { toilProject, key, description, ...(criteriaField && criteria.length ? { field: [`${criteriaField}=${criteria.join('\n')}`] } : {}) } : null,
-      note: jira ? (criteriaField && criteria.length ? 'Replaces the description and the acceptance criteria.' : 'Replaces the description.') : 'The sample proposes this for Jira items only; make the change by hand.',
+      command: jira ? 'jira issue update' : gh ? 'github issue update' : null,
+      input: jira ? { toilProject, key, description, ...(criteriaField && criteria.length ? { field: [`${criteriaField}=${criteria.join('\n')}`] } : {}) } : gh ? { toilProject, ...gh, body: description } : null,
+      note: jira || gh ? (criteriaField && criteria.length ? 'Replaces the description and the acceptance criteria.' : 'Replaces the description.') : NO_SAMPLE_WRITE,
     },
     questions,
   };
@@ -840,14 +851,12 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
         // The first run reads and asks; the one the answers start drafts.
         if (!answered.length) return { report: { parts: [{ text: `Asked three questions about ${cite}: who it is for, how anyone would know it works, and what it leaves out. The sample's canned interview; a real run asks only what the item, its neighbours and the code don't settle.` }], citations: [item.id], unverified: [], warnings: [] }, proposals: [], questions: [], interview: refineQuestions(item, sampleRuleSets(a.toilProject), a.toilProject), ...ran };
         const rewrite = refineRewrite(a.toilProject, item, answered.at(-1)!, criteriaField(a.toilProject, item.source.area));
-        const planned = writesPlan(a);
         return {
-          report: { parts: [{ text: `${cite} rewritten from its own words and your answers: the story, its acceptance criteria and what it leaves out.${planned ? ' Then the plan, built on that rewrite.' : ' The Plan step comes next.'}` }], citations: [item.id], unverified: [], warnings: [] },
+          report: { parts: [{ text: `${cite} rewritten from its own words and your answers: the story, its acceptance criteria and what it leaves out. It is ready to plan once you approve it.` }], citations: [item.id], unverified: [], warnings: [] },
           proposals: [rewrite.proposal],
           questions: rewrite.questions,
           ...ran,
-          ...(planned ? { plan: samplePlan(item, a.repo, FIXTURE_NOW, a.toilProject) } : {}),
-          summary: { text: `The sample's canned Refine of ${cite}: a rewrite of the item${planned ? ', and a plan built on it' : ''}. A real run writes it from the item, your answers and the code.`, outcome: rewrite.questions.length ? 'partial' : 'done', toCheck: ['Read the rewrite before you apply it.'] },
+          summary: { text: `The sample's canned Refine of ${cite}: a rewrite of the item. A real run writes it from the item, your answers and the code.`, outcome: rewrite.questions.length ? 'partial' : 'done', toCheck: ['Read the story before you approve it.'] },
         };
       }
       if (a.rules?.length) {
@@ -981,6 +990,7 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
       },
       ruleFor: (toilProject, item, standard, rule) => rules.ruleFor(toilProject, item, standard, rule),
       checkRewrite: (toilProject, item) => rules.checkRewrite(toilProject, item),
+      rulesHeld: (toilProject, item, known) => rules.held(toilProject, item, known),
       settings: () => SAMPLE_ASSIGN_SETTINGS,
       current: () => SAMPLE_FINGERPRINT_NOW,
       // The seeded working run hears a person too, though nothing runs behind it.
@@ -1020,17 +1030,19 @@ export function fixtureAssignments(o: { delay?: number } = {}): AssignmentsApi {
     list: async (toilProject) => (await q()).list(toilProject),
     get: async (id) => (await q()).read(id),
     assign: async (r) => (await q()).assign(r),
-    start: async (id, adapter, consent, repo) => (await q()).start(id, adapter, consent, repo),
+    start: async (id, adapter, consent, repo, storyApproved) => (await q()).start(id, adapter, consent, repo, storyApproved),
     findings: async (r, except) => (await q()).findings(r, except),
     answer: async (id, text) => (await q()).answer(id, text),
     say: async (id, text) => (await q()).say(id, text),
     interview: async (id, answers) => (await q()).interview(id, answers),
     checkRules: async (id) => (await q()).checkRewrite(id),
     keepPlan: async (id) => (await q()).keepPlan(id),
-    commit: async (id) => (await q()).commit(id),
+    commit: async (id, message) => (await q()).commit(id, message),
     push: async (id) => (await q()).push(id),
+    hold: async (id) => (await q()).hold(id),
     cancel: async (id) => (await q()).cancel(id),
     apply: async (id, p) => (await q()).apply(id, p),
+    approve: async (id) => (await q()).approve(id),
     dismiss: async (id, p) => (await q()).dismiss(id, p),
     finish: async (id) => (await q()).finish(id),
     renew: async (id) => (await q()).renew(id),

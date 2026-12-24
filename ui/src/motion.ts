@@ -539,11 +539,6 @@ export function useFocusArrival(id: string | null | undefined): void {
 }
 
 /**
- * Places the tab list's outline (motion.css, `[data-tab-ink]`) round its chosen tab, `[aria-selected="true"]` or
- * `[aria-current="page"]`, whenever `selected` changes or the list is resized. The list carries `data-tab-ink`; the
- * outline slides between tabs while motion is welcome and jumps when it isn't.
- */
-/**
  * The tab that is chosen now, which is the one pressed from the moment a mouse goes down on it, while the page it opens is
  * still being drawn: the wait for the button to come up again and for the page is not the reader's to see. Dragged off
  * instead, the press is taken back. `until` changes when the page is there.
@@ -575,6 +570,11 @@ export function usePressedTab<T>(current: T, until: unknown): [chosen: T, on: (t
   ];
 }
 
+/**
+ * Places the tab list's outline (motion.css, `[data-tab-ink]`) round its chosen tab, `[aria-selected="true"]` or
+ * `[aria-current="page"]`, whenever `selected` changes or the list is resized. The list carries `data-tab-ink`; the
+ * outline slides between tabs while motion is welcome and jumps when it isn't.
+ */
 export function useTabInk(list: RefObject<HTMLElement | null>, selected: string | undefined): void {
   useLayoutEffect(() => {
     const el = list.current;

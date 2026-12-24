@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CrewMember } from '../src/components/crew.tsx';
 import { DockPicture } from '../src/components/dock.tsx';
 import { resetMotionChoice } from '../src/motion.ts';
-import { POSES, ROUND, Rounds, roundAt, seenAt, workerAt, WORKER, type Stand } from '../src/rounds.ts';
+import { FRONT, POSES, ROUND, Rounds, roundAt, seenAt, workerAt, WORKER, type Stand } from '../src/rounds.ts';
 import { THEMES } from '../src/themes.ts';
 
 afterEach(() => {
@@ -76,6 +76,13 @@ describe('being looked at', () => {
     r.look(true);
     for (let t = 0; t < 0.4; t += DT) r.step(DT);
     expect(r.step(DT)).toMatchObject({ x: 0, behind: false });
+  });
+
+  it('comes out clear of the front, never through it, when caught stepping round the far end', () => {
+    const r = at(when((s) => s.behind && s.x < FRONT + 0.05));
+    r.look(true);
+    for (let t = 0; t < 0.6; t += DT) expect(r.step(DT).x).toBeLessThan(FRONT + 0.1);
+    expect(r.step(DT).behind).toBe(false);
   });
 
   it('ends a moment after you look away, and it goes on from where it was', () => {

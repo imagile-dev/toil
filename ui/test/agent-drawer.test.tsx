@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The assignment page was retired with full honours and no leaving do; its duties passed to a drawer, which these tests interview.
+import { agreed } from './agreed.ts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,6 +71,20 @@ describe("the drawer's address", () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Charge a stored token' })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(row()));
+  }, 20_000);
+
+  it('gives it back to a plain link too, one that carries no mark of the run it opens', async () => {
+    await open('#/project/card-payments/board', { assignments: fixtureAssignments({ delay: 0 }) });
+    const link = document.createElement('a');
+    link.href = drawerAt(SAMPLE_IDS.ask);
+    link.textContent = 'A run';
+    document.body.append(link);
+    await userEvent.click(link);
+    window.location.hash = drawerAt(SAMPLE_IDS.ask);
+    await drawer('Charge a stored token');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(link));
+    link.remove();
   }, 20_000);
 
   it('says so when the address names no assignment', async () => {
@@ -234,8 +249,8 @@ describe('a finished plan', () => {
   it('puts the change and its one Apply right under the state while it waits, and offers the next step only once each is applied or dismissed (#709)', async () => {
     await open(drawerAt(SAMPLE_IDS.proposals), { assignments: fixtureAssignments({ delay: 0 }) });
     const aside = await screen.findByRole('complementary', undefined, { timeout: 4000 });
-    const changes = await within(aside).findByRole('heading', { name: 'Changes to review' });
-    expect(within(aside).getAllByRole('button', { name: /^Apply/ })).toHaveLength(1);
+    const changes = await within(aside).findByRole('heading', { name: 'Story to approve' });
+    expect(within(aside).getAllByRole('button', { name: /^Approve the story/ })).toHaveLength(1);
     // What the agent did comes after it.
     expect(changes.compareDocumentPosition(aside.querySelector('[data-agent-did]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing after it is offered while the change waits: Apply is the next press.
@@ -447,7 +462,7 @@ describe("the board card's agent row", () => {
     expect(now('PAY-104')).toBe('Reading the code reviews linked to PAY-104');
     expect(now('PAY-103')).toMatch(/^Codex asks: The plan charges through the vault's token/);
     // Its Refine proposes a rewrite of the item, named as one on every screen (#709).
-    expect(now('PAY-102')).toBe('Changes to review');
+    expect(now('PAY-102')).toBe('Story to approve');
     expect(now('PAY-101')).toMatch(/^(?:Failed: )?Stopped at the time limit of 20 minutes/);
     // A done item with no agent on it carries no row, and the card's menu still gives it to one.
     expect(screen.getByRole('group', { name: /^PAY-105/ }).querySelector('[data-card-agent]')).toBeNull();
@@ -478,8 +493,8 @@ describe('the assign form', () => {
     expect([...dialog.querySelectorAll('[data-agent-choice]')].map((c) => c.querySelector('[data-crew]')!.getAttribute('data-crew'))).toEqual(['claude', 'copilot', 'codex']);
     expect(dialog.querySelector('[data-step-choice="implement"] [data-step-done]')!.textContent).toBe('Waiting on your answer');
     await userEvent.click(within(steps).getByRole('radio', { name: /^Refine/ }));
-    // Refine goes on to the plan unless this run says otherwise (principle 13: the default is on, and changeable here).
-    expect((within(dialog).getByRole('checkbox', { name: 'Also write the build plan (this run only)' }) as HTMLInputElement).checked).toBe(true);
+    // Every step stops for a person until they say otherwise, so each switch between them starts off.
+    expect([...dialog.querySelectorAll('[data-route-join]')].map((j) => j.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false']);
     // PAY-103 waits on PAY-102, which isn't done.
     const found = await waitFor(() => {
       const f = dialog.querySelector<HTMLElement>('[data-finding="blocked"]');
@@ -578,6 +593,7 @@ describe('the assign form', () => {
 
   it('asks for a yes on its own screen before a build: the three sentences word for word, the folder and branch, and consent sent only from there', async () => {
     const base = fixtureAssignments({ delay: 0 });
+    await agreed(base, (id) => base.get(id));
     const asked: AssignRequest[] = [];
     const api: AssignmentsApi = { ...base, assign: async (r) => (asked.push(r), base.assign(r)) };
     const dialog = await formOn(api);
@@ -608,7 +624,7 @@ describe('the assign form', () => {
     expect(asked).toEqual([]);
     // The screen took the form's place, so focus is on its heading, not on a button that is gone.
     await waitFor(() => expect(document.activeElement).toBe(within(consent).getByRole('heading', { level: 2, name: 'Before Codex starts' })));
-    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual([...SANDBOX_CONSENT]);
+    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual(SANDBOX_CONSENT.map((l) => l.text));
     // Each sentence has a picture and a few words above it, which leave out no reach the sentence has.
     expect([...consent.querySelectorAll('.assign-consent li strong')].map((h) => h.textContent)).toEqual(['Runs commands on this computer', 'Changes files only in its own folders', 'Can use the internet and your network']);
     expect(consent.querySelectorAll('.assign-consent li > svg[aria-hidden="true"]')).toHaveLength(3);
@@ -636,7 +652,7 @@ describe('the assign form', () => {
     await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
     await user.click(next);
     const consent = await waitFor(() => { const f = document.querySelector<HTMLElement>('form[data-consent]'); expect(f).not.toBeNull(); return f!; });
-    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual([...BARE_CONSENT]);
+    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual(BARE_CONSENT.map((l) => l.text));
     // Its few words claim no hold that isn't there.
     expect([...consent.querySelectorAll('.assign-consent li strong')].map((h) => h.textContent)).toEqual(['Runs commands on this computer', 'Its commands can change anything you can', 'Can use the internet and your network']);
     const warning = consent.querySelector('[data-bare-warning]')!;
@@ -721,8 +737,8 @@ describe("a toil project's agent settings", () => {
       ...base,
       list: async (d) => ({ ...(await base.list(d)), task: { ...task, storage: task.planStorage ?? 'repo' } }),
       saveTask: async (_p, change) => {
-        saved.push(change);
-        task = { ...task, ...change, ...(change.instructions !== undefined ? { instructionsAt: '2026-12-14T09:00:00.000Z' } : {}) };
+        saved.push(change as Partial<TaskSettings>);
+        task = { ...task, ...(change as Partial<TaskSettings>), ...(change.instructions !== undefined ? { instructionsAt: '2026-12-14T09:00:00.000Z' } : {}) };
         return task;
       },
       draftInstructions: async (_p, adapter) => ({ text: `Build: npm run build (drafted by ${adapter})`, from: ['README.md', 'package.json'] }),
@@ -740,7 +756,7 @@ describe("a toil project's agent settings", () => {
     expect(sandbox.checked).toBe(false);
     await user.click(sandbox);
     await waitFor(() => expect(saved).toEqual([{ sandbox: true }]));
-    await within(part).findByText(/Each run still asks first\./);
+    await within(part).findByText(/Each start still asks first\./);
     await user.click(within(part).getByRole('radio', { name: /^Private to Toil UI/ }));
     await waitFor(() => expect(saved[1]).toEqual({ planStorage: 'private' }));
     // A draft is the agent's, and stays a draft: it names what it was written from and that it isn't saved.
@@ -764,7 +780,7 @@ describe("a toil project's agent settings", () => {
 
   it('shows settings Toil UI kept before toil did, and moves them to toil only on the one press', async () => {
     const base = fixtureAssignments({ delay: 0 });
-    let task: TaskSettings = { planStorage: 'item', sandbox: false, instructions: null, instructionsAt: null, waiting: { planStorage: 'item', guide: 'Be brief.' }, refine: { guide: 'Be brief.', withPlan: true } };
+    let task: TaskSettings = { planStorage: 'item', sandbox: false, instructions: null, instructionsAt: null, waiting: { planStorage: 'item', guide: 'Be brief.' }, refine: { guide: 'Be brief.', approveUnseen: true } };
     let moved = 0;
     const api: AssignmentsApi = {
       ...base,
@@ -814,7 +830,7 @@ describe("a toil project's agent settings", () => {
     const api: AssignmentsApi = {
       ...base,
       list: async (d) => ({ ...(await base.list(d)), task: { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, storage: 'repo' as const } }),
-      saveTask: async (_p, change) => ({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, ...change }),
+      saveTask: async (_p, change) => ({ planStorage: null, sandbox: false, instructions: null, instructionsAt: null, ...(change as Partial<TaskSettings>) }),
       draftInstructions: (_p, adapter) => (drafted.push(adapter), new Promise((done) => (land = (text) => done({ text, from: [] })))),
     };
     await open('#/settings/projects/card-payments/agents', { assignments: api });

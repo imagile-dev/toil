@@ -163,6 +163,14 @@
   pointer-events: none;
 }
 
+/* On a phone the Menu button sits where the cut would touch it, and the typewriter face needs a size down for the header's two rows. */
+@media (max-width: 399px) {
+  [data-theme="sprawl"] .top > .sprawl-notch { display: none; }
+  [data-theme="sprawl"] .toil-project-bar__line > :not(.toil-project-bar__name) { font-size: 0.75rem; }
+  [data-theme="sprawl"] .toil-project-bar { column-gap: 0.3rem; }
+  [data-theme="sprawl"] .toil-project-bar__line > .btn { padding-inline: 0.25rem; }
+}
+
 [data-theme="sprawl"] input,
 [data-theme="sprawl"] textarea {
   caret-color: var(--accent);

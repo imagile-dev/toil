@@ -85,6 +85,9 @@
 }
 .backlog-lead__words { display: grid; gap: 0.25rem; }
 .backlog-lead__line { margin: 0; font-size: 1.25rem; font-weight: 500; line-height: 1.35; font-variant-numeric: tabular-nums; }
+/* The (i) stands in room kept at the end of the last word and takes none of its own, so it never goes to a new line alone. */
+.backlog-lead__line:has(> .info-trigger) > [data-lead-line] { padding-inline-end: 2.25rem; }
+[data-theme]:root .backlog-lead__line > .btn.info-trigger { width: 2.25rem; min-width: 0; margin-inline: -2.25rem 0; }
 .backlog-lead__line .info-trigger { margin-block: -0.25rem; vertical-align: middle; }
 .backlog-lead__note { margin: 0; max-width: 90ch; }
 .backlog-lead__source { margin: 0; font-size: 0.8125rem; }

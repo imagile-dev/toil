@@ -35,7 +35,7 @@ import { stubToil } from './toil-stub.ts';
 import { headCommit, hostRunner, taskActions } from '../server/assign/runner.ts';
 import { CodeService } from '../server/code.ts';
 import { cloneFolder, gitDirOf, moveProjectCode, serverGit, worktreeFolder } from '../server/git.ts';
-import type { Assignment, TaskWorktree } from '../src/assign/model.ts';
+import type { Assignment, Plan, TaskWorktree } from '../src/assign/model.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import { cellCite } from '../src/view-context.ts';
 import { sampleContext } from './view-context-kit.ts';
@@ -546,6 +546,8 @@ describe('the Claude adapter, on a stubbed SDK', () => {
     expect(o.model).toBe('test-model');
     expect(o.tools).toEqual([]);
     expect(o.settingSources).toEqual([]);
+    // An `@path` in a ticket is text, never a file Claude Code opens and sends.
+    expect(o.verbatimPrompts).toBe(true);
     expect(o.strictMcpConfig).toBe(true);
     expect(o.permissionMode).toBe('dontAsk');
     expect(o.persistSession).toBe(false);
@@ -1586,7 +1588,7 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
   const TASK = { planStorage: null, sandbox: true, instructions: 'Run npm test.', instructionsAt: FIXTURE_NOW, storage: 'private' as const };
 
   /** One step on a real clone of a real repository, with a stubbed Codex doing `act` in the folder it is started in, and Toil UI's real git around it. */
-  const stepWith = async (act: (worktree: string) => void, over: { mode?: 'implement' | 'verify'; task?: typeof TASK; consent?: boolean; text?: string; calls?: Script['calls']; noSandbox?: boolean } = {}) => {
+  const stepWith = async (act: (worktree: string) => void, over: { mode?: 'implement' | 'verify'; task?: Omit<typeof TASK, 'storage'> & { storage: 'private' | 'repo' | 'item' }; consent?: boolean; text?: string; calls?: Script['calls']; noSandbox?: boolean } = {}) => {
     const source = mkdtempSync(join(folder, 'task-source-'));
     git(source, 'init', '-q', '-b', 'main');
     writeFileSync(join(source, 'README.md'), 'one\n');
@@ -1642,7 +1644,7 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     /** Another step on the same task, in the same data folder: the agent acts as it did the first time. */
     /** The same run again, as a person's message starts it: with what it made, in the folder it had. */
     const change = (more: Partial<Assignment>) => runner.run({ assignment: { ...a, branch: result.branch, worktree, ...more } as Assignment, item, signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`), worktree: (w) => void (worktree = w) });
-    const next = (mode: 'implement' | 'verify') => runner.run({ assignment: { ...a, id: 'abc12345-0000-0000-0000-000000000003', mode } as Assignment, item, signal: new AbortController().signal, record: () => undefined });
+    const next = (mode: 'implement' | 'verify', planned: Plan | null = null) => runner.run({ assignment: { ...a, id: 'abc12345-0000-0000-0000-000000000003', mode } as Assignment, item, signal: new AbortController().signal, record: () => undefined, planned });
     return { result, seen, source, dataDir, actions, item, lines, next, change, asked, a: { ...a, branch: result.branch, worktree } as Assignment };
   };
 
@@ -1662,6 +1664,14 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     expect(seen.input).toContain('Run npm test.');
     expect(seen.input).toMatch(/There is no plan for this item/);
     expect(result.session).toBe('thread-1');
+  }, 30_000);
+
+  it('gone straight on to, works from the plan it was handed, not from whatever the work item holds', async () => {
+    const s = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'), { task: { ...TASK, storage: 'item' } });
+    expect(s.seen.input).toMatch(/There is no plan for this item/);
+    const planned: Plan = { storage: 'item', name: 'plan-2026-10-13.md', date: '2026-10-13', text: 'Retry once, then fail.', waiting: 'Not on PAY-107 yet.' };
+    expect((await s.next('verify', planned)).plan).toEqual(planned);
+    expect(s.seen.input).toContain('Retry once, then fail.');
   }, 30_000);
 
   it('asked for a change (#697), goes on in the same folder and sandbox, and starts only with the switch and the yes it had', async () => {

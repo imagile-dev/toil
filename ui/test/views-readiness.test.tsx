@@ -260,7 +260,7 @@ describe('the readiness gate (#307)', () => {
     render(<App execute={withStatus('PAY-101', 'todo')} agent={scriptedAgent()} now={FIXTURE_NOW} preview rules={fixtureStandards()} startReady={async (plan) => (started.push(plan), "Queued.")} />);
     await screen.findByRole('heading', { level: 1, name: 'Backlog' });
     const lead = panel('Where the backlog stands');
-    const start = await within(lead).findByRole('button', { name: 'Plan 1 ready item with AI agent' });
+    const start = await within(lead).findByRole('button', { name: 'Approve and plan 1 ready item with AI agent' });
     const shownId = start.getAttribute('data-plan-id')!;
     expect(shownId).toMatch(/^[0-9a-f]{8}$/);
     // What Plan does is its tooltip, not a paragraph beside it, and it carries the agent mark (#657).

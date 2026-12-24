@@ -8,8 +8,8 @@
  *   team's ticket rules and the readiness checks say is missing, asks the
  *   person up to five questions in one form (its `interview` tool), and drafts
  *   one rewrite of the item as a proposal: the story, its acceptance criteria
- *   and what is out of scope. By default it goes straight on to the plan in
- *   the same run (`withPlan`), so the item's context is read once. "Fix with
+ *   and what is out of scope. A person approves that story, and the plan starts
+ *   from their approval, unless they had it go straight on (`approveUnseen`). "Fix with
  *   AI agent" is a Refine held to the ticket rules the item missed;
  * - **plan** gets the item ready and writes how to build it: it checks for
  *   duplicates, drafts acceptance criteria, an estimate and a split as write
@@ -57,7 +57,7 @@ export const worksInCode = (mode: AssignMode) => mode === 'implement' || mode ==
  * an assignment saved in Toil UI's data folder before then still says so: it reads as `refine`. Nothing writes it.
  */
 export const modeOf = (v: unknown): AssignMode | null => (v === 'clarify' ? 'refine' : MODES.includes(v as AssignMode) ? (v as AssignMode) : null);
-/** Whether a run writes a plan: a Plan, or a Refine that goes on to the plan in the same run. A fix never does. */
+/** Whether a run writes a plan: a Plan, or a Refine from before the story had an approval of its own, which wrote it in the same run. */
 export const writesPlan = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): boolean => !a.rules?.length && (a.mode === 'plan' || (a.mode === 'refine' && a.withPlan === true));
 /** The steps one run covers, in order: a Refine with the plan in the same run is both, and the board counts both as its. */
 export const stepsOf = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): AssignMode[] => (a.mode === 'refine' && writesPlan(a) ? ['refine', 'plan'] : [a.mode]);
@@ -71,7 +71,7 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
   refine: {
     label: 'Refine',
     does: 'Checks the item against your ticket rules first. One that meets them is Ready, with nothing to ask; otherwise it asks you up to five questions, then rewrites the item for you to approve.',
-    changes: 'Nothing directly: the rewrite comes back as a proposal for you to apply. With the build plan in the same run, the plan is kept where the Toil project says.',
+    changes: 'Nothing until you approve the story: that writes it to the item and starts the plan. Set to go straight on, it does both without waiting for you.',
   },
   plan: {
     label: 'Plan',
@@ -86,12 +86,12 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
   implement: {
     label: 'Implement',
     does: "Builds the item from its latest plan in a git worktree of its own, on the branch toil/<key>, and runs the project's build and tests with its own tools.",
-    changes: 'Only that worktree; the screen before each run says what its commands can reach. Committing, pushing and opening a code review wait for your press.',
+    changes: 'Only that worktree; the screen before it starts says what its commands can reach. Committing, pushing and opening a code review wait for your press.',
   },
   verify: {
     label: 'Verify',
     does: 'Builds, tests and tries out what the branch holds, in the same worktree, and reports what it found and what to check by hand.',
-    changes: 'Only that worktree; the screen before each run says what its commands can reach. It is asked to change no source file.',
+    changes: 'Only that worktree; the screen before it starts says what its commands can reach. It is asked to change no source file.',
   },
 };
 
@@ -118,12 +118,12 @@ const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: str
   implement: {
     label: 'Implement',
     does: "Builds the item from its latest plan in a separate copy of the Toil project's code, on a branch of its own, and runs the project's build and tests itself.",
-    changes: 'Only that copy; the screen before each run says what its commands can reach. Committing, pushing and opening a code review each wait for your press.',
+    changes: 'Only that copy; the screen before it starts says what its commands can reach. Committing, pushing and opening a code review each wait for your press.',
   },
   verify: {
     label: 'Verify',
     does: 'Builds, tests and tries out what the branch holds, in the same copy, and says what it found and what to check by hand.',
-    changes: 'Only that copy; the screen before each run says what its commands can reach. It is asked to change no source file.',
+    changes: 'Only that copy; the screen before it starts says what its commands can reach. It is asked to change no source file.',
   },
 };
 
@@ -281,10 +281,43 @@ export const PLAN_STORAGE_INFO: Record<PlanStorage, { label: string; does: strin
 export interface RefineSettings {
   /** How to interview, in a person's words: it reaches the agent as instructions, after the rules, which win. */
   guide: string | null;
-  /** Whether a Refine goes on to the plan in the same run, unless the person changes it for one run. */
-  withPlan: boolean;
+  /** Whether Refine goes straight on: its story is written and planned without a person approving it first. Off, their approval starts the plan. */
+  approveUnseen: boolean;
 }
-export const DEFAULT_REFINE: RefineSettings = { guide: null, withPlan: true };
+export const DEFAULT_REFINE: RefineSettings = { guide: null, approveUnseen: false };
+
+/**
+ * Which steps go straight on to the next instead of stopping for a person (the maintainer's call, 2026-12-23), each named by
+ * the step that hands over. Refine's is `RefineSettings.approveUnseen`, one setting under one name. Every one is off until a
+ * person turns it on, and each is only what they prefer: the yes a run needs is given when it starts. Refine leads to Plan
+ * either way: off, from the press that approves its story; on, without that press.
+ */
+export type GoOn = Record<Handover, boolean>;
+export const HANDOVERS = ['refine', 'plan', 'implement'] as const;
+export type Handover = (typeof HANDOVERS)[number];
+
+/** The step after one, or null after the last and for an investigation, which is no step. */
+export const stepAfter = (mode: AssignMode): Step | null => {
+  const i = (STEPS as readonly AssignMode[]).indexOf(mode);
+  return i < 0 ? null : (STEPS[i + 1] ?? null);
+};
+
+/** The steps a start of `mode` leads to: up to the first one that waits for a person to start it. Plan always follows a Refine, from the story's approval. */
+export function straightOn(mode: AssignMode, goOn: GoOn): Step[] {
+  const out: Step[] = [];
+  let at: AssignMode = mode;
+  for (let next = stepAfter(at); next !== null && (at === 'refine' || goOn[at as Handover]); next = stepAfter(at)) {
+    out.push(next);
+    at = next;
+  }
+  return out;
+}
+
+/** Steps in a sentence: "Plan, Implement and Verify". */
+export const stepsNamed = (steps: readonly AssignMode[], word: (m: AssignMode) => string = stepWord): string => {
+  const w = steps.map(word);
+  return w.length < 2 ? (w[0] ?? '') : `${w.slice(0, -1).join(', ')} and ${w.at(-1)}`;
+};
 
 /**
  * A step setting a person saved in Toil UI's own data folder before toil kept them in the toil project (`steps`,
@@ -296,7 +329,6 @@ export interface OldStepSettings {
   instructions?: string;
   instructionsAt?: string;
   guide?: string;
-  withPlan?: boolean;
   refineLabel?: string;
 }
 
@@ -317,19 +349,28 @@ export interface TaskSettings {
   instructions: string | null;
   /** When they were last saved. */
   instructionsAt: string | null;
+  /** Whether moving a card to In progress opens the start of its next step (Plan or Implement). Off until a person turns it on; it starts nothing by itself. */
+  moveStarts?: boolean;
   /** How items are refined; absent from a server older than Refine, which reads as the defaults. */
   refine?: RefineSettings;
+  /** Whether Plan and Implement go straight on to the next step; absent from an older server, which reads as neither. Refine's is `refine.approveUnseen`. */
+  goOn?: Omit<GoOn, 'refine'>;
   /** The label the Backlog's Ready check hands an item back with (src/model/refine-label.ts); absent or null, `to-refine`. */
   refineLabel?: string | null;
   /** Settings Toil UI kept before toil did, that the toil project doesn't hold yet; absent when there are none. */
   waiting?: OldStepSettings;
 }
+/** What a page saves: only what changed, down to one of Refine's settings or one step's switch. */
+export type TaskChange = Partial<Omit<TaskSettings, 'refine' | 'goOn'>> & { refine?: Partial<RefineSettings>; goOn?: Partial<Omit<GoOn, 'refine'>> };
 export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE };
 /** A toil project's Refine settings, or the defaults where nobody has saved any (or the server is older than Refine). */
 export const refineOf = (task: Pick<TaskSettings, 'refine'> | null | undefined): RefineSettings => {
   const c = task?.refine;
-  return { guide: c?.guide ?? DEFAULT_REFINE.guide, withPlan: c?.withPlan ?? DEFAULT_REFINE.withPlan };
+  return { guide: c?.guide ?? DEFAULT_REFINE.guide, approveUnseen: c?.approveUnseen ?? DEFAULT_REFINE.approveUnseen };
 };
+
+/** Which steps this toil project sends on, Refine's (once its story is approved) included. */
+export const goOnOf = (task: Pick<TaskSettings, 'refine' | 'goOn'> | null | undefined): GoOn => ({ refine: refineOf(task).approveUnseen, plan: task?.goOn?.plan === true, implement: task?.goOn?.implement === true });
 
 /** One plan of one item: where it is kept, and its text as Toil UI last read or wrote it. */
 export interface Plan {
@@ -350,7 +391,7 @@ export interface Plan {
 
 /** Something Toil UI found before a run starts (#697): shown on the card first, and told to the agent as data. */
 export interface Finding {
-  kind: 'blocked' | 'busy' | 'same-files' | 'no-clone' | 'too-big' | 'no-plan' | 'no-change' | 'sandbox-off' | 'instructions' | 'uncommitted' | 'unapplied' | 'replaces' | 'planned';
+  kind: 'blocked' | 'busy' | 'same-files' | 'no-clone' | 'too-big' | 'no-plan' | 'no-change' | 'sandbox-off' | 'instructions' | 'uncommitted' | 'unapplied' | 'replaces' | 'planned' | 'rules';
   /** `stop`: the run can't start until it is settled. `warn`: the person may start anyway, knowing. */
   level: 'stop' | 'warn';
   text: string;
@@ -442,19 +483,50 @@ export interface TaskWorktree {
   base?: string | null;
 }
 
+/**
+ * The yes a person gave as a run started. `covers` is what else that screen said would happen without asking again (the
+ * maintainer's call, 2026-12-23): `story` writes the refined story to the tracker, `rebuild` sends what Verify finds back
+ * to Implement (at most `MAX_REBUILDS` times), and `commit` commits a verified change on the task's own branch. Never a push or a code review: those reach other people, so they keep a press of their own.
+ */
+export interface Consent {
+  at: string;
+  covers?: Array<'story' | 'rebuild' | 'commit'>;
+}
+
+/** Who agreed to a story, when, and how: having read it, or on the yes they gave before the run that wrote it. */
+export interface Approval {
+  at: string;
+  /** The account on this computer whose press it was; absent where there is none to name (the sample). */
+  by?: string;
+  how: 'read' | 'ahead';
+}
+
+/** How many times one run sends what Verify found back to Implement before it stops for the person. */
+export const MAX_REBUILDS = 2;
+
+/** One thing a run can reach: the fact, and what it doesn't already say. */
+export interface Reaches {
+  head: string;
+  text: string;
+}
+const COMMANDS: Reaches = { head: 'Runs commands on this computer', text: "The project's build and tests, and anything else it decides it needs." };
+
 /** The consent a person gives for one sandboxed run, word for word what the screen showed them (#697), in words for somebody who has never opened a terminal. */
-export const SANDBOX_CONSENT = [
-  'The agent runs commands on this computer: the project\'s build, tests and anything else it decides it needs.',
-  'It can change files only inside the task\'s own folder and a temporary folder. It can read other files on this computer, but not toil\'s or Toil UI\'s own settings, nor the passwords this computer keeps.',
-  'It can use the internet and your network, and connect to other programs running on this computer, so it can install what the project needs and try the app. Once you start it, what it reaches there is your responsibility.',
-] as const;
+export const SANDBOX_CONSENT: readonly Reaches[] = [
+  COMMANDS,
+  { head: 'Changes files only in its own folders', text: "The task's own folder and a temporary one. It can read other files on this computer, but not toil's or Toil UI's own settings, nor the passwords this computer keeps." },
+  { head: 'Can use the internet and your network', text: 'And connect to other programs running on this computer, to install what the project needs and try the app. Once you start it, what it reaches there is your responsibility.' },
+];
 
 /** The same, for a run with no sandbox (Claude on Windows, #730): what the screen says in place of SANDBOX_CONSENT, which would claim a hold nothing here keeps. */
-export const BARE_CONSENT = [
-  'The agent runs commands on this computer: the project\'s build, tests and anything else it decides it needs.',
-  'Its file tools change files only in the task\'s own folder and its temporary folder, and can\'t read toil\'s or Toil UI\'s own files. Nothing limits the commands it runs: they run as you, and can read and change anything your account can. That includes your sign-ins, and Toil UI\'s own key, with which a command can act in Toil UI as you and change whatever you can change there.',
-  'It can use the internet and your network, and connect to other programs running on this computer. Once you start it, what it reaches is your responsibility.',
-] as const;
+export const BARE_CONSENT: readonly Reaches[] = [
+  COMMANDS,
+  { head: 'Its commands can change anything you can', text: "Nothing limits the commands it runs: they run as you, and can read and change anything your account can. That includes your sign-ins, and Toil UI's own key, with which a command can act in Toil UI as you and change whatever you can change there. Only its file tools are held: they change files in the task's own folder and its temporary folder, and can't read toil's or Toil UI's own files." },
+  { head: 'Can use the internet and your network', text: 'And connect to other programs running on this computer. Once you start it, what it reaches is your responsibility.' },
+];
+
+/** A consent as one passage, for a tooltip. */
+export const consentText = (lines: readonly Reaches[]) => lines.map((l) => `${l.head}. ${l.text}`).join(' ');
 
 /**
  * A ticket rule a plan was asked to meet (#657), as it stood when the
@@ -505,6 +577,33 @@ export function rewriteOf(a: Pick<Assignment, 'item' | 'mode' | 'proposals'>): A
   if (a.mode !== 'refine') return null;
   return a.proposals.find((p) => p.item === a.item && !p.id.endsWith(':plan') && Boolean(p.command && p.input) && !/\bcreate$/.test(p.command!.trim()) && p.diff.length > 0) ?? null;
 }
+
+/** Whether a run ends in a story for a person to approve: a Refine, a fix that meets a ticket rule included. */
+export const isStory = (a: Partial<Pick<Assignment, 'mode'>>): boolean => a.mode === 'refine';
+
+/** Whether a story waits for a person's approval: its rewrite, or the one it has where Plan is to follow. */
+export const storyWaits = (a: Pick<Assignment, 'item' | 'mode' | 'proposals'> & Partial<Pick<Assignment, 'then' | 'approved'>>): boolean => {
+  const r = rewriteOf(a);
+  return (r !== null && pending(r)) || awaitsApproval(a);
+};
+
+/**
+ * Whether the item's story is agreed, so it may be planned (the maintainer's call, 2026-12-23): the newest thing said
+ * about it is a yes. That is a Refine somebody approved, or a later step whose start approved the story as it stood; a
+ * newer Refine that nobody approved takes it back, one that was written again on a message included, so each counts from
+ * when it was said and not from when its card was made. A step having run is no yes. `runs` are the item's, in any order.
+ */
+export function storyApproved(runs: readonly Assignment[]): boolean {
+  const at = (a: Assignment) => a.approved?.at ?? a.startedAt ?? a.createdAt;
+  const said = runs.filter((a) => a.approved || (isStory(a) && a.state !== 'failed' && !a.rules?.length)).sort((a, b) => at(b).localeCompare(at(a)))[0];
+  return Boolean(said && (said.approved || rewriteOf(said)?.status === 'applied'));
+}
+
+/** A change to the item the agent gave no toil command for, or none that fits, so only a person can put it there. */
+export const byHand = (p: Pick<AssignedProposal, 'id' | 'command'>): boolean => !p.command && !p.id.endsWith(':plan');
+
+/** Whether Plan is next and waits only for the story to be approved. */
+export const awaitsApproval = (a: Partial<Pick<Assignment, 'mode' | 'then' | 'approved'>>): boolean => isStory(a) && a.then?.[0] === 'plan' && !a.approved;
 
 /** What a finished rules check says in one line: how many rules the rewrite meets, of those that apply to it. */
 export function rulesCheckTally(c: Pick<RulesCheck, 'verdicts'>): { met: number; apply: number; missed: RuleVerdict[]; unsure: RuleVerdict[] } {
@@ -573,8 +672,25 @@ export interface Assignment {
   planUnread?: string | null;
   /** The task's worktree, once it is made. */
   worktree?: TaskWorktree | null;
-  /** A person pressed the sandbox consent for this run. */
-  consent?: { at: string } | null;
+  /** A person pressed the sandbox consent: for this run, and for every step it goes straight on to (`then`). */
+  consent?: Consent | null;
+  /**
+   * The steps this run goes straight on to once it ends well, in order, as the person chose when they started it. What is
+   * left moves to the next step's run with their yes. Absent or empty, the run stops for them.
+   */
+  then?: Step[];
+  /** Why it didn't go on to the next of those steps, where it stopped short of one. */
+  held?: { step: Step | 'commit'; why: string; at: string } | null;
+  /** Implement and verify: which rebuild this is, where Verify sent the change back; absent on the first build. */
+  round?: number;
+  /** Refine: when a person approved the story it came back with, and so when the item was agreed to be ready to plan. On a later step: they approved it as they started this one. */
+  approved?: Approval;
+  /** Plan and Implement: how the item stood against the toil project's ticket rules as this started; absent where it names none. */
+  standards?: { rules: number; unsure: string[]; at: string };
+  /** What the change rests on, one `Name: value` line each, for the end of its commit message (`evidenceOf`). Worked out as it is read, never kept. */
+  evidence?: string[];
+  /** The run this one went straight on from. */
+  follows?: string | null;
   /** How many agent runs it has had: more than one after an answered question. */
   runs?: number;
   /** What a person wrote to the agent, oldest first: while it worked, or to ask a finished run for a change. */
@@ -586,7 +702,7 @@ export interface Assignment {
   changing?: { from: 'needs-you' | 'done' | 'failed'; /** Why the run being tried again had stopped. */ why?: string | null } | null;
   /** The adapter's own session, where it can pick one up again after an answer (Codex). */
   session?: string | null;
-  /** Refine: the run goes on to the plan in the same run, and its card counts the Plan step as done by it. */
+  /** A Refine from before 2026-12-23 that wrote the plan in the same run: its card counts the Plan step as done by it. Nothing sets it now. */
   withPlan?: boolean;
   /** Refine: the interview the run stopped on, until it is answered. */
   interview?: Interview | null;
@@ -695,8 +811,15 @@ export interface AssignRequest {
   standard?: { standard: string; rule?: string; rules?: string[] };
   /** Implement and verify: the person pressed the sandbox consent for this run (#697). Refused without it. */
   consent?: boolean;
-  /** Refine: go on to the plan in the same run, for this run; absent, the toil project's setting decides. */
-  withPlan?: boolean;
+  /**
+   * The steps to go straight on to afterwards, in order and with none left out. One yes (`consent`) covers them all. After
+   * a Refine they wait for the story to be approved; absent there, Plan alone follows.
+   */
+  then?: Step[];
+  /** Refine: the person agreed, as they started it, to have its story written and planned without approving it first. */
+  autoApprove?: boolean;
+  /** Plan and Implement: the person agreed to the story as it stands, as they started this. Needed where nobody has approved it yet. */
+  storyApproved?: boolean;
 }
 
 /** The page's side: the server's routes, or the preview's sample. Every method throws with a message the page shows. */
@@ -708,10 +831,10 @@ export interface AssignmentsApi {
   get(id: string): Promise<AssignmentRecord>;
   assign(request: AssignRequest): Promise<Assignment>;
   /** Starts an assignment waiting for Start, with an adapter when it has none, and the sandbox consent where its step needs one. */
-  start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment>;
+  start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string, storyApproved?: boolean): Promise<Assignment>;
   /** What Toil UI finds before a run of this step on this item would start (#697). Absent where nothing checks. */
   /** `except` is the run being started, which is not "another agent" on its own item. */
-  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'withPlan'>, except?: string): Promise<Finding[]>;
+  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'then'>, except?: string): Promise<Finding[]>;
   /** Answers the question a run stopped on; the run starts again with it. */
   answer?(id: string, text: string): Promise<Assignment>;
   /** Answers a Refine's interview, one answer a question; the run starts again with them. */
@@ -725,19 +848,23 @@ export interface AssignmentsApi {
   checkRules?(id: string): Promise<Assignment>;
   /** Keeps a plan that couldn't go where the toil project keeps plans privately instead: only on this press. */
   keepPlan?(id: string): Promise<Assignment>;
-  /** Commits what the agent changed in the task's worktree, as the diff shows it. */
-  commit?(id: string): Promise<Assignment>;
+  /** Commits what the agent changed in the task's worktree, as the diff shows it. `message` is what the card showed it would say: refused where that has changed since. */
+  commit?(id: string, message?: string): Promise<Assignment>;
   /** Pushes the task's branch to the remote the card shows. */
   push?(id: string): Promise<Assignment>;
   /** Saves a toil project's agent settings: the sandbox in Toil UI, the rest in the toil project through toil. */
-  saveTask?(toilProject: string, settings: Partial<TaskSettings>): Promise<TaskSettings>;
+  saveTask?(toilProject: string, settings: TaskChange): Promise<TaskSettings>;
   /** Moves the settings Toil UI kept before toil did (`waiting`) into the toil project, on a person's press. */
   moveTask?(toilProject: string): Promise<TaskSettings>;
   /** Has an agent draft project instructions from the toil project's code; a person reads, edits and saves them. */
   draftInstructions?(toilProject: string, adapter: AssignAdapter): Promise<{ text: string; from: string[] }>;
   cancel(id: string): Promise<Assignment>;
+  /** Has a run stop for the person when its step ends, instead of going straight on. Absent on an older server. */
+  hold?(id: string): Promise<Assignment>;
   /** Runs one proposal's toil command through the write gate. */
   apply(id: string, proposal: string): Promise<Assignment>;
+  /** Approves a refined story: applies its rewrite where there is one, and starts Plan where that follows. Absent on an older server. */
+  approve?(id: string): Promise<Assignment>;
   dismiss(id: string, proposal: string): Promise<Assignment>;
   /** Marks a needs-you assignment reviewed: done, with what is left dismissed. */
   finish(id: string): Promise<Assignment>;
@@ -761,9 +888,33 @@ export const actorOf = (id: string) => `assignment-${id}`.slice(0, 64);
 
 /**
  * The message a person's Commit records, word for word: the item's key and title, then its address. The drawer shows it
- * before the press and the server commits with it, so what was read is what was written.
+ * before the press and the server commits with it, so what was read is what was written. `evidence` ends it as git
+ * trailers, so whoever reviews or audits the change finds what it rests on in the history itself, not in an app on
+ * somebody's laptop.
  */
-export const commitMessage = (item: Pick<WorkItem, 'id' | 'title' | 'url' | 'source'>): string => `${item.source.key}: ${item.title}\n\n${item.url ?? item.id}\n`;
+export const commitMessage = (item: Pick<WorkItem, 'id' | 'title' | 'url' | 'source'>, evidence: readonly string[] = []): string => `${item.source.key}: ${item.title}\n\n${item.url ?? item.id}\n${evidence.length ? `\n${evidence.join('\n')}\n` : ''}`;
+
+/**
+ * What a change rests on, from its item's runs: the story's approval, the ticket rules it met, the agent that built it
+ * and what Verify said. Only what is on record: a step nobody ran is left out, or said as not run, never assumed. No
+ * account name: the commit's own author is the person who pressed.
+ */
+export function evidenceOf(runs: readonly Assignment[]): string[] {
+  const newest = [...runs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // One that worked in the folder and then failed may have left its change there, so it counts as the build.
+  const built = newest.find((a) => a.mode === 'implement' && (a.branch || a.worktree));
+  if (!built) return [];
+  const approval = runs.flatMap((a) => a.approved ?? []).filter((a) => a.at <= (built.startedAt ?? built.createdAt)).sort((a, b) => b.at.localeCompare(a.at))[0];
+  // By when Verify said it, so a build started again since, or a Verify that failed on its second go, isn't vouched for by the first.
+  const checked = built.endedAt ? newest.find((a) => a.mode === 'verify' && a.state !== 'failed' && a.summary && a.summary.at >= built.endedAt!) : undefined;
+  const s = built.standards;
+  return [
+    ...(approval ? [`Story-Approved: ${approval.at} (${approval.how === 'read' ? 'by a person' : 'by a person, before it was written'})`] : []),
+    ...(s ? [`Story-Rules: ${s.rules} checked, none missed${s.unsure.length ? `, ${s.unsure.length} unclear` : ''}`] : []),
+    ...(built.adapter ? [`Built-By: ${ADAPTER_NAME[built.adapter]} (AI agent), run ${built.id}`] : []),
+    checked ? `Verified: ${{ done: 'passed', partial: 'in part', blocked: 'could not be verified' }[checked.summary!.outcome]}, run ${checked.id}` : 'Verified: not since the last build',
+  ];
+}
 
 /** A task's branch: `toil/<the item's key>`, in characters git and every shell take as they are. */
 export function branchName(item: Pick<WorkItem, 'id' | 'source'>): string {
@@ -893,9 +1044,9 @@ export function runText(ms: number | null): string {
  * as a thrown error, so "Applied" is said only when the proposal is applied
  * (principle 4). A refusal's reason is on the card, so the line points there.
  */
-export function applyResultText(a: Pick<Assignment, 'proposals'>, proposalId: string, title: string): string {
+export function applyResultText(a: Pick<Assignment, 'proposals'> & Partial<Pick<Assignment, 'approved'>>, proposalId: string, title: string): string {
   const p = a.proposals.find((x) => x.id === proposalId);
-  if (p?.status === 'applied') return `Applied: ${title}.`;
+  if (p?.status === 'applied') return a.approved ? 'Story approved.' : `Applied: ${title}.`;
   if (p?.status === 'failed') return `Not applied: ${title}. toil refused it; the card below says why.`;
   return `Not applied: ${title}. The run no longer lists it as applied; reload to see where it stands.`;
 }
@@ -921,7 +1072,7 @@ export function proposalGaps(p: Pick<AssignedProposal, 'diff'>): string[] {
 /** The card's line for a proposal with gaps: how many, and what each asks for. */
 export function gapsText(gaps: readonly string[], tracker: string): string {
   const n = gaps.length === 1 ? 'one gap' : `${gaps.length} gaps`;
-  return `This rewrite still has ${n} to fill: ${gaps.join('; ')}. Applying it would write ${gaps.length === 1 ? 'that placeholder' : 'those placeholders'} into the item as ${gaps.length === 1 ? 'it is' : 'they are'}, so Apply stays off. Answer the questions in ${tracker} and ask for a new rewrite, or dismiss this one.`;
+  return `This rewrite still has ${n} to fill: ${gaps.join('; ')}. Applying it would write ${gaps.length === 1 ? 'that placeholder' : 'those placeholders'} into the item as ${gaps.length === 1 ? 'it is' : 'they are'}, so it can't be approved yet. Answer the questions in ${tracker} and ask for a new rewrite, or dismiss this one.`;
 }
 
 /** Whether a proposal still waits on a person: not yet applied, or refused by toil and not yet dismissed. */
@@ -944,12 +1095,15 @@ export const rewriteWaits = (a: Pick<Assignment, 'item' | 'proposals'>): boolean
  * tracker, and once its change is in, what is left is the tracker's
  * conversation, not a step on this page (#657, round 4).
  */
-export function settledState(a: Pick<Assignment, 'proposals' | 'questions' | 'stop'> & Partial<Pick<Assignment, 'ask' | 'interview'>>): AssignState {
+export function settledState(a: Pick<Assignment, 'proposals' | 'questions' | 'stop'> & Partial<Pick<Assignment, 'ask' | 'interview' | 'mode' | 'then' | 'approved'>>): AssignState {
   if (a.stop?.reason === 'injection') return 'needs-you';
   // A question the run stopped on waits for its answer (#697).
   if (a.ask && !a.ask.answer) return 'needs-you';
   if (a.interview && !a.interview.answers) return 'needs-you';
-  if (a.proposals.some(pending)) return 'needs-you';
+  // A change only a person can make was read as they approved the story; nothing here can tell whether they made it.
+  if (a.proposals.some((p) => pending(p) && !(a.approved && byHand(p)))) return 'needs-you';
+  // Nothing was rewritten, or the rewrite was dismissed, and Plan waits for the story to be approved as it is.
+  if (awaitsApproval(a)) return 'needs-you';
   return a.questions.length && !a.proposals.some((p) => p.status === 'applied') ? 'needs-you' : 'done';
 }
 
@@ -1050,7 +1204,7 @@ export function liveLine(a: Pick<AssignmentRecord, 'adapter' | 'item' | 'transcr
 export function writesOffText(outcome: { ok: boolean; message: string; code?: string } | undefined, tracker: string): string | null {
   if (!outcome || outcome.ok || (outcome.code && outcome.code !== 'WRITE_DISABLED')) return null;
   const m = /writes are off for connection ([a-z0-9-]+)\./.exec(outcome.message);
-  return m ? `Not applied. Writes to ${tracker} are off on this computer, so nothing changed. Turn writes on for the ${m[1]} connection, then press Apply again.` : null;
+  return m ? `Not applied. Writes to ${tracker} are off on this computer, so nothing changed. Turn writes on for the ${m[1]} connection, then press it again.` : null;
 }
 
 // Words that carry no meaning of their own, so two sentences asking the same thing aren't told apart by them.

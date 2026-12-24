@@ -23,7 +23,7 @@ import type { PremiumQuota } from '../../src/model-usage.ts';
 import type { Runtime, UsageReport } from './runtime.ts';
 
 interface CopilotSession {
-  on(event: string, handler: (e: { id?: string; data?: Record<string, unknown> }) => void): () => void;
+  on(event: string, handler: (e: { id?: string; agentId?: string; data?: Record<string, unknown> }) => void): () => void;
   /** Every session event, whatever its name (`session.on(handler)` at 1.0.16). */
   on(handler: (e: { type?: string; id?: string; data?: Record<string, unknown> }) => void): () => void;
   sendAndWait(options: { prompt: string }, timeout?: number): Promise<{ data?: { content?: string } } | undefined>;
@@ -84,7 +84,7 @@ export function premiumQuota(result: unknown): PremiumQuota | null {
 type Reply = { data?: { content?: string } } | undefined;
 
 /** One run a person can write to: the prompt sent as ever, each message steered in as it arrives, and no end while one is still on its way. */
-async function talked(session: CopilotSession, prompt: string, inbox: InboxReader, signal: AbortSignal): Promise<Reply> {
+async function talked(session: CopilotSession, prompt: string, inbox: InboxReader, signal: AbortSignal, answered: (text: string) => void): Promise<Reply> {
   // Sent and not yet read, by the id `send` gave it; and the ids the session has named, since either may come first.
   const sent = new Map<string, string>();
   const named = new Set<string>();
@@ -106,13 +106,16 @@ async function talked(session: CopilotSession, prompt: string, inbox: InboxReade
       wake();
     }),
     session.on('assistant.message', (e) => {
-      if (e.data?.content) run.reply = e as Reply;
+      // A subagent's words are not the answer, as `sendAndWait` has it too.
+      if (e.data?.content && !e.agentId) run.reply = e as Reply;
     }),
-    session.on('session.idle', () => {
+    session.on('session.idle', (e) => {
+      if (e.agentId) return;
       run.idle = true;
       wake();
     }),
     session.on('session.error', (e) => {
+      if (e.agentId) return;
       run.failed = new Error(String(e.data?.message ?? 'no message'));
       wake();
     }),
@@ -150,6 +153,7 @@ async function talked(session: CopilotSession, prompt: string, inbox: InboxReade
     const first = await session.sendAndWait({ prompt }, COPILOT_TIMEOUT_MS);
     if (!run.written && !inbox.waiting) return first;
     run.reply = run.reply ?? first;
+    if (first?.data?.content) answered(first.data.content);
     const until = Date.now() + COPILOT_TIMEOUT_MS;
     // A message the turn ended before taking starts a turn of its own, and that one's end is the run's.
     while (!signal.aborted && !run.failed && (inbox.waiting || run.sending || sent.size || !run.idle)) {
@@ -157,7 +161,10 @@ async function talked(session: CopilotSession, prompt: string, inbox: InboxReade
       let timer: ReturnType<typeof setTimeout> | undefined;
       const heard = await Promise.race([new Promise<boolean>((done) => (run.wake = () => done(true))), new Promise<boolean>((done) => (timer = setTimeout(() => done(false), Math.max(0, left))))]);
       clearTimeout(timer);
-      if (!heard) break;
+      if (heard) continue;
+      // Idle and nothing more came: the message is missed. Still at work after all this time: what it last said is no answer.
+      if (run.idle) break;
+      throw new Error(`no answer came within ${COPILOT_TIMEOUT_MS / 60_000} minutes of the last message`);
     }
     if (run.failed) throw run.failed;
     return run.reply;
@@ -226,7 +233,7 @@ export function copilotRuntime(): Runtime {
         const abort = () => void session.abort();
         r.signal.addEventListener('abort', abort, { once: true });
         try {
-          const reply = r.inbox ? await talked(session, r.prompt, r.inbox, r.signal) : await session.sendAndWait({ prompt: r.prompt }, COPILOT_TIMEOUT_MS);
+          const reply = r.inbox ? await talked(session, r.prompt, r.inbox, r.signal, (t) => r.onAnswer?.(t)) : await session.sendAndWait({ prompt: r.prompt }, COPILOT_TIMEOUT_MS);
           if (r.signal.aborted) throw new Error('The question was stopped.');
           // The premium requests left, where the pinned SDK has the experimental call; its absence or failure costs the answer nothing.
           try {

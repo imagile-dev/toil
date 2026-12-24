@@ -80,6 +80,8 @@
 .assign-kinds { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
 .assign-kind > summary { min-height: 44px; flex-wrap: wrap; gap: 0.25rem 0.5rem; border-radius: var(--radius); }
 .assign-kind .rows { margin-top: 0.25rem; }
+/* On a phone the counts take the line under the name, in line with it rather than with the arrow. */
+@media (max-width: 40rem) { .assign-kind > summary > .note { flex: 1 0 100%; padding-left: 1.5rem; } }
 
 /* The agent's row on a board card (#697): one line, the step and what it is doing now, the way into its drawer. */
 .card-agent { display: flex; align-items: baseline; justify-content: flex-start; gap: 0.35rem; width: 100%; min-width: 0; min-height: 1.75rem; margin-top: 0.15rem; padding: 0.15rem 0.4rem; border-radius: var(--radius); font-size: 0.8125rem; font-weight: 400; line-height: 1.3; text-align: start; text-decoration: none; color: var(--ink); background: var(--bg); -webkit-user-drag: none; }

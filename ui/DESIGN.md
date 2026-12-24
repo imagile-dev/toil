@@ -90,7 +90,8 @@ Each theme sets one palette per scheme (`themes/<name>/theme.json`, turned into 
 - Never a font glyph or a unicode character standing in for an icon.
 - **3D art** (`ui/themes/<theme>/assets/3d/`, #697) stands where a page introduces itself: the tabs, a Summary card,
   Settings' pages, a heading, an agent's name, the sprint's truck. Never inside a button, a menu or a table row, where the
-  flat set stays, and at most one to a card. It is always beside the words it goes with, hidden from a screen reader, and
+  flat set stays, and at most one to a card. The one exception is the button that picks a Toil project's vehicle, which shows
+  the vehicle. It is always beside the words it goes with, hidden from a screen reader, and
   says nothing they don't. A figure drawn as art (the truck's crates) follows principle 12: unread, it isn't drawn.
 - A 3D icon (`LiveIcon`) moves when the pointer or the keyboard reaches its control and once as a Summary card arrives,
   then stops. Its move says what the thing is (a stamp stamps, a gauge sweeps), starts and ends at rest, and takes at most
@@ -149,8 +150,8 @@ means fill in, flat means read.
   worker gets on with it: it walks round its vehicle and looks it over, or does what its agent's run is doing. Reach its card or
   its control and it is caught: it jumps, faces you, and waits until you look away. Everything else on the page holds still, so
   the crew are the only thing that loops. Rules for a new one: one worker to a picture, never over words or a control, slow
-  enough to ignore, drawn only while on screen, and nothing it does is the only place anything is said. The vehicle moves only
-  when a worker taps it. Under either switch above, each is one still picture.
+  enough to ignore, drawn only while on screen, and nothing it does is the only place anything is said. The crew move
+  the vehicle only by tapping it; it also moves once when it is reached, picked or arriving. Under either switch above, each is one still picture.
 
 ## Words
 

@@ -13,7 +13,7 @@ const DOUBLE_MS = 400;
 const STILL_PX = 4;
 
 let last: { at: number; x: number; y: number } | null = null;
-/** Forgets the last press. For tests: without layout every press lands at 0, 0, so one test's last press makes the next test's first a double. */
+/** Forgets the last press, so one test's click is never the first half of the next test's. */
 export function resetPresses(): void {
   last = null;
 }

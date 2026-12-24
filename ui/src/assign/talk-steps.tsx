@@ -171,9 +171,9 @@ const FOLLOW_PX = 32;
 
 /**
  * Keeps a scrolling list at its newest line unless the person scrolled up to read, and says when it isn't there, for
- * "Jump to latest". The jump is instant: nothing moves under reduced motion that wouldn't otherwise.
+ * "Jump to latest". `newest` is the last line itself, since a full transcript drops one for each it gains. The jump is instant: nothing moves under reduced motion that wouldn't otherwise.
  */
-export function useFollow(count: number) {
+export function useFollow(newest: unknown) {
   const box = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const [behind, setBehind] = useState(false);
@@ -188,7 +188,7 @@ export function useFollow(count: number) {
     if (!el) return;
     if (follow.current) el.scrollTop = el.scrollHeight;
     else setBehind(el.scrollHeight - el.scrollTop - el.clientHeight >= FOLLOW_PX);
-  }, [count]);
+  }, [newest]);
   const onScroll = () => {
     const el = box.current!;
     follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX;
@@ -231,7 +231,7 @@ export function Steps({ a, transcript, who, last, headline }: { a: Pick<Assignme
   const all = linesOf(a, transcript, name);
   const said = headline ? all.findLast((l) => l.step.kind === 'said' && l.step.text.trim() === headline.trim()) : undefined;
   const shown = last ? all.filter((l) => l.step.kind !== 'note' && l !== said).slice(-last) : all;
-  const { box, onScroll, behind, jump } = useFollow(transcript.length);
+  const { box, onScroll, behind, jump } = useFollow(transcript.at(-1));
   if (shown.length === 0) return null;
   const list = (
     <ol className="talk-steps" data-talk-steps="">
@@ -295,7 +295,7 @@ export function SessionView({ who, title, transcript, live }: { who: string; tit
 }
 
 function SessionLines({ transcript }: { transcript: readonly TranscriptEntry[] }) {
-  const { box, onScroll, behind, jump } = useFollow(transcript.length);
+  const { box, onScroll, behind, jump } = useFollow(transcript.at(-1));
   return (
     <div className="talk-feed session__feed">
       <div className="session__lines" ref={box} onScroll={onScroll} tabIndex={0} role="group" aria-label="Every line of the session, newest last">

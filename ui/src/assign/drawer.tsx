@@ -31,6 +31,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  type RefObject,
   useState,
   type ReactNode,
 } from "react";
@@ -66,7 +67,7 @@ import { matches, typingIn } from "../shortcuts.ts";
 import { motionWelcome } from "../motion.ts";
 import { useKeptFocus } from "../pressing.ts";
 import type { DrawerPress } from "../format.ts";
-import { WORDS, nextStep, stepLabel } from "./card.ts";
+import { WORDS, heldLine, nextStep, stepLabel } from "./card.ts";
 import { DrawerJourney } from "./journey-strip.tsx";
 import {
   clock,
@@ -94,8 +95,13 @@ import {
   runMs,
   runText,
   sayTo,
+  stepsNamed,
   worksInCode,
   writesPlan,
+  byHand,
+  awaitsApproval,
+  isStory,
+  storyWaits,
   type Assignment,
   type AssignmentRecord,
   type AssignMode,
@@ -117,6 +123,7 @@ import {
 } from "./views.tsx";
 import { homeText } from "../home-path.ts";
 import "./assign.css";
+import "./step-route.css";
 
 const when = (iso: string | null) => (iso ? dateTime(iso) : "not yet");
 /** What came of a press, and which control it belongs beside: `head` for the drawer's own actions, else the part's name. */
@@ -159,17 +166,18 @@ function Frame({
   label,
   title,
   foot,
+  opener,
   children,
 }: {
   id: string;
+  /** What had the focus as the drawer opened: the button, card or worker that was pressed, wherever it is. */
+  opener: RefObject<Element | null>;
   label: ReactNode;
   title: ReactNode;
   foot?: ReactNode;
   children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  // What had the focus as the drawer opened: the button, card or worker that was pressed, wherever it is.
-  const opener = useRef<Element | null>(null);
   const here = typeof window === "undefined" ? "#/" : window.location.hash;
   const close = unagentHref(here);
   useEffect(() => {
@@ -206,7 +214,7 @@ function Frame({
         (back as HTMLElement | undefined)?.focus();
       });
     };
-  }, [id, close]);
+  }, [id, close, opener]);
   // Beside the page the panel starts wherever the tabs end, so it is as tall as what is left of the screen: its foot, with
   // the field to write in, is never below the fold.
   const panel = useRef<HTMLElement>(null);
@@ -267,9 +275,11 @@ function Frame({
 export function AgentDrawer({ id }: { id: string }) {
   const { toilProject, assignments: api } = useData();
   const { record, problem, reload, reread } = useAssignmentRecord(id);
+  // Kept here, over the frame that says it is reading and the one that shows the run: only the first sees what was pressed.
+  const opener = useRef<Element | null>(null);
   if (!api || (problem && !record)) {
     return (
-      <Frame id={id} label="AI agent" title="No such agent run">
+      <Frame id={id} opener={opener} label="AI agent" title="No such agent run">
         <p className="error" role="alert">
           {problem ?? "This view has no agent runs."}
         </p>
@@ -282,13 +292,13 @@ export function AgentDrawer({ id }: { id: string }) {
   }
   if (!record) {
     return (
-      <Frame id={id} label="AI agent" title="Reading its work…">
+      <Frame id={id} opener={opener} label="AI agent" title="Reading its work…">
         <p className="note">One moment.</p>
       </Frame>
     );
   }
   return (
-    <Loaded a={record} reload={reload} reread={reread} problem={problem} />
+    <Loaded a={record} opener={opener} reload={reload} reread={reread} problem={problem} />
   );
 }
 
@@ -341,11 +351,13 @@ function bringPress(id: string, press: DrawerPress): boolean {
 
 function Loaded({
   a,
+  opener,
   reload: reloadRecord,
   reread,
   problem,
 }: {
   a: AssignmentRecord;
+  opener: RefObject<Element | null>;
   reload: () => void;
   reread: () => Promise<void>;
   problem: string | null;
@@ -480,7 +492,8 @@ function Loaded({
   const rewrite = rewriteOf(a);
   const check = rewrite ? checkFor(a, rewrite.id) : null;
   const missedRules = missedRuleLines(check);
-  const unknowns = [...a.questions, ...missedRules];
+  // While the rewrite waits, its card says which rules it misses, above the buttons.
+  const unknowns = [...a.questions, ...(rewrite?.status === "pending" || rewrite?.status === "failed" ? [] : missedRules)];
   // Where the task's copy of the code is: one step in, under Run details, since the branch is what a person acts on.
   const folder = a.branch?.folder ?? a.worktree?.folder ?? null;
 
@@ -494,13 +507,20 @@ function Loaded({
     </Button>
   );
   // One name for changes that wait, a rewrite's or any other's, on every screen (#709, #697).
+  const story = isStory(a) && rewrite !== null && !inRun;
   const proposalsHeading = open.length > 0
-      ? WORDS.toReview
+      ? story && storyWaits(a) ? WORDS.toApprove : WORDS.toReview
+      : a.approved ? "Story approved"
       : a.proposals.some((p) => p.status === "applied" && changesItem(a, p))
         ? "Rewrite applied"
         : everyApplied
           ? "Applied"
           : "What it proposed";
+  // What the approval sets going, said before it is pressed.
+  const [firstNext, ...laterNext] = (a.then ?? []).map((m) => modeInfo(m, plain.on).label);
+  // Approving a story that misses a rule writes it, but the step after it is held until the rules are met: said before the press.
+  const short = story && storyWaits(a) && missedRules.length > 0;
+  const approving = short && firstNext ? `Approving writes it to ${tracker}. ${firstNext} waits until it meets every ticket rule.` : `Approving writes it to ${tracker}${firstNext ? ` and starts ${firstNext}` : ""}.${laterNext.length ? ` ${laterNext.join(" and ")} ${laterNext.length === 1 ? "follows" : "follow"} without asking again.` : firstNext ? "" : " Nothing else starts until you start it."}`;
   const proposals = a.proposals.length > 0 && (
     <section className="proposals" aria-labelledby="assign-proposals">
       <h3 id="assign-proposals">{proposalsHeading}</h3>
@@ -513,6 +533,8 @@ function Loaded({
             : appliedOnes.length === 1
               ? `The applied change is in ${tracker}.`
               : `The applied changes are in ${tracker}.`
+          : open.length > 0 && story && storyWaits(a)
+            ? `Read it through. ${approving}`
           : open.length > 0
             ? `Nothing changes in ${tracker} until you press ${WORDS.apply}.`
             : "Each change the agent proposed."}{" "}
@@ -534,6 +556,7 @@ function Loaded({
             }
             tracker={tracker}
             quiet={Boolean(a.rules?.length)}
+            approves={p.id === rewrite?.id && isStory(a)}
             busy={busy}
             onApply={() =>
               act(
@@ -560,9 +583,8 @@ function Loaded({
                 <CheckAgain a={a} />
               ) : null
             }
-            after={
-              <>
-                {p.id === rewrite?.id && (
+            before={
+              p.id === rewrite?.id && (
                   <>
                     <Outcome said={said} at="rules-check" />
                     <RulesCheckLine
@@ -570,6 +592,7 @@ function Loaded({
                       check={check}
                       toilProject={a.toilProject}
                       busy={busy}
+                      onRefine={short ? () => setNext("refine") : undefined}
                       onCheck={
                         api.checkRules
                           ? () =>
@@ -582,7 +605,10 @@ function Loaded({
                       }
                     />
                   </>
-                )}
+              )
+            }
+            after={
+              <>
                 {p.id === a.proposals[0]!.id && writesPlan(a) && !inRun ? (
                   <PlanLine a={a} />
                 ) : null}
@@ -665,7 +691,7 @@ function Loaded({
         {/* Once applied, the item itself changed, so the outcome says so rather than that a rewrite is ready (#709). */}
         {refining && rewrite?.status === "applied" ? (
           <strong className="agent-outcome agent-outcome--ready" data-rewrite-applied="">
-            Rewrite applied.
+            {a.approved ? "Story approved." : "Rewrite applied."}
           </strong>
         ) : refining && rewrite && a.summary.outcome === "partial" ? (
           <strong className="agent-outcome agent-outcome--ready">
@@ -705,6 +731,7 @@ function Loaded({
   return (
     <Frame
       id={a.id}
+      opener={opener}
       // The item's key is the way to the item itself: its own drawer opens over this one, and closing it comes back.
       label={
         <PeekFromHere>
@@ -777,6 +804,38 @@ function Loaded({
             data-agent-stop=""
           >
             {homeText(a.stop.message)} {a.stop.fix && homeText(a.stop.fix)}
+          </p>
+        )}
+
+        {/* How far it goes without the person, and the way to change their mind while it is still going. */}
+        {a.then?.length && a.state !== "failed" ? (
+          <div className="agent-onward" data-agent-then={a.then.join(" ")}>
+            <span>
+              {!awaitsApproval(a) ? "Then straight on to " : a.consent?.covers?.includes("story") ? "Then straight on, with its story approved for you, to " : "Once you approve the story, on to "}
+              <strong>
+                {stepsNamed(a.then, (m) => modeInfo(m, plain.on).label)}
+              </strong>
+              .
+            </span>
+            {api.hold && (
+              <Button
+                className="btn btn--sm"
+                onPress={() =>
+                  act("head", "It stops for you after this step.", () =>
+                    api.hold!(a.id),
+                  )
+                }
+                isDisabled={busy}
+                data-agent-hold=""
+              >
+                Stop after this step
+              </Button>
+            )}
+          </div>
+        ) : null}
+        {a.held && (
+          <p role="note" className="assign-warn" data-agent-held={a.held.step}>
+            {homeText(heldLine(a.held))}
           </p>
         )}
 
@@ -915,6 +974,25 @@ function Loaded({
           </section>
         )}
 
+        {/* Nothing was rewritten, or the rewrite was dismissed: the story it has is what the person approves. */}
+        {awaitsApproval(a) && a.state === "needs-you" && !asks && open.every(byHand) && api.approve && (
+          <section className="agent-part" aria-labelledby="agent-approve" data-agent-approve="">
+            <h3 id="agent-approve">{WORDS.toApprove}</h3>
+            <p className="note">
+              {open.length > 0
+                ? `The agent gave no toil command for this change, so put it in ${tracker} yourself if you want it. Approving takes the story as ${tracker} has it, and`
+                : `${rewrite ? "You dismissed the rewrite" : "The agent changed nothing"}, so the story stays as it is in ${tracker}. Approving it`}{" "}
+              starts {stepsNamed(a.then!.slice(0, 1), (m) => modeInfo(m, plain.on).label)}.
+            </p>
+            <div className="assign-actions">
+              <Button className="btn btn--accent" onPress={() => act("approve", "Story approved.", () => api.approve!(a.id))} isDisabled={busy} data-approve="">
+                {WORDS.approve}
+              </Button>
+            </div>
+          </section>
+        )}
+        <Outcome said={said} at="approve" />
+
         {/* The step that follows waits until every change is applied or dismissed: Apply is the next press until then (#709). */}
         {following &&
           !unsettled &&
@@ -969,6 +1047,7 @@ function Loaded({
         {proposalsFirst &&
           a.state === "needs-you" &&
           !asks &&
+          !awaitsApproval(a) &&
           !unsettled && (
             <div className="assign-actions assign-actions--after">
               {markReviewed("reviewed")}
@@ -1007,7 +1086,7 @@ function Loaded({
             branch={a.branch}
             step={a.mode}
             verified={verified}
-            message={item ? commitMessage(item) : null}
+            message={item ? commitMessage(item, a.evidence) : null}
             busy={busy}
             said={said}
             {...(api.commit
@@ -1017,7 +1096,7 @@ function Loaded({
                       "commit",
                       (after) =>
                         `Committed on ${after.branch?.name ?? a.branch!.name}.${sample}`,
-                      () => api.commit!(a.id),
+                      () => api.commit!(a.id, item ? commitMessage(item, a.evidence) : undefined),
                     ),
                 }
               : {})}
@@ -1238,7 +1317,7 @@ function Loaded({
             )}
             {a.consent && (
               <p className="note">
-                You agreed to this run {dateTime(a.consent.at)}, on the screen that said what its commands could reach.
+                You agreed to {a.follows ? "this run and the ones before it" : "this run"} {dateTime(a.consent.at)}, on the screen that said what its commands could reach.
               </p>
             )}
             {a.findings && a.findings.length > 0 && !inRun && (

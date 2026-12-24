@@ -35,7 +35,7 @@ export function tallyText(c: RulesCheck): string {
   return `Meets ${t.met} of ${t.apply} ticket ${t.apply === 1 ? 'rule' : 'rules'}.`;
 }
 
-export function RulesCheckLine({ a, check, toilProject, busy, onCheck }: { a: Pick<Assignment, 'state'>; check: RulesCheck | null; toilProject: string; busy: boolean; /** Runs the check (again); absent where this Toil UI can't. */ onCheck?: (() => void) | undefined }) {
+export function RulesCheckLine({ a, check, toilProject, busy, onCheck, onRefine }: { /** Opens a new Refine, where the rewrite misses a rule. */ onRefine?: (() => void) | undefined; a: Pick<Assignment, 'state'>; check: RulesCheck | null; toilProject: string; busy: boolean; /** Runs the check (again); absent where this Toil UI can't. */ onCheck?: (() => void) | undefined }) {
   const again = (label: string) =>
     onCheck && (
       <Button className="btn btn--sm" onPress={onCheck} isDisabled={busy} data-rules-check-run="">
@@ -101,7 +101,17 @@ export function RulesCheckLine({ a, check, toilProject, busy, onCheck }: { a: Pi
         </ul>
       )}
       {check.message && <p className="note">{check.message}</p>}
-      {!short && <p>{again('Judge it again')}</p>}
+      {!short && (
+        <div className="assign-actions">
+          {onRefine && (
+            <Button className="btn btn--sm" onPress={onRefine} isDisabled={busy} data-refine-again="">
+              <AgentMark />
+              Refine again
+            </Button>
+          )}
+          {again('Judge it again')}
+        </div>
+      )}
     </div>
   );
 }

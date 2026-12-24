@@ -558,7 +558,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
     list.current.focus({ preventScroll: true });
     setToList(0);
   }, [toList, verdict]);
-  const planTip = `Asks ${planner ?? 'the AI agent this Toil project starts on'} for a plan of each of the ${count(slated.length, 'ready item')}, in the Toil project's order. Nothing is built or changed in the tracker: each plan waits on its card, and the build is yours to start.`;
+  const planTip = `Approves these stories as they stand, and asks ${planner ?? 'the AI agent this Toil project starts on'} for a plan of each of the ${count(slated.length, 'ready item')}, in the Toil project's order. Nothing is built or changed in the tracker: each plan waits on its card, and the build is yours to start.`;
   const startPlans = async () => {
     if (!startReady) return;
     setStarting(true);
@@ -651,9 +651,9 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
         return (
           // It plans each ready item, so it says Plan (#709's follow-up); the agent it asks is named in its tooltip.
           <TooltipTrigger delay={300} closeDelay={150}>
-            <Button className="btn btn--accent" isDisabled={!startReady || starting} onPress={() => void startPlans()} aria-label={`Plan ${count(slated.length, 'ready item')} with AI agent`} {...(startReady ? {} : { 'aria-describedby': 'slate-note' })} data-start-ready="" data-plan-id={plan.id}>
+            <Button className="btn btn--accent" isDisabled={!startReady || starting} onPress={() => void startPlans()} aria-label={`Approve and plan ${count(slated.length, 'ready item')} with AI agent`} {...(startReady ? {} : { 'aria-describedby': 'slate-note' })} data-start-ready="" data-plan-id={plan.id}>
               <AgentMark />
-              {starting ? 'Starting…' : `Plan ${slated.length} with AI agent`}
+              {starting ? 'Starting…' : `Approve and plan ${slated.length} with AI agent`}
             </Button>
             <Tooltip className="help-tooltip" offset={6} data-plan-tip="">
               {planTip}
@@ -701,7 +701,7 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
     ...(find && unchecked.length > 0 && next.step !== 'find' ? [{ id: 'find', label: 'Find items to refine', detail: `Checks the ${count(unchecked.length, 'item')} not checked yet. Changes nothing.`, agent: true, disabled: find.disabled }] : []),
     ...(toRefine.length > 0 && refining.offered && next.step !== 'refine' ? [{ id: 'pick', label: 'Pick items to refine', detail: `${count(toRefine.length, 'item')} to choose from.` }] : []),
     ...(toRefine.length > 1 && refining.offered ? [{ id: 'refine-all', label: `Refine all ${toRefine.length} with AI agent`, detail: 'Each one asks you up to five questions.', agent: true, disabled: refining.disabled }] : []),
-    ...(slated.length > 0 && next.step !== 'plan' ? [{ id: 'plan', label: `Plan ${slated.length} with AI agent`, detail: 'A plan of each ready item. Nothing is built.', agent: true, disabled: !startReady || starting }] : []),
+    ...(slated.length > 0 && next.step !== 'plan' ? [{ id: 'plan', label: `Approve and plan ${slated.length} with AI agent`, detail: 'Approves each ready story as it stands and plans it. Nothing is built.', agent: true, disabled: !startReady || starting }] : []),
     ...(toRefine.length > 0 && !(next.step === 'refine' && !refining.offered) ? [{ id: 'label-all', label: 'Label to refine', detail: `Puts ${label} on ${count(toRefine.length, 'item')} in the tracker. You see it first.` }] : []),
     ...(readyHanded.length > 0 ? [{ id: 'remove-label', label: 'Remove the label', detail: `Takes ${label} off ${count(readyHanded.length, 'item')} that ${readyHanded.length === 1 ? 'reads' : 'read'} Ready now.` }] : []),
     { id: 'change-label', label: 'Change the label…', detail: `It is ${label} now.` },
@@ -890,14 +890,18 @@ function ReadyCheck({ lines, open, settings }: { lines: Line[]; open: Line[]; se
  */
 function RulesSection({ open, settings, reading }: { open: WorkItem[]; settings: ReadinessSettings; reading: RulesReading | null }) {
   const { toilProject, rules } = useData();
-  const { query } = useAddress();
+  const { filters, query } = useAddress();
   const ruleRef = query.get('rule');
   const showRules = settings.standards.length > 0 || (reading?.standards.length ?? 0) > 0;
   const linesOfRules = reading ? ruleLines(reading, open) : [];
   const missed = linesOfRules.filter((r) => r.miss > 0 || r.unsure > 0 || r.unjudged > 0);
   const met = linesOfRules.filter((r) => r.miss === 0 && r.unsure === 0 && r.unjudged === 0).reduce((n, r) => n + r.rules.length, 0);
-  // A line opens the Ready check filtered to the items behind its figure, so the figure and the items are one press apart.
-  const withRule = (ref: string) => `${backlogHref(toilProject.name)}?rule=${encodeURIComponent(ref)}`;
+  // A line opens the Ready check on the very items behind its figure: under the same filters, started ones included.
+  const withRule = (ref: string) => {
+    const q = new URLSearchParams({ rule: ref, show: 'started' });
+    writeFilters(q, filters);
+    return joinHash(backlogHref(toilProject.name), q);
+  };
   const find = useFindToRefine(open.map((i) => i.id));
   if (!showRules && rules?.reading.state !== 'failed') {
     return <RecommendRules />;

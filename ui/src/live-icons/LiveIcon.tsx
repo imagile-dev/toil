@@ -51,13 +51,12 @@ function tick(now: number) {
   for (const [canvas, m] of moving) {
     const t = (now - m.from) / moveOf(m.name).ms;
     const box = canvas.parentElement;
-    if (t >= 1 || !canvas.isConnected) {
+    if (t >= 1 || !canvas.isConnected || !m.player.draw(m.name, Math.max(0, t), canvas, m.as)) {
       moving.delete(canvas);
       ended.set(canvas, now);
       if (box) delete box.dataset.moving;
       continue;
     }
-    m.player.draw(m.name, Math.max(0, t), canvas, m.as);
     if (box) box.dataset.moving = '';
   }
   ticking = moving.size > 0;

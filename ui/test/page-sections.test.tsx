@@ -62,4 +62,13 @@ describe("a tab's own pages", () => {
     expect(items.map((i) => i.hasAttribute('data-current'))).toEqual([false, true, false]);
     expect(items[1]!.textContent).toContain('(current)');
   });
+
+  it('settle where the counts the tabs drop when folded would make just enough room to unfold', () => {
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(900);
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+      return this.matches('ul') ? (document.querySelector('[data-page-sections-pick]') ? 370 : 400) : 500;
+    });
+    render(<Row />);
+    expect(screen.getByRole('button', { name: /^Backlog:/ })).toBeTruthy();
+  });
 });

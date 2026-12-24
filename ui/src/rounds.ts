@@ -142,8 +142,8 @@ export class Rounds {
     if (!on || this.since !== null) return;
     this.since = 0;
     this.from = roundAt(this.t, this.mood, this.parts);
-    // Behind the vehicle nobody would see its face, so it comes out at whichever end is nearer, and goes on from there.
-    if (this.from.behind) this.t = this.from.x < this.front / 2 ? partOf(this.parts, 'write').at : 0;
+    // Behind the vehicle nobody would see its face, so it comes out at whichever end is nearer, clear of the vehicle, and goes on from there.
+    if (this.from.behind) this.t = this.from.x < this.front / 2 ? partOf(this.parts, 'turn').at : 0;
   }
 
   step(dt: number): Stand {
@@ -158,7 +158,7 @@ export class Rounds {
     const from = this.from!;
     const k = from.behind ? ease(this.since / 0.3) : 1;
     const { pose, hop } = seenAt(this.since);
-    return { x: from.x + (to.x - from.x) * k, depth: from.depth + (to.depth - from.depth) * k, behind: from.behind && k < 0.5, pose, hop, lean: 0, flip: false, tapped: false };
+    return { x: from.x + (to.x - from.x) * k, depth: from.depth + (to.depth - from.depth) * k, behind: from.behind && k < 0.95, pose, hop, lean: 0, flip: false, tapped: false };
   }
 }
 

@@ -6,8 +6,8 @@
  *   GET  assignments/one?id=<id>           one assignment with its transcript
  *   GET  assignments/events?since=<seq>    NDJSON: the kept events after seq, then each as it happens;
  *                                          since=latest skips the kept ones (#306's notifications)
- *   POST assignments                       { toil project, item, mode, adapter, repo?, standard?, withPlan? }: assign and queue;
- *                                          withPlan: a Refine goes on to the plan in the same run;
+ *   POST assignments                       { toil project, item, mode, adapter, repo?, standard?, then?, consent? }: assign and queue;
+ *                                          then: the later steps to go straight on to, on the one consent;
  *                                          standard { standard, rule } asks a Refine to meet one ticket
  *                                          rule (#657), { standard, rules: [...] } several of one standard;
  *                                          refused unless the item still misses at least one
@@ -17,6 +17,8 @@
  *   POST assignments/say                   { id, text }: writes to a run's agent: a working one reads it as it goes, a
  *                                          finished or failed one runs again to do what it asks
  *   POST assignments/check-rules           { id }: check a Refine's rewrite against the ticket rules again
+ *   POST assignments/approve               { id }: approve a refined story, applying its rewrite; Plan starts from it where that follows
+ *   POST assignments/hold                  { id }: stop for the person when this step ends, instead of going straight on
  *   POST assignments/cancel                { id }
  *   POST assignments/apply                 { id, proposal }: run that proposal through toil's write gate
  *   POST assignments/dismiss               { id, proposal }
@@ -98,7 +100,7 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
     }
     case 'POST assignments/start': {
       const body = await h.readJson(req);
-      h.json(res, 200, await queue.start(idOf(body), body.adapter === undefined ? undefined : (body.adapter as AssignAdapter), body.consent === true, typeof body.repo === 'string' ? body.repo : undefined));
+      h.json(res, 200, await queue.start(idOf(body), body.adapter === undefined ? undefined : (body.adapter as AssignAdapter), body.consent === true, typeof body.repo === 'string' ? body.repo : undefined, body.storyApproved === true));
       return true;
     }
     case 'POST assignments/findings':
@@ -128,9 +130,11 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
     case 'POST assignments/keep-plan':
       h.json(res, 200, await queue.keepPlan(idOf(await h.readJson(req))));
       return true;
-    case 'POST assignments/commit':
-      h.json(res, 200, await queue.commit(idOf(await h.readJson(req))));
+    case 'POST assignments/commit': {
+      const body = await h.readJson(req);
+      h.json(res, 200, await queue.commit(idOf(body), typeof body.message === 'string' ? body.message : undefined));
       return true;
+    }
     case 'POST assignments/push':
       h.json(res, 200, await queue.push(idOf(await h.readJson(req))));
       return true;
@@ -157,6 +161,12 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       h.json(res, 200, await control.draftInstructions(body.toilProject, body.adapter, stop.signal));
       return true;
     }
+    case 'POST assignments/approve':
+      h.json(res, 200, await queue.approve(idOf(await h.readJson(req))));
+      return true;
+    case 'POST assignments/hold':
+      h.json(res, 200, queue.hold(idOf(await h.readJson(req))));
+      return true;
     case 'POST assignments/cancel':
       h.json(res, 200, queue.cancel(idOf(await h.readJson(req))));
       return true;
@@ -184,6 +194,6 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       return true;
     }
     default:
-      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, say, interview, check-rules, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, task/move, instructions/draft and settings.', 404);
+      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, say, interview, check-rules, hold, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, task/move, instructions/draft and settings.', 404);
   }
 }

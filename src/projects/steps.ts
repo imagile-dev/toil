@@ -14,8 +14,8 @@ import { access, saved } from './build.js';
  * `steps` key (src/core/steps.ts), and where one item's plan goes.
  *
  * `set` writes the key: where plans are kept, the project instructions, the
- * Refine guide, whether Refine goes on to plan, and the label that hands an
- * item back. The instructions and the guide reach an AI agent as its
+ * Refine guide, the label that hands an item back, and which steps go
+ * straight on to the next. The instructions and the guide reach an AI agent as its
  * instructions, so saving them is a person's call, made exactly as the ticket
  * rules are (`projects standards set`): `cli-only`, never an MCP tool, and
  * over the API only for a `person`, which is how Toil UI's settings run it
@@ -33,7 +33,7 @@ export function stepsProjectCommands(): AnyCommand[] {
     path: ['projects', 'steps', 'set'],
     description: "Set a toil project's step settings: where plans go, project instructions, how items are refined",
     toolDescription:
-      `Sets a toil project's steps key: planStorage (repo, item or private; default goes back to the toil project's default), the project instructions (how to build, test, lint and try the code out, at most ${MAX_PROJECT_INSTRUCTIONS} characters) and the Refine guide (how items are refined, at most ${MAX_REFINE_GUIDE}), refineWithPlan (whether Refine goes on to plan) and refineLabel (the label that hands an item back to a person, default ${DEFAULT_REFINE_LABEL}). A text is chosen with instructions or refineGuide, then given as inputFile or text, or removed with clear. The instructions and the guide reach an AI agent as its instructions; the key holds no connection, host or writes. A person's command: CLI only, or Toil UI's settings. A local write: no allowWrite.`,
+      `Sets a toil project's steps key: planStorage (repo, item or private; default goes back to the toil project's default), the project instructions (how to build, test, lint and try the code out, at most ${MAX_PROJECT_INSTRUCTIONS} characters) and the Refine guide (how items are refined, at most ${MAX_REFINE_GUIDE}), refineApproveUnseen, planWithImplement and implementWithVerify (whether each step goes straight on to the next; unset, each stops for a person) and refineLabel (the label that hands an item back to a person, default ${DEFAULT_REFINE_LABEL}). A text is chosen with instructions or refineGuide, then given as inputFile or text, or removed with clear. The instructions and the guide reach an AI agent as its instructions; the key holds no connection, host or writes. A person's command: CLI only, or Toil UI's settings. A local write: no allowWrite.`,
     input: z.object({
       toilProject: z.string().min(1).describe('The toil project to change: a name, or the path to a toil project file'),
       instructions: z.boolean().optional().describe('The text given (or cleared) is the project instructions'),
@@ -41,7 +41,9 @@ export function stepsProjectCommands(): AnyCommand[] {
       ...inputFields,
       clear: z.boolean().optional().describe('Remove the chosen text'),
       planStorage: z.enum([...PLAN_STORAGES, 'default']).optional().describe("Where plans are kept: repo, item or private; default removes the choice, so the toil project's default applies (repo with one repository, else item)"),
-      refineWithPlan: z.boolean().optional().describe('Whether Refine goes on to plan in the same run'),
+      refineApproveUnseen: z.boolean().optional().describe('Whether Refine writes its story without showing it and goes straight on to Plan (unset, it stops for a person to approve the story)'),
+      planWithImplement: z.boolean().optional().describe('Whether Plan goes straight on to Implement (unset, it stops for a person)'),
+      implementWithVerify: z.boolean().optional().describe('Whether Implement goes straight on to Verify (unset, it stops for a person)'),
       refineLabel: z.string().min(1).optional().describe(`The label that hands an item that needs a person back to its owner (default ${DEFAULT_REFINE_LABEL})`),
     }),
     writes: false,
@@ -56,13 +58,16 @@ export function stepsProjectCommands(): AnyCommand[] {
       textOption,
       { flags: '--clear', field: 'clear', description: 'Remove the chosen text' },
       { flags: '--plan-storage <where>', field: 'planStorage', description: "Where plans are kept: repo, item or private; default goes back to the toil project's default" },
-      { flags: '--refine-with-plan <true|false>', field: 'refineWithPlan', description: 'Whether Refine goes on to plan in the same run' },
+      { flags: '--refine-approve-unseen <true|false>', field: 'refineApproveUnseen', description: 'Whether Refine writes its story without showing it and goes straight on to Plan (unset, it stops for a person to approve the story)' },
+      { flags: '--plan-with-implement <true|false>', field: 'planWithImplement', description: 'Whether Plan goes straight on to Implement (unset, it stops for a person)' },
+      { flags: '--implement-with-verify <true|false>', field: 'implementWithVerify', description: 'Whether Implement goes straight on to Verify (unset, it stops for a person)' },
       { flags: '--refine-label <label>', field: 'refineLabel', description: `The label that hands an item back to a person (default ${DEFAULT_REFINE_LABEL})` },
     ],
     examples: [
       { toilProject: 'payments', instructions: true, text: 'Install with npm ci. Build with npm run build. Test with npm test; one test with npx vitest run <file>.' },
-      { toilProject: 'payments', refineGuide: true, inputFile: 'refine-guide.md', planStorage: 'item', refineWithPlan: false, refineLabel: 'needs-detail' },
+      { toilProject: 'payments', refineGuide: true, inputFile: 'refine-guide.md', planStorage: 'item', refineApproveUnseen: false, refineLabel: 'needs-detail' },
       { toilProject: 'payments', instructions: true, clear: true, planStorage: 'default' },
+      { toilProject: 'payments', planWithImplement: true, implementWithVerify: true },
     ],
     run: async (input, ctx) => {
       const textGiven = input.text !== undefined || input.inputFile !== undefined;
@@ -72,9 +77,9 @@ export function stepsProjectCommands(): AnyCommand[] {
         throw new ToilError('INVALID_INPUT', `Say which text ${input.clear ? '--clear removes' : 'this is'}: --instructions or --refine-guide.`, { fix: 'toil projects steps set <toil-project> --instructions --input-file instructions.md' });
       }
       if (input.clear && textGiven) throw new ToilError('INVALID_INPUT', 'Pass a text or --clear, not both.', { fix: 'Drop --clear to save the text, or the text to remove it.' });
-      const settingGiven = input.planStorage !== undefined || input.refineWithPlan !== undefined || input.refineLabel !== undefined;
+      const settingGiven = input.planStorage !== undefined || input.refineApproveUnseen !== undefined || input.planWithImplement !== undefined || input.implementWithVerify !== undefined || input.refineLabel !== undefined;
       if (kind === null && !settingGiven) {
-        throw new ToilError('INVALID_INPUT', 'Nothing to set.', { fix: 'Name a setting: --plan-storage, --refine-with-plan, --refine-label, or a text with --instructions or --refine-guide.' });
+        throw new ToilError('INVALID_INPUT', 'Nothing to set.', { fix: 'Name a setting: --plan-storage, --refine-approve-unseen, --plan-with-implement, --implement-with-verify, --refine-label, or a text with --instructions or --refine-guide.' });
       }
       if (input.refineLabel !== undefined) {
         const why = labelProblem(input.refineLabel);
@@ -99,7 +104,9 @@ export function stepsProjectCommands(): AnyCommand[] {
 
       if (input.planStorage === 'default') delete steps.planStorage;
       else if (input.planStorage !== undefined) steps.planStorage = input.planStorage;
-      if (input.refineWithPlan !== undefined) steps.refine!.withPlan = input.refineWithPlan;
+      if (input.refineApproveUnseen !== undefined) steps.refine!.approveUnseen = input.refineApproveUnseen;
+      if (input.planWithImplement !== undefined) steps.plan = { withImplement: input.planWithImplement };
+      if (input.implementWithVerify !== undefined) steps.implement = { withVerify: input.implementWithVerify };
       if (input.refineLabel !== undefined) steps.refine!.label = input.refineLabel;
       if (kind === 'instructions') {
         if (text === undefined) {

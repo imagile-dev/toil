@@ -87,6 +87,28 @@ describe('settings', () => {
   }
 
   /** Opens one of a connection's menu items. */
+  it('says a connection was removed once its card has gone, with the keyboard at the list it left', async () => {
+    const { config: base } = recording();
+    let gone = false;
+    const config: ConfigApi = {
+      ...base,
+      run: async (command, input, answers) => {
+        const e = await base.run(command, input, answers);
+        if (command === 'connections remove') gone = true;
+        if (command !== 'connections list' || !e.ok || !gone) return e;
+        const data = e.data as { connections: Array<{ name: string }> };
+        return { ...e, data: { ...data, connections: data.connections.filter((c) => c.name !== 'corp-ado') } };
+      },
+    };
+    await open('#/settings/connections', { config });
+    const card = await screen.findByRole('article', { name: 'corp-ado' });
+    await fromMenu(card, 'corp-ado', 'Remove');
+    await userEvent.click(within(within(card).getByRole('form')).getByRole('button', { name: 'Remove corp-ado' }));
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'corp-ado' })).toBeNull());
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent).join()).toContain('corp-ado was removed.'));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Your connections' }));
+  });
+
   async function fromMenu(card: HTMLElement, name: string, item: string) {
     await userEvent.click(within(card).getByRole('button', { name: `Menu for ${name}` }));
     await userEvent.click(await screen.findByRole('menuitem', { name: item }));

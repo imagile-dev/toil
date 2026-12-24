@@ -18,8 +18,8 @@ interface Built { scene: Scene; parts: Array<{ name: string; node: Group; t: Vec
 export interface Colours { paint?: string | undefined; trim?: string | undefined; only?: 'paint' | 'trim' }
 
 export interface Studio {
-  /** Draws an icon at a point in its move, 0 to 1, onto a canvas already sized in device pixels. */
-  draw: (icon: string, t: number, canvas: HTMLCanvasElement, as?: Colours) => void;
+  /** Draws an icon at a point in its move, 0 to 1, onto a canvas already sized in device pixels. False when it can't: the still picture stays. */
+  draw: (icon: string, t: number, canvas: HTMLCanvasElement, as?: Colours) => boolean;
   /**
    * Gets every icon ready while nobody is waiting: the first drawing of a material makes the graphics card build a program
    * for it, and that held a press up for a fifth of a second. One icon to a quiet moment, so no moment is a long one.
@@ -37,6 +37,9 @@ export function openStudio(models: Models): Studio | null {
   } catch {
     return null;
   }
+  // The browser may take the graphics card back, from a page with too many or after a sleep.
+  let lost = false;
+  for (const [event, is] of [['webglcontextlost', true], ['webglcontextrestored', false]] as const) gl.domElement.addEventListener(event, () => { lost = is; });
   gl.outputColorSpace = SRGBColorSpace;
   gl.setClearColor(0, 0);
   const mats = new Map(Object.entries(models.mats).map(([name, [r, g, b, roughness, metalness, er = 0, eg = 0, eb = 0, solid = 1]]) => {
@@ -158,7 +161,7 @@ export function openStudio(models: Models): Studio | null {
     draw(icon, t, canvas, as) {
       const b = build(icon);
       const to = canvas.getContext('2d');
-      if (!b || !to) return;
+      if (!b || !to || lost) return false;
       const { width: w, height: h } = canvas;
       gl.setSize(w * 2, h * 2, false);
       pose(b, icon, t);
@@ -168,6 +171,7 @@ export function openStudio(models: Models): Studio | null {
       to.clearRect(0, 0, w, h);
       to.imageSmoothingQuality = 'high';
       to.drawImage(gl.domElement, 0, 0, w, h);
+      return true;
     },
     async ready() {
       for (const icon of Object.keys(models.icons)) {

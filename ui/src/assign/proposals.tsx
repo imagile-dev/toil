@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
+import { WORDS } from './card.ts';
 import { gapsText, proposalGaps, richText, writesOffText, type AssignedProposal, type Assignment, type DiffRow } from './model.ts';
 import { lineDiff, sideOf } from './line-diff.ts';
 import { againText, askRecheck, askedAt, firstShowing, judgeAgain, notJudgedText, passedText, pressedAt, rulesAgain, useJudgeAgain } from './recheck.ts';
@@ -93,7 +94,7 @@ function AppliedStamp({ id }: { id: string }) {
 }
 
 /** One proposal with its diff, what came of it, and Apply and Dismiss while it waits. */
-export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck, after }: { p: AssignedProposal; tracker: string; /** A rule fix: the agent's paragraph above already says why, so the card doesn't repeat it. */ quiet: boolean; busy: boolean; onApply: () => void; onDismiss: () => void; /** Once applied: Sync and judge again, for a rule fix. */ recheck?: ReactNode; /** A line under Apply about the rest of the run (what became of its build plan). */ after?: ReactNode }) {
+export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck, before, after, approves = false }: { /** What the decision rests on, read before its buttons. */ before?: ReactNode; /** The refined story, whose press is its approval. */ approves?: boolean; p: AssignedProposal; tracker: string; /** A rule fix: the agent's paragraph above already says why, so the card doesn't repeat it. */ quiet: boolean; busy: boolean; onApply: () => void; onDismiss: () => void; /** Once applied: Sync and judge again, for a rule fix. */ recheck?: ReactNode; /** A line under Apply about the rest of the run (what became of its build plan). */ after?: ReactNode }) {
   const { toilProject, byId, viewedAt, preview } = useData();
   const item = byId.get(p.item);
   // "at 22:39 UTC" on the day it was applied, "on 17 Nov 2026, 22:39 UTC" after.
@@ -118,7 +119,7 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
       hideReason={quiet}
       applied={applied}
       lead={
-        p.diff.length > 0 ? (
+        p.diff.length > 0 || before ? (
           <>
             {known.length > 0 && (
               <DataTable
@@ -158,6 +159,7 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
                 ]}
               />
             )}
+            {before}
           </>
         ) : null
       }
@@ -166,7 +168,7 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
           <>
             {p.command && p.input && (
               <Button className="btn btn--accent" onPress={() => (pressed.set(p.id, null), onApply())} isDisabled={busy || gaps.length > 0} data-apply="">
-                {p.changed ? 'Apply again' : 'Apply'}
+                {approves ? (p.changed ? 'Approve again' : WORDS.approve) : p.changed ? 'Apply again' : WORDS.apply}
                 <span className="sr-only"> {p.title}</span>
               </Button>
             )}

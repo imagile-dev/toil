@@ -58,9 +58,9 @@ describe('Refine with AI agent, checked first', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /^Start/ }));
     const ready = await screen.findByRole('dialog', { name: 'SHOP-134 is Ready' }, { timeout: 4000 });
     expect(within(ready).getByRole('status').textContent).toMatch(/^The sample's scripted agent checked it against the \d+ ticket rules: it meets every one that applies, so there is nothing to ask and no interview\.$/);
-    expect(within(ready).getByRole('button', { name: 'Plan it' })).toBeTruthy();
+    expect(within(ready).getByRole('button', { name: 'Approve the story and plan it' })).toBeTruthy();
     expect((await api.list('sample-team')).assignments.filter((a) => a.item === 'sample-jira:SHOP-134' && a.id.startsWith('sample-new-'))).toEqual([]);
-    await userEvent.click(within(ready).getByRole('button', { name: 'Done' }));
+    await userEvent.click(within(ready).getByRole('button', { name: 'Not now' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.querySelector('.readiness-verdict')!.textContent!.trim()).toBe('Ready');
   });

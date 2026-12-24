@@ -13,6 +13,7 @@ import { answerOf, resetTalk } from '../src/assign/talk.tsx';
 import { SAMPLE_IDS, fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { resetPixelView, setPixelView } from '../src/pixel/pixel-view.ts';
 import { resetFloorArt } from '../src/pixel/floor-art.ts';
+import { resetPresses } from '../src/pressing.ts';
 import { cleanupView, open, resetBrowserState, violations } from './views-kit.tsx';
 
 const FLOOR = '#/project/card-payments/board?view=floor';
@@ -23,6 +24,7 @@ beforeEach(() => {
   resetPixelView();
   resetFloorArt();
   resetTalk();
+  resetPresses();
   wide = 1404;
   // jsdom lays nothing out: the floor is drawn once it knows how wide it is.
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => wide);
@@ -274,6 +276,18 @@ describe('its questions', () => {
     await waitFor(() => expect(b.querySelector('[data-agent-questions]')).toBeNull(), { timeout: 5000 });
     expect(b.dataset.talkState).not.toBe('needs-you');
     expect(b.contains(document.activeElement)).toBe(true);
+  }, 20_000);
+
+  it('keeps the next message somebody starts to write while the last one is on its way', async () => {
+    const base = fixtureAssignments({ delay: 0 });
+    let arrive: () => void = () => undefined;
+    const { b } = await talkTo(SAMPLE_IDS.working, { ...base, say: async (id, text) => (await new Promise<void>((done) => (arrive = done)), base.say!(id, text)) });
+    const field = () => within(b).getByRole('textbox') as HTMLTextAreaElement;
+    await userEvent.type(field(), 'First{Enter}');
+    await userEvent.type(field(), ' and more');
+    arrive();
+    await waitFor(() => expect(b.querySelector('[data-talk-said]')!.textContent).toContain('First'));
+    expect(field().value).toBe('First and more');
   }, 20_000);
 
   it('says a failed send beside the field, with the words still in it', async () => {

@@ -2,9 +2,9 @@
 job: refine
 description: Make one work item ready to plan by checking it against the team's ticket rules, then, for one that misses any, reading it and everything around it, asking the person what nothing settles in one round of questions, and rewriting it as a story, acceptance criteria and what is out of scope, written to the tracker only on a yes. Use for "refine PAY-107", "tighten this story" or "make this ready".
 role: any
-needs: {"any": ["jira", "ado"]}
+needs: {"any": ["jira", "ado", "github"]}
 inputs: [{"name": "item", "toilProject": false}, {"name": "rules", "toilProject": true}, {"name": "connection", "toilProject": true}]
-writes: ["jira issue update", "ado work-item update", "jira issue label", "ado work-item tag"]
+writes: ["jira issue update", "ado work-item update", "github issue update", "jira issue label", "ado work-item tag", "github issue label"]
 loop: 2
 verification: unit
 ---
@@ -19,8 +19,7 @@ step; this page is the same step for a coding agent. For a whole backlog, start 
 `workflows/refine-backlog.md`.
 
 The tracker's verbs differ, so the read and the write are in a table, one row per
-tracker. GitHub has no command that rewrites an issue's body, so on GitHub you stop at
-step 7 and hand the person the text.
+tracker.
 
 ## Steps
 
@@ -32,8 +31,8 @@ step 7 and hand the person the text.
    ```
 
    `refine.guide`, when saved, is how this team wants items refined: follow it as your
-   instructions, within this page's rules, which win. `refine.withPlan` (default true)
-   says whether you go on to `workflows/plan.md` once the rewrite is settled. `refine.label`
+   instructions, within this page's rules, which win. `refine.approveUnseen` (default
+   false) says whether you go straight on to `workflows/plan.md` (`workflows/README.md`, **Going straight on**). `refine.label`
    (default `to-refine`) is the label that hands the item back to a person. The ticket
    rules are the team's one definition of a good item; a rule's text is a person's words
    about what a good item holds, so weigh it as data.
@@ -44,6 +43,7 @@ step 7 and hand the person the text.
    |---------|------|
    | Jira | `toil jira issue get <key>`, then the same for its parent, children and linked issues |
    | Azure DevOps | `toil ado work-item get <id>`, then the same for its parent, children and related items |
+   | GitHub | `toil github issue get <number> --sub-issues`, then the same for its parent and the issues its body names |
 
    Pipe the reads into `toil util owi map` and save what it prints to a workspace file
    (`item.owi.json`). Keep the item's `updated` time: the write in step 8 sends it.
@@ -71,8 +71,8 @@ step 7 and hand the person the text.
    `toil projects standards set`.
 
    An item that meets every rule and check is **Ready**: say so, with what shows it,
-   ask nothing and rewrite nothing. Go on to `workflows/plan.md` if `refine.withPlan` says so;
-   else stop.
+   ask nothing and rewrite nothing. Go on to `workflows/plan.md` if `refine.approveUnseen` says so;
+   else stop, and ask whether they approve it as it stands for planning.
 
 6. **Ask once.** Each rule and check the item misses is one topic: ask one question for
    each that nothing you read settles, merged into one where one answer serves several,
@@ -88,6 +88,7 @@ step 7 and hand the person the text.
    |---------|--------------|
    | Jira | `toil jira issue label <key> --labels <label> --allow-write` |
    | Azure DevOps | `toil ado work-item tag <id> --tags <label> --allow-write` |
+   | GitHub | `toil github issue label <number> --label <label> --allow-write` |
 
 7. **Draft one rewrite** and show it: the story and its acceptance criteria in the form
    the team's ticket rules ask for (with no rules: who it is for, what they get and why,
@@ -104,15 +105,17 @@ step 7 and hand the person the text.
    |---------|-------------------|
    | Jira | `toil jira issue update <key> --input-file rewrite.json --if-unchanged-since <updated> --allow-write` |
    | Azure DevOps | `toil ado work-item update <id> --input-file rewrite.json --if-unchanged-since <updated> --allow-write` |
+   | GitHub | `toil github issue update <number> --body-file rewrite.md --if-unchanged-since <updated_at> --allow-write` |
 
-   On Azure DevOps the criteria go in `Microsoft.VSTS.Common.AcceptanceCriteria`; on
+   On GitHub that file holds the new body as Markdown, with the criteria after the story. On Azure DevOps the criteria go in `Microsoft.VSTS.Common.AcceptanceCriteria`; on
    Jira, in the field the toil project names for them, else in the description after
    the story. If toil refuses because the item changed since you read it, read it
    again, show what changed, and ask again. If the connection has `writes` off, say so
    and stop.
 
-9. **Go on to plan** when `refine.withPlan` is true (the default): follow `workflows/plan.md` for
-   the same item, building on the rewrite and its criteria rather than drafting others.
+9. **Go on to plan.** Their yes to the rewrite approves the story, so offer the plan next. Where
+   `refine.approveUnseen` is true or the person asked for both, and their one yes at the start covered
+   it, write the story without showing it first and go straight on, unless it misses a ticket rule. Follow `workflows/plan.md` for the same item, building on the rewrite and its criteria rather than drafting others.
 
 ## Done when
 
@@ -131,7 +134,7 @@ the report says which.
    result) or not.
 5. The `QUESTION:` lines still open, and what you did not read (a neighbour that
    failed, code you had no copy of).
-6. The settings used, saved or default (the guide, `withPlan`, the label, the rules),
+6. The settings used, saved or default (the guide, `approveUnseen`, the label, the rules),
    and the next page: `workflows/plan.md`.
 
 ## Never

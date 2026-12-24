@@ -130,6 +130,8 @@ export interface RunRequest {
    * run, and it is sent exactly as it always was.
    */
   inbox?: InboxReader;
+  /** The agent had answered, with this, before it goes on to what a person wrote meanwhile: a whole answer to fall back on. */
+  onAnswer?(text: string): void;
   /** Settings that only one adapter reads (Claude's endpoint). */
   endpoint: Endpoint | null;
   importer: Importer;

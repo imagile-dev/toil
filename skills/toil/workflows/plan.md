@@ -4,7 +4,7 @@ description: Plan one work item so a person or an agent could build it without a
 role: any
 needs: {"any": ["jira", "ado", "github"]}
 inputs: [{"name": "item", "toilProject": false}, {"name": "toilProject", "toilProject": true}, {"name": "connection", "toilProject": true}]
-writes: ["jira issue update", "ado work-item update", "jira issue create", "ado work-item create", "github issue create", "jira issue link", "ado work-item link", "jira issue attach", "ado work-item attach", "github pr comment"]
+writes: ["jira issue update", "ado work-item update", "jira issue create", "ado work-item create", "github issue update", "github issue create", "github issue link", "jira issue link", "ado work-item link", "jira issue attach", "ado work-item attach", "github pr comment"]
 loop: none
 verification: unit
 ---
@@ -17,6 +17,9 @@ person's yes. Rules every page shares: `workflows/README.md`. Toil UI runs the s
 job as its **Plan** step, and keeps plans where this page does, so it finds yours.
 
 ## Steps
+
+First, the story has to be approved and meet the toil project's ticket rules
+(`workflows/README.md`, **An approved story, and the ticket rules**).
 
 1. **Read the settings, and where the plan goes.**
 
@@ -58,7 +61,7 @@ job as its **Plan** step, and keeps plans where this page does, so it finds your
    |---------|-------------------------|------------------------------------------|
    | Jira | `toil jira issue update <key> --input-file fields.json --if-unchanged-since <updated> --allow-write` | `toil jira issue create --input-file child.json --allow-write`, `toil jira issue link <key> --type <type> --target <child> --allow-write` |
    | Azure DevOps | `toil ado work-item update <id> --input-file fields.json --if-unchanged-since <updated> --allow-write` | `toil ado work-item create --input-file child.json --allow-write`, `toil ado work-item link <id> --target <child> --type <rel> --allow-write` |
-   | GitHub | No command rewrites an issue's body: give the person the text | `toil github issue create --title "<title>" --body "<text>" --allow-write` |
+   | GitHub | `toil github issue update <number> --body-file story.md --if-unchanged-since <updated_at> --allow-write` | `toil github issue create --title "<title>" --body-file child.md --allow-write`, `toil github issue link <number> --target <child> --allow-write` |
 
    Criteria are a short list of testable statements, in the field the tracker keeps
    them in (Azure DevOps: `Microsoft.VSTS.Common.AcceptanceCriteria`; elsewhere the
@@ -92,6 +95,10 @@ job as its **Plan** step, and keeps plans where this page does, so it finds your
      this conversation.
 
    If the connection has `writes` off, say so and leave the plan in the conversation.
+
+8. **Go straight on to Implement** when `plan.withImplement` is true or the person asked
+   for both: follow `workflows/implement.md` with this plan, on the one yes
+   `workflows/README.md` (**Going straight on**) describes. Else stop, so the person reads the plan first.
 
 ## Done when
 

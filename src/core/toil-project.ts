@@ -669,13 +669,13 @@ function readStandards(value: unknown, error: (path: string, message: string) =>
   return { use };
 }
 
-const STEPS_KEYS = ['planStorage', 'instructions', 'instructionsAt', 'refine'];
-const REFINE_KEYS = ['guide', 'withPlan', 'label'];
+const STEPS_KEYS = ['planStorage', 'instructions', 'instructionsAt', 'refine', 'plan', 'implement'];
+const REFINE_KEYS = ['guide', 'approveUnseen', 'label'];
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 /**
  * The `steps` object: how an AI agent works the toil project's items (src/core/steps.ts). Where plans go, the
- * project instructions and when they were saved, and Refine's guide, whether it goes on to plan, and its label.
+ * project instructions and when they were saved, Refine's guide and its label, and which steps go straight on to the next.
  * Like `standards` it never holds what a tracker section checks, so the key can't pick a connection or turn on
  * writes; each text is held to its limit and never shaped like a credential, and a label to the form every
  * tracker takes as one label.
@@ -683,7 +683,7 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d
 function readSteps(value: unknown, error: (path: string, message: string) => void, warn: (code: string, path: string, message: string) => void): StepsSettings | undefined {
   if (value === undefined) return undefined;
   if (!isRecord(value)) {
-    error('steps', '"steps" must be an object: { "planStorage": "repo", "instructions": "...", "refine": { "guide": "...", "withPlan": true, "label": "to-refine" } }.');
+    error('steps', '"steps" must be an object: { "planStorage": "repo", "instructions": "...", "refine": { "guide": "...", "approveUnseen": true, "label": "to-refine" }, "plan": { "withImplement": true }, "implement": { "withVerify": true } }.');
     return undefined;
   }
   const refused = (at: string, key: string) => error(at, `"${at.split('.')[0]}" never holds "${key}": it says how an agent works the items, and a connection, host, fields, transitions or writes belong to the area's own section or to your connections.`);
@@ -711,7 +711,7 @@ function readSteps(value: unknown, error: (path: string, message: string) => voi
     else out.instructionsAt = value.instructionsAt;
   }
   if (value.refine !== undefined) {
-    if (!isRecord(value.refine)) error('steps.refine', '"refine" must be an object: { "guide": "...", "withPlan": true, "label": "to-refine" }.');
+    if (!isRecord(value.refine)) error('steps.refine', '"refine" must be an object: { "guide": "...", "approveUnseen": true, "label": "to-refine" }.');
     else {
       const refine = value.refine;
       for (const key of Object.keys(refine)) {
@@ -723,9 +723,9 @@ function readSteps(value: unknown, error: (path: string, message: string) => voi
         const kept = text(refine.guide, 'steps.refine.guide', 'guide');
         if (kept !== undefined) r.guide = kept;
       }
-      if (refine.withPlan !== undefined) {
-        if (typeof refine.withPlan !== 'boolean') error('steps.refine.withPlan', '"withPlan" must be true or false.');
-        else r.withPlan = refine.withPlan;
+      if (refine.approveUnseen !== undefined) {
+        if (typeof refine.approveUnseen !== 'boolean') error('steps.refine.approveUnseen', '"approveUnseen" must be true or false.');
+        else r.approveUnseen = refine.approveUnseen;
       }
       if (refine.label !== undefined) {
         const why = typeof refine.label === 'string' ? labelProblem(refine.label) : 'A label is text.';
@@ -735,7 +735,25 @@ function readSteps(value: unknown, error: (path: string, message: string) => voi
       out.refine = r;
     }
   }
+  const plan = readGoOn(value.plan, 'plan', 'withImplement', error, warn);
+  if (plan !== undefined) out.plan = { withImplement: plan };
+  const implement = readGoOn(value.implement, 'implement', 'withVerify', error, warn);
+  if (implement !== undefined) out.implement = { withVerify: implement };
   return out;
+}
+
+/** Whether one step goes straight on to the next (`steps.plan.withImplement`, `steps.implement.withVerify`): the one key its object holds. */
+function readGoOn(value: unknown, step: 'plan' | 'implement', name: string, error: (path: string, message: string) => void, warn: (code: string, path: string, message: string) => void): boolean | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return void error(`steps.${step}`, `"${step}" must be an object: { "${name}": true }.`);
+  for (const key of Object.keys(value)) {
+    if (CLASSIFY_REFUSED.includes(key)) error(`steps.${step}.${key}`, `"steps" never holds "${key}": it says how an agent works the items, and a connection, host, fields, transitions or writes belong to the area's own section or to your connections.`);
+    else if (key !== name) warn('TOIL_PROJECT_UNKNOWN_KEY', `steps.${step}.${key}`, `"${key}" isn't a ${step} key; ${step} takes ${name}. It was ignored.`);
+  }
+  const on = value[name];
+  if (on === undefined) return undefined;
+  if (typeof on !== 'boolean') return void error(`steps.${step}.${name}`, `"${name}" must be true or false.`);
+  return on;
 }
 
 /** The `steps` key as it's written: an empty `refine` is left out, so what's read is what's written back. */
@@ -745,7 +763,9 @@ export function stepsContent(s: StepsSettings): Record<string, unknown> {
     ...(s.planStorage !== undefined ? { planStorage: s.planStorage } : {}),
     ...(s.instructions !== undefined ? { instructions: s.instructions } : {}),
     ...(s.instructionsAt !== undefined ? { instructionsAt: s.instructionsAt } : {}),
-    ...(refine ? { refine: { ...(refine.guide !== undefined ? { guide: refine.guide } : {}), ...(refine.withPlan !== undefined ? { withPlan: refine.withPlan } : {}), ...(refine.label !== undefined ? { label: refine.label } : {}) } } : {}),
+    ...(refine ? { refine: { ...(refine.guide !== undefined ? { guide: refine.guide } : {}), ...(refine.approveUnseen !== undefined ? { approveUnseen: refine.approveUnseen } : {}), ...(refine.label !== undefined ? { label: refine.label } : {}) } } : {}),
+    ...(s.plan?.withImplement !== undefined ? { plan: { withImplement: s.plan.withImplement } } : {}),
+    ...(s.implement?.withVerify !== undefined ? { implement: { withVerify: s.implement.withVerify } } : {}),
   };
 }
 

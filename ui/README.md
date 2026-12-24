@@ -63,10 +63,11 @@ subscription. Set one up under **Settings, AI agent**.
 - **Ask** a question in the bar at the top of a Toil project. The answer links to each item it
   used, and asking changes nothing.
 - **Send an item to it**, one step at a time. **Refine** makes the ticket clear, **Plan** writes
-  how to build it, **Implement** changes the code and **Verify** checks the change.
+  how to build it, **Implement** changes the code and **Verify** checks the change. You approve the story
+  before anyone plans it, and choose which later stops you want, or none up to the code review.
 
 Implement and Verify run your project's own commands on this computer, so they are off until you
-turn them on for a Toil project, and each run asks for your yes. They work in a separate copy of
+turn them on for a Toil project, and starting them asks for your yes. They work in a separate copy of
 the code, never in your own folder. [Agents on the board](https://imagile-dev.github.io/toil/docs/agents/)
 shows the whole path in pictures.
 
@@ -75,8 +76,9 @@ shows the whole path in pictures.
 Toil UI reads by default. It changes your tracker or pushes code only when you press for it: moving
 a card, applying a suggestion, linking a blocker, pushing a branch.
 
-A connection you create in Toil UI starts with changes allowed. **Make read only**, beside the
-connection, turns that off in one press.
+A connection you create in Toil UI starts with changes allowed. **Make read only**, beside a
+connection you just created, turns that off in one press; later, the switch on the connection's
+card does.
 
 It talks only to the tools you connected. Your AI agent talks to its own provider, and a
 feedback report goes to Imagile only when you send one.

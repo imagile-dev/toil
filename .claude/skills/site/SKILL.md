@@ -141,7 +141,7 @@ from `main`).
     same PR. `test/brand-sync.test.ts` fails when the site's tokens, the emails'
     colours or the terminal's palette differ from `brand-palette.json`, when a colour in Crate's `theme.json` isn't
     the site's token for its role (`line` and `danger` are Crate's own: a quieter
-    hairline, and orange for a failure, #710), when Crate's art strays from the blue palette, or when the terminal's tile, page placement or
+    hairline, and orange for a failure, #710), when Crate's SVG art strays from the blue palette (its 3D pictures aren't checked), or when the terminal's tile, page placement or
     orbit, or any static copy of the badge, differs from the site's. It can't see
     the motion, so a change to it is mirrored by hand.
   - *Toil UI wears the badge in every theme.* A theme that brings none (one from
@@ -194,12 +194,13 @@ from `main`).
   screen or in a hidden tab, and "Stop motion" is remembered. Every action is a real
   button outside the canvas and every result a line of text, so nothing is told by the
   picture alone. Each piece teaches something true about toil, and what it prints comes
-  from a real run (`site/src/data/runs.json`), never written by hand. The **shift card**
+  from a real run (`site/src/data/runs.json`) or the Connect catalogue, never written by hand. The **shift card**
   (`ShiftCard.astro`, `stage/shift.ts`) lists the four things there are to try, stamps each
   one tried, and is kept in the reader's browser; nothing waits for it. **Docs reading
-  pages have stills only**: people come there to read. The budget is 140 KB for the
-  engine and 300 KB for the models, gzipped, because GitHub Pages allows about 100 GB of
-  traffic a month and 1 GB a site.
+  pages have stills only**: people come there to read. The budget is 260 KB for the
+  models, gzipped, and 48 KB a still and 360 KB of them (`test/site-budget.test.ts`), with
+  140 KB for the engine as a target no test holds, because GitHub Pages allows about 100 GB
+  of traffic a month and 1 GB a site.
 - **Generated art** sits on the deep ground `#0a0c0f` (`--color-bg-deep`, or
   darker), at or below every surface it's shown on, and shows with
   `mix-blend-mode: lighten` on its wrapper, so the grid shows through. The art

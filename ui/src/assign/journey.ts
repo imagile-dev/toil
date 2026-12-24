@@ -16,7 +16,7 @@
 
 import type { DrawerPress } from '../format.ts';
 import { WORDS } from './card.ts';
-import { STEPS, pending, rewriteWaits, stepWord, writesPlan, type Assignment, type AssignMode, type Branch, type Step } from './model.ts';
+import { STEPS, awaitsApproval, pending, rewriteWaits, storyWaits, stepWord, writesPlan, type Assignment, type AssignMode, type Branch, type Step } from './model.ts';
 
 export type StepState = 'not-started' | 'not-needed' | 'waiting-start' | 'queued' | 'working' | 'needs-you' | 'done' | 'failed';
 
@@ -87,6 +87,7 @@ export function waitsFor(a: Assignment): string {
   if (a.interview && !a.interview.answers) return WORDS.answer;
   if (a.ask && !a.ask.answer) return 'Answer its question';
   if (a.stop?.reason === 'injection') return 'Read why it stopped';
+  if (storyWaits(a)) return WORDS.reviewStory;
   if (a.proposals.some(pending)) return WORDS.review;
   if (a.plan?.waiting) return 'Keep the plan';
   return 'Open it';
@@ -96,7 +97,7 @@ export function waitsFor(a: Assignment): string {
 function pressFor(a: Assignment): DrawerPress | undefined {
   if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return 'answer';
   if (a.stop?.reason === 'injection') return undefined;
-  if (a.proposals.some(pending)) return 'apply';
+  if (a.proposals.some(pending) || awaitsApproval(a)) return 'apply';
   return a.plan?.waiting ? 'keep' : undefined;
 }
 
@@ -170,6 +171,7 @@ function nextAction(steps: readonly StepView[]): NextAction | null {
       return b && (b.files.length > 0 || (b.commits?.length ?? 0) > 0) ? { kind: 'start', mode: 'verify', label: 'Verify it', after: run } : { kind: 'open', run, label: 'Open the result' };
     }
     case 'verify': {
+      if (run.summary?.outcome === 'partial') return { kind: 'start', mode: 'implement', label: 'Fix what it found', after: run };
       const b = branchFor(steps);
       if (!b) return { kind: 'open', run, label: 'Open the result' };
       if (b.files.length > 0) return opens(run, 'Commit the change', 'commit');
@@ -290,7 +292,7 @@ export const STAND_MARK: Record<StandKind, string> = {
   'to-start': 'Waiting for you to start it',
   refining: 'Being refined',
   answers: WORDS.toAnswer,
-  rewrite: WORDS.toReview,
+  rewrite: WORDS.toApprove,
   planning: 'Being planned',
   'plan-waits': 'A plan waits for you',
   planned: 'Planned',
@@ -318,7 +320,7 @@ export function standCount(kind: StandKind, n: number): string {
     case 'answers':
       return `${n} waiting on your answers`;
     case 'rewrite':
-      return `${n} with changes to review`;
+      return one ? '1 story to approve' : `${n} stories to approve`;
     case 'planning':
       return `${n} being planned`;
     case 'plan-waits':

@@ -1,7 +1,7 @@
 /* The loading dock (#697): the truck and whoever is on shift, beside the headline where there is room and under it where there isn't. */
 .dock { margin: 0; display: grid; justify-items: center; gap: 0.25rem; min-width: 0; }
 /* The room at the front is for whoever goes round it. */
-.dock__scene { position: relative; isolation: isolate; box-sizing: border-box; padding-inline-start: 12%; display: flex; align-items: flex-end; justify-content: center; width: 100%; max-width: 31rem; }
+.dock__scene { position: relative; isolation: isolate; box-sizing: border-box; padding-inline-start: 16%; display: flex; align-items: flex-end; justify-content: center; width: 100%; max-width: 31rem; }
 .dock__truck { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; max-width: 25rem; filter: var(--rim); }
 .dock__truck img { display: block; width: 100%; height: auto; }
 .dock__crate { position: absolute; inset: 0; background-size: 100% 100%; }

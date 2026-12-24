@@ -334,7 +334,8 @@ export function SayField({ a, onSent }: { a: Assignment; onSent: () => unknown }
   const later = to.does === 'now' && list?.adapters.find((x) => x.name === a.adapter)?.hears === 'turn';
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!off) void send(() => api.say!(a.id, words), () => setText(''));
+    // Only what was sent goes: the next message may be half typed by the time this one has arrived.
+    if (!off) void send(() => api.say!(a.id, words), () => (typing.get(a.id) ?? '').trim() === words && setText(''));
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (!matches('talkSend', e) || e.shiftKey || e.nativeEvent.isComposing) return;

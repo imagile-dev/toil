@@ -143,15 +143,15 @@ describe('a Refine on an item that reads Ready, and a rewrite once applied (#709
     await settle(api, c.id);
     await open(`#/project/card-payments/board?agent=${c.id}`, { assignments: api });
     const aside = await screen.findByRole('complementary', { name: 'Retry declined charges once' }, { timeout: 4000 });
-    await within(aside).findByRole('heading', { name: 'Changes to review' });
-    expect(aside.textContent).toContain('Read the rewrite before you apply it.');
+    await within(aside).findByRole('heading', { name: 'Story to approve' });
+    expect(aside.textContent).toContain('Read the story before you approve it.');
     // Implement waits until the rewrite is applied or dismissed.
     expect(aside.querySelector('[data-agent-next]')).toBeNull();
     await userEvent.click(aside.querySelector<HTMLElement>('[data-apply]')!);
-    await within(aside).findByRole('heading', { name: 'Rewrite applied' }, { timeout: 4000 });
-    expect(aside.querySelector('[data-rewrite-applied]')!.textContent).toBe('Rewrite applied.');
+    await within(aside).findByRole('heading', { name: 'Story approved' }, { timeout: 4000 });
+    expect(aside.querySelector('[data-rewrite-applied]')!.textContent).toBe('Story approved.');
     expect(aside.textContent).not.toContain('Rewrite ready.');
-    expect(aside.textContent).not.toContain('Read the rewrite before you apply it.');
+    expect(aside.textContent).not.toContain('Read the story before you approve it.');
   }, 20_000);
 });
 

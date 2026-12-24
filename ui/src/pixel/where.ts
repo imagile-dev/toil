@@ -14,7 +14,7 @@
 
 import { WORDS, stepLabel, doingNow, tellsOnCard } from '../assign/card.ts';
 import { groupOf } from '../assign/sidebar.tsx';
-import { ADAPTER_NAME, pending, type AssignAdapter, type Assignment, type TranscriptEntry } from '../assign/model.ts';
+import { ADAPTER_NAME, pending, storyWaits, type AssignAdapter, type Assignment, type TranscriptEntry } from '../assign/model.ts';
 
 /** The places on the floor, in the order they are laid out. */
 export const PLACES = ['queue', 'reading', 'building', 'checking', 'you', 'finished'] as const;
@@ -154,12 +154,12 @@ function moodOf(a: Assignment, place: Place): Mood {
   if (place !== 'you') return 'none';
   const asking = (a.ask && !a.ask.answer) || (a.interview && !a.interview.answers) || a.stop?.reason === 'injection';
   // A finished run stands here only while its branch waits on you, which is changes too.
-  return !asking && (a.state === 'done' || a.proposals.some(pending)) ? 'reviews' : 'asks';
+  return !asking && (a.state === 'done' || a.proposals.some(pending) || storyWaits(a)) ? 'reviews' : 'asks';
 }
 
 /** What a worker has to say, in one line, its badge in words: "Codex, Refine: Changes to review". */
 export function tells(w: Pick<Worker, 'agent' | 'step' | 'mood' | 'now'>): string {
-  const badge = w.mood === 'failed' ? 'failed. ' : w.mood === 'reviews' && w.now !== WORDS.toReview ? `${WORDS.toReview.toLowerCase()}. ` : '';
+  const badge = w.mood === 'failed' ? 'failed. ' : w.mood === 'reviews' && w.now !== WORDS.toReview && w.now !== WORDS.toApprove ? `${WORDS.toReview.toLowerCase()}. ` : '';
   return `${w.agent}, ${w.step}: ${badge}${w.now}`;
 }
 
