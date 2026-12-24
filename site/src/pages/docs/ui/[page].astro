@@ -1,0 +1,18 @@
+---
+import UiDoc from '../../../components/UiDoc.astro';
+import { uiReference } from '../../../lib/ui-reference';
+
+// One page per file in ui/docs/reference/ (#697): what each of Toil UI's
+// screens shows and does, in detail, for a reader who arrived from an (i) or
+// from the guide at /docs/ui/. The appendix, now with its own front door.
+export function getStaticPaths() {
+  return uiReference.map((doc) => ({ params: { page: doc.name }, props: { doc } }));
+}
+
+const { doc } = Astro.props;
+const { Content } = doc;
+---
+
+<UiDoc file={doc.file} title={doc.title} description={doc.description} lead={doc.lead}>
+  <Content />
+</UiDoc>

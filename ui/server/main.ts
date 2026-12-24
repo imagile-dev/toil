@@ -11,6 +11,7 @@
  * job, and after each agent question's start and end.
  */
 
+import { userInfo } from 'node:os';
 import { execute as installedExecute, mapOwi, registry, contractVersion as toilContract, version as toilVersion } from '@imagile-dev/toil/api';
 import { roundsUsedFor } from '../src/model/jobs.ts';
 import { fileURLToPath } from 'node:url';
@@ -242,15 +243,17 @@ async function main(): Promise<number> {
       keeper: fileKeeper(dataDir, problems),
       runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, code: codeService, git, task, ownPlan, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
       items: (toilProject) => data(toilProject)?.items() ?? null,
+      readBack: (toilProject, item) => sync!.bringBack({ viewer: { id: 'local', name: 'you', via: 'loopback' }, signal: new AbortController().signal }, toilProject, item),
       repos: (toilProject) => codeService.taskRepos(toilProject),
       task,
       findings: actions.findings,
       commit: actions.commit,
       push: actions.push,
       keepPlan: actions.keepPlan,
+      branch: actions.branch,
       // The one write an assignment makes, and only on a person's Apply: toil's own command, through its own gate, labelled with the assignment,
       // and refused by toil if the item changed after the read the proposal was based on (#667).
-      // A write that may have landed (it worked, or toil stopped waiting) is read back by key at the next sync, before the rules judge the item again.
+      // A write that may have landed (it worked, or toil stopped waiting) is read back by key at the next sync, or before an agent starts on the item, and before the rules judge it again.
       apply: async (a, p) => {
         // A plan's attachment is a file of Toil UI's own: toil reads it from the one folder it is in, and nowhere else.
         const item = p.id.endsWith(PLAN_PROPOSAL) ? data(a.toilProject)?.items().find((i) => i.id === a.item) : undefined;
@@ -264,6 +267,15 @@ async function main(): Promise<number> {
       ruleFor: (toilProject, item, standard, rule) => standards.ruleFor(toilProject, item, standard, rule),
       // A Refine's rewrite is judged against the rules as soon as it is ready: a separate call, the Ready check's own judging.
       checkRewrite: (toilProject, item, signal) => standards.checkRewrite(toilProject, item, signal),
+      // Plan and Implement start only on a story that meets the toil project's ticket rules, however they are started.
+      rulesHeld: (toilProject, item, known) => standards.held(toilProject, item, known),
+      person: () => {
+        try {
+          return userInfo().username;
+        } catch {
+          return null;
+        }
+      },
       settings: () => queueSettings(dataDir),
       ...(fingerprints ? { current: (toilProject: string, mode: Parameters<typeof assignmentPrompts>[0]) => fingerprints!.current(toilProject, assignmentPrompts(mode)), restartNeeded: () => fingerprints!.restartNeeded() } : {}),
       now: () => new Date().toISOString(),

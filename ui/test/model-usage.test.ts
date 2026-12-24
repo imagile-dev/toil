@@ -3,6 +3,7 @@ import { mapOwi, registry } from '@imagile-dev/toil/api';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { cookieHeader, letInto } from './let-in.ts';
+import { versioned } from './claude-sdk.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as zod from 'zod';
@@ -326,7 +327,7 @@ function claudeModule(steps: Array<{ id: string; input: number; output: number }
     tool: (name: string) => ({ name }),
     createSdkMcpServer: (o: unknown) => o,
     query: () =>
-      (async function* () {
+      versioned((async function* () {
         yield { type: 'system', subtype: 'init', apiKeySource: 'none', session_id: 'sess-1' };
         for (const s of steps) {
           const message = { id: s.id, model: 'claude-sonnet-4-6', content: [{ type: 'text', text: 'Answer.' }], usage: { input_tokens: s.input, output_tokens: s.output, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 } };
@@ -345,7 +346,7 @@ function claudeModule(steps: Array<{ id: string; input: number; output: number }
           total_cost_usd: 0.02,
           modelUsage: { 'claude-sonnet-4-6': { inputTokens: input, outputTokens: output, cacheReadInputTokens: 1000 * steps.length, cacheCreationInputTokens: 0, webSearchRequests: 0, costUSD: 0.02, contextWindow: 200000, maxOutputTokens: 32000, provider: 'firstParty' } },
         };
-      })(),
+      })()),
   };
 }
 
@@ -368,14 +369,14 @@ describe("the host, recording a chat's usage", () => {
       tool: (name: string) => ({ name }),
       createSdkMcpServer: (o: unknown) => o,
       query: () =>
-        (async function* () {
+        versioned((async function* () {
           yield { type: 'system', subtype: 'init', apiKeySource: 'none', session_id: 'sess-1' };
           yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_start', message: start } };
           yield { type: 'assistant', parent_tool_use_id: null, message: { ...start, content: [{ type: 'tool_use', name: 'owi_get', input: {} }] } };
           yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { input_tokens: 2, cache_creation_input_tokens: 1609, cache_read_input_tokens: 0, output_tokens: 72 } } };
           // No result's totals to replace the steps: the run ended without an answer, so the steps seen stand.
           yield { type: 'result', subtype: 'error_max_turns', errors: ['max turns'] };
-        })(),
+        })()),
     };
     const { host, ledger } = hostFor('claude', module);
     await last(host).catch(() => undefined);

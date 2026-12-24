@@ -75,7 +75,9 @@ const progress = () => screen.getByText(/^Step \d of 4/).textContent;
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 const next = () => userEvent.click(nextButton());
 const typeName = (text: string) => userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), text);
-const notNow = () => userEvent.click(screen.getByRole('checkbox', { name: /^Not now/ }));
+/** Where it lives is one of two; the tools are any of several, with Not now among them. */
+const notNow = () => userEvent.click(screen.queryByRole('radio', { name: /^Not now/ }) ?? screen.getByRole('checkbox', { name: /^Not now/ }));
+const inFolders = () => screen.getByRole('radio', { name: /^In folders or repositories/ }) as HTMLInputElement;
 
 /** Gets to the folders page with a valid name. */
 async function toFolders(name = 'payments') {
@@ -143,7 +145,7 @@ describe('the New Toil project wizard', () => {
     expect(progress()).toContain('Step 2 of 4');
     expect(nextButton().textContent).toBe('Next: Tools');
     expect(nextButton().disabled).toBe(true);
-    expect(why()).toBe('Enter a folder or address, or choose Not now, first.');
+    expect(why()).toBe('Add a folder or address, or Not now.');
     await userEvent.click(screen.getByRole('button', { name: 'Add another' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Folder or address 1' }), 'C:/Code/pay');
     await userEvent.type(screen.getByRole('textbox', { name: 'Folder or address 2' }), 'C:/Code/pay/');
@@ -151,13 +153,16 @@ describe('the New Toil project wizard', () => {
     expect(why()).toBe('Remove the repeated folder or address first.');
     await userEvent.click(screen.getByRole('button', { name: 'Remove folder or address 2' }));
     expect(nextButton().disabled).toBe(false);
-    // Not now is an answer too, and typing again takes it back.
+    // Not now is an answer too: the boxes go, and come back with the other card.
     await userEvent.clear(screen.getByRole('textbox', { name: 'Folder or address 1' }));
     expect(nextButton().disabled).toBe(true);
     await notNow();
     expect(nextButton().disabled).toBe(false);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await userEvent.click(inFolders());
     await userEvent.type(screen.getByRole('textbox', { name: 'Folder or address 1' }), 'x');
-    expect((screen.getByRole('checkbox', { name: /^Not now/ }) as HTMLInputElement).checked).toBe(false);
+    expect(inFolders().checked).toBe(true);
+    expect(nextButton().disabled).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     await heading('Name it');
     expect((screen.getByRole('textbox', { name: /^Name/ }) as HTMLInputElement).value).toBe('payments');
@@ -182,7 +187,7 @@ describe('the New Toil project wizard', () => {
     await userEvent.click(box(/alt-jira/));
     await userEvent.click(box(/corp-github/));
     expect(nextButton().disabled).toBe(true);
-    expect(why()).toBe('Tick a tool, or choose Not now, first.');
+    expect(why()).toBe('Pick a tool, or Not now.');
     await notNow();
     expect(nextButton().disabled).toBe(false);
   });
@@ -224,6 +229,11 @@ describe('the New Toil project wizard', () => {
     expect(calls.every((c) => c.extra === undefined)).toBe(true);
     expect(screen.getByRole('link', { name: 'Open payments' }).getAttribute('href')).toBe('#/project/payments');
     expect(screen.getByRole('link', { name: 'Name your Jira fields' }).getAttribute('href')).toBe('#/settings/projects/payments/fields');
+    // It exists now, so its picture is there to choose, kept in this browser and never sent to toil.
+    const before = calls.length;
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: 'Give it a picture' })).getByRole('radio', { name: 'Ship' }));
+    expect(JSON.parse(localStorage.getItem('toil-ui:rides')!).payments).toEqual({ ride: 'ship' });
+    expect(calls.length).toBe(before);
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Retry/ })).toBeNull();
   });
@@ -238,7 +248,7 @@ describe('the New Toil project wizard', () => {
     const field = document.querySelector('[data-new-project-jira-key]')!;
     expect(field.textContent).not.toMatch(/reads no Jira issues/);
     expect(within(field as HTMLElement).getByRole('button', { name: 'About the Jira project key' })).toBeTruthy();
-    // It sits directly under the Jira row, so it goes when Jira is unticked.
+    // It sits directly under the tools, so it goes when Jira is unticked.
     expect(field.previousElementSibling!.textContent).toContain('corp-jira');
     await userEvent.type(key, 'PAY');
     await next();
@@ -267,17 +277,17 @@ describe('the New Toil project wizard', () => {
     await toTools();
     const box = (await screen.findByRole('checkbox', { name: /alt-jira/ })) as HTMLInputElement;
     expect(box.disabled).toBe(false);
-    expect(box.closest('li')!.textContent).toContain('alt-jira, changes allowed');
-    expect(box.closest('li')!.textContent).not.toContain("Can't link here");
+    expect(box.closest('label')!.textContent).toContain('alt-jira, can make changes');
+    expect(box.closest('label')!.textContent).not.toContain("Can't link here");
     const main = screen.getByRole('checkbox', { name: /corp-jira/ }) as HTMLInputElement;
-    expect(main.closest('li')!.textContent).toContain('can only read');
+    expect(main.closest('label')!.textContent).toContain('can only read');
     expect(main.checked).toBe(true);
     // One connection per tool: ticking the other swaps it, and that is the one linked.
     await userEvent.click(box);
     expect(box.checked).toBe(true);
     expect(main.checked).toBe(false);
     await next();
-    expect(document.querySelector('[data-new-project-writes]')!.textContent).toMatch(/every change still waits for your press, and Make read only/);
+    expect(document.querySelector('[data-new-project-writes]')!.textContent).toMatch(/Every change to a tool still waits for your press/);
     await next();
     await heading('payments was created');
     expect(writes(calls).filter((c) => c.command === 'projects link')).toEqual([{ command: 'projects link', input: { toilProject: 'payments', area: 'jira', connection: 'alt-jira' } }]);
@@ -292,8 +302,8 @@ describe('the New Toil project wizard', () => {
     await heading('Create it');
     expect(document.querySelector('[data-new-project-summary]')!.textContent).toContain('No folders or addresses yet.');
     expect(document.querySelector('[data-new-project-summary]')!.textContent).toContain('No tools linked yet.');
-    const boxes = [...document.querySelectorAll<HTMLInputElement>('[data-rules-pick]')];
-    expect(boxes.map((b) => [b.getAttribute('data-rules-pick'), b.checked])).toEqual([
+    const boxes = [...document.querySelectorAll<HTMLElement>('[data-rules-pick]')];
+    expect(boxes.map((b) => [b.getAttribute('data-rules-pick'), b.hasAttribute('data-selected')])).toEqual([
       ['user-story', true],
       ['acceptance-checklist', true],
       ['bug-repro', true],

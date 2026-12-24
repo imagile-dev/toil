@@ -8,6 +8,7 @@
  * The one page the weekly status meeting was trying to be, now with tabs.
  */
 
+import { Rearrange } from '../rearrange.tsx';
 import { NavButton } from '../components/nav-button.tsx';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Checkbox } from 'react-aria-components';
@@ -26,12 +27,14 @@ import { STATUS_CATEGORY_LABEL, boardHref, dateTime, toilProjectEditHref, estima
 import { Empty, EmptyLink } from '../components/empty.tsx';
 import { needingAttention } from '../model/insights.ts';
 import { assignedTo, cardByKey, people } from '../model/people.ts';
-import type { Health } from '../model/sprint.ts';
 import { FLAG_TEXT, trace, type Trace as TraceRow } from '../model/trace.ts';
 import { useTerm, useWords } from '../skins.tsx';
 import { usePlain } from '../plain-words.ts';
 import type { ChangeRef, Deployment } from '../toil.ts';
 import { Board } from './Board.tsx';
+import { BoardViews, FloorArtSwitch } from '../pixel/BoardViews.tsx';
+import { useFloorArt } from '../pixel/floor-art.ts';
+import { PIXEL, usePixelView } from '../pixel/pixel-view.ts';
 import { BlockerGantt } from './Gantt.tsx';
 import { HiddenBlockersLink } from '../components/hidden-blockers.tsx';
 import { Overview } from './Overview.tsx';
@@ -42,6 +45,8 @@ import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 
 // The graph library is the biggest piece of the page, so it loads on its own, after the rest.
 const Graph = lazy(() => import('./Graph.tsx').then((m) => ({ default: m.Graph })));
+// The floor view (#697) is a beta most boards never open, so its engine and art load when it does.
+const PixelBoard = lazy(() => import('../pixel/PixelBoard.tsx').then((m) => ({ default: m.PixelBoard })));
 
 /** `corp-bitbucket:PAY/payments-core#311` reads as `#311`; the panel already says where. */
 const short = (id: string) => id.slice(id.lastIndexOf('#'));
@@ -154,8 +159,6 @@ export type DashboardTab = 'overview' | 'board' | 'dependencies';
 
 /** The toil project's own tabs (#394). The rest (pull requests, people, the worklog) are views of their own in the same frame. */
 export function Dashboard({ tab = 'overview', person }: { tab?: DashboardTab; person?: string } = {}) {
-  const { health: h } = useDerived();
-  useSprintProgress(h);
   if (tab === 'board') return <BoardTab {...(person ? { person } : {})} />;
   if (tab === 'dependencies') return <DependenciesTab />;
   return <Overview />;
@@ -184,6 +187,9 @@ function BoardTab({ person }: { person?: string }) {
     return where.length === 0 ? null : new Set(ins.narrow(where).items.map((i) => i.id));
   }, [ins, filters]);
   const group = isGroupSpec(query.get('group')) ? query.get('group') : null;
+  const [offersPixel] = usePixelView();
+  const pixel = query.get('view') === PIXEL;
+  const floorArt = useFloorArt(query.get('art'));
   const all = h?.items ?? toilProject.items;
   const onBoard = allowed ? all.filter((i) => allowed.has(i.id)) : all;
   const flagged = needingAttention(onBoard, prepared);
@@ -193,6 +199,15 @@ function BoardTab({ person }: { person?: string }) {
   const shown = gapsOnly ? rows.filter((r) => r.flags.length) : rows;
   const builds = toilProject.changes.filter((c) => c.kind === 'build');
   const everyCall = [...toilProject.calls.work, ...toilProject.calls.prs, ...toilProject.calls.builds, ...toilProject.calls.deployments];
+
+  const attention = (
+    <Checkbox className="check" isSelected={attentionOnly} onChange={setAttentionOnly} data-attention-only="">
+      <span className="box" aria-hidden="true">
+        {attentionOnly ? <CheckIcon size={14} /> : null}
+      </span>
+      Needs attention only ({flagged.length})
+    </Checkbox>
+  );
 
   return (
     <div className="tab-panels">
@@ -207,14 +222,13 @@ function BoardTab({ person }: { person?: string }) {
         <div className="board-controls">
           <FilterBar period={false} />
         <div className="board-tools">
-          <Checkbox className="check" isSelected={attentionOnly} onChange={setAttentionOnly} data-attention-only="">
-            <span className="box" aria-hidden="true">
-              {attentionOnly ? <CheckIcon size={14} /> : null}
-            </span>
-            Needs attention only ({flagged.length})
-          </Checkbox>
-          <DimensionPicker label="Group by" value={group} options={GROUP_MENU} none="No grouping" ins={ins} onChange={(spec) => go((q) => (spec === null ? q.delete('group') : q.set('group', spec)))} />
+          {(offersPixel || pixel) && <BoardViews pixel={pixel} />}
+          {pixel && <FloorArtSwitch art={floorArt} />}
+          {!pixel && attention}
+          {/* The (i) stays with the control before it, so it never stands alone on a line. */}
           <span className="board-tools__help">
+            {/* Lanes are the columns' own: the floor view has one floor. */}
+            {pixel ? attention : <DimensionPicker label="Group by" value={group} options={GROUP_MENU} none="No grouping" ins={ins} onChange={(spec) => go((q) => (spec === null ? q.delete('group') : q.set('group', spec)))} />}
             <Help topic="board" note="A card's chips say what needs attention: blocked, a failing build or gone quiet. Lanes are for looking: dragging between them changes nothing." />
           </span>
         </div>
@@ -224,7 +238,16 @@ function BoardTab({ person }: { person?: string }) {
             Showing {onBoard.length} of {all.length} items on the board.
           </p>
         )}
-        <Board items={cards} group={group} />
+        {pixel ? (
+          <Suspense fallback={<Loader size="panel" message="Opening the floor view" />}>
+            <PixelBoard items={cards} style={floorArt} narrowed={allowed !== null || filter !== null || attentionOnly} />
+          </Suspense>
+        ) : (
+          <>
+            <Rearrange on={cards.map((c) => c.id).join()} within=".board" items="[data-board-card]" known="data-board-card" />
+            <Board items={cards} group={group} />
+          </>
+        )}
       </OpenPanel>
 
       {/* The board is the page's one focus (#657): delivery per item, and the builds and deployments, are each a press further in. */}
@@ -336,24 +359,6 @@ function BoardFilter({ name, shown, all }: { name: string | null; shown: number;
       </NavButton>
     </p>
   );
-}
-
-/**
- * How far through its sprint the toil project is, from 0 on day one to 1 on the
- * last, as `--sprint-progress` on the page, for a theme's sky to follow
- * (Harvest's dawn to dusk). It is decoration: the top row says the day
- * in words. Off the toil project's tabs, there is no sprint, and the property goes.
- */
-function useSprintProgress(h: Health | null) {
-  const progress = h && h.days.total > 1 ? Math.min(1, Math.max(0, (h.days.gone - 1) / (h.days.total - 1))) : null;
-  useEffect(() => {
-    if (progress === null) return;
-    const root = document.documentElement;
-    root.style.setProperty('--sprint-progress', progress.toFixed(3));
-    return () => {
-      root.style.removeProperty('--sprint-progress');
-    };
-  }, [progress]);
 }
 
 function DeploymentRow({ d }: { d: Deployment }) {

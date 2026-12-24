@@ -13,16 +13,18 @@
  * tracker has it.
  */
 
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useBriefingPrefs } from '../briefing-prefs.ts';
 import { Help } from './help.tsx';
 import { useData } from '../data.ts';
 import { commandCenterHref, dependenciesHref, itemHref } from '../format.ts';
 import { ChevronRightIcon } from './icons.tsx';
 import { DisclosureBody } from './disclosure.tsx';
-import { drillClick } from '../motion.ts';
+import { drillClick, useNews } from '../motion.ts';
 import type { Answer, Card } from '../model/summary.ts';
 import type { Status } from '../model/status.ts';
+import { LiveIcon } from '../live-icons/LiveIcon.tsx';
+import type { Icon3D } from '../live-icons/moves.ts';
 import './summary.css';
 
 type Kind = 'ok' | 'warn' | 'danger' | 'info';
@@ -68,10 +70,15 @@ export function Shape({ tone }: { tone: Status | Card['tone'] }) {
  * leaves the screen (principle 4) and isn't drawn as a chip, which is for status alone. `actions` sit on the row of "How was
  * this worked out?" (the Summary's Get a briefing), so the controls over the headline are one row, not two.
  */
-export function AnswerHero({ answer, badge, actions }: { answer: Answer; badge?: { text: string; title: string; by?: 'code' | 'analyze' }; actions?: ReactNode }) {
-  return (
-    <div className="sum-hero" data-status={answer.status}>
-      <h2 className="sum-answer" data-answer="">
+export function AnswerHero({ answer, badge, actions, scene }: { answer: Answer; badge?: { text: string; title: string; by?: 'code' | 'analyze' }; actions?: ReactNode; scene?: ReactNode }) {
+  // A briefing that changes what the page says is seen changing it.
+  const headline = useRef<HTMLHeadingElement>(null);
+  const why = useRef<HTMLParagraphElement>(null);
+  useNews(headline, `${answer.word} ${answer.sentence}`, 'rises');
+  useNews(why, answer.why, 'rises');
+  const words = (
+    <>
+      <h2 className="sum-answer" ref={headline} data-answer="">
         {answer.bare ? (
           <span className="sum-status">
             <Shape tone={answer.status} />
@@ -89,7 +96,7 @@ export function AnswerHero({ answer, badge, actions }: { answer: Answer; badge?:
           </>
         )}
       </h2>
-      <p className="sum-why">
+      <p className="sum-why" ref={why}>
         <span data-why="">{answer.why}</span>
         {badge && (
           <>
@@ -117,6 +124,12 @@ export function AnswerHero({ answer, badge, actions }: { answer: Answer; badge?:
         <Help topic="status" />
         {actions}
       </div>
+    </>
+  );
+  return (
+    <div className={`sum-hero${scene ? ' sum-hero--scene' : ''}`} data-crew-host="" data-status={answer.status}>
+      {scene ? <div className="sum-hero__words">{words}</div> : words}
+      {scene}
     </div>
   );
 }
@@ -140,10 +153,15 @@ export function cardWhy(c: Pick<Card, 'id' | 'why' | 'tone'>, max = 110): string
   return first && first.length < c.why.length ? first : c.why;
 }
 
+/** The 3D icon each card carries in a theme that has them (#697), and the order they say hello in. */
+const CARD_ART: Partial<Record<Card['id'], Icon3D>> = { risk: 'risk', blocked: 'blocked', review: 'review', ready: 'ready', clear: 'clear' };
+const GREETS: readonly Icon3D[] = ['risk', 'blocked', 'review', 'ready', 'clear', 'rules'];
+
 /** One card's face: its kicker with the shape, its title, its one line on why, and "and N more". */
-function CardFace({ c, more }: { c: Card; more?: string | undefined }) {
+function CardFace({ c, more, art = CARD_ART[c.id] }: { c: Card; more?: string | undefined; art?: Icon3D | undefined }) {
   return (
     <>
+      {art && <LiveIcon name={art} size={64} className="sum-card__art" greet={500 + GREETS.indexOf(art) * 160} />}
       <span className="sum-kicker">
         <Shape tone={c.tone} />
         <span>{c.kicker}</span>
@@ -202,7 +220,7 @@ export function ExtraCard({ id, tone, kicker, title, why, more, href, action }: 
   return (
     <li className="sum-card" data-card={id} data-tone={tone}>
       <a className="sum-card__hit" href={href} data-press="" onClick={drillClick}>
-        <CardFace c={c} more={more} />
+        <CardFace c={c} more={more} art={id === 'rules' ? 'rules' : undefined} />
         <ChevronRightIcon size={16} className="sum-card__chevron" />
       </a>
       {action && <div className="sum-card__action">{action}</div>}

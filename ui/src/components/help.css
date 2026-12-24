@@ -38,6 +38,8 @@
   text-transform: none;
   overflow-wrap: anywhere;
 }
+/* As wide as its longest line from the first frame, and never past the window. */
+.popover.menu-popover { width: max-content; max-width: min(22rem, calc(100vw - 2rem)); }
 .help-popover { max-width: min(22rem, calc(100vw - 2rem)); overflow: auto; }
 /* The learning links (#418): a topic's glossary terms under its own sentences, ruled off from them as quoted matter, and Learn's
    four modules. Both lists are bare: the popover is the frame. */

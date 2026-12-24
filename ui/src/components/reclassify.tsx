@@ -21,15 +21,16 @@ import { Button, Dialog, Modal, ModalOverlay, Popover, Radio, RadioGroup, TextAr
 import { CategoryChip } from './category-chip.tsx';
 import { useWorkInsights } from '../insights-data.ts';
 import { choicesOf } from '../model/classify.ts';
-import { useClassify } from '../classify-state.tsx';
+import { Passing } from './passing.tsx';
+import { useClassify, type ClassifyNotice } from '../classify-state.tsx';
 import { shortKey } from '../format.ts';
 import type { WorkItem } from '../toil.ts';
 import './classify.css';
 
 /** What the form says is true of a press: the record is the person's own, and the tracker waits for Apply. */
-export const RECLASSIFY_NOTE = 'This is saved in your own record on this computer. The tracker changes only when you apply it, from Sort, on the Backlog.';
+export const RECLASSIFY_NOTE = 'This is saved in your own record on this computer. The tracker changes only when you apply it, from Categories, on the Backlog.';
 
-/** The form: every category by its plain name, Unsure, an optional reason and Confirm or Change. */
+/** The form: every category by its plain name, Unsure, an optional reason and Save, whichever is picked. */
 export function ReclassifyForm({ item, onDone }: { item: WorkItem; onDone: () => void }) {
   const ins = useWorkInsights();
   const { reclassify } = useClassify();
@@ -41,7 +42,6 @@ export function ReclassifyForm({ item, onDone }: { item: WorkItem; onDone: () =>
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const ids = useId();
-  const same = picked === (now ?? 'unsure');
   const press = async () => {
     setBusy(true);
     setProblem(null);
@@ -85,7 +85,7 @@ export function ReclassifyForm({ item, onDone }: { item: WorkItem; onDone: () =>
       )}
       <div className="reclassify__actions">
         <Button type="submit" className="btn btn--accent" isDisabled={busy} data-reclassify-confirm="">
-          {busy ? 'Saving…' : same ? 'Confirm' : 'Change'}
+          {busy ? 'Saving…' : 'Save'}
         </Button>
         <Button className="btn btn--quiet" onPress={onDone}>
           Cancel
@@ -130,15 +130,24 @@ export function ReclassifyDialog({ item, isOpen, onOpenChange }: { item: WorkIte
 }
 
 /**
- * The one line under the tabs that says what the last change was, with its undo: the archive line's pattern ("SHOP-6 is
+ * The one line at the window's foot (passing.tsx) that says what the last change was, with its undo: the archive line's pattern ("SHOP-6 is
  * Feature. Undo"). A change is recorded the moment it is pressed; the tracker's part waits for Apply, which the forms
  * and the pending bar say, not this line. Undo records the item back where it stood, in words ("Changed back"), since
  * the ledger only ever adds.
  */
 export function ClassifyNoticeLine() {
-  const ins = useWorkInsights();
-  const { notice, setNotice, undo } = useClassify();
+  const { notice, setNotice } = useClassify();
   if (!notice) return null;
+  return (
+    <Passing message={notice} stays={notice.kind === 'failed'} onGone={() => setNotice(null)}>
+      <NoticeWords notice={notice} />
+    </Passing>
+  );
+}
+
+function NoticeWords({ notice }: { notice: ClassifyNotice }) {
+  const ins = useWorkInsights();
+  const { setNotice, undo } = useClassify();
   if (notice.kind === 'failed') {
     return (
       <p className="failure classify-notice" role="alert">
@@ -172,7 +181,7 @@ export function ClassifyNoticeLine() {
       </p>
     );
   }
-  // Unsure is a person's "I can't tell", not a category: the item leaves Sort's list but still counts as not sorted yet (#709).
+  // Unsure is a person's "I can't tell", not a category: the item leaves the Categories list but still counts as not sorted yet (#709).
   const said = notice.to === 'unsure' ? 'marked Unsure, so it stays not sorted yet' : (ins.definitions[notice.to]?.name ?? notice.to);
   return (
     <p className="note classify-notice" role="status" data-classify-notice="changed">

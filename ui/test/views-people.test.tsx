@@ -5,8 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ConfigApi } from '../src/config.ts';
 import { fixtureConfig } from '../src/fixtures/config.ts';
+import { fixtureExecute } from '../src/fixtures/execute.ts';
+import type { Execute } from '../src/toil.ts';
 import { open, panel, tabs, resetBrowserState } from './views-kit.tsx';
-import { emptyParts } from '../src/views/People.tsx';
+import { emptyParts, peopleLead } from '../src/views/People.tsx';
 import type { Card } from '../src/model/people.ts';
 
 beforeEach(resetBrowserState);
@@ -32,7 +34,7 @@ describe('the people view (#292)', () => {
     await open('#/project/checkout-web/people');
     expect(document.querySelector('[data-tab-panel] h1')).toBeNull();
     expect(within(tabs('checkout-web')).getByRole('link', { name: 'Team' }).getAttribute('aria-current')).toBe('page');
-    expect(document.querySelector('[data-team-page="people"]')!.getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('[data-page-section="people"]')!.getAttribute('aria-current')).toBe('page');
     expect(cards('People and agents').map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual(['Ada D.', 'Bo W.', 'Claude']);
     const claude = screen.getByRole('article', { name: 'Claude' });
     expect(within(claude).getByRole('list', { name: 'About Claude' }).textContent).toBe('AI agent');
@@ -53,6 +55,15 @@ describe('the people view (#292)', () => {
     expect(document.querySelector('main')!.textContent).not.toMatch(/\b(score|rank(ed|ing)?|leaderboard|productivity)\b/i);
   });
 
+  it('leads with what needs someone, and names what no sync has read instead of calling it none (principle 12)', async () => {
+    await open('#/project/checkout-web/people');
+    expect(document.querySelector('[data-people-lead]')!.textContent).toMatch(/nobody on (it|them).*code reviews? waits?\.$/);
+    const none = { people: [], team: { wip: { total: 0, limit: 2, over: [] }, reviewQueue: [], unassigned: null } } as unknown as Parameters<typeof peopleLead>[0];
+    expect(peopleLead(none, { work: true, prs: true })).toBe('0 items are in progress, and no code review waits.');
+    expect(peopleLead(none, { work: false, prs: false })).toBe('The work items are not read yet, and the code reviews are not read yet.');
+    expect(peopleLead(none, { work: true, prs: false })).toBe('0 items are in progress, and the code reviews are not read yet.');
+  });
+
   it('folds each card to one summary line, and the sprint\'s unassigned items to their count, so the page scans (principle 11)', async () => {
     await open('#/project/checkout-web/people');
     const ada = screen.getByRole('article', { name: 'Ada D.' });
@@ -61,6 +72,11 @@ describe('the people view (#292)', () => {
     const summary = more.querySelector('summary')!;
     expect(summary.querySelector('.sr-only')!.textContent).toMatch(/^Ada D\.: in progress \d+ of 2, in review \d+\. Show the details$/);
     expect(summary.querySelector('.person-plate')!.textContent).toMatch(/^In progress \d+ of 2In review \d+$/);
+    // The load is boxes against the limit, as many filled as the figure says, and only a picture: the words beside it carry it.
+    const [, held] = /in progress (\d+) of 2/.exec(summary.textContent!)!;
+    const boxes = [...summary.querySelectorAll('.person-plate[aria-hidden="true"] [data-load] [data-box]')].map((b) => b.getAttribute('data-box'));
+    expect(boxes.length).toBe(Math.max(2, Number(held)));
+    expect(boxes.filter((b) => b !== 'free').length).toBe(Number(held));
     // The rest is one press in: the board link and the sections live inside the fold.
     expect(more.querySelector('[aria-label="Ada D.\'s items on the board"]')).toBeTruthy();
     await userEvent.click(summary);
@@ -70,14 +86,15 @@ describe('the people view (#292)', () => {
     expect(unassigned.querySelector('summary')!.textContent).toMatch(/^Show (the item|the \d+ items)$/);
   });
 
-  it('is a list, not boxes: the Team figures under a heading with no panel round them, and people as rows (DESIGN.md)', async () => {
+  it('shows the Team figures as three picture cards under a heading with no panel round them, and people as rows', async () => {
     await open('#/project/checkout-web/people');
     const team = panel('Team figures');
     // Never a box around a box: the section holding the three figures is no card itself.
     expect(team.matches('.l-card, [data-card]')).toBe(false);
-    // The three figures are one row, a label and its number each, with its control beside it: no box round any of them.
+    // Each figure is a card of its own with one picture, a label and its number, and its control beside it.
     const strip = team.querySelector('ul[data-team-strip]')!;
     expect([...strip.children].map((li) => li.querySelector('.team-tile__line h3')!.textContent)).toEqual(['Work in progress', 'Review queue', 'Unassigned this sprint']);
+    expect([...strip.children].map((li) => li.querySelectorAll('[data-icon3d]').length)).toEqual([1, 1, 1]);
     for (const li of strip.children) expect(li.matches('.l-card, [data-card]') || li.querySelector('.l-card, [data-card]') !== null).toBe(false);
     // Each pencil carries its word, a quiet button, never an icon alone (DESIGN.md, Icons).
     const limit = strip.querySelector<HTMLAnchorElement>('[data-team-figure="wip"] .team-tile__line [data-edit-link]')!;
@@ -201,8 +218,27 @@ describe('the people view (#292)', () => {
     expect(sent[1]).toEqual({ command: 'projects people save', input: { toilProject: 'checkout-web' } });
   });
 
-  it('offers Save the people list for the team beside the people, behind a disclosure that says which file changes', async () => {
+  it('marks each item over the limit apart from the rest, and draws no boxes where the work was never read (principle 12)', async () => {
+    await open('#/project/sample-team/people');
+    const over = screen.getByRole('article', { name: 'S. Garcia' });
+    expect(over.textContent).toContain('Over the limit: 4 of 3');
+    expect([...over.querySelectorAll('[data-box]')].map((b) => b.getAttribute('data-box'))).toEqual(['taken', 'taken', 'taken', 'over']);
+    cleanup();
+    const fixture = fixtureExecute();
+    const failing: Execute = async (command, input, options) =>
+      command === 'jira issue search' ? { ok: false, data: null, error: { code: 'AUTH', message: 'The token was refused.', fix: 'Renew it.' }, meta: { command, durationMs: 0, version: 'x', contractVersion: 1 } } : fixture.execute(command, input, options);
+    await open('#/project/card-payments/people', { execute: failing });
+    expect(document.querySelector('.person-plate')!.textContent).toMatch(/^In progress –/);
+    expect(document.querySelector('[data-load]')).toBeNull();
+    expect(document.querySelector('[data-team-figure="unassigned"] [data-icon3d]')!.getAttribute('data-icon3d')).toBe('backlog');
+  });
+
+  it('offers Save the people list for the team one press in with the people, behind an (i) that says which file changes', async () => {
     await open('#/project/checkout-web/people');
+    const options = document.querySelector<HTMLDetailsElement>('details[data-people-options]')!;
+    expect(options.open).toBe(false);
+    await userEvent.click(options.querySelector('summary')!);
+    expect(options.open).toBe(true);
     const section = screen.getByRole('heading', { level: 2, name: 'People and agents' }).closest('section') as HTMLElement;
     expect((within(section).getByRole('button', { name: 'Save the people list for the team' }) as HTMLButtonElement).disabled).toBe(true);
     expect(section.textContent).not.toContain('.toil/projects');
@@ -244,16 +280,18 @@ describe('the people view (#292)', () => {
   it('shows the people and the limit on the settings page, with forms to add a person and set the limit', async () => {
     await open('#/settings/projects');
     const card = await screen.findByRole('article', { name: 'card-payments' });
-    await userEvent.click(within(card).getByRole('button', { name: /^Menu for / }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Show details' }));
-    await waitFor(() => expect(card.textContent).toContain('J. Smith jira jsmith, bitbucket jsmith'));
+    await waitFor(() => expect(card.querySelector('[data-project-counts]')!.textContent).toBe('4 tools · 3 people'));
+    expect(card.textContent).not.toContain('jsmith');
+    await userEvent.click(within(card).getByRole('button', { name: 'Tools and people' }));
+    await waitFor(() => expect(card.textContent).toContain('J. Smith Jira jsmith, Bitbucket jsmith'));
     expect(card.textContent).toContain('Work-in-progress limit: 2 per person.');
     window.location.hash = '#/settings/projects/card-payments/people';
-    await screen.findByRole('heading', { level: 2, name: 'Edit card-payments' });
+    await screen.findByRole('heading', { level: 2, name: 'People, card-payments' });
+    await waitFor(() => expect([...document.querySelectorAll('[data-already="people"] li')].map((li) => li.textContent)).toEqual(['JSJ. Smith', 'ACA. Chen', 'RPR. Patel']));
     const person = screen.getByRole('form', { name: /Add a person to/ });
     expect(person.textContent).not.toContain('--remove');
     expect(person.textContent).not.toContain('toil projects');
-    await userEvent.click(screen.getByText('Work in progress limit'));
+    window.location.hash = '#/settings/projects/card-payments/wip';
     expect((await screen.findByRole('form', { name: /work-in-progress limit/ })).textContent).not.toContain('toil projects wip-limit');
   });
 });

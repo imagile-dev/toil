@@ -391,16 +391,16 @@ describe("a Toil project's step settings, from its AI agents settings (#697)", (
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(taskSettingsFile(dataDir), JSON.stringify({ version: 1, projects: { payments: { sandbox: true, planStorage: 'item', refine: { guide: 'Ask who it is for.', withPlan: false } } } }));
     const steps = new TaskSettingsService({ execute, store: new TaskSettingsStore(dataDir), repos: async () => 1 });
-    expect(await steps.read('payments')).toMatchObject({ planStorage: 'item', sandbox: true, refine: { guide: 'Ask who it is for.', withPlan: false }, waiting: { planStorage: 'item', guide: 'Ask who it is for.', withPlan: false } });
+    expect(await steps.read('payments')).toMatchObject({ planStorage: 'item', sandbox: true, refine: { guide: 'Ask who it is for.', approveUnseen: false }, waiting: { planStorage: 'item', guide: 'Ask who it is for.' } });
     expect(projectFile().steps).toBeUndefined();
 
     expect(await steps.save('payments', { instructions: 'Install with npm ci. Test with npm test.' })).toMatchObject({ instructions: 'Install with npm ci. Test with npm test.', instructionsAt: expect.any(String) });
     expect(projectFile().steps).toEqual({ instructions: 'Install with npm ci. Test with npm test.', instructionsAt: expect.any(String) });
     // The press moves the rest, and Toil UI's file keeps only the sandbox.
     const moved = await steps.move('payments');
-    expect(moved).toMatchObject({ planStorage: 'item', sandbox: true, refine: { guide: 'Ask who it is for.', withPlan: false } });
+    expect(moved).toMatchObject({ planStorage: 'item', sandbox: true, refine: { guide: 'Ask who it is for.', approveUnseen: false } });
     expect(moved.waiting).toBeUndefined();
-    expect(projectFile().steps).toMatchObject({ planStorage: 'item', instructions: 'Install with npm ci. Test with npm test.', refine: { guide: 'Ask who it is for.', withPlan: false } });
+    expect(projectFile().steps).toMatchObject({ planStorage: 'item', instructions: 'Install with npm ci. Test with npm test.', refine: { guide: 'Ask who it is for.' } });
     expect(JSON.parse(readFileSync(taskSettingsFile(dataDir), 'utf8')).projects).toEqual({ payments: { sandbox: true } });
     expectEnvelope(await config('projects show', { toilProject: 'payments' })).toMatchObject({ ok: true, data: { toilProject: { steps: { planStorage: 'item' } } } });
 

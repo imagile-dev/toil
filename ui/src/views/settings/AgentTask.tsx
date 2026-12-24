@@ -9,7 +9,7 @@
  * page (principle 2):
  *
  * - **The sandbox is a person's standing yes, off until they give it.** Turning it on lets Implement and Verify be
- *   started here; each run still asks on its own screen, so the switch is permission to be asked, not permission.
+ *   started here; each start still asks on its own screen, so the switch is permission to be asked, not permission.
  * - **Instructions are only ever a person's.** An agent may draft them from the code, and the draft lands in the text
  *   box unsaved. Nothing reaches an agent as its instructions until a person has read it and pressed Save.
  *
@@ -18,29 +18,107 @@
  * and say they are read only. The standing orders, kept in the one drawer of the cabinet that needs a signature to open.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { Switch } from 'react-aria-components';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AgentMark } from '../../components/agent-mark.tsx';
-import { Help } from '../../components/help.tsx';
+import { Help, InfoTip } from '../../components/help.tsx';
+import { PictureChoice, PictureToggle, ThemeArt } from '../../components/picture-choice.tsx';
+import { SummaryChevron } from '../../components/disclosure.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { AGENT_SETTINGS_HREF, dateTime } from '../../format.ts';
 import { usePlain } from '../../plain-words.ts';
-import { BARE_CONSENT, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, defaultPlanStorage, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type TaskSettings } from '../../assign/model.ts';
+import { BARE_CONSENT, consentText, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, goOnOf, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type GoOn, type TaskChange, type TaskSettings } from '../../assign/model.ts';
 import { waitingWords } from '../../assign/steps.ts';
+import { StepRoute } from '../../assign/step-route.tsx';
+import { ReachArt, type Reach } from '../../assign/reach.tsx';
+import { AgentCards, readyCards } from '../../components/agent-card.tsx';
+import { CrewMember } from '../../components/crew.tsx';
 import { listed } from '../../rules.ts';
-import { AreaField, ChoiceRadios, OutcomeLine, SelectField, failedOutcome, type Outcome } from './parts.tsx';
+import { AreaField, OutcomeLine, failedOutcome, type Outcome } from './parts.tsx';
 import { RefineTask } from './RefineTask.tsx';
 import type { ConfigApi } from '../../config.ts';
+import '../../assign/pictures.css';
 
-/** Working with no sandbox, in short: what the consent screen says in full before each run (#730). */
-const BARE_SHORT = ['It has no sandbox on this computer.', "Its file tools change files only in the task's own folder; its commands run as you and can read and change anything your account can, your sign-ins and Toil UI itself included.", 'Each run asks first, and shows this again.'];
+/** Working with no sandbox, in short: what the consent screen says in full before it starts (#730). */
+const BARE_SHORT: ReadonlyArray<readonly [Reach, string]> = [['commands', 'It has no sandbox on this computer.'], ['everything', "Its file tools change files only in the task's own folder; its commands run as you and can read and change anything your account can, your sign-ins and Toil UI itself included."], ['asks', 'Each start asks first, and shows this again.']];
 
-/** The sandbox, in short: what the consent screen says in full before each run. */
-const SANDBOX_SHORT = ['It runs commands on this computer.', 'It can change files only in the task\'s own folder.', 'It can use the network.'];
+/** The sandbox, in short: what the consent screen says in full before it starts. */
+const SANDBOX_SHORT: ReadonlyArray<readonly [Reach, string]> = [['commands', 'It runs commands on this computer.'], ['folder', "It can change files only in the task's own folder."], ['network', 'It can use the network.']];
+
+/** What a switch lets an agent do, a line each with the consent screen's picture for it. `whole` is the consent screen's wording, on hover. */
+function Reaches({ id, lines, whole }: { id: string; lines: ReadonlyArray<readonly [Reach, string]>; whole: string }) {
+  return (
+    <ul className="reaches" id={id} title={whole}>
+      {lines.map(([kind, line]) => (
+        <li key={line}>
+          <ReachArt kind={kind} size={36} />
+          {line}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Each place a plan can be kept: a page in a folder, a page on a ticket, a page on this computer. */
+const PLACE: Record<PlanStorage, ReactNode> = {
+  repo: (
+    <>
+      <path className="place__back" d="M8 20h28l8 9h44v45H8z" />
+      <path className="place__page" d="M32 8h32v44H32z" />
+      <path className="place__line" d="M39 18h18M39 26h18" />
+      <path className="place__front" d="M8 38h80v36H8z" />
+    </>
+  ),
+  item: (
+    <>
+      <path className="place__front" d="M8 12h62v56H8z" />
+      <path className="place__line" d="M18 26h28M18 36h20" />
+      <path className="place__page" d="M46 32h34v42H46z" />
+      <path className="place__line" d="M54 46h18M54 54h18M54 62h10" />
+      <path className="place__clip" d="M63 40V28a5 5 0 0 1 10 0v12" />
+    </>
+  ),
+  private: (
+    <>
+      <path className="place__front" d="M16 12h64v46H16z" />
+      <path className="place__back" d="M6 62h84l-6 10H12z" />
+      <path className="place__page" d="M34 19h28v32H34z" />
+      <path className="place__line" d="M41 28h14M41 35h14M41 42h8" />
+    </>
+  ),
+};
+
+/** Where each keeps it, in a few words; the whole of it is the heading's (i). */
+const PLACE_LINE: Record<PlanStorage, string> = {
+  repo: 'Reviewed with the code',
+  item: 'Attached to the ticket',
+  private: 'Only on this computer',
+};
 
 type Read = { state: 'reading' } | { state: 'read'; list: AssignmentList } | { state: 'failed'; message: string };
 
-export function AgentTaskSettings({ assignments: api, toilProject, titleId, config = null }: { assignments: AssignmentsApi | null; toilProject: string; titleId: string; /** toil's config commands, for the ticket rules Refine's settings name. */ config?: ConfigApi | null }) {
+/**
+ * One of the settings below the first, folded to its name and what it is set to now. It starts open where a person has set it
+ * to something other than the default, and is theirs to open or close from then on: saving never moves it.
+ */
+function Fold({ id, title, now, set, children }: { id: string; title: string; now: string; set: boolean; children: ReactNode }) {
+  const [start] = useState(set);
+  return (
+    <section className="agent-task__part" aria-labelledby={id}>
+      <details className="agent-fold" open={start} data-agent-fold={id}>
+        <summary>
+          <SummaryChevron />
+          <h3 id={id}>{title}</h3>
+          <span className="note" data-fold-now="">
+            {now}
+          </span>
+        </summary>
+        <div className="agent-fold__body">{children}</div>
+      </details>
+    </section>
+  );
+}
+
+export function AgentTaskSettings({ assignments: api, toilProject, config = null }: { assignments: AssignmentsApi | null; toilProject: string; /** toil's config commands, for the ticket rules Refine's settings name. */ config?: ConfigApi | null }) {
   const [read, setRead] = useState<Read>({ state: 'reading' });
   const load = useCallback(() => {
     if (!api || api.disabled) return;
@@ -51,18 +129,9 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId, conf
   }, [api, toilProject]);
   useEffect(load, [load]);
 
-  const head = (
-    <div className="edit-head">
-      <h3 id={titleId} tabIndex={-1}>
-        AI agents on {toilProject}
-      </h3>
-      <Help topic="agent-steps" />
-    </div>
-  );
   if (!api || api.disabled) {
     return (
       <div className="change agent-task">
-        {head}
         <p className="note">{api?.disabled ?? "This Toil UI sends nothing to an agent, so there is nothing to set here."}</p>
       </div>
     );
@@ -70,7 +139,6 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId, conf
   if (read.state === 'reading') {
     return (
       <div className="change agent-task">
-        {head}
         <p className="note">Reading what is set…</p>
       </div>
     );
@@ -78,7 +146,6 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId, conf
   if (read.state === 'failed') {
     return (
       <div className="change agent-task">
-        {head}
         <p className="failure" role="alert">
           Toil UI couldn't read {toilProject}'s agent settings: {read.message}
         </p>
@@ -89,7 +156,6 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId, conf
   if (!task && read.list.taskProblem) {
     return (
       <div className="change agent-task">
-        {head}
         <p className="failure" role="alert" data-agent-task-problem="">
           Toil UI couldn't read {toilProject}'s agent settings: {read.list.taskProblem}
         </p>
@@ -99,22 +165,23 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId, conf
   if (!task) {
     return (
       <div className="change agent-task">
-        {head}
         <p className="note">
           <span aria-label="not read yet">–</span> This Toil UI doesn't report what it keeps for {toilProject}'s agent work, so nothing is shown rather than guessed.
         </p>
       </div>
     );
   }
-  return <Loaded api={api} toilProject={toilProject} list={read.list} task={task} head={head} onSaved={load} config={config} />;
+  return <Loaded api={api} toilProject={toilProject} list={read.list} task={task} onSaved={load} config={config} />;
 }
 
-function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: AssignmentsApi; toilProject: string; list: AssignmentList; task: TaskSettings & { storage: PlanStorage }; head: React.ReactNode; onSaved: () => void; config: ConfigApi | null }) {
+function Loaded({ api, toilProject, list, task, onSaved, config }: { api: AssignmentsApi; toilProject: string; list: AssignmentList; task: TaskSettings & { storage: PlanStorage }; onSaved: () => void; config: ConfigApi | null }) {
   const canSave = Boolean(api.saveTask);
   const [busy, setBusy] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ part: string; outcome: Outcome } | null>(null);
   const [storage, setStorage] = useState<PlanStorage>(task.planStorage ?? task.storage);
   const [sandbox, setSandbox] = useState(task.sandbox);
+  const [goOn, setGoOn] = useState<GoOn>(() => goOnOf(task));
+  const [moveStarts, setMoveStarts] = useState(task.moveStarts === true);
   const [bare, setBare] = useState(task.bare === true);
   // An agent whose CLI has no sandbox on this computer may work without one, on its own switch (#730): shown only where there is one.
   const noSandbox = list.adapters.find((a) => a.implement !== null && a.bare != null) ?? null;
@@ -125,12 +192,11 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
   // A draft replaces the whole box, so with words in it nobody saved, the first press only asks and the second one drafts.
   const [replacing, setReplacing] = useState(false);
   const usable = list.adapters.filter((a) => !a.problem);
-  const [adapter, setAdapter] = useState<AssignAdapter | ''>(usable.find((a) => a.name === list.preferred)?.name ?? (usable.length === 1 ? usable[0]!.name : ''));
-  const fallback = defaultPlanStorage(list.repos.length);
+  const [adapter, setAdapter] = useState<AssignAdapter | null>(usable.find((a) => a.name === list.preferred)?.name ?? (usable.length === 1 ? usable[0]!.name : null));
   const plain = usePlain();
   const steps = `${modeInfo('implement', plain.on).label} and ${modeInfo('verify', plain.on).label}`;
 
-  const save = async (part: string, change: Partial<TaskSettings>, done: string, undo?: () => void): Promise<TaskSettings | null> => {
+  const save = async (part: string, change: TaskChange, done: string, undo?: () => void): Promise<TaskSettings | null> => {
     if (!api.saveTask) return null;
     setBusy(part);
     setOutcome(null);
@@ -188,7 +254,6 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
 
   return (
     <div className="change agent-task" data-agent-task="">
-      {head}
       {!canSave && (
         <p className="config-off" data-agent-task-off="">
           <strong>Read only here.</strong> This Toil UI can't save a Toil project's agent settings (sample data never can), so these show what is set.
@@ -219,91 +284,123 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
         onSave={(next) => save('refine', { refine: next }, `Saved. Refine on ${toilProject} works this way from its next run.`)}
       />
 
-      <section className="agent-task__part" aria-labelledby="agent-task-plans">
-        <div className="edit-head">
-          <h4 id="agent-task-plans">Plans</h4>
+      <section className="agent-task__part" aria-label="When it stops for you" data-agent-route="">
+        <StepRoute
+          heading
+          note={canSave ? null : 'Sample data, so nothing is saved here.'}
+          from="refine"
+          goOn={goOn}
+          toilProject={toilProject}
+          remembers={canSave}
+          disabled={!canSave || busy !== null}
+          onChange={(next) => {
+            const before = goOn;
+            setGoOn(next);
+            void save('route', { ...(next.refine !== before.refine ? { refine: { approveUnseen: next.refine } } : {}), ...(next.plan !== before.plan || next.implement !== before.implement ? { goOn: { ...(next.plan !== before.plan ? { plan: next.plan } : {}), ...(next.implement !== before.implement ? { implement: next.implement } : {}) } } : {}) }, `Saved. The next run on ${toilProject} starts with this, and you can change it there.`, () => setGoOn(before));
+          }}
+        />
+        {said('route')}
+        <div className="pic-cards">
+          <PictureToggle
+            label="Moved cards open the next step"
+            line="Opens the start form; never starts an agent."
+            picture={<ThemeArt art="floorQueue" />}
+            on={moveStarts}
+            disabled={!canSave || busy !== null}
+            attrs={{ 'data-move-starts': '' }}
+            onChange={(on) => {
+              setMoveStarts(on);
+              void save('route', { moveStarts: on }, on ? `Moving a card on ${toilProject} now opens its Plan or Implement, ready for you to press Start.` : `Moving a card on ${toilProject} only moves it.`, () => setMoveStarts(!on));
+            }}
+          />
         </div>
-        <ChoiceRadios
+      </section>
+
+      <Fold id="agent-task-plans" title="Where plans are kept" now={PLAN_STORAGE_INFO[storage].label} set={task.planStorage !== null}>
+        <p className="note">
+          {task.planStorage === null
+            ? `The default for ${list.repos.length === 1 ? 'one repository' : list.repos.length === 0 ? 'no repository Toil UI can copy' : `${list.repos.length} repositories`}; nobody has picked yet. `
+            : 'A pick is saved as you press it. '}
+          <InfoTip label="where plans are kept" tip={PLAN_STORAGES.map((s) => `${PLAN_STORAGE_INFO[s].label}: ${PLAN_STORAGE_INFO[s].does}`).join(' ')} triggerProps={{ 'data-plans-tip': '' }}>
+            {PLAN_STORAGES.map((s) => (
+              <p key={s}>
+                <strong>{PLAN_STORAGE_INFO[s].label}.</strong> {PLAN_STORAGE_INFO[s].does}
+              </p>
+            ))}
+          </InfoTip>
+        </p>
+        <PictureChoice
+          hideLabel
+          className="places"
           label="Where plans are kept"
-          field="plan-storage"
-          selected={storage}
-          options={PLAN_STORAGES.map((s) => ({ key: s, label: `${PLAN_STORAGE_INFO[s].label}${s === fallback ? ' (the default here)' : ''}`, note: PLAN_STORAGE_INFO[s].does }))}
+          value={storage}
+          attrs={{ 'data-field': 'plan-storage' }}
+          options={PLAN_STORAGES.map((s) => ({
+            id: s,
+            label: PLAN_STORAGE_INFO[s].label,
+            picture: (
+              <svg className="place" viewBox="0 0 96 80" width={96} height={80}>
+                {PLACE[s]}
+              </svg>
+            ),
+            line: PLACE_LINE[s],
+          }))}
           onChange={(key) => {
             if (!canSave || busy) return;
             const before = storage;
             setStorage(key as PlanStorage);
             void save('storage', { planStorage: key as PlanStorage }, `Plans for ${toilProject} are now kept ${PLAN_STORAGE_INFO[key as PlanStorage].label.toLowerCase()}.`, () => setStorage(before));
           }}
-          hint={task.planStorage === null ? `Nobody has picked yet, so ${toilProject} uses the default: ${PLAN_STORAGE_INFO[fallback].label.toLowerCase()}, since it has ${list.repos.length === 1 ? 'one repository' : list.repos.length === 0 ? 'no repository Toil UI can copy' : `${list.repos.length} repositories`}.` : undefined}
         />
         {said('storage')}
-      </section>
+      </Fold>
 
-      <section className="agent-task__part" aria-labelledby="agent-task-sandbox">
-        <div className="edit-head">
-          <h4 id="agent-task-sandbox">Building and testing</h4>
-          <Help topic="sandbox" />
+      <Fold id="agent-task-sandbox" title="Building and testing" now={sandbox && bare ? 'On, with and without a sandbox' : bare ? 'On, without a sandbox' : sandbox ? 'On, in a sandbox' : 'Off'} set={task.sandbox || task.bare === true}>
+        <p className="note">
+          Nothing runs until a person starts it. <Help topic="sandbox" />
+        </p>
+        <div className="allow">
+          <PictureToggle
+            label="Let an agent build and test in a sandbox"
+            picture={<ThemeArt art="floorBuilding" />}
+            on={sandbox}
+            disabled={!canSave || busy !== null}
+            describedBy="agent-task-sandbox-reach"
+            attrs={{ 'data-sandbox-switch': '' }}
+            onChange={(on) => {
+              setSandbox(on);
+              void save('sandbox', { sandbox: on }, on ? `An agent may now be started on ${steps} in ${toilProject}. Each start still asks first.` : `${steps} are off for ${toilProject}.`, () => setSandbox(!on));
+            }}
+          />
+          <Reaches id="agent-task-sandbox-reach" lines={SANDBOX_SHORT} whole={consentText(SANDBOX_CONSENT)} />
         </div>
-        <Switch
-          className="toggle"
-          isSelected={sandbox}
-          isDisabled={!canSave || busy !== null}
-          onChange={(on) => {
-            setSandbox(on);
-            void save('sandbox', { sandbox: on }, on ? `An agent may now be started on ${steps} in ${toilProject}. Each run still asks first.` : `${steps} are off for ${toilProject}.`, () => setSandbox(!on));
-          }}
-          data-sandbox-switch=""
-        >
-          <span className="toggle__track" aria-hidden="true">
-            <span className="toggle__thumb" />
-          </span>
-          Let an agent build and test in a sandbox
-          <span className="note toggle__state">{sandbox ? 'On' : 'Off'}</span>
-        </Switch>
-        <ul className="plain agent-task__sandbox" title={SANDBOX_CONSENT.join(' ')}>
-          {SANDBOX_SHORT.map((line) => (
-            <li key={line} className="note">
-              {line}
-            </li>
-          ))}
-        </ul>
         {said('sandbox')}
         {noSandbox && (
           <>
-            <Switch
-              className="toggle"
-              isSelected={bare}
-              isDisabled={!canSave || busy !== null}
-              onChange={(on) => {
-                setBare(on);
-                void save('bare', { bare: on }, on ? `${noSandbox.label} may now be started on ${steps} in ${toilProject} with no sandbox. Each run still asks first.` : `${noSandbox.label} no longer works without a sandbox in ${toilProject}.`, () => setBare(!on));
-              }}
-              data-bare-switch=""
-            >
-              <span className="toggle__track" aria-hidden="true">
-                <span className="toggle__thumb" />
-              </span>
-              Let {noSandbox.label} build and test without a sandbox
-              <span className="note toggle__state">{bare ? 'On' : 'Off'}</span>
-            </Switch>
-            <ul className="plain agent-task__sandbox" title={BARE_CONSENT.join(' ')}>
-              {BARE_SHORT.map((line) => (
-                <li key={line} className="note">
-                  {line}
-                </li>
-              ))}
-            </ul>
+            <div className="allow">
+              <PictureToggle
+                label={`Let ${noSandbox.label} build and test without a sandbox`}
+                picture={<CrewMember adapter={noSandbox.name} size={96} />}
+                on={bare}
+                disabled={!canSave || busy !== null}
+                describedBy="agent-task-bare-reach"
+                attrs={{ 'data-bare-switch': '' }}
+                onChange={(on) => {
+                  setBare(on);
+                  void save('bare', { bare: on }, on ? `${noSandbox.label} may now be started on ${steps} in ${toilProject} with no sandbox. Each start still asks first.` : `${noSandbox.label} no longer works without a sandbox in ${toilProject}.`, () => setBare(!on));
+                }}
+              />
+              <Reaches id="agent-task-bare-reach" lines={BARE_SHORT} whole={consentText(BARE_CONSENT)} />
+            </div>
             {said('bare')}
           </>
         )}
-      </section>
+      </Fold>
 
-      <section className="agent-task__part" aria-labelledby="agent-task-instructions">
-        <div className="edit-head">
-          <h4 id="agent-task-instructions">Project instructions</h4>
-          <Help topic="project-instructions" />
-        </div>
-        <p className="explain">Agents in Toil UI and coding agents following toil's pages follow what is saved here; a draft counts only once you save it.</p>
+      <Fold id="agent-task-instructions" title="Project instructions" now={changed ? 'Not saved yet' : saved ? 'Written' : 'None yet'} set={Boolean(task.instructions)}>
+        <p className="note">
+          How to install, build and test this project, for every agent. <Help topic="project-instructions" />
+        </p>
         <AreaField
           label="Instructions"
           value={text}
@@ -331,7 +428,7 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
           </p>
         )}
         {api.draftInstructions && usable.length > 1 && (
-          <SelectField label="Which AI agent drafts" value={adapter} onChange={(v) => setAdapter(v as AssignAdapter | '')} options={[...(adapter ? [] : [{ value: '', label: 'Choose one' }]), ...usable.map((a) => ({ value: a.name, label: a.label }))]} />
+          <AgentCards compact label="Which AI agent drafts" cards={readyCards(usable)} value={adapter} onChange={(v) => setAdapter(v as AssignAdapter)} />
         )}
         <div className="change-actions">
           <button
@@ -371,7 +468,7 @@ function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: 
           )}
         </div>
         {said('instructions')}
-      </section>
+      </Fold>
     </div>
   );
 }

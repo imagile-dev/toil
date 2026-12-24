@@ -22,7 +22,7 @@ Toil UI's users are often new to agents, so where a screen uses an AI term, its 
 | Settings, General, Advanced, Usage | token, input tokens, output tokens, cache tokens |
 | Settings, AI agent | model, model provider, harness, MCP, tool call |
 | The Send to agent dialog's modes | sandbox, permission mode, human-in-the-loop, human review |
-| Renew all stale | session, system prompt, skill |
+| Run these again (AI agents panel) | session, system prompt, skill |
 | The chat's About these answers | hallucination, primary source, non-determinism |
 
 With those links on, **Help** also has **Learn**, four of Context Overflow's modules by task (new to agents, deciding how much to hand an agent, and branches and pull requests for Implement mode).
@@ -54,6 +54,7 @@ Every empty panel offers the one action that fills it, under one short line: no 
 
 - **A configurable value gets an edit link where it's shown**, to the exact settings section that sets it, through the helpers in `ui/src/format.ts` (`connectionEditHref`, `toilProjectEditHref`, `AGENT_SETTINGS_HREF`, `RATES_HREF`) and the `EditLink` component. A new kind of setting adds its helper there, and its page lands on it with `useLandOn`.
 - **An empty panel goes through `Empty`** (`ui/src/components/empty.tsx`), whose `action` is required: one short line, the action that fills it, and an optional (i). `ui/test/empty-states.test.tsx` fails on a view that draws the theme's empty state any other way, and on an empty panel, rendered for an empty Toil project, with no link or button but an (i).
+- **What wasn't read, and what failed, go through the same file.** `NotReadYet` is the theme's scene with one sentence and **Sync now**; it never says nothing happened. `Failed` says what went wrong and what to do, plainly in every theme, with **Try again** where trying again can help.
 - **A view keeps only its first line of explanation on the page.** The rest goes in a help topic, shown with `Help`. Text a person needs to act stays: what a form will do before it runs, a warning, an error and its fix.
 - **A help topic is defined once**, in `ui/src/help.ts`: a title, one or two sentences, and the docs page and heading it links to. `ui/test/help.test.tsx` resolves every link to a heading in the docs, and the site's build checks each against the pages it built, so renaming a heading means updating its topic in the same change.
 - **An AI term gets a glossary entry on the topic whose screen uses it**: the term, its slug and its first sentence, copied from Context Overflow's glossary. The test holds each slug to a pinned copy of the glossary's term list (`ui/test/glossary-terms.ts`), and each term to one topic.

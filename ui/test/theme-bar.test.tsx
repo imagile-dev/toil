@@ -87,9 +87,10 @@ describe('every theme', { timeout: SLOW }, () => {
 
   it('is listed in the theme picker, every theme once', async () => {
     await open('#/settings/appearance', 'crate', 'light');
-    (await screen.findByRole('button', { name: /Theme/ })).click();
-    const options = await screen.findAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual(['Crate', 'Harvest', 'Starship', 'Realm', 'Sprawl']);
+    const cards = within(await screen.findByRole('radiogroup', { name: 'Theme' }));
+    for (const name of ['Crate', 'Harvest', 'Starship', 'Realm', 'Sprawl']) expect(cards.getAllByRole('radio', { name })).toHaveLength(1);
+    expect(cards.getAllByRole('radio')).toHaveLength(5);
+    expect((cards.getByRole('radio', { name: 'Crate' }) as HTMLInputElement).checked).toBe(true);
   });
 
   it('ships skins for the named slots only, and only as a built-in theme', () => {
@@ -196,20 +197,15 @@ describe('the skins', { timeout: SLOW }, () => {
     expect(document.querySelector('.harvest-calendar')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('follow the sprint with the sky: --sprint-progress on the dashboard, gone off it', async () => {
-    const { unmount } = await open('#/project/card-payments', 'harvest', 'light');
-    const p = Number(document.documentElement.style.getPropertyValue('--sprint-progress'));
-    expect(p).toBeGreaterThan(0);
-    expect(p).toBeLessThan(1);
-    unmount();
-    expect(document.documentElement.style.getPropertyValue('--sprint-progress')).toBe('');
-  });
-
   it.each([
-    ['crate', 'Loading', 'crate-loading'],
-    ['starship', 'EmptyState', 'empty-sector'],
-    ['sprawl', 'Loading', 'jack-in'],
-    ['sprawl', 'EmptyState', 'dead-drop'],
+    ['crate', 'Loading', 'carry'],
+    ['harvest', 'Loading', 'carry'],
+    ['harvest', 'EmptyState', 'lost'],
+    ['realm', 'EmptyState', 'lost'],
+    ['starship', 'EmptyState', 'lost'],
+    ['starship', 'Loading', 'carry'],
+    ['sprawl', 'Loading', 'carry'],
+    ['sprawl', 'EmptyState', 'lost'],
   ] as const)("show %s's own art in its %s slot, decorative, beside the words", (theme, slot, file) => {
     const Slot = skinsFor(theme)[slot];
     const { container } = render(<Slot message="Nothing to file." />);
@@ -223,6 +219,7 @@ describe('the skins', { timeout: SLOW }, () => {
     const Slot = skinsFor('realm').Loading;
     const { container } = render(<Slot message="Rolling for the ledgers…" />);
     const img = container.querySelector('img.realm-d20')!;
+    expect(img.getAttribute('src')).toContain('3d/event-d20.webp');
     expect(img.getAttribute('alt')).toBe('');
     expect(screen.getByRole('status').textContent).toBe('Rolling for the ledgers…');
   });
@@ -265,19 +262,19 @@ describe('the skins', { timeout: SLOW }, () => {
     expect(document.querySelector('.realm-rest-key + .calendar')).toBeTruthy();
   });
 
-  it('put a notched corner on Sprawl panels and the header, out of the accessibility tree, and the netrunner in a terminal window', async () => {
+  it('put one notched corner on the Sprawl header and none on its panels, out of the accessibility tree, and the netrunner in a terminal window', async () => {
     await open('#/project/settlement/board', 'sprawl', 'dark');
     const notches = [...document.querySelectorAll('.sprawl-notch')];
-    expect(notches.length).toBeGreaterThanOrEqual(5);
+    expect(notches).toHaveLength(1);
     for (const n of notches) expect(n.getAttribute('aria-hidden')).toBe('true');
     expect(document.querySelector('.top .sprawl-notch')).toBeTruthy();
     expect(screen.getByRole('region', { name: /^Sprint board$/ })).toBeTruthy();
   });
 
-  it('put HUD corners on Starship panels and the header, out of the accessibility tree', async () => {
+  it('put HUD corners on the Starship header and none on its panels, out of the accessibility tree', async () => {
     await open('#/project/settlement/board', 'starship', 'dark');
     const corners = [...document.querySelectorAll('.hud-corners')];
-    expect(corners.length).toBeGreaterThanOrEqual(5);
+    expect(corners).toHaveLength(1);
     for (const c of corners) expect(c.getAttribute('aria-hidden')).toBe('true');
     expect(document.querySelector('.top .hud-corners')).toBeTruthy();
   });

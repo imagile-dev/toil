@@ -24,7 +24,7 @@
  * reads and writes neither.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ConfigApi } from './config.ts';
 import { showFavicon } from './favicon.ts';
 import { DEFAULT_THEME, THEMES, loadThemeStyles } from './themes.ts';
@@ -117,6 +117,20 @@ export function useResolvedScheme(scheme: SchemeChoice): 'light' | 'dark' {
   return scheme === 'system' ? (systemDark ? 'dark' : 'light') : scheme;
 }
 
+/** Keeps the ground the page now shows for src/ground.js to open on next time, and takes over from what it set this time. */
+function keepGround(system: boolean): void {
+  const root = document.documentElement;
+  root.style.removeProperty('background-color');
+  root.style.removeProperty('color-scheme');
+  const [body, page] = [document.body, root].map((el) => getComputedStyle(el).backgroundColor);
+  const color = body && body !== 'rgba(0, 0, 0, 0)' ? body : page;
+  try {
+    localStorage.setItem('toil-ui.ground', JSON.stringify({ color, dark: getComputedStyle(root).colorScheme.includes('dark'), system }));
+  } catch {
+    // Not remembered; the next visit opens on the browser's own ground.
+  }
+}
+
 export function useThemeChoice(config: ConfigApi | null = null) {
   const [choice, setChoice] = useState(() => initialChoice(window.location.search));
   const [origin] = useState(() => originOf(window.location.search));
@@ -149,8 +163,9 @@ export function useThemeChoice(config: ConfigApi | null = null) {
     };
   }, [config, origin]);
 
-  useEffect(() => {
-    void loadThemeStyles(choice.theme);
+  // Before the first frame, not after it, or a reload would show one in the default theme's colours.
+  useLayoutEffect(() => {
+    void loadThemeStyles(choice.theme).then(() => requestAnimationFrame(() => keepGround(choice.scheme === 'system')));
     document.documentElement.dataset.theme = choice.theme;
     document.documentElement.dataset.scheme = choice.scheme;
     try {

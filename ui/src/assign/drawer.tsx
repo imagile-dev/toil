@@ -5,15 +5,18 @@
  *
  * What it shows first depends on where the run is (principle 11, one focus):
  *
- * - **working**: the session as it happens, the agent's own "doing now" line and the transcript's latest lines, which
- *   arrive one by one from the server's event stream and follow the newest unless the person scrolled up;
- * - **a question** the run stopped on: the question, the answers it offered, a field for another, and Send, which
- *   starts the agent again and says so;
- * - **finished**: how the agent says it went, then the changes it proposes, each applied or dismissed on a press;
+ * - **working**: what it is doing now, then what it did as it does it (talk-steps.tsx), arriving line by line from the
+ *   server's event stream and following the newest unless the person scrolled up;
+ * - **questions** the run stopped on, one at a time, as the board's speech bubble asks them (talk.tsx): the last Send
+ *   starts the agent again;
+ * - **changes to review**: each with its one Apply, then how the agent says it went;
+ * - **finished**: how it went, and the one step that follows;
  * - **failed**: what went wrong and what to do about it, which never leaves the screen (principle 4).
  *
+ * The field to write to the agent stays at the panel's foot wherever the run takes a message.
+ *
  * Then, one layer down: what Toil UI found before the start, the plan and where it is kept, the branch with its diff
- * and the presses that commit and push it, and the one button for the step that follows. The whole transcript, what
+ * and the presses that commit and push it, and the one button for the step that follows. The session word for word, what
  * the run started on, its run details (the task's folder among them), a stale run's renewal and the earlier questions
  * each open on request. What a button does is in its tooltip, never in a sentence beside it (principle 11).
  *
@@ -28,27 +31,18 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  type RefObject,
   useState,
-  type FormEvent,
-  type ReactElement,
   type ReactNode,
 } from "react";
-import {
-  Button,
-  Input,
-  Label,
-  TextArea,
-  TextField,
-  Tooltip,
-  TooltipTrigger,
-} from "react-aria-components";
+import { Button } from "react-aria-components";
 import { currentQuery } from "../address.ts";
 import { noteApplied } from "../applied.ts";
 import { AgentMark } from "../components/agent-mark.tsx";
 import { SummaryChevron } from "../components/disclosure.tsx";
-import { EditLink, Help, InfoTip } from "../components/help.tsx";
+import { CrewMember } from "../components/crew.tsx";
+import { EditLink, Help } from "../components/help.tsx";
 import { ExternalLink } from "../components/external-link.tsx";
-import { HELP, helpHref } from "../help.ts";
 import {
   AnswerText,
   Cited,
@@ -57,7 +51,6 @@ import {
 } from "../components/items.tsx";
 import { Path, Scroller, Url } from "../components/layout.tsx";
 import { NavButton } from "../components/nav-button.tsx";
-import { StaleChip, StaleNote } from "../components/stale.tsx";
 import { UsageFooter } from "../components/usage.tsx";
 import { useData } from "../data.ts";
 import {
@@ -72,8 +65,9 @@ import {
 import { usePlain } from "../plain-words.ts";
 import { matches, typingIn } from "../shortcuts.ts";
 import { motionWelcome } from "../motion.ts";
+import { useKeptFocus } from "../pressing.ts";
 import type { DrawerPress } from "../format.ts";
-import { nextStep, stepLabel } from "./card.ts";
+import { WORDS, heldLine, nextStep, stepLabel } from "./card.ts";
 import { DrawerJourney } from "./journey-strip.tsx";
 import {
   clock,
@@ -86,7 +80,6 @@ import {
 import { useAssignmentRecord, useAssignments, useReadsReady } from "./live.ts";
 import {
   ADAPTER_NAME,
-  MAX_INTERVIEW_ANSWER,
   commitMessage,
   OUTCOME_LABEL,
   PLAN_STORAGE_INFO,
@@ -99,44 +92,40 @@ import {
   renewRefusal,
   changesItem,
   rewriteOf,
-  rewriteWaits,
   runMs,
   runText,
+  sayTo,
+  stepsNamed,
   worksInCode,
   writesPlan,
+  byHand,
+  awaitsApproval,
+  isStory,
+  storyWaits,
   type Assignment,
   type AssignmentRecord,
   type AssignMode,
   type Branch,
-  type InterviewAnswer,
-  type InterviewQuestion,
   type Plan,
-  type TranscriptEntry,
 } from "./model.ts";
+import { Rearrange } from "../rearrange.tsx";
 import { AssignedCard, CheckAgain } from "./proposals.tsx";
 import { RulesCheckLine, checkFor, missedRuleLines } from "./rules-check.tsx";
 import { markSeen } from "./seen.ts";
+import { Questions, SayField, Tipped, roundOf, whoIs } from "./talk.tsx";
+import { SessionView, Steps, YourMessage } from "./talk-steps.tsx";
 import {
   AssignModal,
-  RefineSettingsButton,
   Findings,
   StateChip,
   assignmentHref,
   usageText,
 } from "./views.tsx";
+import { homeText } from "../home-path.ts";
 import "./assign.css";
+import "./step-route.css";
 
 const when = (iso: string | null) => (iso ? dateTime(iso) : "not yet");
-/** How many of the transcript's latest lines the live session shows; the whole of it is one step further in. */
-export const LIVE_LINES = 40;
-/** How near the bottom the live session has to be scrolled for a new line to keep it there. */
-const FOLLOW_PX = 32;
-
-/** A half-typed answer, by assignment: kept outside the form, so closing the drawer to look something up doesn't lose it. Gone once it is sent, and with the page. */
-const drafts = new Map<string, string>();
-/** An interview's answers as the person is giving them, by assignment, kept like `drafts` while the drawer closes and opens. */
-const interviewDrafts = new Map<string, InterviewAnswer[]>();
-
 /** What came of a press, and which control it belongs beside: `head` for the drawer's own actions, else the part's name. */
 interface Said {
   at: string;
@@ -168,42 +157,41 @@ function PeekFromHere({ children }: { children: ReactNode }) {
   );
 }
 
-/** A button with what it does one hover or keyboard focus away, in the app's own tooltip: the sentence that used to sit beside it. */
-function Tipped({ tip, children }: { tip: string; children: ReactElement }) {
-  return (
-    <TooltipTrigger delay={300} closeDelay={150}>
-      {children}
-      <Tooltip className="help-tooltip" offset={6}>
-        {tip}
-      </Tooltip>
-    </TooltipTrigger>
-  );
-}
+/** What on the page leads to a run, best first: where focus goes back to when the control that opened its panel is gone. */
+const LEADS_TO = (id: string) => ["data-agent-open", "data-pixel-worker", "data-pixel-next"].map((at) => `[${at}="${CSS.escape(id)}"]`);
 
-/** The drawer's frame: the item's key, Close, and the title that takes focus when it opens. */
+/** The drawer's frame: the item's key, Close, the title that takes focus when it opens, and, at its foot, the field to write to the agent. */
 function Frame({
   id,
   label,
   title,
+  foot,
+  opener,
   children,
 }: {
   id: string;
+  /** What had the focus as the drawer opened: the button, card or worker that was pressed, wherever it is. */
+  opener: RefObject<Element | null>;
   label: ReactNode;
   title: ReactNode;
+  foot?: ReactNode;
   children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const here = typeof window === "undefined" ? "#/" : window.location.hash;
   const close = unagentHref(here);
   useEffect(() => {
-    heading.current?.focus();
+    const had = document.activeElement;
+    if (!opener.current && had && had !== document.body && !had.closest("aside.item-drawer, .talk-bubble")) opener.current = had;
+    // The panel is in view already, beside the page or over it, so the page has no reason to move.
+    heading.current?.focus({ preventScroll: true });
     // An item's drawer that was open over this one hands focus back to the page as it closes; this one then takes it again.
     const again = setTimeout(() => {
       if (
         heading.current &&
         !heading.current.closest("aside")?.contains(document.activeElement)
       )
-        heading.current.focus();
+        heading.current.focus({ preventScroll: true });
     });
     const onKey = (e: KeyboardEvent) => {
       if (!typingIn(e.target) && matches("drawerClose", e))
@@ -213,18 +201,45 @@ function Frame({
     return () => {
       clearTimeout(again);
       window.removeEventListener("keydown", onKey);
-      // Focus goes back to what opened the drawer (the card's row, the panel's card), once the page behind has drawn.
+      // Focus goes back to what opened the drawer, once the page behind has drawn; where that is gone (a finished run's
+      // worker, read and off the floor), to another way into the run, else to the page's own heading.
       setTimeout(() => {
         const q = currentQuery();
         if (q.has("agent") || q.has("item")) return;
-        document
-          .querySelector<HTMLElement>(`[data-agent-open="${CSS.escape(id)}"]`)
-          ?.focus();
+        const back = [
+          opener.current?.isConnected ? opener.current : null,
+          ...LEADS_TO(id).map((at) => document.querySelector(at)),
+          document.querySelector("[data-pixel-next], [data-tab-panel], main h1"),
+        ].find((el) => el instanceof HTMLElement);
+        (back as HTMLElement | undefined)?.focus();
       });
     };
-  }, [id, close]);
+  }, [id, close, opener]);
+  // Beside the page the panel starts wherever the tabs end, so it is as tall as what is left of the screen: its foot, with
+  // the field to write in, is never below the fold.
+  const panel = useRef<HTMLElement>(null);
+  // Send and Apply go with their press; the keyboard stays in the panel, at its title.
+  useKeptFocus(panel, () => heading.current);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = panel.current;
+      if (!el) return;
+      const beside = getComputedStyle(el).position === "sticky";
+      el.style.maxHeight = beside
+        ? `${Math.max(320, Math.round(window.innerHeight - Math.max(8, el.getBoundingClientRect().top) - 8))}px`
+        : "";
+    };
+    fit();
+    window.addEventListener("scroll", fit, { passive: true });
+    window.addEventListener("resize", fit);
+    return () => {
+      window.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+    };
+  });
   return (
     <aside
+      ref={panel}
       className="item-drawer agent-drawer"
       aria-labelledby="agent-drawer-title"
       data-agent-drawer={id}
@@ -251,6 +266,7 @@ function Frame({
         {title}
       </h2>
       {children}
+      {foot}
     </aside>
   );
 }
@@ -259,9 +275,11 @@ function Frame({
 export function AgentDrawer({ id }: { id: string }) {
   const { toilProject, assignments: api } = useData();
   const { record, problem, reload, reread } = useAssignmentRecord(id);
+  // Kept here, over the frame that says it is reading and the one that shows the run: only the first sees what was pressed.
+  const opener = useRef<Element | null>(null);
   if (!api || (problem && !record)) {
     return (
-      <Frame id={id} label="AI agent" title="No such agent run">
+      <Frame id={id} opener={opener} label="AI agent" title="No such agent run">
         <p className="error" role="alert">
           {problem ?? "This view has no agent runs."}
         </p>
@@ -274,13 +292,13 @@ export function AgentDrawer({ id }: { id: string }) {
   }
   if (!record) {
     return (
-      <Frame id={id} label="AI agent" title="Reading its work…">
+      <Frame id={id} opener={opener} label="AI agent" title="Reading its work…">
         <p className="note">One moment.</p>
       </Frame>
     );
   }
   return (
-    <Loaded a={record} reload={reload} reread={reread} problem={problem} />
+    <Loaded a={record} opener={opener} reload={reload} reread={reread} problem={problem} />
   );
 }
 
@@ -307,8 +325,7 @@ const PRESS_AT: Record<DrawerPress, string> = {
   commit: "[data-commit]",
   push: "[data-push]",
   apply: "[data-apply]",
-  answer:
-    "[data-agent-interview] input, [data-agent-interview] textarea, [data-agent-ask] input, [data-agent-ask] textarea",
+  answer: "[data-agent-questions] [data-talk-choice], [data-agent-questions] textarea",
   keep: "[data-keep-plan]",
   start: "[data-agent-start]",
 };
@@ -321,21 +338,26 @@ function bringPress(id: string, press: DrawerPress): boolean {
     `[data-agent-drawer="${CSS.escape(id)}"] :is(${PRESS_AT[press]})`,
   );
   if (!el) return false;
-  el.scrollIntoView?.({
-    block: "center",
-    behavior: motionWelcome() ? "smooth" : "auto",
-  });
+  // A press already in view is left where it is: the page moves only for what can't be seen.
+  const { top, bottom } = el.getBoundingClientRect();
+  if (top < 0 || bottom > window.innerHeight)
+    el.scrollIntoView?.({
+      block: "center",
+      behavior: motionWelcome() ? "smooth" : "auto",
+    });
   el.focus({ preventScroll: true });
   return true;
 }
 
 function Loaded({
   a,
+  opener,
   reload: reloadRecord,
   reread,
   problem,
 }: {
   a: AssignmentRecord;
+  opener: RefObject<Element | null>;
   reload: () => void;
   reread: () => Promise<void>;
   problem: string | null;
@@ -350,6 +372,8 @@ function Loaded({
   const [starting, setStarting] = useState(false);
   const [next, setNext] = useState<AssignMode | null>(null);
   const reload = () => (reloadRecord(), reloadList());
+  /** After an answer or a message: the list for the page behind, and this record before the field comes back. */
+  const settled = () => (reloadList(), reread());
 
   // A finished run that somebody has opened is no longer news on its card.
   useEffect(() => {
@@ -359,6 +383,7 @@ function Loaded({
   // Opened from a next action that names a press ("Commit the change", `?press=commit`): once that press is drawn, the
   // drawer scrolls to it and puts focus on it, after the title took focus on opening (#709). Once only, per run and press.
   const brought = useRef<string | null>(null);
+  const led = useRef<string | null>(null);
   useEffect(() => {
     const press = currentQuery().get("press");
     if (!isPress(press) || brought.current === `${a.id}:${press}`) return;
@@ -404,14 +429,15 @@ function Loaded({
   const item = byId.get(a.item);
   const waitingStart = a.state === "queued" && a.waiting === "start";
   const inRun = a.state === "working" || a.state === "queued";
-  const asked = a.ask && !a.ask.answer ? a.ask : null;
-  const interview = a.interview && !a.interview.answers ? a.interview : null;
-  // What leads: a proposal waits and none was applied, so nothing has changed and the next step is the reader's.
+  // The questions it stopped on, a build's one or a Refine's few.
+  const asks = roundOf(a);
   const open = a.proposals.filter((p) => p.status === "pending");
   const appliedOnes = a.proposals.filter((p) => p.status === "applied");
-  const waitsOnYou = open.length > 0 && appliedOnes.length === 0;
   // A proposal still to apply or dismiss: Apply and Dismiss settle the run, so Mark reviewed waits until none is left.
   const unsettled = a.proposals.some(pending);
+  // Changes met at the top stay there once they are applied: nothing moves out from under the press that settled it.
+  if (unsettled) led.current = a.id;
+  const lead = led.current === a.id;
   // A Refine (not a fix held to rules): what nobody could answer is "still unknown", and refining again can settle it.
   const refining = a.mode === "refine" && !a.rules?.length;
   // Every proposal applied: the change is made, and the drawer says so rather than how to make it.
@@ -422,7 +448,7 @@ function Loaded({
     a.mode === "plan" || a.mode === "refine" || Boolean(a.rules?.length);
   const area = item?.source.area;
   const tracker = area ? sourceLabel(area) : "the tracker";
-  const who = a.adapter ? ADAPTER_NAME[a.adapter] : "the agent";
+  const who = whoIs(a);
   const code = worksInCode(a.mode);
   const nameOf = (id: string) => {
     const it = byId.get(id);
@@ -466,7 +492,8 @@ function Loaded({
   const rewrite = rewriteOf(a);
   const check = rewrite ? checkFor(a, rewrite.id) : null;
   const missedRules = missedRuleLines(check);
-  const unknowns = [...a.questions, ...missedRules];
+  // While the rewrite waits, its card says which rules it misses, above the buttons.
+  const unknowns = [...a.questions, ...(rewrite?.status === "pending" || rewrite?.status === "failed" ? [] : missedRules)];
   // Where the task's copy of the code is: one step in, under Run details, since the branch is what a person acts on.
   const folder = a.branch?.folder ?? a.worktree?.folder ?? null;
 
@@ -479,22 +506,25 @@ function Loaded({
       Mark reviewed
     </Button>
   );
-  // One name for a waiting rewrite of the item on every screen (#709): its heading says what it is and whether it waits.
-  const rewriteWaiting = rewriteWaits(a);
-  const proposalsHeading = rewriteWaiting
-    ? "Rewrite to apply"
-    : open.length > 0
-      ? "Changes to apply"
+  // One name for changes that wait, a rewrite's or any other's, on every screen (#709, #697).
+  const story = isStory(a) && rewrite !== null && !inRun;
+  const proposalsHeading = open.length > 0
+      ? story && storyWaits(a) ? WORDS.toApprove : WORDS.toReview
+      : a.approved ? "Story approved"
       : a.proposals.some((p) => p.status === "applied" && changesItem(a, p))
         ? "Rewrite applied"
         : everyApplied
           ? "Applied"
           : "What it proposed";
+  // What the approval sets going, said before it is pressed.
+  const [firstNext, ...laterNext] = (a.then ?? []).map((m) => modeInfo(m, plain.on).label);
+  // Approving a story that misses a rule writes it, but the step after it is held until the rules are met: said before the press.
+  const short = story && storyWaits(a) && missedRules.length > 0;
+  const approving = short && firstNext ? `Approving writes it to ${tracker}. ${firstNext} waits until it meets every ticket rule.` : `Approving writes it to ${tracker}${firstNext ? ` and starts ${firstNext}` : ""}.${laterNext.length ? ` ${laterNext.join(" and ")} ${laterNext.length === 1 ? "follows" : "follow"} without asking again.` : firstNext ? "" : " Nothing else starts until you start it."}`;
   const proposals = a.proposals.length > 0 && (
     <section className="proposals" aria-labelledby="assign-proposals">
       <h3 id="assign-proposals">{proposalsHeading}</h3>
       <p className="note" data-proposals-lede="">
-        {/* Before anything is applied the head already says nothing has changed; once all is applied, the lede says where the change went; only a drawer part-way through needs the reminder. */}
         {everyApplied
           ? preview
             ? appliedOnes.length === 1
@@ -503,7 +533,11 @@ function Loaded({
             : appliedOnes.length === 1
               ? `The applied change is in ${tracker}.`
               : `The applied changes are in ${tracker}.`
-          : `Each change the agent proposes.${waitsOnYou || open.length === 0 ? "" : ` Nothing changes in ${tracker} until you press Apply.`}`}{" "}
+          : open.length > 0 && story && storyWaits(a)
+            ? `Read it through. ${approving}`
+          : open.length > 0
+            ? `Nothing changes in ${tracker} until you press ${WORDS.apply}.`
+            : "Each change the agent proposed."}{" "}
         <Help
           topic="proposal"
           note="Apply runs its toil command through the write gate: the connection needs writes on, and this press is the call's allow-write."
@@ -522,6 +556,7 @@ function Loaded({
             }
             tracker={tracker}
             quiet={Boolean(a.rules?.length)}
+            approves={p.id === rewrite?.id && isStory(a)}
             busy={busy}
             onApply={() =>
               act(
@@ -548,9 +583,8 @@ function Loaded({
                 <CheckAgain a={a} />
               ) : null
             }
-            after={
-              <>
-                {p.id === rewrite?.id && (
+            before={
+              p.id === rewrite?.id && (
                   <>
                     <Outcome said={said} at="rules-check" />
                     <RulesCheckLine
@@ -558,6 +592,7 @@ function Loaded({
                       check={check}
                       toilProject={a.toilProject}
                       busy={busy}
+                      onRefine={short ? () => setNext("refine") : undefined}
                       onCheck={
                         api.checkRules
                           ? () =>
@@ -570,7 +605,10 @@ function Loaded({
                       }
                     />
                   </>
-                )}
+              )
+            }
+            after={
+              <>
                 {p.id === a.proposals[0]!.id && writesPlan(a) && !inRun ? (
                   <PlanLine a={a} />
                 ) : null}
@@ -582,9 +620,118 @@ function Loaded({
     </section>
   );
 
+  // While a change waits for its yes, the panel is that one decision (principle 11): the change, what is still unknown and
+  // what nobody checked stay open, and the rest is folded under them by name. How it went stays open where it went short.
+  const wentShort =
+    Boolean(a.summary) &&
+    a.summary!.outcome !== "done" &&
+    !(refining && rewrite && a.summary!.outcome === "partial");
+  const reviewFolds = lead && !asks && !wentShort;
+  // The same while its questions wait: the form is the one focus.
+  const quiet = lead || Boolean(asks);
+  // A plan that isn't kept yet asks for a press of its own, so it stays open.
+  const planFolds = lead && Boolean(a.plan) && !a.plan!.waiting;
+  const stillUnknown =
+    unknowns.length > 0 && everyApplied ? (
+      // Once every change is in, the questions are no longer the reader's next step, only what the team still owes an answer on.
+      <ul className="rows assign-confirm" data-still-to-confirm="">
+        {unknowns.map((q, i) => (
+          <li key={i} className="note">
+            Still to confirm with the team: <Cited text={q} chips />
+          </li>
+        ))}
+      </ul>
+    ) : (
+      unknowns.length > 0 && (
+        <section className="agent-part" aria-labelledby="assign-questions">
+          <h3 id="assign-questions">
+            {refining ||
+            (missedRules.length > 0 && a.questions.length === 0)
+              ? "Still unknown"
+              : "Questions for you"}
+          </h3>
+          <ul className="rows">
+            {unknowns.map((q, i) => (
+              <li key={i}>
+                <Cited text={q} chips />
+              </li>
+            ))}
+          </ul>
+          <p className="note">
+            {refining
+              ? `Refine the item again to answer them, or answer them in ${tracker}.`
+              : proposalsFirst
+                ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length ? "rewrite" : "plan"}.`
+                : `Answer these in ${tracker}, then send it to an agent again.`}
+          </p>
+        </section>
+      )
+    );
+  // A Refine's checks are what to read before applying; once the rewrite is applied, they have been.
+  const checks =
+    a.summary &&
+    !inRun &&
+    a.summary.toCheck.length > 0 &&
+    !(refining && rewrite?.status === "applied") ? (
+      <>
+        <h4 className="agent-check">Check by hand</h4>
+        <ul className="agent-check-list" data-agent-to-check="">
+          {a.summary.toCheck.map((c, i) => (
+            <li key={i}>
+              <Cited text={c} chips />
+            </li>
+          ))}
+        </ul>
+      </>
+    ) : null;
+  const howItWent = a.summary && (
+    <>
+      <p>
+        {/* A Refine that came back with its rewrite did its job: what it couldn't settle is listed as still unknown, not a partial failure. */}
+        {/* Once applied, the item itself changed, so the outcome says so rather than that a rewrite is ready (#709). */}
+        {refining && rewrite?.status === "applied" ? (
+          <strong className="agent-outcome agent-outcome--ready" data-rewrite-applied="">
+            {a.approved ? "Story approved." : "Rewrite applied."}
+          </strong>
+        ) : refining && rewrite && a.summary.outcome === "partial" ? (
+          <strong className="agent-outcome agent-outcome--ready">
+            Rewrite ready.
+          </strong>
+        ) : (
+          <strong
+            className={`agent-outcome agent-outcome--${a.summary.outcome}`}
+          >
+            {OUTCOME_LABEL[a.summary.outcome]}.
+          </strong>
+        )}
+      </p>
+      <AnswerText text={a.summary.text} chips />
+    </>
+  );
+  const plan = (a.plan !== undefined || a.planUnread) && !inRun && (
+    <PlanPart
+      a={a}
+      busy={busy}
+      said={said}
+      folded={planFolds}
+      {...(api.keepPlan
+        ? {
+            onKeep: () =>
+              act(
+                "plan",
+                (after) =>
+                  `Kept privately, as ${after.plan?.name ?? "a file in Toil UI's data folder"}.${sample}`,
+                () => api.keepPlan!(a.id),
+              ),
+          }
+        : {})}
+    />
+  );
+
   return (
     <Frame
       id={a.id}
+      opener={opener}
       // The item's key is the way to the item itself: its own drawer opens over this one, and closing it comes back.
       label={
         <PeekFromHere>
@@ -592,11 +739,27 @@ function Loaded({
         </PeekFromHere>
       }
       title={a.itemTitle}
+      foot={<Foot a={a} onSent={settled} />}
     >
       <PeekFromHere>
+        {/* A part arriving or going as the run moves on slides the others along; it scrolls inside itself, so what goes is simply gone. */}
+        <Rearrange
+          on={[
+            a.state,
+            asks?.kind,
+            a.summary?.outcome,
+            Boolean(a.report),
+            Boolean(a.stop),
+            takenUp?.state,
+            ...a.proposals.map((p) => p.status),
+          ].join()}
+          within="aside.agent-drawer"
+          items=":scope > *"
+          leaves={false}
+        />
         {/* Each part ends with its own separator and stays whole, so a narrow drawer never starts a line with an orphan dot. */}
         <p className="item-meta" data-agent-meta="">
-          <StateChip a={a} /> {a.stale && !a.renewedBy && <StaleChip />}{" "}
+          <StateChip a={a} />{" "}
           <span className="agent-meta__part">
             <strong data-agent-step="">
               {a.rules?.length ? "Fix with AI agent" : stepLabel(a, plain.on)}
@@ -608,10 +771,8 @@ function Loaded({
             <EditLink
               href={AGENT_SETTINGS_HREF}
               label="Edit the agent settings"
-            />{" "}
-            ·
-          </span>{" "}
-          <span>started by you</span>
+            />
+          </span>
         </p>
         <DrawerJourney item={a.item} current={a.id} />
         {a.rules?.length ? (
@@ -627,16 +788,6 @@ function Loaded({
             .
           </p>
         ) : null}
-        {waitsOnYou && !asked && !interview && (
-          <p className="assign-lead" data-assignment-lead="">
-            Nothing has changed yet:{" "}
-            {rewriteWaiting
-              ? "the rewrite waits for you to apply it."
-              : open.length === 1
-                ? "its change waits for you to apply it."
-                : "its changes wait for you to apply the ones you want."}
-          </p>
-        )}
         {problem && (
           <p className="failure" role="alert">
             Toil UI couldn't read this again: {problem}
@@ -652,7 +803,39 @@ function Loaded({
             }
             data-agent-stop=""
           >
-            {a.stop.message} {a.stop.fix}
+            {homeText(a.stop.message)} {a.stop.fix && homeText(a.stop.fix)}
+          </p>
+        )}
+
+        {/* How far it goes without the person, and the way to change their mind while it is still going. */}
+        {a.then?.length && a.state !== "failed" ? (
+          <div className="agent-onward" data-agent-then={a.then.join(" ")}>
+            <span>
+              {!awaitsApproval(a) ? "Then straight on to " : a.consent?.covers?.includes("story") ? "Then straight on, with its story approved for you, to " : "Once you approve the story, on to "}
+              <strong>
+                {stepsNamed(a.then, (m) => modeInfo(m, plain.on).label)}
+              </strong>
+              .
+            </span>
+            {api.hold && (
+              <Button
+                className="btn btn--sm"
+                onPress={() =>
+                  act("head", "It stops for you after this step.", () =>
+                    api.hold!(a.id),
+                  )
+                }
+                isDisabled={busy}
+                data-agent-hold=""
+              >
+                Stop after this step
+              </Button>
+            )}
+          </div>
+        ) : null}
+        {a.held && (
+          <p role="note" className="assign-warn" data-agent-held={a.held.step}>
+            {homeText(heldLine(a.held))}
           </p>
         )}
 
@@ -689,38 +872,21 @@ function Loaded({
               Start…
             </Button>
           )}
-          {inRun && !planned && (
+          {a.state === "queued" && !planned && (
             <Button
               className="btn"
               onPress={() =>
-                act(
-                  "head",
-                  a.state === "working"
-                    ? "Stopping it."
-                    : "Taken off the queue.",
-                  () => api.cancel(a.id),
-                )
+                act("head", "Taken off the queue.", () => api.cancel(a.id))
               }
               isDisabled={busy}
               data-agent-stop-run=""
             >
-              {a.state === "working" ? "Stop" : "Take off the queue"}
-            </Button>
-          )}
-          {/* While a change waits, the top action takes the person to it: Apply comes before any step that follows (#709). */}
-          {open.length > 0 && !asked && !interview && !inRun && (
-            <Button
-              className="btn btn--accent"
-              onPress={() => bringPress(a.id, "apply")}
-              data-review-apply=""
-            >
-              Review and apply
+              Take off the queue
             </Button>
           )}
           {a.state === "needs-you" &&
             !proposalsFirst &&
-            !asked &&
-            !interview &&
+            !asks &&
             !unsettled &&
             markReviewed("head")}
           {/* The head's own presses are said here; a press further down the drawer is said beside its control. */}
@@ -749,6 +915,18 @@ function Loaded({
               a.live?.trim() ||
               liveLine(a, nameOf, (id) => byId.get(id)?.parent ?? null)
             }
+            stop={
+              <Button
+                className="btn btn--sm"
+                onPress={() =>
+                  act("head", "Stopping it.", () => api.cancel(a.id))
+                }
+                isDisabled={busy}
+                data-agent-stop-run=""
+              >
+                Stop
+              </Button>
+            }
           />
         )}
         {a.state === "queued" && (
@@ -761,56 +939,28 @@ function Loaded({
           </p>
         )}
 
-        {asked && (
-          <AskForm
-            a={a}
-            busy={busy}
-            who={who}
-            code={code}
-            said={said}
-            onSend={(text) =>
-              act(
-                "ask",
-                () => {
-                  drafts.delete(a.id);
-                  return `Sent. ${who} starts again with your answer.`;
-                },
-                () => api.answer!(a.id, text),
-              )
-            }
-            canSend={Boolean(api.answer)}
-          />
-        )}
-        {/* Once the answer is in, the form is gone, and what came of it is said where the form was. */}
-        {/* "Sent" is true only until the run comes back; after that the drawer shows what came of it. */}
-        {!asked && (inRun || said?.ok === false) && (
-          <Outcome said={said} at="ask" />
-        )}
-        {interview && (
-          <InterviewForm
-            a={a}
-            questions={interview.questions}
-            busy={busy}
-            who={who}
-            said={said}
-            canSend={Boolean(api.interview)}
-            onSend={(answers) =>
-              act(
-                "interview",
-                () => {
-                  interviewDrafts.delete(a.id);
-                  return `Sent. ${who} starts again with your answers.`;
-                },
-                () => api.interview!(a.id, answers),
-              )
-            }
-          />
-        )}
-        {!interview && (inRun || said?.ok === false) && (
-          <Outcome said={said} at="interview" />
+        {asks && (
+          <section className="agent-ask" aria-label={`${who} asks`}>
+            <p className="drawer__label">
+              {who} asks{asks.kind === "ask" && <> <Help topic="agent-questions" /></>}
+            </p>
+            <Questions key={asks.questions[0]!.question} a={a} onSent={settled} />
+          </section>
         )}
 
-        {a.summary && !inRun && (
+        {/* What waits on you comes straight under the status, each change with its one Apply; how the agent says it went follows. */}
+        {lead && proposals}
+
+        {/* What it couldn't settle, and what nobody checked, are what the decision rests on, so they follow it at once. */}
+        {lead && stillUnknown}
+        {lead && checks && (
+          <section className="agent-part" data-agent-checks="">
+            {checks}
+          </section>
+        )}
+        {quiet && a.report && <ReportWarnings report={a.report} />}
+
+        {a.summary && !inRun && !reviewFolds && (
           <section
             className="agent-summary"
             aria-labelledby="agent-summary"
@@ -819,41 +969,29 @@ function Loaded({
             <h3 id="agent-summary" className="drawer__label">
               How {who} says it went
             </h3>
-            <p>
-              {/* A Refine that came back with its rewrite did its job: what it couldn't settle is listed below as still unknown, not a partial failure. */}
-              {/* Once applied, the item itself changed, so the outcome says so rather than that a rewrite is ready (#709). */}
-              {refining && rewrite?.status === "applied" ? (
-                <strong className="agent-outcome agent-outcome--ready" data-rewrite-applied="">
-                  Rewrite applied.
-                </strong>
-              ) : refining && rewrite && a.summary.outcome === "partial" ? (
-                <strong className="agent-outcome agent-outcome--ready">
-                  Rewrite ready.
-                </strong>
-              ) : (
-                <strong
-                  className={`agent-outcome agent-outcome--${a.summary.outcome}`}
-                >
-                  {OUTCOME_LABEL[a.summary.outcome]}.
-                </strong>
-              )}
-            </p>
-            <AnswerText text={a.summary.text} chips />
-            {/* A Refine's checks are what to read before applying; once the rewrite is applied, they have been. */}
-            {a.summary.toCheck.length > 0 && !(refining && rewrite?.status === "applied") && (
-              <>
-                <h4 className="agent-check">Check by hand</h4>
-                <ul className="agent-check-list" data-agent-to-check="">
-                  {a.summary.toCheck.map((c, i) => (
-                    <li key={i}>
-                      <Cited text={c} chips />
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+            {howItWent}
+            {!lead && checks}
           </section>
         )}
+
+        {/* Nothing was rewritten, or the rewrite was dismissed: the story it has is what the person approves. */}
+        {awaitsApproval(a) && a.state === "needs-you" && !asks && open.every(byHand) && api.approve && (
+          <section className="agent-part" aria-labelledby="agent-approve" data-agent-approve="">
+            <h3 id="agent-approve">{WORDS.toApprove}</h3>
+            <p className="note">
+              {open.length > 0
+                ? `The agent gave no toil command for this change, so put it in ${tracker} yourself if you want it. Approving takes the story as ${tracker} has it, and`
+                : `${rewrite ? "You dismissed the rewrite" : "The agent changed nothing"}, so the story stays as it is in ${tracker}. Approving it`}{" "}
+              starts {stepsNamed(a.then!.slice(0, 1), (m) => modeInfo(m, plain.on).label)}.
+            </p>
+            <div className="assign-actions">
+              <Button className="btn btn--accent" onPress={() => act("approve", "Story approved.", () => api.approve!(a.id))} isDisabled={busy} data-approve="">
+                {WORDS.approve}
+              </Button>
+            </div>
+          </section>
+        )}
+        <Outcome said={said} at="approve" />
 
         {/* The step that follows waits until every change is applied or dismissed: Apply is the next press until then (#709). */}
         {following &&
@@ -905,11 +1043,11 @@ function Loaded({
           />
         )}
 
-        {proposalsFirst && proposals}
+        {!lead && proposalsFirst && proposals}
         {proposalsFirst &&
           a.state === "needs-you" &&
-          !asked &&
-          !interview &&
+          !asks &&
+          !awaitsApproval(a) &&
           !unsettled && (
             <div className="assign-actions assign-actions--after">
               {markReviewed("reviewed")}
@@ -917,65 +1055,18 @@ function Loaded({
           )}
         <Outcome said={said} at="reviewed" />
 
-        {unknowns.length > 0 && everyApplied ? (
-          // Once every change is in, the questions are no longer the reader's next step, only what the team still owes an answer on.
-          <ul className="rows assign-confirm" data-still-to-confirm="">
-            {unknowns.map((q, i) => (
-              <li key={i} className="note">
-                Still to confirm with the team: <Cited text={q} chips />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          unknowns.length > 0 && (
-            <section className="agent-part" aria-labelledby="assign-questions">
-              <h3 id="assign-questions">
-                {refining ||
-                (missedRules.length > 0 && a.questions.length === 0)
-                  ? "Still unknown"
-                  : "Questions for you"}
-              </h3>
-              <ul className="rows">
-                {unknowns.map((q, i) => (
-                  <li key={i}>
-                    <Cited text={q} chips />
-                  </li>
-                ))}
-              </ul>
-              <p className="note">
-                {refining
-                  ? `Refine the item again to answer them, or answer them in ${tracker}.`
-                  : proposalsFirst
-                    ? `Answer these in ${tracker}, then ask for a new ${a.rules?.length ? "rewrite" : "plan"}.`
-                    : `Answer these in ${tracker}, then send it to an agent again.`}
-              </p>
-            </section>
-          )
+        {!lead && stillUnknown}
+
+        {a.report && !quiet && (
+          <section className="agent-part" aria-labelledby="assign-report">
+            <h3 id="assign-report">
+              {a.mode === "investigate" ? "Report" : `What ${who} said`}
+            </h3>
+            <ReportBody a={a} report={a.report} />
+          </section>
         )}
 
-        {a.report &&
-          (interview ? (
-            // While the questions wait, the form is the one focus: what the agent said is a press away.
-            <details
-              className="assign-run agent-said-fold"
-              data-agent-report-fold=""
-            >
-              <summary>
-                <SummaryChevron />
-                What the agent said
-              </summary>
-              <ReportBody a={a} report={a.report} />
-            </details>
-          ) : (
-            <section className="agent-part" aria-labelledby="assign-report">
-              <h3 id="assign-report">
-                {a.mode === "investigate" ? "Report" : "What the agent said"}
-              </h3>
-              <ReportBody a={a} report={a.report} />
-            </section>
-          ))}
-
-        {!proposalsFirst && proposals}
+        {!lead && !proposalsFirst && proposals}
 
         {/* Before and during the run, what was found before the start is worth reading; once it has ended, it is a detail of the run. */}
         {a.findings && a.findings.length > 0 && inRun && (
@@ -988,31 +1079,14 @@ function Loaded({
           </section>
         )}
 
-        {(a.plan !== undefined || a.planUnread) && !inRun && (
-          <PlanPart
-            a={a}
-            busy={busy}
-            said={said}
-            {...(api.keepPlan
-              ? {
-                  onKeep: () =>
-                    act(
-                      "plan",
-                      (after) =>
-                        `Kept privately, as ${after.plan?.name ?? "a file in Toil UI's data folder"}.${sample}`,
-                      () => api.keepPlan!(a.id),
-                    ),
-                }
-              : {})}
-          />
-        )}
+        {!planFolds && plan}
 
         {a.branch && !(a.mode === "verify" && inRun) && (
           <BranchPart
             branch={a.branch}
             step={a.mode}
             verified={verified}
-            message={item ? commitMessage(item) : null}
+            message={item ? commitMessage(item, a.evidence) : null}
             busy={busy}
             said={said}
             {...(api.commit
@@ -1022,7 +1096,7 @@ function Loaded({
                       "commit",
                       (after) =>
                         `Committed on ${after.branch?.name ?? a.branch!.name}.${sample}`,
-                      () => api.commit!(a.id),
+                      () => api.commit!(a.id, item ? commitMessage(item, a.evidence) : undefined),
                     ),
                 }
               : {})}
@@ -1050,8 +1124,7 @@ function Loaded({
           <p className="note">
             {a.renews && (
               <>
-                This renews an earlier run on the same item, which started on
-                older instructions; what it left was in this run's prompt.{" "}
+                This picks up where an earlier run left off.{" "}
                 <NavButton
                   href={assignmentHref(a.toilProject, a.renews)}
                   kind="quiet"
@@ -1063,44 +1136,32 @@ function Loaded({
             )}
             {a.renewedBy && (
               <>
-                Renewed as a fresh run on today's instructions.{" "}
+                It was run again since.{" "}
                 <NavButton
                   href={assignmentHref(a.toilProject, a.renewedBy)}
                   kind="quiet"
                   size="sm"
                 >
-                  Open it
+                  Open the newer one
                 </NavButton>
               </>
             )}
           </p>
         )}
 
-        {a.stale && (
-          <details
-            className="assign-run stale-block"
-            data-agent-stale=""
-            open={canRenew || undefined}
-          >
-            <summary>
-              <SummaryChevron />
-              {plain.pw(
-                "Stale: started on older instructions",
-                "Out of date: started before an update",
-              )}
-            </summary>
-            <StaleNote stale={a.stale} />
-            <p className="note">
-              {refused ??
-                (code
-                  ? "Renew starts a fresh run on today's instructions, with what this run left as context. It runs commands, so it waits for your Start and your yes on the screen that says what they can reach. This one stays as it is."
-                  : "Renew starts it again as a fresh run on today's instructions, with what this run left as context. This one stays as it is.")}
-            </p>
-            {canRenew && (
+        {canRenew && (
+          <div className="assign-actions">
+            <Tipped
+              tip={
+                code
+                  ? "Starts a fresh run with what this one left. It runs commands, so it waits for your Start and your yes."
+                  : "Starts a fresh run with what this one left. This one stays as it is."
+              }
+            >
               <Button
-                className="btn btn--accent"
+                className="btn"
                 onPress={() =>
-                  act("renew", "Renewed.", async () => {
+                  act("renew", "Started again.", async () => {
                     const fresh = await api.renew(a.id);
                     window.location.hash = assignmentHref(
                       fresh.toilProject,
@@ -1113,149 +1174,188 @@ function Loaded({
                 data-renew=""
               >
                 <AgentMark />
-                Renew
+                {WORDS.again}
               </Button>
-            )}
+            </Tipped>
             <Outcome said={said} at="renew" />
-          </details>
+          </div>
         )}
 
-        {(a.interviewed?.some((r) => r.answers) ?? false) && (
-          <details className="assign-run" data-agent-interviewed="">
-            <summary>
-              <SummaryChevron />
-              Your earlier answers (
-              {a
-                .interviewed!.filter((r) => r.answers)
-                .reduce((n, r) => n + r.questions.length, 0)}
-              )
-            </summary>
-            <ol className="assign-lines">
-              {a
-                .interviewed!.filter((r) => r.answers)
-                .flatMap((r, n) =>
-                  r.questions.map((q, i) => (
-                    <li key={`${n}-${i}`} className="assign-line">
-                      <p>
-                        <Cited text={q.question} />
-                      </p>
-                      <p>
-                        <strong>You answered:</strong>{" "}
-                        {answerWords(
-                          q,
-                          r.answers!.items[i] ?? { kind: "unknown", text: "" },
-                        )}{" "}
-                        <span className="note">
-                          ({dateTime(r.answers!.at)})
-                        </span>
-                      </p>
-                    </li>
-                  )),
-                )}
-            </ol>
-          </details>
-        )}
-
-        {(a.answered?.length ?? 0) > 0 && (
-          <details className="assign-run" data-agent-answered="">
-            <summary>
-              <SummaryChevron />
-              Earlier questions and answers ({a.answered!.length})
-            </summary>
-            <ol className="assign-lines">
-              {a.answered!.map((q, i) => (
-                <li key={i} className="assign-line">
-                  <p>
-                    <span className="note">{dateTime(q.at)}</span>{" "}
-                    <Cited text={q.question} />
-                  </p>
-                  <p>
-                    <strong>You answered:</strong>{" "}
-                    {q.answer?.text ?? "nothing yet"}{" "}
-                    {q.answer && (
-                      <span className="note">({dateTime(q.answer.at)})</span>
-                    )}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </details>
-        )}
-
-        {/* While it works, the live session above is the transcript's latest lines; the whole of it is offered only once it is longer than that, or the run has ended. */}
-        {a.transcript.length > 0 &&
-          (a.state !== "working" || a.transcript.length > LIVE_LINES) && (
-            <details className="assign-transcript">
+        {/* While it works, all of this is the live session above. */}
+        {a.transcript.length > 0 && a.state !== "working" && !quiet && (
+          <section className="agent-part agent-did" aria-labelledby="agent-did" data-agent-did="">
+            <div className="agent-live__head">
+              <h3 id="agent-did">What it did</h3>
+              <SessionView who={who} title={a.itemTitle} transcript={a.transcript} live={false} />
+            </div>
+            <details className="assign-run">
               <summary>
                 <SummaryChevron />
-                Transcript (
-                {a.transcript.length === 1
-                  ? "1 line"
-                  : `${a.transcript.length} lines`}
+                Step by step
+              </summary>
+              <Steps a={a} transcript={a.transcript} who={who} />
+            </details>
+          </section>
+        )}
+
+        {/* Everything else about the run, each a press away under its own name. */}
+        <div className="agent-folds" data-agent-folds="">
+          {quiet && (a.report || (a.summary && reviewFolds)) && (
+            <details className="assign-run agent-said-fold" data-agent-report-fold="">
+              <summary>
+                <SummaryChevron />
+                What {who} said
+              </summary>
+              <div className="agent-fold__body">
+                {a.summary && reviewFolds && (
+                  <div className="agent-fold__part" data-agent-summary={a.summary.outcome}>
+                    {howItWent}
+                  </div>
+                )}
+                {a.report && <ReportBody a={a} report={a.report} warned />}
+              </div>
+            </details>
+          )}
+          {planFolds && plan}
+          {(a.interviewed?.some((r) => r.answers) ?? false) && (
+            <details className="assign-run" data-agent-interviewed="">
+              <summary>
+                <SummaryChevron />
+                Your earlier answers (
+                {a
+                  .interviewed!.filter((r) => r.answers)
+                  .reduce((n, r) => n + r.questions.length, 0)}
                 )
               </summary>
               <ol className="assign-lines">
-                {a.transcript.map((t, i) => (
-                  <li key={i} className={`assign-line assign-line--${t.kind}`}>
+                {a
+                  .interviewed!.filter((r) => r.answers)
+                  .flatMap((r, n) =>
+                    r.questions.map((q, i) => (
+                      <li key={`${n}-${i}`} className="assign-line">
+                        <p>
+                          <Cited text={q.question} />
+                        </p>
+                        <p>
+                          <strong>You answered:</strong>{" "}
+                          {answerWords(
+                            q,
+                            r.answers!.items[i] ?? { kind: "unknown", text: "" },
+                          )}{" "}
+                          <span className="note">
+                            ({dateTime(r.answers!.at)})
+                          </span>
+                        </p>
+                      </li>
+                    )),
+                  )}
+              </ol>
+            </details>
+          )}
+
+          {(a.answered?.length ?? 0) > 0 && (
+            <details className="assign-run" data-agent-answered="">
+              <summary>
+                <SummaryChevron />
+                Earlier questions and answers ({a.answered!.length})
+              </summary>
+              <ol className="assign-lines">
+                {a.answered!.map((q, i) => (
+                  <li key={i} className="assign-line">
                     <p>
-                      <span className="note">{dateTime(t.at)}</span>{" "}
-                      <strong>{t.title}</strong>
+                      <span className="note">{dateTime(q.at)}</span>{" "}
+                      <Cited text={q.question} />
                     </p>
-                    {t.detail && (
-                      <pre className="assign-detail">
-                        <code>{t.detail}</code>
-                      </pre>
-                    )}
+                    <p>
+                      <strong>You answered:</strong>{" "}
+                      {q.answer?.text ?? "nothing yet"}{" "}
+                      {q.answer && (
+                        <span className="note">({dateTime(q.answer.at)})</span>
+                      )}
+                    </p>
                   </li>
                 ))}
               </ol>
             </details>
           )}
 
-        {/* While it runs, the live session is the one focus; the evidence opens once the run has ended. */}
-        {a.startedOn && !inRun && <StartedOn a={a} />}
+          {quiet && a.transcript.length > 0 && a.state !== "working" && (
+            <details className="assign-run agent-did" data-agent-did="">
+              <summary>
+                <SummaryChevron />
+                What it did
+              </summary>
+              <div className="agent-fold__body">
+                <div>
+                  <SessionView who={who} title={a.itemTitle} transcript={a.transcript} live={false} />
+                </div>
+                <Steps a={a} transcript={a.transcript} who={who} />
+              </div>
+            </details>
+          )}
 
-        <details className="assign-run" data-assignment-run="">
-          <summary>
-            <SummaryChevron />
-            Run details
-          </summary>
-          <p className="note">
-            Created {when(a.createdAt)}; started {when(a.startedAt)};{" "}
-            {a.endedAt ? `ended ${when(a.endedAt)}` : "still going"}; ran{" "}
-            {runText(a.ranMs ?? runMs(a, now))}
-            {(a.runs ?? 1) > 1 ? ` over ${a.runs} runs` : ""}; {usageText(a)}.{" "}
-            {modeInfo(a.mode, plain.on).changes}
-          </p>
-          {folder && (
-            <div className="agent-where" data-agent-folder="">
-              <p className="note">The task's own folder on this computer:</p>
-              <Path value={folder} what="folder" />
-            </div>
-          )}
-          {a.consent && (
+          {/* While it runs, the live session is the one focus; the evidence opens once the run has ended. */}
+          {a.startedOn && !inRun && <StartedOn a={a} />}
+
+          <details className="assign-run" data-assignment-run="">
+            <summary>
+              <SummaryChevron />
+              Run details
+            </summary>
             <p className="note">
-              You agreed to this run {dateTime(a.consent.at)}, on the screen that said what its commands could reach.
+              Created {when(a.createdAt)}; started {when(a.startedAt)};{" "}
+              {a.endedAt ? `ended ${when(a.endedAt)}` : "still going"}; ran{" "}
+              {runText(a.ranMs ?? runMs(a, now))}
+              {(a.runs ?? 1) > 1 ? ` over ${a.runs} runs` : ""}; {usageText(a)}.{" "}
+              {modeInfo(a.mode, plain.on).changes}
             </p>
-          )}
-          {a.findings && a.findings.length > 0 && !inRun && (
-            <section
-              className="assign-found"
-              aria-labelledby="agent-found"
-              data-run-findings=""
-            >
-              <h4 id="agent-found">What Toil UI found before the start</h4>
-              <Findings findings={a.findings} />
-            </section>
-          )}
-          {a.stale && (
-            <p className="note" data-stale-why="">
-              Out of date: {a.stale.text}.
-            </p>
-          )}
-        </details>
+            {folder && (
+              <div className="agent-where" data-agent-folder="">
+                <p className="note">The task's own folder on this computer:</p>
+                <Path value={folder} what="folder" />
+              </div>
+            )}
+            {a.consent && (
+              <p className="note">
+                You agreed to {a.follows ? "this run and the ones before it" : "this run"} {dateTime(a.consent.at)}, on the screen that said what its commands could reach.
+              </p>
+            )}
+            {a.findings && a.findings.length > 0 && !inRun && (
+              <section
+                className="assign-found"
+                aria-labelledby="agent-found"
+                data-run-findings=""
+              >
+                <h4 id="agent-found">What Toil UI found before the start</h4>
+                <Findings findings={a.findings} />
+              </section>
+            )}
+            {a.stale && (
+              <p className="note" data-stale-why="">
+                Out of date: {a.stale.text}.{refused && !a.renewedBy ? ` ${refused}` : ""}
+              </p>
+            )}
+          </details>
+        </div>
       </PeekFromHere>
     </Frame>
+  );
+}
+
+/** What Toil UI couldn't check of what the agent said: never behind a fold (principle 11). */
+function ReportWarnings({
+  report,
+}: {
+  report: NonNullable<AssignmentRecord["report"]>;
+}) {
+  if (report.warnings.length === 0 && report.unverified.length === 0)
+    return null;
+  return (
+    <div className="answer-checks" role="note">
+      {report.warnings.map((w, i) => (
+        <p key={i}>{w}</p>
+      ))}
+    </div>
   );
 }
 
@@ -1263,19 +1363,16 @@ function Loaded({
 function ReportBody({
   a,
   report,
+  warned = false,
 }: {
   a: AssignmentRecord;
   report: NonNullable<AssignmentRecord["report"]>;
+  /** Its warnings are already on screen, outside the fold this sits in. */
+  warned?: boolean;
 }) {
   return (
     <>
-      {(report.warnings.length > 0 || report.unverified.length > 0) && (
-        <div className="answer-checks" role="note">
-          {report.warnings.map((w, i) => (
-            <p key={i}>{w}</p>
-          ))}
-        </div>
-      )}
+      {!warned && <ReportWarnings report={report} />}
       {report.parts.map((p, i) => (
         <AnswerText key={i} text={p.text} chips />
       ))}
@@ -1300,6 +1397,8 @@ function PlanLine({ a }: { a: AssignmentRecord }) {
   const where = PLAN_STORAGE_INFO[plan.storage].label.toLowerCase();
   const show = () => {
     const heading = document.getElementById("agent-plan");
+    const fold = heading?.closest("details");
+    if (fold) fold.open = true;
     heading?.scrollIntoView?.({ block: "start" });
     heading?.focus();
   };
@@ -1314,396 +1413,44 @@ function PlanLine({ a }: { a: AssignmentRecord }) {
   );
 }
 
-/**
- * The session as it happens: what the agent says it is doing, then the transcript's latest lines, newest last. A new
- * line keeps the list at its end unless the person scrolled up to read; the jump is instant, so nothing moves under
- * reduced motion that wouldn't otherwise.
- */
-function LiveSession({ a, line }: { a: AssignmentRecord; line: string }) {
-  const box = useRef<HTMLOListElement>(null);
-  const follow = useRef(true);
-  const shown = a.transcript.slice(-LIVE_LINES);
-  const first = a.transcript.length - shown.length;
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (el && follow.current) el.scrollTop = el.scrollHeight;
-  }, [a.transcript.length]);
+/** The session as it happens: what it is doing now in one line, then what it did, following the newest. */
+function LiveSession({ a, line, stop }: { a: AssignmentRecord; line: string; stop: ReactNode }) {
+  const who = whoIs(a);
   return (
-    <section
-      className="agent-live"
-      aria-labelledby="agent-live"
-      data-agent-live=""
-    >
-      <h3 id="agent-live" className="drawer__label">
-        Doing now
-      </h3>
-      <p
-        className="assign-live"
-        role="status"
-        aria-live="polite"
-        data-assignment-live=""
-      >
-        {line}
-      </p>
-      {shown.length > 0 && (
-        <ol
-          className="agent-stream"
-          ref={box}
-          tabIndex={0}
-          aria-label="The session's latest lines"
-          data-agent-stream=""
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            follow.current =
-              el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX;
-          }}
-        >
-          {shown.map((t, i) => (
-            <StreamLine key={first + i} t={t} />
-          ))}
-        </ol>
-      )}
+    <section className="agent-live" aria-labelledby="agent-live" data-agent-live="">
+      <div className="agent-live__head">
+        <h3 id="agent-live" className="drawer__label">
+          Doing now
+        </h3>
+        <SessionView who={who} title={a.itemTitle} transcript={a.transcript} live />
+        {stop}
+      </div>
+      <div className="agent-live__now">
+        <CrewMember adapter={a.adapter} state="working" size={56} />
+        <p className="assign-live" role="status" aria-live="polite" data-assignment-live="">
+          {line}
+        </p>
+      </div>
+      <Steps a={a} transcript={a.transcript} who={who} />
     </section>
   );
 }
 
-function StreamLine({ t }: { t: TranscriptEntry }) {
-  return (
-    <li
-      className={`agent-stream__line agent-stream__line--${t.kind}`}
-      data-stream-line={t.kind}
-    >
-      <span className="note">{dateTime(t.at)}</span> {t.title}
-    </li>
-  );
-}
-
-/** The question a run stopped on: the answers it offered as buttons that fill the field, the field, and Send. */
-function AskForm({
-  a,
-  busy,
-  who,
-  code,
-  canSend,
-  said,
-  onSend,
-}: {
-  a: AssignmentRecord;
-  busy: boolean;
-  who: string;
-  code: boolean;
-  canSend: boolean;
-  said: Said | null;
-  onSend: (text: string) => void;
-}) {
-  const [text, setDraft] = useState(() => drafts.get(a.id) ?? "");
-  const setText = (v: string) => {
-    if (v) drafts.set(a.id, v);
-    else drafts.delete(a.id);
-    setDraft(v);
-  };
-  const ask = a.ask!;
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (text.trim() && canSend && !busy) onSend(text.trim());
-  };
-  return (
-    <form
-      className="agent-ask"
-      onSubmit={submit}
-      aria-labelledby="agent-ask"
-      data-agent-ask=""
-      noValidate
-    >
-      <h3 id="agent-ask" className="drawer__label">
-        {who} asks <Help topic="agent-questions" />
-      </h3>
-      <p className="agent-ask__question">
-        <Cited text={ask.question} chips />
-      </p>
-      {ask.options.length > 0 && (
-        <div
-          className="agent-ask__options"
-          role="group"
-          aria-label="Answers it offered"
-        >
-          {ask.options.map((o) => (
-            <Button
-              key={o}
-              className="btn btn--sm"
-              aria-pressed={text === o}
-              onPress={() => setText(o)}
-              data-ask-option=""
-            >
-              {o}
-            </Button>
-          ))}
-        </div>
-      )}
-      <TextField className="field-text" value={text} onChange={setText}>
-        <Label>Your answer</Label>
-        <Input />
-      </TextField>
-      <div className="assign-actions">
-        <Tipped
-          tip={`Sending your answer starts ${who} again${code ? ", as you agreed before this run" : ""}.`}
-        >
-          <Button
-            type="submit"
-            className="btn btn--accent"
-            isDisabled={busy || !text.trim() || !canSend}
-            data-ask-send=""
-          >
-            <AgentMark />
-            Send
-          </Button>
-        </Tipped>
-        <Outcome said={said} at="ask" />
-      </div>
-      {!canSend && (
-        <p className="failure">This Toil UI can't send an answer.</p>
-      )}
-    </form>
-  );
-}
-
 /**
- * Where an interview's suggestion came from, as a muted line under its field: an item by its tracker and key, a link
- * only where it leaves for that tracker (principle 11); anything else (a file) as code.
+ * The panel's foot, always in view: the field to write to the agent wherever its run takes a message, and, above it,
+ * your last message while it waits or if it was never read. While the agent works, your messages are in its steps.
  */
-function SourceLine({ source }: { source: string }) {
-  const { byId } = useData();
-  if (!/^[a-z][\w-]*:[^\s/]+$/i.test(source))
-    return (
-      <p className="note agent-interview__source" data-interview-source="">
-        From <code className="any-break">{source}</code>
-      </p>
-    );
-  const it = byId.get(source);
-  const name = it
-    ? `${sourceLabel(it.source.area)} ${shortKey(it)}`
-    : source.slice(source.indexOf(":") + 1);
+function Foot({ a, onSent }: { a: AssignmentRecord; onSent: () => unknown }) {
+  const field = <SayField a={a} onSent={onSent} />;
+  const { assignments: api } = useData();
+  const last = a.state === "working" ? null : (a.said?.at(-1) ?? null);
+  const shown = last && last.state !== "read" ? last : null;
+  if (!shown && (!api?.say || "refused" in sayTo(a))) return null;
   return (
-    <p className="note agent-interview__source" data-interview-source="">
-      From {it?.url ? <ExternalLink href={it.url}>{name}</ExternalLink> : name}
-    </p>
-  );
-}
-
-/**
- * One answer's starting point: the suggestion where there is one, else an empty field, which is sent as "I don't know"
- * (the queue reads an empty answer so, `AssignmentQueue.interview`).
- */
-const firstAnswer = (q: InterviewQuestion): InterviewAnswer =>
-  q.suggestion
-    ? { kind: "accept", text: q.suggestion }
-    : { kind: "edit", text: "" };
-/** The answer a field's text makes: the suggestion as it was is keeping it, anything else is the person's own words. */
-const typed = (q: InterviewQuestion, text: string): InterviewAnswer =>
-  q.suggestion && text === q.suggestion
-    ? { kind: "accept", text }
-    : { kind: "edit", text };
-
-/** The interview's (i): what the form does, the docs, and the way to how Refine asks (principle 13). */
-function InterviewTip() {
-  const t = HELP["refine-interview"];
-  return (
-    <InfoTip
-      label={t.title}
-      tip={t.text}
-      triggerProps={{ "data-help": "refine-interview" }}
-    >
-      <p>{t.text}</p>
-      <p>
-        <ExternalLink href={helpHref(t)}>
-          Read more<span className="sr-only"> about {t.title} in the docs</span>
-        </ExternalLink>
-      </p>
-      <p>
-        <RefineSettingsButton />
-      </p>
-    </InfoTip>
-  );
-}
-
-/**
- * A Refine's interview, as one form: a field a question, holding the answer the agent suggests from what it read, so
- * keeping it is doing nothing and changing it is typing. Where the suggestion came from is a muted line under it, why
- * the question is asked is its (i), and "I don't know" clears and greys the field until pressed again. A question with
- * no suggestion is an empty field, and empty is sent as "I don't know". One press sends them all.
- */
-function InterviewForm({
-  a,
-  questions,
-  busy,
-  who,
-  canSend,
-  said,
-  onSend,
-}: {
-  a: AssignmentRecord;
-  questions: InterviewQuestion[];
-  busy: boolean;
-  who: string;
-  canSend: boolean;
-  said: Said | null;
-  onSend: (answers: InterviewAnswer[]) => void;
-}) {
-  const [answers, setDraft] = useState<InterviewAnswer[]>(
-    () => interviewDrafts.get(a.id) ?? questions.map(firstAnswer),
-  );
-  // What a field held before "I don't know", so the second press gives it back.
-  const [held, setHeld] = useState<Record<number, InterviewAnswer>>({});
-  const set = (i: number, next: InterviewAnswer) => {
-    const all = questions.map((q, n) =>
-      n === i ? next : (answers[n] ?? firstAnswer(q)),
-    );
-    interviewDrafts.set(a.id, all);
-    setDraft(all);
-  };
-  const tooLong = answers.some((x) => x.text.length > MAX_INTERVIEW_ANSWER);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (canSend && !busy && !tooLong)
-      onSend(questions.map((q, i) => answers[i] ?? firstAnswer(q)));
-  };
-  const n = questions.length;
-  return (
-    <form
-      className="agent-ask agent-interview"
-      onSubmit={submit}
-      aria-labelledby="agent-interview"
-      data-agent-interview=""
-      noValidate
-    >
-      <div className="agent-interview__head">
-        <h3 id="agent-interview">
-          {n === 1 ? "One question" : `${n} questions`} before the rewrite{" "}
-          <span className="note">from {who}</span>
-        </h3>
-        <InterviewTip />
-      </div>
-      <ol className="agent-interview__list">
-        {questions.map((q, i) => {
-          const ans = answers[i] ?? firstAnswer(q);
-          const unknown = ans.kind === "unknown";
-          const id = `agent-interview-q${i}`;
-          return (
-            <li
-              key={i}
-              className="agent-interview__q"
-              data-interview-question={i}
-              data-interview-answer={ans.kind}
-            >
-              <div className="agent-interview__ask">
-                <p className="agent-interview__question" id={id}>
-                  <Cited text={q.question} chips />
-                </p>
-                {q.why && (
-                  <InfoTip
-                    label={`why question ${i + 1} is asked`}
-                    tip={q.why}
-                    placement="bottom end"
-                    triggerProps={{ "data-interview-why": String(i) }}
-                  >
-                    <p>{q.why}</p>
-                  </InfoTip>
-                )}
-              </div>
-              <TextField
-                className="field-text field-text--area"
-                aria-labelledby={id}
-                value={unknown ? "" : ans.text}
-                onChange={(v) => set(i, typed(q, v))}
-                isDisabled={unknown}
-              >
-                <TextArea
-                  rows={2}
-                  placeholder={
-                    unknown
-                      ? "I don't know"
-                      : q.suggestion
-                        ? undefined
-                        : "Leave empty if you don't know"
-                  }
-                  data-interview-field=""
-                />
-              </TextField>
-              {q.choices.some((c) => c !== ans.text) && !unknown && (
-                <div
-                  className="agent-ask__options"
-                  role="group"
-                  aria-label={`Answers it offered for question ${i + 1}`}
-                >
-                  {q.choices
-                    .filter((c) => c !== ans.text)
-                    .map((c) => (
-                      <Button
-                        key={c}
-                        className="btn btn--sm"
-                        onPress={() => set(i, typed(q, c))}
-                        data-interview-choice=""
-                      >
-                        {c}
-                      </Button>
-                    ))}
-                </div>
-              )}
-              {(q.suggestion || (q.source && ans.kind === "accept")) && (
-                <div className="agent-interview__under">
-                  {q.source && ans.kind === "accept" ? (
-                    <SourceLine source={q.source} />
-                  ) : (
-                    <span />
-                  )}
-                  {q.suggestion && (
-                    <Button
-                      className="btn btn--sm btn--quiet"
-                      onPress={() => {
-                        if (unknown) return set(i, held[i] ?? firstAnswer(q));
-                        setHeld((h) => ({ ...h, [i]: ans }));
-                        set(i, { kind: "unknown", text: "" });
-                      }}
-                      aria-label={
-                        unknown
-                          ? `Undo "I don't know" for question ${i + 1}`
-                          : `I don't know the answer to question ${i + 1}`
-                      }
-                      data-interview-unknown={unknown ? "on" : "off"}
-                    >
-                      {unknown ? "Undo" : "I don't know"}
-                    </Button>
-                  )}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {tooLong && (
-        <p className="failure">
-          An answer is at most {MAX_INTERVIEW_ANSWER.toLocaleString("en-US")}{" "}
-          characters.
-        </p>
-      )}
-      <div className="assign-actions">
-        <Tipped
-          tip={`Sending your answers starts ${who} again: it drafts the rewrite from them. An empty answer counts as "I don't know".`}
-        >
-          <Button
-            type="submit"
-            className="btn btn--accent"
-            isDisabled={busy || !canSend || tooLong}
-            data-interview-send=""
-          >
-            <AgentMark />
-            Send answers
-          </Button>
-        </Tipped>
-        <Outcome said={said} at="interview" />
-      </div>
-      {!canSend && <p className="failure">This Toil UI can't send answers.</p>}
-    </form>
+    <div className="agent-foot" data-agent-foot="">
+      {shown && <YourMessage text={shown.text} said={shown} who={whoIs(a)} />}
+      {field}
+    </div>
   );
 }
 
@@ -1712,11 +1459,14 @@ function PlanPart({
   a,
   busy,
   said,
+  folded = false,
   onKeep,
 }: {
   a: AssignmentRecord;
   busy: boolean;
   said: Said | null;
+  /** One closed fold among the others, while a change above it waits for its yes. */
+  folded?: boolean;
   onKeep?: () => void;
 }) {
   const plan: Plan | null = a.plan ?? null;
@@ -1740,6 +1490,44 @@ function PlanPart({
     );
   }
   const where = PLAN_STORAGE_INFO[plan.storage].label.toLowerCase();
+  const kept = (
+    <p className="note" data-plan-where="">
+      Kept {where}: <code className="any-break">{plan.name}</code>
+      {plan.storage === "repo" && a.worktree?.branch ? (
+        <>
+          {" "}
+          on <code>{a.worktree.branch}</code>
+        </>
+      ) : null}
+      , written{" "}
+      {Number.isNaN(Date.parse(plan.date)) ? plan.date : day(plan.date)}.
+    </p>
+  );
+  const text = (
+    <pre
+      className="assign-detail agent-plan__text"
+      tabIndex={0}
+      aria-label="The plan's text"
+    >
+      {plan.text}
+    </pre>
+  );
+  if (folded)
+    return (
+      <div data-agent-plan={plan.storage}>
+        <Outcome said={said} at="plan" />
+        <details className="assign-run">
+          <summary id="agent-plan">
+            <SummaryChevron />
+            {wrote ? "The build plan" : "The plan it was given"}
+          </summary>
+          <div className="agent-fold__body">
+            {kept}
+            {text}
+          </div>
+        </details>
+      </div>
+    );
   return (
     <section
       className="agent-part"
@@ -1769,17 +1557,7 @@ function PlanPart({
           )}
         </div>
       ) : (
-        <p className="note" data-plan-where="">
-          Kept {where}: <code className="any-break">{plan.name}</code>
-          {plan.storage === "repo" && a.worktree?.branch ? (
-            <>
-              {" "}
-              on <code>{a.worktree.branch}</code>
-            </>
-          ) : null}
-          , written{" "}
-          {Number.isNaN(Date.parse(plan.date)) ? plan.date : day(plan.date)}.
-        </p>
+        kept
       )}
       <Outcome said={said} at="plan" />
       <details open={wrote || undefined} className="assign-run">
@@ -1787,13 +1565,7 @@ function PlanPart({
           <SummaryChevron />
           {wrote ? "Its text" : "Read it"}
         </summary>
-        <pre
-          className="assign-detail agent-plan__text"
-          tabIndex={0}
-          aria-label="The plan's text"
-        >
-          {plan.text}
-        </pre>
+        {text}
       </details>
     </section>
   );

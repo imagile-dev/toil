@@ -133,7 +133,7 @@ export type BacklogSection = 'ready' | 'sort' | 'rules' | 'hidden-blockers';
 export const BACKLOG_SEGMENTS: Record<Exclude<BacklogSection, 'ready'>, string> = { sort: 'sort', rules: 'rules', 'hidden-blockers': 'hidden-blockers' };
 /** A Backlog section's address: `…/command-center`, or `…/command-center/<section>`. */
 export const backlogHref = (toilProject: string, section: BacklogSection = 'ready') => (section === 'ready' ? commandCenterHref(toilProject) : `${commandCenterHref(toilProject)}/${BACKLOG_SEGMENTS[section]}`);
-/** Sorting the items that need a person into categories (#566), the Backlog's Sort section. Its old `…/board/classify`, `…/classify` and `…/job/classify` addresses are rewritten to it (App.tsx, upgradeHash). */
+/** Sorting the items that need a person into categories (#566), the Backlog's Categories section. Its old `…/board/classify`, `…/classify` and `…/job/classify` addresses are rewritten to it (App.tsx, upgradeHash). */
 export const classifyHref = (toilProject: string) => backlogHref(toilProject, 'sort');
 /** The Board tab (#394), or the board filtered to one person (#292), by the key the People view gives them. */
 export const boardHref = (toilProject: string, person?: string) => `${toilProjectHref(toilProject)}/board${person ? `/${encodeURIComponent(person)}` : ''}`;

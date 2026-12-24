@@ -1,0 +1,164 @@
+/* Talking with an agent (#697): its questions, the field to write to it, what it did, and the bubble on the floor. */
+
+/* The questions, one at a time. */
+.talk-questions { display: grid; gap: 0.75rem; min-width: 0; }
+.talk-questions p, .talk-say p, .talk-says p { margin: 0; }
+.talk-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem 0.25rem; align-items: start; }
+.talk-ask > :not(h3, .info-trigger) { grid-column: 1 / -1; }
+.talk-ask > .info-trigger { margin-block: -0.5rem; }
+.talk-ask .talk-ask__question { grid-column: 1; margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; text-wrap: pretty; }
+.talk-ask__question:focus { outline: none; }
+.talk-choices { display: grid; gap: 0.5rem; }
+.talk-choice-row { display: flex; align-items: stretch; gap: 0.25rem; min-width: 0; }
+.btn.talk-choice { flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.75rem; text-align: start; font-weight: 500; line-height: 1.35; white-space: normal; }
+.talk-choice__text { min-width: 0; overflow-wrap: anywhere; }
+.talk-choice__note { flex: none; color: var(--muted); font-size: 0.75rem; font-weight: 400; }
+.btn.talk-choice[aria-pressed="true"] { border-color: var(--accent); background: var(--tint-accent); color: var(--ink); }
+.btn.talk-choice--unknown { font-weight: 400; color: var(--muted); }
+.btn.talk-choice__edit { flex: none; width: 44px; padding: 0; justify-content: center; color: var(--muted); }
+.talk-source { margin: -0.125rem 0 0; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.talk-field { min-width: 0; flex: 1 1 auto; }
+.field-text--area.talk-field textarea { min-height: 44px; max-height: 9rem; padding-block: 0.625rem; line-height: 1.4; field-sizing: content; resize: none; overflow-y: auto; }
+.field-text--area.talk-field textarea[data-picked] { border-color: var(--accent); }
+.talk-foot { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+/* However long the question, the way on is in view. */
+.talk-bubble .talk-foot { position: sticky; bottom: -0.75rem; z-index: 1; margin-bottom: -0.75rem; padding-block: 0.25rem 0.75rem; background: var(--raised); }
+/* So is it in the agent's panel, down to its edge. */
+.agent-drawer .talk-foot { position: sticky; bottom: -1rem; z-index: 1; margin: 0 0 -1rem; padding: 0.5rem 0 1rem; background: var(--raised); }
+.talk-foot .btn--quiet:first-child { margin-left: -0.5rem; }
+.talk-count { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.talk-foot .info-trigger { margin-left: -0.25rem; }
+.talk-go { margin-left: auto; min-width: 5.5rem; justify-content: center; }
+
+/* The field to write to it: always the last thing, one line until there is more to say. */
+.talk-say { display: grid; gap: 0.35rem; min-width: 0; }
+.talk-say__row { display: flex; align-items: flex-end; gap: 0.5rem; }
+.talk-say__send { flex: none; }
+.talk-say__note { font-size: 0.8125rem; }
+
+/* What it did. */
+.talk-steps { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; line-height: 1.45; }
+.talk-step { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; gap: 0 0.5rem; align-items: start; min-width: 0; padding: 0.25rem 0; }
+.talk-step__icon { display: grid; place-items: center; height: 1.27rem; color: var(--muted); }
+/* The room at the end is for a wrapped command: each of its lines carries its own padding past the last letter. */
+.talk-step__body { min-width: 0; padding-inline-end: 0.3rem; overflow-wrap: anywhere; }
+.talk-step__at { color: var(--muted); font-size: 0.75rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.talk-step__code { padding: 0.05rem 0.3rem; border-radius: var(--radius); background: var(--bg); font-family: var(--font-mono); font-size: 0.8125rem; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.talk-step--said { color: var(--ink); }
+.talk-step--said .talk-step__icon { color: var(--accent); }
+.talk-step--reply .talk-step__icon { color: var(--accent); margin-top: 0.4rem; }
+.talk-step--reply .talk-step__body { justify-self: start; padding: 0.4rem 0.75rem; border-radius: calc(var(--radius) + 4px); background: var(--bg); }
+.talk-step--note { color: var(--muted); font-size: 0.8125rem; }
+.talk-step--failed, .talk-step--failed .talk-step__icon { color: var(--danger); }
+.talk-step--failed .talk-step__code { color: var(--ink); }
+details.talk-step__body > summary { position: relative; display: flex; align-items: flex-start; gap: 0.25rem; min-height: 0; list-style: none; cursor: pointer; font-weight: inherit; }
+details.talk-step__body > summary::-webkit-details-marker { display: none; }
+/* 24px to the eye, 44px to the hand. */
+details.talk-step__body > summary::after { content: ""; position: absolute; inset: -10px 0; }
+details.talk-step__body > summary .disclosure-chevron { flex: none; margin-top: 0.15rem; color: var(--muted); }
+.talk-step__words { min-width: 0; }
+.talk-step__words a { position: relative; z-index: 1; }
+details.talk-step__body:not([open]) .talk-step__words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.talk-step__detail { max-height: 16rem; margin: 0.35rem 0 0.25rem; padding: 0.5rem 0.65rem; overflow: auto; border-radius: var(--radius); background: var(--bg); color: var(--ink); font: 0.8125rem/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk-step--you { display: block; padding-block: 0.4rem; }
+.talk-you { display: grid; justify-items: end; gap: 0.2rem; }
+.talk-you p { margin: 0; }
+.talk-you__text { max-width: 85%; padding: 0.4rem 0.75rem; border-radius: calc(var(--radius) + 4px); background: var(--tint-accent); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk-you__state { color: var(--muted); font-size: 0.75rem; }
+.talk-you__state--missed { color: var(--warn); font-weight: 600; }
+
+.talk-feed { position: relative; min-width: 0; min-height: 0; display: grid; }
+.talk-feed__box { max-height: min(24rem, 50vh); padding: 0.5rem 0.75rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.talk-feed__box:focus-visible, .session__lines:focus-visible, .talk-step__detail:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn.talk-jump { position: absolute; bottom: 0.6rem; left: 50%; translate: -50% 0; z-index: 1; background: var(--raised); box-shadow: 0 4px 14px rgb(0 0 0 / 0.22); }
+
+/* The session, word for word. */
+.feedback-modal.session-modal { width: min(64rem, 100%); max-width: none; }
+.session { display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: min(48rem, calc(100dvh - 5rem)); }
+.feedback-dialog.session:focus-visible { outline: none; }
+.session__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 0.5rem; padding: 0.75rem 0.75rem 0.75rem 1.25rem; border-bottom: 1px solid var(--line); }
+.session__head h2 { margin: 0; font-size: 1.25rem; }
+.session__head p { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+.session__close { width: 44px; padding: 0; justify-content: center; }
+.session__feed { min-height: 0; }
+.session__lines { min-height: 16rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1.25rem 1.25rem; background: var(--bg); color: var(--ink); font: 0.8125rem/1.6 var(--font-mono); }
+.session__lines:focus-visible { outline-offset: -2px; }
+.session__lines ol { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.session__line { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); gap: 0 0.75rem; }
+.session__line time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.session__text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.session__text pre { margin: 0.15rem 0 0.35rem; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.session__prompt { color: var(--ok); font-weight: 700; }
+.session__line--note { color: var(--muted); }
+.session__line--error { color: var(--danger); }
+.session__line--you .session__text > span { color: var(--link); }
+@media (max-width: 30rem) { .session__line { grid-template-columns: minmax(0, 1fr); } .session__lines { padding-inline: 1rem; } }
+
+/* The bubble. */
+.pixel-stage { position: relative; min-width: 0; }
+.pixel-stage:focus { outline: none; }
+.talk-bubble { --tail: 40px; --talk-edge: color-mix(in srgb, var(--ink) 26%, var(--raised)); position: absolute; left: 0; top: 0; z-index: 20; width: 23.25rem; }
+/* Out of the way of the screen that starts a run. It fades as it goes and is simply there again after, so the keyboard can land in it at once. */
+.talk-bubble[data-away] { visibility: hidden; opacity: 0; transition: opacity var(--dur-1) var(--ease-motion), visibility var(--dur-1); }
+.talk-bubble__grow { position: relative; }
+/* The worker it points at is walking, so for now it points at nobody. */
+.talk-bubble[data-waits] .talk-bubble__grow::before { opacity: 0; }
+/* What turns the corner to the worker: a square on its point, half under the card. */
+.talk-bubble__grow::before { content: ""; position: absolute; width: 18px; height: 18px; border: 1px solid var(--talk-edge); background: var(--raised); rotate: 45deg; }
+.talk-bubble[data-side="right"] .talk-bubble__grow { transform-origin: -14px var(--tail); }
+.talk-bubble[data-side="right"] .talk-bubble__grow::before { left: -9px; top: calc(var(--tail) - 9px); }
+.talk-bubble[data-side="left"] .talk-bubble__grow { transform-origin: calc(100% + 14px) var(--tail); }
+.talk-bubble[data-side="left"] .talk-bubble__grow::before { right: -9px; top: calc(var(--tail) - 9px); }
+.talk-bubble[data-side="above"] .talk-bubble__grow { transform-origin: var(--tail) calc(100% + 14px); }
+.talk-bubble[data-side="above"] .talk-bubble__grow::before { bottom: -9px; left: calc(var(--tail) - 9px); }
+.talk-bubble[data-side="below"] .talk-bubble__grow { transform-origin: var(--tail) -14px; }
+.talk-bubble[data-side="below"] .talk-bubble__grow::before { top: -9px; left: calc(var(--tail) - 9px); }
+.talk-bubble__card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(44rem, calc(100dvh - var(--passing-h, 0px) - 1rem)); border: 1px solid var(--talk-edge); border-radius: calc(var(--radius) + 4px); background: var(--raised); color: var(--ink); box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.12); overflow: hidden; }
+.talk-bubble__head { display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem 0.5rem 0.375rem 0.75rem; }
+.talk-bubble__face { flex: none; display: grid; place-items: center; }
+.talk-bubble__face > .crew-member + * { display: none; }
+.talk-bubble__who { flex: 1 1 auto; min-width: 0; }
+.talk-bubble__who h2 { margin: 0; font-size: 1rem; line-height: 1.3; }
+.talk-bubble__who h2:focus { outline: none; }
+.talk-bubble__step { margin-left: 0.25rem; color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
+/* Two lines, which holds all but the longest title; its tooltip and its item have that one whole. */
+.talk-bubble__who p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 0; overflow: hidden; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.talk-bubble__key { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
+.btn.talk-bubble__close { flex: none; align-self: flex-start; width: 36px; min-height: 36px; padding: 0; justify-content: center; }
+.talk-bubble__body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.75rem; min-height: 0; padding: 0.375rem 0.75rem 0.75rem; overflow-y: auto; overscroll-behavior: contain; }
+.talk-says { display: grid; gap: 0.5rem; margin: 0; font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; text-wrap: pretty; }
+.talk-says--live { display: block; font-weight: 600; }
+.talk-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.talk-bubble__more { padding: 0.25rem 0.5rem; border-top: 1px solid var(--line); }
+.talk-bubble__more .btn { width: 100%; }
+
+/* On a phone: along the bottom, the floor in view above it. */
+.talk-bubble.talk-bubble--sheet { position: fixed; inset: auto 0 0; z-index: 40; width: auto; }
+.talk-bubble--sheet .talk-bubble__grow::before { display: none; }
+.talk-bubble--sheet .talk-bubble__card { max-height: min(62dvh, 32rem); border-width: 1px 0 0; border-radius: calc(var(--radius) + 8px) calc(var(--radius) + 8px) 0 0; box-shadow: 0 -10px 30px rgb(0 0 0 / 0.28); padding-bottom: env(safe-area-inset-bottom); }
+.talk-bubble--sheet .btn.talk-bubble__close { width: 44px; min-height: 44px; }
+
+/* A ticket named in what an agent says is a way into the app, so it is the key chip it is everywhere else, never an underlined link. */
+:is(.agent-drawer, .talk-bubble) .cite-link { display: inline-block; padding: 0 0.4rem; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--link); font-size: 0.875em; font-weight: 600; line-height: 1.45; text-decoration: none; }
+:is(.agent-drawer, .talk-bubble) .cite-link[data-hovered] { border-color: var(--link); }
+/* The bubble is narrow, so the chip may give up the end of the title; its name and tooltip have it whole. */
+.talk-bubble .cite-link { max-width: 100%; overflow: hidden; vertical-align: bottom; white-space: nowrap; text-overflow: ellipsis; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .talk-bubble__grow { animation: talk-grow 250ms cubic-bezier(0.3, 1.45, 0.55, 1) both; }
+  :root:not([data-motion="reduced"]) .talk-bubble--sheet .talk-bubble__grow { animation: talk-sheet var(--dur-2) var(--ease-motion) both; }
+  :root:not([data-motion="reduced"]) .talk-bubble__body > *, :root:not([data-motion="reduced"]) .talk-ask, :root:not([data-motion="reduced"]) .talk-step { animation: talk-in var(--dur-2) var(--ease-motion) both; }
+  :root:not([data-motion="reduced"]) .talk-step--you { animation-name: talk-in-mine; }
+}
+/* A question comes in from the side it was turned to, once the one before it is nearly out of the way. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .talk-ask[data-from] { --talk-from: 16px; animation: talk-turn var(--dur-2) var(--ease-motion) 60ms both; }
+  :root:not([data-motion="reduced"]) .talk-ask[data-from="back"] { --talk-from: -16px; }
+  :root:not([data-motion="reduced"]) .talk-bubble__grow::before { transition: opacity var(--dur-1) var(--ease-motion); }
+}
+@keyframes talk-turn { from { opacity: 0; transform: translateX(var(--talk-from)); } to { opacity: 1; transform: none; } }
+/* It is drawn all but unseen for its first frames: the first one in a visit takes the browser a moment, which would otherwise be spent half faded. */
+@keyframes talk-grow { from, 18% { opacity: 0.01; transform: scale(0.8); } 65% { opacity: 1; } to { opacity: 1; transform: scale(1); } }
+@keyframes talk-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes talk-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes talk-in-mine { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }

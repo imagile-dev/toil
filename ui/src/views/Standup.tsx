@@ -1,9 +1,11 @@
 /**
  * The stand-up (#345): the worklog's days, reshaped for a meeting by code
- * (src/model/standup.ts), as tight as a page can be. One control (the days),
- * one source line, one team line, then a block per person, agents included: a
- * small person, the name, and up to five rows in a fixed order, Done, In
- * progress, Blocked, Next, Comments, each a few rows that open their item. A row
+ * (src/model/standup.ts), as tight as a page can be. First what the meeting is
+ * for, in one sentence: what is held up and which questions wait (#697). Then
+ * the sprint, the days, where it was read from, and a card per person, agents
+ * included: their face, the name, and up to five rows in a fixed order, Done, In
+ * progress, Blocked, Next, Comments, each a few rows that open their item, every
+ * word of them whole at any width. A row
  * with nothing in it is left out, since a dash only ever says "not read yet"; a
  * person with nothing at all is one line. Comments are the reminder: a person's
  * unanswered questions come first. The same range always gives the same report,
@@ -16,7 +18,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Form, Input, Label, TextField } from 'react-aria-components';
 import type { Answer } from '../agent.ts';
+import { Avatar } from '../components/bits.tsx';
 import { PersonGlyph } from '../components/avatar.tsx';
+import { Failed, NotReadYet } from '../components/empty.tsx';
 import { AnswerText } from '../components/items.tsx';
 import { Path, Truncate } from '../components/layout.tsx';
 import { Help } from '../components/help.tsx';
@@ -49,8 +53,9 @@ const EXCERPT_CHARS = 80;
 const httpUrl = (url: string | null): string | null => (url && /^https?:\/\//i.test(url) ? url : null);
 
 /** Loads the stand-up for a range through the worklog API: null while it loads, `ok: false` with the message when it fails. The page and the Summary's card share it. */
-export function useStandupReport(api: WorklogApi | null, range: { from: string; to: string }): [Loaded<WorklogStandup>, (v: Loaded<WorklogStandup>) => void] {
+export function useStandupReport(api: WorklogApi | null, range: { from: string; to: string }): [Loaded<WorklogStandup>, (v: Loaded<WorklogStandup>) => void, () => void] {
   const { toilProject } = useData();
+  const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded<WorklogStandup>>(null);
   useEffect(() => {
     if (!api) return;
@@ -63,8 +68,8 @@ export function useStandupReport(api: WorklogApi | null, range: { from: string; 
     return () => {
       live = false;
     };
-  }, [api, toilProject.name, range.from, range.to]);
-  return [loaded, setLoaded];
+  }, [api, toilProject.name, range.from, range.to, attempt]);
+  return [loaded, setLoaded, () => setAttempt((n) => n + 1)];
 }
 
 export function Standup({ api, from, to, ignored }: { api: WorklogApi | null; from: string | null; to: string | null; ignored?: string }) {
@@ -72,33 +77,28 @@ export function Standup({ api, from, to, ignored }: { api: WorklogApi | null; fr
   const today = dayOf(now)!;
   const explicit = Boolean(from && to);
   const range = from && to ? { from, to } : defaultRange(today);
-  const [loaded, setLoaded] = useStandupReport(api, range);
+  const [loaded, setLoaded, again] = useStandupReport(api, range);
 
   if (!api) {
     return (
-      <p role="alert" className="failure">
-        This Toil UI keeps no worklog, so it has no stand-up to fold from one.
-      </p>
+      <Failed message="This Toil UI keeps no worklog, so there is no stand-up to show." fix="Toil UI on your own computer keeps one, from the first time it syncs." />
     );
   }
+  const days = <DaysControl key={`${range.from}/${range.to}`} range={range} explicit={explicit} today={today} />;
   return (
     <div className="standup">
-      <div className="standup-bar">
-        <DaysControl key={`${range.from}/${range.to}`} range={range} explicit={explicit} today={today} />
-      </div>
+      {!loaded?.ok && <div className="standup-bar">{days}</div>}
       {ignored && (
         <p role="status" className="note">
           “{ignored}” isn't a day as yyyy-mm-dd, so this is since the last working day instead.
         </p>
       )}
       {!loaded ? (
-        <Loader size="panel" message="Folding the stand-up" />
+        <Loader size="panel" message="Reading the stand-up" />
       ) : loaded.ok ? (
-        <Report api={api} data={loaded.value} onRebuilt={(value) => setLoaded({ ok: true, value })} />
+        <Report days={days} api={api} data={loaded.value} onRebuilt={(value) => setLoaded({ ok: true, value })} />
       ) : (
-        <p role="alert" className="failure">
-          {loaded.message}
-        </p>
+        <Failed message={<>The stand-up didn't load: {loaded.message}</>} retry={again} />
       )}
     </div>
   );
@@ -204,8 +204,9 @@ export function Dash({ what = 'none' }: { what?: 'none' | 'not read yet' }) {
 }
 
 /** No good sync behind the report: an empty list is unknown, not zero (principle 12), so it says so beside the way to read. */
-export function NotRead() {
+export function NotRead({ scene = false }: { /** The page's own state, with the theme's scene; without it, the one line the Summary's card carries. */ scene?: boolean }) {
   const { sync } = useData();
+  if (scene) return <NotReadYet message="Not read yet: no sync has read these days." sync={sync} />;
   return (
     <p className="note" data-not-read="">
       <Dash what="not read yet" /> Not read yet: nothing has been read for these days.{' '}
@@ -320,7 +321,7 @@ function ChipView({ report, chip, bucket, cited }: { report: StandupReport; chip
       <SubjectRow chip={chip}>{chip.title && <span className="standup-title">{chip.title}</span>}</SubjectRow>
       {bucket === 'blocked' && chip.texts[0] && (
         <span className="badge standup-why" title={chip.texts[0]}>
-          {shorten(chip.texts[0], 40)}
+          {chip.texts[0]}
         </span>
       )}
       {bucket === 'done' && chip.texts.some((t) => t.startsWith('closed without merging')) && (
@@ -367,12 +368,20 @@ export function BucketRow({ report, group, bucket, lines, cited }: { report: Sta
   );
 }
 
-/** A person: a small person (an agent gets its own shape) and the name; an account the Toil project doesn't map says which it is. */
+/** A person: their face, the same as on the People page (an agent gets its own shape), and the name; an account the Toil project doesn't map says which it is. */
 export function PersonName({ group }: { group: StandupGroup }) {
+  const { toilProject } = useData();
   const name = groupTitle({ ...group, kind: 'human' });
+  const ids = Object.values(toilProject.people?.find((p) => p.name === group.name)?.ids ?? {});
   return (
     <span className="standup-name" data-kind={group.kind}>
-      <PersonGlyph agent={group.kind === 'agent'} />
+      {group.kind === 'agent' ? (
+        <span className="avatar avatar--agent" aria-hidden="true">
+          <PersonGlyph agent />
+        </span>
+      ) : (
+        <Avatar person={group.key === 'none' ? null : { id: group.account?.id ?? ids[0] ?? group.name, name: group.name, email: null }} />
+      )}
       <span className="standup-name__text">{name}</span>
       {group.kind === 'agent' && <span className="sr-only"> (agent)</span>}
     </span>
@@ -404,6 +413,22 @@ function PersonBlock({ report, group, cited }: { report: StandupReport; group: S
   );
 }
 
+/**
+ * What the meeting is for, first: how much is held up (an item, a review nobody has done, a failed build: more than the
+ * tracker's own blocked items, so it doesn't use that word) and how many questions wait for a reply, counted over everyone. A
+ * claim that nothing is held up needs a sync behind it, and no waiting question is never claimed: code reviews' comments are
+ * not read (principle 12).
+ */
+export function leadOf(report: StandupReport): string {
+  const chips = (b: Bucket) => new Set(report.people.flatMap((g) => chipsOf(g.lines[b]).filter((c) => b !== 'comments' || c.comment?.outstanding).map((c) => (b === 'comments' ? c.key : c.subject)))).size;
+  const blocked = chips('blocked');
+  const waiting = chips('comments');
+  if (report.asOf === null && !blocked && !waiting) return 'The stand-up is not read yet.';
+  const stuck = blocked ? `${plural(blocked, 'thing is', 'things are')} held up` : 'Nothing is held up';
+  if (waiting) return `${stuck}, and ${plural(waiting, 'question waits', 'questions wait')} for a reply.`;
+  return `${stuck}.`;
+}
+
 /** The team in one line: the sprint, then what changed for everyone (scope, builds), folded after three. */
 function TeamLine({ report, cited }: { report: StandupReport; cited: Set<string> }) {
   const facts = report.team.filter((l) => !l.subject.startsWith('sprint:'));
@@ -429,7 +454,7 @@ function TeamLine({ report, cited }: { report: StandupReport; cited: Set<string>
   );
 }
 
-function Report({ api, data, onRebuilt }: { api: WorklogApi; data: WorklogStandup; onRebuilt: (d: WorklogStandup) => void }) {
+function Report({ days, api, data, onRebuilt }: { days: ReactNode; api: WorklogApi; data: WorklogStandup; onRebuilt: (d: WorklogStandup) => void }) {
   const { report } = data;
   const [writeUp, setWriteUp] = useState<Answer | null>(null);
   const [moved, setMoved] = useState(false);
@@ -455,8 +480,15 @@ function Report({ api, data, onRebuilt }: { api: WorklogApi; data: WorklogStandu
   const exporting = useExport(api, data);
   return (
     <>
-      <SourceLine report={report} />
+      <p className="standup-lead" data-standup-lead="">
+        {leadOf(report)}
+      </p>
       <TeamLine report={report} cited={cited} />
+      <div className="standup-bar">
+        {days}
+        <SourceLine report={report} />
+      </div>
+      {report.asOf === null && <NotRead scene />}
       {report.gaps.length > 0 && (
         <details className="standup-gaps">
           <summary>

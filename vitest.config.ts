@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // One tsconfig for every file a test loads. site/'s own extends a package only site/ installs, and CI runs these without it.
+  tsconfig: 'tsconfig.json',
   define: { __TOIL_VERSION__: JSON.stringify('0.0.0-test') },
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],

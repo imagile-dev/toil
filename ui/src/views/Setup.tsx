@@ -16,13 +16,14 @@
  * #697): the wizard says so before Save, and once the link is saved it shows
  * what it may do beside Make read only, one press (`connections writes <name>
  * off`). Its first page says the same in one line, nothing changes without your
- * press and Make read only turns changes off (the team's copy review, 2026-12-14,
- * cut the welcome to a few short lines). Progress lives in this component's state only: close the tab and the choices go, the connections
+ * press and Make read only turns changes off, under a picture of the three things
+ * setup does. A choice is a picture card (src/components/picture-choice.tsx): a
+ * tile per tool, the shared card for each AI agent, and the same resting worker for
+ * every "not now". Progress lives in this component's state only: close the tab and the choices go, the connections
  * already saved stay. The paperwork for a first day, minus the first day's paperwork.
  */
 
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { RadioGroup, Radio } from 'react-aria-components';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AgentSettingsPanelProps } from '../agent-settings.tsx';
 import type { Agent } from '../agent.ts';
 import { GuidePanel } from '../components/guide-panel.tsx';
@@ -31,13 +32,20 @@ import { InstallDialog, fixText, helperState, needsInstall, statusLines, STATE_W
 import { SAMPLE_ADAPTER_STATUS } from '../fixtures/agent-status.ts';
 import { envOnly, type AreaInfo, type ConfigApi, type ConnectionRow, type ConnectionsData } from '../config.ts';
 import type { AdapterStatus, AgentStatus } from '../server-client.ts';
+import { AgentCards } from '../components/agent-card.tsx';
+import { CrewMember } from '../components/crew.tsx';
+import { InfoTip } from '../components/help.tsx';
 import { Card } from '../components/layout.tsx';
-import { Loader } from '../moments/Moments.tsx';
+import { PictureChoice, PictureToggle, ThemeArt } from '../components/picture-choice.tsx';
+import { NotNow, ToolTile, ToolTiles } from '../components/tool-tile.tsx';
+import { LiveIcon } from '../live-icons/LiveIcon.tsx';
+import { Loader, momentsOf } from '../moments/Moments.tsx';
+import { useTheme } from '../theme-context.ts';
 import { deploymentOf, freeName, groupAreas, GUIDED_STEPS, locationKind, locationProblems, SETUP_STEPS, STEP_SHORT, STEP_TITLE, toolName, TOKEN_WORD, tokenStateOf, type SetupProgress, type SetupStep } from '../setup.ts';
 import { LoginForm, NewConnectionForm, ReadOnlySwitch } from './settings/Connections.tsx';
 import { FieldsStep } from './settings/FindFields.tsx';
 import { testSentence, type ConnectionTestData } from '../connection-test.ts';
-import { ChangeForm, ChoiceRadios, OutcomeLine, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './settings/parts.tsx';
+import { ChangeForm, OutcomeLine, ProjectMark, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './settings/parts.tsx';
 import { addRepos, chooseRules, linkTools, withJiraKey, type RepoResult } from './project-create.ts';
 import { RulesPick } from './rules-pick.tsx';
 import { RECOMMENDED_STANDARDS } from '../rules.ts';
@@ -132,27 +140,32 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
     if (linked.length > 0) setPicked((p) => (p.length === 0 ? linked : p));
   }, [step, listed, areas, connections]);
 
-  const index = SETUP_STEPS.indexOf(step);
+  const jiraConnection = made.jira ?? connections.find((c) => c.area === 'jira')?.name ?? null;
+  const canNameFields = Boolean(jiraConnection && project);
+  // A step with nothing to ask is left out, of the count too: linking when no tool was picked, and the Jira fields with no Jira or no Toil project to name them in.
+  const past = SETUP_STEPS.indexOf(step);
+  const noTools = picked.length === 0 && (past > 2 || skipped.includes('tools') || !config);
+  const noFields = (past > 2 && !jiraConnection && (past > 3 || !picked.includes('jira'))) || (past > 3 && skipped.includes('project')) || (past > 4 && !project);
+  const steps = SETUP_STEPS.filter((s) => s === step || !((s === 'connect' && noTools) || (s === 'fields' && noFields)));
+  const index = steps.indexOf(step);
+  const after = steps[Math.min(index + 1, steps.length - 1)]!;
   const next = () => {
     if (step === 'helper' && returnTo) {
       setStep(returnTo);
       return setReturnTo(null);
     }
     if (step === 'connect' && areaAt < picked.length - 1) return setAreaAt(areaAt + 1);
-    if (step === 'tools' && picked.length === 0) return setStep('project');
     setAreaAt(0);
-    setStep(SETUP_STEPS[Math.min(index + 1, SETUP_STEPS.length - 1)]!);
+    setStep(after);
   };
   const back = () => {
     if (step === 'connect' && areaAt > 0) return setAreaAt(areaAt - 1);
-    if (step === 'project' && picked.length === 0) return setStep('tools');
-    if (step === 'project') setAreaAt(picked.length - 1);
-    setStep(SETUP_STEPS[Math.max(index - 1, 0)]!);
+    const before = steps[Math.max(index - 1, 0)]!;
+    if (before === 'connect') setAreaAt(picked.length - 1);
+    setStep(before);
   };
 
   // Next stays off until the page is completely done, and says what is missing. A page that is optional is done once "Not now" is chosen.
-  const jiraConnection = made.jira ?? connections.find((c) => c.area === 'jira')?.name ?? null;
-  const canNameFields = Boolean(jiraConnection && project);
   const savedHelper = client && status && helperReady(status) ? (status.adapters.find((a) => a.name === status.settings.adapter)?.label ?? null) : null;
   const helperLabel = skipped.includes('helper') ? null : (helper ?? savedHelper);
   const stepDone: Record<SetupStep, boolean> = {
@@ -166,22 +179,21 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
   };
   const WHY: Record<SetupStep, string> = {
     welcome: '',
-    helper: 'Choose an AI agent, or Not now, first.',
-    tools: "Tick a tool, or choose I'll add tools later, first.",
-    connect: 'Save the connection, or choose one you already have, first.',
-    project: 'Choose a Toil project, create one, or choose Not now, first.',
-    fields: 'Name the fields, or choose Not now, first.',
+    helper: 'Pick one, or Not now.',
+    tools: 'Pick a tool, or add them later.',
+    connect: 'Save the link, or use one you have.',
+    project: project ? 'Link the tools to it first.' : 'Pick one, create one, or Not now.',
+    fields: 'Name them, or Not now.',
     done: '',
   };
   // With no configuration commands there is nothing to choose on the tools, project and fields pages, which say so; Back and Next still work.
   const canNext = (stepDone[step] || (!config && step !== 'helper')) && !busy;
   const whyNot = busy ? 'Waiting for this to finish…' : WHY[step];
-  const leadsTo: SetupStep = step === 'helper' && returnTo ? returnTo : step === 'tools' && picked.length === 0 ? 'project' : SETUP_STEPS[Math.min(index + 1, SETUP_STEPS.length - 1)]!;
+  const leadsTo: SetupStep = step === 'helper' && returnTo ? returnTo : after;
   const nextWord = step === 'connect' && areaAt < picked.length - 1 ? toolName(picked[areaAt + 1]!) : STEP_SHORT[leadsTo];
   const tools = areas ? groupAreas(areas) : null;
   const area = picked[areaAt];
-  const sub = step === 'connect' && picked.length > 1 ? ` (${areaAt + 1} of ${picked.length})` : '';
-  const title = step === 'connect' && area ? `Link ${toolName(area)}${sub}` : STEP_TITLE[step];
+  const title = step === 'connect' && area ? `Link ${toolName(area)}` : STEP_TITLE[step];
   // The preview has no helper to set up, so its scripted guide is ready; anywhere else a helper must be chosen and able to start.
   const ready = client ? helperReady(status) : guide !== undefined;
   const guided = guide !== undefined && GUIDED_STEPS.includes(step);
@@ -190,8 +202,9 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
       <div className="view-head">
         <p className="eyebrow">Setup</p>
         <p className="setup__progress" role="status">
-          Step {index + 1} of {SETUP_STEPS.length}
-          <progress className="setup__bar" value={index + 1} max={SETUP_STEPS.length} aria-label="Setup progress" />
+          Step {index + 1} of {steps.length}
+          {/* Each tool moves the bar on within its step, so six of them don't read as standing still. */}
+          <progress className="setup__bar" value={index + 1 + (step === 'connect' ? areaAt / picked.length : 0)} max={steps.length} aria-label="Setup progress" />
         </p>
       </div>
       <div className="setup__layout" {...(guided && ready ? { 'data-guided': '' } : {})}>
@@ -200,6 +213,16 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
           <h1 id="setup-title" tabIndex={-1} ref={heading} className="focus-quiet">
             {title}
           </h1>
+          {step === 'project' && (
+            <InfoTip label="Toil projects" tip={PROJECT_IS}>
+              <p>{PROJECT_IS}</p>
+            </InfoTip>
+          )}
+          {step === 'connect' && area && picked.length > 1 && (
+            <span className="note" data-setup-tool-at="">
+              Tool {areaAt + 1} of {picked.length}
+            </span>
+          )}
         </div>
         {guided && !ready && (
           <p className="note setup__offer" data-setup-guide-offer="">
@@ -217,7 +240,7 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
         {step === 'project' && (config ? <ProjectStep config={config} projects={projects} made={made} existing={connections} picked={picked} chosen={project} onChosen={setProject} reload={reload} later={skipped.includes('project')} onLater={(on) => later('project', on)} onDone={setPageDone} onBusy={setBusy} /> : <NoConfig />)}
         {step === 'fields' && (config ? <FieldsStep onSaved={() => (setFieldsNamed(true), later('fields', false))} later={skipped.includes('fields')} onLater={(on) => later('fields', on)} onBusy={setBusy} config={config} made={made} existing={connections} project={project} projects={projects.map((p) => p.name)} /> : <NoConfig />)}
         {step === 'helper' && <HelperStep agent={agent} status={status} problem={statusProblem} onStatus={setStatus} refresh={readStatus} chosen={helperLabel} onChosen={setHelper} later={skipped.includes('helper')} onLater={(on) => later('helper', on)} onBusy={setBusy} />}
-        {step === 'done' && <Done made={made} connections={connections} project={project} helper={helperLabel}onSync={onSync} onLeave={() => keep?.save(null)} />}
+        {step === 'done' && <Done made={made} picked={picked} connections={connections} project={project} helper={helperLabel} onGo={(to) => (to === 'helper' && setReturnTo('done'), setStep(to))} onSync={onSync} onLeave={() => keep?.save(null)} />}
         <nav className="setup__nav" aria-label="Setup steps">
           {step !== 'welcome' && (
             <button type="button" className="btn" onClick={back} data-setup-back="">
@@ -242,65 +265,78 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
   );
 }
 
+/** What a page's heading leaves unsaid, beside it in an (i). */
+const PROJECT_IS = 'A Toil project groups the tools and repositories for one body of work.';
+
 const NoConfig = () => <p className="failure">This app can't change settings here, so there is nothing to set up.</p>;
 
+/** The three things setup does, each a picture and a few words. The first run's steps are the same three (components/first-run.tsx). */
 function Welcome() {
   const offerSample = useContext(OfferSampleContext);
+  const theme = useTheme();
+  const scene = theme.assets?.momentSplash ? 'momentSplash' : (momentsOf(theme).splash?.art.art ?? 'crewWave');
   return (
-    <>
-      <p>Toil UI shows your Jira, GitHub and Azure DevOps work in one place.</p>
-      <p>Takes a few minutes: link your tools, then make a Toil project.</p>
+    <div className="welcome">
+      <span className="welcome__scene" aria-hidden="true">
+        <ThemeArt art={scene} />
+      </span>
+      <p className="welcome__line">See your Jira, GitHub and Azure DevOps work in one place.</p>
+      <ol className="welcome__steps" aria-label="What setup does">
+        <WelcomeStep n={1} name="Link your tools" picture={<ToolTiles areas={['jira', 'github', 'ado']} size={40} />} />
+        <WelcomeStep n={2} name="Make a Toil project" picture={<ThemeArt art="floorItemOpen" />} />
+        <WelcomeStep n={3} name="See your work" picture={<ThemeArt art="floorFinished" />} />
+      </ol>
+      {/* Principle 2 (#697): the first run says a link made here allows changes and names the switch; the link step shows it beside the button. */}
+      <p className="note" data-setup-promise="">
+        Toil UI changes your tools only when you press a button. A link you make allows that, and a switch turns it off at any time.
+      </p>
       {/* Only where the sample is on offer: already in it, the sentence would end on an empty link. */}
       {offerSample && (
         <p className="note" data-setup-sample="">
           Rather see it first? <LookAround className="" />.
         </p>
       )}
-      {/* Principle 2 (#697): the first run says a link made here allows changes and names the switch; the link step shows it beside the button. */}
-      <p className="note" data-setup-promise="">
-        Toil UI changes your tools only when you press a button. A link you make allows that; Make read only turns it off at any time.
-      </p>
-    </>
+    </div>
+  );
+}
+
+function WelcomeStep({ n, name, picture }: { n: number; name: string; picture: ReactNode }) {
+  return (
+    <li>
+      <span className="welcome__picture" aria-hidden="true">
+        {picture}
+      </span>
+      <span className="welcome__name">
+        <span className="welcome__n" aria-hidden="true">
+          {n}
+        </span>
+        {name}
+      </span>
+    </li>
   );
 }
 
 function Tools({ tools, connections, picked, onPick, later, onLater }: { tools: ReturnType<typeof groupAreas>; connections: ConnectionsData['connections']; picked: string[]; onPick: (a: string[]) => void; later: boolean; onLater: (on: boolean) => void }) {
-  // A tool picked in the collapsed list opens it, so nothing ticked is out of sight.
+  // A tool picked in the collapsed list opens it, so nothing chosen is out of sight.
   const [moreOpen] = useState(() => tools.more.some((a) => picked.includes(a.name)));
   const toggle = (name: string) => onPick(picked.includes(name) ? picked.filter((p) => p !== name) : [...picked, name]);
-  const row = (a: AreaInfo) => {
+  const tile = (a: AreaInfo) => {
     const have = connections.filter((c) => c.area === a.name).map((c) => c.name);
-    return (
-      <li key={a.name} className="setup__tool">
-        <label {...(a.description ? { title: a.description } : {})}>
-          <input type="checkbox" checked={picked.includes(a.name)} onChange={() => toggle(a.name)} data-setup-tool={a.name} />
-          <span>
-            <strong>{toolName(a.name)}</strong>
-            {have.length > 0 && <span className="tag tag--accent">Already linked: {have.join(', ')}</span>}
-          </span>
-        </label>
-      </li>
-    );
+    return <PictureToggle key={a.name} label={toolName(a.name)} picture={<ToolTile area={a.name} size={48} />} words={['', '']} on={picked.includes(a.name)} onChange={() => toggle(a.name)} line={have.length > 0 ? `Linked: ${have.join(', ')}` : undefined} attrs={{ 'data-setup-tool': a.name, title: a.description || undefined }} />;
   };
   return (
     <fieldset className="setup__tools">
-      <legend>Tick every tool you use. You can add more later in Settings.</legend>
-      <ul className="plain">{tools.common.map(row)}</ul>
+      <legend>Choose every tool you use.</legend>
+      <div className="pic-cards pic-cards--small">
+        {tools.common.map(tile)}
+        <PictureToggle label="I'll add tools later" picture={<NotNow />} words={['', '']} on={later} onChange={onLater} attrs={{ 'data-setup-later': '' }} />
+      </div>
       {tools.more.length > 0 && (
         <details className="more" data-setup-more="" open={moreOpen}>
           <summary><SummaryChevron />More tools ({tools.more.length})</summary>
-          <ul className="plain">{tools.more.map(row)}</ul>
+          <div className="pic-cards pic-cards--small">{tools.more.map(tile)}</div>
         </details>
       )}
-      <div className="setup__tool setup__later">
-        <label>
-          <input type="checkbox" checked={later} onChange={(e) => onLater(e.target.checked)} data-setup-later="" />
-          <span>
-            <strong>I'll add tools later</strong>
-            <span className="note">Carry on without linking a tool now. You can add them any time in Settings.</span>
-          </span>
-        </label>
-      </div>
     </fieldset>
   );
 }
@@ -354,11 +390,12 @@ function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, 
       setTesting(false);
     }
   };
-  const canReplace = current !== undefined && !envOnly(current) && states.find((s) => s.row === current)?.token !== 'none';
+  const token = states.find((s) => s.row === current)?.token;
+  const canReplace = current !== undefined && !envOnly(current) && token !== 'none';
   const modes = [
-    ...(current ? [{ key: 'use', label: `Use ${current.name} (already set up)`, note: 'Keeps everything as it is and goes on to test it.' }] : []),
-    ...(canReplace ? [{ key: 'replace', label: `Replace the saved token for ${current.name}`, note: 'Overwrites the token in the secure store on this computer. You confirm before anything is saved.' }] : []),
-    ...(current ? [{ key: 'add', label: `Add another ${toolName(area)} connection`, note: 'Under a new name. Nothing existing is touched.' }] : []),
+    ...(current ? [{ id: 'use', label: `Use ${current.name}`, picture: <ToolTile area={area} size={48} /> }] : []),
+    ...(canReplace ? [{ id: 'replace', label: 'Replace its login', line: 'You confirm first.', picture: <LiveIcon name="plug" size={60} />, attrs: { 'data-icon-host': '' } }] : []),
+    ...(current ? [{ id: 'add', label: 'Add another', picture: <ThemeArt art="floorItemOpen" /> }] : []),
   ];
   return (
     <>
@@ -372,46 +409,54 @@ function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, 
           <span aria-label="not read yet">–</span> toil couldn't read your existing connections, so this page can't say whether you already have a {toolName(area)} one. A name that is already taken is refused when you save.
         </p>
       )}
-      {rows.length > 0 && (
-        <section aria-label={`Existing ${toolName(area)} connections`} data-setup-existing="">
+      {!made && rows.length > 1 && <SelectField label="Which one" value={current?.name ?? ''} onChange={setTarget} options={rows.map((r) => ({ value: r.name, label: r.name }))} />}
+      {!made && current && token && (
+        <section aria-label={`Existing ${toolName(area)} connection`} data-setup-existing={current.name}>
           <p>
-            You already have {rows.length} {toolName(area)} connection{rows.length === 1 ? '' : 's'}:
+            Already linked{token === 'missing' ? ', but its login is missing' : ''}. {current.writes ? 'Can make changes.' : 'Can only read.'}
+            {envOnly(current) && !current.writes && " Set outside Toil UI, so it can't be changed here."}
           </p>
-          <ul className="plain setup__existing">
-            {states.map(({ row, token }) => (
-              <li key={row.name} data-existing={row.name}>
-                <strong>{row.name}</strong>
-                {row.isDefault && <span className="tag"> default</span>}
-                {row.host && <span className="note"> {row.host}</span>}
-                {info && deploymentOf(info, row) && <span className="note"> ({deploymentOf(info, row)})</span>}
-                <span className="note" title="In toil: writes"> {row.writes ? 'writes allowed' : 'read only'}</span>
-                <span className={`tag tag--${token}`} data-token={token}>
-                  {' '}
-                  token: {TOKEN_WORD[token]}
-                </span>
-                {envOnly(row) && <span className="note"> Set outside Toil UI, so it can't be changed here.</span>}
-              </li>
-            ))}
-          </ul>
+          <details className="more">
+            <summary><SummaryChevron />About {current.name}</summary>
+            <dl className="setup__about">
+              {current.host && (
+                <div>
+                  <dt>Address</dt>
+                  <dd>{current.host}</dd>
+                </div>
+              )}
+              {info && deploymentOf(info, current) && (
+                <div>
+                  <dt>Kind</dt>
+                  <dd>{deploymentOf(info, current)}</dd>
+                </div>
+              )}
+              <div data-token={token}>
+                <dt>Login</dt>
+                <dd>{TOKEN_WORD[token]}</dd>
+              </div>
+              <div>
+                <dt>Used by default</dt>
+                <dd>{current.isDefault ? 'Yes' : 'No'}</dd>
+              </div>
+            </dl>
+          </details>
         </section>
       )}
-      {rows.length > 1 && (
-        <SelectField label="Which one" value={current?.name ?? ''} onChange={setTarget} options={rows.map((r) => ({ value: r.name, label: r.name }))} />
-      )}
-      {rows.length > 0 && !made && <ChoiceRadios label="What would you like to do?" field="existing-mode" selected={mode} onChange={(k) => (setMode(k as Mode), setTested(null))} options={modes} />}
+      {rows.length > 0 && !made && <PictureChoice small label="What would you like to do?" value={mode} onChange={(k) => (setMode(k as Mode), setTested(null))} options={modes} attrs={{ 'data-field': 'existing-mode' }} />}
       {(name && (mode === 'use' || made)) ? (
         <div data-setup-linked={name}>
           {made && <p>Saved as {made}.</p>}
-          <ReadOnlySwitch key={name} name={name} area={area} writes={linked?.writes ?? (made ? madeWrites : null)} locked={linked ? envOnly(linked) : false} config={config} onChanged={reload} />
+          <ReadOnlySwitch key={name} said={!made} name={name} area={area} writes={linked?.writes ?? (made ? madeWrites : null)} locked={linked ? envOnly(linked) : false} config={config} onChanged={reload} />
           <div className="setup__actions">
             <button type="button" className="btn" onClick={test} disabled={testing} data-setup-test="">
               {testing ? 'Testing…' : 'Test the link'}
             </button>
           </div>
           <OutcomeLine outcome={tested} />
-          {!made && canReplace && (
+          {!made && canReplace && (token === 'missing' || tested?.ok === false) && (
             <p className="note setup__login-help" data-setup-login-help="">
-              If the test says the login is missing,
+              Is its login missing or out of date?
               <button type="button" className="btn btn--small" onClick={() => (setMode('replace'), setTested(null))}>
                 Enter the login here
               </button>
@@ -437,11 +482,9 @@ function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, 
         </div>
       ) : mode === 'add' ? (
         <>
-          <p>
-            Fill in where {toolName(area)} lives and your login, which goes straight to this computer's secure store and never to the AI agent. Changes to {toolName(area)} are <strong>allowed</strong> once the link is saved, each on your press; Make read only turns them off.
-          </p>
+          <p>Your login goes straight to this computer's secure store, never to the AI agent.</p>
           <h2 className="sr-only">Details for {toolName(area)}</h2>
-          <NewConnectionForm areas={areas} config={config} area={area} title={`Link ${toolName(area)}`} suggest={{ name: freeName(area, allNames) }} existingNames={allNames} onAdded={async (saved) => (setMadeWrites(saved.writes), onMade(saved.name))} onDraft={onDraft} />
+          <NewConnectionForm areas={areas} config={config} area={area} title={`Link ${toolName(area)}`} quietTitle suggest={{ name: freeName(area, allNames) }} existingNames={allNames} onAdded={async (saved) => (setMadeWrites(saved.writes), onMade(saved.name))} onDraft={onDraft} />
         </>
       ) : null}
     </>
@@ -474,7 +517,8 @@ function NewProject({ config, link, onChosen, reload, onCreated, jiraKey }: { co
       <h2 className="sr-only">A new Toil project</h2>
       <ChangeForm
         title="Create a Toil project"
-        explain="Makes your own Toil project, links the tools you set up to it, and records the folders or repositories you give."
+        quietTitle
+        explain="It links the tools you set up, and any folders you add."
         submit="Create this Toil project"
         disabled={config.disabled}
         blockedBy={name === '' ? 'Name the Toil project first.' : dupes.some(Boolean) ? 'Remove the repeated folder or address first.' : null}
@@ -580,8 +624,8 @@ function ProjectStep({ config, projects, made, existing, picked, chosen, onChose
     if (mode === '+later') onChosen(null);
     else if (mode !== '+new') onChosen(mode);
   }, [mode, onChosen]);
-  // The page is done when it has a Toil project that is linked to the tools, or Not now.
-  const done = mode === '+later' || (mode === '+new' ? created : links.length === 0 || linked?.ok === true || before === mode);
+  // The page is done when it has a Toil project that is linked to the tools, or Not now. Where nothing can be saved, linking can't hold it up.
+  const done = mode === '+later' || (mode === '+new' ? created : links.length === 0 || config.disabled !== null || linked?.ok === true || before === mode);
   useEffect(() => {
     onDone(done);
     return () => onDone(false);
@@ -597,22 +641,18 @@ function ProjectStep({ config, projects, made, existing, picked, chosen, onChose
           <strong>Changes are turned off.</strong> {config.disabled}
         </p>
       )}
-      <p>A Toil project groups the tools and repos for one body of work.</p>
-      <RadioGroup className="agent-adapters" value={mode} aria-label="Which Toil project" onChange={(v) => (setMode(v), setLinked(null), setCreated(false), onLater(v === '+later'), v === '+new' && onChosen(null))}>
-        {projects.map((p) => (
-          <Radio key={p.name} value={p.name} className="agent-choice">
-            <strong>Use {p.name}</strong>
-            {p.description && <span className="note">{p.description}</span>}
-          </Radio>
-        ))}
-        <Radio value="+new" className="agent-choice">
-          <strong>Create a new Toil project</strong>
-        </Radio>
-        <Radio value="+later" className="agent-choice">
-          <strong>Not now</strong>
-          <span className="note">Carry on without one. You can make one later.</span>
-        </Radio>
-      </RadioGroup>
+      <PictureChoice
+        small
+        label="Which Toil project"
+        hideLabel
+        value={mode}
+        onChange={(v) => (setMode(v), setLinked(null), setCreated(false), onLater(v === '+later'), v === '+new' && onChosen(null))}
+        options={[
+          ...projects.map((p) => ({ id: p.name, label: `Use ${p.name}`, picture: <ProjectMark name={p.name} />, attrs: { title: p.description ?? undefined } })),
+          { id: '+new', label: 'Create a new one', picture: <ThemeArt art="floorItemOpen" /> },
+          { id: '+later', label: 'Not now', picture: <NotNow /> },
+        ]}
+      />
       {mode === '+later' ? null : mode === '+new' ? (
         <NewProject config={config} link={linkAll} onChosen={onChosen} reload={reload} onCreated={() => setCreated(true)} jiraKey={hasJira ? { value: jiraKey, onChange: setJiraKey } : null} />
       ) : (
@@ -620,8 +660,8 @@ function ProjectStep({ config, projects, made, existing, picked, chosen, onChose
           {named?.kind === 'none' && <JiraKeyField value={jiraKey} onChange={(v) => (setJiraKey(v), setLinked(null))} attr="data-setup-jira-key" />}
           {named && <NamedJiraLine named={named} />}
           {links.length > 0 && (
-            <div className="setup__actions">
-              <button type="button" className="btn" data-setup-link="" onClick={async () => {
+            <div className="setup__link">
+              <button type="button" className="btn btn--accent" data-setup-link="" onClick={async () => {
                   setLinking(true);
                   try {
                     setLinked(await linkAll(mode).catch(failedOutcome));
@@ -629,8 +669,18 @@ function ProjectStep({ config, projects, made, existing, picked, chosen, onChose
                     setLinking(false);
                   }
                 }} disabled={config.disabled !== null || linking}>
-                Link {links.map((l) => toolName(l.area)).join(', ')} to {mode}
+                {linking ? 'Linking…' : `Link ${links.length === 1 ? toolName(links[0]!.area) : `${links.length} tools`}`}
               </button>
+              {links.length > 1 && (
+                <ul className="plain setup__links" aria-label={`The tools to link to ${mode}`}>
+                  {links.map((l) => (
+                    <li key={l.area} title={l.connection}>
+                      <ToolTile area={l.area} size={26} />
+                      {toolName(l.area)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           <OutcomeLine outcome={linked} />
@@ -639,6 +689,9 @@ function ProjectStep({ config, projects, made, existing, picked, chosen, onChose
     </>
   );
 }
+
+/** The agent step's (i): true whichever one is chosen, and nothing to act on here. */
+const AGENT_FACTS = 'A change it suggests waits for you to press Run this. It uses the subscription you already have, so Toil UI stores no key. Add or change it later in Settings, AI agent.';
 
 /**
  * The AI agent step, first after the welcome so that the guide can explain the
@@ -693,17 +746,17 @@ function HelperStep({ agent, status, problem: statusProblem, onStatus, refresh, 
   };
   // Said from what the wizard kept, so it is still there after a saved helper remounts the App.
   const saved = !later && savedLabel ? `Saved: ${savedLabel} will answer your questions, and explain the next steps beside them.` : '';
+  const notReady = (adapters ?? []).filter((a) => helperState(a) !== 'ready');
   return (
     <>
-      <p>Optional: connect Claude, GitHub Copilot or Codex to explain each step.</p>
-      <ul className="plain" data-setup-helper-facts="">
-        <li>It only reads and suggests; a change waits for you to press Run this.</li>
-        <li>It uses the subscription you already have, so Toil UI stores no key.</li>
-        <li>It never sees your login.</li>
-      </ul>
-      <p className="note" data-setup-optional="">
-        Everything else works without one; add it later in Settings, AI agent.
-      </p>
+      <div className="setup__lead">
+        <p>
+          <span data-setup-helper-facts="">It explains each step. It only reads and suggests, and never sees your login.</span> <span data-setup-optional="">Everything else works without one.</span>
+        </p>
+        <InfoTip label="AI agents" tip={AGENT_FACTS}>
+          <p>{AGENT_FACTS}</p>
+        </InfoTip>
+      </div>
       {problem && (
         <p role="alert" className="failure">
           {problem}
@@ -712,94 +765,110 @@ function HelperStep({ agent, status, problem: statusProblem, onStatus, refresh, 
       {adapters === null ? (
         !problem && <p className="note">Looking for AI agents on this computer…</p>
       ) : (
-        <fieldset className="setup__helpers" data-setup-helpers="">
-          <legend>Which AI agent should answer?</legend>
-          <ul className="plain">
-            {adapters.map((a) => {
-              const state = helperState(a);
-              return (
-                <li key={a.name} className="setup__helper" data-adapter={a.name} data-state={state}>
-                  <label className="setup__helper-choice">
-                    <input type="radio" name="setup-helper" value={a.name} checked={value === a.name} disabled={state !== 'ready' || saving} onChange={() => void choose(a.name)} />
-                    <span>
-                      <strong>{a.label}</strong>
-                      <span className={state === 'ready' ? 'agent-pick__ready' : 'note'}> {STATE_WORD[state]}</span>
-                    </span>
-                  </label>
-                  {/* "Not set up yet" beside the name already says it can't be chosen; only a fix has more to say. */}
-                  {state === 'fix' && (
-                    <p className="note" data-needs-fix="">
-                      {fixText(a)}
-                    </p>
-                  )}
-                  {needsInstall(a) && (
-                    <button type="button" className="btn btn--small" onClick={() => setInstalling(a)} data-install={a.name}>
-                      Install {a.label}
-                    </button>
-                  )}
-                  <details className="agent-details">
-                    <summary><SummaryChevron />Details for whoever sets it up</summary>
-                    {statusLines(a).map((line, i) => (
-                      <p key={i} className="note">
-                        {line}
-                      </p>
-                    ))}
-                  </details>
-                </li>
-              );
-            })}
-            <li className="setup__helper">
-              <label className="setup__helper-choice">
-                <input type="radio" name="setup-helper" value="__later" checked={value === '__later'} onChange={notNow} disabled={saving} />
-                <span>
-                  <strong>Not now</strong>
-                  <span className="note"> Carry on without an agent.</span>
-                </span>
-              </label>
-            </li>
-          </ul>
+        <div className="setup__helpers" data-setup-helpers="">
+          <AgentCards
+            label="Which AI agent should answer?"
+            value={value || null}
+            onChange={(v) => (v === '__later' ? notNow() : void choose(v))}
+            disabled={saving}
+            cards={[
+              ...adapters.map((a) => {
+                const state = helperState(a);
+                return { id: a.name, label: a.label, adapter: a.name, state, line: STATE_WORD[state], ...(state === 'ready' ? {} : { off: STATE_WORD[state] }), ...(needsInstall(a) ? { onInstall: () => setInstalling(a) } : {}), attrs: { 'data-adapter': a.name } };
+              }),
+              { id: '__later', label: 'Not now', adapter: null },
+            ]}
+          />
           <p role="status" className="note">
             {saving ? 'Saving your choice…' : saved}
           </p>
-        </fieldset>
+          {/* A fix is said in full, on screen; what only whoever sets it up needs is one step in. */}
+          {notReady
+            .filter((a) => helperState(a) === 'fix')
+            .map((a) => (
+              <p key={a.name} className="note" data-needs-fix={a.name}>
+                <strong>{a.label}</strong>: {fixText(a)}
+              </p>
+            ))}
+          {notReady.length > 0 && (
+            <details className="agent-details">
+              <summary><SummaryChevron />Details for whoever sets it up</summary>
+              {notReady.map((a) => (
+                <p key={a.name} className="note">
+                  {statusLines(a).join(' ')}
+                </p>
+              ))}
+            </details>
+          )}
+        </div>
       )}
       {installing && <InstallDialog adapter={installing} plan={installing.install} client={client} onClose={() => setInstalling(null)} onInstalled={() => refresh()} />}
     </>
   );
 }
 
-function Done({ made, connections, project, helper, onSync, onLeave }: { made: Record<string, string>; /** Every connection as last read: what each link may do is read from here, never assumed. */ connections: ConnectionRow[]; project: string | null; helper: Chosen; onSync: (() => void) | undefined; onLeave: () => void }) {
-  const names = Object.entries(made);
+/** What each step that was put off is called on the way back to it. */
+const STILL: Array<[SetupStep, string]> = [['tools', 'Link a tool'], ['project', 'Make a Toil project'], ['helper', 'Set up an AI agent']];
+
+/** The end, as big as the start: the crew celebrating, the one place to go next, and one line for whatever was put off. */
+function Done({ made, picked, connections, project, helper, onGo, onSync, onLeave }: { made: Record<string, string>; picked: string[]; /** Every connection as last read: what each link may do is read from here, never assumed. */ connections: ConnectionRow[]; project: string | null; helper: Chosen; onGo: (step: SetupStep) => void; onSync: (() => void) | undefined; onLeave: () => void }) {
+  // The links this setup is about: the ones made here, and the ones the picked tools already had.
+  const names = [...new Set([...picked, ...Object.keys(made)])].flatMap((a) => {
+    const n = made[a] ?? (connections.find((c) => c.area === a && c.isDefault) ?? connections.find((c) => c.area === a))?.name;
+    return n ? [[a, n] as const] : [];
+  });
   const writesOf = (n: string) => connections.find((c) => c.name === n)?.writes;
   // Unknown is said as nothing rather than as read only: a link whose state wasn't read gets no word for it.
   const may = (n: string) => (writesOf(n) === undefined ? '' : writesOf(n) ? ', changes allowed' : ', read only');
-  const anyWrites = names.some(([, n]) => writesOf(n) === true);
+  const allow = names.filter(([, n]) => writesOf(n) === true);
+  const anyWrites = allow.length > 0;
+  const have: Partial<Record<SetupStep, boolean>> = { tools: names.length > 0, project: project !== null, helper: helper !== null };
+  const still = STILL.filter(([s]) => !have[s]);
   return (
-    <>
-      <ul className="setup__summary" aria-label="What was set up">
-        <li>{names.length ? `Linked: ${names.map(([a, n]) => `${toolName(a)} (${n})${may(n)}`).join(', ')}.` : 'No new tool links this time.'}</li>
-        <li>{project ? `Toil project: ${project}.` : 'No Toil project chosen yet.'}</li>
-        <li>{helper ? `AI agent: ${helper}.` : 'No AI agent, which is fine.'}</li>
-      </ul>
+    <div className="welcome" data-setup-finale="">
+      <span className="welcome__scene finale__crew" aria-hidden="true">
+        <CrewMember adapter={null} state="done" size={128} />
+        <ThemeArt art="crewHappy" />
+        <CrewMember adapter={null} state="done" size={128} />
+      </span>
+      {still.length < STILL.length && (
+        <ul className="plain finale__made" aria-label="What was set up">
+          {names.length > 0 && (
+            <li>
+              {names.length < 3
+                ? `Linked: ${names.map(([a, n]) => `${toolName(a)} (${n})${may(n)}`).join('; ')}.`
+                : `${names.length} tools linked. ${allow.length ? `Changes allowed: ${allow.map(([a]) => toolName(a)).join(', ')}.` : names.every(([, n]) => writesOf(n) === false) ? 'All read only.' : ''}`}
+            </li>
+          )}
+          {project && <li>Toil project: {project}.</li>}
+          {helper && <li>AI agent: {helper}.</li>}
+        </ul>
+      )}
       <p className="note" data-setup-done-writes="">
         {anyWrites
-          ? 'Nothing in your tools was changed. Where changes are allowed, each one still waits for your press, and Make read only, on a connection in Settings, turns them off.'
+          ? 'Nothing in your tools was changed. Where changes are allowed, each one still waits for your press.'
           : 'Nothing in your tools was changed.'}
       </p>
-      <div className="setup__actions">
+      <div className="setup__actions finale__go">
+        <a className="btn btn--accent" href="#/" onClick={onLeave} data-setup-finish="">
+          Open your Toil projects
+        </a>
         {onSync && (
-          <button type="button" className="btn btn--accent" onClick={onSync} data-setup-sync="">
+          <button type="button" className="btn" onClick={onSync} data-setup-sync="">
             Sync now
           </button>
         )}
-        <a className="btn" href="#/" onClick={onLeave}>
-          Open your Toil projects
-        </a>
-        <a className="btn" href="#/settings/connections" onClick={onLeave}>
-          Settings
-        </a>
       </div>
-      <p className="note">Sync reads each Toil project once and keeps a copy on this computer, so the pages open instantly.</p>
-    </>
+      {still.length > 0 && (
+        <p className="finale__still" data-setup-still="">
+          <span>Still to do, whenever you like:</span>
+          {still.map(([s, words]) => (
+            <button key={s} type="button" className="btn btn--small" onClick={() => onGo(s)} data-setup-go={s}>
+              {words}
+            </button>
+          ))}
+        </p>
+      )}
+    </div>
   );
 }

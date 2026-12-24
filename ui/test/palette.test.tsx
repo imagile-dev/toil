@@ -7,7 +7,7 @@ import axe from 'axe-core';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
 import { FirstRun, firstRunShows, TRACKER_AREAS } from '../src/components/first-run.tsx';
-import { ageText, paletteEntries, paletteResults, staleNote, STALE_AFTER_MS, type EntriesInput } from '../src/components/palette.tsx';
+import { ageText, paletteEntries, paletteResults, staleNote, STALE_AFTER_MS, type EntriesInput, type PaletteEntry } from '../src/components/palette.tsx';
 import type { ConfigApi } from '../src/config.ts';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { fixtureAnalyses } from '../src/fixtures/analyses.ts';
@@ -85,6 +85,20 @@ describe('the shortcut table', () => {
   });
 });
 
+describe('what a query finds, by Toil project (#697)', () => {
+  const page = (d: string, label = 'Backlog'): PaletteEntry => ({ id: `tab:${d}:${label}`, group: 'tabs', in: d, label, detail: d, text: `${label} ${d}`, go: { href: `#/${d}` } });
+  it('lists the Toil project on screen first, and the others last, together', () => {
+    const groups = paletteResults([page('alpha'), page('beta'), page('gamma')], 'backlog', 'beta');
+    expect(groups.map((g) => [g.group, g.entries.map((e) => e.in)])).toEqual([
+      ['tabs', ['beta']],
+      ['elsewhere', ['alpha', 'gamma']],
+    ]);
+  });
+  it('keeps one list where no Toil project is on screen', () => {
+    expect(paletteResults([page('alpha'), page('beta')], 'backlog', null).map((g) => g.group)).toEqual(['tabs']);
+  });
+});
+
 describe('the palette entries', () => {
   const base = (over: Partial<EntriesInput> = {}): EntriesInput => ({
     route: { view: 'toilProjects' },
@@ -122,8 +136,8 @@ describe('the palette entries', () => {
   it('says how old a stale cache is, and nothing for a fresh one', () => {
     const at = Date.parse('2026-10-13T08:00:00Z');
     expect(staleNote({ at: '2026-10-13T07:00:00Z', status: 'ok' }, at)).toBeNull();
-    expect(staleNote({ at: '2026-10-10T08:00:00Z', status: 'ok' }, at)).toBe('cached 3 days ago');
-    expect(staleNote({ at: '2026-10-13T07:30:00Z', status: 'failed' }, at)).toBe('last sync failed, cached 30 minutes ago');
+    expect(staleNote({ at: '2026-10-10T08:00:00Z', status: 'ok' }, at)).toBe('read 3 days ago');
+    expect(staleNote({ at: '2026-10-13T07:30:00Z', status: 'failed' }, at)).toBe('last sync failed, read 30 minutes ago');
     expect(staleNote(undefined, at)).toBeNull();
     expect(ageText(STALE_AFTER_MS)).toBe('24 hours');
     expect(ageText(30_000)).toBe('1 minute');
@@ -137,7 +151,7 @@ describe('the palette entries', () => {
     const one = settle.items[0]!;
     const hit = entries.find((e) => e.id === `item:settlement:${one.id}`)!;
     expect(hit.label).toBe(`${shortKey(one)} ${one.title}`);
-    expect(hit.detail).toMatch(new RegExp(`^settlement · ${one.status ?? ''}.* · cached \\d+ days ago$`));
+    expect(hit.detail).toMatch(new RegExp(`^settlement · ${one.status ?? ''}.* · read \\d+ days ago$`));
     expect(paletteResults(entries, '', null).map((g) => g.group)).not.toContain('items');
     const found = paletteResults(entries, shortKey(one), null);
     expect(found[0]!.group).toBe('items');
@@ -146,7 +160,7 @@ describe('the palette entries', () => {
     expect(entries.filter((e) => e.group === 'tabs' && !e.typed)).toHaveLength(24);
     expect(entries.filter((e) => e.typed && e.id.startsWith('chart:settlement:')).map((e) => e.label)).toEqual(['Work mix', 'Releases', 'Sprints', "Where we're working", 'Flow', 'Explore']);
     expect(paletteResults(entries, 'Releases', 'settlement').flatMap((g) => g.entries).some((e) => e.id === 'chart:settlement:releases')).toBe(true);
-    expect(paletteResults(entries, '', 'settlement').find((g) => g.group === 'tabs')!.entries.map((e) => e.label)).toEqual(['Summary', 'Backlog', 'Team', 'Sprint board', 'What blocks what', 'Code reviews', 'Backlog: Sort', 'Backlog: Rules', 'Backlog: Hidden blockers', 'People', 'Stand-up', 'What happened']);
+    expect(paletteResults(entries, '', 'settlement').find((g) => g.group === 'tabs')!.entries.map((e) => e.label)).toEqual(['Summary', 'Backlog', 'Team', 'Sprint board', 'What blocks what', 'Code reviews', 'Backlog: Categories', 'Backlog: Rules', 'Backlog: Hidden blockers', 'People', 'Stand-up', 'What happened']);
   });
 
   it('offers Ask, Analyze, Assign and the agents only on a Toil project page, and Sync only where there is a cache', async () => {
@@ -166,7 +180,7 @@ describe('the palette entries', () => {
         adapters: { chosen: 'codex', options: [{ name: 'codex', label: 'Codex', model: null, ready: true, problem: null, fix: null, action: null }, { name: 'claude', label: 'Claude', model: 'haiku', ready: false, problem: 'Not installed', fix: null, action: 'install' }] },
       }),
     ).filter((e) => e.group === 'commands');
-    expect(on.map((e) => e.label)).toEqual(['Sync now', 'Ask about card-payments', 'Get a briefing on card-payments', 'Open the AI agents panel', 'Check a code change', 'Answer the review of my code change', 'Architecture diagram of card-payments', 'Draw the architecture of card-payments', 'Find items to refine', 'Sort the backlog of card-payments', `Send ${shortKey(item)} to AI agent`, 'Answer with Codex', 'Choose the default AI agent', 'Set up toil, step by step', 'Create a Toil project', 'Find your Jira fields', 'Keyboard shortcuts']);
+    expect(on.map((e) => e.label)).toEqual(['Sync now', 'Ask about card-payments', 'Get a briefing on card-payments', 'Open the AI agents panel', 'Check a code change', 'Answer the review of my code change', 'Architecture diagram of card-payments', 'Draw the architecture of card-payments', 'Find items to refine', 'Set the categories of card-payments', `Send ${shortKey(item)} to AI agent`, 'Answer with Codex', 'Choose the default AI agent', 'Set up toil, step by step', 'Create a Toil project', 'Find your Jira fields', 'Keyboard shortcuts']);
     expect(on.find((e) => e.id === 'cmd:job:diagram')!.go).toEqual({ href: '#/project/card-payments/job/diagram' });
     // Find items to refine (the maintainer's call, 2026-12-15) opens the Backlog's Ready check, where its press is.
     expect(on.find((e) => e.id === 'cmd:find-refine')!.go).toEqual({ href: '#/project/card-payments/command-center' });

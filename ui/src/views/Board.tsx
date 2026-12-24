@@ -59,17 +59,18 @@ import {
   type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Header, Menu, MenuItem, MenuSection, Popover } from 'react-aria-components';
 import { Avatar, InsightChips, StatusChip, mixedTrackers } from '../components/bits.tsx';
 import { CategoryChip, hasCategory } from '../components/category-chip.tsx';
 import { MixBar } from '../components/chartkit/index.ts';
+import { Passing } from '../components/passing.tsx';
 import { BlockedMove } from '../components/blocked-move.tsx';
 import { ProposalCard } from '../components/proposal.tsx';
 import { ReclassifyDialog } from '../components/reclassify.tsx';
 import { useClassify } from '../classify-state.tsx';
-import { AssignModal } from '../assign/views.tsx';
+import { AssignModal, HandOver } from '../assign/views.tsx';
 import type { AssignMode } from '../assign/model.ts';
 import { CardAgentRow } from '../assign/card-row.tsx';
 import { useData, useDerived } from '../data.ts';
@@ -189,6 +190,34 @@ function setShown(update: (m: ReadonlyMap<string, Shown>) => ReadonlyMap<string,
 }
 const subscribeShown = (l: () => void) => (onScreenListeners.add(l), () => onScreenListeners.delete(l));
 const readShown = () => onScreen;
+
+/**
+ * The moves on screen, and each item as the page shows it now, for every view that draws the board (the columns here, and
+ * the floor view, #697): the move it has made and the tracker hasn't been read back for, else the data's own word.
+ */
+export function useShownMoves(): { shown: ReadonlyMap<string, Shown>; effective: (item: WorkItem) => WorkItem } {
+  const { byId, syncedAt } = useData();
+  const shown = useSyncExternalStore(subscribeShown, readShown, readShown);
+  // A move is over once the data no longer starts from it, or once a sync has finished since it landed, even one that read
+  // the card back where it started (someone moved it back in the tracker): the tracker has the last word.
+  useEffect(() => {
+    setShown((m) => {
+      const synced = syncedAt ? Date.parse(syncedAt) : NaN;
+      const over = [...m].filter(([id, s]) => !s.pending && ((byId.get(id) !== undefined && byId.get(id)!.statusCategory !== s.base) || (s.landedAt !== undefined && synced > Date.parse(s.landedAt))));
+      if (over.length === 0) return m;
+      const next = new Map(m);
+      for (const [id] of over) next.delete(id);
+      return next;
+    });
+  }, [byId, syncedAt]);
+  // The status word is the tracker's: the one it still holds while the move is on its way (#721), then the one toil said the move
+  // set, else left off until the next sync says it. Never the column's own word passed off as the tracker's.
+  const effective = (item: WorkItem): WorkItem => {
+    const s = shown.get(item.id);
+    return s && s.base === item.statusCategory && s.at !== item.statusCategory ? { ...item, statusCategory: s.at, status: s.pending ? item.status : (s.status ?? null) } : item;
+  };
+  return { shown, effective };
+}
 /** Forgets every move on screen. For tests. */
 export function resetShownMoves() {
   setShown(() => new Map());
@@ -428,7 +457,7 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
 
   return (
     // While it's dragged the card stays where it is, as a placeholder; the copy in the DragOverlay is what moves.
-    <li ref={setNodeRef} className={`card card--${item.statusCategory.toLowerCase()}${attentionClass(item, prepared)}${isDragging ? ' card--dragging' : ''}${moving ? ' card--moving' : ''}`} aria-busy={moving || undefined}>
+    <li ref={setNodeRef} data-board-card={item.id} className={`card card--${item.statusCategory.toLowerCase()}${attentionClass(item, prepared)}${isDragging ? ' card--dragging' : ''}${moving ? ' card--moving' : ''}`} aria-busy={moving || undefined}>
       <div
         ref={gripRef}
         className="card-grip"
@@ -585,24 +614,12 @@ function LaneHead({ lane, open, onToggle, mix, id }: { lane: Lane; open: boolean
  * status. Ungrouped it is the single board it has always been, with no lane around it.
  */
 export function Board({ items, group = null }: { items: WorkItem[]; group?: string | null }) {
-  const { toilProject, byId, syncedAt } = useData();
+  const { toilProject, byId } = useData();
   const ins = useWorkInsights();
   const { api: classifyApi } = useClassify();
   const [applyDrops] = useBoardMoves();
   const [moves, setMoves] = useState<Move[]>([]);
-  const shown = useSyncExternalStore(subscribeShown, readShown, readShown);
-  // A move is over once the data no longer starts from it, or once a sync has finished since it landed, even one that read
-  // the card back where it started (someone moved it back in the tracker): the tracker has the last word.
-  useEffect(() => {
-    setShown((m) => {
-      const synced = syncedAt ? Date.parse(syncedAt) : NaN;
-      const over = [...m].filter(([id, s]) => !s.pending && ((byId.get(id) !== undefined && byId.get(id)!.statusCategory !== s.base) || (s.landedAt !== undefined && synced > Date.parse(s.landedAt))));
-      if (over.length === 0) return m;
-      const next = new Map(m);
-      for (const [id] of over) next.delete(id);
-      return next;
-    });
-  }, [byId, syncedAt]);
+  const { shown, effective } = useShownMoves();
   const [notice, setNotice] = useState<Notice | null>(null);
   /**
    * Each item's updated time as the tracker last told this board, after a move or a refused one (#667): a move is based on
@@ -621,6 +638,9 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
   const [allLanes, setAllLanes] = useState(false);
   const boardRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  /** The card just moved to In progress that is being handed to an agent. */
+  const [handing, setHanding] = useState<WorkItem | null>(null);
+  const handed = useCallback(() => setHanding(null), []);
   const laneSet = group ? boardLanes(ins, items, group, allLanes) : null;
   const cols = columns(items);
   const cats = cols.map((c) => c.category);
@@ -634,13 +654,6 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
     return item ? shortKey(item) : String(id);
   };
 
-  // What the page shows for a card now: the move it has made and the tracker hasn't been read back for, else the data's own word.
-  // The status word is the tracker's: the one it still holds while the move is on its way (#721), then the one toil said the move
-  // set, else left off until the next sync says it. Never the column's own word passed off as the tracker's.
-  const effective = (item: WorkItem): WorkItem => {
-    const s = shown.get(item.id);
-    return s && s.base === item.statusCategory && s.at !== item.statusCategory ? { ...item, statusCategory: s.at, status: s.pending ? item.status : (s.status ?? null) } : item;
-  };
   const movingIds = new Set([...shown].filter(([, s]) => s.pending).map(([id]) => id));
   // Whether a drop makes the move, before it is tried: the person's setting, and a view that has a server to ask and isn't the sample.
   const canApply = Boolean(classifyApi?.moveItem) && !classifyApi?.movesDisabled;
@@ -676,7 +689,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
    * Makes the move through the server and toil: the card is in its new column at once, and goes back if toil refuses. What the
    * server leaves as a proposal comes back as one, with its reason; what fails is said in toil's own words and stays until dismissed.
    */
-  const apply = async (item: WorkItem, to: StatusCategory, base: StatusCategory = item.statusCategory, how: MoveOptions = {}) => {
+  const apply = async (item: WorkItem, to: StatusCategory, base: StatusCategory = item.statusCategory, how: MoveOptions & { undo?: boolean } = {}) => {
     if (!isMoveColumn(to) || !classifyApi?.moveItem) return;
     const key = shortKey(item);
     const before = shown.get(item.id);
@@ -709,6 +722,8 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
         if (to === base) unshow(item.id);
         else setShown((m) => new Map(m).set(item.id, { base, at: to, pending: false, status: out.toStatus, landedAt: new Date().toISOString() }));
         setNotice({ kind: 'moved', id: item.id, key, from: item.statusCategory, to, transition: out.transition, added: out.added === true, reopened: out.reopened === true, mayClose: out.mayClose === true });
+        // Moved into the work: where this toil project has it on, the start of its next step opens.
+        if (to === 'IN_PROGRESS' && !how.undo) setHanding(item);
         setSaid(`${out.added ? `Added ${key} to the board and moved it` : out.reopened ? `Reopened and moved ${key}` : `Moved ${key}`} to ${label(to)}${out.transition ? ` with the transition ${out.transition}` : ''}.${out.mayClose ? ` ${MAY_CLOSE}` : ''}`);
         return;
       }
@@ -754,7 +769,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
   const undoMove = (n: Extract<Notice, { kind: 'moved' }>) => {
     const item = byId.get(n.id);
     if (!item) return;
-    void apply(effective(item), n.from, item.statusCategory);
+    void apply(effective(item), n.from, item.statusCategory, { undo: true });
   };
   const dismiss = (move: Move) => setMoves((list) => list.filter((x) => x.proposal.id !== move.proposal.id));
   // Undo hands focus back to the card, which never left its column; looked for on this board only.
@@ -843,8 +858,10 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
 
   return (
     <>
-      {notice?.kind === 'blocked' && <BlockedMove toilProject={toilProject.name} title={notice.title} reason={notice.reason} next={notice.next} onDismiss={() => setNotice(null)} />}
-      {notice && notice.kind !== 'blocked' && (
+      {/* What a move did passes by itself; a move that didn't happen stays until it is dismissed. */}
+      {notice && <Passing message={notice} stays={notice.kind !== 'moved'} onGone={() => setNotice(null)}>
+      {notice.kind === 'blocked' && <BlockedMove toilProject={toilProject.name} title={notice.title} reason={notice.reason} next={notice.next} onDismiss={() => setNotice(null)} />}
+      {notice.kind !== 'blocked' && (
         <div className={`board-notice board-notice--${notice.kind}`} role={notice.kind === 'failed' || notice.kind === 'changed' ? 'alert' : 'status'} data-board-notice={notice.kind}>
           {notice.kind === 'moved' ? (
             <p>
@@ -874,6 +891,8 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
           </Button>
         </div>
       )}
+      </Passing>}
+      {handing && <HandOver item={handing} onClose={handed} />}
       <DndContext
         sensors={sensors}
         collisionDetection={dropTarget}

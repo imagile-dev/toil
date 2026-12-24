@@ -5,7 +5,9 @@
  * src/ambient/Ambient.tsx, checks). A theme supplies a `Preset`: how many
  * particles, where each starts, how it moves and what it looks like. Each
  * sprite is painted once into a small offscreen canvas and stamped from then
- * on, so a frame is a clear and a few dozen `drawImage` calls.
+ * on, so a frame is a clear and a few dozen `drawImage` calls. None is drawn on
+ * or beside the page's words: much of a page's text stands straight on the
+ * ground, and a leaf behind a date reads as a mark on the date.
  * Throughput is capped at thirty frames a second, in line with the frame budget.
  */
 
@@ -55,6 +57,11 @@ const FRAME_MS = 1000 / 30;
 /** Past this, a frame is treated as a stall (a background tab, a debugger) rather than a jump. */
 const MAX_DT = 0.1;
 const MAX_DPR = 1.5;
+/** How often the words are looked for again, in seconds: a page fills in, folds and opens without telling anyone. */
+const LOOK_EVERY = 0.5;
+/** How long after the last scroll the particles come back, and how long they take over it. */
+const SETTLE = 0.2;
+const RETURN = 0.6;
 
 export function particleCount(preset: Preset, w: number, h: number): number {
   return Math.max(0, Math.min(preset.max, Math.round((preset.density * w * h) / 100_000)));
@@ -117,6 +124,15 @@ export function startParticles(canvas: HTMLCanvasElement, preset: Preset, scheme
     fill(preset, particles, view, rand);
   };
 
+  let words: Box[] = [];
+  let looked = -Infinity;
+  // While the page scrolls its words run past where the particles are, so there are none until it stops.
+  let scrolled = -Infinity;
+  const onScroll = () => {
+    scrolled = view.t;
+    looked = -Infinity;
+  };
+
   // Each frame books the next one a frame-length later and only then asks for
   // an animation frame, so the page wakes 30 times a second, not at the
   // display's refresh rate with most wakes skipped.
@@ -132,8 +148,15 @@ export function startParticles(canvas: HTMLCanvasElement, preset: Preset, scheme
     stepAll(preset, particles, dt, view, rand);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, view.w, view.h);
+    const back = Math.min(1, (view.t - scrolled - SETTLE) / RETURN);
+    if (back > 0 && view.t - looked >= LOOK_EVERY) {
+      words = wordsOnScreen();
+      looked = view.t;
+    }
     for (const p of particles) {
-      const a = preset.alpha(p, view);
+      const faint = back > 0 ? back * preset.alpha(p, view) : 0;
+      if (faint <= 0.004) continue;
+      const a = faint * clearance(words, p);
       if (a <= 0.004) continue;
       ctx.globalAlpha = Math.min(1, a);
       preset.draw(ctx, p, sprites, view);
@@ -164,11 +187,14 @@ export function startParticles(canvas: HTMLCanvasElement, preset: Preset, scheme
 
   resize();
   window.addEventListener('resize', resize);
+  // Captured, since a panel's own scroll doesn't bubble.
+  window.addEventListener('scroll', onScroll, { capture: true, passive: true });
   document.addEventListener('visibilitychange', onVisibility);
   run();
   return () => {
     pause();
     window.removeEventListener('resize', resize);
+    window.removeEventListener('scroll', onScroll, { capture: true });
     document.removeEventListener('visibilitychange', onVisibility);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -180,6 +206,43 @@ export function lifeFade(p: Particle, edge = 0.2): number {
   const f = p.age / p.life;
   if (f <= 0 || f >= 1) return 0;
   return Math.min(1, f / edge, (1 - f) / edge);
+}
+
+/** A box in the window's pixels. */
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** A particle is gone this close to a word, and whole again this much further off. */
+const GAP = 6;
+const FADE = 26;
+
+/** How much of a particle shows, 0 to 1, for how near its edge is to the nearest of the page's words. */
+export function clearance(words: readonly Box[], p: Pick<Particle, 'x' | 'y' | 'size'>): number {
+  let near = GAP + FADE;
+  for (const b of words) {
+    const d = Math.hypot(Math.max(b.left - p.x, 0, p.x - b.right), Math.max(b.top - p.y, 0, p.y - b.bottom)) - p.size / 2;
+    if (d < near) near = d;
+    if (near <= GAP) return 0;
+  }
+  return (near - GAP) / FADE;
+}
+
+/** Where every line of text in the window is now. */
+export function wordsOnScreen(): Box[] {
+  const boxes: Box[] = [];
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+    if (!n.nodeValue?.trim()) continue;
+    range.selectNodeContents(n);
+    // jsdom lays nothing out, and has no such method to say so.
+    for (const b of range.getClientRects?.() ?? []) if (b.width > 1 && b.bottom > 0 && b.top < window.innerHeight) boxes.push(b);
+  }
+  return boxes;
 }
 
 /** A soft round glow in one colour (`"r, g, b"`): a bright core fading to the same colour, transparent, at the edge. */

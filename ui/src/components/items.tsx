@@ -251,11 +251,15 @@ export function TicketChip({ id, detail = false }: { id: string; detail?: boolea
     // In running text a citation reads as a link: a short source name, the key and a cut title. The status, the full
     // title and the source are in the tooltip (hover or focus) and in the name a screen reader reads.
     const short = item ? `${sourceShort(item.source.area)} ${shortKey(item)}` : key;
+    const shown = cut(title);
     return (
       <TooltipTrigger delay={300} closeDelay={150}>
         <Link className="cite-link" href={href} data-cite={id}>
-          {short} {cut(title)}
-          <span className="sr-only">, {status}</span>
+          {short} {shown}
+          {/* After the words on screen, never instead of them, so what is read out holds what is seen (WCAG 2.5.3). */}
+          <span className="sr-only">
+            {shown === title ? '' : `, in full: ${title}`}, {status}
+          </span>
         </Link>
         <Tooltip className="cite-tooltip" offset={6}>
           <strong className="cite-tooltip__title">

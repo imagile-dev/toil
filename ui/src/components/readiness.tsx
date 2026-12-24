@@ -24,17 +24,41 @@ import { Help, InfoTip } from './help.tsx';
 import { SummaryChevron, DisclosureBody } from './disclosure.tsx';
 import { Cited } from './items.tsx';
 import { SourceTip } from './bits.tsx';
-import { Card } from './layout.tsx';
 import { CheckIcon, CloseIcon, WarningIcon } from './icons.tsx';
+import { LiveIcon } from '../live-icons/LiveIcon.tsx';
+import type { Icon3D } from '../live-icons/moves.ts';
 import '../views/readiness.css';
 
 // A rule nobody judged is a dash, never a tick: unknown is not a pass (principle 12). Unsure is a question, and doesn't apply a plain circle.
 const MARK: Record<Row['state'], ReactNode> = { pass: <CheckIcon size={14} />, thin: <WarningIcon size={14} />, fail: <CloseIcon size={14} />, skipped: '–', unsure: '?', na: '○' };
-const STATE_WORD: Record<Row['state'], string> = { pass: 'Passes', thin: 'Thin', fail: 'Fails', skipped: 'Not checked', unsure: 'Unsure', na: "Doesn't apply" };
+const STATE_WORD: Record<Row['state'], string> = { pass: 'OK', thin: 'Needs more', fail: 'Blocked', skipped: 'Not checked', unsure: 'Unsure', na: "Doesn't apply" };
+
+/** The two checks whose names are toil's own, in everyday words; the precise one is a hover away (principle 11). */
+const PLAIN_CHECK: Partial<Record<Row['check'], string>> = { done: 'Can be finished', scope: 'Has a place to work' };
+export const checkName = (r: Pick<Row, 'check' | 'label'>): string => PLAIN_CHECK[r.check] ?? r.label;
+
+/**
+ * How a check stands, in the two or three words its line has room for. "Not sure" is for what no sync has settled, so a
+ * way to Done nobody has seen yet is never said to be missing (principle 12).
+ */
+function stateWord(r: Row): string {
+  if (r.state === 'thin') {
+    if (r.check === 'done' || r.check === 'blockers') return 'Not sure';
+    if (r.check === 'acceptance' || r.reason.startsWith('No description')) return 'Missing';
+    if (r.check === 'description') return 'Too short';
+    if (r.check === 'scope') return 'No repository';
+  }
+  if (r.state === 'fail') {
+    if (r.check === 'done') return r.reason.startsWith('Already done') ? 'Already done' : 'No';
+    if (r.check === 'scope') return 'Outside this Toil project';
+  }
+  return STATE_WORD[r.state];
+}
 // A ticket rule says the agent's own word (met, missed, unsure, doesn't apply), or "not judged yet"; its state underneath decides the verdict.
 const RULE_WORD: Record<Row['state'], string> = { pass: JUDGEMENT_WORD.met, thin: JUDGEMENT_WORD.missed, fail: 'Fails', skipped: 'Not judged yet', unsure: JUDGEMENT_WORD.unsure, na: JUDGEMENT_WORD.na };
 
 // Rules not read yet is unknown, not a pass or a miss, so its mark is the dash (principle 12).
+const VERDICT_PICTURE: Record<Verdict, Icon3D> = { ready: 'ready', thin: 'risk', blocked: 'blocked', unread: 'rules' };
 const VERDICT_MARK: Record<Verdict, ReactNode> = { ready: <CheckIcon size={14} />, thin: <WarningIcon size={14} />, blocked: <CloseIcon size={14} />, unread: '–' };
 
 /** The verdict as a chip: a mark and a word, so it reads the same in a theme whose colours don't tell the three apart. */
@@ -62,18 +86,32 @@ export function VerdictText({ verdict }: { verdict: Verdict }) {
   );
 }
 
-/** One row: its state in words as well as a mark, its reason, and where it came from. */
-function RowLine({ r, blockedAbove = false }: { r: Row; blockedAbove?: boolean }) {
+/**
+ * One check on one line: its mark, its name and how it stands, which is all most people need of it. The sentence and where
+ * it was read are one press in. `open` is for a check a person has just asked about: the answer is what they pressed for.
+ */
+function RowLine({ r, blockedAbove = false, open = false }: { r: Row; blockedAbove?: boolean; open?: boolean }) {
   // The item page names what blocks it under the title (#657), so its blockers row points there rather than naming it again.
-  const reason = blockedAbove && r.check === 'blockers' && r.state === 'fail' ? 'what blocks it, named at the top, isn\u2019t done.' : plainReason(r.reason);
+  const reason = blockedAbove && r.check === 'blockers' && r.state === 'fail' ? 'What blocks it, named at the top, isn\u2019t done.' : plainReason(r.reason);
   return (
-    <li className={`readiness-row readiness-row--${r.state}`}>
-      <span className="readiness-mark" aria-hidden="true">
-        {MARK[r.state]}
-      </span>
-      <span>
-        <strong>{r.label}</strong> <span className="readiness-state">{STATE_WORD[r.state]}</span>: <Cited text={reason} /> <SourceTip source={r.source} />
-      </span>
+    <li className={`readiness-row readiness-row--${r.state}`} data-check={r.check}>
+      <details {...(open ? { open: true } : {})}>
+        <summary>
+          <SummaryChevron />
+          <span className="readiness-mark" aria-hidden="true">
+            {MARK[r.state]}
+          </span>
+          <span className="readiness-row__name" title={checkName(r) === r.label ? undefined : r.label}>
+            {checkName(r)}
+          </span>{' '}
+          <span className="readiness-state">{stateWord(r)}</span>
+        </summary>
+        <div className="readiness-row__body">
+          <p>
+            <Cited text={reason} /> <SourceTip source={r.source} />
+          </p>
+        </div>
+      </details>
     </li>
   );
 }
@@ -82,11 +120,11 @@ function RowLine({ r, blockedAbove = false }: { r: Row; blockedAbove?: boolean }
 const NO_EVIDENCE = "The AI agent said this rule doesn't apply, but gave no evidence for it (a quote from the item, or its type or a label), so it counts as not known for readiness.";
 
 /**
- * A ticket rule's row: the agent's own word and reason, labelled as its
- * reading with which agent and when (principle 4, never drawn like a
- * deterministic result), a short tag when Toil UI changed or discounted what it
- * said, and one press in the quote it rested on, the full sentence behind the
- * tag and the rule set it came from. Fix with AI agent sits at the row's end
+ * A ticket rule's row: the agent's own word under a heading that says whose
+ * reading it is (principle 4, never drawn like a deterministic result), a
+ * short tag when Toil UI changed or discounted what it said, and one press in
+ * the reason, which agent and when, the quote it rested on, the full sentence
+ * behind the tag and the rule set it came from. Fix with AI agent sits at the row's end
  * when it was judged missed and its standard has no "Fix all". A rule not
  * judged yet is a dash, "Not judged yet".
  */
@@ -98,46 +136,45 @@ function RuleRowLine({ r, action }: { r: Row; action?: ReactNode }) {
   const word = r.check === 'rules' ? r.reason.replace(/\.$/, '') : r.judged ? JUDGEMENT_WORD[r.judged.verdict] : RULE_WORD[r.state];
   return (
     <li className={`readiness-row readiness-row--rule readiness-row--${r.state}`} data-rule-state={r.judged?.verdict ?? (r.check === 'rules' ? 'unread' : 'unjudged')}>
-      <span className="readiness-mark" aria-hidden="true">
-        {MARK[r.state]}
-      </span>
       <details className="readiness-row__more">
         <summary>
           <SummaryChevron />
-          <span>
-            <strong>{r.label}</strong> <span className="readiness-state">{word}</span>
-            {label && (
-              <>
-                : <Cited text={label} />
-              </>
-            )}
-            {r.judged && (
-              <span className="note readiness-row__by" data-judged-by="">
-                {' '}
-                ({r.judged.by}'s reading, {dateTime(r.judged.at)})
-              </span>
-            )}
-            {tag && (
-              <>
-                {' '}
-                <span className="rule-badge readiness-row__tag" data-rule-tag="">
-                  {tag}
-                </span>
-              </>
-            )}
+          <span className="readiness-mark" aria-hidden="true">
+            {MARK[r.state]}
           </span>
+          <span className="readiness-row__name">{r.label}</span> <span className="readiness-state">{word}</span>
+          {tag && (
+            <>
+              {' '}
+              <span className="rule-badge readiness-row__tag" data-rule-tag="">
+                {tag}
+              </span>
+            </>
+          )}
         </summary>
-        {r.judged?.quote && (
-          <blockquote className="readiness-row__quote" data-rule-quote="">
-            “{r.judged.quote}”
-          </blockquote>
-        )}
-        {note && (
-          <p className="note readiness-row__note" role="note" data-rule-note="">
-            {note}
-          </p>
-        )}
-        {r.rule && <p className="field">From {standardTitle(r.rule.standard)}</p>}
+        <div className="readiness-row__body">
+          {label && (
+            <p>
+              <Cited text={label} />
+            </p>
+          )}
+          {r.judged?.quote && (
+            <blockquote className="readiness-row__quote" data-rule-quote="">
+              “{r.judged.quote}”
+            </blockquote>
+          )}
+          {note && (
+            <p className="note readiness-row__note" role="note" data-rule-note="">
+              {note}
+            </p>
+          )}
+          {r.judged && (
+            <p className="note readiness-row__by" data-judged-by="">
+              {r.judged.by}'s reading, {dateTime(r.judged.at)}
+            </p>
+          )}
+          {r.rule && <p className="field">From {standardTitle(r.rule.standard)}</p>}
+        </div>
       </details>
       {action && <span className="readiness-row__action">{action}</span>}
     </li>
@@ -171,7 +208,7 @@ function byStandard(rows: Row[]): Array<{ standard: string; rows: Row[] }> {
  * (`refine`), the rows offer no fix of their own: it would ask for part of
  * the same rewrite.
  */
-export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false, refine = false }: { readiness: Readiness; item?: Pick<WorkItem, 'id' | 'title' | 'source'>; ruleText?: (standard: string, rule: string) => string | null; blockedAbove?: boolean; refine?: boolean }) {
+export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false, refine = false, asked = null }: { readiness: Readiness; /** The check a person has just asked its tracker about. */ asked?: Row['check'] | null; item?: Pick<WorkItem, 'id' | 'title' | 'source'>; ruleText?: (standard: string, rule: string) => string | null; blockedAbove?: boolean; refine?: boolean }) {
   const fixed = readiness.rows.filter((r) => !isRuleRow(r));
   const rules = readiness.rows.filter(isRuleRow);
   const toFix = (r: Row): RuleToFix => ({ ...r.rule!, name: r.label, text: ruleText?.(r.rule!.standard, r.rule!.rule) ?? null, reason: r.reason });
@@ -183,19 +220,24 @@ export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false,
     <>
       {/* What fails or is thin stays open; what passes folds to one line, "4 checks pass", opened on a press (#657). */}
       {fixed.some((r) => r.state !== 'pass') && (
-        <ul className="rows readiness-rows">
+        <ul className="readiness-rows">
           {fixed
             .filter((r) => r.state !== 'pass')
             .map((r) => (
-              <RowLine key={r.check} r={r} blockedAbove={blockedAbove} />
+              <RowLine key={r.check === asked ? `${r.check}-asked` : r.check} r={r} blockedAbove={blockedAbove} open={r.check === asked} />
             ))}
         </ul>
       )}
-      <Passing rows={fixed.filter((r) => r.state === 'pass')} />
+      <Passing rows={fixed.filter((r) => r.state === 'pass')} asked={asked} />
       {rules.length > 0 && (
         <section className="readiness-rules-group" aria-labelledby="readiness-rules-head">
           <h3 className="readiness-subhead" id="readiness-rules-head">
             Ticket rules <Help topic="ticket-rules" />
+            {rules.some((r) => r.judged) && (
+              <span className="rule-badge" data-rules-by="">
+                AI agent's reading
+              </span>
+            )}
           </h3>
           <div data-rule-rows="">
             {byStandard(lead).map((g) => {
@@ -209,7 +251,7 @@ export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false,
                       <FixRuleButton item={item!} rules={missed.map(toFix)} />
                     </p>
                   )}
-                  <ul className="rows readiness-rows">
+                  <ul className="readiness-rows">
                     {g.rows.map((r) => (
                       <RuleRowLine key={r.check} r={r} {...(item && !refine && !all && missedRule(r) ? { action: <FixRuleButton item={item} rules={[toFix(r)]} /> } : {})} />
                     ))}
@@ -225,7 +267,7 @@ export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false,
                   {foldedLine(rest)}
                 </summary>
                 <DisclosureBody>
-                  <ul className="rows readiness-rows">
+                  <ul className="readiness-rows">
                     {rest.map((r) => (
                       <RuleRowLine key={r.check} r={r} />
                     ))}
@@ -249,18 +291,27 @@ function foldedLine(rows: Row[]): string {
 }
 
 /** The checks that pass, folded behind one line that counts them. */
-function Passing({ rows }: { rows: Row[] }) {
+function Passing({ rows, asked }: { rows: Row[]; asked: Row['check'] | null }) {
   if (!rows.length) return null;
+  // A check a person asked about and that came back fine is still their answer, so the fold it lands in opens with it.
+  const open = rows.some((r) => r.check === asked);
   return (
-    <details className="readiness-passing" data-passing="">
+    <details key={String(open)} className="readiness-passing" data-passing="" {...(open ? { open: true } : {})}>
       <summary className="btn btn--quiet btn--sm">
         <SummaryChevron />
+        <span className="readiness-passing__marks" aria-hidden="true">
+          {rows.map((r) => (
+            <span key={r.check} className="readiness-mark">
+              <CheckIcon size={11} />
+            </span>
+          ))}
+        </span>
         {rows.length === 1 ? '1 check passes' : `${rows.length} checks pass`}
       </summary>
       <DisclosureBody>
-        <ul className="rows readiness-rows">
+        <ul className="readiness-rows">
           {rows.map((r) => (
-            <RowLine key={r.check} r={r} />
+            <RowLine key={r.check} r={r} open={r.check === asked} />
           ))}
         </ul>
       </DisclosureBody>
@@ -291,7 +342,7 @@ export function WhyNot({ readiness, first }: { readiness: Readiness; first?: (r:
     <ul className="why-not">
       {whyRows(readiness, first).map((r) => (
         <li key={r.check} title={hoverText(r.reason, byId)}>
-          <strong>{r.label}:</strong>{' '}
+          <strong>{checkName(r)}:</strong>{' '}
           {r.judged ? (
             <>
               <span className="readiness-state">{JUDGEMENT_WORD[r.judged.verdict]}</span>
@@ -326,11 +377,12 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
   const [live, setLive] = useState<{ result: LiveWorkflow; at: string } | null>(null);
   const [reading, setReading] = useState(false);
   const r = readiness({ item, settings, byId, ...(live ? { live: live.result } : {}) });
-  const read = item.statusCategory === 'DONE' ? null : workflowRead(item);
+  const done = item.statusCategory === 'DONE';
+  const read = done ? null : workflowRead(item);
   // Needs more detail, or its rules aren't known yet: Refine checks the rules first, so one button covers both (the maintainer's call, 2026-12-15).
   // Its dialog is held here, so a Refine that finds the item Ready can say so after the verdict above it turns Ready.
   const [refining, setRefining] = useState(false);
-  const refine = ((r.verdict === 'thin' || r.verdict === 'unread') && item.statusCategory !== 'DONE' && Boolean(assignments)) || refining;
+  const refine = ((r.verdict === 'thin' || r.verdict === 'unread') && !done && Boolean(assignments)) || refining;
   const check = async () => {
     if (!execute || !read) return;
     setReading(true);
@@ -338,34 +390,44 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
     setLive({ result: liveWorkflow(item, read.command, env.ok ? env.data : null, env.ok ? undefined : `${env.error.message}${env.error.fix ? ` ${env.error.fix}` : ''}`), at: new Date().toISOString() });
     setReading(false);
   };
+  // The workflow is worth asking about only while the last sync doesn't settle whether the item can be finished.
+  const asks = read && execute && (live !== null || reading || r.rows.some((x) => x.check === 'done' && x.state !== 'pass'));
+  const source = sourceLabel(item.source.area);
   return (
-    <Card as="section" className="panel readiness-panel" aria-labelledby="readiness">
+    <section className="item-section readiness-panel" aria-labelledby="readiness">
       <h2>
-        <span id="readiness">Ready for an agent?</span> <Help topic="readiness-checks" {...(read && execute ? { note: 'Check the workflow live asks the tracker once, changing nothing.' } : {})} />
+        <span id="readiness">Ready for an agent?</span> <Help topic="readiness-checks" {...(asks ? { note: `Ask ${source} now reads this item's workflow once, to see whether it can reach Done. It changes nothing.` } : {})} />
       </h2>
-      <p className="readiness-verdict">
+      <div className="readiness-verdict" data-icon-host="">
+        <LiveIcon name={done ? 'clear' : VERDICT_PICTURE[r.verdict]} size={72} />
         {/* What the verdict means for starting it is an explanation, so it sits in the chip's (i), not on the page (#657). */}
-        <VerdictChip verdict={r.verdict} />{' '}
-        <InfoTip label={VERDICT_PLAIN[r.verdict]} tip={MEANING[r.verdict]} triggerProps={{ 'data-verdict-help': r.verdict }}>
-          <p>{MEANING[r.verdict]}</p>
-        </InfoTip>
+        <span className="readiness-verdict__words">
+          {/* Finished work isn't blocked: the gate only knows that it can't be started. */}
+          {done ? (
+            <span className="verdict verdict--ready" data-verdict-done="">
+              <span aria-hidden="true"><CheckIcon size={14} /></span> Already done
+            </span>
+          ) : (
+            <>
+              <VerdictChip verdict={r.verdict} />{' '}
+              <InfoTip label={VERDICT_PLAIN[r.verdict]} tip={MEANING[r.verdict]} triggerProps={{ 'data-verdict-help': r.verdict }}>
+                <p>{MEANING[r.verdict]}</p>
+              </InfoTip>
+            </>
+          )}
+        </span>
         {/* Needs more detail, or not known yet: the one thing to do about it, beside the verdict that says so. */}
-        {refine && (
-          <>
-            {' '}
-            <RefineButton item={item} primary open={refining} onOpenChange={setRefining} />
-          </>
-        )}
-      </p>
-      <ReadinessRows readiness={r} item={item} ruleText={ruleText} blockedAbove={blockedAbove} refine={refine} />
-      {read && execute && (
+        {refine && <RefineButton item={item} open={refining} onOpenChange={setRefining} />}
+      </div>
+      <ReadinessRows readiness={r} item={item} ruleText={ruleText} blockedAbove={blockedAbove} refine={refine} asked={live ? 'done' : null} />
+      {asks && (
         <p className="readiness-live">
           <Button className="btn btn--sm" onPress={check} isDisabled={reading}>
-            {reading ? 'Reading the workflow…' : live ? 'Read the workflow again' : 'Check the workflow live'}
+            {reading ? 'Reading the workflow…' : `Ask ${source} ${live ? 'again' : 'now'}`}
           </Button>{' '}
-          {/* What the live read was is the result's source, so it stays in view once there is one (principle 4); before then the (i) explains the button. */}
+          {/* What the button settles, then what the read was: the result's source stays in view once there is one (principle 4). */}
           <span className="field" aria-live="polite">
-            {live ? `Read live ${dateTime(live.at)} with toil ${read.command}.` : ''}
+            {live ? `Read live ${dateTime(live.at)} with toil ${read.command}.` : `Whether it can reach Done: one read of its workflow in ${source}.`}
           </span>
         </p>
       )}
@@ -374,6 +436,6 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
           {n}
         </p>
       ))}
-    </Card>
+    </section>
   );
 }

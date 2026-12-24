@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { alignmentProblems, cssProblems, fileProblems, lexiconProblems, manifestProblems, momentsProblems, thinkingProblems, voiceProblems } from './theme-rules.ts';
+import { alignmentProblems, contrast, cssProblems, fileProblems, lexiconProblems, manifestProblems, momentsProblems, thinkingProblems, voiceProblems } from './theme-rules.ts';
 import { rolled } from '../src/model/alignment.ts';
 import { initialChoice } from '../src/theme-choice.ts';
 import { FLAVOUR_KEYS, STANDARD, commandsIn, wordFor } from '../src/wording.ts';
@@ -35,20 +35,6 @@ function withoutMotionBlocks(css: string): string {
   }
   // Keyframes describe motion but play only when an animation inside those blocks names them.
   return out.replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
-}
-
-/** WCAG 2.2 relative luminance and contrast ratio. */
-function luminance(hex: string): number {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
-    const s = c / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-}
-export function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi! + 0.05) / (lo! + 0.05);
 }
 
 /** Text on the backgrounds it appears on: 4.5:1 for body text (AA). */
@@ -91,10 +77,16 @@ describe.each(THEMES.map((t) => [t.name, t] as const))('the %s theme', (name, th
     for (const m of css.matchAll(/url\("\.\/([^"]+)"\)/g)) expect(Object.values(theme.assets), m[1]).toContain(m[1]);
   });
 
-  it('keeps its art small: 64 KB a file, 320 KB in all, its moments included (#419)', () => {
-    const sizes = Object.values(theme.assets).map((path) => statSync(join(themesDir, name, path)).size);
-    for (const size of sizes) expect(size).toBeLessThanOrEqual(64 * 1024);
-    expect(sizes.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(320 * 1024);
+  it('keeps its art small (#419, #697): 64 KB a flat file and 320 KB of them, 76 KB a 3D picture and 1,024 KB of them, 136 KB for the crew sheet, 416 KB of icon models and 256 KB of rides', () => {
+    const sizes = Object.values(theme.assets).map((path) => ({ path, size: statSync(join(themesDir, name, path)).size }));
+    const kinds = { models: { each: 416, all: 416 }, rides: { each: 256, all: 256 }, pictures: { each: 76, all: 1024 }, rounds: { each: 136, all: 136 }, flat: { each: 64, all: 320 } };
+    const kindOf = (path: string) => (path.endsWith('rides.bin') ? 'rides' : path.endsWith('.bin') ? 'models' : path.endsWith('crew-rounds.webp') ? 'rounds' : path.startsWith('assets/3d/') ? 'pictures' : 'flat');
+    const sums = { models: 0, rides: 0, pictures: 0, rounds: 0, flat: 0 };
+    for (const { path, size } of sizes) {
+      expect(size, path).toBeLessThanOrEqual(kinds[kindOf(path)].each * 1024);
+      sums[kindOf(path)] += size;
+    }
+    for (const kind of ['models', 'rides', 'pictures', 'rounds', 'flat'] as const) expect(sums[kind], kind).toBeLessThanOrEqual(kinds[kind].all * 1024);
   });
 
   it('moves only when motion is welcome, and plays no sound by default', () => {
@@ -301,7 +293,8 @@ describe('theme moments in theme.json (#419)', () => {
     expect(m.loader?.art.art).toBe('d20');
     expect(m.loader?.loop).toBe('tumble');
     expect(m.events?.['build-passed']?.art).toBe('d20');
-    expect(Object.values(realm.assets).filter((path) => /d20/i.test(path))).toEqual(['assets/d20.svg']);
+    expect(Object.values(realm.assets).filter((path) => /d20/i.test(path))).toEqual(['assets/3d/event-d20.webp', 'assets/3d/event-d20-blank.webp']); // the die, and the same die with room for the sprint's day
+    expect(realm.assets.d20).toBe('assets/3d/event-d20.webp');
     expect(m.events?.['build-passed']?.label).toBe(realm.terms?.passed);
     expect(m.events?.['build-failed']?.label).toBe(realm.terms?.failed);
   });
@@ -358,7 +351,7 @@ function steppedFlashRates(css: string): Array<{ name: string; perSecond: number
 describe("Sprawl's glitches (#437)", () => {
   it('flash no more than three times a second, the limit WCAG 2.3.1 sets', () => {
     const rates = steppedFlashRates(readFileSync(join(themesDir, 'sprawl', 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''));
-    expect(rates.map((r) => r.name)).toEqual(expect.arrayContaining(['sprawl-boot', 'sprawl-readout', 'sprawl-flicker', 'sprawl-blink']));
+    expect(rates.map((r) => r.name)).toEqual(expect.arrayContaining(['sprawl-readout', 'sprawl-blink']));
     for (const r of rates) expect(r.perSecond, r.name).toBeLessThanOrEqual(3);
   });
 

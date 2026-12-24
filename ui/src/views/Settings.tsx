@@ -12,9 +12,14 @@
  * approved.
  */
 
+import { useEffect, useRef } from 'react';
+import { useTabInk } from '../motion.ts';
+import { LiveIcon } from '../live-icons/LiveIcon.tsx';
+import type { Icon3D } from '../live-icons/moves.ts';
 import type { SettingsPage } from '../App.tsx';
 import { AgentSettingsPanel, AgentSettingsPreview, type AgentSettingsPanelProps } from '../agent-settings.tsx';
 import type { ConfigApi } from '../config.ts';
+import { Failed } from '../components/empty.tsx';
 import { Scroller } from '../components/layout.tsx';
 import './settings.css';
 import { Connections } from './settings/Connections.tsx';
@@ -40,6 +45,9 @@ import type { AssignmentsApi } from '../assign/model.ts';
 export const ADD_CONNECTION_HREF = '#/settings/connections/+add';
 export const CREATE_TOIL_PROJECT_HREF = '#/new-project';
 
+/** Each page's 3D icon, in a theme that has them (#697). */
+const PAGE_ART: Record<SettingsPage, Icon3D> = { general: 'bell', connections: 'plug', projects: 'projects', rules: 'rules', appearance: 'paint', agent: 'agent' };
+
 export const SETTINGS_PAGES: Array<{ page: SettingsPage; label: string; plain?: { label: string } }> = [
   { page: 'general', label: 'General' },
   { page: 'connections', label: 'Connections', plain: { label: 'Connections' } },
@@ -52,6 +60,22 @@ export const SETTINGS_PAGES: Array<{ page: SettingsPage; label: string; plain?: 
 export function Settings({ page, at = [], config, agent, modelUsage = null, cache, classify, loadItems, assignments = null }: { page: SettingsPage; at?: string[]; config: ConfigApi | null; agent?: AgentSettingsPanelProps; modelUsage?: ModelUsageApi | null; cache?: CacheControl; classify?: ClassifyApi | undefined; loadItems?: ((toilProject: string) => Promise<WorkItem[]>) | undefined; /** A toil project's agent settings (#697) are Toil UI's own, read and saved through the assignments API. */ assignments?: AssignmentsApi | null }) {
   const form = at[0] === '+add' || at[0] === '+new';
   const plain = usePlain();
+  // On a narrow screen the tabs scroll sideways, so the open one is brought into view: only sideways, never the page.
+  const tabs = useRef<HTMLElement>(null);
+  const row = useRef<HTMLUListElement>(null);
+  useTabInk(row, page);
+  useEffect(() => {
+    const show = () => {
+      const tab = tabs.current?.querySelector<HTMLElement>('[aria-current="page"]');
+      const scroller = tab?.closest<HTMLElement>('[data-scroller]');
+      if (!tab || !scroller) return;
+      const [t, s] = [tab.getBoundingClientRect(), scroller.getBoundingClientRect()];
+      scroller.scrollLeft += t.left + t.width / 2 - (s.left + s.width / 2);
+    };
+    show();
+    // Once more when the theme's font is in, which makes every tab a little wider.
+    void document.fonts?.ready.then(show);
+  }, [page]);
   const shown = (p: (typeof SETTINGS_PAGES)[number]) => ({ label: plain.on && p.plain ? p.plain.label : p.label });
   return (
     <>
@@ -64,13 +88,14 @@ export function Settings({ page, at = [], config, agent, modelUsage = null, cach
           </span>
         </div>
       </div>
-      {/* One line at any width (#657): on a phone the tabs scroll sideways inside a declared scroller, with its cue. */}
-      <nav className="subnav" aria-label="Settings pages">
-        <Scroller label="Settings tabs">
-        <ul>
+      {/* One line at any width (#657): where they don't fit, the row stops at whole tabs with an arrow at each edge that has more. */}
+      <nav className="subnav" aria-label="Settings pages" ref={tabs}>
+        <Scroller label="Settings tabs" tabs>
+        <ul ref={row} data-tab-ink="">
           {SETTINGS_PAGES.map((p) => (
             <li key={p.page}>
-              <a href={`#/settings/${p.page}`} aria-current={p.page === page ? 'page' : undefined} title={plain.on && p.plain && p.plain.label !== p.label ? plain.title(p.label) : undefined}>
+              <a className="subnav__tab" href={`#/settings/${p.page}`} aria-current={p.page === page ? 'page' : undefined} title={plain.on && p.plain && p.plain.label !== p.label ? plain.title(p.label) : undefined}>
+                <LiveIcon name={PAGE_ART[p.page]} size={28} on={p.page === page} className="tab-art" />
                 {shown(p).label}
               </a>
             </li>
@@ -83,8 +108,8 @@ export function Settings({ page, at = [], config, agent, modelUsage = null, cach
           <strong>Changes are turned off.</strong> {config.disabled}
         </p>
       )}
-      {/* Each setting is a heading and space on the page, not a box inside it (DESIGN.md: never a box around a box, settings.css). */}
-      <div className="settings-body" data-settings-body="">
+      {/* One card per subject, two across where there is room (settings.css): the page itself is no box, so no card is a box in a box. */}
+      <div className="settings-body" data-settings-body="" data-page={page}>
       {page === 'appearance' ? (
         <>
           <ThemeSetting />
@@ -103,7 +128,7 @@ export function Settings({ page, at = [], config, agent, modelUsage = null, cach
           <Advanced config={config} cache={cache} modelUsage={modelUsage} usage={at[0] === 'usage' ? (at[1] === 'rates' ? 'rates' : 'open') : null} />
         </>
       ) : !config ? (
-        <p className="failure">This app can't change settings here, so there is nothing to show.</p>
+        <Failed message="This app can't change settings here, so there is nothing to show." fix="Open Toil UI from the computer it runs on to change them." />
       ) : page === 'connections' ? (
         <Connections config={config} {...(form ? { toForm: true } : at[0] ? { at: at[0] } : {})} />
       ) : page === 'rules' ? (

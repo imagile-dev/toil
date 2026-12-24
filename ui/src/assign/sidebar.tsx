@@ -9,22 +9,22 @@
 
 import { useState } from 'react';
 import { Button } from 'react-aria-components';
+import { CrewMember } from '../components/crew.tsx';
 import { NavButton } from '../components/nav-button.tsx';
 import { Help } from '../components/help.tsx';
-import { StaleNote } from '../components/stale.tsx';
 import { usePlain } from '../plain-words.ts';
 import { useChatScope, type Turn } from '../components/ask.tsx';
 import { useData } from '../data.ts';
 import { analysesHref, analysisHref, boardHref, dateTime, shortKey } from '../format.ts';
-import { changesItem, pending, renewRefusal, rewriteWaits, type Assignment } from './model.ts';
+import { ADAPTER_NAME, pending, renewRefusal, storyWaits, type Assignment } from './model.ts';
 import { Limits, RenewAll, StateChip, assignmentHref, useAssignments } from './views.tsx';
-import { stepLabel } from './card.ts';
+import { WORDS, stepLabel } from './card.ts';
 import './assign.css';
 import { AgentMark } from '../components/agent-mark.tsx';
+import { homeText } from '../home-path.ts';
 
 type Group = 'needs-you' | 'working' | 'stale' | 'earlier';
-const GROUP_LABEL: Record<Group, string> = { 'needs-you': 'Needs you', working: 'Working', stale: 'Stale', earlier: 'Earlier' };
-const PLAIN_GROUP_LABEL: Record<Group, string> = { ...GROUP_LABEL, stale: 'Out of date' };
+const GROUP_LABEL: Record<Group, string> = { 'needs-you': 'Needs you', working: 'Working', stale: 'Worth running again', earlier: 'Earlier' };
 
 /** A run that waits for a person's Start: a renewed step that runs code, which needs its own yes to the sandbox. */
 const toStart = (a: Assignment) => a.state === 'queued' && a.waiting === 'start';
@@ -75,17 +75,16 @@ export function useAgentsSummary(): { needsYou: number } {
 
 /**
  * One assignment, small (#657): its state, the item's title as the button into the assignment's drawer, and one muted
- * line ("SCRUM-32 · Plan · 1 question"). Out of date is a chip and a Run again button; what changed is in the chip's
- * tooltip and in the drawer's Run details, never on the card. The adapter and its run time are in the drawer.
+ * line ("SCRUM-32 · Plan · 1 question"). A run worth doing again has a Run again button; why is in the panel's Run
+ * details, never on the card. Its run time is in the panel too.
  */
 function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const { byId, assignments: api } = useData();
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const noun = (n: number, one: string, many: string) => (n === 1 ? one : many);
-  // A rewrite of the item has one name on every screen, whichever step proposed it: the rewrite to apply (#709).
-  const rewrite = rewriteWaits(a);
-  const pendingN = a.proposals.filter((p) => pending(p) && !changesItem(a, p)).length;
+  // Changes that wait have one name on every screen, whichever step proposed them (#709, #697).
+  const waits = a.state === 'needs-you' && a.proposals.some(pending);
   const item = byId.get(a.item);
   const plain = usePlain();
   const line = [
@@ -96,15 +95,16 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
     a.state === 'needs-you' && a.interview && !a.interview.answers ? 'questions to answer' : '',
     // A verified change waits on the person's own press.
     branchWaits(a) === 'commit' ? 'change to commit' : branchWaits(a) === 'push' ? 'branch to push' : '',
-    a.state === 'needs-you' && rewrite ? 'rewrite to apply' : '',
-    a.state === 'needs-you' && pendingN ? `${pendingN} ${noun(pendingN, 'change', 'changes')} to apply` : '',
+    a.state === 'needs-you' && storyWaits(a) ? WORDS.toApprove.toLowerCase() : waits ? WORDS.toReview.toLowerCase() : '',
     // What a Refine couldn't settle is still unknown; nobody is being asked.
     a.state === 'needs-you' && a.questions.length ? (a.mode === 'refine' ? `${a.questions.length} still unknown` : `${a.questions.length} ${noun(a.questions.length, 'question', 'questions')}`) : '',
   ].filter(Boolean);
   const canRenew = Boolean(a.stale && api && !api.disabled && !renewRefusal(a));
   return (
     <li className="agent-card" data-card="">
-      <p className="agent-card__top">
+      <p className="agent-card__top crew-line">
+        <CrewMember adapter={a.adapter} state={a.state} size={28} />
+        <span className="agent-card__who">{a.adapter ? ADAPTER_NAME[a.adapter] : 'No AI agent chosen'}</span>
         {/* A finished Verify whose change waits on the person's press sits under Needs you, and its chip says so, not Done. */}
         {branchWaits(a) ? <span className="assign-state assign-state--needs-you">Needs you</span> : <StateChip a={a} />}
       </p>
@@ -114,42 +114,38 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       <p className="note agent-card__line">{line.join(' · ')}</p>
       {/* A failure is the one thing a card always says in full (principle 4). */}
       {a.state === 'failed' && a.stop && <p className="failure">{a.stop.message}</p>}
-      {a.stale && !a.renewedBy && (
-        <StaleNote
-          stale={a.stale}
-          {...(canRenew
-            ? {
-                action: (
-                  <Button
-                    className="btn btn--secondary btn--sm"
-                    isDisabled={busy}
-                    onPress={async () => {
-                      if (!api) return;
-                      setBusy(true);
-                      setProblem(null);
-                      try {
-                        await api.renew(a.id);
-                        onChanged();
-                      } catch (e) {
-                        setProblem(e instanceof Error ? e.message : String(e));
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                    data-run-again=""
-                  >
-                    <AgentMark />
-                    Run again<span className="sr-only"> on {a.itemTitle}</span>
-                  </Button>
-                ),
+      {/* Worth running again, but not until Toil UI itself has been restarted: the card says so where its button would be. */}
+      {a.stale?.restart && !a.renewedBy && <p className="note" data-restart-first="">Toil UI is out of date. Restart it first, then run this again.</p>}
+      {canRenew && !a.renewedBy && (
+        <p>
+          <Button
+            className="btn btn--secondary btn--sm"
+            isDisabled={busy}
+            onPress={async () => {
+              if (!api) return;
+              setBusy(true);
+              setProblem(null);
+              try {
+                await api.renew(a.id);
+                onChanged();
+              } catch (e) {
+                setProblem(e instanceof Error ? e.message : String(e));
+              } finally {
+                setBusy(false);
               }
-            : {})}
-        />
+            }}
+            data-run-again=""
+          >
+            <AgentMark />
+            {WORDS.again}
+            <span className="sr-only"> on {a.itemTitle}</span>
+          </Button>
+        </p>
       )}
       {a.renewedBy && (
         <p>
           <NavButton href={assignmentHref(a.toilProject, a.renewedBy)} kind="quiet" size="sm">
-            Renewed as a fresh run
+            Open the newer run
           </NavButton>
         </p>
       )}
@@ -226,7 +222,7 @@ export function AgentsSidebar() {
       {!api && <p className="note">{plain.text("Sending work to an agent isn't available here.")}</p>}
       {api?.disabled && <p className="note">{api.disabled}</p>}
       {error && <p className="failure">{error}</p>}
-      {list?.settings.problem && <p className="failure">{list.settings.problem}</p>}
+      {list?.settings.problem && <p className="failure">{homeText(list.settings.problem)}</p>}
       {/* Needs you: the runs that wait on you; its figure is the AI agents button's. */}
       {needing.length > 0 && (
         <section className="agents-group agents-group--needs-you" aria-labelledby="agents-needs-you" data-agents-needs-you={needing.length}>
@@ -252,7 +248,7 @@ export function AgentsSidebar() {
         items.length === 0 || g === 'needs-you' ? null : g === 'earlier' ? (
           <details key={g} className="agents-group agents-group--earlier">
             <summary>
-              {(plain.on ? PLAIN_GROUP_LABEL : GROUP_LABEL)[g]} ({items.length})
+              {GROUP_LABEL[g]} ({items.length})
             </summary>
             <ul className="agent-cards">
               {items.map((a) => (
@@ -263,7 +259,7 @@ export function AgentsSidebar() {
         ) : (
           <section key={g} className={`agents-group agents-group--${g}`} aria-labelledby={`agents-${g}`}>
             <h3 id={`agents-${g}`}>
-              {(plain.on ? PLAIN_GROUP_LABEL : GROUP_LABEL)[g]} <span className="count">{items.length}</span>
+              {GROUP_LABEL[g]} <span className="count">{items.length}</span>
             </h3>
             <ul className="agent-cards">
               {items.map((a) => (

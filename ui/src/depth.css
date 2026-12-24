@@ -1,0 +1,455 @@
+/* Depth: one light, one ground, and what stands on it, in every theme (#697).
+   The light is up and to the left. Three things catch it: a card stands on the
+   page, a button stands on a card, and a field is cut into it. So raised means
+   press, sunk means fill in, and flat means read. A panel is a heading and
+   space; only a table or a form gets a slab to sit on. Words sit on calm fills:
+   a theme's material is on the ground, at 4% contrast or less, and nowhere else.
+   Themes set the tokens; the rules under them are the same for all five.
+   Nothing here moves on its own, and a press works with motion off.
+   Elevation is granted by function, never by seniority; panels have appealed.
+
+   Brought in by views.css. Each rule starts with [data-theme], which puts it
+   over the component's own stylesheet and level with a theme's. */
+
+:root {
+  /* A hairline: what parts one surface from the next. */
+  --edge: color-mix(in srgb, var(--ink) 12%, transparent);
+  --edge-strong: color-mix(in srgb, var(--ink) 24%, transparent);
+  /* A control's border: 3:1 or better on the raised fill, the surface and the page (WCAG 1.4.11). */
+  --control-edge: color-mix(in srgb, var(--muted) 58%, var(--raised));
+  /* The side of a solid thing, below its face. */
+  --under: color-mix(in srgb, var(--ink) 15%, var(--bg));
+  --under-accent: color-mix(in srgb, var(--accent) 60%, black);
+  --top-light: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
+  --lift-card: var(--top-light), 0 3px 0 var(--under);
+  --lift-control: var(--top-light), 0 2px 0 var(--under);
+  --lift-accent: inset 0 1px 0 color-mix(in srgb, white 28%, transparent), 0 3px 0 var(--under-accent);
+  --well: inset 0 2px 0 color-mix(in srgb, black 16%, transparent);
+  --well-fill: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  --float: 0 0 0 1px var(--edge), 0 16px 40px -14px color-mix(in srgb, black 55%, transparent);
+  --radius-card: calc(var(--radius) + 4px);
+  --radius-control: var(--radius);
+  --row-hover: color-mix(in srgb, var(--ink) 3%, transparent);
+  --control-hover: color-mix(in srgb, var(--ink) 6%, var(--raised));
+  /* A status card's fill by night: over the page's dark, where amber stays amber. Over a blue card it goes grey. */
+  --tint-warn: color-mix(in srgb, var(--warn) 13%, var(--bg));
+  --tint-danger: color-mix(in srgb, var(--danger) 13%, var(--bg));
+  --tint-ok: color-mix(in srgb, var(--ok) 11%, var(--bg));
+  --ground-light: radial-gradient(120% 70% at 18% 0%, color-mix(in srgb, var(--ink) 5%, transparent), transparent 60%);
+  /* The theme's picture of what the ground is made of, and the size of one tile. */
+  --material: none;
+  --material-size: auto;
+  /* What a picture stands on. By night it is lit from behind, so dark art keeps its outline. */
+  --stage: radial-gradient(75% 95% at 50% 60%, color-mix(in srgb, var(--raised) 76%, var(--ink)), color-mix(in srgb, var(--raised) 80%, var(--bg)));
+  /* A thin light along the edge of what stands there, by night, so a dark coat of paint isn't lost in it. */
+  --rim: drop-shadow(0 0 1px color-mix(in srgb, var(--ink) 60%, transparent));
+  /* The outline round what is active: the tab, the page or the choice you are on. */
+  --active-edge: var(--accent);
+}
+
+/* By day the light is white, not ink: a dark line along the top of a pale card would read as a dent. */
+[data-scheme="light"] {
+  --control-edge: color-mix(in srgb, var(--muted) 76%, var(--raised));
+  --top-light: inset 0 1px 0 color-mix(in srgb, white 80%, transparent);
+  --well: inset 0 2px 0 color-mix(in srgb, var(--ink) 9%, transparent);
+  --well-fill: color-mix(in srgb, var(--raised) 70%, var(--surface));
+  --float: 0 0 0 1px var(--edge), 0 16px 40px -16px color-mix(in srgb, black 34%, transparent);
+  /* A light scheme's own warn and danger are dark enough to read as words, so as a fill they are mud. */
+  --tint-warn: color-mix(in srgb, orange 15%, var(--raised));
+  --tint-danger: color-mix(in srgb, tomato 13%, var(--raised));
+  --tint-ok: color-mix(in srgb, var(--ok) 8%, var(--raised));
+  --ground-light: radial-gradient(120% 70% at 18% 0%, color-mix(in srgb, white 45%, transparent), transparent 60%);
+  --stage: var(--bg);
+  --rim: none;
+}
+
+@media (prefers-color-scheme: light) {
+  [data-scheme="system"] {
+    --control-edge: color-mix(in srgb, var(--muted) 76%, var(--raised));
+    --top-light: inset 0 1px 0 color-mix(in srgb, white 80%, transparent);
+    --well: inset 0 2px 0 color-mix(in srgb, var(--ink) 9%, transparent);
+    --well-fill: color-mix(in srgb, var(--raised) 70%, var(--surface));
+    --float: 0 0 0 1px var(--edge), 0 16px 40px -16px color-mix(in srgb, black 34%, transparent);
+    --tint-warn: color-mix(in srgb, orange 15%, var(--raised));
+    --tint-danger: color-mix(in srgb, tomato 13%, var(--raised));
+    --tint-ok: color-mix(in srgb, var(--ok) 8%, var(--raised));
+    --ground-light: radial-gradient(120% 70% at 18% 0%, color-mix(in srgb, white 45%, transparent), transparent 60%);
+    --stage: var(--bg);
+    --rim: none;
+  }
+}
+
+/* Every hairline in the app, one weight in every theme: theme.json's own line colours run from a whisper to an outline. */
+[data-theme]:root:root:root {
+  --line: color-mix(in srgb, var(--ink) 14%, var(--surface));
+}
+
+/* ── The ground ───────────────────────────────────────────────────────────
+   The light, then a clear stretch where the page's title, tabs and headline
+   are, then what the ground is made of. */
+[data-theme] body {
+  background-color: var(--bg);
+  background-image: var(--ground-light), linear-gradient(var(--bg) 12rem, transparent 34rem), var(--material);
+  background-size: auto, auto, var(--material-size);
+  background-attachment: fixed, scroll, scroll;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+
+/* ── The header: flat across the top, parted from the page by a hairline. A slab's side under it would be a stripe. ── */
+[data-theme] .top {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  border-bottom: 1px solid var(--edge);
+}
+
+[data-theme] .banner {
+  border-bottom: 1px solid var(--edge);
+}
+
+/* ── Panels: a heading and space ────────────────────────────────────────── */
+[data-theme] .l-card:where(.panel) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* A table or a form gets one flat slab, with no lift: it is read or filled in, never picked up. */
+[data-theme] .l-card:where(.panel:not(.settings-body > *):has(table, form, textarea, select, .field-row, .graph, .chart, .calendar)) {
+  padding: 1rem 1.25rem 1.25rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+@media (max-width: 599px) {
+  [data-theme] .l-card:where(.panel:not(.settings-body > *):has(table, form, textarea, select, .field-row, .graph, .chart, .calendar)) {
+    padding: 0.75rem;
+  }
+}
+
+/* A list drawn as a table, a table standing on the page, and the settings, are on a slab of their own. */
+[data-theme] :is(.project-list, .settings-body, .sum-standup, .toil-project-body .l-scroll:has(> .l-scroll__body > table):where(:not(.l-card *))) {
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+[data-theme] .project-list {
+  padding: 0.75rem 1rem 0.25rem;
+}
+
+[data-theme] .settings-body {
+  padding: 1.25rem;
+}
+
+[data-theme] .toil-project-body .l-scroll:has(> .l-scroll__body > table):where(:not(.l-card *)) {
+  padding: 0 1rem;
+}
+
+@media (max-width: 599px) {
+  [data-theme] :is(.project-list, .settings-body) {
+    padding: 0.75rem;
+  }
+}
+
+/* ── Cards: something you pick up or open ───────────────────────────────── */
+[data-theme] :is(.l-card:not(.panel), .sum-card, .card, .proposal, .attention-item, .agent-card, .standup-person, .stat, .metric__button, .helper-row) {
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--lift-card);
+}
+
+[data-theme] .l-card:not(.panel) {
+  padding: 1rem;
+}
+
+[data-theme] :is(.agent-card, .standup-person) {
+  padding: 0.75rem;
+}
+
+[data-theme] .agent-cards {
+  gap: 0.75rem;
+}
+
+[data-theme] .standup-people {
+  column-gap: 0.75rem;
+}
+
+[data-theme] .standup-person {
+  margin-bottom: 0.75rem;
+}
+
+[data-theme] :is(.proposal:not(.proposal--applied), .card-ghost) {
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-card);
+  box-shadow: none;
+}
+
+/* A card whose state matters is filled with that state's tint, all of it. */
+[data-theme] :is(.agents-group--needs-you .agent-card, .card--attention, .attention-item--w2) {
+  border-color: var(--edge-warn);
+  background: var(--tint-warn);
+}
+
+[data-theme] .attention-item--w3 {
+  border-color: var(--edge-danger);
+  background: var(--tint-danger);
+}
+
+[data-theme] .helper-row:has([data-selected]) {
+  border-color: var(--accent);
+  background: var(--tint-accent);
+  box-shadow: inset 0 0 0 1px var(--accent), 0 3px 0 var(--under);
+}
+
+/* Four steps of one item's journey: a step you can open is a card, one that hasn't started is only its outline. */
+[data-theme] .journey__open {
+  border-radius: var(--radius-card);
+}
+
+[data-theme] a.journey__open {
+  box-shadow: var(--lift-control);
+}
+
+[data-theme] .journey__step[aria-current="step"] .journey__open {
+  box-shadow: inset 0 0 0 2px var(--ink), 0 2px 0 var(--under);
+}
+
+/* ── Rows and tables ────────────────────────────────────────────────────── */
+[data-theme] table {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme] :is(tbody tr):hover {
+  background: var(--row-hover);
+}
+
+/* ── The board: columns are trays cut into the page ─────────────────────── */
+[data-theme] .column {
+  border: 0;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--ink) 4%, var(--bg));
+  box-shadow: var(--well);
+}
+
+/* A column's head is its name and count over the cards, with a dot for in progress and done. */
+[data-theme] .column > h3 {
+  justify-content: flex-start;
+  border-color: transparent;
+  background: none;
+}
+
+[data-theme] :is(.column--in_progress, .column--done) > h3::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 0.5rem;
+  border-radius: 50%;
+  background: var(--link);
+}
+
+[data-theme] .column--done > h3::before {
+  background: var(--ok);
+}
+
+[data-theme] .column > h3 > .count {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme] .cards .card.card--dragging {
+  border-style: dashed;
+  border-color: var(--focus);
+  box-shadow: none;
+}
+
+[data-theme] .card.card--overlay[data-drag-overlay] {
+  border-color: var(--focus);
+  box-shadow: var(--float);
+}
+
+/* The agents' floor: its frame is a slab like a card, and the floor's own art is the picture in it. */
+[data-theme] .pixel {
+  border-color: var(--edge);
+  border-radius: var(--radius-card);
+  box-shadow: 0 3px 0 var(--under);
+}
+
+/* ── Tabs ───────────────────────────────────────────────────────────────── */
+[data-theme] :is(.toil-project-tabs, .top nav, .nav-menu nav, .subnav) a {
+  color: var(--muted);
+}
+
+[data-theme] :is(.toil-project-tabs, .top nav, .nav-menu nav, .subnav) a:is(:hover, [aria-current="page"]) {
+  color: var(--ink);
+}
+
+[data-theme] :is(.toil-project-tabs, .top nav, .nav-menu nav) a:hover {
+  background: var(--row-hover);
+}
+
+/* The page you are on, in the header and its Menu. */
+[data-theme] :is(.top nav, .nav-menu nav) a[aria-current="page"] {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1.5px var(--active-edge), 0 2px 0 var(--under);
+}
+
+/* A switch between two or three views: a cut track, and the chosen one stands up in it. */
+[data-theme] .segmented {
+  border-color: var(--edge);
+  border-radius: calc(var(--radius-control) + 3px);
+  background: var(--well-fill);
+  box-shadow: var(--well);
+}
+
+[data-theme] .segmented:not([data-tab-ink]) .btn.segmented__item:is([aria-current="page"], [aria-pressed="true"]) {
+  border-color: var(--active-edge);
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 0.5px var(--active-edge), 0 2px 0 var(--under);
+}
+
+/* Where one outline slides along the row, it is the chosen one's face too. */
+[data-theme] .segmented[data-tab-ink] .btn.segmented__item[aria-current="page"] {
+  border-color: transparent;
+  background: none;
+  color: var(--ink);
+}
+
+/* ── Buttons: raised, and a press pushes them down ──────────────────────── */
+[data-theme] :is(.btn:not(.btn--quiet):not(.btn--row):not(.btn--accent):not(.info-trigger):not(.segmented__item):not([aria-pressed="true"]), .help-link, .search-open) {
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  box-shadow: var(--lift-control);
+}
+
+[data-theme] :is(.btn:not(.btn--quiet):not(.btn--row):not(.btn--accent):not(.info-trigger):not(.segmented__item):not([aria-pressed="true"]):is([data-hovered], a:hover), .help-link:hover, .search-open:hover) {
+  border-color: var(--muted);
+  background: var(--control-hover);
+}
+
+/* A question you can ask with one press is a button, whatever its width. What to know before asking is a note: flat. */
+[data-theme] .guided-q {
+  border-color: var(--control-edge);
+  border-radius: var(--radius-control);
+  box-shadow: var(--lift-control);
+}
+
+[data-theme] .guided-q[data-hovered] {
+  border-color: var(--muted);
+  background: var(--control-hover);
+}
+
+[data-theme] .guided-q[data-pressed] {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+[data-theme] .guided-before {
+  border-color: var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--well-fill);
+}
+
+[data-theme] .btn--accent {
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--lift-accent);
+}
+
+[data-theme] .btn--accent:is([data-hovered], a:hover) {
+  border-color: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+
+[data-theme] :is(.btn[data-disabled], .btn[data-pending], .btn:disabled) {
+  box-shadow: none;
+}
+
+/* Down onto the page: no side left to see. The move is 2px and instant, so it plays with motion off too. */
+[data-theme] :is(.btn:not(.btn--quiet):not(.btn--row):not(.info-trigger):is([data-pressed], a:active), .help-link:active, .search-open:active) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+/* ── Fields and tracks: cut into what they sit on ───────────────────────── */
+[data-theme]:root :is(input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])), textarea, select) {
+  border-color: var(--control-edge);
+  border-radius: var(--radius-control);
+  background-color: var(--well-fill);
+  box-shadow: var(--well);
+}
+
+[data-theme] :is(.meter, .aging-bar) {
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
+  box-shadow: var(--well);
+}
+
+[data-theme] :is(.meter, .aging-bar) > span {
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 25%, transparent);
+}
+
+/* The question bar is its field and its button, on the page: a box around them would be a box around a box. */
+[data-theme] .ask-bar {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* ── What floats: over the page, so the one place a soft shadow belongs ─── */
+[data-theme] :is(.popover, .ask, .feedback-modal, .sync-card, .customize__panel, .moment) {
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--float);
+}
+
+[data-theme] :is(.ask, .feedback-modal) {
+  background: var(--surface);
+}
+
+[data-theme] .item-drawer {
+  border-color: var(--edge);
+  border-radius: var(--radius-card);
+  box-shadow: 0 3px 0 var(--under);
+}
+
+[data-theme] .toil-project-shell:not([data-wide-sidebar]) .item-drawer {
+  border-radius: 0;
+  box-shadow: var(--float);
+}
+
+@media (max-width: 599px) {
+  [data-theme] .ask { border-radius: 0; }
+}
+
+/* What scrolls sideways says so with a soft shade at the edge. */
+[data-theme] .l-scroll::before {
+  background: linear-gradient(to right, color-mix(in srgb, var(--ink) 13%, transparent), transparent);
+}
+
+[data-theme] .l-scroll::after {
+  background: linear-gradient(to left, color-mix(in srgb, var(--ink) 13%, transparent), transparent);
+}
+
+/* Callouts, code and quotes are flat fills with a card's corners. */
+[data-theme] :is(.item-blocked, .notice, .bubble, .command, .drawer__why, .worklog-gaps, .agent-hint, .gnode, .graph) {
+  border-radius: var(--radius-card);
+}
+
+[data-theme] .graph {
+  border-color: var(--edge);
+}

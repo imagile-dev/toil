@@ -38,22 +38,32 @@
 .disclosure-chevron svg { transform: rotate(0deg); }
 details[open] > summary .disclosure-chevron svg { transform: rotate(90deg); }
 
-/* The tab bar's underline (useTabInk): one bar under the chosen tab, placed by script. */
-[data-tab-ink] { position: relative; }
-[data-tab-ink]::after {
+/* The outline round the chosen tab (useTabInk): one for the whole row, behind the words, placed by script. */
+[data-tab-ink] { position: relative; isolation: isolate; }
+[data-tab-ink]:has([aria-current="page"], [aria-selected="true"])::after {
   content: "";
   position: absolute;
+  z-index: -1;
+  top: 0;
   left: 0;
-  bottom: 0;
-  height: 2px;
+  box-sizing: border-box;
+  height: var(--tab-ink-h, 0);
   width: var(--tab-ink-w, 0);
-  transform: translateX(var(--tab-ink-x, 0));
-  background: var(--accent);
+  transform: translate(var(--tab-ink-x, 0), var(--tab-ink-y, 0));
+  border: 1.5px solid var(--active-edge, var(--accent));
+  border-radius: var(--radius-control, var(--radius));
+  background: var(--raised);
+  box-shadow: 0 2px 0 var(--under, transparent);
   pointer-events: none;
 }
 
-/* The drill-in's shared element: the card pressed and the heading it opens. */
-::view-transition-group(drill) { animation-duration: var(--dur-3); animation-timing-function: var(--ease-motion); }
+/* What has just left the page, on its way out (leaveBehind): only that way out moves, whatever it was doing before. */
+[data-leaving-behind], [data-leaving-behind] * { animation: none !important; transition: none !important; }
+
+/* The drill-in's shared element: the card pressed and the heading it opens. Each keeps its own size as the box between them
+   moves: a card pulled into the shape of a heading is a smear. */
+::view-transition-group(drill) { animation-duration: var(--dur-2); animation-timing-function: var(--ease-motion); overflow: clip; }
+::view-transition-old(drill), ::view-transition-new(drill) { width: auto; height: auto; inset: 0 auto auto 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduced"]) [data-press] {
@@ -64,13 +74,24 @@ details[open] > summary .disclosure-chevron svg { transform: rotate(90deg); }
     transform: scale(0.98);
   }
 
-  /* The page cross-fades under a drill-in, while the pressed card grows into the heading it opened; the old page leaves at 0.7 of the time. */
-  :root:not([data-motion="reduced"])::view-transition-old(root) {
-    animation: motion-fade-out calc(var(--dur-3) * var(--exit-factor)) var(--ease-motion) both;
-  }
+  /* The new page fades in over the old one, which stays as it was under it: two pages fading at once are both half gone,
+     and the screen washes out between them. */
+  :root:not([data-motion="reduced"])::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
   :root:not([data-motion="reduced"])::view-transition-new(root) {
-    animation: motion-fade-in var(--dur-3) var(--ease-motion) both;
+    animation: motion-fade-in var(--dur-2) var(--ease-motion) both;
+    mix-blend-mode: normal;
   }
+
+  /* A dialog rises into its place as it fades in, and goes quicker than it came. */
+  :root:not([data-motion="reduced"]) [data-backdrop][data-entering] { animation: motion-fade-in var(--dur-2) var(--ease-motion) both; }
+  :root:not([data-motion="reduced"]) [data-backdrop][data-exiting] { animation: motion-fade-out calc(var(--dur-2) * var(--exit-factor)) ease-in both; }
+  :root:not([data-motion="reduced"]) :is(.feedback-overlay, .palette-overlay)[data-entering] > * { animation: motion-lift var(--dur-2) var(--ease-motion) both; }
+  :root:not([data-motion="reduced"]) .drawer-overlay[data-entering] > * { animation: motion-from-edge var(--dur-2) var(--ease-motion) both; }
+  :root:not([data-motion="reduced"]) .drawer-overlay[data-exiting] > * { animation: motion-to-edge calc(var(--dur-2) * var(--exit-factor)) ease-in both; }
+
+  /* A menu, a tooltip or a picker drops the last few pixels into place, and goes quicker than it came. */
+  :root:not([data-motion="reduced"]) .popover[data-entering] { animation: motion-drop var(--dur-1) var(--ease-motion) both; }
+  :root:not([data-motion="reduced"]) .popover[data-exiting] { animation: motion-fade-out calc(var(--dur-1) * var(--exit-factor)) ease-in both; }
 
   /* Without the View Transitions API, the page's content fades in and rises 8px. */
   :root:not([data-motion="reduced"])[data-drill="enter"] main {
@@ -84,14 +105,14 @@ details[open] > summary .disclosure-chevron svg { transform: rotate(90deg); }
   :root:not([data-motion="reduced"]) details[open] > .disclosure-body {
     animation: motion-open var(--dur-2) var(--ease-motion) both;
   }
+  /* Closing: the browser keeps what it is hiding for as long as it takes to fold. One that can't simply closes. */
+  :root:not([data-motion="reduced"]) details:has(> .disclosure-body)::details-content { transition: content-visibility calc(var(--dur-2) * var(--exit-factor)) allow-discrete; }
+  :root:not([data-motion="reduced"]) details:not([open]) > .disclosure-body { animation: motion-shut calc(var(--dur-2) * var(--exit-factor)) ease-in both; }
   :root:not([data-motion="reduced"]) .disclosure-chevron svg {
     transition: transform var(--dur-2) var(--ease-motion);
   }
 
-  /* A tab's panel cross-fades in at --dur-1, and the underline slides. */
-  :root:not([data-motion="reduced"]) [data-tab-panel] {
-    animation: motion-fade-in var(--dur-1) linear both;
-  }
+  /* The outline slides; a tab's page arrives with usePageArrival (src/motion.ts). */
   :root:not([data-motion="reduced"]) [data-tab-ink]::after {
     transition: transform var(--dur-2) var(--ease-motion), width var(--dur-2) var(--ease-motion);
   }
@@ -110,6 +131,22 @@ details[open] > summary .disclosure-chevron svg { transform: rotate(90deg); }
   to { opacity: 1; transform: none; }
 }
 
+/* The dialog's overlay does the fading, so this only moves. */
+@keyframes motion-lift {
+  from { transform: translateY(12px) scale(0.985); }
+  to { transform: none; }
+}
+
+@keyframes motion-from-edge {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+
+@keyframes motion-to-edge {
+  from { transform: none; }
+  to { transform: translateX(100%); }
+}
+
 @keyframes motion-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -125,7 +162,29 @@ details[open] > summary .disclosure-chevron svg { transform: rotate(90deg); }
   to { grid-template-rows: 1fr; opacity: 1; }
 }
 
+@keyframes motion-shut {
+  from { grid-template-rows: 1fr; opacity: 1; }
+  to { grid-template-rows: 0fr; opacity: 0; }
+}
+
+@keyframes motion-drop {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
 @keyframes motion-arrive {
   from { outline-color: var(--accent); }
   to { outline-color: transparent; }
 }
+
+/* Applied: the stamp lands where the button was. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .applied-stamp[data-lands] { animation: motion-stamp 240ms cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+  :root:not([data-motion="reduced"]) .proposal:has(.applied-stamp[data-lands]) { animation: motion-settle var(--dur-3) var(--ease-motion) both; }
+  /* The whole card gives under the finger, not only the words on it. */
+  :root:not([data-motion="reduced"]) .sum-card { transition: scale 80ms var(--ease-motion); }
+  :root:not([data-motion="reduced"]) .sum-card:has(> .sum-card__hit:active) { scale: 0.985; }
+  :root:not([data-motion="reduced"]) .sum-card > .sum-card__hit[data-press]:active { transform: none; }
+}
+@keyframes motion-stamp { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes motion-settle { from { background-color: var(--tint-ok, var(--tint-accent)); } }

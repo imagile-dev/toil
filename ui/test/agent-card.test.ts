@@ -1,4 +1,5 @@
 // A status line held to one sentence, audited here in rather more than one.
+import { agreed } from './agreed.ts';
 import { describe, expect, it } from 'vitest';
 import { cardAssignment, doingNow, firstSentence, leftToDo, nextStep, stepLabel, tellsOnCard } from '../src/assign/card.ts';
 import type { Assignment, AssignmentEvent, Branch } from '../src/assign/model.ts';
@@ -55,7 +56,7 @@ describe("a card's one line", () => {
   it('puts a question first, then what waits to be applied, then the questions for the team', () => {
     const proposal = { id: 'p1', status: 'pending' } as Assignment['proposals'][number];
     expect(doingNow(an({ state: 'needs-you', ask: { question: 'Three or [[corp-jira:PAY-5]]?', options: [], at: '' }, proposals: [proposal] }))).toBe('Codex asks: Three or PAY-5?');
-    expect(doingNow(an({ state: 'needs-you', proposals: [proposal], questions: ['Which vault?'] }))).toBe('Waiting for you: 1 to apply');
+    expect(doingNow(an({ state: 'needs-you', proposals: [proposal], questions: ['Which vault?'] }))).toBe('Changes to review');
     expect(doingNow(an({ state: 'needs-you', questions: ['Which vault?', 'Which env?'] }))).toBe('Waiting for you: 2 questions');
     // An answered question is no longer the card's news.
     expect(doingNow(an({ state: 'needs-you', ask: { question: 'Three?', options: [], at: '', answer: { text: 'Three', at: '' } }, questions: ['Which vault?'] }))).toBe('Waiting for you: 1 question');
@@ -170,10 +171,10 @@ describe('the sample', () => {
   it('refuses a build with no yes for this run, and one where the sandbox was never turned on', async () => {
     const queue = await ready();
     const request = { toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex' } as const;
-    await expect(queue.assign(request)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/each run needs your yes first/) });
+    await expect(queue.assign(request)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/needs your yes first/) });
     await expect(queue.assign({ ...request, consent: false })).rejects.toMatchObject({ status: 409 });
     // settlement's sample has no repository and no sandbox, so nothing there builds whatever was agreed.
-    await expect(queue.assign({ toilProject: 'settlement', item: 'corp-ado:2304', mode: 'implement', adapter: 'codex', consent: true })).rejects.toMatchObject({ message: expect.any(String) });
+    await expect(queue.assign({ toilProject: 'settlement', item: 'corp-ado:2304', mode: 'implement', storyApproved: true, adapter: 'codex', consent: true })).rejects.toMatchObject({ message: expect.any(String) });
     expect((await queue.list('card-payments')).assignments.filter((a) => a.id.startsWith('sample-new-'))).toEqual([]);
   });
 
@@ -189,9 +190,10 @@ describe('the sample', () => {
 
   it('runs a build with a yes: says what it is doing as it goes, then leaves a branch, a diff and a summary, and a check after it', async () => {
     const queue = await ready();
+    await agreed(queue, (id) => queue.get(id));
     const events: AssignmentEvent[] = [];
     queue.subscribe((e) => events.push(e));
-    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex', consent: true });
+    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', storyApproved: true, adapter: 'codex', consent: true });
     expect(a.consent).toEqual({ at: expect.any(String) });
     const done = await settled(queue, a.id);
     expect(done).toMatchObject({ state: 'done', live: null, branch: { name: 'toil/PAY-107', files: expect.any(Array), remote: SAMPLE_REMOTE }, summary: { outcome: 'done', toCheck: expect.any(Array) }, worktree: { branch: 'toil/PAY-107', repo: 'payments-core' } });
@@ -206,7 +208,8 @@ describe('the sample', () => {
 
   it('writes a plan, kept where the toil project keeps plans, and with nothing to apply: it is planned (#709)', async () => {
     const queue = await ready();
-    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'claude' });
+    await agreed(queue, (id) => queue.get(id));
+    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', storyApproved: true, adapter: 'claude' });
     const done = await settled(queue, a.id);
     expect(done.plan).toMatchObject({ storage: 'repo', name: 'plans/PAY-107.md', text: expect.stringContaining('PAY-107') });
     expect(done.summary).toMatchObject({ outcome: 'done' });
@@ -219,7 +222,10 @@ describe('the sample', () => {
 
   it('plans PAY-102 without rewriting it: a rewrite of the item is Refine\'s, never a Plan\'s', async () => {
     const queue = await ready();
-    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'claude' });
+    // Its Refine still waits to be approved, and a Plan can't pass it: a person approves it or, as here, says no to it.
+    await expect(queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', storyApproved: true, adapter: 'claude' })).rejects.toThrow(/waiting for you to approve the story/);
+    for (const r of queue.all().filter((x) => x.item === 'corp-jira:PAY-102' && x.mode === 'refine')) for (const p of r.proposals.filter((x) => x.status === 'pending')) queue.dismiss(r.id, p.id);
+    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', storyApproved: true, adapter: 'claude' });
     const done = await settled(queue, a.id);
     expect(done.state).toBe('done');
     expect(done.proposals).toEqual([]);

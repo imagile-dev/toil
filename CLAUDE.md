@@ -121,13 +121,27 @@ gets made again in the next place it applies.
    tools, in its own git worktree under Toil UI's data folder, never the person's
    checkout, and only inside a partial sandbox: its writes stay inside that worktree,
    and it can't read `~/.toil` or the OS credential store. That takes a per-Toil-project
-   setting a person turns on, off by default, plus a press for each run, and an agent
+   setting a person turns on, off by default, plus a press before it starts, and an agent
    whose CLI can't enforce the sandbox doesn't implement or verify (the maintainer's
-   call, 2026-12-14, #697). The one exception is Claude on Windows, where Claude Code
+   call, 2026-12-14, #697). Every step (Refine, Plan, Implement, Verify) stops for a
+   person when it ends, unless they chose before starting for it to go straight on to the
+   next, in any combination: one yes at the start, on a screen naming every step and
+   everything else it covers, stands for them all, and nobody is asked again between them.
+   A story is approved by a person before it is planned or built, and that one yes may
+   stand for the approval too, writing the refined story to the tracker unseen; it may also
+   cover Verify sending a problem back to Implement, at most twice, and the commit once
+   Verify passes. A push and a pull request always wait for a press of their own. Where a
+   toil project names ticket rules, a story meets them before Plan or Implement starts,
+   however it is started; a check that couldn't run counts as not met. Moving a card may
+   open the start of its next step only where a person turned that on for the Toil project,
+   and never starts an agent by itself. The choice is remembered per Toil project, starts
+   off, and is only what the switches start on, never the yes; a question, a failure or a
+   step with nothing to work from still stops it (the maintainer's calls, 2026-12-23,
+   #697). The one exception to the sandbox is Claude on Windows, where Claude Code
    has no sandbox: it implements and verifies with none, its file tools changing files only in the
    worktree under Claude Code's own permission rules and its commands not held at all,
    only where a person turned on a second per-Toil-project switch for exactly that, off
-   by default, and each run's consent screen says what those commands can reach (the
+   by default, and the consent screen says what those commands can reach before anything starts (the
    maintainer's call, 2026-12-21, #730). That holds for Toil UI's runs; a coding agent a person starts
    themselves and points at toil's Implement or Verify page works under its own
    permission controls, and the page offers a git worktree (the maintainer's call,
@@ -268,17 +282,22 @@ gets made again in the next place it applies.
     drill-in, never the main focus; motion brings what was clicked into focus, and
     stills under reduced motion; and toil's own internals (versions, commits,
     prompt changes) never reach a card, only what the person should do about them.
-    A control that starts an AI agent says so at a glance, with the theme's own
-    agent mark, the same mark on every such control; what it does and what it reads
+    A control that starts an AI agent says so at a glance, with the agent mark, one 3D
+    robot, the same model on every such control in every theme, coloured and lit to suit
+    each (the maintainer's call, 2026-12-22, #697); what it does and what it reads
     go in its tooltip, never in an expander or a paragraph beside it; and the
     controls of one row line up on one baseline (the maintainer's call, 2026-11-18,
     #657). A link is only a direct link to a thing (a work item in its tracker, a doc
     page); moving within the app is never drawn as a link. A link that leaves the app
     opens in a new tab and carries the external-link icon. Colour fills a whole surface
-    or isn't there: no single-side stroke of colour on a card, row or callout (the
-    maintainer's call, 2026-11-19, #657). A selection marker is not such a stroke:
-    the bar under the chosen tab, or under the page you are on, says where you are,
-    and stays (the maintainer's call, 2026-12-08, #710). → Toil UI's help
+    or isn't there: never a stripe of colour along one side of anything, on a screen or
+    the website, a card, a row, a callout, a chosen tab and the page you are on included
+    (the maintainer's calls, 2026-11-19, #657, and 2026-12-23, #697, which ended the
+    exception for a bar under a tab). What is active has an outline all the way round
+    it, or stands up on a flat shadow. Tabs are one row: the chosen tab's own pages sit
+    at the end of that row, and fold into one button where it is too narrow, never in a
+    second strip under it (the maintainer's call, 2026-12-23, #697). Cards side by side
+    are the same height. → Toil UI's help
     topics (`ui/src/help.ts`, #346) and the **Screen review** in the `ship` skill.
 12. **Unknown is not zero.** A figure nobody has read yet, because nothing has synced,
     a source failed, or the data isn't there, is *unknown*, and says so. A real count
@@ -288,7 +307,7 @@ gets made again in the next place it applies.
     `0`, `""` or `[]` standing in for "we didn't look". A sentence that claims an
     absence ("No sprint running", "Nothing changed since you last looked") is a zero
     too, and needs a reading behind it (the maintainer's call, 2026-11-05). → Principle
-    4; the **Screen review** in the `ship` skill; `ui/README.md`, **The Toil projects
+    4; the **Screen review** in the `ship` skill; `ui/docs/reference/screens.md`, **The Toil projects
     view**.
 13. **Opinionated, and customizable by a person.** Toil UI works well with nothing set
     up: every screen and every AI agent step starts on one recommended default, chosen
@@ -301,9 +320,13 @@ gets made again in the next place it applies.
     the rules that keep it safe (principle 2): the data fences, writes only on a
     person's press, an agent that invents nothing. The one setting that loosens them is
     principle 2's own exception, Claude working with no sandbox on Windows, which a person
-    turns on per Toil project and confirms on each run (#730). Choices that don't earn a setting are
+    turns on per Toil project and confirms at each start (#730). Choices that don't earn a setting are
     made once, by default, and stay made: one theme for work (Crate), and the game
-    themes for those who want one (the maintainer's call, 2026-12-15). → Refine's
+    themes for those who want one (the maintainer's call, 2026-12-15). Crate is playful
+    too: its icons are 3D and move when reached, and its crew go about their work by themselves
+    and face you, caught by the boss, when you look, so Toil UI feels like managing them; all
+    beside the words and never instead of them, and still under reduced motion (the maintainer's
+    calls, 2026-12-22 and 2026-12-23, #697). → Refine's
     settings, project instructions, how briefings are made; `ui/DESIGN.md`.
 
 ## Cross-Platform
@@ -824,7 +847,7 @@ All six pass before a PR opens. A PR that touches `ui/` also passes Toil UI's ga
 (the same commands with `-w ui`, plus `check:package` and `check:lockfile`) and then
 `npm run verify:ui`, adding `-- --ask` when it changes the agent: one command that
 checks Toil UI on sample and real data and writes `ui/.verify/report.md`, whose table
-goes in the PR, so the work is verified before the review bot sees it (`ui/README.md`,
+goes in the PR, so the work is verified before the review bot sees it (`ui/docs/contributing.md`,
 Verify before you open a PR). On a PR and on `main`, CI (`ci.yml`) runs them side by
 side: on Linux on Node 24.22.1, toil's gate, and Toil UI's as one job of checks plus
 its smoke split into eight layout shards (#640); and on Windows and macOS on Node

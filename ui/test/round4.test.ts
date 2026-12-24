@@ -109,6 +109,10 @@ describe("an agent's failure and the fix that matches it", () => {
   it('keeps the sign-in advice for a sign-in failure only', () => {
     expect(causeOf('Not logged in. Please run /login')).toBe('auth');
     expect(agentFailure({ label: 'GitHub Copilot', cliLabel: 'the Copilot CLI', command: 'copilot' }, 'Unauthorized: 401').fix).toBe('Check that the Copilot CLI is signed in (run copilot once on its own), then ask again.');
+    // As the Copilot CLI 1.0.129 said it to SDK 1.0.16, live (#697).
+    const clash = agentFailure({ label: 'GitHub Copilot', cliLabel: 'the Copilot CLI', command: 'copilot' }, 'SDK protocol version mismatch: SDK supports versions 3-3, but server reports version 4. Please update your SDK or server to ensure compatibility.');
+    expect(clash.message).toBe("GitHub Copilot didn't start: Toil UI doesn't work with this version of the Copilot CLI.");
+    expect(clash.fix).toBe('Install the version Toil UI was tested with (npm install -g @github/copilot@1.0.100), or point Settings, AI agent at a copy of it.');
     expect(causeOf('socket hang up')).toBe('other');
     expect(agentFailure(codex, 'socket hang up').fix).toBe("Ask again. If it fails the same way, run codex once on its own to see the Codex CLI's own error.");
   });

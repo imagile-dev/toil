@@ -25,8 +25,9 @@
 
 import type { StartReady } from '../data.ts';
 import { bulkResult, type BulkResult, type LeftAlone } from '../model/bulk-start.ts';
+import { WORDS } from './card.ts';
 import { journey, STAND_MARK, standOf, type Stand } from './journey.ts';
-import { pending, type Assignment, type AssignmentsApi } from './model.ts';
+import { awaitsApproval, pending, type Assignment, type AssignmentsApi } from './model.ts';
 import type { Checked } from './check-first.ts';
 
 /** Each item's newest run that wasn't renewed, of the modes asked for (all when none is named). */
@@ -36,11 +37,11 @@ function newestBy(assignments: readonly Assignment[], mode?: Assignment['mode'])
   return newest;
 }
 
-/** How an item's Refine stands, where it still has a step to go: under way, waiting on the person's answers, or a rewrite to apply. */
+/** How an item's Refine stands, where it still has a step to go: under way, waiting on the person's answers, or a story to approve. */
 export type RefineWait = { kind: 'working' | 'answers' | 'rewrite'; assignment: string };
 
 /** The words a Refine that waits goes by, in a row of the list and in a press's result. */
-export const REFINE_WAIT_WORDS: Record<RefineWait['kind'], string> = { working: 'Being refined', answers: 'Waiting on your answers', rewrite: 'Rewrite to apply' };
+export const REFINE_WAIT_WORDS: Record<RefineWait['kind'], string> = { working: 'Being refined', answers: WORDS.toAnswer, rewrite: WORDS.toApprove };
 
 /**
  * The items whose newest Refine still has a step to go: under way (queued or working), waiting on the person's
@@ -50,7 +51,7 @@ export const REFINE_WAIT_WORDS: Record<RefineWait['kind'], string> = { working: 
 export function refineWaits(assignments: readonly Assignment[]): Map<string, RefineWait> {
   const out = new Map<string, RefineWait>();
   for (const [item, a] of newestBy(assignments, 'refine')) {
-    const kind = a.state === 'queued' || a.state === 'working' ? 'working' : (a.interview && !a.interview.answers) || (a.ask && !a.ask.answer) ? 'answers' : a.proposals.some(pending) ? 'rewrite' : null;
+    const kind = a.state === 'queued' || a.state === 'working' ? 'working' : (a.interview && !a.interview.answers) || (a.ask && !a.ask.answer) ? 'answers' : a.proposals.some(pending) || awaitsApproval(a) ? 'rewrite' : null;
     if (kind) out.set(item, { kind, assignment: a.id });
   }
   return out;
@@ -86,7 +87,9 @@ async function queueEach(items: readonly string[], assign: (item: string) => Pro
   return { started, failed };
 }
 
-const pace = (concurrent: number) => (concurrent === 1 ? 'one at a time' : `${concurrent} at a time`);
+/** How the asked runs share the queue. One run has nobody to queue behind, so it gets no figure about queues. */
+const pace = (started: number, concurrent: number, waits: string) =>
+  started === 1 ? `It waits ${waits}` : `They run ${concurrent === 1 ? 'one at a time' : `${concurrent} at a time`}; each waits ${waits}`;
 
 export function startReadyWith(api: AssignmentsApi, toilProject: string): StartReady {
   return async (plan): Promise<BulkResult> => {
@@ -100,13 +103,13 @@ export function startReadyWith(api: AssignmentsApi, toilProject: string): StartR
     });
     const { started, failed } = await queueEach(
       plan.items.filter((id) => !stands.has(id)),
-      (item) => api.assign({ toilProject, item, mode: 'plan', adapter: adapter.name }),
+      (item) => api.assign({ toilProject, item, mode: 'plan', adapter: adapter.name, storyApproved: true }),
     );
     const n = (k: number) => (k === 1 ? 'one plan' : `${k} plans`);
     return bulkResult({
       done: `Asked ${adapter.label} for ${n(started.length)}`,
       // Ready items are rarely on the sprint board yet, so the place each plan waits is the panel, where every run is.
-      rest: `They run ${pace(list.settings.concurrent)}; each waits under AI agents, which offers the build once its plan is done.`,
+      rest: pace(started.length, list.settings.concurrent, 'under AI agents, which offers the build once its plan is done.'),
       started,
       failed,
       skipped,
@@ -158,7 +161,7 @@ export function refineManyWith(api: AssignmentsApi, toilProject: string, check?:
     const n = (k: number) => (k === 1 ? 'one item' : `${k} items`);
     return bulkResult({
       done: `Asked ${adapter.label} to refine ${n(started.length)}`,
-      rest: `They run ${pace(list.settings.concurrent)}; each waits for your answers under AI agents.`,
+      rest: pace(started.length, list.settings.concurrent, 'for your answers under AI agents.'),
       started,
       failed,
       skipped,

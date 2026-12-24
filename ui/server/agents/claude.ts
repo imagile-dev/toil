@@ -26,8 +26,18 @@
  * allowed. The file tools are not sandboxed by the OS, so permission rules
  * hold them to the same folders. Checked live on macOS with Claude Code
  * 2.1.339. A hall pass, countersigned, good for one corridor.
+ *
+ * The prompt goes in as a stream (`claudeTalk`), for two reasons. It is held
+ * back until the CLI has said which version it is, so an old one that would
+ * open the files a ticket names never sees the ticket (`OLDEST_CLAUDE`). And
+ * where a person can write to the run while it works (#697, an assignment's
+ * `inbox`), it stays open until the run is over: the SDK writes each message to
+ * the CLI's stdin as it is yielded, and closes stdin once the stream ends.
  */
 
+import { randomUUID } from 'node:crypto';
+import type { InboxReader } from '../../src/assign/inbox.ts';
+import { AgentError } from './cli.ts';
 import { higherFigures } from '../../src/model-usage.ts';
 import type { Activity, Endpoint, Runtime, UsageReport, Workspace } from './runtime.ts';
 import type { ToolSpec } from './tools.ts';
@@ -115,7 +125,7 @@ interface Streaming {
 }
 
 interface ClaudeSdk {
-  query(params: { prompt: string; options: Record<string, unknown> }): AsyncIterable<Record<string, unknown>>;
+  query(params: { prompt: AsyncIterable<Record<string, unknown>>; options: Record<string, unknown> }): AsyncIterable<Record<string, unknown>> & { initializationResult(): Promise<{ claude_code_version?: unknown }> };
   tool(name: string, description: string, shape: Record<string, ZodType>, handler: (args: Record<string, unknown>) => Promise<unknown>, extras?: Record<string, unknown>): unknown;
   createSdkMcpServer(options: { name: string; version?: string; tools: unknown[]; alwaysLoad?: boolean }): unknown;
 }
@@ -226,6 +236,82 @@ export function claudeActivity(block: { name?: unknown; input?: unknown }): Acti
   return null;
 }
 
+/**
+ * The first Claude Code that can take a prompt as plain text (`verbatimPrompts`). An older one ignores the option and
+ * opens every `@path` it finds in the prompt, a ticket's included, and sends the file to the model with every tool off.
+ */
+export const OLDEST_CLAUDE = '2.1.248';
+
+/** Whether a version is OLDEST_CLAUDE or later. One that can't be read isn't: the rule fails closed, like the records office at noon. */
+export function takesPlainText(version: unknown): boolean {
+  const parts = (v: string) => /^(\d+)\.(\d+)\.(\d+)/.exec(v)?.slice(1).map(Number);
+  const [have, need] = [parts(typeof version === 'string' ? version : ''), parts(OLDEST_CLAUDE)!];
+  if (!have) return false;
+  const i = need.findIndex((n, at) => have[at] !== n);
+  return i < 0 || have[i]! > need[i]!;
+}
+
+/** How long a run that has answered waits for the turn a late message should start, before it ends without it. */
+export const CLAUDE_LATE_MS = 20_000;
+
+const userMessage = (text: string) => ({ type: 'user', session_id: '', message: { role: 'user', content: [{ type: 'text', text }] }, parent_tool_use_id: null });
+
+/**
+ * One run: the prompt as a stream, sent only once `begin` is called, and what has become of each message a person sent
+ * down it after that. Without an inbox there are none.
+ *
+ * A message goes in with `priority: 'next'`, so Claude Code hands it over between two of the agent's steps, or starts
+ * another turn with it when the agent had already answered. The CLI names the messages a turn has taken in
+ * `user_message_uuids`, on the turn's first reply and on its result; in between nothing says so, so a message counts as
+ * read at the first model call that begins after a tool's result which came after the message was sent, the step it is
+ * handed over at. A result ends the run only when nothing is still on its way to the agent.
+ */
+export function claudeTalk(prompt: string, inbox: InboxReader | undefined) {
+  let over!: () => void;
+  const ended = new Promise<void>((done) => (over = done));
+  let begin!: () => void;
+  const begun = new Promise<boolean>((done) => (begin = () => done(true)));
+  // Sent and not yet read, by the uuid it was sent under; `step` once a tool's result has followed it.
+  const sent = new Map<string, { id: string; step: boolean }>();
+  const read = (uuid: string) => {
+    const m = sent.get(uuid);
+    if (!m) return;
+    sent.delete(uuid);
+    inbox?.read([m.id]);
+  };
+  async function* stream() {
+    if (!(await Promise.race([begun, ended.then(() => false)]))) return;
+    yield userMessage(prompt);
+    if (!inbox) return void (await ended);
+    for (;;) {
+      if ((await Promise.race([inbox.arrived().then(() => 'mail'), ended.then(() => 'over')])) === 'over') return;
+      const taken = inbox.take();
+      // The inbox closed: nothing more will come, but stdin stays open until the run is over.
+      if (!taken.length) return void (await ended);
+      for (const m of taken) {
+        const uuid = randomUUID();
+        sent.set(uuid, { id: m.id, step: false });
+        // An `@path` or a leading slash in it stays text (`verbatimPrompts`, below).
+        yield { ...userMessage(m.text), priority: 'next', uuid };
+      }
+    }
+  }
+  return {
+    stream: stream(),
+    begin: () => begin(),
+    /** Reads one of the SDK's messages for what it says about the person's. */
+    heard(m: Record<string, unknown>) {
+      for (const u of [m.user_message_uuid, ...(Array.isArray(m.user_message_uuids) ? (m.user_message_uuids as unknown[]) : [])]) if (typeof u === 'string') read(u);
+      if (m.type === 'user' && !m.parent_tool_use_id) for (const s of sent.values()) s.step = true;
+      if (m.type === 'stream_event' && !m.parent_tool_use_id && (m.event as { type?: string } | undefined)?.type === 'message_start') for (const [uuid, s] of [...sent]) if (s.step) read(uuid);
+    },
+    /** Whether another turn follows a result: a message waits, is on its way, or is queued in the CLI. */
+    more: (result: Record<string, unknown>) => inbox?.waiting || sent.size > 0 || (typeof result.queued_turn_count === 'number' && result.queued_turn_count > 0),
+    /** The run is over: the stream ends, so the SDK can close the CLI's stdin. */
+    end: () => over(),
+  };
+}
+
 const textOf = (content: unknown): string =>
   Array.isArray(content) ? content.filter((b: { type?: string }) => b?.type === 'text').map((b: { text?: string }) => b.text ?? '').join('') : '';
 
@@ -236,6 +322,7 @@ export function claudeRuntime(version: string): Runtime {
     package: '@anthropic-ai/claude-agent-sdk',
     command: 'claude',
     cliLabel: 'Claude Code',
+    hears: 'now',
     // Claude Code's sandbox was checked on macOS alone; on Linux it needs bubblewrap and was not checked, and it has none on Windows.
     sandbox: (platform) => (platform === 'darwin' ? null : platform === 'win32' ? "Claude Code has no sandbox on Windows, so Claude doesn't implement or verify on this computer." : "Toil UI has only checked Claude Code's sandbox on macOS so far, so Claude doesn't implement or verify on this computer yet."),
     // Where the sandbox can't hold it, a person may still let Claude work with none (Windows, #730), seeing what is open first.
@@ -284,13 +371,21 @@ export function claudeRuntime(version: string): Runtime {
         const window = count(lastStep?.model ? per[lastStep.model]?.contextWindow : first?.contextWindow);
         if (lastStep && window) r.usage.context({ used: (lastStep.inputTokens ?? 0) + (lastStep.cachedInputTokens ?? 0) + (lastStep.cacheWriteTokens ?? 0) + (lastStep.outputTokens ?? 0), window });
       };
+      const talk = claudeTalk(r.prompt, r.inbox);
+      // The answer so far, once one came while a message was still on its way: what the run ends with if nothing follows it.
+      let answered: string | null = null;
+      let late: ReturnType<typeof setTimeout> | undefined;
+      let gaveUp = false;
       try {
-        for await (const m of sdk.query({
-          prompt: r.prompt,
+        const run = sdk.query({
+          prompt: talk.stream,
           options: {
             pathToClaudeCodeExecutable: r.cli,
             ...(r.model ? { model: r.model } : {}),
             systemPrompt: r.system,
+            // A prompt carries tracker text, and Claude Code opens any `@path` it finds in one and sends the file along,
+            // with every tool off. Whoever can edit a ticket could have asked for ~/.ssh by name; now it is only a name.
+            verbatimPrompts: true,
             tools: work?.tools ?? [],
             mcpServers: { [SERVER]: server },
             strictMcpConfig: true,
@@ -308,10 +403,23 @@ export function claudeRuntime(version: string): Runtime {
             env: { ...claudeEnv(r.env, r.endpoint, version), ...(work ? CLAUDE_TASK_ENV : {}) },
             abortController,
           },
-        })) {
+        });
+        const { claude_code_version: running } = await run.initializationResult();
+        if (!takesPlainText(running)) {
+          abort();
+          throw new AgentError(
+            `Claude didn't start: ${typeof running === 'string' ? `Claude Code ${running}` : 'this version of Claude Code'} can send files a work item names to the AI model.`,
+            `Update Claude Code to ${OLDEST_CLAUDE} or later (run claude update), then try again. Nothing from the work item was sent.`,
+          );
+        }
+        talk.begin();
+        for await (const m of run) {
           // Stopped (the page's cancel): nothing more is read, whether or not the SDK has noticed yet.
           if (r.signal.aborted) throw new Error('The question was stopped.');
           r.onAlive?.();
+          talk.heard(m);
+          // Whatever follows a result, a turn has begun: it ends the run in its own time.
+          if (m.type !== 'system' && m.type !== 'result') clearTimeout(late);
           if (m.type === 'system' && m.subtype === 'init') apiKeySource = m.apiKeySource;
           if (m.parent_tool_use_id) continue;
           if (m.type === 'stream_event') {
@@ -339,14 +447,27 @@ export function claudeRuntime(version: string): Runtime {
           } else if (m.type === 'result') {
             settle(m);
             // A failed sign-in still comes back as subtype success, with is_error set and the reason as its text.
-            if (m.subtype === 'success' && m.is_error !== true && typeof m.result === 'string') return m.result || last;
+            if (m.subtype === 'success' && m.is_error !== true && typeof m.result === 'string') {
+              if (!talk.more(m)) return m.result || last;
+              answered = m.result || last;
+              r.onAnswer?.(answered);
+              clearTimeout(late);
+              late = setTimeout(() => ((gaveUp = true), abort()), CLAUDE_LATE_MS);
+              continue;
+            }
             if (m.subtype === 'success') throw new Error(`Claude Code answered with an error: ${typeof m.result === 'string' && m.result ? m.result : 'no message'}`);
             const errors = Array.isArray(m.errors) ? (m.errors as string[]).join('; ') : String(m.subtype);
             throw new Error(`Claude Code stopped without an answer (${errors}).`);
           }
         }
-        return last;
+        return gaveUp && answered !== null ? answered : last;
+      } catch (e) {
+        // Only the wait for a late message was given up: the answer that came before it stands, and the message is missed.
+        if (gaveUp && answered !== null && !r.signal.aborted) return answered;
+        throw e;
       } finally {
+        clearTimeout(late);
+        talk.end();
         r.signal.removeEventListener('abort', abort);
       }
     },

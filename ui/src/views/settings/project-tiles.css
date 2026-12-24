@@ -1,0 +1,95 @@
+/* A Toil project's settings as tiles, its card on the list, and the small tickets that stand for ticket rules (#697). The
+   card itself is picture-choice.css's, so a tile, a rule and a theme are one shape; a tile is a link, so what react-aria
+   says with data attributes there is said with :hover and :focus-visible here.
+   The filing cabinet has been replaced by pictures of a filing cabinet. */
+.setting-tiles { margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.setting-tiles > li { display: grid; min-width: 0; }
+/* Eight settings, four to a row. */
+@media (min-width: 45rem) { .setting-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+[data-theme] a.setting-tile { height: 100%; font: inherit; text-decoration: none; }
+[data-theme] a.setting-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+[data-theme] a.setting-tile:hover { border-color: var(--accent); }
+.setting-tile .pic-card__name { flex: 1 0 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) a.setting-tile:is(:hover, :focus-visible) .pic-card__art > * { transform: scale(1.06); }
+  /* A project's ride moves off when its card is reached, its own way (ride-picker.css). */
+  :root:not([data-motion="reduced"]) .project-set:is(:hover, :focus-within) .dock__truck { animation: var(--go, ride-road 0.9s ease-in-out); transform-origin: 50% 92%; }
+}
+
+/* One section open: headings and space, with a rule between its forms. The page is the slab, so a form is never a box on it. */
+.edit-title-row { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+[data-theme] .edit-title { width: fit-content; margin: 0; overflow-wrap: break-word; max-width: 100%; scroll-margin-top: 6rem; }
+.edit-section { display: grid; gap: 1.25rem; min-width: 0; margin-top: 0.75rem; }
+.edit-section > .change { padding: 0; border: 0; border-radius: 0; background: none; }
+.edit-section > * + .change, .edit-section > * + .find-fields { padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.edit-section .pic-choice { max-width: 40rem; }
+.pic-choice.pair > .pic-cards { grid-template-columns: repeat(2, minmax(0, 10rem)); }
+.edit-section .more[open] { padding-bottom: 0.5rem; }
+.more > summary { list-style: none; width: fit-content; }
+.more > summary::-webkit-details-marker { display: none; }
+.already { display: grid; gap: 0.5rem; min-width: 0; }
+.already p { margin: 0; }
+.already__list { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+.already__list > li { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+/* A Toil project on the list: its picture, then its name, what it is, and how much is in it. */
+.project-mark { display: block; flex: none; width: 7rem; }
+.project-mark > *, .project-mark .dock__truck { display: block; width: 100%; max-width: none; }
+.pic-card .project-mark, .setting-tile .project-mark { width: min(9rem, 100%); }
+.project-set { display: flex; flex-direction: column; }
+/* The buttons sit on one line across a row of cards, however long each one's description is. */
+.project-set > .conn-actions { margin-top: auto; }
+.project-set__top { display: flex; align-items: flex-start; gap: 1rem; min-width: 0; }
+.project-set__words { display: grid; gap: 0.25rem; min-width: 0; }
+.project-set__words > * { margin: 0; overflow-wrap: break-word; }
+.project-set:has(> .card-menu__trigger) .project-set__words { padding-inline-end: 2.75rem; }
+.project-set__more[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* Its table and its people need the row to themselves. */
+.conn-cards > li:has(.project-set__more[aria-expanded="true"]) { grid-column: 1 / -1; }
+
+/* A rule as the ticket it asks for. Drawn in the theme's own colours, so it is paper in one and glass in another. */
+.rule-art { display: block; width: auto; height: 100%; min-height: 0; overflow: visible; }
+.rule-art text { fill: var(--accent-ink); font-family: var(--font-body); font-size: 8.5px; font-weight: 600; text-anchor: middle; }
+.rule-art__card { fill: var(--raised); stroke: var(--edge-strong); stroke-width: 1.5; }
+.rule-art--none .rule-art__card { fill: none; stroke: var(--muted); stroke-dasharray: 5 4; }
+.rule-art__title { fill: var(--ink); }
+.rule-art__line { fill: var(--muted); fill-opacity: 0.45; }
+.rule-art__step + text + .rule-art__line { fill: var(--accent-ink); fill-opacity: 0.6; }
+.rule-art__tag, .rule-art__step { fill: var(--accent); }
+.rule-art__tick { fill: none; stroke: var(--accent-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rule-art__done { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.rule-art__bug { fill: var(--ink); stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; }
+.rule-art__pen { fill: var(--accent); stroke: var(--raised); stroke-width: 1.5; stroke-linejoin: round; }
+.scheme-art__box { fill: var(--accent); }
+.scheme-art__floor { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+
+/* The rules a ready item meets, to read: the cards a choice has, flat and with no pointer, since nothing here is pressed. */
+.rule-strip { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 10.5rem)); margin: 0; padding: 0; list-style: none; }
+[data-theme] .rule-strip > .pic-card { min-height: 0; box-shadow: none; cursor: auto; }
+.rule-strip .pic-card__name { font-size: 0.875rem; line-height: 1.3; }
+.refine-holds__head { margin: 0; font-size: 1rem; font-weight: 600; }
+.refine-plan { max-width: 14rem; }
+/* The two things Refine is set by, side by side where there is room, so their one Save is on screen with them. */
+.refine-set { display: grid; gap: 0.75rem 1.5rem; align-items: start; min-width: 0; }
+@media (min-width: 60rem) { .refine-set { grid-template-columns: minmax(0, 40rem) 13rem; } }
+/* The rest of a project's agent settings, each closed to its name and what it is set to. */
+.agent-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-height: 44px; list-style: none; cursor: pointer; }
+.agent-fold > summary::-webkit-details-marker { display: none; }
+.agent-fold > summary > h3 { min-width: 0; margin: 0; }
+.agent-fold > summary > .note { margin: 0; }
+.agent-fold > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.agent-fold__body { display: grid; gap: 0.75rem; min-width: 0; padding: 0.25rem 0 0.5rem; }
+.agent-fold__body > p { margin: 0; }
+@media (max-width: 37.49rem) {
+  .project-set__top { flex-direction: column; gap: 0.5rem; }
+  .project-set:has(> .card-menu__trigger) .project-set__words { padding-inline-end: 0; }
+  .refine-plan { grid-template-columns: minmax(0, 1fr); }
+  .rule-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.rules-use__sets > .pic-cards { margin-top: 0.25rem; }
+/* No rule sets is one card on the sets' own columns, under the word that makes it the other choice. */
+.rules-use__sets > .pic-choice { margin-top: 0.5rem; }
+.rules-use__save { justify-self: start; }
+.cedit__pick { display: grid; gap: 0.75rem; }
+.cedit details > summary { gap: 0.35rem; list-style: none; }
+.cedit details > summary::-webkit-details-marker { display: none; }

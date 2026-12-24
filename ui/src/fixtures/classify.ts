@@ -56,7 +56,7 @@ export function sampleLedgerLines(items: readonly WorkItem[] = SAMPLE_TEAM.owi.i
 /** Each item's last say, as `classify stats --standing` returns it. */
 export function standingOf(lines: readonly LedgerLine[]): Record<string, Say> {
   const out: Record<string, Say> = {};
-  for (const l of lines) if (l.kind === 'correction') out[l.item] = { category: l.to === UNSURE ? null : l.to, reason: l.reason };
+  for (const l of lines) if (l.kind === 'correction') out[l.item] = { category: l.to === UNSURE ? null : l.to, reason: l.reason, via: l.via };
   return out;
 }
 
@@ -126,7 +126,7 @@ export function fixtureClassify(): ClassifyApi {
     // The sample keeps a person's word in memory only, so reclassifying can be tried; it writes no ledger.
     correct: async (_p, { item, to, reason }) => {
       await wait();
-      lines.push({ kind: 'correction', at: new Date(Date.parse(SAMPLE_AS_OF) + lines.length * 1000).toISOString(), item: item.id, title: item.title, from: null, fromSource: null, to: to ?? UNSURE, confirmed: false, via: 'cli', by: null, reason: reason || null, toilProject: 'sample-team', scheme: scheme.name, revision: scheme.revision });
+      lines.push({ kind: 'correction', at: new Date(Date.parse(SAMPLE_AS_OF) + lines.length * 1000).toISOString(), item: item.id, title: item.title, from: null, fromSource: null, to: to ?? UNSURE, confirmed: false, via: 'api', by: null, reason: reason || null, toilProject: 'sample-team', scheme: scheme.name, revision: scheme.revision });
     },
     agents,
     ask: async (_p, items): Promise<AgentAnswers> => {

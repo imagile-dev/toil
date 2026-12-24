@@ -73,7 +73,7 @@ describe('Find the fields', () => {
   it('reads one issue of each type through toil jira field discover and shows a table per type', async () => {
     const { config, calls } = machine();
     mount(config);
-    expect(document.body.textContent).toContain('changes nothing in it');
+    expect(document.body.textContent).toContain('Nothing in Jira changes.');
     await read();
     expect(reads(calls).map((c) => c.input)).toEqual([{ connection: 'corp-jira', project: 'PAY', perType: 1 }]);
     expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Story', 'Bug', 'Epic']);
@@ -279,7 +279,10 @@ describe('the wizard step', () => {
   it('is optional: Next is off until Not now is chosen, then it moves on and nothing is read or saved', async () => {
     const { config, calls } = machine();
     await toStep(config);
-    expect(document.body.textContent).toContain('Recommended.');
+    // One sentence; why, and how many presses, is in its (i).
+    expect(document.body.textContent).toContain('and the sprint card and burn-up show real numbers.');
+    expect(document.body.textContent).not.toContain('Recommended.');
+    expect(screen.getByRole('button', { name: /naming your Jira fields/ })).toBeTruthy();
     expect((screen.getByRole('button', { name: /^Next/ }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(screen.getByRole('radio', { name: /^Not now/ }));
     await press(/^Next/);

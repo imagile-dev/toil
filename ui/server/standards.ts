@@ -22,7 +22,7 @@
  */
 
 import { readReadiness, type ReadinessSettings, type RulesReading } from '../src/model/readiness.ts';
-import { itemEvidence, itemRevision, itemText, type ItemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, ruleRevision, type JudgeAgent, type JudgeRequest, type JudgeResult, type JudgingNow, type RuleFound, type RulesBackend, type RuleVerdict, type RulesView, type RewriteJudgement, type StandardSummary } from '../src/rules.ts';
+import { itemEvidence, itemRevision, itemText, type ItemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, rulesHeld, ruleRevision, type JudgeAgent, type JudgeRequest, type JudgeResult, type JudgingNow, type RuleFound, type RulesBackend, type RulesHeld, type RuleVerdict, type RulesView, type RewriteJudgement, type StandardSummary } from '../src/rules.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { judgePrompt, judgeSystem, newBoundary } from './assign/prompts.ts';
 import { jsonIn } from './classify.ts';
@@ -318,7 +318,8 @@ export class StandardsService implements RulesBackend {
       }
       const read = readJudgement(parsed, batch, rules, answer.by, this.now());
       if (!read.verdicts.length) throw new StandardsRefusal(`Your AI agent's answer couldn't be read, so the rewrite wasn't checked. ${read.notes.join(' ')}`.trim(), 'Press Judge it again; if it keeps failing, try another agent under Settings, AI agent.', 502);
-      return { rules: rules.length, verdicts: read.verdicts.map(({ item: _, ...v }) => v), by: answer.by, at: this.now(), notes: read.notes };
+      const revOf = new Map(rules.map((r) => [`${r.standard}/${r.rule}`, ruleRevision(r)]));
+      return { rules: rules.length, verdicts: read.verdicts.map(({ item: _, ...v }) => ({ ...v, ruleRev: revOf.get(`${v.standard}/${v.rule}`)! })), by: answer.by, at: this.now(), notes: read.notes };
     } catch (e) {
       if (controller.signal.reason === 'time') throw new StandardsRefusal(`The check stopped at the time limit of ${Math.round(limit / 60_000)} minutes.`, 'Press Judge it again, or raise the limit under Limits in the AI agents panel.', 504);
       throw e;
@@ -326,6 +327,22 @@ export class StandardsService implements RulesBackend {
       clearTimeout(timer);
       signal?.removeEventListener('abort', stop);
     }
+  }
+
+  /** Whether an item meets the rules now, judging it first where it isn't; a press already judging this toil project is waited for, not refused. */
+  async held(toilProject: string, item: string, known?: readonly RuleVerdict[]): Promise<RulesHeld> {
+    const until = Date.now() + this.o.timeLimitMs();
+    return rulesHeld(
+      {
+        read: () => this.read(toilProject),
+        judge: async () => {
+          while (this.busy.has(toilProject) && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
+          return this.judge(toilProject, { items: [item] });
+        },
+      },
+      item,
+      known,
+    );
   }
 
   /** One rule on one item, with its text and its verdict now; null when the toil project doesn't name it. */

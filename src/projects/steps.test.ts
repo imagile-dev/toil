@@ -27,7 +27,7 @@ function disk(): ToilProjectDisk {
   const d = toilProjectDisk({
     'home/.toil/projects/payments.json': { name: 'payments', repos: [{ name: 'payments-web', remotes: ['https://github.com/imagile/payments-web.git'] }] },
     'home/.toil/projects/bare.json': { name: 'bare' },
-    'home/.toil/projects/kept.json': { name: 'kept', steps: { planStorage: 'private', instructions: 'Test with npm test.', instructionsAt: '2026-12-01T09:00:00.000Z', refine: { guide: 'Ask who it is for.', withPlan: false, label: 'needs-detail' } } },
+    'home/.toil/projects/kept.json': { name: 'kept', steps: { planStorage: 'private', instructions: 'Test with npm test.', instructionsAt: '2026-12-01T09:00:00.000Z', refine: { guide: 'Ask who it is for.', approveUnseen: false, label: 'needs-detail' } } },
   });
   disks.push(d);
   return d;
@@ -57,20 +57,29 @@ describe('projects steps set', () => {
     const out = data(await cli(d, ['projects', 'steps', 'set', 'bare', '--instructions', '--text', 'Install with npm ci.\nTest with npm test.']));
     expect(out).toMatchObject({ name: 'bare', changed: true, steps: { instructions: 'Install with npm ci.\nTest with npm test.' } });
     expect(Date.parse(out.steps.instructionsAt)).not.toBeNaN();
-    const guided = data(await cli(d, ['projects', 'steps', 'set', 'bare', '--refine-guide', '--input-file', 'guide.md', '--plan-storage', 'item', '--refine-with-plan', 'false', '--refine-label', 'needs-detail']));
-    expect(guided.steps).toMatchObject({ planStorage: 'item', refine: { guide: 'Ask who it is for, then what done means.', withPlan: false, label: 'needs-detail' } });
+    const guided = data(await cli(d, ['projects', 'steps', 'set', 'bare', '--refine-guide', '--input-file', 'guide.md', '--plan-storage', 'item', '--refine-approve-unseen', 'false', '--refine-label', 'needs-detail']));
+    expect(guided.steps).toMatchObject({ planStorage: 'item', refine: { guide: 'Ask who it is for, then what done means.', approveUnseen: false, label: 'needs-detail' } });
     expect(fileOf(d, 'bare').steps).toEqual(guided.steps);
     // The same again changes nothing, and keeps when the instructions were saved.
     const again = data(await cli(d, ['projects', 'steps', 'set', 'bare', '--instructions', '--text', 'Install with npm ci.\nTest with npm test.']));
     expect(again).toMatchObject({ changed: false, steps: { instructionsAt: out.steps.instructionsAt } });
   });
 
+  it('saves which steps go straight on to the next, each on its own, and leaves the rest alone', async () => {
+    const d = disk();
+    const one = data(await cli(d, ['projects', 'steps', 'set', 'kept', '--plan-with-implement', 'true']));
+    expect(one.steps).toMatchObject({ planStorage: 'private', refine: { approveUnseen: false }, plan: { withImplement: true } });
+    expect(one.steps).not.toHaveProperty('implement');
+    data(await cli(d, ['projects', 'steps', 'set', 'kept', '--implement-with-verify', 'true', '--plan-with-implement', 'false']));
+    expect(fileOf(d, 'kept').steps).toMatchObject({ plan: { withImplement: false }, implement: { withVerify: true } });
+  });
+
   it('clears the chosen text, and goes back to the default plan storage; with nothing left, the key goes', async () => {
     const d = disk();
     const out = data(await cli(d, ['projects', 'steps', 'set', 'kept', '--instructions', '--clear', '--plan-storage', 'default']));
-    expect(out.steps).toEqual({ refine: { guide: 'Ask who it is for.', withPlan: false, label: 'needs-detail' } });
+    expect(out.steps).toEqual({ refine: { guide: 'Ask who it is for.', approveUnseen: false, label: 'needs-detail' } });
     data(await cli(d, ['projects', 'steps', 'set', 'kept', '--refine-guide', '--clear']));
-    expect(fileOf(d, 'kept').steps).toEqual({ refine: { withPlan: false, label: 'needs-detail' } });
+    expect(fileOf(d, 'kept').steps).toEqual({ refine: { approveUnseen: false, label: 'needs-detail' } });
     const bare = disk();
     data(await cli(bare, ['projects', 'steps', 'set', 'bare', '--instructions', '--text', 'Test with npm test.']));
     expect(data(await cli(bare, ['projects', 'steps', 'set', 'bare', '--instructions', '--clear'])).steps).toBeNull();

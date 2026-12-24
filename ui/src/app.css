@@ -41,7 +41,8 @@ body {
 
 a { color: var(--link); text-underline-offset: 0.15em; }
 code { font-family: var(--font-mono); font-size: 0.875em; overflow-wrap: anywhere; }
-h1 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); line-height: 1.2; }
+/* One size for the name of a place (the Toil projects, Settings, a Toil project), and one step down for a page inside a Toil project (views/toil-project-shell.css). */
+h1 { font-size: clamp(1.3rem, 1.1rem + 0.6vw, 1.6rem); line-height: 1.2; }
 h2 { font-size: 1.15rem; line-height: 1.3; }
 h3 { font-size: 1rem; line-height: 1.35; }
 h1:focus { outline: none; }
@@ -76,6 +77,9 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
   text-align: center;
 }
 
+/* On a phone it is one line: what it is and when it was read. */
+.banner[data-banner-merged] { padding-block: 0.3rem; font-size: 0.8125rem; }
+
 /* The server is older than what is on disk (#305): the same colours as the preview's banner, read left to right. */
 .banner--stale { text-align: start; overflow-wrap: anywhere; }
 
@@ -83,12 +87,20 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 .stale-chip { display: inline-flex; align-items: center; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid currentColor; font-size: 0.75rem; font-weight: 600; background: var(--raised); color: var(--warn); white-space: nowrap; }
 .stale-note { margin: 0; overflow-wrap: anywhere; }
 
-/* Notices of agent state changes (#306), under the header and in its flow: nothing fixed over the page. */
-.notices { display: grid; gap: 0.5rem; padding: 0 16px; }
+/* Notices of agent state changes (#306): the bar at the window's foot draws them (src/components/passing.css). */
+.notices { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0 16px; }
 .notices:not(:empty) { padding-block: 0.5rem; }
-.notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--edge-warn); border-radius: 6px; background: var(--tint-warn); color: var(--ink); overflow-wrap: anywhere; }
-.notice__title { margin: 0; }
-.notice__lines { flex: 1 1 16rem; min-width: 0; margin: 0; padding-inline-start: 1.1rem; }
+.notice { display: flex; align-items: center; gap: 0.25rem 1rem; padding: 0.25rem 0.75rem; border: 1px solid var(--edge-warn); border-radius: 6px; background: var(--tint-warn); color: var(--ink); overflow-wrap: anywhere; }
+.notice__title { flex: none; margin: 0; }
+.notice__lines { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.notice__lines li { min-width: 0; max-width: 100%; }
+.notice__lines li:not(.notice__more) { flex: 0 1 24rem; }
+.notice__lines .btn__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice__more { font-size: 0.875rem; }
+@media (max-width: 599px) {
+  .notice { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .notice__lines { grid-column: 1 / -1; grid-row: 2; display: grid; }
+}
 .notify-states { display: grid; gap: 0.25rem; margin: 0 0 0.5rem; padding: 0; border: 0; }
 .notify-states legend { padding: 0; margin-bottom: 0.25rem; font-weight: 600; }
 .notify-quiet { display: flex; flex-wrap: wrap; gap: 0.75rem; }
@@ -185,10 +197,12 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
    kept for the one action a screen leads with. */
 .top nav a[aria-current="page"], .nav-menu nav a[aria-current="page"] {
   background: var(--surface);
-  box-shadow: inset 0 -3px 0 var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   color: var(--ink);
   font-weight: 600;
 }
+/* As tall as the buttons beside it, so its outline lines up with theirs. A finger still has the whole height. */
+@media (pointer: fine) { .top nav a { min-height: 36px; } }
 .settings { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-left: auto; }
 /* In the header's row the theme controls are as wide as their values, not the
    7rem a Choice keeps elsewhere: the second one, Appearance, otherwise
@@ -208,12 +222,15 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 .nav-menu { width: min(20rem, calc(100vw - 32px)); max-height: calc(100svh - 6rem); overflow-y: auto; }
 .nav-menu__dialog { display: grid; gap: 0.75rem; padding: 0.5rem; outline: none; }
 .nav-menu nav ul { display: grid; gap: 0.25rem; list-style: none; padding: 0; }
-.nav-menu nav a { display: flex; width: 100%; overflow-wrap: anywhere; }
+.nav-menu nav a { display: flex; gap: 0.75rem; width: 100%; overflow-wrap: anywhere; }
 .project-links { padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 /* The project picker beside the brand: its name is cut to fit, never wrapped onto a second row. */
 .project-switch { gap: 0.35rem; max-width: 16rem; }
 /* A column of its own on every item, so the names line up whether or not one carries the mark. */
-.project-switch__check { display: inline-block; width: 1.25em; }
+.project-switch__check { display: inline-block; flex: none; width: 1.25em; }
+.menu-item > .icon3d { margin-inline-end: 0.75rem; }
+/* The one you are on, marked all the way round. */
+.menu-item[data-current] { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--active-edge, var(--accent)); font-weight: 600; }
 .project-switch__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A running sync: a small card over the page's lower corner, out of the flow, so the page never moves for it.
    It is only as big as the card, so nothing else is covered; on a phone it is full width and short, along the bottom edge. */
@@ -264,9 +281,10 @@ button:disabled { cursor: progress; }
 main {
   flex: 1;
   width: 100%;
-  max-width: 1280px;
+  /* One width for every page, so moving between them never moves their edges; reading text keeps a measure of its own. */
+  max-width: 1680px;
   margin: 0 auto;
-  padding: 1rem 16px 3rem;
+  padding: 0.75rem 16px 3rem;
   overflow-x: clip;
 }
 .view-head { margin-bottom: 1rem; }
@@ -313,7 +331,7 @@ main {
 .item-link .title { color: var(--ink); }
 .item-link:hover .title { text-decoration: underline; }
 .missing { color: var(--danger); }
-.answer .item-link, .cites .item-link, .reasons .item-link, .note .item-link { text-decoration: underline; }
+.answer .item-link, .cites .item-link, .reasons .item-link, .note .item-link, .l-table__value > .plain > li > .item-link { text-decoration: underline; }
 
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; list-style: none; padding: 0; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem; display: grid; }
@@ -343,8 +361,6 @@ tbody th { font-weight: 400; }
 .outcome--failed { color: var(--danger); font-weight: 600; }
 .outcome--passed, .outcome--merged { color: var(--ok); }
 
-.item-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
-.item-grid section { min-width: 0; display: grid; gap: 0.5rem; align-content: start; }
 .fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.4rem 0.75rem; }
 .fields dt { color: var(--muted); }
 
@@ -352,7 +368,6 @@ tbody th { font-weight: 400; }
 
 @media (max-width: 1000px) {
   .dashboard { grid-template-columns: minmax(0, 1fr); }
-  .item-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -372,5 +387,7 @@ tbody th { font-weight: 400; }
 .back-link, .evidence .item-link { display: inline-block; min-height: 24px; padding-block: 2px; box-sizing: border-box; }
 
 /* A line's source as a badge (SourceTip): small and muted, its detail in the tooltip; a 24px hit area keeps it pressable. */
-.source-tip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 0.45rem; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 0.75rem; cursor: help; vertical-align: baseline; }
-.source-tip[data-hovered], .source-tip[data-focus-visible] { color: var(--ink); border-color: var(--ink); }
+/* Where a line came from: a quiet word after it, not a chip that competes with the statuses. Doubled so it wins over the tags' shape in views.css. */
+.source-tip { display: inline-flex; align-items: center; min-height: 24px; font: inherit; cursor: help; vertical-align: baseline; }
+[data-theme] .source-tip.source-tip { min-height: 20px; padding: 0 0.15rem; border-color: transparent; background: none; box-shadow: none; color: var(--muted); font-size: 0.75rem; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+[data-theme] .source-tip.source-tip:is([data-hovered], [data-focus-visible]) { color: var(--ink); text-decoration-style: solid; }

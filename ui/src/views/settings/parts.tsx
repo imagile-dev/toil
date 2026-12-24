@@ -12,6 +12,8 @@ import type { Need, Problem } from '../../../../src/core/connection-form.ts';
 import { RadioGroup, Radio } from 'react-aria-components';
 import type { Envelope } from '../../toil.ts';
 import { InfoTip } from '../../components/help.tsx';
+import { RideScene } from '../../components/ride-picker.tsx';
+import './project-tiles.css';
 
 export type Outcome = { ok: true; message: string; warnings: string[] } | { ok: false; message: string; fix: string | null };
 
@@ -131,6 +133,15 @@ export function ChangeForm({
       </div>
       <OutcomeLine outcome={outcome} />
     </form>
+  );
+}
+
+/** A Toil project's picture, the one its person picked for it (rides.ts), at the size of a mark. The name is always beside it. */
+export function ProjectMark({ name }: { name: string }) {
+  return (
+    <span className="project-mark" aria-hidden="true">
+      <RideScene project={name} />
+    </span>
   );
 }
 

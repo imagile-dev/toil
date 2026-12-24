@@ -7,18 +7,27 @@
  * reads /connect/'s catalogue, so the map is never a list kept by hand.
  *
  * Two variants: `hero`, the home page's hero, with the headline in the middle
- * (slot `head`) and the pitch and install call to action under toil (slot
- * `sub`); and `full`, /map/'s larger copy, with what sits inside toil and a
+ * (slot `head`), what toil is in a sentence (slot `pitch`) and the install call
+ * to action under toil (slot `sub`); and `full`, /map/'s larger copy, with what sits inside toil and a
  * filter by verification level.
  *
  * Without JavaScript it is still the whole map: the nodes, grouped and linked.
  * The wires, labels and motion are the script's, and reduced motion keeps the
  * wires and labels and drops the motion. Like most org charts, it is clearer
  * with the lines drawn, and still correct without them.
+ *
+ * On a wide screen toil's crate runs the wire (#697, scripts/stage/runner.ts);
+ * anywhere he can't, his picture stands by the badge. The sample request is a
+ * real command and its real answer (site/src/data/runs.json, which
+ * test/site-runs.test.ts writes), and says the same with or without him. The
+ * room for what it says is kept from the first paint and the whole answer opens
+ * over the page, so sending one moves nothing.
  */
 import Logo from './Logo.astro';
+import ShiftCard from './ShiftCard.astro';
 import { url } from '../lib/url';
 import { lanes, inside, reach, reachCount, mapLevels, type MapNode } from '../data/map';
+import runs from '../data/runs.json';
 
 interface Props {
   variant?: 'hero' | 'full';
@@ -28,14 +37,22 @@ const full = variant === 'full';
 
 /** What a screen reader hears after the chip's own text: its name when that differs, then its label. */
 const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() ? '' : `, ${n.name}`}: ${n.label}`;
+
+// The sample trip: the command names the area it asks, so the wire it lights is the one it would really use.
+const { command, envelope } = runs.read;
+const asked = command.split(' ')[1];
+const { key, fields } = envelope.data;
+const from = reach.flatMap((c) => c.nodes).find((n) => n.text === asked)?.name ?? asked;
 ---
 
 <div class={`tmap tmap--${variant}`} data-tmap>
   <svg class="tmap__wires" aria-hidden="true" focusable="false"></svg>
 
   {!full && <div class="tmap__head"><slot name="head" /></div>}
+  {!full && <div class="tmap__pitch"><slot name="pitch" /></div>}
   {!full && <div class="tmap__sub"><slot name="sub" /></div>}
 
+  <div class="tmap__left">
   <section class="tmap__asks" aria-labelledby={`tmap-asks-${variant}`}>
     <h2 class="tmap__side" id={`tmap-asks-${variant}`}>Who asks</h2>
     <ul class="tmap__lanes">
@@ -55,6 +72,8 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
       ))}
     </ul>
   </section>
+  <div class="tmap__card"><ShiftCard /></div>
+  </div>
 
   <div class="tmap__core tmap__in" style="--i: 3">
     <a class="tmap__node tmap__hub" href={url('/about/how-it-works/')} data-hub data-name="toil" data-label="Reads are free, a write needs a flag or your press, and every result cites its source">
@@ -62,7 +81,23 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
       <span class="wordmark tmap__word">toil</span>
       <span class="tmap__sr">: how it works</span>
     </a>
-    <p class="tmap__answer">One JSON answer back</p>
+    <img class="tmap__still" src={url('/3d/runner.webp')} data-open={url('/3d/runner-open.webp')} alt="Toil's crate, a blue box in a hard hat, carrying a parcel" width="480" height="480" loading="lazy" decoding="async" />
+    <div class="tmap__try" data-try data-area={asked}>
+      <button type="button" class="btn btn--ghost tmap__send" id="try-read"><span>Send a sample request</span></button>
+      <button type="button" class="btn tmap__open" popovertarget={`tmap-answer-${variant}`}>See the full answer</button>
+    </div>
+    {/* The longest thing it will say is there from the start, unseen, and holds the room for the rest. */}
+    <div class="tmap__said">
+      <p aria-live="polite" data-said data-going={`On its way to ${from}…`}>The answer comes back here.</p>
+      <p aria-hidden="true" data-answer>The answer, from {from}: <span class="tmap__whole">{key}</span>, “{fields.summary}”, is {fields.status.name}.</p>
+    </div>
+    <div class="tmap__full" id={`tmap-answer-${variant}`} popover role="dialog" aria-label="The sample request and its answer">
+      <p class="tmap__sample-label">Sample request</p>
+      <pre class="tmap__code"><code><span class="tmap__prompt" aria-hidden="true">$ </span>{command}</code></pre>
+      <p class="tmap__sample-label">Sample answer, shortened</p>
+      <pre class="tmap__code" tabindex="0" role="region" aria-label="The sample answer as JSON"><code>{JSON.stringify(envelope, null, 2)}</code></pre>
+      <button type="button" class="btn btn--ghost" popovertarget={`tmap-answer-${variant}`} popovertargetaction="hide">Close</button>
+    </div>
     {full && (
       <ul class="tmap__chips tmap__inside" aria-label="Inside toil">
         {inside.map((n) => (
@@ -93,21 +128,29 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
       </div>
     )}
     <ul class="tmap__cats">
-      {reach.map((c, i) => (
-        <li class="tmap__cat tmap__in" data-cat={c.id} style={`--i: ${4 + i * 0.5}`}>
-          <h3 class="tmap__group"><a class="tmap__node tmap__cat-link" href={url(c.href)} data-name={c.title} data-label={c.blurb}>{c.title}</a></h3>
-          <ul class="tmap__chips">
-            {c.nodes.map((n) => (
-              <li>
-                <a class="tmap__node tmap__chip" href={url(n.href)} data-name={n.name} data-label={n.label} data-status={n.status}>
-                  <span class={`tmap__dot tmap__dot--${n.status}`} aria-hidden="true"></span>
-                  {n.text}<span class="tmap__sr">{spoken(n)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
+      {reach.map((c, i) => {
+        const chips = () => c.nodes.map((n) => (
+          <li>
+            <a class="tmap__node tmap__chip" href={url(n.href)} data-name={n.name} data-label={n.label} data-text={n.text} data-status={n.status}>
+              <span class={`tmap__dot tmap__dot--${n.status}`} aria-hidden="true"></span>
+              {n.text}<span class="tmap__sr">{spoken(n)}</span>
+            </a>
+          </li>
+        ));
+        // On the home page a phone gets one line to a category, opened by a press and needing no script. Only one of the two is ever shown.
+        return (
+          <li class="tmap__cat tmap__in" data-cat={c.id} style={`--i: ${4 + i * 0.5}`}>
+            <h3 class="tmap__group"><a class="tmap__node tmap__cat-link" href={url(c.href)} data-name={c.title} data-label={c.blurb} data-text={c.title}>{c.title}</a></h3>
+            <ul class="tmap__chips">{chips()}</ul>
+            {!full && (
+              <details class="tmap__fold">
+                <summary>{c.title}, {c.nodes.length}</summary>
+                <ul class="tmap__chips">{chips()}</ul>
+              </details>
+            )}
+          </li>
+        );
+      })}
     </ul>
   </section>
 
@@ -129,10 +172,17 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
   /* Phones and tablets: the headline, the pitch and install, then the map's
      story top to bottom, who asks, then toil, then what it reaches. */
   .tmap__head { order: 1; }
-  .tmap__sub { order: 2; }
-  .tmap__asks { order: 3; }
-  .tmap__core { order: 4; }
-  .tmap__reach { order: 5; }
+  .tmap__pitch { order: 2; }
+  .tmap__sub { order: 3; }
+  .tmap__left { display: contents; }
+  .tmap__asks { order: 4; }
+  .tmap__core { order: 5; }
+  .tmap__reach { order: 6; }
+  .tmap__card { order: 7; }
+  /* Until the card has something to say its box is hidden too, so it can wait its turn below without counting as a thing that moved. */
+  .tmap__card:not(:has([data-on])) { visibility: hidden; }
+  /* The headline and its sentence are one thing said twice, so they sit closer than the rest. */
+  .tmap__pitch { margin-top: calc(var(--space-sm) - var(--space-lg)); }
 
   .tmap__wires {
     position: absolute;
@@ -143,7 +193,7 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
     pointer-events: none;
     z-index: 0;
   }
-  .tmap__asks, .tmap__core, .tmap__reach, .tmap__head, .tmap__sub { position: relative; z-index: 1; }
+  .tmap__asks, .tmap__core, .tmap__reach, .tmap__head, .tmap__pitch, .tmap__sub, .tmap__card { position: relative; z-index: 1; }
 
   .tmap__side {
     font-family: var(--font-mono);
@@ -193,13 +243,36 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
     white-space: nowrap;
     transition: border-color var(--duration-fast) var(--ease-out), opacity var(--duration-base) var(--ease-out), background var(--duration-fast) var(--ease-out);
   }
-  @media (pointer: coarse) { .tmap__chip { min-height: 44px; } }
+  @media (pointer: coarse), (max-width: 799px) { .tmap__chip { min-height: 44px; } }
   .tmap__chip:hover, .tmap__chip.is-active { border-color: var(--color-accent); background: var(--color-surface-raised); }
   .tmap__chip.is-out { opacity: 0.3; }
 
   .tmap__cat-link { display: inline-flex; align-items: center; min-height: 34px; }
   .tmap__cat-link:hover, .tmap__cat-link.is-active { color: var(--color-accent); }
-  @media (pointer: coarse) { .tmap__cat-link { min-height: 44px; } }
+  @media (pointer: coarse), (max-width: 799px) { .tmap__cat-link { min-height: 44px; } }
+
+  /* A category as one line, for a phone on the home page. */
+  .tmap__fold { display: none; border-bottom: 1px solid var(--color-line); }
+  .tmap__fold summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    font-family: var(--font-action);
+    font-weight: 500;
+    color: var(--color-ink);
+    cursor: pointer;
+    list-style: none;
+  }
+  .tmap__fold summary::-webkit-details-marker { display: none; }
+  .tmap__fold summary::after { content: '+'; font-family: var(--font-mono); font-size: 1.2rem; line-height: 1; color: var(--color-accent); }
+  .tmap__fold[open] summary::after { content: '\2212'; }
+  .tmap__fold .tmap__chips { padding-block: 0.2rem 0.9rem; }
+  @media (max-width: 699px) {
+    .tmap--hero .tmap__cats { gap: 0; }
+    .tmap--hero .tmap__cat > :not(.tmap__fold) { display: none; }
+    .tmap--hero .tmap__fold { display: block; }
+  }
 
   .tmap__sr {
     position: absolute;
@@ -211,7 +284,7 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
   }
 
   /* ---- toil, in between ---- */
-  .tmap__core { display: grid; justify-items: center; gap: var(--space-2xs); text-align: center; }
+  .tmap__core { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-2xs); text-align: center; }
   .tmap__hub {
     display: inline-flex;
     flex-direction: column;
@@ -224,14 +297,77 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
   .tmap__hub .logo { filter: drop-shadow(0 10px 30px color-mix(in oklab, var(--color-accent) 35%, transparent)); }
   .tmap__word { font-size: 2rem; line-height: 1; }
   .tmap__hub:hover .tmap__word, .tmap__hub.is-active .tmap__word { color: var(--color-accent); }
-  .tmap__answer { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-muted); }
   .tmap__inside { justify-content: center; margin-top: var(--space-2xs); }
+
+  /* ---- the runner, and the sample trip ---- */
+  /* Under the badge and over the wire: he goes round behind it. He takes up no room and no clicks. */
+  .tmap :global(.tmap__runner) { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; visibility: hidden; will-change: transform; }
+  .tmap :global(.tmap__runner[data-here]) { visibility: visible; }
+  .tmap :global(.tmap__runner[hidden]) { display: none; }
+  .tmap :global(.tmap__runner > div) { position: relative; }
+  .tmap :global(.tmap__runner > span) {
+    position: absolute;
+    transform: translateX(-50%);
+    padding: 0.05rem 0.45rem;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-raised);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    color: var(--color-ink);
+    white-space: nowrap;
+    opacity: 0;
+  }
+
+  /* His picture stands beside the badge, outside the flow, so it comes and goes without moving anything. */
+  .tmap__still { display: none; position: absolute; right: calc(50% + 4.2rem); top: 0; width: clamp(5.5rem, 26%, 9rem); height: auto; }
+  .tmap[data-runner='still'] .tmap__still { display: block; }
+  @media (scripting: none) { .tmap__still { display: block; } }
+
+  /* Its space is kept from the first paint; the button shows once it would do something, and without JavaScript there is neither. */
+  /* Both buttons share one row: the first gives up half of it once there is an answer to open. */
+  .tmap__try { display: flex; justify-content: center; gap: var(--space-2xs); width: 100%; max-width: 24rem; margin-top: var(--space-2xs); visibility: hidden; }
+  .tmap__try[data-ready] { visibility: visible; }
+  @media (scripting: none) { .tmap__try { display: none; } }
+  .tmap__send, .tmap__open { flex: 0 1 12.5rem; padding-inline: 0.5rem; scroll-margin-block: 40vh; }
+  .tmap__send[aria-disabled='true'] { color: var(--color-muted); cursor: default; }
+  .tmap__open { color: var(--color-accent); border-color: var(--color-line-strong); background: transparent; }
+  .tmap__try:not([data-answered]) .tmap__open { display: none; }
+  /* Shared by what each has to say, so neither takes a second line and pushes the page down. */
+  .tmap__try[data-answered] .btn { flex: 1 1 auto; white-space: nowrap; }
+  .tmap__said { display: grid; max-width: 26rem; font-size: var(--text-sm); line-height: 1.5; color: var(--color-muted); }
+  .tmap__said > * { grid-area: 1 / 1; min-width: 0; }
+  .tmap__said > [aria-hidden] { visibility: hidden; }
+  .tmap__said :global(.tmap__whole) { white-space: nowrap; }
+  .tmap__said [data-said][data-is='answer'] { color: var(--color-ink); }
+  .tmap__full {
+    width: min(34rem, 100vw - 2 * var(--gutter)); max-height: min(40rem, 100dvh - 2rem); margin: auto; padding: var(--space-md); overflow: auto;
+    border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); background: var(--color-surface-raised); color: var(--color-ink); text-align: left;
+  }
+  .tmap__full:popover-open { display: grid; gap: var(--space-2xs); }
+  .tmap__full::backdrop { background: color-mix(in srgb, var(--color-bg-deep) 72%, transparent); }
+  .tmap__full > * { min-width: 0; }
+  .tmap__full .btn { margin-top: var(--space-2xs); justify-self: start; }
+  .tmap__sample-label { font-size: var(--text-xs); color: var(--color-muted); }
+  .tmap__code {
+    margin: 0;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-deep);
+    font-size: 0.75rem;
+    line-height: 1.6;
+    overflow-x: auto;
+  }
+  .tmap__code code { font-size: inherit; }
+  .tmap__prompt { color: var(--color-accent); }
 
   /* ---- what it reaches ---- */
   .tmap__reach-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-sm); }
   .tmap__list { font-family: var(--font-action); font-weight: 500; font-size: var(--text-sm); color: var(--color-accent); }
   .tmap__cats { display: grid; gap: var(--space-xs); margin-top: var(--space-2xs); }
-  .tmap__cat { display: grid; gap: 0.3rem; }
+  .tmap__cat { display: grid; gap: 0.3rem; align-content: start; }
   .tmap__cat > *, .tmap__lane > * { transition: opacity var(--duration-base) var(--ease-out); }
 
   /* While one node is lit, the groups it doesn't touch step back. The children
@@ -298,17 +434,23 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
     .tmap { --tmap-flow: row; align-items: center; column-gap: clamp(3rem, 6vw, 6rem); row-gap: var(--space-md); }
     .tmap--hero {
       grid-template-columns: minmax(10rem, 0.5fr) minmax(0, 1.4fr) minmax(0, 1.25fr);
-      grid-template-areas: 'asks head reach' 'asks core reach' 'asks sub reach';
+      grid-template-areas: 'left head reach' 'left pitch reach' 'left core reach' 'left sub reach';
+      /* The map's own room is kept while the page is still arriving, so the install steps under it don't move. */
+      grid-template-rows: auto auto minmax(17.3rem, auto) auto;
     }
+    .tmap--hero :is(.tmap__left, .tmap__reach) { align-self: start; }
     .tmap--full {
       grid-template-columns: minmax(11rem, 0.55fr) minmax(0, 0.75fr) minmax(0, 2fr);
-      grid-template-areas: 'asks core reach';
+      grid-template-areas: 'left core reach';
     }
     .tmap__head { grid-area: head; text-align: center; }
     .tmap__sub { grid-area: sub; text-align: center; }
-    .tmap__asks { grid-area: asks; }
+    .tmap__pitch { grid-area: pitch; text-align: center; margin-top: calc(var(--space-2xs) - var(--space-md)); }
+    .tmap__left { grid-area: left; display: grid; gap: var(--space-md); min-width: 0; }
     .tmap__core { grid-area: core; }
     .tmap__reach { grid-area: reach; }
+    /* Headroom under the headline for the runner's hat. */
+    .tmap--hero .tmap__core { padding-top: var(--space-sm); }
     .tmap__lanes { grid-template-columns: 1fr; gap: var(--space-sm); }
     .tmap--hero .tmap__cats { grid-template-columns: 1fr; gap: var(--space-2xs); }
     /* The full map keeps one category to a row, title then chips, so every
@@ -317,13 +459,31 @@ const spoken = (n: MapNode) => `${n.name.toLowerCase() === n.text.toLowerCase() 
     .tmap--full .tmap__cat { grid-template-columns: 12rem minmax(0, 1fr); align-items: center; gap: var(--space-sm); }
   }
 
+  /* ---- wide: room for a big crate. He stands on the wire under the headline, with the sentence beside him and what he
+     fetches below it, so none of it costs the hero any height. toil-map.js reads --tmap-crate. ---- */
+  @media (min-width: 1280px) {
+    .tmap--hero { --tmap-crate: 236; --crate: calc(var(--tmap-crate) * 1px); --wire: calc(var(--crate) * 0.915); grid-template-areas: 'left head reach' 'left core reach' 'left sub reach'; grid-template-rows: auto minmax(calc(var(--wire) + 7.4rem), auto) auto; }
+    .tmap--hero .tmap__pitch { grid-area: core; z-index: 2; align-self: start; margin: 0.4rem 0 0 calc(var(--crate) * 0.85); text-align: left; }
+    .tmap--hero .tmap__core { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 0 0.6rem; padding-top: 0; }
+    .tmap--hero .tmap__hub { grid-area: 1 / 2; margin-top: calc(var(--wire) - 44px - var(--space-xs)); padding-inline: 0.5rem; }
+    .tmap--hero .tmap__try { grid-area: 1 / 1; flex-direction: column; margin-top: calc(var(--wire) + 0.9rem); }
+    .tmap--hero .tmap__try .btn { flex: none; }
+    .tmap--hero .tmap__try:not([data-answered]) .tmap__open { display: inline-flex; visibility: hidden; }
+    .tmap--hero .tmap__said { grid-area: 1 / 3; margin-top: calc(var(--wire) + 2.4rem); text-align: left; line-height: 1.45; }
+    /* Where he stands when he is live, his lower foot just under the wire. */
+    .tmap--hero .tmap__still { left: calc(var(--crate) * -0.11); right: auto; width: var(--crate); max-width: none; top: calc(var(--wire) - var(--crate) * 0.925); }
+  }
+
   /* ---- motion: the map assembles, then a request goes in and an answer comes back ---- */
   @media (prefers-reduced-motion: no-preference) {
     .tmap__in { opacity: 0; transform: translateY(12px); animation: tmap-rise 700ms var(--ease-out) forwards; animation-delay: calc(200ms + var(--i) * 120ms); }
     .tmap :global(.tmap__wire.is-drawing) { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: tmap-draw 900ms var(--ease-out) forwards; animation-delay: var(--delay, 0ms); }
+    .tmap__try[data-answered] .tmap__open { animation: tmap-rise 420ms var(--ease-out) backwards; }
     .tmap :global(.tmap__flow.is-flowing) {
       animation: tmap-in 900ms ease-in-out var(--in, 0ms), tmap-back 900ms ease-in-out var(--back, 0ms);
     }
+    .tmap :global(.tmap__flow.is-in) { animation: tmap-in 700ms ease-in-out; }
+    .tmap :global(.tmap__flow.is-back) { animation: tmap-back 700ms ease-in-out; }
   }
   @keyframes tmap-rise { to { opacity: 1; transform: none; } }
   @keyframes tmap-draw { to { stroke-dashoffset: 0; } }

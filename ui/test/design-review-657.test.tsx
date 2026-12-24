@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A design review's findings, each held here so the next round doesn't file them again under a new ticket number.
-import { screen, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { focusQuietly } from '../src/App.tsx';
 import { cardWhy } from '../src/components/summary.tsx';
@@ -34,17 +34,16 @@ describe("a Summary card's line on why (#657)", () => {
 });
 
 describe('Tickets (#657)', () => {
-  it('puts Open the board on the heading row as a secondary button, and the filter bar with the table it filters', async () => {
+  it('puts Open the board in the card the page leads with as a secondary button, and the filter bar with the table it filters', async () => {
     // PAY-101 still to do, so there is one item to start (#721).
     await open('#/project/card-payments/command-center', { execute: withStatus('PAY-101', 'todo'), rules: fixtureStandards() });
     const board = document.querySelector<HTMLAnchorElement>('[data-open-board]')!;
-    expect(board.closest('.view-head__row')).not.toBeNull();
+    expect(board.closest('[data-backlog-lead]')).not.toBeNull();
     // A step in is a framed secondary button in every theme, never bare text (#657).
     expect(board.className).toMatch(/btn--secondary/);
     const items = panel('Items');
     expect(within(items).getByRole('table')).toBeTruthy();
     expect(items.querySelector('.filter-bar, [data-filter-bar]') ?? within(items).queryByRole('button', { name: /Add filter/ })).not.toBeNull();
-    expect((await screen.findByRole('button', { name: 'Plan 1 ready item with AI agent' })).textContent).toBe('Plan 1 with AI agent');
   });
 });
 

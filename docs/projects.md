@@ -270,14 +270,18 @@ TOIL_CONN_OCP_PROD_TOKEN=...
   `writes`. Absent, no standard applies. A person sets it with `toil projects standards set`, on
   the CLI or in Toil UI's Settings; it is never served over MCP.
 - **`steps`** says how an AI agent works its items (2026-12-15): `{ "planStorage": "repo",
-  "instructions": "...", "instructionsAt": "<ISO 8601>", "refine": { "guide": "...", "withPlan":
-  true, "label": "to-refine" } }`. `planStorage` is `repo`, `item` or `private`; absent, Toil UI
+  "instructions": "...", "instructionsAt": "<ISO 8601>", "refine": { "guide": "...", "approveUnseen":
+  true, "label": "to-refine" }, "plan": { "withImplement": true }, "implement": { "withVerify":
+  true } }`. `planStorage` is `repo`, `item` or `private`; absent, Toil UI
   and `toil projects steps plan` use `repo` for a toil project with exactly one repository,
   else `item`. The instructions (at most 8000 characters) and the Refine guide (at most 4000)
   may run to several lines, are kept with LF line endings and trimmed, and are never shaped
   like a credential or hold a control character but a tab or line break; the label follows the
   form every tracker takes as one label (`labelProblem`, at most 50 characters, no space,
-  comma or semicolon). Like `standards` it never holds `connection`, `host`, `fields`,
+  comma or semicolon). `refine.approveUnseen`, `plan.withImplement` and `implement.withVerify` each
+  join a step to the next, in any combination; absent or false, that step stops for a person
+  (the maintainer's call, 2026-12-23). They record what a person prefers and never stand for
+  their yes: a run that goes on into the code takes one, as it starts, for all of it. Like `standards` it never holds `connection`, `host`, `fields`,
   `transitions` or `writes`; an unknown key is a `TOIL_PROJECT_UNKNOWN_KEY` warning. The
   instructions and the guide reach an agent as its instructions wherever the toil project
   comes from, a checked-in one included (the maintainer's call, 2026-12-15, CLAUDE.md
@@ -353,7 +357,7 @@ prompts. The names are used through **one fixed input**, never through generated
   may name `fields.acceptanceCriteria`, the field that holds acceptance criteria
   (also a `--field` alias like any other), and keep `readiness`, reference data
   `{ "minWords": 25, "templates": ["## What\n## Why"] }`. Toil UI's readiness gate
-  (#307) reads both (`ui/README.md`, Readiness and the Command Center); nothing else
+  (#307) reads both (`ui/docs/reference/backlog.md`, The Backlog and its ready check); nothing else
   reads them.
 
 ### Pinned transitions
@@ -800,8 +804,8 @@ then on. Listing grants nothing: every call still resolves its one connection, a
 gate is checked against that connection (`writes: true` on it, plus `allowWrite` on the
 call). A write that resolves to a read-only connection fails with `WRITE_DISABLED`,
 naming the connection. To keep an area read-only over MCP, make its connections
-read-only: `toil connections writes <name> off`, or Toil UI's **Make read only**, takes
-one press and asks nothing, and the area's write tools are no longer listed once none
+read-only: `toil connections writes <name> off`, or the switch on the
+connection's card in Toil UI, does it, and the area's write tools are no longer listed once none
 of its connections has writes on. A connection an agent set up (`connections add
 --set`), one made by env vars alone and one brought in by `connections import` start
 with writes off, and only a person turns them on. Whether writes are on for a

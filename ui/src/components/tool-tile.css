@@ -1,0 +1,16 @@
+/* A tool's tile and the plain drawings beside it (tool-tile.tsx). A tile's colour is its own; the drawings wear the theme's. */
+/* A key off a keyboard: a darker body, a face above it lit from the top, and its shadow on the ground. One em is its side. */
+.tool-tile { position: relative; isolation: isolate; flex: none; display: inline-block; width: 1em; height: 1em; line-height: 1; user-select: none; }
+.tool-tile::before { content: ""; position: absolute; z-index: -1; inset: 14% 0 0; border-radius: 0.24em; background: color-mix(in srgb, var(--tile), black 42%); box-shadow: inset 0 -0.02em 0 rgb(255 255 255 / 0.16), 0 0.05em 0.1em rgb(0 0 0 / 0.35), 0 0.1em 0.2em rgb(0 0 0 / 0.22); }
+.tool-tile__face { position: absolute; inset: 0 0 14%; display: grid; place-items: center; border-radius: 24% / 28%; background: linear-gradient(color-mix(in srgb, var(--tile), white 20%), var(--tile) 30%) var(--tile); box-shadow: inset 0 0.07em 0 rgb(255 255 255 / 0.5), inset 0 -0.06em 0 rgb(0 0 0 / 0.16); color: white; font-family: var(--font-body); font-weight: 800; line-height: 1; letter-spacing: 0; text-shadow: 0 0.06em 0 color-mix(in srgb, var(--tile), black 50%); }
+/* The key goes down with its card. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .tool-tile__face { transition: transform 90ms ease-out; }
+  :root:not([data-motion="reduced"]) :is([data-pressed], button:active) .tool-tile__face { transform: translateY(10%); }
+}
+.tool-tiles { display: inline-flex; gap: 0.5rem; }
+.drawing__body { fill: var(--tint-accent); stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.drawing__line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+@media (forced-colors: active) { .tool-tile__face { border: 1px solid; } }
+.not-now { display: inline-flex; filter: grayscale(1); opacity: 0.65; }
+.not-now .crew-member { max-width: none; max-height: none; }

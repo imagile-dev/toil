@@ -47,6 +47,22 @@ function contentSecurityPolicy(): Plugin {
 }
 
 /**
+ * src/ground.js, a file of its own in the page's head: it runs before anything is drawn, which a module never does, and
+ * the policy above allows no script written into the page.
+ */
+function ground(): Plugin {
+  const fileName = 'assets/ground.js';
+  return {
+    name: 'toil-ui-ground',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName, source: readFileSync(fileURLToPath(new URL('./src/ground.js', import.meta.url)), 'utf8') });
+    },
+    transformIndexHtml: () => [{ tag: 'script', attrs: { src: `./${fileName}` }, injectTo: 'head' }],
+  };
+}
+
+/**
  * What's new (#417): both packages' release notes, read when the app is built
  * and served as `virtual:whats-new`, so the page never fetches them. It holds
  * the versions this build runs on too: Toil UI's own, and the toil it pins
@@ -70,7 +86,7 @@ function whatsNew(): Plugin {
 
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react(), contentSecurityPolicy(), whatsNew(), ...(mode === 'app' ? [localApp()] : [])],
+  plugins: [react(), contentSecurityPolicy(), ground(), whatsNew(), ...(mode === 'app' ? [localApp()] : [])],
   // The page's builds get a stand-in for the one Node module a pure toil module loads (src/shims-async-hooks.ts); the tests run on Node's own.
   resolve: { alias: { ...(mode === 'test' ? {} : { 'node:async_hooks': fileURLToPath(new URL('./src/shims-async-hooks.ts', import.meta.url)) }) } },
   server: { fs: { allow: ['..'] } },

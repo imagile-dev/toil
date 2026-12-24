@@ -120,7 +120,7 @@ describe('Refine with AI agent, for several items', () => {
     const api = fixtureAssignments({ delay: 1 });
     const first = await refineManyWith(api, 'card-payments')(['corp-jira:PAY-107']);
     expect(first).toMatchObject({ tone: 'ok', started: ['corp-jira:PAY-107'], failed: [], skipped: [], fix: null });
-    expect(first.line).toMatch(/^Asked Codex to refine one item\. They run \d at a time; each waits for your answers under AI agents\.$/);
+    expect(first.line).toMatch(/^Asked Codex to refine one item\. It waits for your answers under AI agents\.$/);
     const again = await refineManyWith(api, 'card-payments')(['corp-jira:PAY-107', 'corp-jira:PAY-105']);
     expect(again.line).toMatch(/^Asked Codex to refine one item, leaving 1 whose Refine is already under way or waiting on you, or that an AI agent took further\./);
     // The one left alone comes with its run, so the Backlog can offer to open it.

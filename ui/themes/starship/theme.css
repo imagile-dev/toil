@@ -1,11 +1,13 @@
-/* Starship (#209): a starship's bridge console. Tokens come from theme.json;
-   this file adds the console fonts, a nebula under a slow starfield, the
-   ship's insignia beside the name, scanlines, holo panels with HUD corner
-   brackets, sprint health as ship's readouts, and the dependency graph as a
-   star chart: items are systems, links are hyperspace lanes, and blockers
-   are hazards. The same layout and click targets as every theme: only the look
-   changes. Art is original and hidden from screen readers; the words beside
-   it say what it shows. */
+/* Starship (#209): a starship's bridge, its pages made of hull plate. Tokens
+   come from theme.json, and depth from src/depth.css, whose values are set
+   here: eased corners, and a top edge lit by the consoles. This file adds the
+   console fonts, the brackets at the header's corners, and the dependency graph
+   as a star chart: items are systems, links are hyperspace lanes, and blockers
+   are hazards. Space is outside the window, on the chart and the splash, and
+   never behind words. The same layout and click targets as every theme: only
+   the look changes. Art is original and hidden from screen readers; the words
+   beside it say what it shows. Panels no longer carry targeting brackets; no
+   panel had been targeted in the reporting period. */
 
 @import '@fontsource/orbitron/600.css';
 @import '@fontsource/orbitron/700.css';
@@ -18,16 +20,9 @@
    always was. */
 [data-theme="starship"] {
   --starship-cyan: 54, 214, 255;
-  --starship-violet: 160, 110, 255;
   --starship-red: 255, 122, 142;
   --starship-amber: 255, 200, 87;
-  --starship-void: 5, 7, 15;
   --starship-hull: 16, 27, 49;
-  --starship-ice: 230, 241, 255;
-  --starship-lift: 0.45;
-  --starship-glow-h1: 0 0 12px rgba(54, 214, 255, 0.45);
-  --starship-glow-word: 0 0 10px rgba(54, 214, 255, 0.6);
-  --starship-glow-stat: 0 0 10px rgba(54, 214, 255, 0.5);
   --starship-glow-splash: 0 0 14px rgba(54, 214, 255, 0.6);
   --starship-star-core: #e6f1ff;
   --starship-star: #36d6ff;
@@ -37,27 +32,18 @@
   --starship-done-rim: #0e5a38;
   --starship-done-halo: #5df2a6;
   --starship-chart-low: #1a6f99;
-  --starship-wash: rgba(5, 7, 15, 0.75);
-  --starship-stars: none;
   --starship-chart-wash: transparent;
+  --starship-ground-shadow: transparent;
 }
 
 /* The bridge with the lights up: pale bulkhead panels, the same cyan, violet
-   and red deepened until they read on light, and the glows cut to tinted
-   edges, since a glow on a pale panel is only a smudge. The starfield and
-   nebula stay, under a light wash. Light-on-dark text shadows are dropped. */
+   and red deepened until they read on light, and the glows on
+   the chart cut to tinted edges, since a glow on a pale panel is only a smudge. */
 [data-theme="starship"][data-scheme="light"] {
   --starship-cyan: 0, 111, 148;
-  --starship-violet: 98, 64, 196;
   --starship-red: 179, 33, 61;
   --starship-amber: 176, 112, 0;
-  --starship-void: 234, 241, 249;
   --starship-hull: 255, 255, 255;
-  --starship-ice: 10, 26, 46;
-  --starship-lift: 0.12;
-  --starship-glow-h1: none;
-  --starship-glow-word: none;
-  --starship-glow-stat: none;
   --starship-glow-splash: none;
   --starship-star-core: #ffffff;
   --starship-star: #0a8cb8;
@@ -67,24 +53,16 @@
   --starship-done-rim: #0b5a38;
   --starship-done-halo: rgba(30, 163, 107, 0.45);
   --starship-chart-low: #7fcbe6;
-  --starship-wash: rgba(234, 241, 249, 0.93);
-  --starship-stars: invert(1) opacity(0.5);
-  --starship-chart-wash: rgba(234, 241, 249, 0.82);
+  --starship-chart-wash: rgba(211, 224, 238, 0.82);
+  --starship-ground-shadow: rgba(16, 38, 72, 0.5);
 }
 
 @media (prefers-color-scheme: light) {
   [data-theme="starship"][data-scheme="system"] {
     --starship-cyan: 0, 111, 148;
-    --starship-violet: 98, 64, 196;
     --starship-red: 179, 33, 61;
     --starship-amber: 176, 112, 0;
-    --starship-void: 234, 241, 249;
     --starship-hull: 255, 255, 255;
-    --starship-ice: 10, 26, 46;
-    --starship-lift: 0.12;
-    --starship-glow-h1: none;
-    --starship-glow-word: none;
-    --starship-glow-stat: none;
     --starship-glow-splash: none;
     --starship-star-core: #ffffff;
     --starship-star: #0a8cb8;
@@ -94,62 +72,65 @@
     --starship-done-rim: #0b5a38;
     --starship-done-halo: rgba(30, 163, 107, 0.45);
     --starship-chart-low: #7fcbe6;
-    --starship-wash: rgba(234, 241, 249, 0.93);
-    --starship-stars: invert(1) opacity(0.5);
-    --starship-chart-wash: rgba(234, 241, 249, 0.82);
+    --starship-chart-wash: rgba(211, 224, 238, 0.82);
+    --starship-ground-shadow: rgba(16, 38, 72, 0.5);
   }
 }
 
-/* Deep space behind the console: a nebula and a planet's limb, under a scrim
-   of the page's own black. At its brightest pixel the scrim leaves muted text
-   at 4.5:1 and ink at 13:1, so text that sits straight on the page stays
-   readable. The drifting starfield passes over it. */
-[data-theme="starship"] body {
-  background:
-    linear-gradient(var(--starship-wash), var(--starship-wash)) fixed,
-    url("./assets/nebula.webp") center / cover no-repeat fixed,
-    var(--bg);
+/* Depth (src/depth.css): hull plate. The top edge takes the console's light, not the room's. */
+[data-theme="starship"]:root:root {
+}
+
+[data-theme="starship"]:root {
+  --radius-card: 6px;
+  --top-light: inset 0 1px 0 color-mix(in srgb, var(--link) 14%, transparent);
+  --material: url("./assets/hull.svg");
+  --material-size: 720px 320px;
+  --ground-light: radial-gradient(130% 110% at 18% 0%, color-mix(in srgb, var(--raised) 75%, transparent), transparent 85%);
+}
+
+/* By day the light is the shared white one. */
+[data-theme="starship"]:root[data-scheme="light"] {
+  --ground-light: radial-gradient(120% 70% at 18% 0%, color-mix(in srgb, white 45%, transparent), transparent 60%);
+}
+
+@media (prefers-color-scheme: light) {
+  [data-theme="starship"]:root[data-scheme="system"] {
+    --ground-light: radial-gradient(120% 70% at 18% 0%, color-mix(in srgb, white 45%, transparent), transparent 60%);
+  }
 }
 
 /* The badge as a hull plate beside the name, its console lit. */
 [data-theme="starship"] .brand::before {
   background-image: url("./assets/mark.svg");
-  filter: drop-shadow(0 0 5px rgba(var(--starship-cyan), 0.45));
-}
-
-/* The starfield, on its own layer so it can drift without repainting the page. */
-[data-theme="starship"] body::before {
-  content: "";
-  position: fixed;
-  inset: -320px 0 0 -320px;
-  z-index: -1;
-  pointer-events: none;
-  background: url("./assets/starfield.svg") 0 0 / 320px 320px;
-  filter: var(--starship-stars);
-}
-
-/* Scanlines over everything, faint enough that text keeps its contrast, and never in the way of a click. */
-[data-theme="starship"] body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  pointer-events: none;
-  background: repeating-linear-gradient(to bottom, rgba(var(--starship-ice), 0.022) 0 1px, transparent 1px 3px);
 }
 
 [data-theme="starship"] h1,
 [data-theme="starship"] h2,
-[data-theme="starship"] .stat-value,
-[data-theme="starship"] .big-number,
-[data-theme="starship"] .rank,
-[data-theme="starship"] .aging-days {
+[data-theme="starship"] .toil-project-bar__name {
   font-family: var(--font-display);
   letter-spacing: 0.04em;
 }
 
-[data-theme="starship"] h1 {
-  text-shadow: var(--starship-glow-h1);
+/* The display face is for short titles. Its 8 is a B with the corners off and its 0 a letter O, so a sentence, a figure or a
+   name with a number in it is in the body face, whatever the shared styles give it. */
+[data-theme="starship"] :is(.sum-answer, .briefing__head, .stat-value, .big-number, .rank, .aging-days, .reason__count, .trend__total, .metric__value, .metric__mix b, .door b, .where-figure b, .release__name, .flow-fold > summary) {
+  font-family: var(--font-body);
+  letter-spacing: 0;
+}
+
+/* A person's, an agent's or an item's name is written as its owner writes it: the body face, in its own case, wherever a
+   page happens to make it a heading. The display face is for the page's own headings. */
+[data-theme="starship"]:root :is(.item-head__words > h1, .drawer__title, .standup-person__head, .talk-bubble__who > h2, .job-page__target, .c4-detail > h2) {
+  font-family: var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+
+/* A count's figure is 12px on a tint of its own hue, so it goes further toward ink than the shared 80% to clear 4.5:1 here. */
+[data-theme="starship"]:root .tab-count {
+  color: color-mix(in srgb, var(--count-hue) 60%, var(--ink));
 }
 
 [data-theme="starship"] h2 {
@@ -159,59 +140,37 @@
   color: var(--link);
 }
 
-/* The Summary's headline is an h2 by outline but the page's lead by role: it keeps the lead's case, not a section label's.
-   The display face runs about a twentieth wider than Crate's sans, so it is set that much smaller and unspaced, and
-   carries as many words to the line as every other theme instead of breaking at half of it. */
+/* The Summary's headline is an h2 by outline but the page's lead by role: it keeps the lead's case, not a section label's. */
 [data-theme="starship"] h2.sum-answer {
-  font-size: clamp(1.5rem, 1.05rem + 1.4vw, 2rem);
+  font-size: clamp(1.6rem, 1.1rem + 1.7vw, 2.3rem);
   text-transform: none;
   letter-spacing: 0;
   color: var(--ink);
-  text-shadow: none;
 }
 
-/* The wordmark keeps its shape in every theme; here it only glows. */
+/* By day the ship is nearly the ground's own white, so it stands in a deeper shadow than its picture has. */
+[data-theme="starship"] .dock__truck {
+  isolation: isolate;
+}
+
+[data-theme="starship"] .dock__truck::before {
+  content: "";
+  position: absolute;
+  inset: auto 2% 2% 4%;
+  z-index: -1;
+  height: 17%;
+  background: radial-gradient(closest-side, var(--starship-ground-shadow) 25%, transparent);
+}
+
 [data-theme="starship"] .brand .wordmark {
   color: var(--accent);
-  text-shadow: var(--starship-glow-word);
 }
 
-[data-theme="starship"] .banner {
-  border-bottom: 1px solid var(--line);
-  letter-spacing: 0.02em;
-}
-
-/* The header is a HUD rail. */
-[data-theme="starship"] .top {
-  position: relative;
-  border-bottom: 1px solid var(--accent);
-  box-shadow: 0 1px 0 rgba(var(--starship-cyan), 0.25), 0 6px 18px rgba(var(--starship-cyan), 0.12);
-  background: linear-gradient(180deg, rgba(var(--starship-cyan), 0.07), transparent), var(--surface);
-}
-
-/* Holo panels with a glow, and HUD corner brackets from the Panel skin. */
-[data-theme="starship"] .l-card {
-  position: relative;
-}
-
-[data-theme="starship"] .l-card,
-[data-theme="starship"] .ask,
-[data-theme="starship"] .ask-bar {
-  border: 1px solid rgba(var(--starship-cyan), 0.45);
-  background: linear-gradient(180deg, rgba(var(--starship-cyan), 0.05), rgba(var(--starship-cyan), 0.015) 40%), var(--surface);
-  box-shadow: 0 0 18px rgba(var(--starship-cyan), 0.12), inset 0 0 24px rgba(var(--starship-cyan), 0.05);
-}
-
-
-[data-theme="starship"] .hud-corners {
-  position: absolute;
-  inset: -1px;
-  pointer-events: none;
-}
-
-/* The header runs edge to edge, so its brackets stay inside the page. */
+/* The one ornament: brackets at the header's four corners (the Header skin). */
 [data-theme="starship"] .top > .hud-corners {
+  position: absolute;
   inset: 0;
+  pointer-events: none;
 }
 
 [data-theme="starship"] .hud-corner {
@@ -226,33 +185,6 @@
 [data-theme="starship"] .hud-corner--bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
 [data-theme="starship"] .hud-corner--br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
 
-[data-theme="starship"] .card,
-[data-theme="starship"] .attention-item,
-[data-theme="starship"] .proposal,
-[data-theme="starship"] .gnode {
-  border-color: rgba(var(--starship-cyan), 0.35);
-  box-shadow: inset 0 0 14px rgba(var(--starship-cyan), 0.06);
-}
-
-[data-theme="starship"] .column {
-  border-color: rgba(var(--starship-cyan), 0.25);
-  background: rgba(var(--starship-void), 0.85);
-}
-
-[data-theme="starship"] button,
-[data-theme="starship"] .btn,
-[data-theme="starship"] .starter,
-[data-theme="starship"] .shell-choice,
-[data-theme="starship"] .field-text input {
-  border-color: rgba(var(--starship-cyan), 0.6);
-}
-
-/* Sprint health as ship's status readouts. */
-[data-theme="starship"] .stat {
-  border: 1px solid rgba(var(--starship-cyan), 0.5);
-  background: linear-gradient(90deg, rgba(var(--starship-cyan), 0.08), transparent 70%), var(--raised);
-}
-
 [data-theme="starship"] .stat-label {
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -261,24 +193,14 @@
 
 [data-theme="starship"] .stat-value {
   color: var(--link);
-  text-shadow: var(--starship-glow-stat);
-}
-
-[data-theme="starship"] .meter {
-  height: 0.875rem;
-  border-radius: 0;
-  border-color: var(--accent);
-  background: var(--raised);
 }
 
 [data-theme="starship"] .meter > span {
   background: repeating-linear-gradient(90deg, var(--accent) 0 10px, transparent 10px 13px);
-  box-shadow: 0 0 10px rgba(var(--starship-cyan), 0.6);
 }
 
 /* The dependency graph as a star chart. */
 [data-theme="starship"] .graph {
-  border-color: rgba(var(--starship-cyan), 0.45);
   background:
     linear-gradient(var(--starship-chart-wash), var(--starship-chart-wash)),
     url("./assets/star-chart.svg") center / cover no-repeat,
@@ -347,30 +269,13 @@
 }
 
 /* The ship's computer. */
-[data-theme="starship"] .starship-computer {
-  border-color: rgba(var(--starship-cyan), 0.5);
-  background: linear-gradient(180deg, rgba(var(--starship-cyan), 0.08), transparent 60%), var(--bg);
-}
-
 [data-theme="starship"] .starship-voice {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: var(--font-display);
-  font-size: 0.8125rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  font-size: 0.9375rem;
   color: var(--link);
-}
-
-[data-theme="starship"] .bubble--you {
-  border-color: rgba(var(--starship-cyan), 0.35);
-}
-
-[data-theme="starship"] .chart .line--done,
-[data-theme="starship"] .chart .bar,
-[data-theme="starship"] .chart .dot {
-  filter: drop-shadow(0 0 3px rgba(var(--starship-cyan), 0.7));
 }
 
 /* An empty list is an empty sector on the scanner. */
@@ -380,21 +285,11 @@
 
 /* The jump to lightspeed: still when reduced motion is on. */
 [data-theme="starship"] .starship-jump img {
-  border: 1px solid rgba(var(--starship-cyan), 0.45);
-  border-radius: 2px;
-}
-
-/* The local app's sync panel (#257). */
-[data-theme="starship"] .sync-panel {
-  border-top: 1px solid var(--accent);
-  box-shadow: 0 -6px 18px rgba(var(--starship-cyan), 0.12);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-theme="starship"] body::before {
-    animation: starship-drift 400s linear infinite;
-  }
-
   [data-theme="starship"] .starship-jump img {
     animation: starship-jump 1.1s ease-in infinite;
   }
@@ -405,11 +300,6 @@
   }
 }
 
-@keyframes starship-drift {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(320px, 320px, 0); }
-}
-
 @keyframes starship-jump {
   from { transform: scale(1); filter: brightness(1); }
   to { transform: scale(1.35); filter: brightness(1.6); }
@@ -417,35 +307,6 @@
 
 @keyframes starship-lane {
   to { stroke-dashoffset: -32; }
-}
-
-/* Gradients for life (#271): the console picks up the nebula's violet at its
-   far edge, buttons charge from cyan to ice, and the charts glow from the top
-   down. Light text keeps 5.3:1 or better at the brightest stop. */
-[data-theme="starship"] .top {
-  background:
-    linear-gradient(90deg, transparent 35%, rgba(var(--starship-violet), 0.1)),
-    linear-gradient(180deg, rgba(var(--starship-cyan), 0.07), transparent),
-    var(--surface);
-}
-
-[data-theme="starship"] .l-card,
-[data-theme="starship"] .ask {
-  background:
-    linear-gradient(135deg, rgba(var(--starship-cyan), 0.06), transparent 45%, rgba(var(--starship-violet), 0.06)),
-    var(--surface);
-}
-
-[data-theme="starship"] .stat {
-  background:
-    linear-gradient(90deg, rgba(var(--starship-cyan), 0.12), transparent 70%),
-    linear-gradient(180deg, transparent 50%, rgba(var(--starship-violet), 0.06)),
-    var(--raised);
-}
-
-[data-theme="starship"] .btn--accent,
-[data-theme="starship"] button[aria-pressed="true"] {
-  background: linear-gradient(100deg, var(--accent), var(--link));
 }
 
 [data-theme="starship"] .chart .chart-stop--top { stop-color: var(--link); }
@@ -463,7 +324,7 @@
 
 /* Moments (#436): the splash is the main viewscreen as the ship drops out of
    warp, the loader a sensor sweep over a row of console lamps, the moment
-   cards holo panels, red for a red alert and green for an all clear, and the
+   cards red for a red alert and green for an all clear, and the
    tips the bridge's standing orders. Colour and frame only: the engine moves
    them. The viewscreen's black is the page's own, so its edges melt in, and
    the splash has no starfield of its own behind its words: stars there ran
@@ -472,12 +333,6 @@
   background:
     radial-gradient(ellipse at 50% 38%, rgba(var(--starship-cyan), 0.1), transparent 55vmax),
     var(--bg);
-}
-
-[data-theme="starship"] .splash__art {
-  border: 1px solid rgba(var(--starship-cyan), 0.45);
-  border-radius: 2px;
-  box-shadow: 0 0 24px rgba(var(--starship-cyan), 0.18);
 }
 
 [data-theme="starship"] .splash__name .wordmark {
@@ -498,7 +353,7 @@
 }
 
 [data-theme="starship"] .loader-tip {
-  border-top-color: rgba(var(--starship-cyan), 0.45);
+  border-top-color: var(--edge-strong);
 }
 
 [data-theme="starship"] .loader-tip__label,
@@ -510,17 +365,9 @@
   color: var(--link);
 }
 
-[data-theme="starship"] .moment {
-  border: 1px solid rgba(var(--starship-cyan), 0.55);
-  background: linear-gradient(90deg, rgba(var(--starship-cyan), 0.1), transparent 70%), var(--raised);
-  box-shadow: 0 0 18px rgba(var(--starship-cyan), 0.18), 0 10px 30px rgba(0, 0, 0, var(--starship-lift));
-}
-
-/* A red alert in the theme's danger red, an all clear and a passing check in its green. */
+/* A red alert is edged in the theme's danger red, an all clear and a passing check in its green. */
 [data-theme="starship"] .moment--build-failed {
-  border-color: rgba(var(--starship-red), 0.6);
-  background: linear-gradient(90deg, rgba(var(--starship-red), 0.12), transparent 70%), var(--raised);
-  box-shadow: 0 0 18px rgba(var(--starship-red), 0.22), 0 10px 30px rgba(0, 0, 0, var(--starship-lift));
+  border-color: var(--edge-danger);
 }
 
 [data-theme="starship"] .moment--build-failed .moment__label strong {

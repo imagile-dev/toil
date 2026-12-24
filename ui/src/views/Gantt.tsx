@@ -18,8 +18,9 @@
  * until asked for, is the accessible equivalent, listing every bar and every
  * arrow with links, so no bar needs to be focusable. The key, folded behind a
  * Key line so only the chart shows at first, names only the marks the rows on
- * screen carry. Narrower than the drawing's minimum width, it
- * scrolls sideways inside a declared scroller with a visible cue.
+ * screen carry. On a phone the whole sprint fits the card, with each item's
+ * name on a line above its bar, so no bar is ever without its name; between
+ * that and its minimum width it scrolls sideways with a visible cue.
  * A Gantt chart nobody had to update by hand on Friday afternoon.
  */
 
@@ -62,17 +63,24 @@ function useWidth(min: number) {
     o.observe(el);
     return () => o.disconnect();
   }, []);
-  return { ref, width: Math.max(min, width), narrow: width < 560 };
+  const narrow = width < NARROW_PX;
+  return { ref, width: narrow ? width : Math.max(min, width), narrow };
 }
+
+/** Narrower than this, a column of names would leave the bars no room: the names stand above their bars instead. */
+const NARROW_PX = 560;
 
 interface Layout {
   label: number;
+  /** The name's own line above the bar, where there is no column for it. */
+  above: number;
   row: number;
   bar: number;
   top: number;
   right: number;
 }
-const FULL: Layout = { label: 220, row: 36, bar: 14, top: 26, right: 16 };
+const FULL: Layout = { label: 220, above: 0, row: 36, bar: 14, top: 26, right: 16 };
+const STACKED: Layout = { label: 4, above: 18, row: 50, bar: 14, top: 26, right: 16 };
 /** How many lanes the arrows leaving bars that end together are spread over. */
 const LANES = 5;
 
@@ -104,7 +112,7 @@ function dueFrom(byId: Map<string, { source: { area: string } }>, id: string) {
 function Drawing({ g, bars }: { g: Gantt; bars: Bar[] }) {
   const { byId } = useData();
   const { ref, width, narrow } = useWidth(680);
-  const L = { ...FULL, ...(narrow ? { label: 150 } : {}) };
+  const L = narrow ? STACKED : FULL;
   const uid = useId().replace(/[^\w-]/g, '');
   const hatch = `gantt-hatch-${uid}`;
   const hatchStrong = `gantt-hatch-strong-${uid}`;
@@ -117,7 +125,7 @@ function Drawing({ g, bars }: { g: Gantt; bars: Bar[] }) {
   const x = (ms: number) => L.label + (plot * (Math.min(Math.max(ms, start), end) - start)) / Math.max(1, end - start);
   // The rows, then a band under them for the Today label, clear of the day labels above.
   const height = L.top + bars.length * L.row + 18;
-  const rowY = new Map(bars.map((b, i) => [b.id, L.top + i * L.row + L.row / 2]));
+  const rowY = new Map(bars.map((b, i) => [b.id, L.top + i * L.row + (L.row + L.above) / 2]));
   const key = (id: string) => {
     const item = byId.get(id);
     return item ? shortKey(item) : id;
@@ -144,8 +152,21 @@ function Drawing({ g, bars }: { g: Gantt; bars: Bar[] }) {
   const summary = `Blocker timeline${g.sprint ? ` for ${g.sprint}` : ''}: ${bars.length < g.bars.length ? `${linkedBars} of ${plural(g.bars.length, 'item')}` : plural(linkedBars, 'item')}${previewBars ? ` (and ${plural(previewBars, 'item')} only a suggestion reaches)` : ''} and ${plural(realArrows.length, 'waits-on arrow')}${previews ? `, and ${plural(previews, 'suggested by your AI agent')}, not on the tracker` : ''}.${
     chain ? ` Critical chain: ${chain.ids.map(key).join(' blocks ')}${chain.byCount ? '' : `, ${plural(chain.points, 'point')}${chain.unestimated ? ` (${unreadItems(chain.unestimated)})` : ''}`}.` : ''
   } The table lists every bar and arrow.`;
-  const maxChars = Math.floor((L.label - 24) / 7);
+  const maxChars = Math.floor(((narrow ? width : L.label) - 24) / 7);
   const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(1, n - 1))}…` : s);
+
+  /** The item's id and title, with the critical chain's mark before them, centred on `y`. */
+  const nameOf = (bar: Bar, y: number) => (
+    <>
+      {bar.onChain && <path className="gantt-diamond" d={`M8,${y - 5} L13,${y} L8,${y + 5} L3,${y} z`} />}
+      <text className="gantt-key" x={18} y={y + 4} data-gantt-name={bar.id}>
+        {key(bar.id)}
+        <tspan className="gantt-title" dx={6}>
+          {cut(byId.get(bar.id)?.title ?? '', Math.max(4, maxChars - key(bar.id).length))}
+        </tspan>
+      </text>
+    </>
+  );
 
   // Where a blocker's bar ends: its plan, else its last segment, else today, so an arrow runs from where the blocker is due to where the wait ends.
   const endX = (id: string) => {
@@ -191,20 +212,13 @@ function Drawing({ g, bars }: { g: Gantt; bars: Bar[] }) {
 
         {bars.map((bar, i) => {
           const y = L.top + i * L.row;
-          const mid = y + L.row / 2;
+          const mid = y + (L.row + L.above) / 2;
           const top = mid - L.bar / 2;
-          const item = byId.get(bar.id);
           return (
             <g key={bar.id} className={`gantt-row${bar.onChain ? ' gantt-row--chain' : ''}`}>
               <title>{rowWords(bar, g, name, (id) => dueFrom(byId, id))}</title>
               {bar.onChain && <rect className="gantt-band" x={0} y={y + 1} width={width} height={L.row - 2} />}
-              {bar.onChain && <path className="gantt-diamond" d={`M8,${mid - 5} L13,${mid} L8,${mid + 5} L3,${mid} z`} />}
-              <text className="gantt-key" x={18} y={mid + 4}>
-                {key(bar.id)}
-                <tspan className="gantt-title" dx={6}>
-                  {cut(item?.title ?? '', Math.max(4, maxChars - key(bar.id).length))}
-                </tspan>
-              </text>
+              {!narrow && nameOf(bar, mid)}
               {[...bar.segments.filter((s) => s.kind === 'progress').map((s) => ({ ...s, strong: false })), ...blockedMarks(bar).map((m) => ({ ...m, kind: 'blocked' as const }))].map((s, j) => {
                 const x1 = x(t(s.start));
                 const x2 = x(t(s.end));
@@ -257,6 +271,9 @@ function Drawing({ g, bars }: { g: Gantt; bars: Bar[] }) {
             />
           );
         })}
+
+        {/* Above the arrows, which on a phone come down through the line a name stands on. */}
+        {narrow && bars.map((bar, i) => <g key={bar.id}>{nameOf(bar, L.top + i * L.row + 13)}</g>)}
 
         <line className="gantt-today" x1={nowX} x2={nowX} y1={L.top - 4} y2={height - 2} />
         <text className="gantt-today-label" x={nowX > width - 60 ? nowX - 4 : nowX + 4} y={height - 4} textAnchor={nowX > width - 60 ? 'end' : 'start'}>

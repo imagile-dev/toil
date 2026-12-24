@@ -1,0 +1,59 @@
+{
+  "read": {
+    "command": "toil jira issue get PROJ-123",
+    "envelope": {
+      "ok": true,
+      "data": {
+        "key": "PROJ-123",
+        "fields": {
+          "summary": "Login broken on Safari",
+          "status": {
+            "name": "In Progress"
+          }
+        }
+      }
+    }
+  },
+  "writesOff": {
+    "command": "toil jira issue transition PROJ-123 --to done --allow-write",
+    "envelope": {
+      "ok": false,
+      "data": null,
+      "error": {
+        "code": "WRITE_DISABLED",
+        "message": "jira issue transition changes data in jira, and writes are off for connection jira.",
+        "fix": "To allow writes, set \"writes\": true on connection \"jira\" in your toil config (or TOIL_JIRA_WRITES=true), then pass --allow-write."
+      }
+    }
+  },
+  "noFlag": {
+    "command": "toil jira issue transition PROJ-123 --to done",
+    "envelope": {
+      "ok": false,
+      "data": null,
+      "error": {
+        "code": "WRITE_DISABLED",
+        "message": "jira issue transition changes data and needs --allow-write on the call.",
+        "fix": "Re-run with --allow-write if you mean to make this change."
+      }
+    }
+  },
+  "written": {
+    "command": "toil jira issue transition PROJ-123 --to done --allow-write",
+    "envelope": {
+      "ok": true,
+      "data": {
+        "transitioned": "PROJ-123",
+        "transition": "Done"
+      },
+      "meta": {
+        "transition": {
+          "intent": "done",
+          "transition": "Done",
+          "toStatus": "Done",
+          "resolvedBy": "status"
+        }
+      }
+    }
+  }
+}

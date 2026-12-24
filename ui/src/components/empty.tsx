@@ -5,12 +5,17 @@
  * `EmptyState` slot directly, and `action` is required, so an empty panel
  * can't ship with nothing to press; test/empty-states.test.tsx holds every
  * view to that. The theme's slot still draws it, with the theme's art.
+ * `NotReadYet` and `Failed` are the other two states between a screen and its
+ * data (#697): what nobody has read, which is unknown and never drawn as empty
+ * (principle 12), and what went wrong, said plainly and whole, with what to do.
  * An empty in-tray, with a form attached for filling it.
  */
 
 import type { ReactNode } from 'react';
 import { Button } from 'react-aria-components';
 import { useSkins } from '../skins.tsx';
+import { useTheme } from '../theme-context.ts';
+import { assetUrl } from '../moments/assets.ts';
 import type { HelpTopicId } from '../help.ts';
 import { Help } from './help.tsx';
 import { toilProjectEditHref } from '../format.ts';
@@ -26,6 +31,55 @@ export function Empty({ message, action, help }: { message: string; action: Reac
         {help && <Help topic={help} />}
       </p>
     </EmptyState>
+  );
+}
+
+/** Nothing has been read yet, with the theme's scene and the way to read it. `message` starts "Not read yet", so it is never taken for an empty list. */
+export function NotReadYet({ message, sync, children }: { message: string; sync?: (() => void) | undefined; /** What to press where the page can't sync. */ children?: ReactNode }) {
+  const { EmptyState } = useSkins();
+  return (
+    <div data-not-read="">
+      <EmptyState message={message}>
+        {(sync || children) && (
+          <p className="empty-action" data-empty-action="">
+            {sync ? (
+              <Button className="btn btn--accent" onPress={sync} data-sync-now="">
+                Sync now
+              </Button>
+            ) : (
+              children
+            )}
+          </p>
+        )}
+      </EmptyState>
+    </div>
+  );
+}
+
+/**
+ * What went wrong: the message in full, what to do about it, and the button that does it. The theme's worried face is
+ * decoration beside the words, which stay the same in every theme.
+ */
+export function Failed({ message, fix, retry, children }: { message: ReactNode; fix?: ReactNode; /** Reads it again. */ retry?: (() => void) | undefined; children?: ReactNode }) {
+  const face = assetUrl(useTheme(), 'crewWorry');
+  return (
+    <div className="state-failed" role="alert" data-failed="">
+      {face && <img src={face} alt="" width={60} height={64} decoding="async" />}
+      <div className="state-failed__words">
+        <p className="failure">{message}</p>
+        {fix && <p>{fix}</p>}
+        {(retry || children) && (
+          <p className="empty-action">
+            {retry && (
+              <Button className="btn" onPress={retry} data-try-again="">
+                Try again
+              </Button>
+            )}
+            {children}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

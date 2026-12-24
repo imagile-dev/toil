@@ -35,7 +35,7 @@ export function tallyText(c: RulesCheck): string {
   return `Meets ${t.met} of ${t.apply} ticket ${t.apply === 1 ? 'rule' : 'rules'}.`;
 }
 
-export function RulesCheckLine({ a, check, toilProject, busy, onCheck }: { a: Pick<Assignment, 'state'>; check: RulesCheck | null; toilProject: string; busy: boolean; /** Runs the check (again); absent where this Toil UI can't. */ onCheck?: (() => void) | undefined }) {
+export function RulesCheckLine({ a, check, toilProject, busy, onCheck, onRefine }: { /** Opens a new Refine, where the rewrite misses a rule. */ onRefine?: (() => void) | undefined; a: Pick<Assignment, 'state'>; check: RulesCheck | null; toilProject: string; busy: boolean; /** Runs the check (again); absent where this Toil UI can't. */ onCheck?: (() => void) | undefined }) {
   const again = (label: string) =>
     onCheck && (
       <Button className="btn btn--sm" onPress={onCheck} isDisabled={busy} data-rules-check-run="">
@@ -75,6 +75,7 @@ export function RulesCheckLine({ a, check, toilProject, busy, onCheck }: { a: Pi
     );
   const t = rulesCheckTally(check);
   const ok = t.missed.length === 0 && t.unsure.length === 0;
+  const short = ok && !check.message;
   return (
     <div className="rules-check" data-rules-check={ok ? 'met' : 'missed'}>
       <p>
@@ -82,6 +83,8 @@ export function RulesCheckLine({ a, check, toilProject, busy, onCheck }: { a: Pi
         <span className="note">
           {check.by ? readingBy({ by: check.by, at: check.at }, dateTime) : `Read ${dateTime(check.at)}`}. <Help topic="rewrite-rules-check" />
         </span>
+        {/* With nothing under it to read first, judging again sits on the line it is about. */}
+        {short && <> {again('Judge it again')}</>}
       </p>
       {(t.missed.length > 0 || t.unsure.length > 0) && (
         <ul className="rows rules-check__missed" data-rules-check-missed="">
@@ -98,7 +101,17 @@ export function RulesCheckLine({ a, check, toilProject, busy, onCheck }: { a: Pi
         </ul>
       )}
       {check.message && <p className="note">{check.message}</p>}
-      <p>{again('Judge it again')}</p>
+      {!short && (
+        <div className="assign-actions">
+          {onRefine && (
+            <Button className="btn btn--sm" onPress={onRefine} isDisabled={busy} data-refine-again="">
+              <AgentMark />
+              Refine again
+            </Button>
+          )}
+          {again('Judge it again')}
+        </div>
+      )}
     </div>
   );
 }

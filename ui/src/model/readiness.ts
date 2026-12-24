@@ -356,7 +356,7 @@ function doneState(item: WorkItem, byId: Map<string, WorkItem>, live: LiveWorkfl
   if (item.source.area === 'github') return row('done', 'pass', `Open (${item.status ?? 'open'}); a GitHub issue closes from any state.`, 'status');
   const seen = [...byId.values()].find((other) => other.id !== item.id && sameType(other, item) && reachedDone(other));
   if (seen) return row('done', 'pass', `Open (${item.status ?? 'open'}), and another ${type} here reached Done ([[${seen.id}]]), so the workflow gets there.`, 'last sync');
-  return row('done', 'thin', `Open (${item.status ?? 'open'}), but no ${type} in this Toil project has reached Done, so a way there isn't known from the last sync. Check the workflow live.`, 'last sync', `No ${type} here has reached Done yet.`);
+  return row('done', 'thin', `Open (${item.status ?? 'open'}), but no ${type} in this Toil project has reached Done, so a way there isn't known from the last sync.`, 'last sync', `No ${type} here has reached Done yet.`);
 }
 
 function blockers(item: WorkItem, byId: Map<string, WorkItem>): Row {

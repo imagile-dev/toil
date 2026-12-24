@@ -70,7 +70,9 @@ describe('the scripted agent', () => {
   it('says plainly when a question is outside the script', async () => {
     const answer = await agent.ask('card-payments', 'What should we cut?');
     expect(answer.citations).toEqual([]);
-    expect(answer.parts[0]!.text).toMatch(/only its starter questions/);
+    // A manager's words, and marked, so the chat offers the questions it can answer.
+    expect(answer.parts[0]!.text).toMatch(/^This sample can only answer the questions below\./);
+    expect(answer.unanswered).toBe(true);
     expect(agent.starters('no-such-toil-project')).toEqual([]);
   });
 });
@@ -172,7 +174,7 @@ describe('the scripts', () => {
     expect(Object.keys(SCRIPTS).sort()).toEqual([...NAMES].sort());
     expect(agent.starters('sample-team').map((s) => s.id)).toEqual(['mix', 'release', 'risk', 'review', 'people']);
     // A question that is not a starter still gets the preview's one honest line.
-    expect(await text('sample-team', 'something else entirely')).toContain('answers only its starter questions');
+    expect(await text('sample-team', 'something else entirely')).toContain('can only answer the questions below');
   });
 });
 

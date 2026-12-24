@@ -95,5 +95,5 @@ export const githubSupported: SupportedVersion = {
   product: 'GitHub Enterprise Server',
   minimum: null,
   api: 'REST API 2022-11-28 and the GraphQL API',
-  note: 'toil pins REST API version 2022-11-28 and uses GraphQL for review threads, PR status, auto-merge, the merge queue, drafts and Projects. GitHub.com is always current; no Enterprise Server release has been verified yet. The auto-merge and merge-queue commands need a release that has those features, and so do issue types, sub-issues and Projects (v2); a release without sub-issues or Projects gets UNSUPPORTED.',
+  note: 'toil pins REST API version 2022-11-28 and uses GraphQL for review threads, PR status, auto-merge, the merge queue, drafts and Projects. GitHub.com is always current; no Enterprise Server release has been verified yet. The auto-merge and merge-queue commands need a release that has those features, and so do issue types, sub-issues and Projects (v2); a release without sub-issues or Projects gets UNSUPPORTED, or NOT_FOUND from issue link and unlink.',
 };

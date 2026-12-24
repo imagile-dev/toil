@@ -7,3 +7,5 @@
 .find-fields__save, .find-fields__results { display: grid; gap: 0.5rem; min-width: 0; }
 .find-fields__done { overflow-wrap: anywhere; }
 .find-fields code { overflow-wrap: anywhere; }
+.find-fields__lead { display: flex; align-items: flex-start; gap: 0.35rem; min-width: 0; }
+.find-fields__lead > p { margin: 0; padding-top: 0.25rem; }

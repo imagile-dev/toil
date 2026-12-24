@@ -17,7 +17,7 @@
 import { builtinStandard } from '../../../src/core/standards/builtin.ts';
 import { loadToilProject } from '../load.ts';
 import { readReadiness } from '../model/readiness.ts';
-import { itemEvidence, itemRevision, itemText, type ItemEvidence, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, ruleRevision, type JudgeRule, type RulesBackend, type RuleVerdict, type RulesView, type StandardSummary } from '../rules.ts';
+import { itemEvidence, itemRevision, itemText, type ItemEvidence, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, rulesHeld, ruleRevision, type JudgeRule, type RulesBackend, type RuleVerdict, type RulesView, type StandardSummary } from '../rules.ts';
 import type { Execute, WorkItem } from '../toil.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
 import { TOIL_PROJECTS } from './toil-projects.ts';
@@ -216,6 +216,9 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
       const judged = take.length && l.standards.length ? judgeWith(tp, l, take, now()) : 0;
       return { view: await read(tp), judged, current: wanted.length - todo.length, left: todo.length - take.length, by: SAMPLE_JUDGE, notes: [] };
     },
+    async held(tp, item, known) {
+      return rulesHeld({ read: () => read(tp), judge: () => this.judge(tp, { items: [item] }) }, item, known);
+    },
     async ruleFor(tp, item, standard, rule) {
       return ruleIn(readingOf(await read(tp)), item, standard, rule);
     },
@@ -230,7 +233,8 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
       const { verdicts, notes } = readJudgement(rules.map((r) => ({ item: item.id, standard: r.standard, rule: r.rule, ...scriptedVerdict(item, text, r) })), [{ id: item.id, evidence: itemEvidence(item, field) }], rules, SAMPLE_JUDGE, now());
       // Kept by the text it judged, so it still holds if this rewrite is applied word for word (fixtures/sample-writes.ts).
       keepRewriteVerdicts(tp, item.id, itemRevision(text), verdicts.map(({ item: _, ...v }) => v));
-      return { rules: rules.length, verdicts: verdicts.map(({ item: _, ...v }) => v), by: SAMPLE_JUDGE, at: now(), notes };
+      const revs = new Map(l.standards.flatMap((s) => s.rules.map((r) => [`${s.name}/${r.id}`, ruleRevision(r)])));
+      return { rules: rules.length, verdicts: verdicts.map(({ item: _, ...v }) => ({ ...v, ruleRev: revs.get(`${v.standard}/${v.rule}`)! })), by: SAMPLE_JUDGE, at: now(), notes };
     },
   };
 }

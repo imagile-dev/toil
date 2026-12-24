@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
 import { Ambient } from '../src/ambient/Ambient.tsx';
-import { blank, fill, particleCount, stepAll, type Preset, type Viewport } from '../src/ambient/engine.ts';
+import { blank, clearance, fill, particleCount, stepAll, type Preset, type Viewport } from '../src/ambient/engine.ts';
 import { PRESETS, glowAt } from '../src/ambient/presets.ts';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { fixtureConfig } from '../src/fixtures/config.ts';
@@ -157,6 +157,27 @@ describe('the particle presets', () => {
   });
 });
 
+describe('particles and words', () => {
+  const words = [{ left: 100, top: 100, right: 300, bottom: 120 }];
+  const at = (x: number, y: number, size = 10) => clearance(words, { x, y, size });
+
+  it('draws nothing on a word or touching one, whatever size it is', () => {
+    expect(at(200, 110)).toBe(0);
+    expect(at(305, 110)).toBe(0);
+    expect(at(310, 110)).toBe(0);
+    expect(at(330, 110, 60)).toBe(0);
+  });
+
+  it('fades a particle out as it nears a word, and leaves it whole in the open', () => {
+    const near = [312, 318, 324, 330, 336].map((x) => at(x, 110));
+    expect(near).toEqual([...near].sort((a, b) => a - b));
+    expect(near[0]).toBeGreaterThan(0);
+    expect(near.at(-1)).toBeLessThan(1);
+    expect(at(400, 110)).toBe(1);
+    expect(clearance([], { x: 200, y: 110, size: 10 })).toBe(1);
+  });
+});
+
 describe('the ambient layer', () => {
   it('is absent for a name that is no theme', () => {
     osMotion(false);
@@ -237,16 +258,15 @@ describe('Motion, in Settings', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(screen.getByRole('link', { name: 'Appearance' }).getAttribute('aria-current')).toBe('page');
     expect(container.ownerDocument.querySelector('.ambient canvas')).not.toBeNull();
-    const select = screen.getByRole('button', { name: /Motion/ });
-    expect(select.textContent).toContain('Full');
-    await userEvent.click(select);
-    await userEvent.click(await screen.findByRole('option', { name: 'Off' }));
-    expect(screen.getByRole('button', { name: /Motion/ }).textContent).toContain('Off');
+    const motion = within(screen.getByRole('radiogroup', { name: 'Motion' }));
+    expect(motion.getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['full', 'full-no-effects', 'subtle', 'off']);
+    expect((motion.getByRole('radio', { checked: true }) as HTMLInputElement).value).toBe('full');
+    await userEvent.click(motion.getByRole('radio', { name: /^Off/ }));
+    expect((motion.getByRole('radio', { checked: true }) as HTMLInputElement).value).toBe('off');
     expect(localStorage.getItem('toil-ui.motion')).toBe('reduced');
     expect(document.documentElement.dataset.motion).toBe('reduced');
     expect(container.ownerDocument.querySelector('.ambient canvas')).toBeNull();
-    // What the level does is the Motion row's (i) now (#657), not a sentence on the card.
-    expect(screen.getByRole('button', { name: /Motion/ }).textContent).toContain('Off');
+    // What the level does is the heading's (i) (#657), not a sentence on the card.
     expect(document.querySelector('.motion-setting')!.textContent).not.toMatch(/Nothing moves/);
     expect(document.querySelector('.motion-setting [data-help="motion"]')).not.toBeNull();
   });
@@ -321,16 +341,13 @@ describe('Particles and ambient effects, per theme (#348)', () => {
     expect(container.ownerDocument.querySelector('.ambient canvas')).not.toBeNull();
     // No checkbox of their own any more: Motion, Subtle takes this theme's particles away, Full brings them back.
     expect(screen.queryByRole('checkbox', { name: 'Particles and ambient effects' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /Motion/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Subtle' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Subtle/ }));
     expect(container.ownerDocument.querySelector('.ambient')).toBeNull();
     expect(JSON.parse(localStorage.getItem('toil-ui.particles')!)).toEqual({ starship: false });
-    await userEvent.click(screen.getByRole('button', { name: /Motion/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Full' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Full(?!,)/ }));
     expect(container.ownerDocument.querySelector('.ambient canvas')).not.toBeNull();
     // Off stops everything, particles included.
-    await userEvent.click(screen.getByRole('button', { name: /Motion/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Off' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Off/ }));
     expect(container.ownerDocument.querySelector('.ambient')).toBeNull();
   });
 });

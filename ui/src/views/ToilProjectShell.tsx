@@ -11,8 +11,9 @@
  * what and code reviews each keep their own address, open from a card on the
  * Summary or a button on the Backlog, sit in the command palette, and carry one
  * quiet "Back to Summary" button at their top. The Backlog holds Ready check, Sort,
- * Rules and Hidden blockers behind one segmented control (views/CommandCenter.tsx),
- * and Team holds People, Stand-up and What happened behind another. Seven tabs
+ * Rules and Hidden blockers (views/CommandCenter.tsx), and Team holds People,
+ * Stand-up and What happened; the chosen tab's pages sit at the end of the tabs'
+ * own row (components/page-sections.tsx), never in a second strip. Seven tabs
  * became three, a reorganisation that, for once, removed two layers.
  *
  * `peek` (#494) is the item a `?item=` address names: its drawer takes the
@@ -28,15 +29,19 @@
  */
 
 import type { AssignMode } from '../assign/model.ts';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { AskBar } from '../components/ask.tsx';
 import { ItemDrawer } from '../components/briefing.tsx';
+import { RideButton } from '../components/ride-picker.tsx';
 import { Editable, SourceBadges } from '../components/toil-project-head.tsx';
 import { jobHref } from '../components/jobs.tsx';
 import { Scroller, Truncate, useMediaQuery } from '../components/layout.tsx';
 import { MoreIcon } from '../components/icons.tsx';
 import { NavButton } from '../components/nav-button.tsx';
+import { PageSections, PageSectionsPlace } from '../components/page-sections.tsx';
+import { LiveIcon } from '../live-icons/LiveIcon.tsx';
+import type { Icon3D } from '../live-icons/moves.ts';
 import { useAgentsPanelOpen } from '../assign/panel-choice.ts';
 import { AgentsSidebar, useAgentsSummary } from '../assign/sidebar.tsx';
 import { AssignModal } from '../assign/views.tsx';
@@ -46,21 +51,23 @@ import { useData, useDerived } from '../data.ts';
 import { useStoredDiagram } from '../diagram-saved.ts';
 import { ItemsDrawer } from '../components/items-drawer.tsx';
 import { ClassifyNoticeLine } from '../components/reclassify.tsx';
+import { passingMakesWay } from '../components/passing.tsx';
 import { useAppliedSince } from '../applied.ts';
 import { commandCenterHref, dateTime, diagramHref, toilProjectEditHref, toilProjectHref, peopleHref, relativeTime, standupHref, worklogHref } from '../format.ts';
 import { RelativeTime, useViewedAt } from '../components/relative-time.tsx';
 import { blockedNotStarted, BLOCKED_WHY } from '../model/readiness.ts';
 import { inSentence } from '../rules.ts';
-import { useTerm, useTheme } from '../skins.tsx';
+import { useTheme } from '../skins.tsx';
 import { usePlain } from '../plain-words.ts';
 import { momentsOf, useEnter } from '../moments/Moments.tsx';
-import { MOTION_MS, useTabInk } from '../motion.ts';
+import { usePressedTab, useDrawerMotion, usePageArrival, useTabInk } from '../motion.ts';
+import { Rearrange } from '../rearrange.tsx';
 import './toil-project-shell.css';
 import { AgentMark } from '../components/agent-mark.tsx';
 
 export type ToilProjectTab = 'overview' | 'tickets' | 'team';
 
-/** Which of Team's three pages is showing, for its segmented control. */
+/** Which of Team's three pages is showing, of the three at the end of the tabs' row. */
 export type TeamPage = 'people' | 'standup' | 'worklog';
 
 /**
@@ -75,7 +82,10 @@ export const TOIL_PROJECT_TABS: ReadonlyArray<{ id: ToilProjectTab; label: strin
   { id: 'team', label: 'Team', plain: 'Team', href: peopleHref },
 ];
 
-/** Team's pages, in the order its segmented control shows them. */
+/** Each tab's 3D icon, in a theme that has them (#697). */
+const TAB_ART: Record<ToilProjectTab, Icon3D> = { overview: 'summary', tickets: 'backlog', team: 'team' };
+
+/** Team's pages, in the order the tabs' row shows them. */
 export const TEAM_PAGES: ReadonlyArray<{ id: TeamPage; label: string; href: (toilProject: string) => string }> = [
   { id: 'people', label: 'People', href: peopleHref },
   { id: 'standup', label: 'Stand-up', href: (d) => standupHref(d) },
@@ -96,7 +106,6 @@ export const PHONE_BAR = '(max-width: 599px)';
 export function ToilProjectShell({ tab, heading, team, back, peek = null, items = null, agent = null, children }: { tab: ToilProjectTab | null; heading: boolean; team?: TeamPage; back?: { label: string; href: string } | null; peek?: string | null; items?: string | null; agent?: string | null; children: ReactNode }) {
   const { toilProject, config, described } = useData();
   const { health: h } = useDerived();
-  const term = useTerm();
   const wide = useMediaQuery(SIDEBAR_WIDE);
   // On a phone the description and the sources sit behind a button beside the name, one tap away.
   const phone = useMediaQuery(PHONE_BAR);
@@ -106,16 +115,27 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
   const shell = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   useEnter(shell, moments.entrance, toilProject.name, { ms: 420 });
-  useEnter(view, moments.tabs, `${tab ?? ''}:${team ?? ''}`, { onMount: false, ms: MOTION_MS.press });
-  // One underline under the chosen tab, sliding between tabs where motion is welcome (src/motion.css).
+  usePageArrival(view, `${tab ?? ''}:${team ?? ''}`, moments.tabs === 'slide' ? 'side' : 'below');
+  // The tab pressed is the chosen one from the press on, while its page is still being drawn (App's useRoute); the page on
+  // screen has the last word, so a press that led elsewhere is forgotten with it.
+  const [chosen, tabPress] = usePressedTab<ToilProjectTab | null>(tab, children);
+  // One outline round the chosen tab, sliding between tabs where motion is welcome (src/motion.css).
   const tabList = useRef<HTMLUListElement>(null);
-  useTabInk(tabList, tab ?? undefined);
+  useTabInk(tabList, chosen ?? undefined);
+  // Where the chosen tab's own pages go: the end of this row.
+  const [place, setPlace] = useState<HTMLElement | null>(null);
   // The Backlog badge is the Blocked figure the page opens on (the items not started yet), worked out the same way, so the
   // number on the tab is one the page it opens shows. A ticket rule never blocks an item (it is an AI agent's reading), so the count is exact whether or not they are judged.
   const blocked = useMemo(() => blockedNotStarted(toilProject.items, toilProject.readiness), [toilProject]);
   const name = (
     <Editable bare field="name" toilProject={toilProject.name} value={toilProject.name} config={config ?? null} onSaved={described ?? (() => undefined)}>
-      {toilProject.name}
+      {/* A name breaks between its words, never at a hyphen; only a word too long for a phone's whole line may. */}
+      {toilProject.name.split(' ').map((w, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          {w.length <= 30 ? <span className="toil-project-bar__word">{w}</span> : w}
+        </Fragment>
+      ))}
     </Editable>
   );
   const plain = usePlain();
@@ -132,6 +152,7 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
       <div className="toil-project-bar">
         <div className="toil-project-bar__id">
           <div className="toil-project-bar__line">
+            <RideButton project={toilProject.name} />
             {heading ? (
               <h1 tabIndex={-1} className="toil-project-bar__name">
                 {name}
@@ -140,7 +161,15 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
               <p className="toil-project-bar__name">{name}</p>
             )}
             <ReadBadge />
-            {h && <span className="sprint-chip">{term('sprint', `${h.sprint.name}: day ${h.days.gone} of ${h.days.total}`)}</span>}
+            {/* Two parts, so where the row is narrower than both (a phone in a wide font) the day stays and the name, in the tooltip too, gives way. */}
+            {h && (
+              <span className="sprint-chip" title={`${h.sprint.name}: day ${h.days.gone} of ${h.days.total}`}>
+                <span>{h.sprint.name}: </span>
+                <span>
+                  day {h.days.gone} of {h.days.total}
+                </span>
+              </span>
+            )}
             {phone && (
               <Button className="btn btn--quiet btn--sm" aria-expanded={aboutOpen} aria-controls="toil-project-about" onPress={() => setAboutOpen(!aboutOpen)} data-about-toggle="">
                 Details<span className="sr-only"> of {toilProject.name}: description and sources</span>
@@ -178,7 +207,8 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
                 <li key={t.id}>
                   {/* With a count, the tab's name is one plain phrase, "Backlog, 12 blocked", in every reader. The space before the count is
                       what lets the visible "Backlog 12 blocked" match that name; the tab's flex gap draws it, so it adds nothing on screen. */}
-                  <a href={t.href} id={`tab-${t.id}`} aria-current={t.id === tab ? 'page' : undefined} data-tab={t.id} title={t.title} aria-label={t.count && t.count.n > 0 ? `${t.label}, ${t.count.n} ${t.count.label}` : undefined}>
+                  <a href={t.href} id={`tab-${t.id}`} aria-current={t.id === chosen ? 'page' : undefined} {...tabPress(t.id)} data-tab={t.id} title={t.title} aria-label={t.count && t.count.n > 0 ? `${t.label}, ${t.count.n} ${t.count.label}` : undefined}>
+                    <LiveIcon name={TAB_ART[t.id]} size={28} on={t.id === chosen} className="tab-art" />
                     {t.label}
                     {t.count && t.count.n > 0 && (
                       <>
@@ -195,16 +225,10 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
             </ul>
           </nav>
         </Scroller>
+        <div className="page-sections-place" ref={setPlace} />
       </div>
-      {tab === 'team' && team && (
-        <div className="segmented backlog-sections" role="group" aria-label="Team" data-team-pages="">
-          {TEAM_PAGES.map((p) => (
-            <NavButton key={p.id} href={p.href(toilProject.name)} kind="quiet" size="sm" className="segmented__item" aria-current={p.id === team ? 'page' : undefined} data-team-page={p.id}>
-              {p.label}
-            </NavButton>
-          ))}
-        </div>
-      )}
+      <PageSectionsPlace.Provider value={place}>
+      {tab === 'team' && team && <PageSections name="Team" sections={TEAM_PAGES.map((p) => ({ id: p.id, label: p.label, href: p.href(toilProject.name) }))} current={team} />}
       {back && (
         <p className="drill-back">
           <NavButton href={back.href} kind="quiet" size="sm" data-back="">
@@ -214,11 +238,14 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
       )}
       <ClassifyNoticeLine />
       <PaletteAssign />
+      {/* A panel beside the page makes it narrower: its parts are seen going to their new places, not found there. */}
+      <Rearrange on={`${Boolean(peek || items || agent)}:${sideOpen}`} within={view} items=".sum-hero__words, .dock, .sum-card, .item-main > *, .item-side > *" />
       <div className="toil-project-body">
         {/* The page is labelled by its tab, so it needs no heading of its own to be named; focus lands here when a page has none (App.tsx). */}
         <div className="toil-project-main" ref={view} data-tab-panel="" data-drill-target="" tabIndex={-1} {...(tab ? { role: 'group', 'aria-labelledby': `tab-${tab}` } : {})}>
           {children}
         </div>
+        {peek || agent || items ? <DrawerMotion key="drawer" selector=".toil-project-body > .item-drawer" /> : wide && sideOpen ? <DrawerMotion key="side" selector=".toil-project-body > .agents-side" /> : null}
         {peek ? (
           <ItemDrawer id={peek} />
         ) : agent ? (
@@ -236,8 +263,20 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
           )
         )}
       </div>
+      </PageSectionsPlace.Provider>
     </div>
   );
+}
+
+/** On the page exactly as long as a drawer is (motion.ts). */
+function DrawerMotion({ selector }: { selector: string }) {
+  useDrawerMotion(selector);
+  // The bar at the window's foot makes way for the panel, and takes the room back once it has gone.
+  useLayoutEffect(() => {
+    passingMakesWay();
+    return () => void requestAnimationFrame(passingMakesWay);
+  }, []);
+  return null;
 }
 
 /**

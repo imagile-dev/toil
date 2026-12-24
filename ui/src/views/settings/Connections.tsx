@@ -1,29 +1,33 @@
 /**
- * Connections (#253, item 4): what `toil connections` manages, from the
- * browser. Each connection says its area, host, whether it's the area's
- * default, whether writes are on, and where each value comes from; each action
- * says what it does and which toil command it runs. A connection made by env
- * vars alone is shown read-only with where it came from, since no command can
- * change a variable. Secrets are typed into password fields that go straight
- * to toil's login path, and are cleared once the call is made. A connection
- * made here starts with writes allowed (the maintainer's call, 2026-12-14,
- * #697), so the form says so before Save, and what it just saved is shown with
- * Make read only beside it: one press, `connections writes <name> off`.
+ * Connections (#253, item 4): what `toil connections` manages, from the browser. Each card leads with the tool, its tile and
+ * its plain name, then the connection's own name and host, and one switch says whether Toil may make changes through it
+ * (#697). The switch shows what is so and asks before it moves: pressing it opens the same confirmation the terminal gives.
+ * Test is a button; the login, the default, where each setting comes from and Remove are in the card's menu. A connection
+ * made by env vars alone is shown with its switch off limits, since no command can change a variable. Secrets are typed into
+ * password fields that go straight to toil's login path, and are cleared once the call is made. A connection made here
+ * starts with writes allowed (the maintainer's call, 2026-12-14, #697), so the form says so before Save, and what it just
+ * saved is shown with Make read only beside it: one press, `connections writes <name> off`.
+ * The light switch now comes with a form, which is how you can tell it is wired to something.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { testSentence, type ConnectionTestData } from '../../connection-test.ts';
-import { areaLabel, secretKeysFor, toolName } from '../../setup.ts';
+import { freeName, groupAreas, secretKeysFor, toolName } from '../../setup.ts';
 import { connectionEnvVar, envOnly, type AreaInfo, type ConfigApi, type ConnectionRow, type ConnectionsData } from '../../config.ts';
 import type { Envelope } from '../../toil.ts';
 import { Card, CardGrid } from '../../components/layout.tsx';
-import { Help, useLandOn } from '../../components/help.tsx';
-import { ChangeForm, ChoiceRadios, CheckField, OutcomeLine, SecretField, SelectField, TextField, failedOutcome, outcomeOf, secretRefusal, type Outcome } from './parts.tsx';
+import { Help, InfoTip, useLandOn } from '../../components/help.tsx';
+import { CardMenu } from '../../components/card-menu.tsx';
+import { PictureChoice } from '../../components/picture-choice.tsx';
+import { Drawing, ToolTile, type DrawingName } from '../../components/tool-tile.tsx';
+import { ChangeForm, ChoiceRadios, CheckField, OutcomeLine, SecretField, TextField, failedOutcome, outcomeOf, secretRefusal, type Outcome } from './parts.tsx';
 import { afterChoice, borrowChoices, chosen, emptyState, initialState, needOf, reportOf, selectedOption, shownOptions, submission, type BorrowChoice, type FormField, type FormState, type LenderRow, type Problem } from '../../../../src/core/connection-form.ts';
 import { ScopesDisclosure, TokenKindRadios } from './Scopes.tsx';
 import { checkSecret, type SecretRules } from '../../../../src/core/secret-input.ts';
 import { Loader } from '../../moments/Moments.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
+import { Empty, EmptyButton, Failed } from '../../components/empty.tsx';
+import './connections.css';
 
 /** The keys of a connection's settings, grouped under where each one comes from. */
 function groupBySource(values: Record<string, string>): Record<string, string[]> {
@@ -45,6 +49,10 @@ function loadedFrom(envelope: Envelope): Loaded {
 export function Connections({ config, at, toForm = false }: { config: ConfigApi; at?: string; toForm?: boolean }) {
   const [list, setList] = useState<Loaded | null>(null);
   const [areas, setAreas] = useState<AreaInfo[] | null>(null);
+  const [asked, setAsked] = useState(0);
+  // A removed connection has no card left to say so on, so the list does, and the keyboard goes to its heading.
+  const [removed, setRemoved] = useState<Outcome | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const reload = useCallback(async () => {
     try {
       setList(loadedFrom(await config.run('connections list', {})));
@@ -62,57 +70,61 @@ export function Connections({ config, at, toForm = false }: { config: ConfigApi;
   if (!list) return <Loader size="panel" message="Reading your connections…" />;
   if (!list.ok) {
     return (
-      <div role="alert" className="failure">
-        <p>
-          Your connections didn't load: {list.message}
-        </p>
-      </div>
+      <Failed message={<>Your connections didn't load: {list.message}</>} retry={() => (setList(null), void reload())} />
     );
   }
   const { data } = list;
   return (
     <>
       <Card as="section" className="panel" aria-labelledby="conn-list">
-        <h2 id="conn-list">Your connections</h2>
-        <p className="lede">
-          Each one is a link to a tool, such as Jira or GitHub. <Help topic="connections" />
-        </p>
+        <div className="conn-list-head">
+          <h2 id="conn-list" ref={heading} tabIndex={-1}>
+            Your connections
+          </h2>
+          <Help topic="connections" />
+        </div>
         {at && !data.connections.some((c) => c.name === at) && (
           <p role="status" className="failure">
             There is no connection named {at}. It may have been removed or renamed; add it again below.
           </p>
         )}
+        <OutcomeLine outcome={removed} />
         {data.connections.length === 0 ? (
-          <p>No connections yet. Add one below.</p>
+          <Empty
+            message="No connections yet. A connection lets Toil UI read a tool you use."
+            action={
+              <EmptyButton onPress={() => setAsked((n) => n + 1)}>Add your first connection</EmptyButton>
+            }
+          />
         ) : (
           <CardGrid min="lg" className="conn-cards">
             {data.connections.map((c) => (
               <li key={c.name}>
-                <ConnectionCard connection={c} areas={areas ?? []} config={config} siblings={data.connections.filter((x) => x.area === c.area).length} rows={data.connections} onChanged={reload} />
+                <ConnectionCard connection={c} areas={areas ?? []} config={config} siblings={data.connections.filter((x) => x.area === c.area).length} rows={data.connections} onChanged={() => (setRemoved(null), reload())} onRemoved={async (outcome) => (await reload(), setRemoved(outcome), heading.current?.focus())} />
               </li>
             ))}
           </CardGrid>
         )}
       </Card>
-      <AddConnection areas={areas} config={config} onChanged={reload} startOpen={toForm} existingNames={data.connections.map((c) => c.name)} lenders={data.connections} rows={data.connections} />
+      <AddConnection areas={areas} config={config} onChanged={() => (setRemoved(null), reload())} startOpen={toForm} asked={asked} existingNames={data.connections.map((c) => c.name)} lenders={data.connections} rows={data.connections} />
     </>
   );
 }
 
-type Action = 'test' | 'default' | 'writes' | 'login' | 'remove';
+type Action = 'default' | 'writes' | 'login' | 'sources' | 'remove';
 
-function ConnectionCard({ connection: c, areas, config, siblings, rows, onChanged }: { connection: ConnectionRow; areas: AreaInfo[]; config: ConfigApi; /** How many connections this tool has: the Default badge only means something when there is a choice. */ siblings: number; /** Every connection, for a login that can reuse another's token. */ rows: ConnectionRow[]; onChanged: () => Promise<void> }) {
+function ConnectionCard({ connection: c, areas, config, siblings, rows, onChanged, onRemoved }: { connection: ConnectionRow; areas: AreaInfo[]; config: ConfigApi; /** How many connections this tool has: the Default badge only means something when there is a choice. */ siblings: number; /** Every connection, for a login that can reuse another's token. */ rows: ConnectionRow[]; onChanged: () => Promise<void>; /** It is gone, and this card with it. */ onRemoved: (outcome: Outcome) => Promise<void> }) {
   const [open, setOpen] = useState<Action | null>(null);
   const [tested, setTested] = useState<Outcome | null>(null);
   const [testing, setTesting] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const switchRef = useRef<HTMLButtonElement>(null);
   const readOnly = envOnly(c);
   const titleId = `conn-${c.name}`;
   // Only the secrets this connection could use: a SQLite file takes none, so it offers no sign-in, as the setup wizard says "not needed".
   const area = areas.find((a) => a.name === c.area);
   const usable = new Set(secretKeysFor(area, c));
   const secretFields = (area?.connection ?? []).filter((f) => f.secret && usable.has(f.name));
-  /** Where each of the login's own keys comes from, so the card says so in one line and the rest sits one step in. */
-  const secrets = Object.entries(c.values).filter(([k]) => secretFields.some((f) => f.name === k));
   // A token this connection could reuse from another (Jira Cloud's, for Confluence Cloud on the same site).
   const borrow = area ? borrowChoices(area, { settings: c.deployment ? { deployment: c.deployment } : {}, host: c.host }, rows, c.name) : [];
   // What Test does: the Test button's hover, not a line repeated on every card.
@@ -137,104 +149,128 @@ function ConnectionCard({ connection: c, areas, config, siblings, rows, onChange
     }
   };
 
-  const toggle = (a: Action) => setOpen((o) => (o === a ? null : a));
+  // What the menu opened takes focus, since the menu it came from is gone; the switch keeps its own.
+  useEffect(() => {
+    if (open && open !== 'writes') panel.current?.focus();
+  }, [open]);
+  const toggle = (a: Action) => (setTested(null), setOpen((o) => (o === a ? null : a)));
+  const close = () => {
+    (open === 'writes' ? switchRef.current : document.getElementById(titleId))?.focus();
+    setOpen(null);
+  };
+  /** A change that worked is said on the card and its form goes; one that didn't stays in the form, with what to do. */
   const after = async (envelope: Envelope, done: string) => {
     const outcome = outcomeOf(envelope, done);
-    if (outcome.ok) await onChanged();
+    if (outcome.ok) {
+      await onChanged();
+      close();
+      setTested(outcome);
+    }
     return outcome;
   };
 
   return (
-    <Card className="conn-card" aria-labelledby={titleId}>
-      <div className="conn-head">
-        <h3 id={titleId} tabIndex={-1}>
-          {c.name}
-        </h3>
-        <ul className="conn-tags" aria-label="About this connection">
-          {c.name !== c.area && <li className="tag">{areaLabel(c.area)}</li>}
-          {c.isDefault && siblings > 1 && <li className="tag tag--accent">Default</li>}
-          <li className={`tag ${c.writes ? 'tag--warn' : ''}`} title="Whether Toil may change things in this tool through this connection">
-            {c.writes ? 'Writes allowed' : 'Read only'}
-          </li>
-          {readOnly && <li className="tag">Set outside Toil UI</li>}
-        </ul>
-      </div>
-      <dl className="facts">
-        <div>
-          <dt>Host</dt>
-          <dd>{c.host ?? 'None set'}</dd>
-        </div>
-        {secrets.length > 0 && (
-          <div>
-            <dt>Login</dt>
-            <dd>{secrets.map(([k, s]) => (secrets.length > 1 ? `${k}: ` : '') + (SOURCE_WORD[s] ?? s)).join(', ')}</dd>
+    <Card className="conn-card conn-link" aria-labelledby={titleId} data-connection={c.name}>
+      <CardMenu
+        name={c.name}
+        items={[
+          ...(!readOnly && secretFields.length > 0 ? [{ id: 'login', label: 'Update login' }] : []),
+          ...(!readOnly && !c.isDefault ? [{ id: 'default', label: 'Make default' }] : []),
+          ...(Object.keys(c.values).length > 0 ? [{ id: 'sources', label: 'Where its settings come from' }] : []),
+          ...(!readOnly ? [{ id: 'remove', label: 'Remove', separated: true }] : []),
+        ]}
+        onAction={(id) => toggle(id as Action)}
+      />
+      <div className="conn-head conn-link__head">
+        <ToolTile area={c.area} />
+        <div className="conn-link__who">
+          <div className="conn-link__named">
+            <p className="conn-link__tool">{toolName(c.area)}</p>
+            {c.isDefault && siblings > 1 && <span className="tag tag--accent">Default</span>}
           </div>
-        )}
-      </dl>
-      {Object.keys(c.values).length > 0 && (
-        <details className="conn-sources">
-          <summary>Where its settings come from</summary>
-          <dl className="conn-sources__list">
-            {Object.entries(groupBySource(c.values)).map(([source, keys]) => (
-              <div key={source}>
-                <dt>{SOURCE_WORD[source] ?? source}</dt>
-                <dd>{keys.join(', ')}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
-      {readOnly && (
-        <p className="note">
-          This connection is set outside Toil UI, so it can't be changed here. Testing it changes nothing.
-        </p>
-      )}
-      <div className="conn-actions">
+          <div className="conn-link__at">
+            <h3 id={titleId} tabIndex={-1}>
+              {c.name}
+            </h3>
+            <span>{c.host ?? 'No address'}</span>
+          </div>
+        </div>
+      </div>
+      <div className="conn-link__foot">
+        <div className="conn-may" data-writes={c.writes ? 'on' : 'off'}>
+          <button
+            ref={switchRef}
+            type="button"
+            role="switch"
+            className="conn-may__switch"
+            aria-checked={c.writes}
+            aria-label="Can make changes"
+            aria-expanded={open === 'writes'}
+            aria-describedby={readOnly ? `${titleId}-locked` : undefined}
+            title={`${c.writes ? 'Turn changes off' : 'Turn changes on'}: it asks first`}
+            disabled={readOnly}
+            onClick={() => toggle('writes')}
+          >
+            <span className="conn-may__track" aria-hidden="true" />
+          </button>
+          <span className="conn-may__word" aria-hidden="true">
+            {c.writes ? 'Can make changes' : 'Can only read'}
+          </span>
+        </div>
         <button type="button" className="btn" onClick={test} disabled={testing} title={testTitle}>
           {testing ? 'Testing…' : 'Test'}
         </button>
-        {!readOnly && (
-          <>
-            {!c.isDefault && (
-              <button type="button" className="btn" aria-expanded={open === 'default'} onClick={() => toggle('default')}>
-                Make default
-              </button>
-            )}
-            <button type="button" className="btn" aria-expanded={open === 'writes'} onClick={() => toggle('writes')}>
-              {c.writes ? 'Make read only' : 'Allow writes'}
-            </button>
-            {secretFields.length > 0 && (
-              <button type="button" className="btn" aria-expanded={open === 'login'} onClick={() => toggle('login')}>
-                Update login
-              </button>
-            )}
-            <button type="button" className="btn" aria-expanded={open === 'remove'} onClick={() => toggle('remove')}>
-              Remove
-            </button>
-          </>
-        )}
       </div>
-      <OutcomeLine outcome={tested} />
-      {open === 'default' && (
-        <ChangeForm
-          title={`Make ${c.name} the ${toolName(c.area)} default`}
-          explain={`${toolName(c.area)} uses it when nothing else names a connection, including a Toil project that names none. The previous default stays as it is, just no longer the default.`}
-          submit="Make default"
-          disabled={config.disabled}
-          onSubmit={async () => after(await config.run('connections default', { name: c.name }), `${c.name} is now the ${toolName(c.area)} default.`)}
-        />
+      {readOnly && (
+        <p id={`${titleId}-locked`} className="note">
+          Set outside Toil UI, so it can't be changed here.
+        </p>
       )}
-      {open === 'writes' && <WritesForm connection={c} config={config} after={after} />}
-      {open === 'login' && <LoginForm connection={c} fields={secretFields} config={config} after={after} borrow={borrow} />}
-      {open === 'remove' && (
-        <ChangeForm
-          title={`Remove ${c.name}`}
-          explain={`Removes ${c.name} from this computer and deletes its saved login, unless another connection uses it. A Toil project that names it stops working until it names another. This can't be undone here: adding it again means typing the login again.`}
-          submit={`Remove ${c.name}`}
-          danger
-          disabled={config.disabled}
-          onSubmit={async () => after(await config.run('connections remove', { name: c.name }), `${c.name} was removed.`)}
-        />
+      <OutcomeLine outcome={tested} />
+      {open && (
+        <div className="conn-open" ref={panel} tabIndex={-1} role="group" aria-label={`Change ${c.name}`}>
+          {open === 'default' && (
+            <ChangeForm
+              title={`Make ${c.name} the ${toolName(c.area)} default`}
+              explain={`${toolName(c.area)} uses it when nothing else names a connection, including a Toil project that names none. The previous default stays as it is, just no longer the default.`}
+              submit="Make default"
+              disabled={config.disabled}
+              onSubmit={async () => after(await config.run('connections default', { name: c.name }), `${c.name} is now the ${toolName(c.area)} default.`)}
+            />
+          )}
+          {open === 'writes' && <WritesForm connection={c} config={config} after={after} />}
+          {open === 'login' && <LoginForm connection={c} fields={secretFields} config={config} after={after} borrow={borrow} />}
+          {open === 'sources' && (
+            <section className="conn-sources" aria-labelledby={`${titleId}-sources`}>
+              <h4 id={`${titleId}-sources`}>Where its settings come from</h4>
+              <dl className="conn-sources__list">
+                {Object.entries(groupBySource(c.values)).map(([source, keys]) => (
+                  <div key={source}>
+                    <dt>{source}</dt>
+                    <dd>{keys.join(', ')}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          {open === 'remove' && (
+            <ChangeForm
+              title={`Remove ${c.name}`}
+              explain={`Removes ${c.name} from this computer and deletes its saved login, unless another connection uses it. A Toil project that names it stops working until it names another. This can't be undone here: adding it again means typing the login again.`}
+              submit={`Remove ${c.name}`}
+              danger
+              disabled={config.disabled}
+              onSubmit={async () => {
+                const outcome = outcomeOf(await config.run('connections remove', { name: c.name }), `${c.name} was removed.`);
+                if (outcome.ok) await onRemoved(outcome);
+                return outcome;
+              }}
+            />
+          )}
+          <button type="button" className="btn btn--small btn--quiet conn-open__close" onClick={close}>
+            Close
+          </button>
+        </div>
       )}
     </Card>
   );
@@ -258,7 +294,7 @@ export interface AddedConnection {
  * than guess. A permission slip that arrives pre-signed should at least come
  * with the pen for crossing it out.
  */
-export function ReadOnlySwitch({ name, area, writes, locked = false, config, onChanged }: { name: string; area: string; writes: boolean | null; /** Set outside Toil UI (env vars), so no press here can change it. */ locked?: boolean; config: ConfigApi; onChanged?: () => Promise<void> }) {
+export function ReadOnlySwitch({ name, area, writes, said = false, locked = false, config, onChanged }: { name: string; area: string; /** The line above already says whether it can make changes, so this adds only what the press needs. */ said?: boolean; writes: boolean | null; /** Set outside Toil UI (env vars), so no press here can change it. */ locked?: boolean; config: ConfigApi; onChanged?: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   /** This press turned them off: it stands until a newer reading arrives, since the list around it may never be read again. */
@@ -287,12 +323,12 @@ export function ReadOnlySwitch({ name, area, writes, locked = false, config, onC
     <div className="writes-switch" data-writes-switch={name} data-writes={state === null ? 'unknown' : state ? 'on' : 'off'}>
       {state === null ? (
         <p className="note">
-          <span aria-label="not read yet">–</span> Toil couldn't read whether changes are allowed through {name}. Its card in Settings says, once your connections load.
+          <span aria-label="not read yet">–</span> Toil couldn't read whether changes are allowed through {name}. Its card in Settings says.
         </p>
       ) : state ? (
         <>
           <p>
-            <strong>Changes are allowed through this link.</strong> Toil can change things in {tool} through {name}, and every change still waits for your press.
+            {!said && <strong>Changes are allowed through this link. </strong>}Every change still waits for your press.
           </p>
           <div className="change-actions">
             <button type="button" className="btn" onClick={press} disabled={busy || config.disabled !== null || locked} title={`Nothing can change ${tool} through ${name} after this. Reading carries on as before.`} data-make-read-only={name}>
@@ -301,9 +337,9 @@ export function ReadOnlySwitch({ name, area, writes, locked = false, config, onC
             {locked && <span className="note">Set outside Toil UI, so it can't be changed here.</span>}
           </div>
         </>
-      ) : (
+      ) : said ? null : (
         <p>
-          <strong>{name} can only read.</strong> Nothing can change {tool} through it. Allow writes, on its card in Settings, turns changes on again.
+          <strong>{name} can only read.</strong> Nothing can change {tool} through it.
         </p>
       )}
       <OutcomeLine outcome={outcome} />
@@ -326,9 +362,9 @@ function WritesForm({ connection: c, config, after }: { connection: ConnectionRo
   }
   return (
     <ChangeForm
-      title={`Allow writes for ${c.name}`}
-      explain={`Allowing writes lets Toil update things in ${toolName(c.area)} through ${c.name}, but only when a change is asked for and approved. Toil UI itself never changes ${toolName(c.area)}: what an AI agent suggests is a change for you to approve. To allow writes, type the connection's name below; it only works if it matches.`}
-      submit="Allow writes"
+      title={`Allow changes for ${c.name}`}
+      explain={`Allowing writes lets Toil update things in ${toolName(c.area)} through ${c.name}, but only when a change is asked for and approved. Toil UI changes ${toolName(c.area)} only when you press a button: what an AI agent suggests waits for you to approve it. To allow writes, type the connection's name below; it only works if it matches.`}
+      submit="Allow changes"
       danger
       disabled={config.disabled}
       onSubmit={async () => {
@@ -360,7 +396,7 @@ export function LoginForm({ connection: c, fields, config, after, confirm, borro
       disabled={config.disabled}
       blockedBy={confirm && !sure ? 'Tick the box to confirm the replacement first.' : null}
       onSubmit={async () => {
-        const refused = secrets.refusal(typedFields.map((f) => [f.name, values[f.name] ?? '', rules(f)]));
+        const refused = secrets.refusal(typedFields.map((f) => [f.name, settingName(c.area, f.name), values[f.name] ?? '', rules(f)]));
         if (refused) return refused;
         // Every field shown is answered, an empty one with '': toil keeps that secret as it is, as on the CLI.
         const typed = Object.fromEntries(fields.map((f) => [f.name, reuse[f.name] ? '' : (values[f.name] ?? '')]));
@@ -377,7 +413,7 @@ export function LoginForm({ connection: c, fields, config, after, confirm, borro
         <BorrowRadios key={b.key} choice={b} reusing={reuse[b.key] === true} onChange={(on) => setReuse((r) => ({ ...r, [b.key]: on }))} />
       ))}
       {typedFields.map((f) => (
-        <SecretField key={f.name} label={`${f.name}${f.description ? ` (${f.description})` : ''}`} value={values[f.name] ?? ''} onChange={(v) => { setValues((s) => ({ ...s, [f.name]: v })); secrets.changed(f.name); }} rules={rules(f)} asking={secrets.asking} kept={secrets.kept(f.name)} onKeep={() => secrets.keep(f.name)} />
+        <SecretField key={f.name} label={settingName(c.area, f.name)} info={settingInfo(f.name, f.description)} value={values[f.name] ?? ''} onChange={(v) => { setValues((s) => ({ ...s, [f.name]: v })); secrets.changed(f.name); }} rules={rules(f)} asking={secrets.asking} kept={secrets.kept(f.name)} onKeep={() => secrets.keep(f.name)} />
       ))}
     </ChangeForm>
   );
@@ -401,9 +437,9 @@ function useSecretChoices() {
       setAsking(false);
     },
     /** The first secret the submit checks stop, or null to send. */
-    refusal: (fields: Array<[string, string, SecretRules]>): Outcome | null => {
-      for (const [name, value, rules] of fields) {
-        const refused = secretRefusal(name, checkSecret(value, rules), kept[name] === true);
+    refusal: (fields: Array<[name: string, label: string, value: string, rules: SecretRules]>): Outcome | null => {
+      for (const [name, label, value, rules] of fields) {
+        const refused = secretRefusal(label, checkSecret(value, rules), kept[name] === true);
         if (refused) {
           setAsking(true);
           return refused;
@@ -421,13 +457,44 @@ function useSecretChoices() {
  * email). Toil decides for certain when the call is made: it offers the reuse
  * only where the other connection's token reads.
  */
-/** A setting's key in plain words for a heading: `apiToken` reads "API token". */
-const plainKey = (key: string) => key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^api\b/, 'API');
+/** Where a tool runs, as a picture: a cloud, or a server of your own. Null for a choice of any other kind, which stays a list. */
+const drawingFor = (label: string): DrawingName | null => (/\b(server|data center)\b/i.test(label) ? 'server' : /cloud|\.com\b/i.test(label) ? 'cloud' : null);
+/** An option's name without the address in brackets, which the line under the choice gives. */
+const plainOption = (label: string) => label.replace(/ \(https?:.*\)$/, '');
+/** What the form's (i) holds: true of every connection, and nothing to act on while filling it in. */
+const SAVED_WHERE = "The login is saved in this computer's secure store, never in a file. The first connection to a tool becomes its main one.";
+
+/** What a setting is called on screen. Toil's own name for it is in its (i), for whoever types the command. */
+const SETTING_NAME: Record<string, string> = {
+  token: 'Access token',
+  pat: 'Personal access token',
+  baseUrl: 'Address',
+  env: 'Environment',
+  repo: 'Repository',
+  targetBranch: 'Branch to merge into',
+  fieldAliases: 'Your names for fields',
+  discoveredFields: 'Fields found earlier',
+  discoveredTypes: 'Item types found earlier',
+  // The same setting is a cluster in one tool and a server in the other.
+  'openshift.instance': 'Cluster',
+  'jenkins.instance': 'Short name for this server',
+  'ado.project': 'Team project',
+};
+/** Any other key reads as its own words: `issueType` is "Issue type", `apiToken` "API token". */
+const settingName = (area: string, key: string): string => {
+  const words = key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return SETTING_NAME[`${area}.${key}`] ?? SETTING_NAME[key] ?? (words.charAt(0).toUpperCase() + words.slice(1)).replace(/^Api\b/, 'API');
+};
+/** The same name inside a sentence. */
+const inSentence = (name: string) => (/^[A-Z]{2}/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1));
+const settingInfo = (key: string, description: string | null | undefined) => `${description ? `${description.replace(/\.$/, '')}. ` : ''}Toil calls it ${key}.`;
+/** A sentence from the form's shared rules (src/core/connection-form.ts), which names a setting by its key. */
+const inPlainWords = (area: string, keys: readonly string[], text: string) => keys.reduce((s, k) => s.replace(new RegExp(`^${k} was cleared`), `${settingName(area, k)} was cleared`).replace(new RegExp(`^(Fix the|Add the|Fill in) ${k}\\b`), (_, start: string) => `${start === 'Fill in' ? 'Fill in the' : start} ${inSentence(settingName(area, k))}`), text);
 
 function BorrowRadios({ choice, reusing, onChange }: { choice: BorrowChoice; reusing: boolean; onChange: (reusing: boolean) => void }) {
   return (
     <ChoiceRadios
-      label={`Which ${plainKey(choice.key)}?`}
+      label={`Which ${inSentence(settingName('', choice.key))}?`}
       field={`borrow:${choice.key}`}
       selected={reusing ? 'borrow' : 'own'}
       onChange={(k) => onChange(k === 'borrow')}
@@ -439,14 +506,14 @@ function BorrowRadios({ choice, reusing, onChange }: { choice: BorrowChoice; reu
   );
 }
 
-function AddConnection({ areas, config, onChanged, existingNames, startOpen, lenders, rows }: { areas: AreaInfo[] | null; config: ConfigApi; onChanged: () => Promise<void>; existingNames: string[]; startOpen: boolean; lenders: LenderRow[]; /** Every connection as last read, to say what the one just added may do. */ rows: ConnectionRow[] }) {
+function AddConnection({ areas, config, onChanged, existingNames, startOpen, asked, lenders, rows }: { /** Goes up each time the empty list's own button asks for the form. */ asked: number; areas: AreaInfo[] | null; config: ConfigApi; onChanged: () => Promise<void>; existingNames: string[]; startOpen: boolean; lenders: LenderRow[]; /** Every connection as last read, to say what the one just added may do. */ rows: ConnectionRow[] }) {
   const [open, setOpen] = useState(startOpen);
   /** The connection this form saved last: it stays on screen with its read-only switch until the page is left. */
   const [added, setAdded] = useState<AddedConnection | null>(null);
   // A link to the form while this page is already open (the address changes, the page doesn't remount) opens it too.
   useEffect(() => {
-    if (startOpen) setOpen(true);
-  }, [startOpen]);
+    if (startOpen || asked) setOpen(true);
+  }, [startOpen, asked]);
   const withFields = (areas ?? []).filter((a) => a.connection.length > 0);
   if (areas === null) return null;
   if (withFields.length === 0) {
@@ -466,11 +533,14 @@ function AddConnection({ areas, config, onChanged, existingNames, startOpen, len
             <ReadOnlySwitch name={added.name} area={added.area} writes={rows.find((c) => c.name === added.name)?.writes ?? added.writes} config={config} onChanged={onChanged} />
           </Card>
         )}
-        <div className="panel-actions">
-          <button type="button" id="conn-add" className="btn btn--accent" onClick={() => setOpen(true)} data-add-connection="">
-            Add a connection
-          </button>
-        </div>
+        {/* With no connections the empty list has the button, so there is one of it. */}
+        {rows.length > 0 && (
+          <div className="panel-actions">
+            <button type="button" id="conn-add" className="btn btn--accent" onClick={() => setOpen(true)} data-add-connection="">
+              Add a connection
+            </button>
+          </div>
+        )}
       </>
     );
   }
@@ -512,6 +582,7 @@ export function NewConnectionForm({
   area: fixed,
   suggest,
   title = 'A new connection',
+  quietTitle = fixed === undefined,
   existingNames = [],
   onDraft,
   lenders = [],
@@ -523,6 +594,8 @@ export function NewConnectionForm({
   area?: string;
   suggest?: { name?: string; values?: Record<string, string> };
   title?: string;
+  /** The page's own heading already says it, so the form's is for a screen reader only. */
+  quietTitle?: boolean;
   existingNames?: string[];
   /** Told the settings the form would send as they change: the non-secret ones only (src/core/connection-form.ts `submission`), for the wizard's guide (#561). */
   onDraft?: (settings: Record<string, string>) => void;
@@ -531,7 +604,9 @@ export function NewConnectionForm({
 }) {
   const withFields = areas.filter((a) => a.connection.length > 0 && (fixed === undefined || a.name === fixed));
   const [area, setArea] = useState(fixed ?? '');
-  const chosenArea = withFields.find((a) => a.name === area) ?? withFields[0];
+  // A connection to one tool is about that tool from the start; otherwise nothing is chosen until a tile is.
+  const chosenArea = withFields.find((a) => a.name === area);
+  const [everyTool, setEveryTool] = useState(false);
   const [form, setForm] = useState<FormState>(() => (chosenArea ? initialState(chosenArea, suggest) : emptyState(suggest?.name)));
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [pressed, setPressed] = useState(false);
@@ -539,7 +614,49 @@ export function NewConnectionForm({
   /** Per secret, false once the person picks its own token over the one offered; reusing is the default, as on the CLI. */
   const [reuse, setReuse] = useState<Record<string, boolean>>({});
   const secretChoices = useSecretChoices();
-  if (!chosenArea) return <p className="note">This version of Toil can't say what a {toolName(fixed ?? '')} connection holds, so it can't be added from this page.</p>;
+  if (!chosenArea && fixed !== undefined) return <p className="note">This version of Toil can't say what a {toolName(fixed)} connection holds, so it can't be added from this page.</p>;
+
+  const pickTool = (next: string) => {
+    // The name follows the tool until the person types one of their own.
+    const suggested = form.name === '' || (area !== '' && form.name === freeName(area, existingNames));
+    setArea(next);
+    setForm(emptyState(suggested ? freeName(next, existingNames) : form.name));
+    setTouched({});
+    setNotes([]);
+    setReuse({});
+    secretChoices.reset();
+  };
+  const tools = groupAreas(withFields);
+  const tiles = everyTool || tools.common.length === 0 ? [...tools.common, ...tools.more] : tools.common;
+  const toolPicker = fixed === undefined && (
+    <div className="conn-tools">
+      <PictureChoice small label="Which tool?" value={area || null} onChange={pickTool} options={tiles.map((a) => ({ id: a.name, label: toolName(a.name), picture: <ToolTile area={a.name} size={48} />, attrs: { 'data-conn-tool': a.name, title: a.description || undefined } }))} />
+      {tiles.length < withFields.length && (
+        <button type="button" className="btn btn--small btn--quiet" onClick={() => setEveryTool(true)} data-conn-more-tools="">
+          More tools ({tools.more.length})
+        </button>
+      )}
+    </div>
+  );
+  const explain = (
+    <>
+      Changes to {chosenArea ? toolName(chosenArea.name) : 'the tool'} are allowed once the link is saved, each on your press; the switch on its card turns them off.{' '}
+      <InfoTip label="saving a connection" tip={SAVED_WHERE}>
+        <p>{SAVED_WHERE}</p>
+      </InfoTip>
+    </>
+  );
+  if (!chosenArea) {
+    return (
+      <>
+        {null}
+        <ChangeForm title={title} quietTitle={quietTitle} explain={explain} submit="Save connection" disabled={config.disabled} blockedBy="Choose a tool first." onBlocked={() => document.querySelector<HTMLElement>('.conn-tools input')?.focus()} onSubmit={async () => ({ ok: false, message: 'Choose a tool first.', fix: null })}>
+          {toolPicker}
+          {null}
+        </ChangeForm>
+      </>
+    );
+  }
 
   const fields = chosenArea.connection;
   const kinds = chosenArea.scopes?.kinds ?? [];
@@ -592,7 +709,8 @@ export function NewConnectionForm({
   const ready = chosen(chosenArea, state);
   const main = settings.filter((f) => !f.choices?.required && (report.needs[f.name] === 'required' || f.choices));
   const optional = settings.filter((f) => !f.choices?.required && !main.includes(f));
-  const labelOf = (f: FormField) => (f.name === 'baseUrl' ? 'Address' : f.name);
+  const labelOf = (f: FormField) => settingName(chosenArea.name, f.name);
+  const plain = (text: string) => inPlainWords(chosenArea.name, fields.map((f) => f.name), text);
 
   const choiceField = (f: FormField) => {
     const options = shownOptions(chosenArea, f, state);
@@ -607,7 +725,7 @@ export function NewConnectionForm({
         onChange={(v) => setText(f.name, v)}
         onBlur={() => touch(f.name)}
         need={need}
-        info={f.description}
+        info={settingInfo(f.name, f.description)}
         placeholder={compose?.placeholder ?? sel.option.placeholder}
         problems={shown(f.name)}
         onSwitch={onSwitch}
@@ -615,9 +733,21 @@ export function NewConnectionForm({
         hint={compose && report.settings[f.name] ? <>Address: <code>{report.settings[f.name]}</code></> : undefined}
       />
     );
+    const asked = options.length > 1 || f.choices?.required;
+    const pictures = options.map(({ option }) => drawingFor(option.label));
     return (
       <div key={f.name} className="choice-field" data-choice={f.name}>
-        {(options.length > 1 || f.choices?.required) && (
+        {asked && pictures.every((p) => p !== null) ? (
+          <PictureChoice
+            small
+            className="conn-where"
+            label={f.choices?.question ?? labelOf(f)}
+            value={sel ? String(sel.index) : null}
+            onChange={(k) => pick(f.name, Number(k))}
+            options={options.map(({ option, index }, i) => ({ id: String(index), label: plainOption(option.label), picture: <Drawing name={pictures[i]!} /> }))}
+            attrs={{ 'data-field': f.name }}
+          />
+        ) : asked && (
           <ChoiceRadios
             label={f.choices?.question ?? labelOf(f)}
             field={f.name}
@@ -633,28 +763,25 @@ export function NewConnectionForm({
   };
 
   const plainField = (f: FormField) => (
-    <TextField key={f.name} field={f.name} label={f.name} value={form.text[f.name] ?? ''} onChange={(v) => setText(f.name, v)} onBlur={() => touch(f.name)} need={report.needs[f.name]} info={f.description} placeholder={f.default ?? undefined} problems={shown(f.name)} onSwitch={onSwitch} />
+    <TextField key={f.name} field={f.name} label={labelOf(f)} value={form.text[f.name] ?? ''} onChange={(v) => setText(f.name, v)} onBlur={() => touch(f.name)} need={report.needs[f.name]} info={settingInfo(f.name, f.description)} placeholder={f.default ?? undefined} problems={shown(f.name)} onSwitch={onSwitch} />
   );
 
   return (
     <>
-    {onDraft && <DraftReporter settings={sent} onDraft={onDraft} />}
+    {onDraft ? <DraftReporter settings={sent} onDraft={onDraft} /> : null}
     <ChangeForm
       title={title}
-      explain={
-        <>
-          The login is saved in this computer's secure store, never in a file. The first connection to a tool becomes its main one. It starts with writes allowed: Toil can change things in the tool through it, and every change still waits for your press. Make read only, shown as soon as it is saved, turns that off in one press.
-        </>
-      }
+      quietTitle={quietTitle}
+      explain={explain}
       submit="Save connection"
       disabled={config.disabled}
-      blockedBy={report.blockers[0]?.reason ?? null}
+      blockedBy={report.blockers[0] ? plain(report.blockers[0].reason) : null}
       onBlocked={focusFirstMissing}
       onSubmit={async () => {
         const answers: Record<string, string> = { confirm: 'y' };
         // Only what applies is sent; every other setting is answered empty, which saves nothing for it.
         for (const f of fields.filter((g) => !g.secret)) answers[`setting:${f.name}`] = sent[f.name] ?? '';
-        const refused = secretChoices.refusal(secretFields.map((f) => [f.name, form.secrets[f.name] ?? '', rulesFor(f)]));
+        const refused = secretChoices.refusal(secretFields.map((f) => [f.name, settingName(chosenArea.name, f.name), form.secrets[f.name] ?? '', rulesFor(f)]));
         if (refused) return refused;
         Object.assign(answers, secretChoices.answers());
         // Answered for every secret toil might offer to reuse, so the call never stops on a question the page didn't show.
@@ -666,6 +793,7 @@ export function NewConnectionForm({
         const envelope = await config.run('connections add', { name, area: chosenArea.name }, { answers, secrets: typed });
         const outcome = outcomeOf(envelope, `${name} was added.`);
         if (outcome.ok) {
+          setArea(fixed ?? '');
           setForm(emptyState());
           setTouched({});
           setPressed(false);
@@ -677,29 +805,14 @@ export function NewConnectionForm({
         return outcome;
       }}
     >
+      {toolPicker}
       <TextField field="name" label="Name" value={form.name} onChange={(v) => setForm((s) => ({ ...s, name: v }))} onBlur={() => touch('name')} need="required" hint="Lowercase letters, digits and single hyphens, e.g. corp-jira." problems={shown('name')} />
-      {fixed === undefined && (
-        <SelectField
-          label="Tool"
-          value={chosenArea.name}
-          onChange={(v) => {
-            setArea(v);
-            setForm((s) => ({ ...emptyState(s.name) }));
-            setTouched({});
-            setNotes([]);
-            setReuse({});
-            secretChoices.reset();
-          }}
-          options={withFields.map((a) => ({ value: a.name, label: areaLabel(a.name) }))}
-          hint={chosenArea.description}
-        />
-      )}
       {lead.map(choiceField)}
       {notes.length > 0 && (
         <ul className="plain" role="status" data-cleared="">
           {notes.map((n) => (
             <li key={n} className="note">
-              {n}
+              {plain(n)}
             </li>
           ))}
         </ul>
@@ -715,8 +828,8 @@ export function NewConnectionForm({
             <SecretField
               key={f.name}
               field={f.name}
-              label={`${f.name}${f.password ? ', a password' : ''}`}
-              info={f.description}
+              label={labelOf(f)}
+              info={settingInfo(f.name, f.description)}
               need={report.needs[f.name]}
               value={form.secrets[f.name] ?? ''}
               onChange={(v) => setSecret(f.name, v)}

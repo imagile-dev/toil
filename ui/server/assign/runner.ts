@@ -33,9 +33,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, actorOf, refineOf, commitMessage, stepWord, worksInCode, writesPlan, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
+import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, MAX_WAITING_SAID, actorOf, refineOf, commitMessage, stepWord, worksInCode, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
 import { findingsFor } from '../../src/assign/checks.ts';
-import { AssignError, RunStopped, bareFix, type RunContext, type RunResult, type Runner } from '../../src/assign/queue.ts';
+import type { InboxReader } from '../../src/assign/inbox.ts';
+import { AssignError, PLAN_PROPOSAL, RunStopped, bareFix, type RunContext, type RunResult, type Runner } from '../../src/assign/queue.ts';
 import type { Proposal } from '../../src/proposal.ts';
 import type { Execute, WorkItem } from '../../src/toil.ts';
 import { finish, writeCommands, type WriteCommand } from '../agents/answer.ts';
@@ -48,10 +49,10 @@ import type { CodeService } from '../code.ts';
 import type { Fingerprints } from '../fingerprint.ts';
 import { taskBranch, worktreeFolder, type ServerGit, type Worktree } from '../git.ts';
 import { CALLER } from '../store.ts';
-import { endedBy, feedbackTools } from './feedback.ts';
+import { endedBy, feedbackTools, type Feedback } from './feedback.ts';
 import { findPlan, keepPrivately, storagePlace, storePlan } from './plans.ts';
 import { readiness, readReadiness, withRules } from '../../src/model/readiness.ts';
-import { refinePrompt, draftInstructionsPrompt, draftedInstructions, modePromptText, newBoundary, readPrompt, splitLines, splitPlan, withContext, withEarlierRun, workPrompt, type RefineRule } from './prompts.ts';
+import { refinePrompt, draftInstructionsPrompt, draftedInstructions, modePromptText, newBoundary, readPrompt, splitLines, splitPlan, withContext, withEarlierRun, saidWhileWorking, workPrompt, type RefineRule } from './prompts.ts';
 import { workspaceFor } from './sandbox.ts';
 
 export interface HostRunnerOptions {
@@ -215,7 +216,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
 
   return {
     adapters(): AdapterChoice[] {
-      return o.host.adapterChoices().map((a) => ({ name: a.name, label: a.label, problem: a.problem, implement: a.sandbox, bare: a.bare }));
+      return o.host.adapterChoices().map((a) => ({ name: a.name, label: a.label, problem: a.problem, implement: a.sandbox, bare: a.bare, ...(a.hears ? { hears: a.hears } : {}) }));
     },
     // The Toil project's own agent, else Settings' default, whichever can answer; null, and the person picks (#666).
     preferred: (toilProject) => {
@@ -243,14 +244,14 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       const choice = o.host.adapterChoices().find((c) => c.name === adapter);
       const bare = code && choice?.sandbox != null && choice.bare != null;
       if (bare && !task?.bare) throw new RunStopped('error', `${choice!.label} has no sandbox on this computer, and working without one is off for ${a.toilProject}.`, bareFix(choice!.label, a.toilProject));
-      if (code && !a.consent) throw new RunStopped('error', `${stepWord(a.mode)} needs your yes on its own screen before each run.`, 'Start the step from its card on the board.');
+      if (code && !a.consent) throw new RunStopped('error', `${stepWord(a.mode)} needs your yes on the screen before it starts.`, 'Start the step from its card on the board.');
 
       // toil's live reads for this run carry the assignment as their actor in the audit log.
       const execute: Execute = (command, input, options) => o.execute(command, input, { ...options, actor });
       const run = (command: string, input: Record<string, unknown>, extra?: { workspace?: string }) => read(command, input, { ...extra, actor });
 
       // The task's worktree: where implement and verify work, and where a plan kept in the repository is written.
-      const planning = writesPlan(a);
+      const planning = a.mode === 'plan';
       let tree: Worktree | null = planning && storage !== 'repo' ? null : worktreeOf(a);
       let noTree: string | null = null;
       if (code || (planning && storage === 'repo')) {
@@ -293,7 +294,9 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       let planNote: string | null = null;
       let unread: string | null = null;
       if (code) {
-        const found = await findPlan({ storage, dataDir: o.dataDir, toilProject: a.toilProject, item, date, worktree: tree?.folder ?? null, run, own: () => o.ownPlan?.(a.toilProject, item.id) ?? null });
+        // Gone straight on to: the plan just written may still wait for a press to reach the item, where an older one could be.
+        const handed = ctx.planned?.text && (storage === 'item' || ctx.planned.waiting) ? { plan: ctx.planned, note: null } : null;
+        const found = handed ?? await findPlan({ storage, dataDir: o.dataDir, toilProject: a.toilProject, item, date, worktree: tree?.folder ?? null, run, own: () => o.ownPlan?.(a.toilProject, item.id) ?? null });
         plan = found.plan;
         planNote = found.note ?? (found.plan ? null : `none was found ${storagePlace(storage, item)}.`);
         unread = found.plan ? null : (found.note ?? null);
@@ -312,10 +315,14 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         code && tree
           ? workPrompt(a.mode as 'implement' | 'verify', a.toilProject, item, now(), { repo: a.repo ?? '', branch: tree.branch, base: tree.base, instructions, ...(bare ? { bare: true } : {}) }, boundary)
           : a.mode === 'refine'
-            ? refinePrompt(a.toilProject, item, now(), boundary, { settings: refineOf(task), withPlan: planning, ...(await refineReading(item, shown.ok ? ((shown.data as { toilProject?: unknown } | null)?.toilProject ?? null) : null, data)), held: a.rules ?? null, interviewed: a.interviewed ?? [] }, readOpts)
+            ? refinePrompt(a.toilProject, item, now(), boundary, { settings: refineOf(task), ...(await refineReading(item, shown.ok ? ((shown.data as { toilProject?: unknown } | null)?.toilProject ?? null) : null, data)), held: a.rules ?? null, interviewed: a.interviewed ?? [] }, readOpts)
             : readPrompt(a.mode as 'plan' | 'investigate', a.toilProject, item, now(), boundary, readOpts);
-      const earlier = (a.answered?.length || a.interviewed?.length) && a.report ? a.report.parts.map((p) => p.text).join('\n\n') : null;
-      modePrompt = { ...modePrompt, prompt: withContext(modePrompt.prompt, { findings, ...(plan !== undefined ? { plan } : {}), planNote, answered: a.answered ?? [], earlier, refined: ctx.refined ?? null }, boundary) };
+      // What the person wrote: what waits is this run's to act on, and what the agent already had stays in its context.
+      const opening = ctx.inbox?.take() ?? [];
+      const had = (a.said ?? []).filter((s) => s.state === 'read').slice(-MAX_WAITING_SAID).map((s) => s.text);
+      const changing = a.changing ? { mode: a.mode, retry: a.changing.from === 'failed', work: earlierWork(a) } : null;
+      const earlier = !changing && (a.answered?.length || a.interviewed?.length) && a.report ? a.report.parts.map((p) => p.text).join('\n\n') : null;
+      modePrompt = { ...modePrompt, prompt: withContext(modePrompt.prompt, { findings, ...(plan !== undefined ? { plan } : {}), planNote, answered: a.answered ?? [], earlier, refined: ctx.refined ?? null, faults: ctx.faults ?? null, said: { now: opening.map((m) => m.text), before: had }, changing }, boundary) };
       // A renewal (#305) carries what the run it renews left, fenced as data.
       modePrompt = { ...modePrompt, prompt: withEarlierRun(modePrompt.prompt, a.history, boundary) };
       const fingerprint = o.fingerprints ? await o.fingerprints.origin(a.toilProject, assignmentPrompts(a.mode)).catch(() => null) : null;
@@ -343,48 +350,65 @@ export function hostRunner(o: HostRunnerOptions): Runner {
 
       let text: string;
       let latest = '';
+      // A whole answer the agent gave before it went on to a message; what is left to show if that goes wrong.
+      let answered: string | null = null;
+      let undone: RunResult['undone'] = null;
       let usage: RunResult['usage'] = null;
       let session: string | null = a.session ?? null;
+      // What waited when the run started is in its prompt, so the agent has it at its first sign of life.
+      let unheard = opening.map((m) => m.id);
+      const alive = () => {
+        if (!unheard.length) return;
+        ctx.inbox?.read(unheard);
+        unheard = [];
+      };
+      const talk = ctx.inbox ? talkTo(ctx.inbox, feedback) : null;
       const go = (resume: string | null) =>
         o.host.task({
           adapter,
           toilProject: a.toilProject,
           chat: a.id,
           system: modePrompt.system,
-          prompt: modePrompt.prompt,
-          tools,
+          // A run begun anew after its session was lost is told again what that one had been told.
+          prompt: [modePrompt.prompt, ...(talk?.given ?? [])].join('\n\n'),
+          tools: tools.map((t) => ({ ...t, run: (input, signal) => (alive(), t.run(input, signal)) })),
           workspace,
           resume,
           onSession: (id) => void (session = id),
+          ...(talk ? { inbox: talk.inbox, onAnswer: (t: string) => void (answered = t) } : {}),
           signal: inner.signal,
-          onText: (t) => void (latest = t),
-          onActivity: (act) => ctx.record({ kind: 'activity', title: act.title, ...(act.detail ? { detail: act.detail } : {}) }),
+          onText: (t) => void ((latest = t), alive()),
+          onActivity: (act) => (alive(), ctx.record({ kind: 'activity', title: act.title, ...(act.detail ? { detail: act.detail } : {}) })),
         });
       try {
         let done;
-        // After an answer, an adapter that keeps its own session picks it up again; if it can't, the run starts anew with the same context in its prompt.
-        const resume = (a.answered?.length || a.interviewed?.length) && a.session ? a.session : null;
+        // After an answer or a request for a change, an adapter that keeps its own session picks it up again; if it can't, the run starts anew with the same context in its prompt.
+        const resume = (a.answered?.length || a.interviewed?.length || a.changing) && a.session ? a.session : null;
         try {
           done = await go(resume);
         } catch (e) {
-          if (!(resume && e instanceof AgentError && !inner.signal.aborted)) throw e;
+          if (!(resume && e instanceof AgentError && !inner.signal.aborted && answered === null)) throw e;
           ctx.record({ kind: 'note', title: "The agent's earlier session couldn't be picked up again, so the run starts anew with its context", detail: e.message });
           session = null;
           done = await go(null);
         }
+        alive();
         text = done.text;
         usage = done.usage;
         startedOn.model = done.model;
       } catch (e) {
         // A run stopped only because it went on past its own ask or finish ended the way it said it would: what it wrote stands.
         const settled = feedback.over() && !ctx.signal.aborted;
-        if (!settled) {
+        // Going on to a person's message failed or was stopped: the answer from before it stands. Not in the code, whose folder may hold half of the change.
+        const kept = !settled && !code ? (answered as string | null) : null;
+        if (!settled && kept === null) {
           if (e instanceof AgentError) throw new RunStopped('error', e.message, e.fix, e.usage ?? null);
           throw e;
         }
-        text = latest;
+        text = kept ?? latest;
         if (e instanceof AgentError) usage = e.usage ?? null;
-        ctx.record({ kind: 'note', title: feedback.asked() || feedback.interviewed() ? 'The run was stopped once its question was asked' : 'The run was stopped after it finished, before it ended its own turn' });
+        if (kept !== null) undone = { reason: 'error', message: e instanceof Error ? e.message : String(e), fix: e instanceof AgentError ? e.fix : null };
+        else ctx.record({ kind: 'note', title: feedback.asked() || feedback.interviewed() ? 'The run was stopped once its question was asked' : 'The run was stopped after it finished, before it ended its own turn' });
       } finally {
         feedback.close();
         ctx.signal.removeEventListener('abort', onAbort);
@@ -408,14 +432,14 @@ export function hostRunner(o: HostRunnerOptions): Runner {
           plan = stored.plan;
           if (stored.proposal) proposals.unshift(stored.proposal);
           if (stored.plan.waiting) report.warnings.unshift(stored.plan.waiting);
-        } else if (!asked && !interviewed) {
+        } else if (!asked && !interviewed && !(a.changing && a.plan)) {
           plan = null;
           report.warnings.unshift('The agent wrote no plan block, so there is no plan to keep. What it did write is below.');
         }
       }
 
       let branchInfo: Branch | null = null;
-      if (tree && o.git && o.code && (code || plan?.storage === 'repo')) {
+      if (tree && o.git && o.code && (code || (plan ?? (a.changing ? a.plan : null))?.storage === 'repo')) {
         const repoName = a.repo ?? '';
         branchInfo = await branchOf(o.git, tree, repoName, { remote: await o.code.pushTarget(a.toilProject, repoName).catch(() => null), prior: a.branch, now: now() });
         const head = code ? await o.git.head(tree) : headBefore;
@@ -439,7 +463,64 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         ...(plan !== undefined ? { plan } : {}),
         ...(plan === null && unread ? { planUnread: unread } : {}),
         session,
+        ...(undone ? { undone } : {}),
       };
+    },
+  };
+}
+
+/** The most of an earlier run's work a run asked for a change is shown, in characters. */
+export const MAX_EARLIER_WORK = 30_000;
+
+/** What a run left behind, as text, for the run that changes it: its report, plan, proposals and what became of them. */
+export function earlierWork(a: Assignment): string | null {
+  const parts: string[] = [];
+  if (a.changing?.why) parts.push(`It stopped before it finished: ${a.changing.why}`);
+  if (a.summary?.text) parts.push(`Its summary: ${a.summary.text}`);
+  const report = a.report?.parts.map((p) => p.text).join('\n\n');
+  if (report) parts.push(`Its report:\n${report}`);
+  for (const p of a.proposals) {
+    if (p.status === 'dismissed') parts.push(`It proposed this, and the person turned it down: ${p.title}`);
+    else if (p.status === 'applied') parts.push(`It proposed this, and the person applied it: ${p.title}`);
+    // A proposal's own words say what it is; a plan's is a file of Toil UI's, made again from the plan.
+    else if (!p.id.endsWith(PLAN_PROPOSAL)) parts.push(`It proposed this, not applied yet: ${p.title}\nwhy: ${p.reason}\ncommand: ${p.command ?? 'none'}\ninput: ${JSON.stringify(p.input, null, 2)}`);
+  }
+  // A step in the code gets the plan as its own block; here it is the plan this run wrote.
+  if (a.plan?.text && !worksInCode(a.mode)) parts.push(`The plan it wrote (${a.plan.name}):\n${a.plan.text}`);
+  if (a.branch?.files.length && worksInCode(a.mode)) parts.push(`Files changed in the task's folder: ${a.branch.files.map((f) => f.path).join(', ')}`);
+  const text = parts.join('\n\n');
+  return text ? (text.length > MAX_EARLIER_WORK ? `${text.slice(0, MAX_EARLIER_WORK)}\n[cut at ${MAX_EARLIER_WORK} characters]` : text) : null;
+}
+
+/**
+ * A run's inbox as its adapter sees it: each message in the words the agent gets, and none once the run has stopped on a
+ * question, whose answer starts it again. A run that had finished is given its tools back to do what the message asks.
+ */
+function talkTo(inbox: InboxReader, feedback: Pick<Feedback, 'asked' | 'interviewed' | 'reopen'>): { inbox: InboxReader; given: string[] } {
+  const held = () => feedback.asked() !== null || feedback.interviewed() !== null;
+  const given: string[] = [];
+  return {
+    given,
+    inbox: {
+      get waiting() {
+        return !held() && inbox.waiting;
+      },
+      take: () => {
+        if (held()) return [];
+        const taken = inbox.take();
+        if (taken.length) feedback.reopen();
+        const words = taken.map((m) => ({ id: m.id, text: saidWhileWorking(m.text) }));
+        given.push(...words.map((m) => m.text));
+        return words;
+      },
+      // An adapter takes a message before the agent sees it: one that finished in between gets its tools back here.
+      read: (ids) => {
+        if (ids.length) feedback.reopen();
+        inbox.read(ids);
+      },
+      // Nothing arrives at a run that waits for an answer: a reader told otherwise would find nothing and ask again at once.
+      arrived: () => inbox.arrived().then(() => (held() ? new Promise<void>(() => undefined) : undefined)),
+      close: () => inbox.close(),
     },
   };
 }
@@ -490,11 +571,10 @@ export function taskActions(o: TaskActionOptions) {
     return w;
   };
   return {
-    async findings({ toilProject, item, mode, repo, others, withPlan }: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[]; withPlan?: boolean }): Promise<Finding[]> {
+    async findings({ toilProject, item, mode, repo, others }: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[] }): Promise<Finding[]> {
       const out = findingsFor({ item, mode, items: o.items(toilProject) ?? [item], others, repo });
       const task = await o.task(toilProject);
-      // A Refine that goes on to the plan keeps it where a Plan would: the run's own choice, else the Toil project's default.
-      const needsTree = worksInCode(mode) || ((mode === 'plan' || (mode === 'refine' && (withPlan ?? refineOf(task).withPlan))) && task.storage === 'repo');
+      const needsTree = worksInCode(mode) || (mode === 'plan' && task.storage === 'repo');
       const repos = needsTree ? await o.code.taskRepos(toilProject) : [];
       const mine = repos.find((r) => r.name === repo) ?? (repo === null && repos.length === 1 ? repos[0] : undefined);
       // No copy yet, and none Toil UI can make without a press: the card offers the press, with the address it would copy from.
@@ -551,7 +631,7 @@ export function taskActions(o: TaskActionOptions) {
       // The diff a person read is the one that is committed: a folder another run changed since is read again first.
       if (!shown || fresh.diff !== shown.diff) throw new AssignError("The task's folder has changed since this card read it, so the diff you read isn't what would be committed.", "Another run on this item changed it. Open that run's card on the board and commit from there.", 409);
       const messageFile = `${w.folder}.commit-message.txt`;
-      writeFileSync(messageFile, commitMessage(item), { mode: 0o600 });
+      writeFileSync(messageFile, commitMessage(item, a.evidence), { mode: 0o600 });
       try {
         const done = await o.git.commit(w, messageFile);
         if (!done.ok) throw new AssignError(done.problem, done.noGit ? 'Install git, or put it on PATH.' : `git commits as you: check that your git has a name and email set (git config --global user.name), or commit in ${slashes(w.folder)} yourself.`, 409);
@@ -573,6 +653,12 @@ export function taskActions(o: TaskActionOptions) {
       const done = await o.git.push(w, remote);
       if (!done.ok) throw new AssignError(done.problem, done.noGit ? 'Install git, or put it on PATH.' : `Check that your git can push there on its own, or push from ${slashes(w.folder)} yourself.`, 409);
       return { ...(a.branch as Branch), remote, pushed: { at: now(), remote } };
+    },
+
+    /** The task's folder read again after a change to it stopped part way, so its card shows what the folder holds. */
+    async branch(a: Assignment): Promise<Branch | null> {
+      const w = worktreeOf(a);
+      return w ? branchOf(o.git, w, a.repo ?? '', { remote: a.branch?.remote ?? null, prior: a.branch, now: now() }) : null;
     },
 
     /** A person's press: keeps the plan in Toil UI's own folder instead of where it couldn't go. */

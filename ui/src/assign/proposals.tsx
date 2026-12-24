@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
+import { WORDS } from './card.ts';
 import { gapsText, proposalGaps, richText, writesOffText, type AssignedProposal, type Assignment, type DiffRow } from './model.ts';
 import { lineDiff, sideOf } from './line-diff.ts';
 import { againText, askRecheck, askedAt, firstShowing, judgeAgain, notJudgedText, passedText, pressedAt, rulesAgain, useJudgeAgain } from './recheck.ts';
@@ -21,7 +22,7 @@ import { useData } from '../data.ts';
 import { dateTime, shortKey, sourceLabel, timeOnDay } from '../format.ts';
 import { Unread } from '../components/unread.tsx';
 import { SummaryChevron } from '../components/disclosure.tsx';
-import { ExternalIcon } from '../components/icons.tsx';
+import { CheckIcon, ExternalIcon } from '../components/icons.tsx';
 import { fieldName, readiness, withRules } from '../model/readiness.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 
@@ -68,8 +69,32 @@ export function AfterText({ text }: { text: string }) {
   );
 }
 
+/**
+ * The changes pressed in this visit, and when each was first seen applied: the stamp lands where the button was, once,
+ * although the panel lays itself out again around it. Stamped, for a change, by the person who did the work.
+ */
+const pressed = new Map<string, number | null>();
+const LANDS_MS = 400;
+
+function AppliedStamp({ id }: { id: string }) {
+  const el = useRef<HTMLSpanElement>(null);
+  const [lands] = useState(() => {
+    const at = pressed.get(id);
+    return at === null || (at !== undefined && performance.now() - at < LANDS_MS);
+  });
+  useEffect(() => {
+    if (pressed.get(id) === null) pressed.set(id, performance.now());
+    if (lands) el.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
+  return (
+    <span className="applied-stamp" ref={el} data-lands={lands || undefined} aria-hidden="true">
+      <CheckIcon size={18} /> Applied
+    </span>
+  );
+}
+
 /** One proposal with its diff, what came of it, and Apply and Dismiss while it waits. */
-export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck, after }: { p: AssignedProposal; tracker: string; /** A rule fix: the agent's paragraph above already says why, so the card doesn't repeat it. */ quiet: boolean; busy: boolean; onApply: () => void; onDismiss: () => void; /** Once applied: Sync and judge again, for a rule fix. */ recheck?: ReactNode; /** A line under Apply about the rest of the run (what became of its build plan). */ after?: ReactNode }) {
+export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck, before, after, approves = false }: { /** What the decision rests on, read before its buttons. */ before?: ReactNode; /** The refined story, whose press is its approval. */ approves?: boolean; p: AssignedProposal; tracker: string; /** A rule fix: the agent's paragraph above already says why, so the card doesn't repeat it. */ quiet: boolean; busy: boolean; onApply: () => void; onDismiss: () => void; /** Once applied: Sync and judge again, for a rule fix. */ recheck?: ReactNode; /** A line under Apply about the rest of the run (what became of its build plan). */ after?: ReactNode }) {
   const { toilProject, byId, viewedAt, preview } = useData();
   const item = byId.get(p.item);
   // "at 22:39 UTC" on the day it was applied, "on 17 Nov 2026, 22:39 UTC" after.
@@ -94,7 +119,7 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
       hideReason={quiet}
       applied={applied}
       lead={
-        p.diff.length > 0 ? (
+        p.diff.length > 0 || before ? (
           <>
             {known.length > 0 && (
               <DataTable
@@ -134,6 +159,7 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
                 ]}
               />
             )}
+            {before}
           </>
         ) : null
       }
@@ -141,8 +167,8 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
         open ? (
           <>
             {p.command && p.input && (
-              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy || gaps.length > 0} data-apply="">
-                {p.changed ? 'Apply again' : 'Apply'}
+              <Button className="btn btn--accent" onPress={() => (pressed.set(p.id, null), onApply())} isDisabled={busy || gaps.length > 0} data-apply="">
+                {approves ? (p.changed ? 'Approve again' : WORDS.approve) : p.changed ? 'Apply again' : WORDS.apply}
                 <span className="sr-only"> {p.title}</span>
               </Button>
             )}
@@ -150,6 +176,9 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
               Dismiss<span className="sr-only"> {p.title}</span>
             </Button>
           </>
+        ) : applied && pressed.has(p.id) ? (
+          // What the line under it says in full, and a screen reader hears from there.
+          <AppliedStamp id={p.id} />
         ) : null
       }
     >

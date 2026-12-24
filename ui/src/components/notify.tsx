@@ -12,6 +12,7 @@
  * the inside of the door, rung only for the visitors on the list.
  */
 
+import { Rearrange } from '../rearrange.tsx';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Checkbox, FieldError, Input, Label, TextField } from 'react-aria-components';
 import { ADAPTER_NAME, type AssignmentsApi } from '../assign/model.ts';
@@ -19,8 +20,13 @@ import { Card } from './layout.tsx';
 import { agentHref, boardHref } from '../format.ts';
 import { listenToAssignments } from '../assign/live.ts';
 import { history } from '../history.ts';
-import { Coalescer, HHMM, inQuiet, NOTABLE_LABEL, NOTABLES, parseNotify, settles, summaryOf, transitionOf, type NotifySettings, type Transition } from '../notify.ts';
+import { Coalescer, HHMM, inQuiet, NOTABLE_LABEL, NOTABLES, parseNotify, settles, summaryOf, transitionOf, type Notable, type NotifySettings, type Transition } from '../notify.ts';
+import { DisclosureBody, SummaryChevron } from './disclosure.tsx';
+import { Help } from './help.tsx';
 import { CheckIcon } from './icons.tsx';
+import { NavButton } from './nav-button.tsx';
+import { PictureToggle, ThemeArt } from './picture-choice.tsx';
+import '../views/settings/look.css';
 
 const SETTINGS_KEY = 'toil-ui.notify';
 const MINE_KEY = 'toil-ui.notify.mine';
@@ -117,7 +123,16 @@ export function useMine(): { mine: () => Set<string>; mark: (id: string) => void
   return { mine, mark };
 }
 
-export function NotifyProvider({ assignments, toilProject, mine, children }: { assignments: AssignmentsApi | undefined; toilProject: string | null; mine: () => Set<string>; children: ReactNode }) {
+/** The notices without what is about one assignment; the same list when none of them is. */
+function without(ns: Notice[], drop: (c: Transition) => boolean): Notice[] {
+  if (!ns.some((n) => n.changes.some(drop))) return ns;
+  return ns.flatMap((n) => {
+    const changes = n.changes.filter((c) => !drop(c));
+    return changes.length ? [changes.length === n.changes.length ? n : { ...n, changes, title: summaryOf(changes).title }] : [];
+  });
+}
+
+export function NotifyProvider({ assignments, toilProject, open = null, mine, children }: { assignments: AssignmentsApi | undefined; toilProject: string | null; /** The assignment on screen in its drawer, whose notice has done its work. */ open?: string | null; mine: () => Set<string>; children: ReactNode }) {
   const [settings, setSettings] = useState<NotifySettings>(() => parseNotify(read(SETTINGS_KEY)));
   const [permission, setPermission] = useState<Permission>(permissionNow);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -153,6 +168,11 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
   const coalescer = useMemo(() => new Coalescer(deliver, () => live.current), [deliver]);
   useEffect(() => () => coalescer.stop(), [coalescer]);
 
+  // A notice is there to bring a person to its item, so it goes once that item is open; the bell keeps it.
+  useEffect(() => {
+    if (open) setNotices((ns) => without(ns, (c) => c.key === `assignment:${open}`));
+  }, [open, notices]);
+
   // Back on the tab: the count is read.
   useEffect(() => {
     const seen = () => {
@@ -176,14 +196,7 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
         if (settles(e)) {
           const key = `assignment:${e.id}`;
           history.settle(`${key}:needs-you`);
-          setNotices((ns) =>
-            ns
-              .map((n) => {
-                const changes = n.changes.filter((c) => !(c.key === key && c.notable === 'needs-you'));
-                return changes.length === n.changes.length || !changes.length ? { ...n, changes } : { ...n, changes, title: summaryOf(changes).title };
-              })
-              .filter((n) => n.changes.length > 0),
-          );
+          setNotices((ns) => without(ns, (c) => c.key === key && c.notable === 'needs-you'));
         }
         const t = transitionOf(e, { mine: mine().has(e.id), href: agentHref(boardHref(e.toilProject), e.id) });
         if (t) coalescer.push(t, e.previous);
@@ -239,33 +252,49 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
   return <NotifyContext value={value}>{children}</NotifyContext>;
 }
 
-/** The notices, under the header: each with its lines, links and a Dismiss. Nothing is drawn while there are none. */
+/** The most lines the bar holds: past these, it says how many more and the bell has them all. */
+const LINES = 2;
+
+/**
+ * The notices, under the header: one bar however many came, since a stack of them pushed the page away. It says how
+ * many agents did what, with a button to each item and one Dismiss. Nothing is drawn while there are none.
+ */
 export function Notices() {
   const n = useNotify();
+  const notices = n?.notices ?? [];
+  const changes = notices.flatMap((x) => x.changes);
+  const title = notices.length === 1 ? notices[0]!.title : changes.length ? summaryOf(changes).title : '';
+  const more = changes.length - LINES;
   return (
     <div className="notices" role="status" aria-label="Notifications" data-notices="">
-      {n?.notices.map((x) => (
-        <div key={x.id} className="notice">
+      <Rearrange on={changes.length > 0} within=".passing" items=".notice" moves={false} />
+      {changes.length > 0 && (
+        <div className="notice">
           <p className="notice__title">
-            <strong>{x.title}</strong>
+            <strong>{title}</strong>
           </p>
           <ul className="notice__lines">
-            {x.changes.map((c) => (
-              <li key={c.key}>
-                <a href={c.href}>{lineOfLink(c)}</a>
+            {changes.slice(0, LINES).map((c) => (
+              <li key={`${c.key}:${c.state}`}>
+                <NavButton href={c.href} kind="quiet" size="sm" row>
+                  {lineOfLink(c)}
+                </NavButton>
               </li>
             ))}
+            {more > 0 && <li className="notice__more">and {more} more in Notifications</li>}
           </ul>
-          <Button className="btn btn--small" onPress={() => n.dismiss(x.id)}>
-            Dismiss<span className="sr-only"> {x.title}</span>
+          <Button className="btn btn--small" onPress={() => notices.forEach((x) => n!.dismiss(x.id))}>
+            Dismiss <span className="sr-only">{title}</span>
           </Button>
         </div>
-      ))}
+      )}
     </div>
   );
 }
 
-const lineOfLink = (c: Transition) => `${c.item ? `${c.itemName ?? c.item}${c.itemTitle ? ` ${c.itemTitle}` : ''}` : c.toilProject}: ${c.why}`;
+/** The item as people say it, "PAY-103" or "web#12", without its service and owner: the bell keeps the full name. */
+const shortName = (name: string) => name.slice(Math.max(name.lastIndexOf(' '), name.lastIndexOf('/'), name.lastIndexOf(':')) + 1);
+const lineOfLink = (c: Transition) => `${c.item ? `${shortName(c.itemName ?? c.item)}${c.itemTitle ? ` ${c.itemTitle}` : ''}` : c.toilProject}: ${c.why}`;
 
 /** One checkbox in the settings, drawn as Settings, General draws its others. */
 function Check({ on, set, children }: { on: boolean; set: (on: boolean) => void; children: ReactNode }) {
@@ -304,10 +333,15 @@ function QuietTime({ label, value, save }: { label: string; value: string; save:
   );
 }
 
+/** The crew in the mood each kind of news puts it in. */
+const MOOD: Record<Notable, string> = { 'needs-you': 'crewWave', failed: 'crewWorry', done: 'crewHappy', stale: 'crewList' };
+const NOTIFY_NOTE = "Agents you started are the ones started in this browser. Your browser asks before it shows any of its own, and draws them on this computer.";
+
 /** Settings, General: which changes notify, only mine, quiet hours, and the browser's own notifications. */
 export function NotifySetting() {
   const n = useNotify();
   const [problem, setProblem] = useState<string | null>(null);
+  const [more, setMore] = useState(() => Boolean(n && (n.settings.mine || n.settings.quiet || n.settings.browser)));
   if (!n) return null;
   const s = n.settings;
   const set = (patch: Partial<NotifySettings>) => n.save({ ...s, ...patch });
@@ -322,19 +356,27 @@ export function NotifySetting() {
   };
   return (
     <Card as="section" className="panel notify-setting" aria-labelledby="notify-title">
-      <h2>
-        <span id="notify-title">Notifications</span>
-      </h2>
+      <div className="edit-head">
+        <h2 id="notify-title">Notifications</h2>
+        <Help topic="notifications" note={NOTIFY_NOTE} />
+      </div>
       <fieldset className="notify-states">
-        <legend>Notify when an agent is</legend>
-        {NOTABLES.map((k) => (
-          <Check key={k} on={s.states[k]} set={(on) => set({ states: { ...s.states, [k]: on } })}>
-            {NOTABLE_LABEL[k]}
-          </Check>
-        ))}
+        <legend>When an AI agent…</legend>
+        <div className="pic-cards look-two">
+          {NOTABLES.map((k) => (
+            <PictureToggle key={k} label={NOTABLE_LABEL[k]} on={s.states[k]} onChange={(on) => set({ states: { ...s.states, [k]: on } })} picture={<ThemeArt art={MOOD[k]} />} attrs={{ 'data-notify-kind': k }} />
+          ))}
+        </div>
       </fieldset>
+      {/* Who, when and where: one press in, and open where any of them is set, so a rule at work is never out of sight. */}
+      <details className="more" data-notify-more="" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
+        <summary>
+          <SummaryChevron />
+          More options
+        </summary>
+        <DisclosureBody className="look-rows">
       <Check on={s.mine} set={(on) => set({ mine: on })}>
-        Only for agents I started in this browser
+        Only for agents I started
       </Check>
       <Check on={s.quiet !== null} set={(on) => set({ quiet: on ? { from: '22:00', to: '07:00' } : null })}>
         Quiet hours
@@ -348,9 +390,10 @@ export function NotifySetting() {
       <Check on={s.browser} set={(on) => void turnBrowser(on)}>
         Browser notifications while this tab is hidden
       </Check>
-      <p className="note" role="status">
-        {problem ?? (s.browser ? 'The browser draws them on this computer; nothing is sent anywhere.' : 'Off. The browser is asked for permission only when you turn this on.')}
-      </p>
+        </DisclosureBody>
+      </details>
+      {/* Kept while empty, so a screen reader hears the refusal arrive. */}
+      <div role="status">{problem && <p className="note">{problem}</p>}</div>
     </Card>
   );
 }

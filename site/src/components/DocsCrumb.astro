@@ -1,8 +1,9 @@
 ---
 // The breadcrumb under a docs page's title: Docs, the page's group on the docs
-// path (data/docs-path.mjs), then the page. A page off the path gets Docs and
-// its name, and the index gets Docs alone, so the trail never claims a place
-// it doesn't have.
+// path (data/docs-path.mjs), then the page, with the page it sits under where
+// it has one (a workflow's job). A page off the path gets Docs and its name, so
+// the trail never claims a place it doesn't have. The index draws nothing: a
+// trail of one step is a sign pointing at itself.
 import Crumb from './Crumb.astro';
 import { docsPlace } from '../data/docs-path.mjs';
 import { sitePath } from '../lib/url';
@@ -14,10 +15,14 @@ interface Props {
 
 const { name } = Astro.props;
 const path = sitePath(Astro.url.pathname);
-const { stop } = docsPlace(path);
-const steps = path === '/docs/'
-  ? [{ label: 'Docs' }]
-  : [{ label: 'Docs', href: '/docs/' }, ...(stop ? [{ label: stop.group.title, href: `/docs/#${stop.group.id}` }] : []), { label: name }];
+const { stop, parent } = docsPlace(path);
+const group = (stop ?? parent)?.group;
+const steps = [
+  { label: 'Docs', href: '/docs/' },
+  ...(group ? [{ label: group.title, href: `/docs/#${group.id}` }] : []),
+  ...(parent ? [{ label: parent.label, href: parent.href }] : []),
+  { label: name },
+].filter((step, n, all) => step.label !== all[n + 1]?.label); // Toil UI is a group and a page: said once, as the page.
 ---
 
-<Crumb steps={steps} />
+{path !== '/docs/' && <Crumb steps={steps} />}

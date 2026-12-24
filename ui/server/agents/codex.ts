@@ -35,6 +35,8 @@
  * against codex-cli 0.172.0 on Windows (`codex sandbox` and `codex exec`,
  * #730), where the profile is enforced by Codex's AppContainer sandbox
  * (`windows.sandbox = "mxc"`).
+ * A person's message (#697) waits for the turn to end: the SDK has no way into a running turn, and a `Thread` run again
+ * resumes its own session (`exec resume <thread id>`, dist/index.js at 0.160.0).
  * Options checked against the SDK's index.d.ts at 0.160.0; the feature names
  * against `codex features list` from codex-cli 0.156.0. A spare key to the
  * same office, cut so nobody has to queue for the original.
@@ -218,8 +220,8 @@ export function prepareCodexHome(home: string, env: Record<string, string | unde
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
 
 /**
- * One `turn.completed` usage as a report (#295): the turn's tokens, as the
- * SDK counts them (its input includes the cached input, as OpenAI counts it).
+ * One `turn.completed` usage as a report (#295): the thread's tokens so far, as
+ * the CLI counts them (its input includes the cached input, as OpenAI counts it).
  * A field the event doesn't carry, such as `cache_write_input_tokens` before
  * the SDK added it, stays absent. The SDK names no model, so the model is the
  * one Settings chose, or none for the CLI's default.
@@ -243,6 +245,7 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
     package: '@openai/codex-sdk',
     command: 'codex',
     cliLabel: 'the Codex CLI',
+    hears: 'turn',
     // The permission profile was checked on macOS (codex sandbox, codex-cli 0.169.0) and on Windows, in its AppContainer
     // sandbox (codex-cli 0.172.0, #730); on Linux it is not known to hold, so it is not used.
     signIn: codexSignIn,
@@ -269,37 +272,51 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
         const resume = r.resume && codex.resumeThread ? r.resume : null;
         const thread = resume ? codex.resumeThread!(resume, options) : codex.startThread(options);
         // Codex has no separate system prompt in the SDK, so Toil UI's goes first in the turn.
-        const { events } = await thread.runStreamed(resume ? r.prompt : `${r.system}\n\nQuestion:\n${r.prompt}`, { signal: r.signal });
+        let input = resume ? r.prompt : `${r.system}\n\nQuestion:\n${r.prompt}`;
+        // Messages this turn carries, called read once the turn is under way.
+        let carried: string[] = [];
         let last = '';
         let threadId: string | null = resume;
-        const turns: UsageReport[] = [];
-        for await (const e of events) {
-          r.onAlive?.();
-          if (e.type === 'thread.started' && typeof e.thread_id === 'string') {
-            threadId = e.thread_id;
-            r.onSession?.(threadId);
-          }
-          else if (e.type === 'turn.completed') {
-            // One report per turn, each its own call: the run starts a thread for one question, so this is one.
-            turns.push(codexUsage(e.usage, `codex:${threadId ?? r.runId}:${turns.length + 1}`, r.model));
-            r.usage.report([...turns]);
-          } else if (e.type === 'item.updated' || e.type === 'item.completed') {
-            const item = e.item as { type?: string; text?: string };
-            if (item.type === 'agent_message' && typeof item.text === 'string') {
-              last = item.text;
-              r.onText(last);
-            } else if (e.type === 'item.completed' && r.onActivity) {
-              const activity = codexActivity(e.item as Record<string, unknown>);
-              if (activity) r.onActivity(activity);
+        // One turn, then one more for whatever the person wrote meanwhile (#697): the CLI takes nothing while it works, and the
+        // same thread run again resumes its session, so the agent has all it did before.
+        for (;;) {
+          const { events } = await thread.runStreamed(input, { signal: r.signal });
+          for await (const e of events) {
+            r.onAlive?.();
+            if (carried.length && e.type !== 'thread.started' && e.type !== 'turn.failed' && e.type !== 'error') {
+              r.inbox?.read(carried);
+              carried = [];
             }
-          } else if (e.type === 'turn.failed') {
-            throw new Error(`Codex stopped without an answer: ${(e.error as { message?: string } | undefined)?.message ?? 'no message'}.`);
-          } else if (e.type === 'error') {
-            // The host says "Codex failed:" once, in front of the CLI's own words (failure.ts).
-            throw new Error(String(e.message ?? 'no message'));
+            if (e.type === 'thread.started' && typeof e.thread_id === 'string') {
+              threadId = e.thread_id;
+              r.onSession?.(threadId);
+            }
+            else if (e.type === 'turn.completed') {
+              // The CLI reports the whole thread so far on every turn, resumed or not (checked on codex-cli 0.169.0), though its
+              // types say "during the turn". So a thread is one report under one id, which the meter keeps at its highest.
+              r.usage.report([codexUsage(e.usage, `codex:${threadId ?? r.runId}:1`, r.model)]);
+            } else if (e.type === 'item.updated' || e.type === 'item.completed') {
+              const item = e.item as { type?: string; text?: string };
+              if (item.type === 'agent_message' && typeof item.text === 'string') {
+                last = item.text;
+                r.onText(last);
+              } else if (e.type === 'item.completed' && r.onActivity) {
+                const activity = codexActivity(e.item as Record<string, unknown>);
+                if (activity) r.onActivity(activity);
+              }
+            } else if (e.type === 'turn.failed') {
+              throw new Error(`Codex stopped without an answer: ${(e.error as { message?: string } | undefined)?.message ?? 'no message'}.`);
+            } else if (e.type === 'error') {
+              // The host says "Codex failed:" once, in front of the CLI's own words (failure.ts).
+              throw new Error(String(e.message ?? 'no message'));
+            }
           }
+          const said = r.signal.aborted ? [] : (r.inbox?.take() ?? []);
+          if (!said.length) return last;
+          r.onAnswer?.(last);
+          carried = said.map((m) => m.id);
+          input = said.map((m) => m.text).join('\n\n');
         }
-        return last;
       } finally {
         served.close();
       }

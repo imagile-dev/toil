@@ -1,0 +1,42 @@
+/* Settings, Connections (Connections.tsx): a card per connection that leads with the tool, says in one switch whether Toil may
+   change things through it, and keeps the rest in its menu. This file loads before the shared styles, so where it changes one
+   of theirs it says `.conn-link` as well. */
+.conn-list-head { display: flex; align-items: center; gap: 0.35rem; }
+.conn-link.conn-card { align-content: start; gap: 0.75rem; }
+.conn-link .conn-link__head { flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 0.75rem; }
+.conn-link__who { display: grid; gap: 0.1rem; min-width: 0; }
+.conn-link__named { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
+.conn-link__who .conn-link__tool { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.conn-link__at { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; min-width: 0; color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+[data-theme] .conn-link .conn-link__at h3 { margin: 0; min-width: 0; font: inherit; letter-spacing: normal; text-transform: none; color: var(--ink); }
+.conn-link__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.conn-link > .note { margin: 0; }
+.conn-link .outcome-line:empty { display: none; }
+
+/* The switch, and the words that say what it is set to. All of the pair presses it. */
+.conn-may { position: relative; display: flex; align-items: center; gap: 0.65rem; min-height: 44px; min-width: 0; }
+[data-theme] .conn-may__switch { flex: none; display: inline-grid; place-items: center; width: 48px; height: 44px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; cursor: pointer; }
+.conn-may__switch::after { content: ""; position: absolute; inset: 0; }
+.conn-may__track { position: relative; display: block; width: 48px; height: 28px; border: 1px solid var(--control-edge); border-radius: 999px; background: var(--well-fill); }
+.conn-may__track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); }
+.conn-may__switch[aria-checked="true"] .conn-may__track { border-color: var(--accent); background: var(--accent); }
+.conn-may__switch[aria-checked="true"] .conn-may__track::after { left: auto; right: 3px; background: var(--accent-ink); }
+[data-theme] .conn-may__switch:focus-visible { outline: none; }
+.conn-may__switch:focus-visible .conn-may__track { outline: 3px solid var(--focus); outline-offset: 2px; }
+[data-theme] .conn-may__switch:disabled { cursor: not-allowed; opacity: 1; }
+.conn-may__switch:disabled .conn-may__track { opacity: 0.55; }
+.conn-may__word { font-weight: 500; }
+@media (forced-colors: active) { .conn-may__track::after { background: ButtonText; } }
+
+/* What the switch or the menu opened, under the card's own row. The card beside it keeps its own height. */
+[data-theme] .conn-cards:has(.conn-open) { align-items: start; }
+.conn-open { display: grid; gap: 0.5rem; min-width: 0; }
+.conn-open:focus { outline: none; }
+.conn-open:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-control); }
+.conn-open__close { justify-self: end; }
+.conn-open .conn-sources h4 { margin: 0 0 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+
+/* Adding one: a tile per tool, then only what that tool needs. */
+.conn-tools { display: grid; justify-items: start; gap: 0.5rem; min-width: 0; }
+.conn-tools > .pic-choice { width: 100%; }
+.conn-where .pic-cards { max-width: 26rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }

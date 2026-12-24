@@ -1,0 +1,80 @@
+/* Settings, Appearance and General as pictures (#697): what each card shows, and how many stand in a row. The cards
+   themselves are picture-choice.css. Every drawing is in the theme's own tokens but the light and dark windows, which are
+   in the two schemes they stand for. Its selectors name the page they sit on, so they win over settings.css in any order.
+   The style guide asked for a picture of a font. It has been given eight. */
+
+/* Rows of a fixed number, so no card is left alone on a line of its own. */
+.pic-cards.look-two, .look-three > .pic-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.look-three > .pic-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.look-motion > .pic-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.look-fonts > .pic-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr)); }
+@media (max-width: 37.49rem) { .look-fonts > .pic-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.look-fields { display: grid; gap: 1.25rem 1.5rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+/* A heading with no (i) keeps the height of its neighbour that has one, so the two cards start level. */
+.look-head { min-height: 2rem; }
+.look-label { display: flex; align-items: center; height: 1.5rem; }
+.look-quiet, .look-rows { display: grid; justify-items: start; margin-top: 0.75rem; }
+.look-rows.disclosure-body { justify-items: stretch; margin-top: 0; }
+.look-rows.disclosure-body > div > * { display: flex; width: fit-content; }
+.look-rows.disclosure-body > div > .notify-quiet { flex-wrap: wrap; }
+.look-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; }
+.look-tile { position: relative; display: grid; min-width: 0; }
+/* The (i) is beside the card, not in it, so pressing it never flips the setting. */
+[data-theme] .look-tile > .btn.info-trigger { position: absolute; top: 0.25rem; left: 0.25rem; margin: 0; }
+.settings-body .notify-states legend { margin-bottom: 0.5rem; }
+@media (min-width: 60rem) {
+  .look-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .look-fonts { grid-column: 1 / -1; }
+  /* Eight to a row: a name keeps to one line, and the mark on the one in use to the next. */
+  .look-fonts .pic-card__name { font-size: 0.8125rem; line-height: 1.5rem; }
+  /* Motion shares its row with Charts where a theme has both, and takes it all where it doesn't. */
+  .settings-body[data-page="appearance"] > .motion-setting:not(:has(+ .chart-marks-setting)) { grid-column: 1 / -1; }
+  .motion-setting:not(:has(+ .chart-marks-setting)) .look-motion > .pic-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* A letter and a word, each in its own face. */
+.look-type { display: grid; justify-items: center; gap: 0.25rem; color: var(--ink); line-height: 1; }
+.look-type b { font-family: var(--look-display); font-size: 2rem; font-weight: 600; }
+.look-type span { font-family: var(--look-body); font-size: 0.8125rem; }
+
+/* What is said: the bubble in use is filled in, the other is an outline. */
+.look-says { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.look-says > .pic-card__img { height: 3.75rem; }
+.look-says__lines { display: grid; justify-items: start; gap: 0.3rem; min-width: 0; }
+.look-bubble { padding: 0.15rem 0.5rem; border: 1px solid var(--edge-strong); border-radius: 0.6rem 0.6rem 0.6rem 0.1rem; background: var(--raised); color: var(--muted); font-size: 0.75rem; line-height: 1.35; white-space: nowrap; }
+.look-bubble[data-used] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+@media (max-width: 37.49rem) { .look-says > .pic-card__img { display: none; } }
+
+/* The drawings. */
+.pic-card__art > svg { display: block; width: auto; height: 100%; }
+.look-sheet { fill: var(--raised); stroke: var(--muted); stroke-width: 1.5; }
+.look-sheet--held { stroke: var(--accent); stroke-width: 2; }
+.look-ghost { fill: none; stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 3 3; }
+.look-lines { fill: none; stroke: var(--muted); stroke-width: 3; stroke-linecap: round; }
+.look-mark, .look-dust { fill: var(--accent); }
+.look-column { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.look-arrow { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.look-bars rect { fill: var(--raised); stroke: var(--accent); stroke-width: 2.5; }
+.look-axis { stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; }
+/* A picture inside a picture takes its height from here: a share of a card's own height isn't one it can be sure of. */
+.look-floor { display: flex; align-items: flex-end; justify-content: center; }
+.look-floor > .pic-card__img { height: 5.75rem; }
+.look-floor > .pic-card__img + .pic-card__img { height: 4.25rem; margin-left: -1.75rem; }
+@media (max-width: 37.49rem) {
+  .look-floor > .pic-card__img { height: 4rem; }
+  .look-floor > .pic-card__img + .pic-card__img { height: 2.9rem; margin-left: -1.5rem; }
+}
+
+/* Reached for, a drawing that is about moving moves: once, as far as it says it will. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .pic-card:is([data-hovered], [data-focus-visible]) .look-mover { animation: look-arrive 700ms var(--ease-motion); }
+  :root:not([data-motion="reduced"]) .pic-card:is([data-hovered], [data-focus-visible]) .look-dust { animation: look-drift 1200ms var(--ease-motion); }
+  :root:not([data-motion="reduced"]) .pic-card[data-picture-option="off"]:is([data-hovered], [data-focus-visible]) .look-moving { transform: none; }
+  .look-moving { --look-from: -42px; }
+  .look-moving[data-level="subtle"] { --look-from: -14px; }
+  .look-moving[data-level="off"] { --look-from: 0; }
+  .look-drop { --look-from: -60px; }
+}
+@keyframes look-arrive { from { transform: translateX(var(--look-from)); } }
+@keyframes look-drift { from { opacity: 0; transform: translate(-6px, 8px); } }

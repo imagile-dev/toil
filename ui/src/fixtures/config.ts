@@ -17,7 +17,7 @@ import { CONFIG_COMMANDS, CONFIG_READS, DEFAULT_TIMEOUT_MS, type AreaInfo, type 
 import type { Envelope } from '../toil.ts';
 import AREAS from './config-areas.json' with { type: 'json' };
 import { TOIL_PROJECTS, archivedListData, fileOf, listData, showData } from './toil-projects.ts';
-import { callKey } from './execute.ts';
+import { callKey, NO_SAMPLE } from './execute.ts';
 import { BUILTIN_SCHEMES } from '../../../src/core/classify/builtin.ts';
 import { BUILTIN_STANDARDS } from '../../../src/core/standards/builtin.ts';
 import { usageCanned } from './usage.ts';
@@ -205,7 +205,8 @@ function fixtureConfigAnswer(answers: Map<string, Answer>, reads: Set<string>, c
   }
   const hit = answers.get(callKey(command, answerInput(command, input)));
   if (!hit) {
-    return { ok: false, data: null, error: { code: 'INVALID_INPUT', message: `The preview has no sample answer for ${callKey(command, input)}.`, fix: 'Add the call to CONFIG_CANNED in ui/src/fixtures/config.ts.' }, meta: meta(command) };
+    console.info(`No sample answer for ${callKey(command, input)}. Add the call to CONFIG_CANNED in ui/src/fixtures/config.ts.`);
+    return { ok: false, data: null, error: { code: 'INVALID_INPUT', ...NO_SAMPLE }, meta: meta(command) };
   }
   return { ok: true, data: hit.data, error: null, meta: meta(command) };
 }

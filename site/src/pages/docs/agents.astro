@@ -1,48 +1,20 @@
 ---
-import Layout from '../../layouts/Layout.astro';
-import PageHero from '../../components/PageHero.astro';
-import DocsCrumb from '../../components/DocsCrumb.astro';
-import DocsPager from '../../components/DocsPager.astro';
+import UiDoc from '../../components/UiDoc.astro';
 import { Content, frontmatter } from '../../../../ui/docs/agents.md';
-import { repoUrl } from '../../lib/url';
 
 // Agents on the board (#697): ui/docs/agents.md, rendered, like the themes and
 // help pages beside it. It is the picture of how a card reaches an agent and
-// comes back as a change; the detail stays in Toil UI's README (/docs/ui/). Its
+// comes back as a change; the detail is in ui/docs/reference/assign.md (/docs/ui/assign/). Its
 // four diagrams are site/src/figures/agents-*.html, placed by the file, and
 // their styles are here, so they load on this page only. An org chart for
 // software that reports to nobody, drawn without a single dotted line.
 ---
 
-<Layout title="Agents on the board" description={frontmatter.description}>
-  <PageHero eyebrow="<b>Docs</b> · Toil UI" title="Agents on the board" lead={frontmatter.lead}>
-    <DocsCrumb name="Agents on the board" />
-  </PageHero>
-
-  <section class="section--tight">
-    <div class="container doc">
-      <article class="doc__body">
-        <div class="skill-doc">
-          <Content />
-        </div>
-        <p class="doc__source"><a href={`${repoUrl}/blob/main/ui/docs/agents.md`}><code>ui/docs/agents.md</code></a></p>
-        <DocsPager />
-      </article>
-    </div>
-  </section>
-</Layout>
+<UiDoc file="ui/docs/agents.md" title="Agents on the board" description={frontmatter.description} lead={frontmatter.lead} wide>
+  <Content />
+</UiDoc>
 
 <style>
-  .doc { display: grid; gap: var(--space-lg); align-items: start; padding-block: var(--space-lg); }
-  .doc > * { min-width: 0; }
-  /* Prose keeps its measure; the two diagrams take the container's width. */
-  .doc__body { display: grid; gap: var(--space-lg); }
-  .doc__body > * { min-width: 0; }
-  .doc__body > :not(.skill-doc), :global(.skill-doc > :not(.ag)) { max-width: 72ch; }
-  .doc__source { margin-top: var(--space-sm); font-size: var(--text-xs); }
-  .doc__source a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted); }
-  .doc__source a:hover code { color: var(--color-accent); }
-
   :global(.ag) {
     margin-block: var(--space-md);
     border: 1px solid var(--color-line);

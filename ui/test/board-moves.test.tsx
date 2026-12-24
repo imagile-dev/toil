@@ -85,7 +85,7 @@ describe('the setting', () => {
     await userEvent.click(document.querySelector<HTMLElement>('[data-help="board-moves"]')!);
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toMatch(/Dropping a card on another column moves it in the tracker/);
-    expect(within(dialog).getByRole('link', { name: /Read more/ }).getAttribute('href')).toBe('https://imagile-dev.github.io/toil/docs/ui/#board-moves');
+    expect(within(dialog).getByRole('link', { name: /Read more/ }).getAttribute('href')).toBe('https://imagile-dev.github.io/toil/docs/ui/board/#board-moves');
   });
 });
 

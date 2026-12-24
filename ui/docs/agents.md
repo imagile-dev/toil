@@ -7,7 +7,7 @@ lead: Every step is a button. The agent does the reading and the writing; you an
 
 In Toil UI, you give a work item to an AI agent one step at a time, watch the work as it happens, answer the agent's questions, and press for everything that leaves this computer. Jira, Azure DevOps and GitHub stay the record of the work: Toil UI keeps no board of its own, and every change an agent wants in a tracker is a proposal you apply.
 
-This page is the picture. The detail of each part is in Toil UI's reference, [Assigning work to an agent](https://imagile-dev.github.io/toil/docs/ui/#assigning-work-to-an-agent).
+This page is the picture. The detail of each part is in [Assigning work to an agent](https://imagile-dev.github.io/toil/docs/ui/assign/#assigning-work-to-an-agent).
 
 ## One item, from idea to code review
 
@@ -15,17 +15,19 @@ An item goes through six steps, in two halves. Each step starts with a button: t
 
 **Get it ready.**
 
-1. **Refine.** **Refine with AI agent** holds the item to your team's ticket rules, the one definition of a ready item, and finds what is missing. An item that already meets them is **Ready**, with nothing to ask. For one that needs more detail, the agent reads the item and everything around it and asks you up to five questions, each with the answer it would suggest and where that came from. Keep a suggestion, change it, or say you don't know; the agent rewrites the item as a story with acceptance criteria, and you apply the rewrite to the tracker with a press. If the item needs a person instead, **Label to refine** hands it back with the label `to-refine`.
+1. **Refine.** **Refine with AI agent** holds the item to your team's ticket rules, the one definition of a ready item, and finds what is missing. An item that already meets them is **Ready**, with nothing to ask. For one that needs more detail, the agent reads the item and everything around it and asks you up to five questions, each with the answer it would suggest and where that came from. Keep a suggestion, change it, or say you don't know; the agent rewrites the item as a story with acceptance criteria. You read it and press **Approve the story**: that writes it to the tracker and starts the plan. Nothing is planned or built from a story nobody approved, or one that misses your ticket rules. If the item needs a person instead, **Label to refine** hands it back with the label `to-refine`.
 2. **Plan.** The agent sizes the item, splits it if it is too big for one go, and writes the build plan where your Toil project keeps plans: in the repository, on the work item, or privately in Toil UI.
 
 **Build it.**
 
 3. **Implement.** The agent builds the plan on a branch named for the item, and runs the project's own build and tests.
-4. **Verify.** A second run checks the change against each acceptance criterion, runs the tests, and tries the change the way a person would. It reports; it doesn't fix.
+4. **Verify.** A second run checks the change against each acceptance criterion, runs the tests, and tries the change the way a person would. It reports; it doesn't fix. Where you let it, what it finds goes back to Implement by itself, at most twice.
 5. **Commit and push.** Read the change in the drawer, then press **Commit** and **Push**. Nothing leaves this computer before you do.
 6. **Code review.** The pull request is a proposal you apply. Your team reviews it as usual, and a person merges it.
 
 When the agent is in doubt at any step, it asks. The run stops, the card says **Needs you** with the question, and your answer starts it again.
+
+You can write to the agent too. While it works, it reads your message between two steps (Codex, once its turn ends) and takes it into account. When it has finished, write what you want changed: it starts again from what it made, and its new proposals take the place of the ones you hadn't applied. A message changes what the agent makes, never what it is allowed to do.
 
 <!-- figure: agents-workflow -->
 
@@ -39,7 +41,7 @@ Refine works on one item. To go through a whole backlog, press **Find items to r
 
 The same steps run from two places, and give the same result from either.
 
-- **In Toil UI**, press the step's button on a card, an item or the Backlog. You see each run on the board as it happens. Implement and Verify run in Toil UI's own copy of the code, inside a sandbox, and each run asks for your yes.
+- **In Toil UI**, press the step's button on a card, an item or the Backlog. You see each run on the board as it happens. Implement and Verify run in Toil UI's own copy of the code, inside a sandbox, and starting them asks for your yes. Each step stops for you when it ends, unless you switch it to go straight on to the next. **Go all the way** takes an item from a rough idea to a committed change on one yes at the start, which says everything it covers. Pushing and opening the code review stay yours to press.
 - **In Claude Code or Codex**, ask for the step in your own words: "refine PAY-107", "plan it", "implement it". With the toil skill installed (`toil skill install --allow-write`), the agent follows toil's page for that step. It works the way your coding agent always does, under its own permission controls, and it offers to work in a separate git worktree so your checkout stays as it is.
 
 Both read the same settings from your Toil project, and both reach Jira, Azure DevOps and GitHub only through toil, so every change still needs a connection that allows changes and someone's yes.
@@ -50,7 +52,7 @@ Both read the same settings from your Toil project, and both reach Jira, Azure D
 
 Five parts, each with one job:
 
-1. **You, at the board.** A card shows the step an agent is on and one line saying what it is doing. Pressing it opens a drawer with the run as it happens, then the plan and the change, then the full transcript.
+1. **You, at the board.** A card shows the step an agent is on and one line saying what it is doing. Pressing it opens a drawer with the run as it happens, step by step, a field to write to the agent, then the plan and the change, and the full session word for word. On the board's floor, pressing a worker talks to it where it stands.
 2. **Toil UI**, on this computer. It queues the runs, checks the item before a run starts, writes the agent's prompt with the tracker's text fenced off as data, keeps the plan, and holds every change until you press.
 3. **The agent's own CLI** (Claude, Codex or GitHub Copilot), on the subscription you already have. It gets Toil UI's read tools, and three more for talking to you: say what it is doing, ask a question, finish with a summary.
 4. **The task's folder**: a git worktree of Toil UI's own copy of the repository, on a branch named for the item. Implement and Verify run the project's commands here, inside a sandbox, and never in your checkout.
@@ -69,7 +71,7 @@ What only Toil UI's own runs need stays in Toil UI: whether Implement and Verify
 ## What is on by default, and what is not
 
 - **Refine, Plan and Investigate** only read, and propose. They work as soon as an agent is set up.
-- **Implement and Verify** in Toil UI run the project's commands, so they are off until you turn them on for a Toil project, and each run then asks for your yes. They run only on an agent whose CLI can be held to the sandbox: today Codex on macOS and Windows, and Claude on macOS. Claude on Windows, where Claude Code has no sandbox, runs them with none, only where you also turn on **Let Claude build and test without a sandbox**; its commands can then reach anything your Windows account can, and each run's screen says so. Plan, Refine and Investigate run on every agent, on macOS, Windows and Linux. See [The sandbox](https://imagile-dev.github.io/toil/docs/ui/#the-sandbox) for why.
+- **Implement and Verify** in Toil UI run the project's commands, so they are off until you turn them on for a Toil project, and starting them then asks for your yes, once for all the steps you chose to go straight on through. They run only on an agent whose CLI can be held to the sandbox: today Codex on macOS and Windows, and Claude on macOS. Claude on Windows, where Claude Code has no sandbox, runs them with none, only where you also turn on **Let Claude build and test without a sandbox**; its commands can then reach anything your Windows account can, and the screen before it starts says so. Plan, Refine and Investigate run on every agent, on macOS, Windows and Linux. See [The sandbox](https://imagile-dev.github.io/toil/docs/ui/assign/#the-sandbox) for why.
 - **Nothing changes in a tracker** until you apply a proposal, and nothing is committed or pushed until you press for it.
 
 ## What the sandbox does and does not do

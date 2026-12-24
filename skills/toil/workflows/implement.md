@@ -19,6 +19,9 @@ apply, so ask before anything your controls would ask about.
 
 ## Steps
 
+First, the story has to be approved and meet the toil project's ticket rules
+(`workflows/README.md`, **An approved story, and the ticket rules**).
+
 1. **Read the settings, and where the plan is.**
 
    ```bash
@@ -72,8 +75,9 @@ apply, so ask before anything your controls would ask about.
    could not try it, say so.
 
 7. **Stop and show the change** (`git status` and `git diff`). Committing, pushing and
-   the pull request are `workflows/ship.md`'s, each on the person's yes. Suggest `workflows/verify.md`
-   first.
+   the pull request are `workflows/ship.md`'s, each on the person's yes. When
+   `implement.withVerify` is true or the person asked for both, go straight on to
+   `workflows/verify.md` (`workflows/README.md`, **Going straight on**); else suggest it.
 
 ## Done when
 

@@ -129,23 +129,21 @@ describe('navigateWithTransition', () => {
     expect(names).toEqual({ cardBefore: 'drill', heading: 'drill' });
   });
 
-  it('still finishes, after a short wait, when the address never changes', async () => {
+  it('is no transition at all when the address is the one already shown', async () => {
     allowMotion();
     vi.stubGlobal('requestAnimationFrame', vi.fn());
     window.location.hash = '#/here';
     await new Promise((r) => setTimeout(r, 0));
-    let finished!: Promise<void>;
-    (document as { startViewTransition?: unknown }).startViewTransition = (update: () => Promise<void>) => {
-      finished = Promise.resolve(update());
-      return { finished };
-    };
+    const start = vi.fn();
+    (document as { startViewTransition?: unknown }).startViewTransition = start;
     navigateWithTransition('#/here');
-    await expect(finished).resolves.toBeUndefined();
+    expect(start).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('#/here');
   });
 });
 
 describe('useTabInk', () => {
-  it('places the underline under the chosen tab', () => {
+  it('places the outline round the chosen tab', () => {
     const list = document.createElement('div');
     const tabs = ['Summary', 'Tickets', 'Team'].map((name, i) => {
       const tab = document.createElement('a');

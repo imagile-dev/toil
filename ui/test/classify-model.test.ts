@@ -110,7 +110,7 @@ describe('plain words', () => {
 
   it('says what people overrule most without a code name, and leaves it out when nobody has', () => {
     const names = { ktlo: 'Keep the lights on', feature: 'Feature' };
-    expect(overruledLine(SAMPLE_SCHEME_STATS, scheme, names)).toBe('The bug or incident type was overruled 4 of 4 times, all to Feature.');
+    expect(overruledLine(SAMPLE_SCHEME_STATS, scheme, names)).toBe('The bug or incident type was changed by a person 4 of 4 times, all to Feature.');
     expect(overruledLine({ ...SAMPLE_SCHEME_STATS, sources: [] }, scheme, names)).toBeNull();
     expect(overruledLine(null, scheme, names)).toBeNull();
   });

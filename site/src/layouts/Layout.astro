@@ -11,6 +11,9 @@ import '@fontsource/ibm-plex-sans/600.css';
 import '@fontsource/fira-code/400.css';
 import '@fontsource/fira-code/500.css';
 import '@fontsource/archivo/500.css';
+// The two faces every page opens with, asked for before the stylesheet that names them is read.
+import headingFace from '@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff2?url';
+import bodyFace from '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SiteSearch from '../components/SiteSearch.astro';
@@ -34,6 +37,8 @@ const ogImage = new URL(url('/og.png'), Astro.site);
 <!doctype html>
 <html lang="en">
   <head>
+    {/* Before anything is drawn: a reader who pressed Stop motion gets no first twitch of it. */}
+    <script is:inline>try { if (localStorage.getItem('toil-motion') === 'off') document.documentElement.dataset.motion = 'off'; } catch {}</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
@@ -53,6 +58,7 @@ const ogImage = new URL(url('/og.png'), Astro.site);
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
 
+    {[headingFace, bodyFace].map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
     <link rel="icon" href={url('/favicon.svg')} type="image/svg+xml" />
     <link rel="sitemap" href={url('/sitemap-index.xml')} />
     <title>{pageTitle}</title>

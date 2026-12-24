@@ -47,7 +47,7 @@ export function memoryLedger(seed: readonly UsageRecord[] = []): UsageLedger & {
 
 export const usageSettingsFile = (dataDir: string, path: Pick<typeof nodePath, 'join'> = nodePath) => path.join(dataDir, 'usage.json');
 
-/** The saved usage settings, or the defaults (no rates) when there is no file. A broken file throws, naming the setting, in words with no file path (Plain copy, ui/README.md). */
+/** The saved usage settings, or the defaults (no rates) when there is no file. A broken file throws, naming the setting, in words with no file path (Plain copy, ui/docs/contributing.md). */
 export function loadUsageSettings(dataDir: string): UsageSettings {
   const file = usageSettingsFile(dataDir);
   let text: string;

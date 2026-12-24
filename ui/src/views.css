@@ -1,3 +1,5 @@
+@import './depth.css';
+
 /* The dashboard's views (#252, #253): controls on React Aria Components,
    status colour, avatars, insights, charts, the board, the dependency graph
    and the docked chat. Like app.css, colours come from the theme's tokens, so
@@ -11,7 +13,7 @@
 .btn:where(a):hover { border-color: var(--ink); }
 .btn[data-hovered] { border-color: var(--ink); }
 .btn[data-focus-visible], .starter[data-focus-visible], .menu-item[data-focus-visible], .card-grip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.btn[data-disabled], .starter[data-disabled] { cursor: not-allowed; opacity: 0.75; }
+.btn[data-disabled], .btn[data-pending], .starter[data-disabled] { cursor: not-allowed; opacity: 0.75; }
 .btn--small { padding: 0 0.6rem; font-size: 0.875rem; }
 .btn--accent { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 /* Three kinds of button, so a control always looks like one and a link only ever leaves the app (principle 11).
@@ -29,7 +31,7 @@
 .btn--row { display: flex; width: 100%; justify-content: space-between; text-align: start; gap: 0.75rem; min-height: 44px; padding: 0.4rem 0.6rem; }
 .btn--row > .btn__chevron { flex: none; color: var(--muted); }
 .choice { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9375rem; color: var(--muted); }
-/* Choices stacked in a card share one label column and one control width, so their controls line up (ui/README.md, Forms and rows of controls). */
+/* Choices stacked in a card share one label column and one control width, so their controls line up (ui/docs/contributing.md, Forms and rows of controls). */
 .panel > .choice { display: grid; grid-template-columns: 8.5rem minmax(12rem, 18rem); align-items: center; gap: 0.4rem 0.75rem; }
 .panel > .choice .choice-button { min-width: 0; width: 100%; }
 @media (max-width: 29.99rem) { .panel > .choice { grid-template-columns: minmax(0, 1fr); } }
@@ -47,9 +49,11 @@
 .control-row .choice { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; line-height: 1.25; }
 .control-row .choice > label { margin: 0; }
 .popover { background: var(--raised); border: 1px solid var(--muted); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); min-width: var(--trigger-width, 10rem); }
-.menu { padding: 0.25rem; outline: none; max-height: 60vh; overflow: auto; }
+.menu { display: grid; gap: 0.25rem; padding: 0.5rem; outline: none; max-height: 60vh; overflow: auto; }
 .menu-item { display: flex; align-items: center; min-height: 44px; padding: 0 0.75rem; border-radius: var(--radius); color: var(--ink); cursor: pointer; outline: none; text-decoration: none; }
 .menu-item[data-focused], .menu-item[data-hovered] { background: var(--surface); }
+/* Inside its own row, or the rows above and below cut it. */
+.menu-item[data-focus-visible] { outline: 2px solid var(--focus); outline-offset: -2px; }
 .menu-item[data-selected] { font-weight: 600; }
 .menu-item[data-selected]::after { content: ""; width: 0.35rem; height: 0.7rem; margin: 0 0.3rem 0.2rem auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); flex: none; }
 .menu-header { padding: 0.4rem 0.75rem 0.2rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
@@ -134,12 +138,7 @@
 /* A panel with no box (OpenPanel, ui/DESIGN.md): the board's and the Backlog's, whose columns, cards and rows are the
    boxes. Its heading with space under it, no frame, fill or padding, so the content gets the panel's whole width. */
 .panel--open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-content: start; min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
-/* Its heading sits on the content's own edge. A theme that tucks a panel's heading into its frame's corner (Realm's
-   tab, a negative margin the frame's padding absorbs) would push it past that edge here, with no frame to
-   tuck into; :root outranks the theme's rule, so the tab stands as a label instead. */
-:root .panel.panel--open > h2 { margin: 0 0 0.25rem; max-width: 100%; }
-/* A theme's frame corners (Starship's brackets, Sprawl's notch) dress a frame, and this panel has none. */
-.panel--open > .hud-corners, .panel--open > .sprawl-notch { display: none; }
+.panel--open > h2 { margin: 0 0 0.25rem; }
 
 /* The board. */
 .board { display: grid; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.25rem; }
@@ -165,7 +164,7 @@
 .card.card--overlay[data-drag-overlay] { box-shadow: 0 16px 32px rgb(0 0 0 / 0.35); border-color: var(--focus); }
 .card--overlay .card-grip { cursor: grabbing; }
 .drop-verdict { margin: 0; padding: 0.35rem 0.6rem; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); background: var(--surface); color: var(--ink); font-size: 0.8125rem; font-weight: 600; }
-.drop-verdict--no { background: var(--tint-danger); border-top-color: var(--edge-danger); }
+.drop-verdict--no { background: var(--tint-danger); }
 /* A proposed move, at the top of the column it would go to: plainly a proposal, not the card. */
 .card-ghost { border: 2px dashed var(--accent); border-radius: var(--radius); padding: 0.6rem; display: grid; gap: 0.4rem; background: var(--surface); }
 .card-ghost__kind { margin: 0; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
@@ -202,6 +201,7 @@
 .proposal--tidy, .proposal--apply { gap: 0.55rem; }
 /* An applied proposal is a record of a change made, so its border is solid: the dashes are for what hasn't happened yet. */
 .proposal--applied { border-style: solid; }
+.applied-stamp { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.75rem; border: 2px solid var(--ok); border-radius: var(--radius); color: var(--ok); font-weight: 700; }
 .proposal-reason { margin: 0; }
 .proposal-command { border-top: 1px solid var(--line); padding-top: 0.4rem; }
 .proposal-command > summary { cursor: pointer; font-size: 0.9375rem; }
@@ -314,8 +314,8 @@
 .starters-head { display: flex; align-items: center; gap: 0.5rem; }
 .starters-head .note { margin: 0; }
 .ask-info__title { font-size: 1rem; margin: 0; }
-.starter { font: inherit; font-size: 0.875rem; min-height: 44px; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--accent); background: var(--raised); color: var(--ink); cursor: pointer; text-align: left; }
-.starter[data-hovered] { background: var(--bg); }
+.starter { font: inherit; font-size: 0.875rem; min-height: 44px; padding: 0.35rem 0.8rem; border-radius: var(--radius-control); border: 1px solid var(--control-edge); background: var(--raised); box-shadow: var(--lift-control); color: var(--ink); cursor: pointer; text-align: left; }
+.starter[data-hovered] { background: var(--control-hover); }
 .ask-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
 .ask-form .btn { flex: none; }
 .field-text { display: grid; gap: 0.25rem; flex: 1 1 12rem; font-size: 0.875rem; color: var(--muted); }
@@ -368,12 +368,7 @@
 /* Install (#344): the exact command, and npm's output as it arrives, each wrapped rather than wider than the dialog. */
 .install-command, .install-output { margin: 0; max-height: 16rem; overflow: auto; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink); font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
 .install-command:focus-visible, .install-output:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.adapter-status { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
-.adapter-status__row { display: grid; gap: 0.3rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
-.adapter-status__row p { margin: 0; overflow-wrap: anywhere; }
-.adapter-status__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
-.adapter-status__head .btn { margin-left: auto; }
-.adapter-status__row .agent-notice { padding: 0.35rem 0.6rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); font-size: 0.875rem; }
+
 .agent-models { border: 0; padding: 0; margin: 0; display: grid; gap: 0.5rem; min-width: 0; }
 .agent-models legend { font-weight: 600; padding: 0; }
 .agent-adapters { display: grid; gap: 0.5rem; }

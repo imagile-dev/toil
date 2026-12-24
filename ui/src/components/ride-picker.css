@@ -1,0 +1,56 @@
+/* The chooser for a Toil project's ride (ride-picker.tsx) and how each one moves off (#697). A ride moves when it is reached,
+   picked or first arrives, once, and is still again; the small ones beside a name are three.js and have their own (ride-moves.ts).
+   Seat belts are drawn on. */
+.ride-scene { display: block; width: 100%; max-width: 15rem; }
+.ride-scene .dock__truck { max-width: none; }
+.ride-picker .pic-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
+.ride-picker .pic-card__art { height: 8rem; padding: 0.5rem; }
+/* The two colours, a line each where there is room. A dot is 32 pixels in a 44 pixel press. */
+.ride-picker { container-type: inline-size; min-width: 0; }
+.ride-picker__colours { display: grid; gap: 0.25rem; margin-top: 1rem; }
+.ride-colours { display: grid; gap: 0 1rem; min-width: 0; }
+@container (min-width: 44rem) { .ride-colours { grid-template-columns: 9.5rem minmax(0, 1fr); align-items: center; } .ride-colours__label .ride-colours__now { display: block; margin: 0; line-height: 1.2; } }
+.ride-colours__label { font-weight: 600; }
+.ride-colours__now { margin-inline-start: 0.35rem; font-weight: 400; color: var(--muted); }
+.ride-colours__dots { display: flex; flex-wrap: wrap; margin-inline-start: -6px; }
+.ride-dot { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; outline: none; }
+.ride-dot__fill { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 50%; background: var(--dot); color: #fff; }
+.ride-dot[data-colour="own"] .ride-dot__fill { background: linear-gradient(135deg, var(--surface) 50%, var(--accent) 50%); }
+.ride-dot__fill svg { padding: 3px; box-sizing: content-box; border-radius: 50%; background: #14181f; }
+.ride-dot[data-selected] .ride-dot__fill { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.ride-dot[data-hovered] .ride-dot__fill { border-color: var(--ink); }
+.ride-dot[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: -2px; }
+/* Beside the name: 44 pixels to press, and no taller a row for it. */
+.ride-button { display: inline-grid; place-items: center; flex: none; width: 54px; height: 44px; margin: -0.5rem -0.5rem -0.5rem -0.6rem; padding: 0; border: 0; border-radius: var(--radius-card); background: none; cursor: pointer; }
+.ride-button[data-hovered] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ride-button[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: -1px; }
+.palette-modal.ride-modal { width: min(48rem, calc(100vw - 2rem)); max-width: none; }
+.ride-dialog { display: grid; gap: 1rem; padding: 1.25rem; outline: none; min-width: 0; max-height: calc(90svh - 2rem); overflow: auto; overscroll-behavior: contain; }
+/* The dialog takes focus as it opens; the first thing in it to be reached has the ring. */
+[data-theme] .ride-dialog:is(:focus, :focus-visible) { outline: none; }
+.ride-dialog h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+.ride-dialog__foot { position: sticky; bottom: -1.25rem; z-index: 1; display: flex; justify-content: flex-end; margin: 0 -1.25rem -1.25rem; padding: 0.75rem 1.25rem; border-top: 1px solid var(--line); background: var(--surface); }
+@media (max-width: 37.49rem) {
+  .ride-picker .pic-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ride-picker .pic-card__art { height: 5.5rem; padding: 0.35rem; }
+}
+
+/* How each one goes. */
+.dock__truck[data-ride="train"] { --go: ride-rails 0.9s linear; }
+.dock__truck[data-ride="ship"] { --go: ride-sea 1.4s ease-in-out; }
+.dock__truck[data-ride="airship"] { --go: ride-air 1.4s ease-in-out; }
+.dock__truck[data-ride="submarine"] { --go: ride-deep 1.4s ease-in-out; }
+.dock__truck[data-ride="dragon"] { --go: ride-walk 1.1s ease-in-out; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .ride-picker .pic-card .pic-card__art > * { transform: none; }
+  :root:not([data-motion="reduced"]) :is(.pic-card:is([data-hovered], [data-focus-visible], [data-sets-off]), .setting-tile:is(:hover, :focus-visible), .dock[data-arrives]) .dock__truck { animation: var(--go, ride-road 0.9s ease-in-out); transform-origin: 50% 92%; }
+  /* A tap is felt, not watched: several cards show at once, beside words somebody is reading. */
+  :root:not([data-motion="reduced"]) .dock__truck[data-tapped] { animation: ride-tapped 0.5s ease-out; transform-origin: 50% 92%; }
+  @keyframes ride-tapped { 0%, 100% { transform: none; } 25% { transform: rotate(-0.7deg); } 60% { transform: rotate(0.35deg); } }
+  @keyframes ride-road { 0%, 100% { transform: none; } 25% { transform: translateX(-2.5%) rotate(-0.8deg); } 60% { transform: translateX(-1%) rotate(0.5deg); } }
+  @keyframes ride-rails { 0%, 100% { transform: none; } 20%, 60% { transform: translate(-1.5%, -0.8%); } 40%, 80% { transform: translate(-2.5%, 0); } }
+  @keyframes ride-sea { 0%, 100% { transform: none; } 25% { transform: rotate(-2.2deg); } 60% { transform: rotate(1.6deg); } 85% { transform: rotate(-0.5deg); } }
+  @keyframes ride-air { 0%, 100% { transform: none; } 45% { transform: translate(-1.5%, -5%) rotate(-1deg); } 80% { transform: translateY(-1%); } }
+  @keyframes ride-deep { 0%, 100% { transform: none; } 35% { transform: translateY(3%) rotate(-1.5deg); } 70% { transform: translateY(-2%) rotate(1deg); } }
+  @keyframes ride-walk { 0%, 50%, 100% { transform: none; } 25% { transform: translate(-1%, -3%) rotate(-1.2deg); } 75% { transform: translate(-1%, -2%) rotate(0.8deg); } }
+}

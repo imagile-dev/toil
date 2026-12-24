@@ -178,6 +178,14 @@ describe('github --if-unchanged-since', () => {
     expect(sent(calls)).toEqual([`GET ${GITHUB}/repos/imagile/toil-probe/issues/9`, `PATCH ${GITHUB}/repos/imagile/toil-probe/issues/9 {"state":"closed"}`]);
   });
 
+  it('issue update replaces the body only when nothing changed since', async () => {
+    const same = await run('github issue update', { ...at, body: 'New', ifUnchangedSince: READ_AT }, routes('2026-11-19T09:00:00Z'), config);
+    expect(sent(same.calls)).toEqual([`GET ${GITHUB}/repos/imagile/toil-probe/issues/9`, `PATCH ${GITHUB}/repos/imagile/toil-probe/issues/9 {"body":"New"}`]);
+    const moved = await run('github issue update', { ...at, body: 'New', ifUnchangedSince: READ_AT }, routes('2026-11-19T10:00:30Z'), config);
+    expect(moved.envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ' });
+    expect(moved.calls.map((c) => c.method)).toEqual(['GET']);
+  });
+
   it('issue reopen writes nothing when the issue changed after the read', async () => {
     const { envelope, calls } = await run('github issue reopen', { ...at, ifUnchangedSince: READ_AT }, routes('2026-11-19T10:00:30Z'), config);
     expect(envelope.error).toMatchObject({ code: 'CHANGED_SINCE_READ', fix: expect.stringContaining('toil github issue get 9 --owner imagile --repo toil-probe') });

@@ -8,7 +8,7 @@
 
 import { AnswerError, type ServerInfo } from '../server-client.ts';
 import type { AnswerUsage } from '../model-usage.ts';
-import type { AssignAdapter, Assignment, AssignmentEvent, AssignmentList, AssignmentRecord, AssignmentsApi, AssignSettings, Finding, TaskSettings } from './model.ts';
+import type { AssignAdapter, Assignment, AssignmentEvent, AssignmentList, AssignmentRecord, AssignmentsApi, AssignSettings, Finding, TaskChange, TaskSettings } from './model.ts';
 
 async function failure(res: Response, what: string): Promise<Error> {
   try {
@@ -39,16 +39,19 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
     list: (toilProject) => call<AssignmentList>(`assignments?toilProject=${encodeURIComponent(toilProject)}`, 'Reading the agent runs'),
     get: (id) => call<AssignmentRecord>(`assignments/one?id=${encodeURIComponent(id)}`, 'Reading the agent run'),
     assign: (request) => call<Assignment>('assignments', 'Sending the item to an agent', request),
-    start: (id, adapter, consent, repo) => call<Assignment>('assignments/start', 'Starting the run', { id, ...(adapter ? { adapter } : {}), ...(consent ? { consent: true } : {}), ...(repo ? { repo } : {}) }),
+    start: (id, adapter, consent, repo, storyApproved) => call<Assignment>('assignments/start', 'Starting the run', { id, ...(adapter ? { adapter } : {}), ...(consent ? { consent: true } : {}), ...(repo ? { repo } : {}), ...(storyApproved ? { storyApproved: true } : {}) }),
     findings: (request, except) => call<Finding[]>('assignments/findings', 'Checking before the start', { ...request, ...(except ? { except } : {}) }),
     answer: (id, text) => call<Assignment>('assignments/answer', 'Sending your answer', { id, text }),
     interview: (id, answers) => call<Assignment>('assignments/interview', 'Sending your answers', { id, answers }),
+    say: (id, text) => call<Assignment>('assignments/say', 'Sending your message', { id, text }),
     checkRules: (id) => call<Assignment>('assignments/check-rules', 'Checking the rewrite against the ticket rules', { id }),
     keepPlan: (id) => call<Assignment>('assignments/keep-plan', 'Keeping the plan', { id }),
-    commit: (id) => call<Assignment>('assignments/commit', 'Committing the change', { id }),
+    commit: (id, message) => call<Assignment>('assignments/commit', 'Committing the change', { id, ...(message === undefined ? {} : { message }) }),
     push: (id) => call<Assignment>('assignments/push', 'Pushing the branch', { id }),
+    hold: (id) => call<Assignment>('assignments/hold', 'Having it stop after this step', { id }),
     cancel: (id) => call<Assignment>('assignments/cancel', 'Stopping the run', { id }),
     apply: (id, proposal) => call<Assignment>('assignments/apply', 'Applying the proposal', { id, proposal }),
+    approve: (id) => call<Assignment>('assignments/approve', 'Approving the story', { id }),
     dismiss: (id, proposal) => call<Assignment>('assignments/dismiss', 'Dismissing the proposal', { id, proposal }),
     finish: (id) => call<Assignment>('assignments/finish', 'Marking it reviewed', { id }),
     renew: (id) => call<Assignment>('assignments/renew', 'Renewing the run', { id }),
@@ -79,7 +82,7 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
       ? {}
       : {
           saveSettings: (settings: AssignSettings) => call<AssignSettings>('assignments/settings', 'Saving the limits', { concurrent: settings.concurrent, timeLimitMinutes: settings.timeLimitMinutes }),
-          saveTask: (toilProject: string, settings: Partial<TaskSettings>) => call<TaskSettings>('assignments/task', 'Saving the Toil project\'s agent settings', { toilProject, ...settings }),
+          saveTask: (toilProject: string, settings: TaskChange) => call<TaskSettings>('assignments/task', 'Saving the Toil project\'s agent settings', { toilProject, ...settings }),
           moveTask: (toilProject: string) => call<TaskSettings>('assignments/task/move', 'Moving the settings to toil', { toilProject }),
           draftInstructions: (toilProject: string, adapter: AssignAdapter) => call<{ text: string; from: string[] }>('assignments/instructions/draft', 'Drafting the project instructions', { toilProject, adapter }),
         }),

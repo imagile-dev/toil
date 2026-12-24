@@ -104,7 +104,7 @@ export function pagePath(file) {
 export const integrationFiles = skillFiles.filter((f) => f.area && !(f.file in OWN_PAGES));
 
 /** Command groups whose commands a page other than their area's documents. */
-const GROUP_PAGES = { skill: '/docs/skills/#commands-at-a-glance', projects: '/docs/projects/' };
+const GROUP_PAGES = { skill: '/docs/skills/#toil-skill-commands', projects: '/docs/projects/' };
 
 /**
  * The page that documents a command group (the first word after `toil`): its
@@ -117,9 +117,19 @@ export function commandGroupPage(group) {
   return path ? `${path}#commands-at-a-glance` : undefined;
 }
 
-/** Toil UI's own docs, outside the toil skill (ui/docs/*.md): each is a page, by its file. */
+/**
+ * Toil UI's own docs, outside the toil skill (ui/docs/): each is a page, by its
+ * file. Its reference, ui/docs/reference/, is a page a file under /docs/ui/.
+ */
 export const uiDocDir = join(repoRoot, 'ui', 'docs');
-export const UI_DOC_PAGES = { 'agents.md': '/docs/agents/', 'themes.md': '/docs/themes/', 'help.md': '/docs/ui-help/' };
+export const UI_DOC_PAGES = {
+  'agents.md': '/docs/agents/',
+  'themes.md': '/docs/themes/',
+  'help.md': '/docs/ui-help/',
+  ...Object.fromEntries(readdirSync(join(uiDocDir, 'reference')).filter((f) => f.endsWith('.md')).map((f) => [`reference/${f}`, `/docs/ui/${f.replace(/\.md$/, '')}/`])),
+};
+/** For whoever changes Toil UI, not whoever uses it, so it has no page. */
+export const UI_DOCS_OFF_SITE = ['contributing.md'];
 
 /** Where the diagrams a skill file places live: `site/src/figures/<name>.html`. */
 export const figureDir = join(repoRoot, 'site', 'src', 'figures');

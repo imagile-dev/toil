@@ -1,0 +1,31 @@
+/* An AI agent's card (agent-card.tsx). Everything a card is comes from picture-choice.css; this seats the worker, and lays
+   the button and the (i) over the card, since neither may be inside the choice itself.
+   The hat is assigned at induction and is not transferable. */
+.agent-tiles__row { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
+.agent-tile { position: relative; display: grid; min-width: 0; }
+.agent-tile > * { grid-area: 1 / 1; }
+.agent-tile .crew-member { max-width: none; max-height: none; }
+.agent-tile[data-grey] .crew-member { filter: grayscale(1); opacity: 0.65; }
+/* The worker is grey by itself, so the card's own dimming would grey it twice. */
+.agent-tile .pic-card[data-disabled] .pic-card__art { filter: none; opacity: 1; }
+.agent-tile__line { display: flex; align-items: center; gap: 0.3rem; }
+.agent-tile[data-state="ready"] .pic-card:not([data-disabled]) .agent-tile__line { color: var(--ok); font-weight: 600; }
+/* Room at the foot of the card for the button over it. */
+.agent-tile__pick[data-installs] .pic-card__foot { padding-bottom: 4.1rem; }
+.agent-tile__more { z-index: 1; display: grid; grid-template: 1fr auto / 1fr; min-width: 0; padding: 0 0.75rem 0.75rem; pointer-events: none; }
+.agent-tile__more > * { pointer-events: auto; }
+.agent-tile__more .info-trigger { position: absolute; top: 0; right: 0; }
+.agent-tile__install { grid-row: 2; }
+
+/* In a dialog: the same card, a size smaller. */
+.agent-tiles--compact .agent-tiles__row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 0.6rem; }
+.agent-tiles--compact .pic-card__art { height: 4.1rem; padding: 0.1rem; }
+.agent-tiles--compact .pic-card__foot { padding: 0.3rem 0.65rem 0.4rem; }
+@media (max-width: 37.49rem) {
+  .agent-tiles__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* On a phone the dialog's cards are a row each, picture first, as its steps are. */
+  .agent-tiles--compact .agent-tiles__row { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  [data-theme] .agent-tiles--compact .pic-card { grid-template: 1fr / 5.5rem minmax(0, 1fr); }
+  .agent-tiles--compact .pic-card__art { height: auto; min-height: 4.25rem; }
+  .agent-tiles--compact .pic-card__foot { align-content: center; padding-right: 2.75rem; border-top: 0; border-left: 1px solid var(--line); }
+}

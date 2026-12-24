@@ -1,0 +1,63 @@
+/* The floor view of the board (#697): the page's own text and links over a picture drawn on a canvas. */
+.pixel { display: grid; gap: 0; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.pixel .error { margin: 0.75rem; }
+.pixel__room { min-width: 0; overflow: hidden; }
+.pixel__scene { position: relative; margin-inline: auto; }
+.pixel__canvas { display: block; image-rendering: pixelated; }
+.pixel__canvas--smooth { image-rendering: auto; }
+.pixel__area ul { list-style: none; margin: 0; padding: 0; }
+
+/* A sign: the page's own type on a plate, so it reads at any scale and in every theme. */
+.pixel .pixel__sign { position: absolute; margin: 0; padding: 4px 2px 0; display: flex; justify-content: center; font: 600 0.8125rem/1.2 var(--font-body, inherit); letter-spacing: 0; text-transform: none; pointer-events: none; }
+.pixel__plate { max-width: 100%; padding: 2px 8px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pixel__plate--you { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.pixel__count { font-variant-numeric: tabular-nums; font-weight: 400; }
+
+.pixel__item, .pixel__more { position: absolute; display: block; border-radius: 2px; }
+/* A worker walking past the rack never takes a press meant for the item behind it. */
+.pixel__item { z-index: 1; }
+.pixel__item[data-lit] { outline: 2px solid var(--focus); outline-offset: -1px; }
+.pixel__more { display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font-size: 0.75rem; font-weight: 600; text-decoration: none; }
+button.pixel__more { padding: 0; min-height: 0; cursor: pointer; font-family: inherit; }
+.pixel__more:hover { background: var(--raised); }
+
+/* A worker's link is its sprite and the key under its feet, moved with it by the scene. */
+.pixel__worker { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; color: var(--ink); text-decoration: none; }
+.pixel__worker:not([style*="transform"]) { visibility: hidden; }
+.pixel__key { max-width: 100%; padding: 0 2px; border-radius: 2px; background: var(--surface); color: var(--ink); font: 600 0.6875rem/1.45 var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pixel__worker[data-lit] .pixel__key { background: var(--ink); color: var(--bg); }
+.pixel__item:focus-visible, .pixel__more:focus-visible, .pixel__worker:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; z-index: 2; }
+
+/*
+ * The line under the floor: what the pointer is on, else who is here. It is two lines high whatever it says, so nothing
+ * under it moves as it changes; what doesn't fit is in the worker's own bubble.
+ */
+.pixel__caption { display: flex; align-items: center; gap: 0.5rem 1rem; line-height: 1.5; padding: 0.5rem 0.75rem; border-top: 1px solid var(--line); }
+.pixel__says { flex: 1 1 auto; display: grid; align-content: center; min-width: 0; height: 3em; margin: 0; overflow: hidden; }
+.pixel__what, .pixel__tells { display: flex; align-items: center; gap: 0.4rem; min-width: 0; height: 1.5em; white-space: nowrap; }
+.pixel__what > *, .pixel__tells > * { flex: none; }
+.pixel__what > .pixel__title, .pixel__tells > span:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pixel__says-key { font-family: var(--font-mono); }
+.pixel__why { color: var(--danger); font-weight: 600; }
+.pixel__tells { color: var(--muted); }
+.pixel__caption .btn { flex: none; }
+@media (max-width: 47.99rem) {
+  /* Three signs share a phone's width, in the widest face a theme sets, and two keys side by side have a pixel to spare each. */
+  .pixel .pixel__sign { font-size: 0.6875rem; line-height: 1.4; }
+  .pixel__plate { padding-inline: 3px; }
+  .pixel__key { padding: 0 1px; }
+}
+/* On a phone the words have the width to themselves and the buttons go under them. A worker's own line is said in place of its item's title. */
+@media (max-width: 37.5rem) {
+  .pixel__caption { flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+  .pixel__says { flex-basis: 100%; }
+  .pixel__says--hot { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .pixel__says--hot :is(.pixel__what, .pixel__tells) { display: inline; white-space: normal; }
+  .pixel__says--hot .pixel__what:not(:last-child) :is(.pixel__title, .pixel__why) { display: none; }
+}
+
+/* The room, its signs and its pictures appear as one, once the pictures are in; ones that never come don't keep the rest waiting. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .pixel__scene { animation: motion-fade-in var(--dur-2) var(--ease-motion) both; }
+  :root:not([data-motion="reduced"]) .pixel__scene[data-drawing] { animation: motion-fade-in 1.2s step-end both; }
+}

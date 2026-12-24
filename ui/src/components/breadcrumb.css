@@ -1,2 +1,4 @@
 .breadcrumb { margin: 0; }
 .breadcrumb .btn { margin-inline-start: -0.6rem; }
+/* A page that is one flat card has its edge where its words start, so there the button starts there too, not outside it. */
+.l-card > .breadcrumb .btn { margin-inline-start: 0; padding-inline-start: 0; }

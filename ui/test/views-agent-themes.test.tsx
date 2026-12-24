@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // Every theme speaks for the agent in its own voice, and each voice was approved by a committee that has since been dissolved.
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { StartFailed } from '../src/App.tsx';
 import { NO_AGENT_NOTICE, type Agent } from '../src/agent.ts';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { openChat } from './chat.ts';
-import { CANNED, callKey, fixtureExecute, type Canned } from '../src/fixtures/execute.ts';
+import { CANNED, callKey, fixtureExecute, NO_SAMPLE, type Canned } from '../src/fixtures/execute.ts';
 import type { AgentSettings, AgentStatus } from '../src/server-client.ts';
 import { item, open, AXE_TIMEOUT, violations, panel, cleanupView, NO_INSTALL, resetBrowserState } from './views-kit.tsx';
 
@@ -52,8 +53,13 @@ describe('the agent pane, with a real adapter', () => {
 describe('failures', () => {
   it("shows a failed call on its own panel with toil's message and fix, and the rest still loads", async () => {
     const without = (c: Canned) => !(c.command === 'bitbucket pr list');
+    const hint = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     await open('#/project/card-payments/prs', { execute: fixtureExecute(CANNED.filter(without)).execute });
-    expect(screen.getAllByRole('alert').map((a) => a.textContent).join(' ')).toMatch(/Reading Bitbucket failed: The preview has no sample answer .* Add the call to CANNED/);
+    expect(screen.getAllByRole('alert').map((a) => a.textContent).join(' ')).toContain(`Reading Bitbucket failed: ${NO_SAMPLE.message} ${NO_SAMPLE.fix}`);
+    // Whose job it is to add the call is told in the console, never on the screen.
+    expect(document.body.textContent).not.toMatch(/CANNED|fixtures/);
+    expect(hint.mock.calls.flat().join(' ')).toMatch(/No sample answer for bitbucket pr list.*CANNED in ui\/src\/fixtures\/execute\.ts/);
+    hint.mockRestore();
     window.location.hash = '#/project/card-payments/board';
     expect((await screen.findByRole('region', { name: 'Sprint board' })).textContent).toContain('PAY-102');
   });
@@ -61,9 +67,29 @@ describe('failures', () => {
   it('says the data did not load when projects show fails', async () => {
     const execute = fixtureExecute(CANNED.filter((c) => callKey(c.command, c.input) !== callKey('projects show', { toilProject: 'settlement' }))).execute;
     await open('#/project/settlement', { execute });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("The data didn't load");
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain("The data didn't load");
-    expect(alert.textContent).toContain('projects show');
+    expect(alert.textContent).toContain(NO_SAMPLE.message);
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(within(alert).getByRole('link', { name: 'Back to Toil projects' }).getAttribute('href')).toBe('#/');
+  });
+
+  it('says an address names no Toil project, with the way back, and never offers it in the picker', async () => {
+    const { container } = await open('#/project/nope');
+    expect((await screen.findByRole('heading', { level: 1, name: 'No such Toil project' }))).toBeTruthy();
+    const page = screen.getByRole('main');
+    expect(page.textContent).toContain('There is no Toil project called nope.');
+    expect(within(page).getByRole('link', { name: 'Back to Toil projects' }).getAttribute('href')).toBe('#/');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.querySelector('[data-toil-project-switch], [data-project-links]')?.textContent ?? '').not.toContain('nope');
+    expect(await violations(container)).toEqual([]);
+  }, AXE_TIMEOUT);
+
+  it("says Toil UI couldn't start, with a way to try again", () => {
+    render(<StartFailed message="The server isn't answering." />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Toil UI couldn't start");
+    expect(screen.getByRole('alert').textContent).toContain("The server isn't answering.");
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('says the agent failed, in the answer pane, when ask() rejects', async () => {
@@ -131,13 +157,12 @@ describe('themes', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // No header carries a theme picker (the team's review, 2026-12-14): Settings, Appearance has it, and the palette.
-    expect(screen.queryByRole('button', { name: /Theme/ })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull();
     window.location.hash = '#/';
     await screen.findByRole('heading', { name: 'Toil projects' });
-    expect(screen.queryByRole('button', { name: /Theme/ })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull();
     window.location.hash = '#/settings/appearance';
-    await userEvent.click(await screen.findByRole('button', { name: /Theme/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Harvest' }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'Harvest' }));
     expect(document.documentElement.dataset.theme).toBe('harvest');
     expect(screen.queryByRole('button', { name: /Appearance/ })).toBeNull();
     window.location.hash = '#/project/card-payments';
@@ -151,9 +176,13 @@ describe('themes', () => {
 
   it('picks Appearance in Settings, not the header', async () => {
     await open('#/settings/appearance');
-    await userEvent.click(await screen.findByRole('button', { name: /Light or dark/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Dark' }));
+    const scheme = within(await screen.findByRole('radiogroup', { name: 'Light or dark' }));
+    expect(scheme.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['Light', 'Dark', 'System']);
+    await userEvent.click(scheme.getByRole('radio', { name: /^Dark/ }));
     expect(document.documentElement.dataset.scheme).toBe('dark');
+    // The arrow keys move it, as in any radio group.
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.documentElement.dataset.scheme).toBe('light');
   });
 
   it('takes the theme and scheme from the address first', async () => {
@@ -216,6 +245,11 @@ describe('how deep the theme goes (#283)', () => {
     expect(JSON.parse(localStorage.getItem('toil-ui.theme')!)).toMatchObject({ theme: 'crate', wording: true, voice: true });
     expect(within(card).getByRole('button', { name: 'About themed wording' })).toBeTruthy();
     for (const box of [wording, voice]) expect(box.disabled).toBe(false);
+    // Each card shows the plain words and the theme's, the pair in use filled in.
+    const used = () => [...card.querySelectorAll('.look-bubble[data-used]')].map((b) => b.textContent);
+    expect(used()).toEqual(['Bay empty.', 'Pallet in the aisle.']);
+    await userEvent.click(wording);
+    expect(used()).toEqual(['Nothing here.', 'Pallet in the aisle.']);
     expect(await violations(container)).toEqual([]);
   }, AXE_TIMEOUT);
 

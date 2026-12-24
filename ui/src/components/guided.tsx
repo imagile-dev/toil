@@ -17,7 +17,7 @@ import { useState } from 'react';
 import { Button } from 'react-aria-components';
 import { useData } from '../data.ts';
 import { sourceLabel } from '../format.ts';
-import { GROUPS, PANEL_WORDS, QUESTIONS, questionFor, type GuidedQuestion } from '../guided-questions.ts';
+import { GROUPS, PANEL_WORDS, QUESTIONS, questionFor, type GuidedGroup, type GuidedQuestion } from '../guided-questions.ts';
 import type { Panel } from '../load.ts';
 import type { Answer } from '../agent.ts';
 import { ageHoursOf, howSure, type Level } from '../model/confidence.ts';
@@ -101,7 +101,7 @@ export function BeforeYouAsk() {
 }
 
 /** The chat's empty state: the question to answer, the questions to start from, and what the AI can and can't do. */
-export function GuidedStart({ noAgent, notice, details, link, busy, onPick }: { noAgent: boolean; notice?: string; details?: string; link?: string; busy: boolean; onPick: (q: GuidedQuestion, text: string) => void }) {
+export function GuidedStart({ noAgent, notice, details, link, busy, groups = GROUPS, onPick }: { groups?: GuidedGroup[]; noAgent: boolean; notice?: string; details?: string; link?: string; busy: boolean; onPick: (q: GuidedQuestion, text: string) => void }) {
   const { toilProject } = useData();
   const plain = usePlain();
   return (
@@ -125,7 +125,7 @@ export function GuidedStart({ noAgent, notice, details, link, busy, onPick }: { 
           </div>
         )}
         <div className="guided__groups" role="group" aria-label="Starter questions">
-          {GROUPS.map((g) => (
+          {groups.map((g) => (
             <section key={g.id} aria-labelledby={`guided-g-${g.id}`}>
               <h4 id={`guided-g-${g.id}`}>{g.title}</h4>
               <ul>

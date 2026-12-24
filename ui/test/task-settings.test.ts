@@ -36,7 +36,7 @@ function fakeToil(start: Record<string, unknown> = {}, o: { refuse?: Envelope; s
     const refine = { ...next.refine };
     if (input.planStorage === 'default') delete next.planStorage;
     else if (input.planStorage !== undefined) next.planStorage = input.planStorage;
-    if (input.refineWithPlan !== undefined) refine.withPlan = input.refineWithPlan;
+    if (input.refineApproveUnseen !== undefined) refine.approveUnseen = input.refineApproveUnseen;
     if (input.refineLabel !== undefined) refine.label = input.refineLabel;
     if (input.instructions) {
       if (input.clear) {
@@ -48,6 +48,8 @@ function fakeToil(start: Record<string, unknown> = {}, o: { refuse?: Envelope; s
       if (input.clear) delete refine.guide;
       else refine.guide = String(input.text).trim();
     }
+    if (input.planWithImplement !== undefined) next.plan = { withImplement: input.planWithImplement };
+    if (input.implementWithVerify !== undefined) next.implement = { withVerify: input.implementWithVerify };
     if (Object.keys(refine).length) next.refine = refine;
     else delete next.refine;
     steps = next;
@@ -66,9 +68,9 @@ function service(toil: ReturnType<typeof fakeToil>, file?: unknown) {
 describe("a toil project's step settings, read", () => {
   it("are the toil project's, with the sandbox off and every default where nothing is saved", async () => {
     const { svc } = service(fakeToil());
-    expect(await svc.read('card-payments')).toEqual({ planStorage: null, sandbox: false, bare: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE, refineLabel: null, storage: 'repo' });
-    const { svc: saved } = service(fakeToil({ planStorage: 'item', instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', withPlan: false, label: 'needs-detail' } }));
-    expect(await saved.read('card-payments')).toEqual({ planStorage: 'item', sandbox: false, bare: false, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', withPlan: false }, refineLabel: 'needs-detail', storage: 'item' });
+    expect(await svc.read('card-payments')).toEqual({ planStorage: null, sandbox: false, bare: false, moveStarts: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE, goOn: { plan: false, implement: false }, refineLabel: null, storage: 'repo' });
+    const { svc: saved } = service(fakeToil({ planStorage: 'item', instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', approveUnseen: false, label: 'needs-detail' } }));
+    expect(await saved.read('card-payments')).toEqual({ planStorage: 'item', sandbox: false, bare: false, moveStarts: false, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', approveUnseen: false }, goOn: { plan: false, implement: false }, refineLabel: 'needs-detail', storage: 'item' });
   });
 
   it("say toil's own error when toil can't read the toil project, never the defaults", async () => {
@@ -80,8 +82,8 @@ describe("a toil project's step settings, read", () => {
     const old = { version: 1, projects: { 'card-payments': { planStorage: 'private', sandbox: true, instructions: '  Run make.  ', instructionsAt: '2026-11-01T09:00:00.000Z', refine: { guide: 'Be brief.', withPlan: true, at: '2026-11-01T09:00:00.000Z' }, refineLabel: null } } };
     const { svc } = service(fakeToil({ instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z' }), old);
     const task = await svc.read('card-payments');
-    expect(task).toMatchObject({ planStorage: 'private', sandbox: true, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Be brief.', withPlan: true }, refineLabel: null, storage: 'private' });
-    // withPlan true is the default and the label was none, so only two are waiting: toil's instructions won.
+    expect(task).toMatchObject({ planStorage: 'private', sandbox: true, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Be brief.', approveUnseen: false }, refineLabel: null, storage: 'private' });
+    // Its withPlan only drafted a plan, so it is never read as a yes to writing the story unseen; the label was none; toil's instructions won.
     expect(task.waiting).toEqual({ planStorage: 'private', guide: 'Be brief.' });
     expect(waitingWords(task.waiting!)).toEqual(['where plans are kept', 'how items are refined']);
   });
@@ -98,7 +100,7 @@ describe("a toil project's step settings, read", () => {
 
   it('read a file saved before the id was refine, and a label no tracker takes as none', async () => {
     const { svc } = service(fakeToil(), { version: 1, projects: { 'card-payments': { clarify: { guide: 'Ask about money.', withPlan: false }, clarificationLabel: 'needs-detail' }, settlement: { refineLabel: 'ask owner', sandbox: 'yes' } } });
-    expect((await svc.read('card-payments')).waiting).toEqual({ guide: 'Ask about money.', withPlan: false, refineLabel: 'needs-detail' });
+    expect((await svc.read('card-payments')).waiting).toEqual({ guide: 'Ask about money.', refineLabel: 'needs-detail' });
     // Only the word true turns the sandbox on.
     expect(await svc.read('settlement')).toMatchObject({ sandbox: false, refineLabel: null });
     expect((await svc.read('settlement')).waiting).toBeUndefined();
@@ -107,11 +109,25 @@ describe("a toil project's step settings, read", () => {
   it('survive a broken file as the defaults, with the sandbox off', async () => {
     const dataDir = mkdtempSync(join(folder, 'broken-'));
     writeFileSync(taskSettingsFile(dataDir), '{ not json');
-    expect(new TaskSettingsStore(dataDir).get('card-payments')).toEqual({ sandbox: false, bare: false, old: {} });
+    expect(new TaskSettingsStore(dataDir).get('card-payments')).toEqual({ sandbox: false, bare: false, moveStarts: false, old: {} });
   });
 });
 
 describe("a toil project's step settings, saved", () => {
+  it('keep which steps go straight on, each switch alone, and refuse anything but true or false', async () => {
+    const toil = fakeToil();
+    const { svc } = service(toil);
+    expect(await svc.save('card-payments', { goOn: { plan: true } })).toMatchObject({ goOn: { plan: true, implement: false } });
+    expect(await svc.save('card-payments', { goOn: { implement: true }, refine: { approveUnseen: true } })).toMatchObject({ refine: { guide: null, approveUnseen: true }, goOn: { plan: true, implement: true } });
+    expect(toil.writes().map((c) => c.input)).toEqual([
+      { toilProject: 'card-payments', planWithImplement: true },
+      { toilProject: 'card-payments', refineApproveUnseen: true, implementWithVerify: true },
+    ]);
+    await expect(svc.save('card-payments', { goOn: { plan: 'yes' } })).rejects.toThrow(/goOn\.plan is true or false/);
+    await expect(svc.save('card-payments', { goOn: true })).rejects.toThrow(/goOn/);
+    expect(toil.writes()).toHaveLength(2);
+  });
+
   it('keep the sandbox in Toil UI and send everything else to toil as a person, then read it back', async () => {
     const toil = fakeToil();
     const { svc, kept } = service(toil);
@@ -119,21 +135,21 @@ describe("a toil project's step settings, saved", () => {
     expect(toil.writes()).toEqual([]);
     expect(kept()).toEqual({ 'card-payments': { sandbox: true } });
     expect(await svc.save('card-payments', { instructions: '  Run npm test.  ' })).toMatchObject({ sandbox: true, instructions: 'Run npm test.', instructionsAt: '2026-12-15T09:00:00.000Z' });
-    expect(await svc.save('card-payments', { refine: { guide: 'Ask about money.', withPlan: false } })).toMatchObject({ refine: { guide: 'Ask about money.', withPlan: false } });
+    expect(await svc.save('card-payments', { refine: { guide: 'Ask about money.', approveUnseen: false } })).toMatchObject({ refine: { guide: 'Ask about money.', approveUnseen: false } });
     expect(await svc.save('card-payments', { planStorage: 'item' })).toMatchObject({ planStorage: 'item', storage: 'item' });
     expect(await svc.save('card-payments', { refineLabel: 'ask-owner' })).toMatchObject({ refineLabel: 'ask-owner' });
     expect(toil.writes().map((c) => c.input)).toEqual([
       { toilProject: 'card-payments', instructions: true, text: '  Run npm test.  ' },
-      { toilProject: 'card-payments', refineGuide: true, text: 'Ask about money.', refineWithPlan: false },
+      { toilProject: 'card-payments', refineGuide: true, text: 'Ask about money.', refineApproveUnseen: false },
       { toilProject: 'card-payments', planStorage: 'item' },
       { toilProject: 'card-payments', refineLabel: 'ask-owner' },
     ]);
     for (const c of toil.writes()) expect(c.options).toMatchObject({ caller: 'toil-ui', person: expect.any(Object) });
-    expect(toil.steps()).toEqual({ planStorage: 'item', instructions: 'Run npm test.', instructionsAt: '2026-12-15T09:00:00.000Z', refine: { guide: 'Ask about money.', withPlan: false, label: 'ask-owner' } });
+    expect(toil.steps()).toEqual({ planStorage: 'item', instructions: 'Run npm test.', instructionsAt: '2026-12-15T09:00:00.000Z', refine: { guide: 'Ask about money.', approveUnseen: false, label: 'ask-owner' } });
     // Back to the defaults: toil forgets each, and the label goes back as the default's own word, since toil can't remove one.
-    expect(await svc.save('card-payments', { planStorage: null, instructions: null, refine: { guide: null, withPlan: true }, refineLabel: null })).toMatchObject({ planStorage: null, instructions: null, refine: DEFAULT_REFINE, refineLabel: 'to-refine', storage: 'repo' });
+    expect(await svc.save('card-payments', { planStorage: null, instructions: null, refine: { guide: null, approveUnseen: false }, refineLabel: null })).toMatchObject({ planStorage: null, instructions: null, refine: DEFAULT_REFINE, refineLabel: 'to-refine', storage: 'repo' });
     expect(toil.writes().slice(4).map((c) => c.input)).toEqual([
-      { toilProject: 'card-payments', instructions: true, clear: true, planStorage: 'default', refineWithPlan: true, refineLabel: 'to-refine' },
+      { toilProject: 'card-payments', instructions: true, clear: true, planStorage: 'default', refineApproveUnseen: false, refineLabel: 'to-refine' },
       { toilProject: 'card-payments', refineGuide: true, clear: true },
     ]);
   });
@@ -152,7 +168,7 @@ describe("a toil project's step settings, saved", () => {
     await expect(svc.save('card-payments', { sandbox: 'true' })).rejects.toThrow('sandbox is true or false.');
     await expect(svc.save('card-payments', { bare: 'true' })).rejects.toThrow('bare is true or false.');
     await expect(svc.save('card-payments', { planStorage: 'cloud' })).rejects.toThrow(/where plans are kept/);
-    await expect(svc.save('card-payments', { refine: { withPlan: 'no' } })).rejects.toThrow('withPlan is true or false.');
+    await expect(svc.save('card-payments', { refine: { approveUnseen: 'no' } })).rejects.toThrow('approveUnseen is true or false.');
     await expect(svc.save('card-payments', { refineLabel: 7 })).rejects.toThrow('refineLabel is text, or null for the default.');
     await expect(svc.save('../etc', { sandbox: true })).rejects.toThrow(/isn't a Toil project's name/);
     expect(toil.writes()).toEqual([]);
@@ -174,12 +190,12 @@ describe('moving the settings to toil, on a press', () => {
     const { svc, kept } = service(toil, { version: 1, projects: { 'card-payments': { sandbox: true, planStorage: 'item', instructions: 'Run make.', refine: { guide: 'Be brief.', withPlan: false }, refineLabel: 'needs-detail' } } });
     const before = await svc.read('card-payments');
     expect(toil.writes()).toEqual([]);
-    expect(before.waiting).toEqual({ planStorage: 'item', instructions: 'Run make.', guide: 'Be brief.', withPlan: false, refineLabel: 'needs-detail' });
+    expect(before.waiting).toEqual({ planStorage: 'item', instructions: 'Run make.', guide: 'Be brief.', refineLabel: 'needs-detail' });
     const after = await svc.move('card-payments');
-    expect(after).toMatchObject({ planStorage: 'item', instructions: 'Run make.', refine: { guide: 'Be brief.', withPlan: false }, refineLabel: 'needs-detail', sandbox: true });
+    expect(after).toMatchObject({ planStorage: 'item', instructions: 'Run make.', refine: { guide: 'Be brief.', approveUnseen: false }, refineLabel: 'needs-detail', sandbox: true });
     expect(after.waiting).toBeUndefined();
     expect(toil.writes().map((c) => c.input)).toEqual([
-      { toilProject: 'card-payments', instructions: true, text: 'Run make.', planStorage: 'item', refineWithPlan: false, refineLabel: 'needs-detail' },
+      { toilProject: 'card-payments', instructions: true, text: 'Run make.', planStorage: 'item', refineLabel: 'needs-detail' },
       { toilProject: 'card-payments', refineGuide: true, text: 'Be brief.' },
     ]);
     expect(kept()).toEqual({ 'card-payments': { sandbox: true } });
@@ -199,18 +215,18 @@ describe('moving the settings to toil, on a press', () => {
 describe('the pure rules', () => {
   it("read a toil project's steps from projects show, past anything that isn't their shape", () => {
     expect(stepsOf(null)).toEqual({});
-    expect(stepsOf({ toilProject: { steps: { planStorage: 'cloud', instructions: '  ', refine: { withPlan: 'no', label: 'x' } } } })).toEqual({ refine: { label: 'x' } });
+    expect(stepsOf({ toilProject: { steps: { planStorage: 'cloud', instructions: '  ', refine: { approveUnseen: 'no', withPlan: true, label: 'x' } } } })).toEqual({ refine: { label: 'x' } });
   });
 
   it('take toil first, then the old value, then the default', () => {
-    expect(waitingOf({ refine: { withPlan: true } }, { withPlan: false, planStorage: 'repo' })).toEqual({ planStorage: 'repo' });
+    expect(waitingOf({ refine: { guide: 'x' } }, { guide: 'y', planStorage: 'repo' })).toEqual({ planStorage: 'repo' });
     expect(taskFrom({}, { sandbox: false, old: {} }, 2)).toMatchObject({ planStorage: null, storage: 'item' });
   });
 
   it('send one text a call, the settings with the first', () => {
     expect(stepsCalls({}, false)).toEqual([]);
     expect(stepsCalls({ refineLabel: null }, false)).toEqual([{ input: {}, keys: ['refineLabel'] }]);
-    expect(stepsCalls({ guide: 'x', withPlan: true }, false)).toEqual([{ input: { refineGuide: true, text: 'x', refineWithPlan: true }, keys: ['guide', 'withPlan'] }]);
+    expect(stepsCalls({ guide: 'x', approveUnseen: true }, false)).toEqual([{ input: { refineGuide: true, text: 'x', refineApproveUnseen: true }, keys: ['guide'] }]);
   });
 
   it("give the sample's card-payments the instructions its toil project file holds, and the sandbox on", () => {

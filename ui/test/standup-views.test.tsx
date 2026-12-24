@@ -8,11 +8,12 @@ import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { fixtureWorklog } from '../src/fixtures/worklog.ts';
 import { standupHref } from '../src/format.ts';
+import { leadOf } from '../src/views/Standup.tsx';
 import type { WorklogApi } from '../src/worklog.ts';
 
 /**
  * The stand-up page, tight (#345): no title of its own, one Copy text button,
- * a small person beside each name, a dash for an empty row, and the Comments row
+ * one sentence first, a face beside each name, a dash for an empty row, and the Comments row
  * leading with the questions nobody has answered. Rendered on the sample team,
  * whose Jira issues carry comments, and on a sample project whose don't.
  */
@@ -31,7 +32,7 @@ async function open(toilProject = 'sample-team', { worklog = fixtureWorklog(), r
   // The report has loaded when its source line is there, or the page has said why not.
   return waitFor(
     () => {
-      const page = document.querySelector('.standup') ?? document.querySelector('[role="alert"].failure');
+      const page = document.querySelector('.standup') ?? document.querySelector('[role="alert"][data-failed]');
       if (!page) throw new Error('the stand-up has not rendered');
       if (page.classList.contains('standup')) expect(page.querySelector('[data-standup-source]') ?? page.querySelector('[role="alert"]')).toBeTruthy();
       return page as HTMLElement;
@@ -68,15 +69,30 @@ describe('the page', () => {
     expect(await screen.findByText('Copied the stand-up as text.')).toBeTruthy();
   });
 
-  it('puts a small person beside each name, and an agent gets its own shape', async () => {
+  it('leads with what is held up and which questions wait, and never claims nothing is without a sync (principle 12)', async () => {
+    const page = await open();
+    expect(page.querySelector('[data-standup-lead]')!.textContent).toBe('3 things are held up, and 2 questions wait for a reply.');
+    const { report } = await fixtureWorklog().standup('sample-team', '2026-10-12', TODAY);
+    expect(leadOf({ ...report, people: [] })).toBe('Nothing is held up.');
+    expect(leadOf({ ...report, people: [], asOf: null })).toBe('The stand-up is not read yet.');
+  });
+
+  it('says in words why something is blocked, whole', async () => {
+    const page = await open();
+    expect([...page.querySelectorAll('.standup-why')].map((e) => e.textContent).some((t) => /^waiting on review for .* working days: no approval yet from /.test(t ?? ''))).toBe(true);
+    expect([...page.querySelectorAll('.standup-why')].every((e) => !e.textContent!.includes('…'))).toBe(true);
+  });
+
+  it('puts a face beside each name, and an agent gets its own shape', async () => {
     const page = await open();
     const people = [...page.querySelectorAll('.standup-person')];
     expect(people.length).toBeGreaterThanOrEqual(9);
-    expect(people.every((li) => li.querySelector('svg.person-glyph'))).toBe(true);
+    expect(people.every((li) => li.querySelector('.standup-name .avatar'))).toBe(true);
     const copilot = person(page, 'Copilot');
     expect(copilot.querySelector('svg.person-glyph')!.getAttribute('data-glyph')).toBe('agent');
     expect(copilot.textContent).toContain('(agent)');
-    expect(person(page, 'A. Chen').querySelector('svg.person-glyph')!.getAttribute('data-glyph')).toBe('person');
+    expect(person(page, 'A. Chen').querySelector('.avatar')!.textContent).toBe('AC');
+    expect(person(page, 'A. Chen').querySelector('svg.person-glyph')).toBeNull();
   });
 
   it('leaves an empty row out, since a dash means not read yet, and one line for a person with nothing (#657)', async () => {
@@ -187,7 +203,7 @@ describe('the days', () => {
 
   it('say so when there is no worklog', async () => {
     await open('sample-team', { worklog: null });
-    expect(screen.getByRole('alert').textContent).toBe('This Toil UI keeps no worklog, so it has no stand-up to fold from one.');
+    expect(screen.getByRole('alert').textContent).toContain('This Toil UI keeps no worklog, so there is no stand-up to show.');
   });
 });
 

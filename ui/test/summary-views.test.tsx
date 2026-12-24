@@ -57,8 +57,8 @@ describe('the answer first', () => {
     window.location.hash = '#/';
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview />);
     const card = (await screen.findByRole('link', { name: 'settlement' })).closest('li')!;
-    // The rows read their Toil projects one after another, so the figure arrives after the link does.
-    await waitFor(() => expect(card.textContent).toContain('2 working days and 15 of 16 points left'));
+    // The cards read their Toil projects one after another, so the figure arrives after the link does.
+    await waitFor(() => expect(card.textContent).toContain('15 of 16 points left, 2 working days'));
     cleanup();
     const region = await open('settlement', false);
     expect(region.querySelector('[data-answer]')!.textContent).toContain('15 of 16 points are left, and 2 working days remain.');
@@ -197,14 +197,14 @@ describe('the stand-up on the Summary', () => {
     // Each person is one line of counts; the items themselves are on the full stand-up (#657).
     for (const c of card.querySelectorAll('[data-standup-counts]')) expect(c.textContent).toMatch(/^\d+ (done|in progress|blocked|questions? waiting)( · \d+ (done|in progress|blocked|questions? waiting))*$/);
     expect(card.querySelector('.standup-chip')).toBeNull();
-    // A name stays on one line; an account after it is a muted suffix with the whole text on hover, never part of the name.
+    // An account nobody is matched to says so under its name, whole, and is never part of the name.
     for (const n of card.querySelectorAll('.sum-person__name')) expect(n.textContent).not.toContain('(');
-    for (const a of card.querySelectorAll('.sum-person__account')) expect(a.closest('.sum-person')!.getAttribute('title')).toContain(a.textContent!);
+    for (const a of card.querySelectorAll('.sum-person__account')) expect(a.textContent).toMatch(/^Not matched to a person: /);
     expect(card.querySelector('[data-standup-more]')).toBeNull();
     expect(within(card).getByRole('link', { name: 'Open the full stand-up' }).getAttribute('href')).toBe('#/project/card-payments/standup');
     // Under the answer and the needs-attention cards, behind Stand-up and charts, and before the full briefing's fold.
     expect(card.closest('[data-more]')).not.toBeNull();
-    const order = [...region.children].map((c) => (c.matches('[data-more]') ? 'more' : c.matches('[data-full-briefing]') ? 'full' : ''));
+    const order = [...region.querySelector('[data-folds]')!.children].map((c) => (c.matches('[data-more]') ? 'more' : c.matches('[data-full-briefing]') ? 'full' : ''));
     expect(order.indexOf('more')).toBeGreaterThan(-1);
     expect(order.indexOf('more')).toBeLessThan(order.indexOf('full'));
   });

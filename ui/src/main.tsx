@@ -8,6 +8,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SampleApp } from './sample-app.tsx';
+// Last, after every component's own styles: at equal weight the later rule wins, and the shared look (depth.css) is meant to.
 import './app.css';
 import './views.css';
 

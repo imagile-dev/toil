@@ -249,7 +249,8 @@ describe('the archive in Settings, Toil projects', () => {
     expect(notice()).toContain('Archived settlement.');
     await user.click(await screen.findByText('Archived (2)'));
     await user.click(screen.getByRole('button', { name: 'Unarchive settlement' }));
-    await waitFor(() => expect(config.runs.at(-1)).toEqual({ command: 'projects unarchive', input: { toilProject: 'settlement' } }));
+    // Its card reads its tools and people again once it is back, so this isn't the last thing run.
+    await waitFor(() => expect(config.runs).toContainEqual({ command: 'projects unarchive', input: { toilProject: 'settlement' } }));
     await screen.findByRole('article', { name: 'settlement' });
   });
 });

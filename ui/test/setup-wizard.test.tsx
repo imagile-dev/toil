@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
@@ -77,7 +77,7 @@ const why = () => document.querySelector('[data-setup-why]')?.textContent ?? nul
 const notNow = () => userEvent.click(screen.getByRole('radio', { name: /^Not now/ }));
 const laterTools = () => userEvent.click(screen.getByRole('checkbox', { name: /add tools later/ }));
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
-const progress = () => screen.getByText(/^Step \d of 7/).textContent;
+const progress = () => screen.getByText(/^Step \d of \d/).textContent;
 const passwordFields = () => document.querySelectorAll('input[type="password"]').length;
 
 describe('the setup wizard', () => {
@@ -93,7 +93,11 @@ describe('the setup wizard', () => {
   it('welcomes in plain words and promises nothing changes without you', async () => {
     await open(emptyMachine().config);
     expect(progress()).toContain('Step 1 of 7');
-    expect(document.querySelector('[data-setup-promise]')!.textContent).toBe('Toil UI changes your tools only when you press a button. A link you make allows that; Make read only turns it off at any time.');
+    expect(document.querySelector('[data-setup-promise]')!.textContent).toBe('Toil UI changes your tools only when you press a button. A link you make allows that, and a switch turns it off at any time.');
+    // Three pictures say what setup does, in order, and a screen reader hears the words alone.
+    const steps = within(screen.getByRole('list', { name: 'What setup does' })).getAllByRole('listitem');
+    expect(steps.map((s) => s.querySelector('.welcome__name')!.lastChild!.textContent)).toEqual(['Link your tools', 'Make a Toil project', 'See your work']);
+    expect(steps.every((s) => s.querySelector('.welcome__picture')!.getAttribute('aria-hidden') === 'true')).toBe(true);
     // Principle 2 (#697): the first page says a link allows changes and names the switch; the link step shows the switch itself.
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
@@ -109,7 +113,7 @@ describe('the setup wizard', () => {
     await notNow();
     await press('Next');
     await screen.findByRole('heading', { level: 1, name: 'Which tools do you use?' });
-    const boxes = screen.getAllByRole('checkbox').map((b) => b.getAttribute('data-setup-tool'));
+    const boxes = screen.getAllByRole('checkbox').map((b) => b.closest('[data-setup-tool]')?.getAttribute('data-setup-tool'));
     expect(boxes.slice(0, 4)).toEqual(['github', 'jira', 'ado', 'bitbucket']);
     expect(document.querySelector('[data-setup-more] summary')!.textContent).toBe('More tools (2)');
   });
@@ -163,9 +167,35 @@ describe('the setup wizard', () => {
       await toProjectStep(config);
       expect((await screen.findByText('Reads Jira project PAY.')).getAttribute('data-jira-named')).toBe('');
       expect(document.querySelector('[data-setup-jira-key]')).toBeNull();
-      await userEvent.click(screen.getByRole('button', { name: 'Link Jira to payments' }));
+      // A Toil project is picked, so what holds Next up is the link, and the hint says that.
+      expect(nextButton().disabled).toBe(true);
+      expect(why()).toBe('Link the tools to it first.');
+      await userEvent.click(screen.getByRole('button', { name: 'Link Jira' }));
       await screen.findByText(/Jira linked to payments/);
+      expect(nextButton().disabled).toBe(false);
       expect(links(calls)).toEqual([{ toilProject: 'payments', area: 'jira', connection: 'corp-jira' }]);
+    });
+
+    it('names several tools under one short button, moves the bar on for each, and lets Next work where nothing can be saved', async () => {
+      const ado = { name: 'corp-ado', area: 'ado', isDefault: true, host: 'ado.imagile.dev', writes: false, values: { baseUrl: 'file', pat: 'store' }, definedIn: 'file' };
+      const config = { ...emptyMachine([jira, ado], { show: { jira: { project: 'PAY' } } }).config, disabled: 'this is the preview.' };
+      await open(config);
+      await press('Start');
+      await notNow();
+      await press('Next');
+      await screen.findByRole('checkbox', { name: /Jira/ });
+      await press('Next');
+      const bar = () => document.querySelector<HTMLProgressElement>('.setup__bar')!.value;
+      const at = bar();
+      expect(progress()).toContain('Step 4 of 7');
+      await press('Next');
+      expect(progress()).toContain('Step 4 of 7');
+      expect(bar()).toBeCloseTo(at + 0.5);
+      await press('Next');
+      await heading('Your Toil project');
+      expect(screen.getByRole('button', { name: 'Link 2 tools' })).toBeTruthy();
+      expect(within(screen.getByRole('list', { name: 'The tools to link to payments' })).getAllByRole('listitem')).toHaveLength(2);
+      expect(nextButton().disabled).toBe(false);
     });
 
     it('says a per-repository map reads a project per repository, with no field and no warning', async () => {
@@ -180,7 +210,7 @@ describe('the setup wizard', () => {
       const { config, calls } = emptyMachine([jira], { show: { jira: {} } });
       await toProjectStep(config);
       const field = (await waitFor(() => document.querySelector('[data-setup-jira-key]')!)) as HTMLElement;
-      const link = screen.getByRole('button', { name: 'Link Jira to payments' });
+      const link = screen.getByRole('button', { name: 'Link Jira' });
       expect(field.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       await userEvent.type(screen.getByLabelText(/^Jira project key/), 'PAY');
       await userEvent.click(link);
@@ -191,7 +221,7 @@ describe('the setup wizard', () => {
     it('shows no field and sends no key when what it names could not be read (unknown is not none)', async () => {
       const { config, calls } = emptyMachine([jira], { show: 'fails' });
       await toProjectStep(config);
-      await userEvent.click(screen.getByRole('button', { name: 'Link Jira to payments' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Link Jira' }));
       await screen.findByText(/Jira linked to payments/);
       expect(document.querySelector('[data-setup-jira-key]')).toBeNull();
       expect(document.querySelector('[data-jira-named]')).toBeNull();
@@ -214,10 +244,10 @@ describe('the setup wizard', () => {
     await press('Next');
 
     await screen.findByRole('heading', { level: 1, name: 'Link GitHub' });
-    expect(progress()).toContain('Step 4 of 7');
+    expect(progress()).toContain('Step 4 of 6');
     // GitHub.com is the selected radio, so there is no address to type.
     expect((screen.getByRole('radio', { name: /^GitHub.com/ }) as HTMLInputElement).checked).toBe(true);
-    await userEvent.type(screen.getByLabelText(/^token/), SECRET);
+    await userEvent.type(screen.getByLabelText(/^Access token/), SECRET);
     await userEvent.click(screen.getByRole('button', { name: 'Save connection' }));
     await waitFor(() => expect(document.querySelector('[data-setup-linked="github"]')).not.toBeNull());
 
@@ -232,7 +262,7 @@ describe('the setup wizard', () => {
     const linked = document.querySelector('[data-setup-linked]')!;
     expect(linked.textContent).toMatch(/Saved as github\./);
     expect(linked.textContent).toMatch(/Changes are allowed through this link\./);
-    expect(linked.textContent).toMatch(/every change still waits for your press/);
+    expect(linked.textContent).toMatch(/Every change still waits for your press/);
     expect(linked.querySelector('[data-writes-switch="github"]')!.getAttribute('data-writes')).toBe('on');
     expect(screen.getByRole('button', { name: 'Make read only' })).toBeTruthy();
 
@@ -246,22 +276,21 @@ describe('the setup wizard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create this Toil project' }));
     await screen.findByText(/payments was created\. GitHub linked to payments\./);
     await waitFor(() => expect(nextButton().disabled).toBe(false));
-    expect(nextButton().textContent).toBe('Next: Fields');
+    // Jira isn't linked, so there are no Jira fields to name: that step is left out, of the count too.
+    expect(nextButton().textContent).toBe('Next: All set');
+    expect(progress()).toContain('Step 5 of 6');
     expect(calls.find((c) => c.command === 'projects init')!.input).toEqual({ name: 'payments' });
     expect(calls.find((c) => c.command === 'projects link')!.input).toEqual({ toilProject: 'payments', area: 'github', connection: 'github' });
 
     await press('Next');
-    // Jira isn't linked, so the optional field step has nothing to read or decide.
-    await screen.findByRole('heading', { level: 1, name: 'Let toil learn your Jira fields (optional)' });
-    expect(document.querySelector('[data-find-none]')!.textContent).toMatch(/Jira isn't linked/);
-    await press('Next');
-
     await screen.findByRole('heading', { level: 1, name: 'All set' });
     const summary = screen.getByRole('list', { name: 'What was set up' });
     expect(summary.textContent).toContain('GitHub (github), changes allowed');
-    expect(document.querySelector('[data-setup-done-writes]')!.textContent).toMatch(/Nothing in your tools was changed\. Where changes are allowed, each one still waits for your press, and Make read only/);
+    expect(document.querySelector('[data-setup-done-writes]')!.textContent).toMatch(/Nothing in your tools was changed\. Where changes are allowed, each one still waits for your press\./);
     expect(summary.textContent).toContain('Toil project: payments');
-    expect(summary.textContent).toContain('No AI agent, which is fine');
+    // What was put off is one line, each with the way back to it.
+    expect([...document.querySelectorAll('[data-setup-still] button')].map((b) => b.textContent)).toEqual(['Set up an AI agent']);
+    expect(document.querySelector('[data-setup-finish]')!.textContent).toBe('Open your Toil projects');
     await press('Sync now');
     expect(synced).toBe(1);
     expect(document.body.textContent).not.toContain(SECRET);
@@ -279,7 +308,7 @@ describe('the setup wizard', () => {
     await screen.findByRole('heading', { level: 1, name: 'Link GitHub' });
     // Before Save, the form says what the link will be allowed to do.
     expect(document.body.textContent).toMatch(/Changes to GitHub are allowed once the link is saved/);
-    await userEvent.type(screen.getByLabelText(/^token/), SECRET);
+    await userEvent.type(screen.getByLabelText(/^Access token/), SECRET);
     await userEvent.click(screen.getByRole('button', { name: 'Save connection' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Make read only' }));
     await waitFor(() => expect(document.querySelector('[data-writes-switch="github"]')!.getAttribute('data-writes')).toBe('off'));
@@ -295,8 +324,6 @@ describe('the setup wizard', () => {
     await press('Next');
     await screen.findByRole('heading', { level: 1, name: 'Your Toil project' });
     await notNow();
-    await press('Next');
-    await screen.findByRole('heading', { level: 1, name: 'Let toil learn your Jira fields (optional)' });
     await press('Next');
     await screen.findByRole('heading', { level: 1, name: 'All set' });
     expect(screen.getByRole('list', { name: 'What was set up' }).textContent).toContain('GitHub (github), read only');
@@ -314,17 +341,21 @@ describe('the setup wizard', () => {
     expect(nextButton().textContent).toBe('Next: Toil project');
     await press('Next');
     await screen.findByRole('heading', { level: 1, name: 'Your Toil project' });
-    expect(progress()).toContain('Step 5 of 7');
+    // With no tool to link and no Jira fields to name, neither step is there to count.
+    expect(progress()).toContain('Step 4 of 5');
     await notNow();
     await press('Next');
-    await screen.findByRole('heading', { level: 1, name: 'Let toil learn your Jira fields (optional)' });
+    await screen.findByRole('heading', { level: 1, name: 'All set' });
+    expect(progress()).toContain('Step 5 of 5');
+    expect(screen.queryByRole('list', { name: 'What was set up' })).toBeNull();
+    expect([...document.querySelectorAll('[data-setup-still] button')].map((b) => b.textContent)).toEqual(['Link a tool', 'Make a Toil project', 'Set up an AI agent']);
+    // Each goes to its own step, and the AI agent's comes back here.
+    await press('Set up an AI agent');
+    await screen.findByRole('heading', { level: 1, name: 'An AI agent (optional)' });
     await press('Next');
     await screen.findByRole('heading', { level: 1, name: 'All set' });
-    expect(screen.getByRole('list', { name: 'What was set up' }).textContent).toContain('No new tool links');
-    expect(screen.getByRole('list', { name: 'What was set up' }).textContent).toContain('No AI agent, which is fine');
     await press('Back');
-    await screen.findByRole('heading', { level: 1, name: 'Let toil learn your Jira fields (optional)' });
-    await press('Back');
+    await screen.findByRole('heading', { level: 1, name: 'Your Toil project' });
     await press('Back');
     await screen.findByRole('heading', { level: 1, name: 'Which tools do you use?' });
     expect((screen.getByRole('checkbox', { name: /add tools later/ }) as HTMLInputElement).checked).toBe(true);
@@ -340,7 +371,7 @@ describe('the setup wizard', () => {
     await heading('An AI agent (optional)');
     expect(nextButton().disabled).toBe(true);
     expect(nextButton().textContent).toBe('Next: Tools');
-    expect(why()).toBe('Choose an AI agent, or Not now, first.');
+    expect(why()).toBe('Pick one, or Not now.');
     expect(nextButton().getAttribute('aria-describedby')).toBe('setup-next-why');
     expect(screen.queryByRole('button', { name: /Skip/ })).toBeNull();
     await notNow();
@@ -349,7 +380,7 @@ describe('the setup wizard', () => {
     await press('Next');
     await heading('Which tools do you use?');
     expect(nextButton().disabled).toBe(true);
-    expect(why()).toMatch(/Tick a tool, or choose I'll add tools later/);
+    expect(why()).toBe('Pick a tool, or add them later.');
     await userEvent.click(screen.getByRole('checkbox', { name: /GitHub/ }));
     expect(nextButton().disabled).toBe(false);
     await userEvent.click(screen.getByRole('checkbox', { name: /GitHub/ }));
@@ -358,13 +389,13 @@ describe('the setup wizard', () => {
     await press('Next');
     await heading('Link GitHub');
     expect(nextButton().disabled).toBe(true);
-    expect(why()).toMatch(/Save the connection/);
+    expect(why()).toBe('Save the link, or use one you have.');
     await press('Back');
     await laterTools();
     await press('Next');
     await heading('Your Toil project');
     expect(nextButton().disabled).toBe(true);
-    expect(why()).toMatch(/Choose a Toil project, create one, or choose Not now/);
+    expect(why()).toBe('Pick one, create one, or Not now.');
     await notNow();
     expect(nextButton().disabled).toBe(false);
     expect(screen.queryByRole('button', { name: /Skip/ })).toBeNull();
@@ -386,7 +417,7 @@ describe('the setup wizard', () => {
     await heading('Let toil learn your Jira fields (optional)');
     expect(nextButton().disabled).toBe(true);
     expect(nextButton().textContent).toBe('Next: All set');
-    expect(why()).toBe('Name the fields, or choose Not now, first.');
+    expect(why()).toBe('Name them, or Not now.');
     await userEvent.click(screen.getByRole('radio', { name: /^Not now/ }));
     expect(nextButton().disabled).toBe(false);
     await press('Next');
@@ -421,7 +452,7 @@ describe('the setup wizard', () => {
     await press('Next');
     await heading('Which tools do you use?');
     await waitFor(() => expect((screen.getByRole('checkbox', { name: /Jira/ }) as HTMLInputElement).checked).toBe(true));
-    expect(screen.getByText(/Already linked: corp-jira/)).toBeTruthy();
+    expect(screen.getByText(/Linked: corp-jira/)).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: /GitHub/ }) as HTMLInputElement).checked).toBe(false);
     expect(nextButton().disabled).toBe(false);
   });
@@ -440,7 +471,7 @@ describe('the setup wizard', () => {
     expect(document.querySelector('[data-setup-terminal]')).toBeNull();
     await userEvent.click(screen.getByRole('radio', { name: 'Data Center' }));
     await userEvent.type(screen.getByLabelText(/^Address/), 'https://jira.imagile.dev');
-    await userEvent.type(screen.getByLabelText(/^apiToken/), SECRET);
+    await userEvent.type(screen.getByLabelText(/^API token/), SECRET);
     await userEvent.click(screen.getByRole('button', { name: 'Save connection' }));
     await screen.findByText('That name is taken.');
     expect(screen.getByRole('alert').textContent).toContain('Pick another.');
@@ -466,8 +497,7 @@ describe('the setup wizard', () => {
     expect(passwordFields()).toBe(0);
     await notNow();
     await press('Next');
-    expect(passwordFields()).toBe(0);
-    await press('Next');
+    await heading('All set');
     expect(passwordFields()).toBe(0);
   });
 
@@ -513,8 +543,7 @@ describe('the setup wizard', () => {
     expect(await check()).toEqual([]);
     await notNow();
     await press('Next');
-    expect(await check()).toEqual([]);
-    await press('Next');
+    await heading('All set');
     expect(await check()).toEqual([]);
   }, 30_000);
 });

@@ -1,0 +1,114 @@
+---
+// "On this page" (#697): wraps a page's text and, from five sections up, lists
+// its own h2s beside it. Beside the text from 1200px, where the list stays in
+// view and marks the section being read; above it as a closed <details> on
+// anything narrower. The list is read from the rendered text, so a heading is
+// listed by existing, and without JavaScript it is plain links with no mark.
+// A table of contents nobody has to remember to update, or sign off.
+import { CONTENTS_FROM, keepFlagsWhole, sectionsOf } from '../lib/doc-page.mjs';
+
+interface Props {
+  /** False for a page that is already a list of links (the docs index). */
+  contents?: boolean;
+}
+
+const { contents = true } = Astro.props;
+// Rendered to see whether there is anything in it: a slot filled by a condition that came out false still counts as filled.
+const aside = Astro.slots.has('aside') ? (await Astro.slots.render('aside')).trim() : '';
+const html = keepFlagsWhole(await Astro.slots.render('default'));
+const sections = contents ? sectionsOf(html) : [];
+const listed = sections.length >= CONTENTS_FROM;
+---
+
+<div class:list={['otp', { 'otp--aside': aside, 'otp--listed': listed }]}>
+  {listed && (
+    <details class="otp__fold">
+      <summary>On this page <span class="otp__count">{sections.length} sections</span></summary>
+      <nav aria-label="On this page">
+        <ul>{sections.map((s) => <li><a href={`#${s.id}`}>{s.text}</a></li>)}</ul>
+      </nav>
+    </details>
+  )}
+  {aside && <div class="otp__aside" set:html={aside} />}
+  <div class="otp__text" set:html={html} />
+  {listed && (
+    <nav class="otp__side" aria-labelledby="on-this-page" data-on-this-page>
+      <p id="on-this-page" class="otp__title">On this page</p>
+      <ul>{sections.map((s) => <li><a href={`#${s.id}`}>{s.text}</a></li>)}</ul>
+    </nav>
+  )}
+</div>
+
+<style>
+  .otp { display: grid; gap: var(--space-lg); align-items: start; }
+  .otp > * { min-width: 0; }
+  .otp__side { display: none; }
+
+  .otp__fold { border: 1px solid var(--color-edge); border-radius: var(--radius-md); background: var(--color-surface); }
+  .otp__fold summary { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; padding: 0 var(--space-sm); cursor: pointer; font-family: var(--font-action); font-weight: 500; list-style: none; }
+  .otp__fold summary::-webkit-details-marker { display: none; }
+  .otp__fold summary::after { content: ''; width: 0.5rem; height: 0.5rem; margin-left: auto; border: solid var(--color-muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+  .otp__fold[open] summary::after { transform: translateY(2px) rotate(225deg); }
+  .otp__count { color: var(--color-faint); font-family: var(--font-body); font-weight: 400; font-size: var(--text-sm); }
+  .otp__fold ul { padding: 0 var(--space-sm) var(--space-2xs); }
+  .otp__fold li { border-top: 1px solid var(--color-line); }
+  .otp__fold a { display: flex; align-items: center; min-height: 44px; padding-block: 0.4rem; color: var(--color-accent); line-height: var(--leading-snug); }
+
+  @media (min-width: 640px) {
+    .otp__fold ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-md); }
+  }
+
+  @media (min-width: 900px) {
+    .otp--aside { grid-template-columns: 16rem minmax(0, 1fr); }
+    .otp--aside > .otp__fold { grid-column: 1 / -1; }
+    .otp__aside { position: sticky; top: 88px; }
+  }
+
+  @media (min-width: 1200px) {
+    .otp__fold { display: none; }
+    .otp--listed { grid-template-columns: minmax(0, 1fr) 13rem; }
+    .otp--aside.otp--listed { grid-template-columns: 16rem minmax(0, 1fr) 13rem; }
+    .otp__side { display: block; position: sticky; top: 88px; max-height: calc(100vh - 112px); overflow-y: auto; font-size: var(--text-sm); }
+    .otp__title { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-faint); padding: 0 0.6rem 0.5rem; }
+    .otp__side a { display: block; padding: 0.3rem 0.6rem; border-radius: var(--radius-sm); color: var(--color-muted); line-height: var(--leading-snug); }
+    .otp__side a:hover { color: var(--color-ink); }
+    .otp__side a:focus-visible { outline-offset: -2px; }
+    /* Where you are: a whole soft fill, and it changes at once, since nothing on a reading page moves. */
+    .otp__side a[aria-current] { color: var(--color-accent); background: var(--color-accent-soft); }
+  }
+</style>
+
+<script>
+  // Marks the section being read: the last heading above the line where a
+  // clicked one comes to rest, or the last of all at the foot of the page.
+  const side = document.querySelector<HTMLElement>('[data-on-this-page]');
+  const links = [...(side?.querySelectorAll<HTMLAnchorElement>('a') ?? [])];
+  const stops = links.flatMap((link) => {
+    const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    return heading ? [{ link, heading }] : [];
+  });
+  if (side && stops.length > 0) {
+    let waiting = false;
+    let current: HTMLAnchorElement | undefined;
+    const mark = () => {
+      waiting = false;
+      const foot = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const at = foot ? stops.at(-1) : stops.filter((s) => s.heading.getBoundingClientRect().top <= 120).at(-1);
+      if (at?.link === current) return;
+      current?.removeAttribute('aria-current');
+      current = at?.link;
+      current?.setAttribute('aria-current', 'location');
+      // A long list follows along inside its own box; the page never scrolls for it.
+      if (!current) side.scrollTop = 0;
+      else if (current.offsetTop < side.scrollTop || current.offsetTop + current.offsetHeight > side.scrollTop + side.clientHeight) side.scrollTop = current.offsetTop - side.clientHeight / 2;
+    };
+    const soon = () => {
+      if (waiting) return;
+      waiting = true;
+      requestAnimationFrame(mark);
+    };
+    window.addEventListener('scroll', soon, { passive: true });
+    window.addEventListener('resize', soon, { passive: true });
+    mark();
+  }
+</script>

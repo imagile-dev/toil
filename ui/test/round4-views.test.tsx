@@ -12,12 +12,7 @@ describe("an item's possible duplicates (#657, round 4)", () => {
   it('fold to one line with their count, and open to the list', async () => {
     await open(item('card-payments', 'corp-jira:PAY-103'));
     const panel = await waitFor(() => screen.getByRole('region', { name: /possible duplicate/i }));
-    const fold = panel.querySelector<HTMLDetailsElement>('details[data-duplicates]');
-    if (!fold) {
-      // No duplicates: the heading and the sentence that says so, with nothing to open.
-      expect(panel.textContent).toContain('None in card-payments');
-      return;
-    }
+    const fold = panel.querySelector<HTMLDetailsElement>('details[data-duplicates]')!;
     expect(fold.open).toBe(false);
     const summary = fold.querySelector('summary')!;
     // The chevron alone says it opens (#657): no "· Show" beside it.
@@ -40,10 +35,10 @@ describe('a running assignment (#657, round 4)', () => {
     await open('#/project/card-payments/board?agent=sample-working-0001', { assignments: fixtureAssignments({ delay: 0 }) });
     await waitFor(() => expect(document.querySelector('[data-assignment-live]')).not.toBeNull(), { timeout: 4000 });
     expect(document.querySelector('.assign-record')).toBeNull();
-    expect(document.querySelector('.assign-transcript')).toBeNull();
+    expect(document.querySelector('[data-agent-did]')).toBeNull();
     // A finished one keeps both as disclosures.
     cleanupView();
     await open('#/project/card-payments/board?agent=sample-needsyou-0002', { assignments: fixtureAssignments({ delay: 0 }) });
-    await waitFor(() => expect(document.querySelector('.assign-transcript')).not.toBeNull(), { timeout: 4000 });
+    await waitFor(() => expect(document.querySelector('[data-agent-did]')).not.toBeNull(), { timeout: 4000 });
   });
 });

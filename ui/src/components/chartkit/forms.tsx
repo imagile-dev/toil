@@ -68,7 +68,16 @@ export function rowLabelSpace(longest: number): { left: number; fits: number } {
   const left = Math.min(220, Math.max(132, Math.ceil(longest * ROW_CHAR) + 12));
   return { left, fits: Math.floor((left - 12) / ROW_CHAR) };
 }
-const colLabel = (v: { label: string; short?: string | undefined }) => v.short ?? v.label;
+/** A week's number means nothing at a glance, so an axis names it by its Monday, "13 Jul", as the days-in-progress charts do. */
+export function weekStart(label: string): string | null {
+  const m = /^(\d{4})-W(\d{2})$/.exec(label);
+  if (!m) return null;
+  // The fourth of January is always in week 1.
+  const jan4 = new Date(Date.UTC(Number(m[1]), 0, 4));
+  const monday = new Date(jan4.getTime() + (7 * (Number(m[2]) - 1) - ((jan4.getUTCDay() + 6) % 7)) * 86_400_000);
+  return monday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+const colLabel = (v: { label: string; short?: string | undefined }) => v.short ?? weekStart(v.label) ?? v.label;
 const modeTicks = (mode: ChartMode, max: number) => (mode === 'share' ? [0, 0.25, 0.5, 0.75, 1] : niceTicks(max));
 const tickLabel = (mode: ChartMode, t: number) => (mode === 'share' ? percent(t) : num(t));
 

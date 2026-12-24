@@ -105,10 +105,12 @@ describe('the filter bar on the Board', () => {
     const ins = await sample();
     open(`${TEAM}/command-center`);
     await until('[data-filter-bar]');
-    const total = Number(/of (\d+)/.exec(document.querySelector('[aria-live]')!.textContent!)![1]);
+    // The count adds up to every item the filters keep: not started, started and done.
+    const counted = () => (document.querySelector('[data-backlog-toolbar]')!.firstElementChild!.textContent!.match(/\d+(?= (?:not started|started|done))/g) ?? []).reduce((n, f) => n + Number(f), 0);
+    const total = counted();
     await go(`${TEAM}/command-center?release=2.4`);
-    await waitFor(() => expect(Number(/of (\d+)/.exec(document.querySelector('[aria-live]')!.textContent!)![1])).toBeLessThan(total));
-    expect(Number(/of (\d+)/.exec(document.querySelector('[aria-live]')!.textContent!)![1])).toBe(ins.narrow([{ dimension: 'release', op: '=', values: ['2.4'] }]).items.length);
+    await waitFor(() => expect(counted()).toBeLessThan(total));
+    expect(counted()).toBe(ins.narrow([{ dimension: 'release', op: '=', values: ['2.4'] }]).items.length);
   });
 });
 

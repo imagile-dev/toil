@@ -367,7 +367,7 @@ toil jira api PUT /rest/api/2/issue/ABC-123/watchers --body-file user.json --con
 Prefer a wrapped command when one exists: it knows the endpoint's paging, custom
 fields and quirks, and `jira api` doesn't.
 
-## Large fields via --input-file
+## Large fields via `--input-file`
 
 `issue create` and `issue update` take `--input-file <path>` (`-` reads stdin on the
 CLI) describing the issue as `{ project, issueType, fields: { ... } }`.

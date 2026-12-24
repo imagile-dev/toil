@@ -1,10 +1,10 @@
 /**
  * What the sample keeps of a change a person applied (#709's follow-up): the
  * sample has no tracker, so the fields a proposal writes are kept here, by
- * Toil project and Jira key, and laid over the item as the sample last read it.
- * The fixture `execute()` answers the proposal's own `jira issue update` with
+ * Toil project and the item's key, and laid over the item as the sample last read it.
+ * The fixture `execute()` answers the proposal's own `jira issue update` or `github issue update` with
  * them (a sample write, said so in `meta.warnings`) and lays them over every
- * Jira search it answers afterwards, so the item's text, its Ready check, its
+ * read of those items it answers afterwards, so the item's text, its Ready check, its
  * ticket rules and the Backlog all read the rewrite, the way the funnel's
  * labels show what was written until the next sync (src/labelled.ts). Kept for
  * the life of the page (or of `toil-ui --sample`), outside React, and never
@@ -23,7 +23,7 @@ import type { RuleVerdict } from '../rules.ts';
 /** The custom fields the sample's Jira registers, by name, for a `--field Name=value` that names one. */
 const FIELD_IDS: Record<string, string> = { 'story points': 'customfield_10016', sprint: 'customfield_10020' };
 
-/** Toil project, then Jira key, then each field written (`description`, `summary` or a custom field's id) and its text. */
+/** Toil project, then the item's key (`owner/repo#n` on GitHub), then each field written (`description`, `body` or a custom field's id) and its text. */
 const written = new Map<string, Map<string, Record<string, unknown>>>();
 /** Toil project, then item id and text revision, then the verdicts a rewrite's check gave that text. */
 const checked = new Map<string, Map<string, RuleVerdict[]>>();
@@ -73,33 +73,52 @@ function fieldsOf(input: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-/** Whether the sample keeps this call as a write: a proposal's `jira issue update` that names its Toil project, key and a field. */
+/** The key and fields a call writes, for the two commands the sample keeps; null for any other. */
+function writeOf(command: string, input: Record<string, unknown>): { key: string; fields: Record<string, unknown> } | null {
+  if (command === 'jira issue update' && typeof input.key === 'string') return { key: input.key, fields: fieldsOf(input) };
+  if (command === 'github issue update' && typeof input.owner === 'string' && typeof input.repo === 'string') {
+    const text = Object.fromEntries((['title', 'body'] as const).filter((k) => typeof input[k] === 'string').map((k) => [k, input[k]]));
+    return { key: `${input.owner}/${input.repo}#${String(input.number)}`, fields: text };
+  }
+  return null;
+}
+
+/** Whether the sample keeps this call as a write: a proposal's update of a Jira or GitHub issue that names its Toil project, item and a field. */
 export function keepsAsSampleWrite(command: string, input: Record<string, unknown>): boolean {
-  return command === 'jira issue update' && typeof input.toilProject === 'string' && typeof input.key === 'string' && Object.keys(fieldsOf(input)).length > 0;
+  const w = writeOf(command, input);
+  return w !== null && typeof input.toilProject === 'string' && Object.keys(w.fields).length > 0;
 }
 
 /**
- * The sample's answer to a write it can keep: a proposal's `jira issue update`, kept and answered as Jira's own
- * command answers (`{ updated: key }`), with a `SAMPLE_WRITE` warning saying nothing left this computer. Null for any
+ * The sample's answer to a write it can keep: a proposal's update, kept and answered as Jira's own command
+ * answers (`{ updated: key }`), with a `SAMPLE_WRITE` warning saying nothing left this computer. Null for any
  * other call, which the fixture answers as it always has.
  */
 export function sampleWrite(command: string, input: Record<string, unknown>, toilVersion: string): Envelope | null {
   if (!keepsAsSampleWrite(command, input)) return null;
   const toilProject = input.toilProject as string;
-  const key = input.key as string;
+  const { key, fields } = writeOf(command, input)!;
   const mine = written.get(toilProject) ?? new Map<string, Record<string, unknown>>();
-  mine.set(key, { ...(mine.get(key) ?? {}), ...fieldsOf(input) });
+  mine.set(key, { ...(mine.get(key) ?? {}), ...fields });
   written.set(toilProject, mine);
   bump();
   return { ok: true, data: { updated: key }, error: null, meta: { command, durationMs: 0, version: toilVersion, contractVersion: 1, warnings: [{ code: 'SAMPLE_WRITE', message: SAMPLE_WRITE_NOTE }] } } as Envelope;
 }
 
-/** A Jira search's data with what the sample kept laid over each issue it names; the same object when nothing was kept. */
+/** A Jira search's or GitHub read's data with what the sample kept laid over each issue it names; the same object when nothing was kept. */
 export function withSampleWrites(toilProject: unknown, data: unknown): unknown {
   const mine = typeof toilProject === 'string' ? written.get(toilProject) : undefined;
   if (!mine?.size || typeof data !== 'object' || data === null || !Array.isArray((data as { issues?: unknown }).issues)) return data;
-  const d = data as { issues: Array<{ key?: unknown; fields?: Record<string, unknown> }> };
-  return { ...d, issues: d.issues.map((i) => (typeof i.key === 'string' && mine.has(i.key) ? { ...i, fields: { ...(i.fields ?? {}), ...mine.get(i.key) } } : i)) };
+  const d = data as { issues: Array<{ key?: unknown; html_url?: unknown; fields?: Record<string, unknown> }> };
+  return {
+    ...d,
+    issues: d.issues.map((i) => {
+      // A GitHub issue holds its text itself; its key is in its address.
+      const gh = typeof i.html_url === 'string' ? /\/([^/]+\/[^/]+)\/issues\/(\d+)$/.exec(i.html_url) : null;
+      if (gh) return { ...i, ...mine.get(`${gh[1]}#${gh[2]}`) };
+      return typeof i.key === 'string' && mine.has(i.key) ? { ...i, fields: { ...(i.fields ?? {}), ...mine.get(i.key) } } : i;
+    }),
+  };
 }
 
 /** Keeps the verdicts a Refine's rules check gave a rewrite's text (`rev`), so they hold once that text is applied. */

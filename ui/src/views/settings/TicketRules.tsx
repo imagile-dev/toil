@@ -35,7 +35,11 @@ import { Help, InfoTip } from '../../components/help.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { Card } from '../../components/layout.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
-import { AreaField, CheckField, OutcomeLine, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './parts.tsx';
+import { Empty, Failed } from '../../components/empty.tsx';
+import { Loader } from '../../moments/Moments.tsx';
+import { PictureChoice, PictureToggle } from '../../components/picture-choice.tsx';
+import { RuleArt } from '../rules-pick.tsx';
+import { AreaField, OutcomeLine, ProjectMark, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './parts.tsx';
 import type { Envelope } from '../../toil.ts';
 
 const SOURCE_WORD: Record<string, string> = { user: 'Yours', repo: "The repository's", 'built-in': 'Built in', file: 'A file', 'toil-project': 'Beside a Toil project' };
@@ -88,7 +92,7 @@ const thrown = (e: unknown) => (e instanceof Error ? e.message : String(e));
  */
 export function TicketRules({ config, at = [] }: { config: ConfigApi; at?: readonly string[] }) {
   const [list, setList] = useState<StandardSummary[] | null>(null);
-  // A set saved from the editor opened for a Toil project: ticked for that Toil project, for the person to save with Use these rules.
+  // A set saved from the editor opened for a Toil project: turned on for that Toil project, for the person to save.
   const [added, setAdded] = useState<string | null>(null);
   const forProject = at[0] && at[0] !== '+add' ? at[0] : null;
   const adding = at.includes('+add');
@@ -105,8 +109,8 @@ export function TicketRules({ config, at = [] }: { config: ConfigApi; at?: reado
     };
   }, [config, version]);
   const reload = () => setVersion((v) => v + 1);
-  if (problem) return <p className="failure" role="alert">Couldn't read the ticket rules: {problem}</p>;
-  if (!list) return <p className="note">Reading the ticket rules…</p>;
+  if (problem) return <Failed message={<>Couldn't read the ticket rules: {problem}</>} retry={() => (setProblem(null), setList(null), reload())} />;
+  if (!list) return <Loader size="panel" message="Reading the ticket rules…" />;
   return (
     <>
       <UseRules config={config} standards={list} initial={forProject} added={added} />
@@ -115,6 +119,9 @@ export function TicketRules({ config, at = [] }: { config: ConfigApi; at?: reado
   );
 }
 
+/** Up to this many Toil projects are cards to pick from; more are a list, which is quicker to find a name in. */
+const FEW_PROJECTS = 6;
+
 /** The name a new set written for a Toil project starts with: `<toil project>-rules`, where that is a standard's name. */
 const setNameFor = (toilProject: string) => (STANDARD_NAME.test(`${toilProject}-rules`) ? `${toilProject}-rules` : '');
 
@@ -122,7 +129,7 @@ const setNameFor = (toilProject: string) => (STANDARD_NAME.test(`${toilProject}-
 type Read<T> = { state: 'reading' } | { state: 'failed'; message: string } | { state: 'read'; value: T };
 
 /**
- * The page's focus: which sets a Toil project's items are held to, one checkbox a set, or none at all, saved with
+ * The page's focus: which sets a Toil project's items are held to, a picture a set, or none at all, saved with
  * `projects standards set --replace` (or `--clear` for none). A failed read says so, in toil's words, and never reads
  * as a Toil project with no rules (principle 12).
  */
@@ -130,6 +137,8 @@ function UseRules({ config, standards, initial = null, added = null }: { config:
   const [projects, setProjects] = useState<Read<string[]>>({ state: 'reading' });
   const [chosen, setChosen] = useState<string>(initial ?? '');
   const [use, setUse] = useState<Read<string[]>>({ state: 'reading' });
+  /** What the Toil project's items are held to now, as toil last said; `use` is the pick on screen. */
+  const [held, setHeld] = useState<string[]>([]);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -155,14 +164,20 @@ function UseRules({ config, standards, initial = null, added = null }: { config:
     setUse({ state: 'reading' });
     setOutcome(null);
     config.run('projects show', { toilProject: chosen }).then(
-      (e) => live && setUse(e.ok ? { state: 'read', value: (e.data as { toilProject?: { standards?: { use?: string[] } } }).toilProject?.standards?.use ?? [] } : { state: 'failed', message: failureOf(e) }),
+      (e) => {
+        if (!live) return;
+        if (!e.ok) return setUse({ state: 'failed', message: failureOf(e) });
+        const value = (e.data as { toilProject?: { standards?: { use?: string[] } } }).toilProject?.standards?.use ?? [];
+        setUse({ state: 'read', value });
+        setHeld(value);
+      },
       (e: unknown) => live && setUse({ state: 'failed', message: thrown(e) }),
     );
     return () => {
       live = false;
     };
   }, [config, chosen]);
-  // A set just written for this Toil project is ticked once it is listed, and saved only with Use these rules.
+  // A set just written for this Toil project is turned on once it is listed, and saved only on the button's press.
   useEffect(() => {
     if (added && standards.some((s) => s.name === added)) setUse((u) => (u.state === 'read' && !u.value.includes(added) ? { state: 'read', value: [...u.value, added] } : u));
   }, [added, standards, use.state]);
@@ -176,9 +191,9 @@ function UseRules({ config, standards, initial = null, added = null }: { config:
     return (
       <Card as="section" className="panel change-form rules-use" aria-labelledby="rules-use" data-rules-use="">
         {heading}
-        <p className="failure" role="alert" data-rules-use-failed="">
-          Couldn't read your Toil projects: {projects.message}
-        </p>
+        <div data-rules-use-failed="">
+          <Failed message={<>Couldn't read your Toil projects: {projects.message}</>} />
+        </div>
       </Card>
     );
   }
@@ -186,23 +201,33 @@ function UseRules({ config, standards, initial = null, added = null }: { config:
     return (
       <Card as="section" className="panel change-form rules-use" aria-labelledby="rules-use" data-rules-use="">
         {heading}
-        <p className="note">No Toil project yet, so there is nothing to hold to these rules.</p>
-        <p>
-          <NavButton href="#/settings/projects/+new" data-rules-new-project="">
-            Create a Toil project
-          </NavButton>
-        </p>
+        <Empty
+          message="No Toil project yet, so there is nothing to hold to these rules."
+          action={
+            <NavButton href="#/settings/projects/+new" data-rules-new-project="">
+              Create a Toil project
+            </NavButton>
+          }
+        />
       </Card>
     );
   }
   const picked = use.state === 'read' ? use.value : [];
   const none = use.state === 'read' && picked.length === 0;
+  // The button is for a change: the same sets in another order aren't one.
+  const changed = use.state === 'read' && (picked.length !== held.length || picked.some((n) => !held.includes(n)));
+  const change = (next: (was: string[]) => string[]) => {
+    setOutcome(null);
+    setUse((u) => (u.state === 'read' ? { state: 'read', value: next(u.value) } : u));
+  };
   const save = async () => {
     if (use.state !== 'read') return;
     setBusy(true);
     try {
       const input = picked.length ? { toilProject: chosen, use: picked, replace: true } : { toilProject: chosen, clear: true };
-      setOutcome(outcomeOf(await config.run('projects standards set', input), picked.length ? `${chosen}'s items are held to ${picked.map(standardTitle).join(', ')}.` : `${chosen} uses no rule sets now.`));
+      const e = await config.run('projects standards set', input);
+      setOutcome(outcomeOf(e, picked.length ? `Saved. ${chosen}'s items are held to ${picked.map(standardTitle).join(', ')}.` : `Saved. ${chosen} uses no rule sets now.`));
+      if (e.ok) setHeld(picked);
     } catch (e) {
       setOutcome(failedOutcome(e));
     } finally {
@@ -213,53 +238,57 @@ function UseRules({ config, standards, initial = null, added = null }: { config:
     setBusy(true);
     try {
       const e = await config.run('projects standards set', { toilProject: chosen, use: [...RECOMMENDED_STANDARDS], replace: true });
-      setOutcome(outcomeOf(e, `${chosen}'s items are held to the recommended rules: ${RECOMMENDED_WORDS}.`));
-      if (e.ok) setUse({ state: 'read', value: [...RECOMMENDED_STANDARDS] });
+      setOutcome(outcomeOf(e, `Saved. ${chosen}'s items are held to the recommended rules: ${RECOMMENDED_WORDS}.`));
+      if (e.ok) {
+        setUse({ state: 'read', value: [...RECOMMENDED_STANDARDS] });
+        setHeld([...RECOMMENDED_STANDARDS]);
+      }
     } catch (e) {
       setOutcome(failedOutcome(e));
     } finally {
       setBusy(false);
     }
   };
-  const toggle = (n: string, on: boolean) => setUse((u) => (u.state === 'read' ? { state: 'read', value: on ? [...u.value, n] : u.value.filter((x) => x !== n) } : u));
+  const toggle = (n: string, on: boolean) => change((was) => (on ? [...was, n] : was.filter((x) => x !== n)));
   // A path a Toil project names beside its file isn't in the list by name; it stays chosen, and is shown as it is named.
-  const names = [...new Set([...standards.map((s) => s.name), ...picked])];
+  const names = [...new Set([...standards.map((s) => s.name), ...held, ...picked])];
   return (
     <Card as="section" className="panel change-form rules-use" aria-labelledby="rules-use" data-rules-use="">
       {heading}
-      <SelectField label="Toil project" value={chosen} onChange={setChosen} options={projects.value.map((p) => ({ value: p, label: p }))} />
+      {projects.value.length > FEW_PROJECTS ? (
+        <SelectField label="Toil project" value={chosen} onChange={setChosen} options={projects.value.map((p) => ({ value: p, label: p }))} />
+      ) : (
+        <PictureChoice small label="Toil project" value={chosen} onChange={setChosen} options={projects.value.map((p) => ({ id: p, label: p, picture: <ProjectMark name={p} /> }))} attrs={{ 'data-rules-projects': '' }} />
+      )}
       {use.state === 'reading' ? (
         <p className="note">Reading {chosen}…</p>
       ) : use.state === 'failed' ? (
-        <p className="failure" role="alert" data-rules-use-failed="">
-          Couldn't read {chosen}: {use.message}
-        </p>
+        <div data-rules-use-failed="">
+          <Failed message={<>Couldn't read {chosen}: {use.message}</>} />
+        </div>
       ) : (
         <>
-          {none && (
+          {none && !changed && (
             <div className="rules-recommend" data-rules-recommend="">
-              <p>
-                <Button className="btn btn--accent" onPress={() => void recommend()} isDisabled={busy || Boolean(config.disabled)} data-rules-recommend-use="">
-                  Use the recommended rules
-                </Button>
-              </p>
-              <p className="note">
-                {RECOMMENDED_WORDS}. Your team writes Given/When/Then? Tick it below instead of the checklist.
-              </p>
+              <Button className="btn btn--accent" onPress={() => void recommend()} isDisabled={busy || Boolean(config.disabled)} data-rules-recommend-use="">
+                Use the recommended rules
+              </Button>
+              <span className="note">{RECOMMENDED_WORDS}.</span>
             </div>
           )}
           <fieldset className="rules-use__sets">
             <legend>Hold its items to</legend>
-            {names.map((n) => (
-              <CheckField key={n} label={standardTitle(n)} checked={picked.includes(n)} onChange={(on) => toggle(n, on)} />
-            ))}
-            <CheckField label="No rule sets" checked={none} onChange={(on) => on && setUse({ state: 'read', value: [] })} hint={none ? 'Its items are held to the five checks alone.' : undefined} />
+            <div className="pic-cards">
+              {names.map((n) => (
+                <PictureToggle key={n} label={standardTitle(n)} picture={<RuleArt name={n} />} on={picked.includes(n)} onChange={(on) => toggle(n, on)} attrs={{ 'data-rules-toggle': n }} />
+              ))}
+            </div>
+            {/* The other side of the same choice, apart from the on and off cards: picking it turns every set off, and turning one on unpicks it. */}
+            <PictureChoice label="Or none of them" value={none ? 'none' : null} onChange={() => change(() => [])} options={[{ id: 'none', label: 'No rule sets', picture: <RuleArt name="none" />, line: 'Only the five readiness checks', attrs: { 'data-rules-none': '' } }]} />
           </fieldset>
-          <p>
-            <Button className="btn" onPress={() => void save()} isDisabled={busy || Boolean(config.disabled)} data-rules-use-save="">
-              {none ? 'Use no rule sets' : 'Use these rules'}
-            </Button>
-          </p>
+          <Button className="btn btn--accent rules-use__save" onPress={() => void save()} isDisabled={busy || !changed || Boolean(config.disabled)} data-rules-use-save="">
+            {none ? 'Use no rule sets' : picked.length === 1 ? 'Use this rule set' : `Use these ${picked.length} rule sets`}
+          </Button>
         </>
       )}
       <OutcomeLine outcome={outcome} />
@@ -417,7 +446,7 @@ function Editor({ config, draft: start, copyOf = null, onCancel, onSaved, forPro
       </h3>
       {forProject && d.fresh && (
         <p className="note" data-rules-edit-for={forProject}>
-          A rule Refine should always ask about goes here, such as "Says whether it ships behind a feature flag". Once saved, it is ticked for {forProject} above: press Use these rules to hold its items to it.
+          A rule Refine should always ask about goes here, such as "Says whether it ships behind a feature flag". Once saved, it is turned on for {forProject} above, for you to use.
         </p>
       )}
       {d.fresh && <TextField label="Name" value={d.name} onChange={(v) => set({ name: v.trim() })} required placeholder="team-stories" hint="Lowercase letters, digits and hyphens. A Toil project names the set by it." />}

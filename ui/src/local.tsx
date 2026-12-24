@@ -11,13 +11,15 @@
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import './app.css';
-import './views.css';
+import { StartFailed } from './App.tsx';
 import { Local } from './local-app.tsx';
 import { httpAgent, httpExecute, httpSync, readServerInfo } from './server-client.ts';
 import { setHomes } from './home-path.ts';
 import { CALL_OPTIONS } from './toil.ts';
 import { leaveSample, sampleAsked } from './sample-mode.tsx';
+// Last, as in main.tsx: at equal weight the later rule wins, and the shared look (depth.css) is meant to.
+import './app.css';
+import './views.css';
 
 const root = createRoot(document.getElementById('root')!);
 
@@ -47,12 +49,5 @@ async function start() {
 }
 
 start().catch((e: unknown) => {
-  root.render(
-    <main id="main">
-      <div role="alert" className="failure">
-        <h1>Toil UI couldn't start</h1>
-        <p>{e instanceof Error ? e.message : String(e)}</p>
-      </div>
-    </main>,
-  );
+  root.render(<StartFailed message={e instanceof Error ? e.message : String(e)} />);
 });

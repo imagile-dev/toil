@@ -66,7 +66,10 @@ const columns = [
           </div>
         ))}
       </nav>
-      <p class="site-footer__fine">Apache 2.0 licensed · © Imagile</p>
+      <div class="site-footer__fine">
+        <p>Apache 2.0 licensed · © Imagile</p>
+        <button type="button" class="site-footer__motion" data-motion-switch hidden>Stop motion</button>
+      </div>
     </div>
   </div>
 </footer>
@@ -156,7 +159,7 @@ const columns = [
 
   .site-footer__map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm) var(--space-md); color: var(--color-muted); }
   .site-footer__map a:hover { color: var(--color-accent); }
-  .site-footer__head { font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-faint); }
+  .site-footer__head { font-family: var(--font-mono); font-size: var(--text-min); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-faint); }
   @media (min-width: 760px) { .site-footer__map { grid-template-columns: repeat(4, minmax(7rem, auto)); } }
 
   .site-footer__fine {
@@ -165,8 +168,33 @@ const columns = [
     color: var(--color-faint);
   }
 
+  .site-footer__fine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-md); }
+  .site-footer__motion { min-height: 44px; padding: 0 0.9rem; border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); background: none; color: var(--color-muted); font: 500 var(--text-sm) var(--font-action); cursor: pointer; }
+  .site-footer__motion:hover { color: var(--color-ink); border-color: var(--color-accent); }
+  .site-footer__motion[hidden] { display: none; }
+
   @media (min-width: 760px) {
     .site-footer__inner { grid-template-columns: 1fr auto; align-items: start; }
     .site-footer__fine { grid-column: 1 / -1; padding-top: var(--space-md); border-top: 1px solid var(--color-line); }
   }
 </style>
+
+<script>
+  import { motionStopped, stopMotion } from '../scripts/stage/gate.ts';
+
+  // WCAG 2.2.2 wants a way to stop what moves, and this is it, for the whole site. It is offered only where something
+  // would move: a system that already asks for less gets less, with no form to fill in.
+  const button = document.querySelector<HTMLButtonElement>('[data-motion-switch]');
+  if (button && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    button.hidden = false;
+    button.textContent = motionStopped() ? 'Start motion' : 'Stop motion';
+    button.addEventListener('click', () => {
+      const stop = document.documentElement.dataset.motion !== 'off';
+      stopMotion(stop);
+      // Stopping is at once. Starting again takes a fresh page, since the pieces that were sent home have to be fetched.
+      if (!stop) return location.reload();
+      document.documentElement.dataset.motion = 'off';
+      button.textContent = 'Start motion';
+    });
+  }
+</script>

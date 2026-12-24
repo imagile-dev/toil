@@ -11,6 +11,8 @@
  * isn't read (`loaded` false, as on Settings, which reads it afresh after a visit) it still
  * offers the overview, since an unknown list is not an empty one.
  *
+ * Each project has its own picture beside its name (rides.ts), so it is found by eye before it is read.
+ *
  * It sits right after the brand, in every layout. On a phone the same list is the
  * first thing in the header's Menu instead, where a long name has the room to read.
  */
@@ -18,31 +20,35 @@
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { toilProjectHref } from '../format.ts';
 import { TOIL_PROJECT_TABS, type ToilProjectTab } from '../views/ToilProjectShell.tsx';
+import { RideMark } from './ride-picker.tsx';
 import { ChevronDownIcon, CheckIcon } from './icons.tsx';
 
 export const ALL_PROJECTS = 'All Toil projects';
 
-type Entry = { key: string; label: string; href: string; current: boolean };
+type Entry = { key: string; label: string; href: string; current: boolean; /** Not the list of them all. */ project?: string };
 
 /** The overview and each project, with the current one marked. Switching keeps the tab being read. */
 export function projectEntries(current: string | null, toilProjects: readonly string[], tab: ToilProjectTab | null): Entry[] {
   const hrefFor = (d: string) => TOIL_PROJECT_TABS.find((t) => t.id === tab)?.href(d) ?? toilProjectHref(d);
-  return [{ key: '#/', label: ALL_PROJECTS, href: '#/', current: current === null }, ...toilProjects.map((d) => ({ key: d, label: d, href: hrefFor(d), current: d === current }))];
+  return [{ key: '#/', label: ALL_PROJECTS, href: '#/', current: current === null }, ...toilProjects.map((d) => ({ key: d, label: d, href: hrefFor(d), current: d === current, project: d }))];
 }
 
 export function ProjectSwitcher({ current, toilProjects, tab, loaded = true }: { current: string | null; toilProjects: readonly string[]; tab: ToilProjectTab | null; loaded?: boolean }) {
   if (loaded && toilProjects.length < 1) return null;
   const label = current ?? ALL_PROJECTS;
+  // It opens on the project you are in, so the one marked and the one the keyboard is on start as the same row.
+  const atCurrent = (open: boolean) => open && requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-project-menu] [data-current]')?.focus());
   return (
-    <MenuTrigger>
+    <MenuTrigger onOpenChange={atCurrent}>
       <Button className="btn project-switch" aria-label={`Switch Toil project, on ${label}`} data-toil-project-switch="">
         <span className="project-switch__name">{label}</span> <ChevronDownIcon size={14} />
       </Button>
       <Popover className="popover" placement="bottom start">
-        <Menu className="menu" aria-label="Toil projects">
+        <Menu className="menu" aria-label="Toil projects" data-project-menu="">
           {projectEntries(current, toilProjects, tab).map((e) => (
             <MenuItem key={e.key} id={e.key} href={e.href} className="menu-item" textValue={e.label} data-current={e.current || undefined}>
               <span aria-hidden="true" className="project-switch__check">{e.current ? <CheckIcon size={14} /> : null}</span>
+              {e.project && <RideMark project={e.project} size={32} />}
               {e.label}
               {e.current && <span className="sr-only"> (current)</span>}
             </MenuItem>
@@ -62,7 +68,7 @@ export function ProjectLinks({ current, toilProjects, tab, onFollow, loaded = tr
         {projectEntries(current, toilProjects, tab).map((e) => (
           <li key={e.key}>
             <a href={e.href} aria-current={e.current ? 'page' : undefined} onClick={onFollow}>
-              {e.label}
+              {e.project && <RideMark project={e.project} size={32} />} {e.label}
             </a>
           </li>
         ))}

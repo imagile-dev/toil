@@ -28,6 +28,7 @@ import { ProposalCard } from './proposal.tsx';
 import { ProvenanceBadge } from './provenance.tsx';
 import './briefing.css';
 import { NavButton } from './nav-button.tsx';
+import { PictureChoice } from './picture-choice.tsx';
 
 /** The toil project's briefing: Analyze's when its latest is current, the code's otherwise. */
 export function useBriefing(): BriefingView {
@@ -71,7 +72,8 @@ export function ItemDrawer({ id }: { id: string }) {
   const here = typeof window === 'undefined' ? '#/' : window.location.hash;
   const close = unpeekHref(here);
   useEffect(() => {
-    heading.current?.focus();
+    // Without scrolling: the drawer stands in view already, and the page under it must not jump.
+    heading.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (!typingIn(e.target) && matches('drawerClose', e)) window.location.hash = close;
     };
@@ -242,6 +244,22 @@ export const forgetSyncs = () => {
   lastSync.seen = undefined;
 };
 
+/** A small window: the item in a panel beside the list it came from, or filling the page. Lines, in the theme's own colours. */
+function OpensArt({ beside }: { beside: boolean }) {
+  const x = beside ? 58 : 6;
+  return (
+    <svg viewBox="0 0 100 64" width={96} height={61} aria-hidden="true" focusable="false">
+      <rect x={1} y={1} width={98} height={62} rx={5} fill="var(--surface)" stroke="var(--edge-strong)" />
+      <path d="M1 12h98" stroke="var(--edge-strong)" />
+      {beside && [20, 29, 38, 47].map((y) => <rect key={y} x={8} y={y} width={42} height={4} rx={2} fill="var(--muted)" opacity={0.45} />)}
+      <rect x={x} y={17} width={94 - x} height={41} rx={3} fill="var(--accent)" />
+      {[23, 32, 40].map((y, i) => (
+        <rect key={y} x={x + 6} y={y} width={(82 - x) * (1 - i * 0.18)} height={4} rx={2} fill="var(--accent-ink)" opacity={i ? 0.7 : 1} />
+      ))}
+    </svg>
+  );
+}
+
 /** Customize (#494): how this person likes the briefing laid out, in this browser only. */
 export function Customize({ lenses }: { lenses: Array<{ lens: string; label: string }> }) {
   const prefs = useBriefingPrefs();
@@ -267,15 +285,17 @@ export function Customize({ lenses }: { lenses: Array<{ lens: string; label: str
             </label>
           ))}
         </fieldset>
-        <fieldset>
-          <legend className="briefing__label">An item opens</legend>
-          <label className="customize__check">
-            <input type="radio" name="opens-in" checked={prefs.opensIn === 'drawer'} onChange={() => setPrefs({ opensIn: 'drawer' })} /> In its drawer, beside the briefing
-          </label>
-          <label className="customize__check">
-            <input type="radio" name="opens-in" checked={prefs.opensIn === 'page'} onChange={() => setPrefs({ opensIn: 'page' })} /> On its own page
-          </label>
-        </fieldset>
+        <PictureChoice
+          small
+          label="An item opens"
+          value={prefs.opensIn}
+          onChange={(id) => setPrefs({ opensIn: id === 'page' ? 'page' : 'drawer' })}
+          options={[
+            { id: 'drawer', label: 'Beside the briefing', picture: <OpensArt beside /> },
+            { id: 'page', label: 'On its own page', picture: <OpensArt beside={false} /> },
+          ]}
+          attrs={{ 'data-opens-in': '' }}
+        />
         <fieldset>
           <legend className="briefing__label">{pw('Analyze', 'Briefing')}</legend>
           <label className="customize__check">

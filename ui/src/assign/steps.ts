@@ -26,9 +26,12 @@ export function stepsOf(shown: unknown): StepsSettings {
   const tp = isRecord(shown) && isRecord(shown.toilProject) ? shown.toilProject : null;
   const s = tp && isRecord(tp.steps) ? tp.steps : {};
   const r = isRecord(s.refine) ? s.refine : {};
+  const on = (step: unknown, key: string) => (isRecord(step) && typeof step[key] === 'boolean' ? (step[key] as boolean) : undefined);
+  const withImplement = on(s.plan, 'withImplement');
+  const withVerify = on(s.implement, 'withVerify');
   const refine = {
     ...(text(r.guide) ? { guide: text(r.guide)! } : {}),
-    ...(typeof r.withPlan === 'boolean' ? { withPlan: r.withPlan } : {}),
+    ...(typeof r.approveUnseen === 'boolean' ? { approveUnseen: r.approveUnseen } : {}),
     ...(text(r.label) ? { label: text(r.label)! } : {}),
   };
   return {
@@ -36,6 +39,8 @@ export function stepsOf(shown: unknown): StepsSettings {
     ...(text(s.instructions) ? { instructions: text(s.instructions)! } : {}),
     ...(text(s.instructions) && typeof s.instructionsAt === 'string' ? { instructionsAt: s.instructionsAt } : {}),
     ...(Object.keys(refine).length ? { refine } : {}),
+    ...(withImplement !== undefined ? { plan: { withImplement } } : {}),
+    ...(withVerify !== undefined ? { implement: { withVerify } } : {}),
   };
 }
 
@@ -45,7 +50,6 @@ export function waitingOf(steps: StepsSettings, old: OldStepSettings): OldStepSe
     ...(old.planStorage !== undefined && steps.planStorage === undefined ? { planStorage: old.planStorage } : {}),
     ...(old.instructions !== undefined && steps.instructions === undefined ? { instructions: old.instructions, ...(old.instructionsAt ? { instructionsAt: old.instructionsAt } : {}) } : {}),
     ...(old.guide !== undefined && steps.refine?.guide === undefined ? { guide: old.guide } : {}),
-    ...(old.withPlan !== undefined && steps.refine?.withPlan === undefined ? { withPlan: old.withPlan } : {}),
     ...(old.refineLabel !== undefined && steps.refine?.label === undefined ? { refineLabel: old.refineLabel } : {}),
   };
 }
@@ -54,7 +58,7 @@ export function waitingOf(steps: StepsSettings, old: OldStepSettings): OldStepSe
  * The settings a page shows and a run follows: each the toil project's, else the one a person saved in Toil UI before
  * toil kept them, else the default; the sandbox is Toil UI's own. `storage` is where plans go once the default applies.
  */
-export function taskFrom(steps: StepsSettings, local: { sandbox: boolean; bare?: boolean; old: OldStepSettings }, repos: number): TaskSettings & { storage: PlanStorage } {
+export function taskFrom(steps: StepsSettings, local: { sandbox: boolean; bare?: boolean; moveStarts?: boolean; old: OldStepSettings }, repos: number): TaskSettings & { storage: PlanStorage } {
   const waiting = waitingOf(steps, local.old);
   const planStorage = steps.planStorage ?? waiting.planStorage ?? null;
   const instructions = steps.instructions ?? waiting.instructions ?? null;
@@ -62,9 +66,11 @@ export function taskFrom(steps: StepsSettings, local: { sandbox: boolean; bare?:
     planStorage,
     sandbox: local.sandbox,
     bare: local.bare === true,
+    moveStarts: local.moveStarts === true,
     instructions,
     instructionsAt: instructions === null ? null : steps.instructions !== undefined ? (steps.instructionsAt ?? null) : (waiting.instructionsAt ?? null),
-    refine: { guide: steps.refine?.guide ?? waiting.guide ?? DEFAULT_REFINE.guide, withPlan: steps.refine?.withPlan ?? waiting.withPlan ?? DEFAULT_REFINE.withPlan },
+    refine: { guide: steps.refine?.guide ?? waiting.guide ?? DEFAULT_REFINE.guide, approveUnseen: steps.refine?.approveUnseen ?? DEFAULT_REFINE.approveUnseen },
+    goOn: { plan: steps.plan?.withImplement === true, implement: steps.implement?.withVerify === true },
     refineLabel: steps.refine?.label ?? waiting.refineLabel ?? null,
     ...(Object.keys(waiting).length ? { waiting } : {}),
     storage: planStorage ?? defaultPlanStorage(repos),
@@ -76,7 +82,6 @@ const WAITING_WORDS: Array<[keyof OldStepSettings, string]> = [
   ['planStorage', 'where plans are kept'],
   ['instructions', 'the project instructions'],
   ['guide', 'how items are refined'],
-  ['withPlan', 'whether Refine writes the plan'],
   ['refineLabel', 'the refine label'],
 ];
 export const waitingWords = (waiting: OldStepSettings): string[] => WAITING_WORDS.filter(([k]) => waiting[k] !== undefined).map(([, w]) => w);
@@ -86,13 +91,15 @@ export interface StepsChange {
   planStorage?: PlanStorage | null;
   instructions?: string | null;
   guide?: string | null;
-  withPlan?: boolean;
+  approveUnseen?: boolean;
+  withImplement?: boolean;
+  withVerify?: boolean;
   /** The label to save; null goes back to `to-refine`. */
   refineLabel?: string | null;
 }
 
 /** The settings each `projects steps set` call saves, so what a call saved is dropped from Toil UI's own file. */
-export type StepsKey = 'planStorage' | 'instructions' | 'guide' | 'withPlan' | 'refineLabel';
+export type StepsKey = keyof OldStepSettings & ('planStorage' | 'instructions' | 'guide' | 'refineLabel');
 
 /**
  * The `toil projects steps set` inputs that save a change, without the toil project: one call for the settings and
@@ -108,10 +115,10 @@ export function stepsCalls(change: StepsChange, labelSaved: boolean): Array<{ in
     settings.planStorage = change.planStorage ?? 'default';
     keys.push('planStorage');
   }
-  if (change.withPlan !== undefined) {
-    settings.refineWithPlan = change.withPlan;
-    keys.push('withPlan');
-  }
+  // Newer than Toil UI's own file ever was, so there is no old value to drop with these.
+  if (change.approveUnseen !== undefined) settings.refineApproveUnseen = change.approveUnseen;
+  if (change.withImplement !== undefined) settings.planWithImplement = change.withImplement;
+  if (change.withVerify !== undefined) settings.implementWithVerify = change.withVerify;
   if (change.refineLabel !== undefined) {
     const label = change.refineLabel?.trim() || null;
     if (label !== null || labelSaved) settings.refineLabel = label ?? DEFAULT_REFINE_LABEL;
@@ -135,6 +142,5 @@ export const moveChange = (waiting: OldStepSettings): StepsChange => ({
   ...(waiting.planStorage !== undefined ? { planStorage: waiting.planStorage } : {}),
   ...(waiting.instructions !== undefined ? { instructions: waiting.instructions } : {}),
   ...(waiting.guide !== undefined ? { guide: waiting.guide } : {}),
-  ...(waiting.withPlan !== undefined ? { withPlan: waiting.withPlan } : {}),
   ...(waiting.refineLabel !== undefined ? { refineLabel: waiting.refineLabel } : {}),
 });

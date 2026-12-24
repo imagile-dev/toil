@@ -9,7 +9,7 @@ import { execute } from '../../core/run.js';
 import { checkSecret } from '../../core/secret-input.js';
 import { graphqlUrl } from './client.js';
 import { commands } from './index.js';
-import { addAssigneesCommand, addLabelsCommand, closeIssueCommand, createIssueCommand, createRepoCommand, removeLabelCommand, reopenIssueCommand } from './issues.js';
+import { addAssigneesCommand, addLabelsCommand, closeIssueCommand, createIssueCommand, createRepoCommand, linkIssueCommand, removeLabelCommand, reopenIssueCommand, unlinkIssueCommand, updateIssueCommand } from './issues.js';
 import { repoFileCommand } from './files.js';
 import { enableAutoMergeCommand, enqueuePrCommand, prStatusCommand } from './merging.js';
 import { createPrCommand, diffCommand, getPrCommand, listPrsCommand, mergePrCommand } from './prs.js';
@@ -550,9 +550,9 @@ describe('dot segments', () => {
     expect(calls[0]!.url).toBe(`${API}/repos/imagile/toil-probe/issues/7/labels/v1..2`);
   });
 
-  it('keeps the five deletes off MCP', () => {
+  it('keeps the six deletes off MCP', () => {
     const off = commands.filter((c) => c.mcp === false).map((c) => c.path.slice(1).join(' ')).sort();
-    expect(off).toEqual(['issue unassign', 'issue unlabel', 'pr delete-comment', 'pr delete-review-comment', 'pr remove-reviewers']);
+    expect(off).toEqual(['issue unassign', 'issue unlabel', 'issue unlink', 'pr delete-comment', 'pr delete-review-comment', 'pr remove-reviewers']);
   });
 });
 
@@ -640,6 +640,59 @@ describe('repositories, issues, labels, assignees and reviewers', () => {
     expect(bad.envelope.error?.code).toBe('INVALID_INPUT');
     expect(bad.calls).toEqual([]);
     expect((await run(reopenIssueCommand, { ...BASE, number: '9' })).envelope.error?.code).toBe('WRITE_DISABLED');
+  });
+
+  it('issue update PATCHes only the fields passed, none clears one, and an empty body is a change', async () => {
+    const all = await run(updateIssueCommand, { ...BASE, number: '9', title: 'New', body: 'Text', milestone: '1', type: 'Bug', allowWrite: true });
+    expect(all.calls).toEqual([expect.objectContaining({ method: 'PATCH', url: `${API}/repos/imagile/toil-probe/issues/9`, body: '{"title":"New","body":"Text","milestone":1,"type":"Bug"}' })]);
+    expect(all.envelope.data).toMatchObject({ number: 9, title: 'New', body: 'Text' });
+    expect(all.envelope.meta.warnings?.map((w) => w.code)).toEqual(['UNGUARDED_WRITE']);
+    const cleared = await run(updateIssueCommand, { ...BASE, number: 9, body: '', milestone: 'none', type: 'none', allowWrite: true });
+    expect(cleared.calls[0]!.body).toBe('{"body":"","milestone":null,"type":null}');
+  });
+
+  it('issue update says so when GitHub answers 200 and leaves the milestone or type as it was', async () => {
+    const routes = [{ method: 'PATCH', path: `${new URL(API).pathname}/repos/imagile/toil-probe/issues/9`, respond: { json: { number: 9, title: 'New', milestone: null, type: { name: 'Bug' } } } }];
+    const { envelope } = await run(updateIssueCommand, { ...BASE, number: 9, title: 'New', milestone: 2, type: 'Task', allowWrite: true }, routes);
+    expect(envelope.ok).toBe(true);
+    expect(envelope.meta.warnings).toContainEqual({ code: 'GITHUB_FIELD_IGNORED', message: expect.stringContaining('milestone and type of imagile/toil-probe#9') });
+    const same = await run(updateIssueCommand, { ...BASE, number: 9, type: 'bug', allowWrite: true }, routes);
+    expect(same.envelope.meta.warnings?.map((w) => w.code)).toEqual(['UNGUARDED_WRITE']);
+  });
+
+  it('issue update refuses nothing to change, a milestone that is not a number, and a call without --allow-write, before any request', async () => {
+    for (const input of [{ allowWrite: true }, { milestone: 'v1.0', allowWrite: true }, { milestone: 0, allowWrite: true }, { title: '', allowWrite: true }]) {
+      const { envelope, calls } = await run(updateIssueCommand, { ...BASE, number: 9, ...input });
+      expect(envelope.error?.code, JSON.stringify(input)).toBe('INVALID_INPUT');
+      expect(calls).toEqual([]);
+    }
+    expect((await run(updateIssueCommand, { ...BASE, number: 9, title: 'x' })).envelope.error?.code).toBe('WRITE_DISABLED');
+  });
+
+  it("issue link and unlink look up the target's id, then change the parent's sub-issues", async () => {
+    const link = await run(linkIssueCommand, { ...BASE, number: '9', target: 'imagile/toil-probe#10', allowWrite: true });
+    expect(link.calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ['GET', `${API}/repos/imagile/toil-probe/issues/10`, undefined],
+      ['POST', `${API}/repos/imagile/toil-probe/issues/9/sub_issues`, '{"sub_issue_id":2010}'],
+    ]);
+    expect(link.envelope.data).toEqual({ parent: 'imagile/toil-probe#9', subIssue: 'imagile/toil-probe#10', linked: true });
+    const unlink = await run(unlinkIssueCommand, { ...BASE, number: 9, target: 10, allowWrite: true });
+    expect(unlink.calls[1]).toMatchObject({ method: 'DELETE', url: `${API}/repos/imagile/toil-probe/issues/9/sub_issue`, body: '{"sub_issue_id":2010}' });
+    expect(unlink.envelope.data).toMatchObject({ linked: false });
+  });
+
+  it('issue link refuses a target that names no issue before any request, and a 404 says what to check', async () => {
+    for (const target of ['PAY-1', '0', '../x#1', 'imagile/..#1', 'imagile/toil-probe10']) {
+      const { envelope, calls } = await run(linkIssueCommand, { ...BASE, number: 9, target, allowWrite: true });
+      expect(envelope.error?.code, target).toBe('INVALID_INPUT');
+      expect(calls, target).toEqual([]);
+    }
+    const at = `${new URL(API).pathname}/repos/imagile/toil-probe/issues`;
+    const gone = await run(linkIssueCommand, { ...BASE, number: 9, target: 10, allowWrite: true }, [
+      { path: `${at}/10`, respond: { json: { id: 2010 } } },
+      { method: 'POST', path: `${at}/9/sub_issues`, respond: { status: 404, json: { message: 'Not Found' } } },
+    ]);
+    expect(gone.envelope.error).toMatchObject({ code: 'NOT_FOUND', fix: expect.stringContaining('toil github issue get 9 --sub-issues') });
   });
 
   it('issue assign POSTs the logins; pr remove-reviewers DELETEs with a JSON body and returns { removed: true }', async () => {

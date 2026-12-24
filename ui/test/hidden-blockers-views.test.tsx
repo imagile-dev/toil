@@ -42,13 +42,18 @@ describe('Find hidden blockers', () => {
     expect(screen.queryByRole('button', { name: 'Find hidden blockers' })).toBeNull();
     expect(within(document.querySelector<HTMLElement>('[data-hidden-blockers-link]')!).getByRole('link', { name: 'Hidden blockers' }).getAttribute('href')).toBe(SECTION);
     await go(SECTION);
-    // Its count is a real one once the kept state is read: none yet.
-    await waitFor(() => expect(document.querySelector('[data-backlog-section="hidden-blockers"] .segmented__count')!.textContent).toBe('0'));
+    // Nobody has looked yet, so there is no count to give: a dash, never 0 (principle 12), and the section says so.
+    const lead = (await screen.findByText('Not looked for yet.')).closest('[data-backlog-lead]')!;
+    expect(lead.textContent).toContain('Items that wait on each other, though nobody has linked them.');
+    // Nobody has looked, so the picture is never the cup that means nothing was found.
+    expect(lead.querySelector('[data-icon3d]')!.getAttribute('data-icon3d')).toBe('blocked');
+    await waitFor(() => expect(document.querySelector('[data-page-section="hidden-blockers"] .segmented__count')!.textContent).toBe('–'));
     // The agent shown is the one the run starts on, and the person can change it.
     expect((await screen.findByRole('button', { name: /Which AI agent/ })).textContent).toContain('The sample agent');
     await user.click(await screen.findByRole('button', { name: 'Find hidden blockers' }));
     const list = await screen.findByRole('list', { name: 'Suggested blockers' });
-    expect(list.closest('details')?.open).toBe(true);
+    // The suggestions are the page, never folded away.
+    expect(list.closest('details')).toBeNull();
     const cdn = within(list).getAllByRole('listitem').find((li) => li.textContent?.includes(FASTER) && li.textContent.includes('may wait on'))!;
     expect(cdn.textContent).toContain('Suggested');
     expect(cdn.textContent).toContain('Possible');
@@ -56,7 +61,7 @@ describe('Find hidden blockers', () => {
     expect(cdn.querySelector('.hidden-blocker__how')!.textContent).toMatch(/ A link goes on Jira\.$/);
     expect(within(cdn).getByRole('list', { name: 'Evidence' }).textContent).toContain(CDN);
     expect(within(cdn).queryByRole('button', { name: 'Keep as a note' })).toBeNull();
-    expect(document.querySelector('[data-backlog-section="hidden-blockers"] .segmented__count')!.textContent).toBe('2');
+    expect(document.querySelector('[data-page-section="hidden-blockers"] .segmented__count')!.textContent).toBe('2');
 
     expect(screen.getByRole('link', { name: 'See them on the blocker timeline' }).getAttribute('href')).toBe(TIMELINE);
     await go(TIMELINE);

@@ -41,10 +41,14 @@ describe('Customize', () => {
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} analyses={fixtureAnalyses()} now={FIXTURE_NOW} preview />);
     const b = await briefing();
     await waitFor(() => expect(b.dataset.recSource).toBe('analysis'));
-    act(() => setPrefs({ opensIn: 'page' }));
+    // Each choice is a small picture of where the item lands.
+    await userEvent.click(b.querySelector('[data-full-toggle]')!);
+    const opens = within(b).getByRole('radiogroup', { name: 'An item opens', hidden: true });
+    expect((within(opens).getByRole('radio', { name: /^Beside the briefing/, hidden: true }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(within(opens).getByRole('radio', { name: 'On its own page', hidden: true }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('toil-ui.briefing')!)).toMatchObject({ opensIn: 'page' }));
     expect(b.querySelector('a[data-row="corp-jira:PAY-101"]')!.getAttribute('href')).toBe('#/project/card-payments/item/corp-jira%3APAY-101');
     // The panel offers the way to the toil project's own Analyze settings: one more path there.
-    await userEvent.click(b.querySelector('[data-full-toggle]')!);
     const panel = b.querySelector('details.customize')!;
     expect(within(panel as HTMLElement).getByRole('link', { name: 'How briefings are made for card-payments' }).getAttribute('href')).toBe('#/settings/projects/card-payments/analyze');
   });

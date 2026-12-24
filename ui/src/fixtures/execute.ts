@@ -10,8 +10,8 @@
  * A call it has no answer for gets the envelope a real refusal would be
  * (`ok: false`, a message and a fix), never a throw, and so does any call that
  * isn't read-only, but two kinds of write: the refinement label's
- * (`LABEL_WRITES`), and a proposal's `jira issue update`, which the sample keeps
- * and lays over every Jira search after it (fixtures/sample-writes.ts). Every call is recorded, which is how
+ * (`LABEL_WRITES`), and a proposal's `jira issue update` or `github issue update`, which the sample keeps
+ * and lays over every read of those items after it (fixtures/sample-writes.ts). Every call is recorded, which is how
  * the tests know each panel asked only for what it shows. It returns exactly
  * what it was told to, a property the vendor demos never quite managed.
  */
@@ -167,6 +167,15 @@ function refusal(command: string, code: 'INVALID_INPUT' | 'WRITE_DISABLED', mess
   return { ok: false, data: null, error: { code, message, fix }, meta: { command, durationMs: 0, version: VERSION, contractVersion: 1 } };
 }
 
+/** What the screen says where the sample has nothing canned: a person reads this one. */
+export const NO_SAMPLE = { message: "The sample data doesn't include this.", fix: 'Install Toil UI to read your own.' };
+
+/** A call nobody canned. The person gets a plain sentence; whoever is adding the call gets its key and where it goes, in the console. */
+function noAnswer(command: string, input: Record<string, unknown>): Envelope {
+  console.info(`No sample answer for ${callKey(command, input)}. Add the call to CANNED in ui/src/fixtures/execute.ts, with data in the command's own output shape.`);
+  return refusal(command, 'INVALID_INPUT', NO_SAMPLE.message, NO_SAMPLE.fix);
+}
+
 /**
  * The refinement label's writes (the Backlog's funnel): one of each command Toil UI's server runs to label an item
  * or take the label off, with the data each returns. The preview never sends them (its label screen shows the plan and
@@ -204,8 +213,8 @@ export function fixtureExecute(canned: Canned[] = CANNED, writes: Canned[] = LAB
       : options.readOnly !== true
       ? refusal(command, 'WRITE_DISABLED', `The preview answers read-only calls only, and this ${command} call didn't pass readOnly.`, 'Pass { readOnly: true }, as every Toil UI call does.')
       : hit
-        ? envelope(command === 'jira issue search' ? { ...hit, data: withSampleWrites(input.toilProject, hit.data) } : hit)
-        : refusal(command, 'INVALID_INPUT', `The preview has no sample answer for ${callKey(command, input)}.`, 'Add the call to CANNED in ui/src/fixtures/execute.ts, with data in the command\'s own output shape.');
+        ? envelope(command === 'jira issue search' || command === 'github issue get' ? { ...hit, data: withSampleWrites(input.toilProject, hit.data) } : hit)
+        : noAnswer(command, input);
     calls.push({ command, input, ok: result.ok, error: result.ok ? null : `${result.error.message} ${result.error.fix ?? ''}`.trim() });
     // A real call takes a moment; so does this one, so loading states render.
     await Promise.resolve();

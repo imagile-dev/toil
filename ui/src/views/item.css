@@ -1,0 +1,66 @@
+/* One item's page: its title with its key beside it, then where an AI agent's run stands with its picture, what it says and
+   what is known about it as headings with room between them. Only the AI agents steps keep a box: they are what you act on. */
+
+.item-page { container-type: inline-size; min-width: 0; }
+.item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1.5rem; margin-bottom: 1rem; }
+.item-head .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; }
+.item-head .reclassify__anchor { display: inline-flex; }
+.item-head__words { min-width: 0; flex: 1 1 auto; }
+.item-key { font-family: var(--font-mono); font-size: 0.875rem; font-weight: 400; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+
+/* The picture stands at the end of the steps in a column of its own, so it touches neither them nor the words above, and
+   only on a page wide enough that the four steps keep their size beside it. */
+.item-stands { min-width: 0; }
+.item-station { display: none; }
+@container (min-width: 62rem) {
+  .item-head__words { padding-inline-end: 22.5rem; }
+}
+@container (min-width: 84rem) {
+  .item-stands:has(> .item-station) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.5rem; }
+  .item-station { display: block; order: 1; pointer-events: none; }
+  .item-station > * { zoom: 0.8; }
+}
+
+.item-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+.item-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; align-content: start; min-width: 0; }
+@container (min-width: 62rem) {
+  .item-columns { grid-template-columns: minmax(0, 1fr) 20rem; gap: 2.5rem; }
+}
+
+.item-section, .item-fields { display: grid; gap: 0.6rem; align-content: start; min-width: 0; margin: 0; }
+.item-section h3 { margin: 0.5rem 0 0; font-size: 0.9375rem; }
+.item-section h2, .item-fields h2 { margin: 0; }
+/* The tracker's own fields are for looking something up, so they stay on the page and keep their voice down. */
+.item-fields { font-size: 0.875rem; }
+.item-fields h2 { font-family: var(--font-body); font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.item-fields .fields { gap: 0.3rem 0.75rem; }
+/* A pencil here is a mark beside a word, not one more raised button. */
+.item-fields .edit-link { --control-edge: transparent; --raised: transparent; --lift-control: none; }
+.item-page .item-agents { margin: 0; }
+/* The steps' heading sits level with Fields', whose row is as tall as its button. */
+.item-page .item-agents > h2 { display: flex; align-items: center; min-height: 2rem; }
+.item-page .edit-head { margin: 0; }
+
+.item-says__text { display: grid; gap: 0.5rem; max-width: 46rem; line-height: 1.55; overflow-wrap: anywhere; }
+.item-says__text p { margin: 0; }
+.item-says__text ul { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: 0.25rem; }
+.item-says__head { font-weight: 600; }
+/* Folded after about six lines, the last of them fading, so it is plain that there is more. */
+.item-says__text[data-folded] { max-height: 9.3rem; overflow: hidden; mask-image: linear-gradient(to bottom, #000 65%, transparent); }
+.item-says__more { justify-self: start; margin-inline-start: -0.6rem; }
+
+/* What was read and has nothing in it: one quiet line, its names wrapping whole, each with a finger's height where it can be pressed. */
+.item-nothing { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4rem; min-width: 0; font-size: 0.875rem; color: var(--muted); }
+.item-nothing ul { display: contents; list-style: none; }
+.item-nothing li { display: inline-flex; align-items: center; min-height: 44px; }
+.item-nothing li:not(:last-child)::after { content: ","; }
+.item-nothing li > a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 0; font-size: inherit; font-weight: inherit; }
+/* A press in a sentence: the sentence's own size and weight, with no room of its own around it. */
+:root .item-nothing li > a.btn { padding-inline: 0; margin: 0; font-size: inherit; font-weight: 400; text-decoration: underline dotted; text-underline-offset: 0.25em; }
+/* What nobody read, or couldn't: the words, then the press that reads it. */
+.item-unsettled { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-width: 0; }
+.item-unsettled p { margin: 0; max-width: 46rem; overflow-wrap: anywhere; }
+
+/* The gap between sections is the grid's alone. */
+.item-page :is(.insights-panel, .duplicates-panel, .readiness-panel, .item-agents) { margin-bottom: 0; }
+.item-page .item-head { padding-top: 0.5rem; }

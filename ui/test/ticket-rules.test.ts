@@ -601,7 +601,7 @@ describe('the prompts (#657)', () => {
   const rule: AssignedRule = { standard: 'gherkin', rule: 'scenarios', name: 'Acceptance criteria as Given/When/Then', text: 'This rule is for stories.\nState the criteria as Given, When, Then lines.', reason: 'No scenarios in the description.', quote: 'Refunds should appear.', by: 'Codex' };
   const p103: WorkItem = item('corp-jira:PAY-103');
   // A fix is a Refine held to the rules the item missed.
-  const fix = (rules: AssignedRule[]) => refinePrompt('card-payments', p103, 'now', 'b0undary', { settings: DEFAULT_REFINE, withPlan: false, checks: [], rules: [], held: rules });
+  const fix = (rules: AssignedRule[]) => refinePrompt('card-payments', p103, 'now', 'b0undary', { settings: DEFAULT_REFINE, checks: [], rules: [], held: rules });
 
   it("tells the fixing agent the rule's name, text, and the agent's reason and quote, asks for exactly one proposal, and to invent nothing", () => {
     const { prompt } = fix([rule]);

@@ -1,0 +1,201 @@
+---
+import ShiftCard from './ShiftCard.astro';
+import Stage from './Stage.astro';
+import runs from '../data/runs.json';
+
+// The write gate (#697): reading is free, and a change needs two yeses. A person flips the two switches and sends a read or a
+// change to see which one stops where. What toil answers is real: runs.json is written by test/site-runs.test.ts from calls to
+// the real CLI, so no error or fix here is typed by hand. With no JavaScript every outcome is listed and nothing is
+// left to press. The form requires two signatures, and for once somebody checks both.
+
+interface Props {
+  /** `home` puts the words beside the picture where there is room; `large` gives the picture the full width and the words the room under it. */
+  size?: 'home' | 'large';
+}
+const { size = 'home' } = Astro.props;
+
+/** toil's words with every flag, ticket and `NAME=value` kept in one piece, so a line never ends on half a flag. */
+const words = (text: string) => text.split(' ').map((w, i) => ({ w: `${i ? ' ' : ''}${w}`, whole: /[-=]/.test(w) }));
+
+const issue = runs.read.envelope.data;
+const moved = runs.written.envelope;
+const stopped = (run: { command: string }, from: typeof runs.noFlag.envelope) => ({ command: run.command, answer: [{ label: from.error.code, text: from.error.message }, { label: 'Fix', text: from.error.fix }] });
+
+/** Each outcome: what happened in plain words, then the command and what toil printed. `neither` is one more way to be stopped, shown only when it is pressed for. */
+const outcomes = [
+  {
+    id: 'read', ok: true, title: 'The read went straight through.',
+    says: `Reading never needs a switch. toil brought back ${issue.key}, “${issue.fields.summary}”, now ${issue.fields.status.name}.`,
+    command: runs.read.command, answer: [{ label: 'ok', text: `${issue.key} · ${issue.fields.summary} · ${issue.fields.status.name}` }],
+  },
+  { id: 'noFlag', ok: false, title: 'Stopped: this one call may not change anything.', says: 'The connection allows changes, but this call did not say it may make one. Nothing was sent.', ...stopped(runs.noFlag, runs.noFlag.envelope) },
+  { id: 'writesOff', ok: false, title: 'Stopped: this connection is read-only.', says: 'The call was allowed, but the connection takes no changes at all. Nothing was sent.', ...stopped(runs.writesOff, runs.writesOff.envelope) },
+  // The same refusal as writesOff, word for word (test/site-runs.test.ts holds that), for the command without its flag.
+  { id: 'neither', ok: false, title: 'Stopped: neither yes was given.', says: 'toil names the connection first, because that yes is yours to give. Nothing was sent.', ...stopped(runs.noFlag, runs.writesOff.envelope) },
+  {
+    id: 'written', ok: true, title: 'Both yeses were there, so the change went through.',
+    says: `toil moved ${moved.data.transitioned} to ${moved.meta.transition.toStatus}.`,
+    command: runs.written.command, answer: [{ label: 'ok', text: `${moved.data.transitioned} · ${moved.data.transition}` }],
+  },
+];
+---
+
+<div class={`gate gate--${size}`} data-write-gate>
+  <Stage name="gate" still="/3d/gate.webp" alt="toil's crate in a hard hat minds a conveyor belt with a barrier across it, a stamp above and a green and a red lamp." width={1400} height={1000} widest={700}>
+    <div class="gate__side">
+      <div class="gate__switches" data-js>
+        <button type="button" class="switch" role="switch" aria-checked="true" data-switch="writes" aria-describedby={`gate-writes-${size}`}>
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__name">The connection allows changes <code>writes</code></span>
+        </button>
+        <p class="switch__note" id={`gate-writes-${size}`}>Starts on when you set the connection up, and off when an agent does. Turning it on is yours to do.</p>
+        <button type="button" class="switch" role="switch" aria-checked="false" data-switch="flag" id="try-passed" aria-describedby={`gate-flag-${size}`}>
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__name">This one call allows it <code>--allow-write</code></span>
+        </button>
+        <p class="switch__note" id={`gate-flag-${size}`}>Said again on every change, so nothing changes by accident.</p>
+      </div>
+      <div class="gate__send" data-js>
+        <button type="button" class="btn btn--ghost" data-send="read">Send a read</button>
+        <button type="button" class="btn btn--primary" data-send="change" id="try-stopped">Send a change</button>
+      </div>
+      <div class="gate__outcomes" aria-live="polite">
+        <p class="outcome outcome--idle" data-outcome="idle" data-js>Send something and see what toil does with it.</p>
+        {outcomes.map((o) => (
+          <div class:list={['outcome', { 'outcome--extra': o.id === 'neither' }]} data-outcome={o.id}>
+            <p class="outcome__title"><span class:list={['outcome__mark', o.ok ? 'is-ok' : 'is-stop']} aria-hidden="true">{o.ok ? '✓' : '✕'}</span>{o.title}</p>
+            <p class="outcome__says">{o.says}</p>
+            <div class="outcome__run">
+              <p class="outcome__command"><span aria-hidden="true">$ </span>{words(o.command).map((t) => t.whole ? <i>{t.w}</i> : t.w)}</p>
+              {o.answer.map((a) => <p><b>{a.label}</b> {words(a.text).map((t) => t.whole ? <i>{t.w}</i> : t.w)}</p>)}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p class="gate__sample">toil's own answers, shortened, from a run on a made-up ticket.</p>
+    </div>
+  </Stage>
+  <div class="gate__card"><ShiftCard compact /></div>
+  <script is:inline>document.currentScript.parentElement.dataset.on = '';</script>
+</div>
+
+<script>
+  import { mount } from '../scripts/stage/engine';
+  import { mover } from '../scripts/stage/motion';
+  import { stampShift } from '../scripts/stage/shift';
+  import { send, verdict, type Outcome } from '../scripts/stage/write-gate';
+
+  const DOWN = { still: 'gate-stopped', alt: 'The barrier is down with the parcel waiting behind it, and the red lamp is on.', stamp: 'stopped' } as const;
+  const AFTER = {
+    read: { still: 'gate-read', alt: 'The letter has gone straight through to the end of the belt, and the green lamp is on.', stamp: 'read' },
+    noFlag: DOWN, writesOff: DOWN, neither: DOWN,
+    written: { still: 'gate-passed', alt: 'The parcel has gone through with a green tick stamped on it, and the green lamp is on.', stamp: 'passed' },
+  } as const satisfies Record<Outcome, unknown>;
+
+  // Pressing always answers. With 3D the words arrive with the lamp; without it the still picture changes instead.
+  for (const root of document.querySelectorAll<HTMLElement>('[data-write-gate]')) {
+    const figure = root.querySelector<HTMLElement>('[data-stage]');
+    const picture = root.querySelector<HTMLImageElement>('[data-stage-still]');
+    const outcomes = [...root.querySelectorAll<HTMLElement>('[data-outcome]')];
+    let play: ReturnType<typeof mover> | undefined;
+    let last: Outcome | undefined;
+    let timer = 0;
+
+    const show = (id: string) => { for (const o of outcomes) o.toggleAttribute('data-shown', o.dataset.outcome === id); };
+    const isOn = (name: string) => root.querySelector(`[data-switch="${name}"]`)?.getAttribute('aria-checked') === 'true';
+    show('idle');
+
+    for (const s of root.querySelectorAll<HTMLButtonElement>('[data-switch]')) {
+      s.addEventListener('click', () => s.setAttribute('aria-checked', String(s.getAttribute('aria-checked') !== 'true')));
+    }
+    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-send]')) {
+      b.addEventListener('click', () => {
+        const outcome = verdict(b.dataset.send === 'read' ? 'read' : 'change', isOn('writes'), isOn('flag'));
+        const { still, alt, stamp } = AFTER[outcome];
+        last = outcome;
+        window.clearTimeout(timer);
+        stampShift(stamp);
+        if (picture) {
+          picture.alt = alt;
+          if (figure?.dataset.live === undefined) picture.src = picture.src.replace(/[^/]+\.webp/, `${still}.webp`);
+        }
+        show(play ? '' : outcome);
+        void play?.((from) => {
+          const move = send(outcome, from);
+          timer = window.setTimeout(show, move.verdict, outcome);
+          return move;
+        }).then((whole) => whole && show(outcome));
+      });
+    }
+    if (figure) void mount(figure, 'gate', { room: 1.12 }).then((player) => {
+      if (!player) return;
+      // Pressed before the 3D was ready: the stage opens on what the page already says.
+      const from = last ? send(last, {}).at(1) : {};
+      player.pose(from);
+      play = mover(player, from);
+    });
+  }
+</script>
+
+<style>
+  .gate { container-type: inline-size; min-width: 0; }
+  .gate :global(.stage) { gap: var(--space-md); }
+  @container (min-width: 760px) { .gate--home :global(.stage) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: var(--space-lg); } }
+  .gate__side { display: grid; gap: var(--space-sm); min-width: 0; align-content: center; }
+  .gate__side > * { min-width: 0; }
+  @container (min-width: 680px) {
+    .gate--large[data-on] .gate__side { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; gap: var(--space-sm) var(--space-lg); align-content: start; }
+    .gate--large[data-on] .gate__outcomes { grid-column: 2; grid-row: 1 / span 3; }
+    .gate--large[data-on] .gate__sample { align-self: start; }
+    .gate--large:not([data-on]) .gate__outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .gate__card { margin-top: var(--space-lg); }
+  .switch, .gate__send .btn { scroll-margin-block: 40vh; }
+
+  .gate__switches { display: grid; }
+  .switch {
+    display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0.3rem 0; width: 100%; text-align: left;
+    border: 0; background: none; color: var(--color-ink); font-family: var(--font-action); font-weight: 600; cursor: pointer; border-radius: var(--radius-sm);
+  }
+  .switch__name { min-width: 0; line-height: 1.3; }
+  .switch__name code { color: var(--color-accent); font-weight: 400; font-size: 0.82em; margin-left: 0.3rem; white-space: nowrap; }
+  .switch__track { position: relative; flex: none; width: 2.75rem; height: 1.55rem; border-radius: 999px; border: 1px solid var(--color-muted); background: var(--color-bg-deep); }
+  .switch__track::after { content: ''; position: absolute; top: 50%; left: 0.2rem; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--color-muted); transform: translateY(-50%); }
+  .switch[aria-checked='true'] .switch__track { background: var(--color-accent); border-color: var(--color-accent); }
+  .switch[aria-checked='true'] .switch__track::after { background: var(--color-accent-ink); transform: translate(1.15rem, -50%); }
+  .switch:hover .switch__track { border-color: var(--color-ink); }
+  .switch__note { margin: 0 0 var(--space-2xs) 3.5rem; color: var(--color-muted); font-size: var(--text-sm); }
+
+  .gate__send { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+  .gate__send .btn { flex: 1 1 9rem; }
+
+  .outcome__title { display: flex; gap: 0.55rem; font-family: var(--font-action); font-weight: 600; font-size: var(--text-lg); line-height: 1.3; color: var(--color-ink); }
+  .outcome__mark { flex: none; }
+  .is-ok { color: var(--color-ok); }
+  .is-stop { color: var(--color-danger); }
+  .outcome__says, .outcome--idle { color: var(--color-muted); margin-top: var(--space-3xs); }
+  .outcome__run {
+    display: grid; gap: var(--space-3xs); margin-top: var(--space-2xs); padding: 0.7rem 0.8rem; border: 1px solid var(--color-line); border-radius: var(--radius-sm);
+    background: var(--color-bg-deep); color: var(--color-muted); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; overflow-wrap: anywhere;
+  }
+  .outcome__run i { font-style: normal; white-space: nowrap; }
+  .outcome__run b { color: var(--color-ink); font-weight: 500; }
+  .outcome__command { color: var(--color-ink); }
+  .outcome__command span { color: var(--color-accent); }
+  .gate__sample { color: var(--color-faint); font-size: var(--text-xs); }
+
+  /* No JavaScript: every outcome is listed, and there is no switch that does nothing. */
+  .gate:not([data-on]) [data-js], .gate:not([data-on]) .outcome--extra { display: none; }
+  .gate:not([data-on]) .gate__outcomes { display: grid; gap: var(--space-md); }
+
+  /* One outcome at a time, all in one place, so the tallest holds the room and nothing below ever moves. */
+  .gate[data-on] .gate__outcomes { display: grid; }
+  .gate[data-on] .outcome { grid-area: 1 / 1; min-width: 0; visibility: hidden; opacity: 0; }
+  .gate[data-on] .outcome[data-shown] { visibility: visible; opacity: 1; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .switch__track, .switch__track::after { transition: transform var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
+    .gate[data-on] .outcome[data-shown] { transition: opacity var(--duration-base) var(--ease-out); }
+  }
+</style>

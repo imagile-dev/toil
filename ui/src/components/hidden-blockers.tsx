@@ -22,10 +22,13 @@ import { fixtureHiddenBlockers } from '../fixtures/hidden-blockers.ts';
 import { CONFIDENCE_LABEL, EMPTY_STATE, pending, type HiddenBlockersApi, type HiddenView, type Suggestion } from '../model/hidden-blockers.ts';
 import { AGENT_SETTINGS_HREF, backlogHref, dateTime } from '../format.ts';
 import { AgentMark } from './agent-mark.tsx';
+import { BacklogLead } from './backlog-lead.tsx';
 import { Help } from './help.tsx';
+import { ChevronDownIcon } from './icons.tsx';
 import { NavButton } from './nav-button.tsx';
 import { ItemLink } from './items.tsx';
 import { UsageFooter } from './usage.tsx';
+import { homeText } from '../home-path.ts';
 import './hidden-blockers.css';
 
 interface HiddenContextValue {
@@ -72,10 +75,10 @@ export function useSuggestedBlockers(): ReadonlyArray<{ from: string; to: string
   return useMemo(() => (view ? pending(view).map((s) => ({ from: s.blocker, to: s.blocked })) : NONE), [view]);
 }
 
-/** How many suggestions wait on a person's word, for the Backlog's section count: null until the kept state is read, or where nothing can find any (principle 12). */
+/** How many suggestions wait on a person's word, for the Backlog's section count: null until the kept state is read, until somebody has looked, or where nothing can find any (principle 12). */
 export function usePendingBlockers(): number | null {
   const view = useContext(HiddenContext)?.view ?? null;
-  return useMemo(() => (view ? pending(view).length : null), [view]);
+  return useMemo(() => (view && (view.run || pending(view).length > 0) ? pending(view).length : null), [view]);
 }
 
 /**
@@ -150,16 +153,17 @@ function Suggested({ s, view, busy, onDismiss, onLink }: { s: Suggestion; view: 
 
 /**
  * The button and what it found: the Backlog's Hidden blockers section. Where nothing can run it, `fallback` (by default
- * nothing). The suggestions are open from the start: on this section they are what the person came for.
+ * nothing). It opens with where things stand: not looked for yet, which is never "none" (principle 12), or how many wait
+ * on a person's word; then the suggestions themselves, which are what the person came for. `also` is the one other step
+ * the section offers beside the button.
  */
-export function HiddenBlockersPanel({ fallback = null }: { fallback?: ReactNode } = {}) {
+export function HiddenBlockersPanel({ fallback = null, also }: { fallback?: ReactNode; also?: ReactNode } = {}) {
   const ctx = useContext(HiddenContext);
   const { toilProject, byId } = useData();
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const [shown, setShown] = useState(true);
   const view = ctx?.view ?? null;
   const act = useCallback(
     async (what: string, run: () => Promise<HiddenView | void>) => {
@@ -186,53 +190,72 @@ export function HiddenBlockersPanel({ fallback = null }: { fallback?: ReactNode 
   const list = view ? pending(view) : [];
   const dismissed = view ? Object.values(view.decisions).filter((d) => d.decision === 'dismissed') : [];
   const name = (id: string) => byId.get(id)?.source.key ?? id;
+  const looked = Boolean(view?.run);
+  const line =
+    busy === 'find'
+      ? 'Your AI agent is reading the items…'
+      : ctx.error
+        ? "The suggestions couldn't be read."
+        : !view
+          ? 'Not read yet.'
+          : list.length > 0
+            ? `${list.length} possible hidden ${list.length === 1 ? 'blocker' : 'blockers'} to review.`
+            : !looked
+              ? 'Not looked for yet.'
+              : view.run!.found === 0
+                ? 'No hidden blocker was found.'
+                : 'Nothing is left to review.';
+  // Nobody having looked is not a clear road: the cup is for a search that came back with nothing (principle 12).
+  const clear = Boolean(view && looked && list.length === 0 && busy !== 'find' && !ctx.error);
   return (
     <section className="hidden-blockers" aria-labelledby="hidden-blockers-title" data-hidden-blockers="">
       <h2 id="hidden-blockers-title" className="sr-only">
         Hidden blockers
       </h2>
+      <BacklogLead
+        label="Where hidden blockers stand"
+        picture={busy === 'find' ? 'agent' : clear ? 'clear' : 'blocked'}
+        line={line}
+        help={<Help topic="hidden-blockers" />}
+        note={looked ? undefined : 'Items that wait on each other, though nobody has linked them.'}
+        action={
+          <>
+            <Button
+              className={list.length > 0 ? 'btn' : 'btn btn--accent'}
+              isDisabled={busy !== null || !agent}
+              onPress={() => void act('find', () => ctx.api.find(toilProject.name, agent!))}
+              data-find-hidden=""
+            >
+              <AgentMark />
+              {busy === 'find' ? 'Looking…' : looked ? 'Look again' : 'Find hidden blockers'}
+            </Button>
+            {ready.length > 0 && (
+              <Select className="hidden-blockers__agent" selectedKey={agent} onSelectionChange={(k) => setPicked(k === null ? null : String(k))} aria-label="Which AI agent" placeholder="Pick an AI agent" isDisabled={busy !== null}>
+                <Button className="btn">
+                  <SelectValue />
+                  <ChevronDownIcon size={14} />
+                </Button>
+                <Popover className="popover">
+                  <ListBox className="menu">
+                    {agents.map((a) => (
+                      <ListBoxItem key={a.name} id={a.name} className="menu-item" isDisabled={!a.ready} textValue={a.label}>
+                        {a.label}
+                        {a.problem ? ` (${homeText(a.problem)})` : ''}
+                      </ListBoxItem>
+                    ))}
+                  </ListBox>
+                </Popover>
+              </Select>
+            )}
+            {also}
+          </>
+        }
+      />
       {ctx.error && (
         <p role="alert" className="error">
           Your hidden-blocker suggestions couldn't be read. {ctx.error}
         </p>
       )}
-      <div className="control-row">
-        <span className="control-row__group">
-          <Button
-            className="btn"
-            isDisabled={busy !== null || !agent}
-            onPress={() =>
-              void act('find', async () => {
-                const v = await ctx.api.find(toilProject.name, agent!);
-                setShown(true);
-                return v;
-              })
-            }
-            data-find-hidden=""
-          >
-            <AgentMark />
-            {busy === 'find' ? 'Your AI agent is reading the items…' : 'Find hidden blockers'}
-          </Button>
-          {ready.length > 0 && (
-            <Select className="hidden-blockers__agent" selectedKey={agent} onSelectionChange={(k) => setPicked(k === null ? null : String(k))} aria-label="Which AI agent" placeholder="Pick an AI agent" isDisabled={busy !== null}>
-              <Button className="btn btn--small">
-                <SelectValue />
-              </Button>
-              <Popover className="popover">
-                <ListBox className="menu">
-                  {agents.map((a) => (
-                    <ListBoxItem key={a.name} id={a.name} className="menu-item" isDisabled={!a.ready} textValue={a.label}>
-                      {a.label}
-                      {a.problem ? ` (${a.problem})` : ''}
-                    </ListBoxItem>
-                  ))}
-                </ListBox>
-              </Popover>
-            </Select>
-          )}
-          <Help topic="hidden-blockers" />
-        </span>
-      </div>
       {view && ready.length === 0 && (
         <p className="note">
           No AI agent is set up yet.{' '}
@@ -270,10 +293,6 @@ export function HiddenBlockersPanel({ fallback = null }: { fallback?: ReactNode 
         </div>
       )}
       {list.length > 0 && (
-        <details className="hidden-blockers__found" open={shown} onToggle={(e) => setShown(e.currentTarget.open)}>
-          <summary>
-            {list.length} suggested {list.length === 1 ? 'blocker' : 'blockers'} to review
-          </summary>
           <ul className="hidden-blockers__list" aria-label="Suggested blockers">
             {list.map((s) => (
               <Suggested
@@ -292,7 +311,6 @@ export function HiddenBlockersPanel({ fallback = null }: { fallback?: ReactNode 
               />
             ))}
           </ul>
-        </details>
       )}
       {dismissed.length > 0 && (
         <details className="hidden-blockers__dismissed">

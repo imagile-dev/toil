@@ -1,6 +1,6 @@
 // The arithmetic behind `npm run moments:measure` and `npm run screens:sheet` (#464): which themes
 // they cover, how frames are counted, and the table #451 wrote by hand. The browser runs themselves
-// are by hand only (ui/README.md, Measuring theme moments).
+// are by hand only (ui/docs/contributing.md, Measuring theme moments).
 import { describe, expect, it } from 'vitest';
 import { busyShare, cell, chromeFrames, frameStats, intervals, momentThemes, pool, problems, slowFrames, table, themed, themesOnDisk, type Result } from '../scripts/moments-kit.mjs';
 

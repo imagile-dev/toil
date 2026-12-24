@@ -9,11 +9,12 @@
  * rule, which is one fewer change request.
  */
 
-import { lazy, Suspense, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { lazy, startTransition, Suspense, useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Button, Dialog, DialogTrigger, Popover } from 'react-aria-components';
 import type { Agent } from './agent.ts';
 import { Ambient } from './ambient/Ambient.tsx';
 import { DataContext, type Data, type StartReady } from './data.ts';
+import { withQuery } from './address.ts';
 import { BACKLOG_SEGMENTS, backlogHref, dateTime, timeOnDay, toilProjectHref, type BacklogSection } from './format.ts';
 import { noteApplied, useAppliedSince } from './applied.ts';
 import { loadToilProject, loadToilProjects, type ArchivedToilProject, type ToilProjectData, type ToilProjectSummary } from './load.ts';
@@ -26,6 +27,7 @@ import { ChatScope } from './components/ask.tsx';
 import { AnalyzeAfterSync } from './components/briefing.tsx';
 import { ServerStale } from './components/stale.tsx';
 import { Notices, NotifyProvider, remembering, useMine } from './components/notify.tsx';
+import { PassingDock } from './components/passing.tsx';
 import type { ServerStatus } from './fingerprint.ts';
 import { CommandCenter } from './views/CommandCenter.tsx';
 import { ClassifyProvider } from './classify-state.tsx';
@@ -65,6 +67,7 @@ import type { ModelUsageApi } from './server-client.ts';
 import type { FeedbackApi } from './feedback.ts';
 import { FeedbackModal } from './feedback-dialog.tsx';
 import { useMediaQuery } from './components/layout.tsx';
+import { Empty, EmptyLink, Failed } from './components/empty.tsx';
 import { ThemeChoiceProvider, wordingOn } from './theme-context.ts';
 import type { WordKey } from './wording.ts';
 import { useFontApplied } from './fonts.ts';
@@ -76,7 +79,7 @@ import { NewProject, type NewProjectProps } from './views/NewProject.tsx';
 import { Loader, MomentsProvider, Splash, useMomentPlayer } from './moments/Moments.tsx';
 import { momentsFor } from './moments/events.ts';
 import { progressText, syncText, trackCalls, type CallProgress } from './moments/progress.ts';
-import { useThemeMotion } from './motion.ts';
+import { routeShown, useThemeMotion, watchRoutes } from './motion.ts';
 import type { WorklogEvent } from './model/worklog.ts';
 import type { SyncJob } from './server-client.ts';
 import { CommandPalette, ShortcutsSheet } from './components/palette.tsx';
@@ -152,7 +155,7 @@ export function upgradeHash(hash: string): string {
     // The stand-up is a tab of its own: its old address under the worklog redirects, days and all.
     .replace(/^(#\/project\/[^/?]+)\/worklog\/standup(?=\/|\?|$)/, '$1/standup')
     .replace(/^(#\/project\/[^/?]+)\/analyses(?=\/|\?|$)/, '$1/summary/briefings')
-    // Sorting into categories is the Backlog's Sort section: its addresses under the board, on its own and as a job land there.
+    // Sorting into categories is the Backlog's Categories section: its addresses under the board, on its own and as a job land there.
     .replace(/^(#\/project\/[^/?]+)\/(?:board\/|job\/)?classify(?=\?|$)/, '$1/command-center/sort')
     // Creating a Toil project has its own short wizard; the two addresses that used to open the first-run wizard's project step go there.
     .replace(/^#\/setup\/project(?=\/|\?|$)/, '#/new-project')
@@ -283,6 +286,16 @@ export function teamOf(route: Route): TeamPage | undefined {
   return route.view === 'people' || route.view === 'standup' || route.view === 'worklog' ? route.view : undefined;
 }
 
+/** The Backlog as each Toil project's was last left: its section, its filters and its search, so going back opens the list the person had. */
+const backlogLeft = new Map<string, string>();
+
+/** Called with the address being left. What was open over the list (an item, a pile, a run) closed with it, so it is dropped. */
+export function rememberBacklog(hash: string): void {
+  const left = parseRoute(hash);
+  if (left.view !== 'command-center') return;
+  backlogLeft.set(left.toilProject, withQuery(hash, (q) => ['item', 'items', 'agent'].forEach((k) => q.delete(k))));
+}
+
 /**
  * The one way back up from a drill-in (#657): the board, what blocks what and code reviews go back to the Summary, and the
  * board opened from the Backlog goes back to the Backlog. The charts, the earlier briefings and the architecture draw their own, since theirs can be
@@ -290,7 +303,7 @@ export function teamOf(route: Route): TeamPage | undefined {
  */
 export function backOf(route: Route): { label: string; href: string } | null {
   if (!('toilProject' in route)) return null;
-  if (route.cameFrom === 'backlog') return { label: 'Backlog', href: backlogHref(route.toilProject) };
+  if (route.cameFrom === 'backlog') return { label: 'Backlog', href: backlogLeft.get(route.toilProject) ?? backlogHref(route.toilProject) };
   const drill = (route.view === 'dashboard' && (route.tab === 'board' || route.tab === 'dependencies')) || route.view === 'prs';
   return drill ? { label: 'Summary', href: toilProjectHref(route.toilProject) } : null;
 }
@@ -307,18 +320,31 @@ function useRoute(): Route {
     return parseRoute(window.location.hash);
   });
   useEffect(() => {
-    const onChange = () => {
+    const onChange = (e: HashChangeEvent) => {
+      // The address being left, as it stood: a view writes its filters into it without a new history entry, so nothing else has seen them.
+      if (e.oldURL?.includes('#')) rememberBacklog(e.oldURL.slice(e.oldURL.indexOf('#')));
       // Opening the arcade is a modal transition: keep the current view and
       // any unfinished form mounted behind it until the player returns.
       // Coming back to the same route keeps the same object, so nothing reloads on exit either.
       if (window.location.hash === POWERSHELL_MAN_HASH) return;
       upgradeLocation();
       const next = parseRoute(window.location.hash);
-      setRoute((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+      // A transition: the page on screen stays painted, and answers, while the next one is worked out in slices, and gives way to it whole.
+      startTransition(() => setRoute((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)));
+      // An address that names the page already here draws nothing, so nothing would say it had been drawn.
+      if (JSON.stringify(next) === shown.current) routeShown();
     };
     window.addEventListener('hashchange', onChange);
-    return () => window.removeEventListener('hashchange', onChange);
+    const unwatch = watchRoutes();
+    return () => {
+      window.removeEventListener('hashchange', onChange);
+      unwatch();
+    };
   }, []);
+  const shown = useRef('');
+  useEffect(() => {
+    shown.current = JSON.stringify(route);
+  }, [route]);
   return route;
 }
 
@@ -555,8 +581,10 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
     },
     [rulesApi, now],
   );
-  const rulesState = (toilProject: string): RulesState | undefined => {
-    if (rulesRead?.toilProject !== toilProject || rulesRead.at !== now) return undefined;
+  // One object for as long as what it says is the same, so a view that reads it isn't drawn again for a palette opening.
+  const rulesState = useMemo((): RulesState | undefined => {
+    const toilProject = wanted;
+    if (!toilProject || rulesRead?.toilProject !== toilProject || rulesRead.at !== now) return undefined;
     return {
       reading: rulesRead.error !== null ? readingOf(null, rulesRead.error) : readingOf(rulesRead.view),
       view: rulesRead.view,
@@ -564,7 +592,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
       judging: judging?.toilProject === toilProject ? { items: judging.items } : null,
       reload: () => setRulesAsked((n) => n + 1),
     };
-  };
+  }, [wanted, rulesRead, rulesApi, judgeRules, judging, now]);
   // The command palette and the shortcuts sheet (#416), hidden until called up; `focused` is the item the focus was on when the palette opened.
   const [palette, setPalette] = useState<{ open: boolean; focused: string | null }>({ open: false, focused: null });
   const [sheet, setSheet] = useState(false);
@@ -728,6 +756,12 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
   // still loading has no heading yet, so the move waits until it renders one. A tab's page carries no title that repeats the tab (#567), so where it has no heading the focus lands on the page itself, which its tab names.
   const routeKey = JSON.stringify(route);
   const pending = useRef(false);
+  // A new page opens at its top, tabs and title in view (#657), unless the address names a place to land (an edit link's
+  // target, or a ticket rule's filter, which their pages scroll to). A drawer opening or a filter changing keeps the page where it was.
+  const pageKey = JSON.stringify({ ...route, peek: undefined, items: undefined, filters: undefined, agent: undefined });
+  // A drawer that opens beside the same page takes the focus to its own title.
+  const shown = useRef(pageKey);
+  const inDrawer = Boolean(route.peek || route.items || route.agent);
   // An edit link's target (#346) is focused by its own page once it has loaded (useLandOn), so the heading doesn't take it first.
   const landing = route.view === 'settings' && Boolean(route.at);
   useEffect(() => {
@@ -735,21 +769,24 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
       first.current = false;
       return;
     }
-    pending.current = !landing;
-  }, [routeKey, landing]);
-  // A new page opens at its top, tabs and title in view (#657), unless the address names a place to land (an edit link's
-  // target, or a ticket rule's filter, which their pages scroll to). A drawer opening or a filter changing keeps the page where it was.
-  const pageKey = JSON.stringify({ ...route, peek: undefined, items: undefined, filters: undefined, agent: undefined });
+    pending.current = !landing && !(inDrawer && shown.current === pageKey);
+    shown.current = pageKey;
+  }, [routeKey, landing, inDrawer, pageKey]);
   const firstPage = useRef(true);
-  useEffect(() => {
+  // Before the page is painted, never after: a new page drawn at the old one's scroll and then moved is a jump.
+  useLayoutEffect(() => {
     if (firstPage.current) {
       firstPage.current = false;
       return;
     }
+    // From here on a page is one the person went to, not the visit's first: a theme's opening (Crate's cards rising) is over.
+    document.documentElement.dataset.turned = '';
     // A target the page brings into view itself (a ticket rule's filter, through useFocusArrival) is a named one too.
     const named = landing || document.querySelector('[data-arrived]') !== null || /[?&]rule=/.test(window.location.hash);
     if (!named) window.scrollTo?.({ top: 0, left: 0 });
   }, [pageKey, landing]);
+  // Last of the route's effects: whoever is moving the page into view (motion.ts) may look at it now.
+  useEffect(() => routeShown(), [route]);
   useEffect(() => {
     // A board filtered to one person (#292) takes focus at the filter's line instead, which is what the link was for.
     if (game.open) return;
@@ -816,12 +853,65 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
     if (!open) requestAnimationFrame(() => top.current?.querySelector<HTMLElement>('[data-help-link]')?.focus());
   };
   const current = wanted ? toilProjects[wanted] : undefined;
-  const failure = (message: string) => (
-    <div role="alert" className="failure">
+  // What the views read, one object until something in it changes, and the page drawn from it: App's own state (the palette
+  // opening, a second toil project arriving for its list) draws the header again and leaves the page alone.
+  const describedRef = useRef(described);
+  describedRef.current = described;
+  const shownProject = current?.ok ? current.value : null;
+  const neverSynced = Boolean(synced && wanted && (!synced[wanted] || synced[wanted]!.savedAt === null));
+  const data = useMemo((): Data | null => {
+    if (!wanted || !shownProject) return null;
+    return {
+      ...(preview ? { preview: true, viewedAt: new Date(Date.parse(now) + 2 * 3_600_000).toISOString() } : {}),
+      ...(onSync ? { sync: onSync, syncedAt: syncedAt ?? null } : {}),
+      ...(neverSynced ? { unsynced: true } : {}),
+      ...(worklog ? { worklog } : {}),
+      ...(labels ? { labels } : {}),
+      toilProject: shownProject,
+      byId: new Map(shownProject.items.map((i) => [i.id, i])),
+      prById: new Map((shownProject.pullRequests ?? []).map((c) => [c.id, c])),
+      agent,
+      now,
+      execute,
+      analyses,
+      ...(config ? { config } : {}),
+      ...(assignments ? { assignments } : {}),
+      ...(startReady ? { startReady } : assignments && !assignments.disabled ? { startReady: startReadyWith(assignments, wanted) } : {}),
+      refresh: () => setToilProjects(({ [wanted]: _, ...rest }) => rest),
+      described: (d) => describedRef.current(d),
+      ...(rulesState ? { rules: rulesState } : {}),
+      ...(classifyApi ? { classification: { api: classifyApi, view: ledger?.toilProject === wanted ? ledger.view : null, error: ledger?.toilProject === wanted ? ledger.error : null, loading: ledger?.toilProject !== wanted, version: ledger?.toilProject === wanted ? ledger.version : 0, reload: () => readLedger(wanted) } } : {}),
+    };
+  }, [wanted, shownProject, preview, onSync, syncedAt, neverSynced, worklog, labels, agent, now, execute, analyses, config, assignments, startReady, rulesState, classifyApi, ledger, readLedger]);
+  const page = useMemo(() => {
+    if (!data || !('toilProject' in route)) return null;
+    return (
+      <DataContext value={data}>
+        {/* The Ask bar (#343), on every toil project page; its chat is keyed by toil project, so a conversation lasts across that toil project's views. */}
+        <ChatScope key={route.toilProject}>
+          <AnalyzeAfterSync syncedAt={syncedAt ?? null} />
+          <ClassifyProvider>
+          <HiddenBlockersScope api={hiddenBlockers ?? null}>
+          <ToilProjectShell tab={tabOf(route)} team={teamOf(route)} back={backOf(route)} peek={route.peek ?? null} items={route.items ?? null} agent={route.agent ?? null} heading={route.view === 'dashboard'}>
+            {route.view === 'item' ? <ItemView id={route.id} /> : route.view === 'job' ? <JobPage id={route.job} target={route.target} /> : route.view === 'diagram' ? <Diagram viewKey={route.key} /> : route.view === 'prs' ? <PullRequests /> : route.view === 'people' ? <People /> : route.view === 'charts' ? <Charts dashboard={route.dashboard ?? null} /> : route.view === 'briefings' ? <Analyses {...(route.id ? { open: route.id } : {})} /> : route.view === 'worklog' ? <Worklog api={worklog ?? null} day={route.day} /> : route.view === 'standup' ? <Standup api={worklog ?? null} from={route.from} to={route.to} {...(route.ignored ? { ignored: route.ignored } : {})} /> : route.view === 'command-center' ? <CommandCenter {...(route.section ? { section: route.section } : {})} /> : <Dashboard {...(route.tab ? { tab: route.tab } : {})} {...(route.person ? { person: route.person } : {})} />}
+          </ToilProjectShell>
+          </HiddenBlockersScope>
+          </ClassifyProvider>
+        </ChatScope>
+      </DataContext>
+    );
+  }, [data, route, syncedAt, hiddenBlockers, worklog]);
+  const failure = (message: string, retry: () => void, back?: ReactNode) => (
+    <>
       <h1 tabIndex={-1}>The data didn't load</h1>
-      <p>{message}</p>
-    </div>
+      <Failed message={message} retry={retry}>
+        {back}
+      </Failed>
+    </>
   );
+  const allProjects = <EmptyLink href="#/">Back to Toil projects</EmptyLink>;
+  // A name the list doesn't have is no project at all, not one that failed to load: only a list that was read can say so.
+  const unknownProject = wanted !== null && current?.ok === false && list?.ok === true && !names.includes(wanted) && !list.value.archived?.some((a) => a.name === wanted);
 
   let body;
   // A toil project's page says when its data was read in a badge beside its name (#657), so the header's line stays for every other page.
@@ -840,33 +930,25 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
   } else if (route.view === 'settings') {
     body = <Settings page={route.page} {...(route.at ? { at: route.at } : {})} classify={classifyApi} loadItems={loadItems} assignments={assignments ?? null} config={config ?? null} modelUsage={modelUsage ?? null} {...(cache ? { cache } : {})} {...(agentSettings ? { agent: agentSettings } : {})} />;
   } else if (route.view === 'toilProjects') {
-    body = !list ? <Loader message={words('loading.toilProjects')} detail="Reading them." /> : list.ok ? <ToilProjects toilProjects={list.value.toilProjects} calls={list.value.calls} loaded={toilProjects} now={now} synced={synced ?? (preview ? null : {})} config={config ?? null} onDescribed={described} onSync={onSync} archived={list.value.archived} notice={archiveNotice} onDismissNotice={() => setArchiveNotice(null)} {...(config && canArchive(config) ? { onArchive: archive } : {})} /> : failure(list.message);
-  } else if (!current) {
+    body = !list ? <Loader message={words('loading.toilProjects')} detail="Reading them." /> : list.ok ? <ToilProjects toilProjects={list.value.toilProjects} calls={list.value.calls} loaded={toilProjects} now={now} synced={synced ?? (preview ? null : {})} config={config ?? null} onDescribed={described} onSync={onSync} archived={list.value.archived} notice={archiveNotice} onDismissNotice={() => setArchiveNotice(null)} {...(config && canArchive(config) ? { onArchive: archive } : {})} /> : failure(list.message, () => setList(null));
+  } else if (!current || (!current.ok && !list)) {
     body = <Loader message={words('loading.toilProject', { name: route.toilProject })} detail={progressText(progress[route.toilProject])} />;
+  } else if (unknownProject) {
+    body = (
+      <>
+        <h1 tabIndex={-1}>No such Toil project</h1>
+        <Empty message={`There is no Toil project called ${route.toilProject}.`} action={allProjects} />
+      </>
+    );
   } else if (!current.ok) {
-    body = failure(current.message);
+    body = failure(current.message, () => setToilProjects(({ [route.toilProject]: _, ...rest }) => rest), allProjects);
   } else {
     inShell = true;
-    const data: Data = { ...(preview ? { preview: true } : {}), ...(onSync ? { sync: onSync, syncedAt: syncedAt ?? null } : {}), ...(synced && (!synced[route.toilProject] || synced[route.toilProject]!.savedAt === null) ? { unsynced: true } : {}), ...(worklog ? { worklog } : {}), ...(labels ? { labels } : {}), toilProject: current.value, byId: new Map(current.value.items.map((i) => [i.id, i])), prById: new Map((current.value.pullRequests ?? []).map((c) => [c.id, c])), agent, now, ...(preview ? { viewedAt: new Date(Date.parse(now) + 2 * 3_600_000).toISOString() } : {}), execute, analyses, ...(config ? { config } : {}), ...(assignments ? { assignments } : {}), ...(startReady ? { startReady } : assignments && !assignments.disabled ? { startReady: startReadyWith(assignments, route.toilProject) } : {}), refresh: () => setToilProjects(({ [route.toilProject]: _, ...rest }) => rest), described, ...(rulesState(route.toilProject) ? { rules: rulesState(route.toilProject)! } : {}), ...(classifyApi ? { classification: { api: classifyApi, view: ledger?.toilProject === route.toilProject ? ledger.view : null, error: ledger?.toilProject === route.toilProject ? ledger.error : null, loading: ledger?.toilProject !== route.toilProject, version: ledger?.toilProject === route.toilProject ? ledger.version : 0, reload: () => readLedger(route.toilProject) } } : {}) };
-    body = (
-      <DataContext value={data}>
-        {/* The Ask bar (#343), on every toil project page; its chat is keyed by toil project, so a conversation lasts across that toil project's views. */}
-        <ChatScope key={route.toilProject}>
-          <AnalyzeAfterSync syncedAt={syncedAt ?? null} />
-          <ClassifyProvider>
-          <HiddenBlockersScope api={hiddenBlockers ?? null}>
-          <ToilProjectShell tab={tabOf(route)} team={teamOf(route)} back={backOf(route)} peek={route.peek ?? null} items={route.items ?? null} agent={route.agent ?? null} heading={route.view === 'dashboard'}>
-            {route.view === 'item' ? <ItemView id={route.id} /> : route.view === 'job' ? <JobPage id={route.job} target={route.target} /> : route.view === 'diagram' ? <Diagram viewKey={route.key} /> : route.view === 'prs' ? <PullRequests /> : route.view === 'people' ? <People /> : route.view === 'charts' ? <Charts dashboard={route.dashboard ?? null} /> : route.view === 'briefings' ? <Analyses {...(route.id ? { open: route.id } : {})} /> : route.view === 'worklog' ? <Worklog api={worklog ?? null} day={route.day} /> : route.view === 'standup' ? <Standup api={worklog ?? null} from={route.from} to={route.to} {...(route.ignored ? { ignored: route.ignored } : {})} /> : route.view === 'command-center' ? <CommandCenter {...(route.section ? { section: route.section } : {})} /> : <Dashboard {...(route.tab ? { tab: route.tab } : {})} {...(route.person ? { person: route.person } : {})} />}
-          </ToilProjectShell>
-          </HiddenBlockersScope>
-          </ClassifyProvider>
-        </ChatScope>
-      </DataContext>
-    );
+    body = page;
   }
 
   return (
-    <NotifyProvider assignments={assignments} toilProject={wanted} mine={mine}>
+    <NotifyProvider assignments={assignments} toilProject={wanted} open={'agent' in route ? route.agent : null} mine={mine}>
     <ThemeProvider value={theme}>
       <ThemeChoiceProvider value={choice}>
       <SkinProvider value={skins}>
@@ -881,7 +963,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
         <header className="app-header" inert={game.open} aria-hidden={game.open || undefined}>
           {preview && phoneBanner && (
             <p className="banner" role="note" data-banner-merged="">
-              <strong>{plain.pw('Toil UI beta, on sample data.', 'Toil UI beta, showing sample data.')}</strong> Read {dateTime(now)}.{onLeaveSample && <LeaveSample onLeave={onLeaveSample} />}
+              <strong>Sample data.</strong> Read {dateTime(now)}.{onLeaveSample && <LeaveSample onLeave={onLeaveSample} />}
             </p>
           )}
           {preview && !phoneBanner && (
@@ -903,11 +985,11 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
                   </span>
                 </span>
               </a>
-              {!compact && <ProjectSwitcher current={wanted} toilProjects={names} tab={tabOf(route)} loaded={list?.ok === true} />}
+              {!compact && <ProjectSwitcher current={unknownProject ? null : wanted} toilProjects={names} tab={tabOf(route)} loaded={list?.ok === true} />}
               {compact ? (
                 <>
                   <Bell open={bellOpen} onOpenChange={setBellOpen} anchor={top} />
-                  <HeaderMenu suspended={game.open} projects={(onFollow) => <ProjectLinks current={wanted} toilProjects={names} tab={tabOf(route)} onFollow={onFollow} loaded={list?.ok === true} />} links={links} feedback={feedback} help={helpWith} fresh={whatsNew.fresh.length > 0} onPalette={openPalette} onShortcuts={() => setSheet(true)} />
+                  <HeaderMenu suspended={game.open} projects={(onFollow) => <ProjectLinks current={unknownProject ? null : wanted} toilProjects={names} tab={tabOf(route)} onFollow={onFollow} loaded={list?.ok === true} />} links={links} feedback={feedback} help={helpWith} fresh={whatsNew.fresh.length > 0} onPalette={openPalette} onShortcuts={() => setSheet(true)} />
                 </>
               ) : (
                 <>
@@ -915,11 +997,12 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
                     <NavLinks links={links} />
                   </nav>
                   <div className="settings">
+                    {/* First of the row, which ends at the page's edge: it comes and goes without pushing Search from under a pointer. */}
+                    <Bell open={bellOpen} onOpenChange={setBellOpen} anchor={top} />
                     {/* The palette is the quickest way around, and nothing on screen said it was there. */}
                     <Button className="btn search-open" onPress={openPalette} aria-keyshortcuts={ariaKeys('palette')} data-palette-open="">
                       Search <kbd className="search-open__keys">{keysText(SHORTCUTS.palette.keys)}</kbd>
                     </Button>
-                    <Bell open={bellOpen} onOpenChange={setBellOpen} anchor={top} />
                     {helpWith()}
                   </div>
                 </>
@@ -927,7 +1010,6 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
             </skins.Header>
           </div>
           <ServerStale load={serverStatus} />
-          <Notices />
           {/* On sample data the banner already says what was read and when, so this line waits for a change applied since. */}
           {!(preview && (phoneBanner || changedSince === 0)) && !(inShell && changedSince === 0) && (
             <p className="sync">
@@ -957,6 +1039,10 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
           )}
           {body}
         </main>
+        {/* Passing messages and the agents that need you: one bar at the window's foot, so the page never moves for them. */}
+        <PassingDock inert={game.open}>
+          <Notices />
+        </PassingDock>
         {/* A running sync (#419): the theme's loader with its progress, as a small card over the page's corner. It is out of the page's flow, so starting and finishing a sync never moves what is being read; the Sync panel's own line is the one announced. */}
         {syncing?.running && (
           <div className="sync-card" data-sync-card="" aria-live="off" inert={game.open} aria-hidden={game.open || undefined}>
@@ -1004,6 +1090,21 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
       </ThemeChoiceProvider>
     </ThemeProvider>
     </NotifyProvider>
+  );
+}
+
+/** What the page says when Toil UI never got as far as the app (src/local.tsx): in the person's theme, with the one thing to press. */
+export function StartFailed({ message }: { message: string }) {
+  const choice = useThemeChoice(null);
+  const theme = themeNamed(choice.theme);
+  return (
+    <ThemeProvider value={theme}>
+      <TokenStyles css={THEMES.map(tokenCss).join('\n')} />
+      <main id="main">
+        <h1>Toil UI couldn't start</h1>
+        <Failed message={message} retry={() => window.location.reload()} />
+      </main>
+    </ThemeProvider>
   );
 }
 

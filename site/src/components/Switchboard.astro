@@ -1,0 +1,154 @@
+---
+import ShiftCard from './ShiftCard.astro';
+import Stage from './Stage.astro';
+import { levels, type Status } from '../data/integrations';
+import { reach } from '../data/map';
+import { url } from '../lib/url';
+import { spots } from '../scripts/stage/models.json';
+
+// The homepage's switchboard (#697): one button per kind of tool, and what is behind it at each verification level. The
+// categories, the counts and the levels' meanings all come from the Connect catalogue, so a new integration changes this
+// with no edit here. Every answer is in the page from the start: with no JavaScript they are a plain list, and with it one
+// shows at a time. An operator who left the board in 1987 is still listed as the escalation contact.
+
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const lines = reach.map((c) => ({
+  ...c,
+  what: c.id === 'databases' ? count(c.nodes.length, 'database engine') : count(c.nodes.length, 'tool'),
+  // Most proven first: what a reader can lean on, then what is still waiting for a real server.
+  at: [...levels].reverse().map((l) => ({ ...l, n: c.nodes.filter((node) => node.status === l.name).length })).filter((l) => l.n > 0),
+}));
+/** Where a socket and its lamp are on the still, for lighting the one that was picked. */
+const spot = (part: string) => { const [x, y] = (spots as unknown as Record<string, [number, number]>)[part]; return `left: ${x * 100}%; top: ${y * 100}%`; };
+const used = [...levels].reverse().filter((l) => reach.some((c) => c.nodes.some((n) => n.status === (l.name as Status))));
+---
+
+<div class="board" data-switchboard>
+  <Stage name="switchboard" still="/3d/switchboard.webp" alt="toil's crate in a hard hat stands at a cabinet with a socket for each kind of tool, holding one plug on a cord." width={1120} height={800}>
+    <Fragment slot="over">
+      {lines.map((_, i) => <span class="lit" data-lit={i} aria-hidden="true"><i class="lit__socket" style={spot(`socket${i + 1}`)}></i><i class="lit__lamp" style={spot(`lamp${i + 1}`)}></i></span>)}
+    </Fragment>
+    <div class="board__side">
+      <p class="board__ask" data-js>Pick a kind of tool to plug in.</p>
+      <div class="board__keys" role="group" aria-label="Kinds of tool" data-js>
+        {lines.map((c, i) => (
+          <button type="button" class="key" data-socket={i} id={i === 0 ? 'try-plug' : undefined} aria-pressed="false"><span class="key__lamp" aria-hidden="true"></span>{c.title}</button>
+        ))}
+      </div>
+      <div class="board__lines" aria-live="polite">
+        <p class="line line--idle" data-line="idle" data-js>Whatever you pick, your agent asks toil the same way and gets the same kind of answer back.</p>
+        {lines.map((c, i) => (
+          <div class="line" data-line={i}>
+            <p class="line__title">{c.title}: {c.what}</p>
+            <ul class="line__levels">
+              {c.at.map((l) => <li><b>{l.n}</b> <code>{l.name}</code> <span class="line__means">{l.meaning}</span></li>)}
+            </ul>
+            <a class="tap line__more" href={url(c.href)}>See {c.nodes.length === 1 ? 'it' : `all ${c.nodes.length}`} in {c.title} <span aria-hidden="true">→</span></a>
+          </div>
+        ))}
+        <dl class="board__legend">
+          {used.map((l) => <div><dt><code>{l.name}</code></dt><dd>{l.meaning}</dd></div>)}
+        </dl>
+      </div>
+    </div>
+  </Stage>
+  <div class="board__card"><ShiftCard compact /></div>
+  <script is:inline>document.currentScript.parentElement.dataset.on = '';</script>
+</div>
+
+<script>
+  import { mount } from '../scripts/stage/engine';
+  import { mover } from '../scripts/stage/motion';
+  import { stampShift } from '../scripts/stage/shift';
+  import { HOME_AT, PLUG_MS, plugMove } from '../scripts/stage/switchboard';
+
+  // The words answer the first press at once. The 3D joins when it is ready, if it comes at all.
+  for (const root of document.querySelectorAll<HTMLElement>('[data-switchboard]')) {
+    const figure = root.querySelector<HTMLElement>('[data-stage]');
+    const keys = [...root.querySelectorAll<HTMLButtonElement>('[data-socket]')];
+    const lines = [...root.querySelectorAll<HTMLElement>('[data-line]')];
+    let play: ReturnType<typeof mover> | undefined;
+    let chosen: number | undefined;
+
+    const show = (id: string) => { for (const l of lines) l.toggleAttribute('data-shown', l.dataset.line === id); };
+    show('idle');
+    for (const key of keys) {
+      key.addEventListener('click', () => {
+        const socket = Number(key.dataset.socket);
+        chosen = socket;
+        // The button's own lamp lights when the plug goes home.
+        root.style.setProperty('--lit', play ? `${PLUG_MS * HOME_AT}ms` : '0ms');
+        for (const l of root.querySelectorAll<HTMLElement>('[data-lit]')) l.toggleAttribute('data-shown', l.dataset.lit === key.dataset.socket);
+        for (const k of keys) k.setAttribute('aria-pressed', String(k === key));
+        show(String(socket));
+        stampShift('plug');
+        void play?.((from) => plugMove(from, socket));
+      });
+    }
+    if (figure) void mount(figure, 'switchboard', { room: 1.12 }).then((player) => {
+      if (!player) return;
+      // Pressed before the 3D was ready: the stage opens on what the page already says.
+      const from = chosen === undefined ? {} : plugMove({}, chosen).at(1);
+      player.pose(from);
+      play = mover(player, from);
+    });
+  }
+</script>
+
+<style>
+  .board { container-type: inline-size; min-width: 0; }
+  .board :global(.stage) { gap: var(--space-md); }
+  @container (min-width: 760px) { .board :global(.stage) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: var(--space-lg); } }
+  .board__card { margin-top: var(--space-lg); }
+  .key { scroll-margin-block: 40vh; }
+
+  /* Without the 3D, the socket that was picked lights up on the picture: its lamp comes on and its ring glows. */
+  .lit { visibility: hidden; }
+  .board :global([data-stage]:not([data-live])) .lit[data-shown] { visibility: visible; }
+  .lit i { position: absolute; border-radius: 50%; translate: -50% -50%; }
+  .lit__lamp { width: 4%; aspect-ratio: 1; background: radial-gradient(circle at 36% 30%, white, var(--color-ok) 55%); box-shadow: 0 0 0.7rem 0.25rem var(--color-ok); }
+  .lit__socket { width: 11.4%; aspect-ratio: 1; box-shadow: 0 0 0 2px var(--color-ok), 0 0 0.9rem 0.3rem color-mix(in srgb, var(--color-ok) 60%, transparent), inset 0 0 0.7rem 0.1rem color-mix(in srgb, var(--color-ok) 45%, transparent); }
+
+  .board__side { display: grid; gap: var(--space-sm); min-width: 0; align-content: center; }
+  .board__ask { font-family: var(--font-action); font-weight: 600; font-size: var(--text-lg); color: var(--color-ink); }
+
+  .board__keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2xs); }
+  /* Where there is room, the buttons are laid out as the sockets are: two rows of four. */
+  @container (min-width: 1100px) { .board__keys { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .key {
+    display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.4rem 0.8rem; text-align: left;
+    border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-ink);
+    font-family: var(--font-action); font-weight: 500; font-size: var(--text-sm); line-height: 1.2; cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  }
+  .key:hover { border-color: var(--color-accent); }
+  .key[aria-pressed='true'] { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface)); }
+  .key__lamp { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 1px solid var(--color-muted); }
+  .key[aria-pressed='true'] .key__lamp { border-color: var(--color-ok); background: var(--color-ok); }
+
+  .line__title { font-family: var(--font-action); font-weight: 600; font-size: var(--text-lg); color: var(--color-ink); }
+  .line--idle { color: var(--color-muted); }
+  .line__levels { display: grid; gap: var(--space-3xs); margin-top: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
+  .line__levels b { color: var(--color-ink); font-weight: 600; }
+  .line__levels code { color: var(--color-accent); }
+  .line__more { gap: 0.35em; color: var(--color-accent); font-family: var(--font-action); font-weight: 500; }
+
+  /* No JavaScript: every line is shown, the levels are explained once, and there is nothing to press. */
+  .board:not([data-on]) [data-js], .board[data-on] .board__legend, .board:not([data-on]) .line__means { display: none; }
+  .board:not([data-on]) .board__lines { display: grid; gap: var(--space-sm); grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+  .board__legend { grid-column: 1 / -1; display: grid; gap: var(--space-2xs); color: var(--color-muted); font-size: var(--text-sm); }
+  .board__legend dt { display: inline; } .board__legend dd { display: inline; margin-left: 0.4rem; }
+  .board__legend code { color: var(--color-accent); }
+
+  /* One line at a time, all in one place, so the tallest holds the room and nothing below ever moves. */
+  .board[data-on] .board__lines { display: grid; }
+  .board[data-on] .line { grid-area: 1 / 1; visibility: hidden; opacity: 0; }
+  .board[data-on] .line[data-shown] { visibility: visible; opacity: 1; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .key:active { transform: translateY(1px) scale(0.985); }
+    .board[data-on] .line[data-shown] { transition: opacity var(--duration-base) var(--ease-out); }
+    .key__lamp { transition: background var(--duration-base) var(--ease-out) var(--lit, 0ms), border-color var(--duration-base) var(--ease-out) var(--lit, 0ms); }
+  }
+</style>

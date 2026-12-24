@@ -12,16 +12,17 @@
  */
 
 import { useData } from '../data.ts';
-import { standupHref } from '../format.ts';
+import { sourceLabel, standupHref } from '../format.ts';
 import { defaultRange, groupTitle, sinceText, topRows, type StandupGroup } from '../model/standup.ts';
 import { PersonGlyph } from './icons.tsx';
 import { dayOf } from '../model/worklog.ts';
 import { NotRead, useStandupReport } from '../views/Standup.tsx';
 import { NavButton } from './nav-button.tsx';
+import { Failed } from './empty.tsx';
+import { Loader } from '../moments/Moments.tsx';
 import type { Bucket } from '../model/standup.ts';
 import type { WorklogApi } from '../worklog.ts';
 import '../views/standup.css';
-import { Truncate } from './layout.tsx';
 
 /** How many rows the card shows; the page has the rest. */
 export const CARD_ROWS = 5;
@@ -33,19 +34,19 @@ function countText(bucket: Bucket, n: number): string {
 }
 
 /**
- * A person on the card: the name on one line, then the account the stand-up page writes after it ("bitbucket achen") in small
- * muted text that truncates, with the whole text on hover. The words are the model's own `groupTitle`, split at its parenthesis.
+ * A person on the card: the name on one line, then, for an account the Toil project hasn't matched to anyone, whose account it
+ * is and that nobody is matched to it, so one name on two lines explains itself. It sits under the name, whole.
  */
 function CardName({ group }: { group: StandupGroup }) {
   const full = groupTitle({ ...group, kind: 'human' });
   const m = /^(.*?)\s*\(([^()]*)\)$/.exec(full);
   const name = m ? m[1]! : full;
-  const suffix = m ? m[2]! : '';
+  const suffix = group.account ? `Not matched to a person: ${sourceLabel(group.account.area)}${group.account.id !== group.name ? ` ${group.account.id}` : ''}` : (m?.[2] ?? '');
   return (
-    <span className="sum-person" data-kind={group.kind} title={suffix ? full : undefined}>
+    <span className="sum-person" data-kind={group.kind}>
       <PersonGlyph agent={group.kind === 'agent'} />
       <span className="sum-person__name">{name}</span>
-      {suffix && <Truncate className="sum-person__account" title={suffix}>{suffix}</Truncate>}
+      {suffix && <span className="sum-person__account">{suffix}</span>}
       {group.kind === 'agent' && <span className="sr-only"> (agent)</span>}
     </span>
   );
@@ -54,7 +55,7 @@ function CardName({ group }: { group: StandupGroup }) {
 export function StandupCard({ api }: { api: WorklogApi }) {
   const { toilProject, now } = useData();
   const today = dayOf(now)!;
-  const [loaded] = useStandupReport(api, defaultRange(today));
+  const [loaded, , again] = useStandupReport(api, defaultRange(today));
   const report = loaded?.ok ? loaded.value.report : null;
   const rows = report ? topRows(report, CARD_ROWS) : [];
   return (
@@ -69,13 +70,9 @@ export function StandupCard({ api }: { api: WorklogApi }) {
         </NavButton>
       </div>
       {!loaded ? (
-        <p className="note" role="status">
-          Folding the stand-up.
-        </p>
+        <Loader size="inline" message="Reading the stand-up…" />
       ) : !loaded.ok ? (
-        <p role="alert" className="failure">
-          {loaded.message}
-        </p>
+        <Failed message={<>The stand-up didn't load: {loaded.message}</>} retry={again} />
       ) : (
         <>
           <p className="sum-standup__line" data-standup-team="">

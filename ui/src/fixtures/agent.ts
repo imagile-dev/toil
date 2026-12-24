@@ -10,6 +10,7 @@
 
 import type { AdapterList, Agent, Answer, AnswerPart, AskExtra, AskStyle, DraftDiagram, Starter } from '../agent.ts';
 import { ANALYZE, SCRIPTED_LABEL, citationsOf } from '../agent.ts';
+import { QUESTIONS } from '../guided-questions.ts';
 import { GUIDE_REFUSAL, looksLikeSecret, type GuideRequest } from '../guide.ts';
 import type { ChatTurn } from '../model-usage.ts';
 import type { Proposal } from '../proposal.ts';
@@ -333,7 +334,9 @@ const GUIDED_SCRIPT: Record<string, string> = {
   'Summarise this for my boss': 'risk',
 };
 
-const UNSCRIPTED = 'This preview answers only its starter questions. Installed, Toil UI sends your question to the agent you pick.';
+const UNSCRIPTED = 'This sample can only answer the questions below. On your own computer, Toil UI sends any question to the agent you pick.';
+/** For a sample Toil project with no scripted answers, so nothing is promised below. */
+const UNSCRIPTED_HERE = 'This sample has no answers for this Toil project. On your own computer, Toil UI sends any question to the agent you pick.';
 
 /** The stand-up's "Write it up" (#345), scripted: where a real agent's narrative goes, naming two fact lines as one would. */
 const STANDUP_WRITE_UP = /^write up the stand-up for /i;
@@ -500,14 +503,17 @@ export function scriptedAgent({ delay = 0 }: ScriptedOptions = {}): Agent {
     // The voiced risk answer when the voice is on and the theme has one; a theme with none, and the voice off, read the standard.
     const voiced = id === 'risk' && style?.voice ? VOICED[toilProject]?.[style.theme] : undefined;
     // The sample speaks the words the page does: with plain words on, its toil project is a Toil project, as the rest of the screen says.
-    const parts: AnswerPart[] = (voiced ?? entry?.parts ?? (STANDUP_WRITE_UP.test(prompt) ? SCRIPTED_WRITE_UP : [UNSCRIPTED])).map((text) => ({ text: samplePlain() && !voiced ? plainify(text) : text }));
+    const unanswered = !voiced && !entry && !STANDUP_WRITE_UP.test(prompt);
+    const parts: AnswerPart[] = (voiced ?? entry?.parts ?? (STANDUP_WRITE_UP.test(prompt) ? SCRIPTED_WRITE_UP : [toilProject === 'sample-team' || SCRIPTS[toilProject] ? UNSCRIPTED : UNSCRIPTED_HERE])).map((text) => ({ text: samplePlain() && !voiced ? plainify(text) : text }));
     // In a chat, the answer carries sample usage figures (#295), marked as made up, so the footer has something to show.
-    return { prompt: guided && entry ? prompt : (entry?.label ?? prompt), parts, citations: citationsOf(parts), by: 'scripted', adapter: 'scripted', model: null, proposals: entry?.proposals ?? [], ...(chat ? { usage: sampleAnswerUsage(chat.id, chat.turn, toilProject) } : {}) };
+    return { prompt: guided && entry ? prompt : (entry?.label ?? prompt), parts, citations: citationsOf(parts), by: 'scripted', adapter: 'scripted', model: null, proposals: entry?.proposals ?? [], ...(unanswered ? { unanswered } : {}), ...(chat && !unanswered ? { usage: sampleAnswerUsage(chat.id, chat.turn, toilProject) } : {}) };
   };
   return {
     label: SCRIPTED_LABEL,
     adapters: async () => SAMPLE_ADAPTERS,
     starters: (toilProject: string): Starter[] => (toilProject === 'sample-team' ? [...SAMPLE_TEAM_STARTERS] : Object.entries(SCRIPTS[toilProject] ?? {}).map(([id, s]) => ({ id, label: s.label }))),
+    // The briefing is worked out from the records, so only a question with a script behind it needs looking up.
+    answers: (toilProject, question) => (SCRIPTS[toilProject] != null || toilProject === 'sample-team') && (question === QUESTIONS.briefing.text || (toilProject === 'sample-team' ? sampleTeamScripts() : SCRIPTS[toilProject]!)[GUIDED_SCRIPT[question] ?? ''] != null),
     ask: async (toilProject, prompt, style, chat, extra) => answer(toilProject, prompt, style, chat, extra),
     async *guide(request, _history, signal) {
       if (looksLikeSecret(request.message)) throw new Error(GUIDE_REFUSAL);

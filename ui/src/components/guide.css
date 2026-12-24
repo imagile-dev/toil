@@ -2,6 +2,11 @@
 .guide { display: grid; gap: 0.75rem; min-width: 0; }
 .guide-side { display: grid; gap: 0.75rem; align-content: start; min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .guide-side h2 { font-size: 1.1rem; margin: 0; }
+.guide__title { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; text-transform: inherit; cursor: pointer; }
+.guide__title:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.guide__title[aria-expanded="true"] > .disclosure-chevron { transform: rotate(90deg); }
+.guide__rest { display: grid; gap: 0.75rem; min-width: 0; }
+.guide__rest[hidden] { display: none; }
 .guide-fold { min-width: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .guide-fold > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .guide__log { display: grid; gap: 0.75rem; max-height: 28rem; overflow-y: auto; min-width: 0; }

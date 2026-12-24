@@ -3,8 +3,8 @@
  * as a tabletop campaign. A board card is the same card in every theme: a
  * theme changes the flavour, never the data on it. The sprint's meter
  * becomes its hit points (points left); a worklog day with nothing on its
- * page is a rest; the header closes on an embossed, riveted rule; an empty list is a
- * ledger lying open on blank pages; the agent answers as the dungeon master
+ * page is a rest; the header closes on an embossed rule; an empty list is the
+ * owl at a dead end with his torch (#697); the agent answers as the dungeon master
  * under its wax seal; and while a view loads, a d20 rolls. The art is drawn
  * for this theme and hidden from screen readers, and every figure it dresses
  * is the data's own.
@@ -108,8 +108,8 @@ export const realmSkins: Partial<Skins> = {
   ),
   ChatMessage: ({ from, children }) => (from === 'agent' ? <DungeonMaster>{children}</DungeonMaster> : <div className="bubble bubble--you">{children}</div>),
   EmptyState: ({ message, children }) => (
-    <div className="skin-empty skin-empty--art realm-ledger">
-      <img src={art('ledger.svg')} alt="" width={200} height={120} loading="lazy" decoding="async" />
+    <div className="skin-empty skin-empty--art">
+      <img src={new URL('../../themes/realm/assets/3d/lost.webp', import.meta.url).href} alt="" width={320} height={200} loading="lazy" decoding="async" />
       <p>{message}</p>
       {children}
     </div>
@@ -117,7 +117,7 @@ export const realmSkins: Partial<Skins> = {
   // The die rolls only where motion is welcome (theme.css); with reduced motion it rests, twenty up.
   Loading: ({ message }) => (
     <div className="skin-loading skin-empty--art realm-roll" role="status">
-      <img className="realm-d20" src={art('d20.svg')} alt="" width={88} height={88} decoding="async" />
+      <img className="realm-d20" src={new URL('../../themes/realm/assets/3d/event-d20.webp', import.meta.url).href} alt="" width={112} height={112} decoding="async" />
       <p>{message}</p>
     </div>
   ),

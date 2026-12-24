@@ -16,6 +16,7 @@ import { useEffect, useId, useState } from 'react';
 import type { AuditLine, UsageGroup } from '../../../../src/audit/stats.ts';
 import { CallsPerDay } from '../../components/charts.tsx';
 import { Card, DataTable } from '../../components/layout.tsx';
+import { Failed } from '../../components/empty.tsx';
 import { Help } from '../../components/help.tsx';
 import type { ConfigApi } from '../../config.ts';
 import { dateTime, day } from '../../format.ts';
@@ -71,9 +72,7 @@ export function Usage({ config, modelUsage = null, landOn = null, today = new Da
         ) : !stats ? (
           <Loader size="panel" message="Reading how Toil is used…" />
         ) : !stats.ok ? (
-          <div role="alert" className="failure">
-            <p>Usage couldn't be read: {stats.message}</p>
-          </div>
+          <Failed message={<>Usage couldn't be read: {stats.message}</>} />
         ) : (
           <Summary stats={stats.data} />
         )}

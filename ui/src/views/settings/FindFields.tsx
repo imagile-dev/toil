@@ -19,7 +19,16 @@ import { DataTable } from '../../components/layout.tsx';
 import { Loader } from '../../moments/Moments.tsx';
 import { Info, OutcomeLine, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './parts.tsx';
 import { JIRA_KEY_LABEL, namedJiraProject } from '../project-create.ts';
+import { InfoTip } from '../../components/help.tsx';
+import { PictureChoice } from '../../components/picture-choice.tsx';
+import { NotNow } from '../../components/tool-tile.tsx';
+import { LiveIcon } from '../../live-icons/LiveIcon.tsx';
 import './find-fields.css';
+
+/** What the box leaves for its (i): where the numbers hide, and why nobody has to go and look. */
+const HOW_FOUND = 'Jira keeps story points and sprints in custom fields. Toil shows the ones that hold a value, so you can name them without looking anything up.';
+/** The same for the wizard's step. */
+const WHY_NAME = 'Recommended. Jira keeps story points and sprints in fields of its own naming, and Toil can read them once they are named. It takes two presses: Read the fields, then Name these fields.';
 
 /** `jira field discover`'s data, as this page reads it. */
 export interface Discovered {
@@ -167,9 +176,12 @@ export function FindFields({ config, toilProjects, toilProject, connections, con
           Find the fields
         </h3>
       )}
-      <p className="explain">
-        Jira keeps story points and sprints in custom fields. Toil reads a few issues and shows the custom fields that hold a value, so you can name them without looking anything up. This only reads Jira, and changes nothing in it.
-      </p>
+      <div className="find-fields__lead">
+        <p>Toil reads a few issues and shows what it finds. Nothing in Jira changes.</p>
+        <InfoTip label="finding the fields" tip={HOW_FOUND}>
+          <p>{HOW_FOUND}</p>
+        </InfoTip>
+      </div>
       {jira.length === 0 ? (
         <p className="note">There is no Jira connection yet. Link Jira first, then come back.</p>
       ) : toilProjects.length === 0 ? (
@@ -324,9 +336,12 @@ export function FieldsStep({ config, made, existing, project, projects, onSaved,
   const [choice, setChoice] = useState<'name' | 'later'>(later ? 'later' : 'name');
   return (
     <>
-      <p>
-        <strong>Recommended.</strong> Naming your story points and sprint fields is what lets the sprint card and burn-up show real numbers. It takes two presses: <strong>Read the fields</strong>, then <strong>Name these fields</strong>.
-      </p>
+      <div className="find-fields__lead">
+        <p>Name your story points and sprint fields, and the sprint card and burn-up show real numbers.</p>
+        <InfoTip label="naming your Jira fields" tip={WHY_NAME}>
+          <p>{WHY_NAME}</p>
+        </InfoTip>
+      </div>
       {!connection ? (
         <p className="note" data-find-none="">
           Jira isn't linked, so there is nothing to read here. Carry on.
@@ -337,15 +352,18 @@ export function FieldsStep({ config, made, existing, project, projects, onSaved,
         </p>
       ) : (
         <>
-          <RadioGroup className="agent-adapters" value={choice} aria-label="Name your Jira fields now?" onChange={(v) => (setChoice(v === 'later' ? 'later' : 'name'), onLater(v === 'later'))}>
-            <Radio value="name" className="agent-choice">
-              <strong>Name my Jira fields now</strong>
-            </Radio>
-            <Radio value="later" className="agent-choice">
-              <strong>Not now</strong>
-              <span className="note">Do it later under Settings, Toil projects.</span>
-            </Radio>
-          </RadioGroup>
+          <PictureChoice
+            small
+            className="pair"
+            label="Name your Jira fields now?"
+            hideLabel
+            value={choice}
+            onChange={(v) => (setChoice(v === 'later' ? 'later' : 'name'), onLater(v === 'later'))}
+            options={[
+              { id: 'name', label: 'Name them now', picture: <LiveIcon name="summary" size={60} />, attrs: { 'data-icon-host': '' } },
+              { id: 'later', label: 'Not now', picture: <NotNow />, line: 'It stays in Settings, Toil projects.' },
+            ]}
+          />
           {choice === 'name' && <FindFields config={config} toilProjects={projects.includes(project) ? projects : [project, ...projects]} toilProject={project} connections={[{ name: connection, area: 'jira' }]} connection={connection} onSaved={onSaved} onBusy={onBusy} />}
         </>
       )}

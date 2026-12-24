@@ -85,6 +85,16 @@ describe('paths inside a sentence (#653)', () => {
     expect(homeText('Not found at c:\\users\\someone\\AppData\\npm; set PATH=C:/Users/Someone/bin.')).toBe('Not found at ~\\AppData\\npm; set PATH=~/bin.');
   });
 
+  it("shortens Codex's sign-in message (#730) under a home folder on every OS, and keeps a Codex home outside it whole", () => {
+    const says = (path: string) => homeText(`Toil UI signs in with your Codex's auth.json, but there is none at ${path}.`);
+    setHomes(['/Users/someone']);
+    expect(says('/Users/someone/.codex/auth.json')).toMatch(/none at ~\/\.codex\/auth\.json\.$/);
+    expect(says('/srv/codex/auth.json')).toMatch(/none at \/srv\/codex\/auth\.json\.$/);
+    setHomes(['C:\\Users\\Someone']);
+    expect(says('C:\\Users\\Someone\\.codex\\auth.json')).toMatch(/none at ~\\\.codex\\auth\.json\.$/);
+    expect(says('D:\\codex\\auth.json')).toMatch(/none at D:\\codex\\auth\.json\.$/);
+  });
+
   it('leaves text alone with no home known', () => {
     expect(homeText('No toil project applies to /Users/someone/Code/toil.')).toBe('No toil project applies to /Users/someone/Code/toil.');
   });

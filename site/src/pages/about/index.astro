@@ -98,7 +98,7 @@ const beforeAfter = {
 ---
 
 <Layout title="About" description="About toil: how it works, its principles, its changelog and feedback, and why it is built the way it is.">
-  <PageHero eyebrow="<b>About</b> · By Imagile" title="Why toil is <em>built this way.</em>" lead="How it works, what it promises, what changed, and where to tell us what's wrong." />
+  <PageHero eyebrow="<b>About</b> · By Imagile" title="Why toil is <em>built this way.</em>" lead="How it works, what it promises, what changed, and where to tell us what's wrong." art="docs-start" />
 
   <section class="section--tight">
     <div class="container">
@@ -136,11 +136,11 @@ const beforeAfter = {
       <div class="before-after" data-reveal>
         <figure>
           <figcaption><span class="eyebrow">Before</span><code>{beforeAfter.before.command}</code><span class="before-after__size">{beforeAfter.before.size}</span></figcaption>
-          <pre tabindex="0" role="region" aria-label="Before, as it comes back by default"><code>{beforeAfter.before.excerpt}</code></pre>
+          <pre tabindex="0" role="region" aria-label="Before, as it comes back by default"><code>{beforeAfter.before.excerpt.split('\n').map((l) => <span class="before-after__line">{l}</span>)}</code></pre>
         </figure>
         <figure>
           <figcaption><span class="eyebrow">After</span><code>{beforeAfter.after.command}</code><span class="before-after__size">{beforeAfter.after.size}</span></figcaption>
-          <pre tabindex="0" role="region" aria-label="After, with a summary file and TOON"><code>{beforeAfter.after.excerpt}</code></pre>
+          <pre tabindex="0" role="region" aria-label="After, with a summary file and TOON"><code>{beforeAfter.after.excerpt.split('\n').map((l) => <span class="before-after__line">{l}</span>)}</code></pre>
         </figure>
       </div>
     </div>
@@ -320,8 +320,10 @@ const beforeAfter = {
   .before-after pre {
     overflow-x: auto; max-width: 100%; margin: 0; padding: var(--space-sm);
     border: 1px solid var(--color-line); border-radius: var(--radius-md);
-    background: var(--color-bg-deep); font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.6; color: var(--color-muted);
+    background: var(--color-bg-deep); font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.6; color: var(--color-muted);
   }
+  /* A long row wraps under itself rather than running off the sheet. */
+  .before-after__line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 2.4em; text-indent: -2.4em; }
   @media (min-width: 980px) { .before-after { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
   @media (min-width: 980px) {

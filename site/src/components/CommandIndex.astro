@@ -5,16 +5,19 @@
 // page's rendered skill file without being a second copy of it.
 interface Props {
   group: string;
+  /** A second list on one page has its own heading and address. */
+  title?: string;
+  id?: string;
 }
 type SiteCommand = { name: string; tool: string | null; description: string; writes: boolean; connection: boolean; flags: string[]; aliases?: string[] };
 const files = import.meta.glob<SiteCommand[]>('../data/commands/*.json', { eager: true, import: 'default' });
-const { group } = Astro.props;
+const { group, title = 'Commands at a glance', id = 'commands-at-a-glance' } = Astro.props;
 const list = files[`../data/commands/${group}.json`] ?? [];
 ---
 
 {list.length > 0 && (
-  <section class="index" id="commands-at-a-glance">
-    <h2>Commands at a glance</h2>
+  <section class="index" id={id}>
+    <h2>{title}</h2>
     <ul class="cmds">
       {list.map((c) => (
         <li class="cmd">
@@ -47,11 +50,11 @@ const list = files[`../data/commands/${group}.json`] ?? [];
   .cmd__desc { margin-top: 0.3rem; font-size: var(--text-sm); color: var(--color-muted); }
   .cmd__meta { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.45rem; }
   .cmd__meta code { font-size: 0.72rem; overflow-wrap: anywhere; }
-  .cmd__tool { font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-faint); margin-right: 0.35rem; }
+  .cmd__tool { font-family: var(--font-mono); font-size: var(--text-min); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-faint); margin-right: 0.35rem; }
   .cmd__tool code { text-transform: none; letter-spacing: 0; color: var(--color-ink); }
   .cmd__flag { border: 1px solid var(--color-line); border-radius: 4px; padding: 0 0.3rem; color: var(--color-muted); }
   .tag {
-    font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase;
+    font-family: var(--font-mono); font-size: var(--text-min); letter-spacing: 0.08em; text-transform: uppercase;
     border-radius: 999px; padding: 0.05rem 0.45rem; border: 1px solid var(--color-line-strong); color: var(--color-muted);
   }
   .tag--write { border-color: color-mix(in oklab, var(--color-accent) 50%, transparent); color: var(--color-accent); }

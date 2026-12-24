@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 /**
- * From Refine to Plan on the Backlog, in Crate (#709's follow-up): the items whose Refine waits on the person said in
- * the funnel and marked in their row, never offered a second Refine; Needs more detail counted as the list's tally
- * counts it; Plan N with AI agent, the agent named on hover; a bulk result as one line, its fix beside it and each
- * item's reason one press in; Pick from the list landing on the list; and the board opened from the Backlog going back
- * there. A flow chart with no swim lanes, signed off by everyone it passes through.
+ * From Refine to Plan on the Backlog, in Crate (#709's follow-up): an item whose Refine waits on the person said in the
+ * sentence and marked in its row, never offered a second Refine; Plan N with AI agent, the agent named on hover; a bulk
+ * result as one line, its fix beside it and each item's reason one press in; Pick items to refine landing on the list;
+ * and the board opened from the Backlog going back there. A flow chart with no swim lanes, signed off by everyone it
+ * passes through.
  */
 
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { App, backOf, parseRoute, tabOf } from '../src/App.tsx';
+import { App, backOf, parseRoute, rememberBacklog, tabOf } from '../src/App.tsx';
 import type { AssignmentsApi } from '../src/assign/model.ts';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { fixtureAssignments } from '../src/fixtures/assignments.ts';
@@ -30,14 +30,22 @@ beforeEach(() => {
 afterEach(() => resetSampleWrites());
 
 const BACKLOG = '#/project/sample-team/command-center';
-const funnel = () => screen.getByRole('region', { name: 'From checked to ready' });
-const step = (name: string) => funnel().querySelector<HTMLElement>(`[data-funnel-step="${name}"]`)!;
-const ready = async () => waitFor(() => expect(document.querySelector('[data-handed]')).not.toBeNull(), { timeout: 4000 });
+const lead = () => screen.getByRole('region', { name: 'Where the backlog stands' });
+const line = () => lead().querySelector('[data-lead-line]')!.textContent;
+/** The page once the ticket rules and the AI agents' work are read: what the sentence says before that is provisional. */
+const ready = async () =>
+  waitFor(
+    () => {
+      expect(document.querySelector('[data-lead-menu]')).not.toBeNull();
+      expect(document.querySelector('[data-checked="unread"], [data-slate="unread"]')).toBeNull();
+    },
+    { timeout: 4000 },
+  );
 const row = (key: string) => [...screen.getByRole('table').querySelectorAll('tr')].find((tr) => tr.querySelector('th')?.textContent?.includes(key))!;
 /** The element once it is there: waitFor retries only a throw. */
 const found = (selector: string) =>
   waitFor(() => {
-    const el = funnel().querySelector<HTMLElement>(selector);
+    const el = document.querySelector<HTMLElement>(selector);
     if (!el) throw new Error(`${selector} not yet`);
     return el;
   });
@@ -53,7 +61,7 @@ async function settled(api: AssignmentsApi, id: string) {
   throw new Error(`${id} never settled`);
 }
 
-describe("the funnel's waiting stage", () => {
+describe('a Refine waiting on the person', () => {
   it('says the items whose Refine waits on your answers, opens the run, marks the row and offers no second Refine', async () => {
     const api = fixtureAssignments({ delay: 1 });
     const item = await idOf('SHOP-133');
@@ -62,22 +70,25 @@ describe("the funnel's waiting stage", () => {
     await open(BACKLOG, { rules: fixtureStandards(), assignments: api });
     await ready();
     expect(document.documentElement.dataset.theme).toBe('crate');
-    await waitFor(() => expect(step('detail').textContent).toContain('19 need more detail, 1 waiting on your answers, 3 already labelled.'));
+    // An agent waiting on the person comes before anything new.
+    await waitFor(() => expect(line()).toBe('1 item is waiting on your answers.'));
     // The same route the AI agents panel uses to open a run's drawer: the agent over the page you are on.
-    const answer = within(step('detail')).getByRole('link', { name: 'Answer the questions' });
+    const answer = lead().querySelector<HTMLAnchorElement>('[data-open-waiting="answers"]')!;
     expect(answer.getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
     expect(answer.classList.contains('btn')).toBe(true);
     // The row says so, as the step that opens it, and has no checkbox: it is opened, not refined again.
     const mark = row('SHOP-133').querySelector<HTMLAnchorElement>('[data-refine-wait]')!;
     expect(mark.dataset.refineWait).toBe('answers');
     expect(mark.textContent).toBe('Waiting on your answers for SHOP-133');
+    // Drawn as the state chip the AI agents panel wears, so it reads as needing you.
+    expect(mark.className).toContain('assign-state--');
     expect(mark.getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
     expect(row('SHOP-133').querySelector('[data-pick]')).toBeNull();
     // Its count agrees with the list's tally, which counts every item that needs more detail.
     expect(document.querySelector('[data-verdict-tile="thin"] .readiness-tally-line__n')!.textContent).toBe('19');
   }, 20_000);
 
-  it('says a rewrite to apply once the answers are in, with Open the rewrite', async () => {
+  it('says there are changes to review once the answers are in, and opens them', async () => {
     const api = fixtureAssignments({ delay: 1 });
     const item = await idOf('SHOP-133');
     const a = await api.assign({ toilProject: 'sample-team', item, mode: 'refine', adapter: 'codex' });
@@ -90,9 +101,9 @@ describe("the funnel's waiting stage", () => {
     expect((await settled(api, a.id)).proposals.some((p) => p.status === 'pending')).toBe(true);
     await open(BACKLOG, { rules: fixtureStandards(), assignments: api });
     await ready();
-    await waitFor(() => expect(step('detail').textContent).toContain('1 has a rewrite to apply'));
-    expect(within(step('detail')).getByRole('link', { name: 'Open the rewrite' }).getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
-    expect(row('SHOP-133').querySelector('[data-refine-wait]')!.textContent).toMatch(/^Rewrite to apply/);
+    await waitFor(() => expect(line()).toBe('1 item has changes for you to review.'));
+    expect(lead().querySelector('[data-open-waiting="rewrite"]')!.getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
+    expect(row('SHOP-133').querySelector('[data-refine-wait]')!.textContent).toMatch(/^Story to approve/);
   }, 20_000);
 
   it('offers Open it for an item a bulk Refine left alone, by its key', async () => {
@@ -122,13 +133,14 @@ describe("the funnel's waiting stage", () => {
 describe('Plan N with AI agent', () => {
   it('says what it does, carries the agent mark, and names the agent it asks on hover', async () => {
     const user = userEvent.setup();
-    await open(BACKLOG, { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
+    await open(`${BACKLOG}?verdict=ready`, { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
     await ready();
-    const plan = await within(funnel()).findByRole('button', { name: /^Plan \d+ ready items? with AI agent$/ });
-    expect(plan.textContent).toMatch(/^Plan \d+ with AI agent$/);
+    expect(line()).toBe('4 items are ready to start.');
+    const plan = await within(lead()).findByRole('button', { name: /^Approve and plan \d+ ready items? with AI agent$/ });
+    expect(plan.textContent).toMatch(/^Approve and plan \d+ with AI agent$/);
     expect(plan.querySelector('.agent-mark')).not.toBeNull();
     await user.hover(plan);
-    await waitFor(() => expect(document.querySelector('[data-plan-tip]')?.textContent).toMatch(/^Asks Codex for a plan of each of the \d+ ready items?/));
+    await waitFor(() => expect(document.querySelector('[data-plan-tip]')?.textContent).toMatch(/^Approves these stories as they stand, and asks Codex for a plan of each of the \d+ ready items?/));
   }, 20_000);
 });
 
@@ -139,10 +151,10 @@ describe('a bulk result', () => {
     const refusal = Object.assign(new Error("Toil UI hasn't synced sample-team yet, so the agent has no item to work on."), { fix: 'Press Sync now in the Sync panel, then send it to an agent again.' });
     const api: AssignmentsApi = { ...base, assign: async () => Promise.reject(refusal) };
     let synced = 0;
-    window.location.hash = BACKLOG;
+    window.location.hash = `${BACKLOG}?verdict=ready`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview rules={fixtureStandards()} assignments={api} onSync={() => synced++} />);
     await ready();
-    await user.click(await within(funnel()).findByRole('button', { name: /^Plan \d+ ready items? with AI agent$/ }));
+    await user.click(await within(lead()).findByRole('button', { name: /^Approve and plan \d+ ready items? with AI agent$/ }));
     const result = await found('[data-bulk-result="failed"]');
     expect(result.querySelector('.bulk-result__line')!.firstElementChild!.textContent).toBe("None started: Toil UI hasn't synced sample-team yet, so the agent has no item to work on.");
     await user.click(within(result).getByRole('button', { name: 'Sync now' }));
@@ -168,12 +180,12 @@ describe('a bulk result', () => {
   });
 });
 
-describe('Pick from the list', () => {
+describe('Pick items to refine', () => {
   it('is drawn as a button, filters the list to the items that need more detail, and lands on it', async () => {
     const user = userEvent.setup();
     await open(BACKLOG, { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
     await ready();
-    const pick = within(step('detail')).getByRole('link', { name: 'Pick from the list' });
+    const pick = within(lead()).getByRole('link', { name: 'Pick items to refine' });
     expect(pick.classList.contains('btn')).toBe(true);
     expect(pick.classList.contains('btn--quiet')).toBe(false);
     await user.click(pick);
@@ -183,6 +195,16 @@ describe('Pick from the list', () => {
 });
 
 describe('the board opened from the Backlog', () => {
+  it('goes back to the list the person left: its section, filters and search, without what was open over it', () => {
+    const board = (d: string) => backOf(parseRoute(`#/project/${d}/board?from=backlog`))?.href;
+    rememberBacklog('#/project/left-here/command-center/sort?verdict=thin&q=refund&item=corp-jira%3APAY-1');
+    expect(board('left-here')).toBe('#/project/left-here/command-center/sort?verdict=thin&q=refund');
+    // Another Toil project's is its own, and an address that is no Backlog is not remembered.
+    expect(board('never-opened')).toBe('#/project/never-opened/command-center');
+    rememberBacklog('#/project/left-here/people');
+    expect(board('left-here')).toBe('#/project/left-here/command-center/sort?verdict=thin&q=refund');
+  });
+
   it('lights the Backlog tab and goes back to the Backlog', async () => {
     const route = parseRoute('#/project/sample-team/board?from=backlog');
     expect(tabOf(route)).toBe('tickets');
@@ -196,7 +218,8 @@ describe('the board opened from the Backlog', () => {
     await open(BACKLOG, { rules: fixtureStandards() });
     await ready();
     await user.click(screen.getByRole('link', { name: 'Open the board' }));
-    const back = await screen.findByRole('link', { name: /Back to Backlog/ });
+    // The board is drawn in slices while the Backlog stays on screen, so on a busy machine it takes more than findBy's one second.
+    const back = await screen.findByRole('link', { name: /Back to Backlog/ }, { timeout: 10_000 });
     expect(back.getAttribute('href')).toBe('#/project/sample-team/command-center');
     expect(screen.getByRole('link', { name: /^Backlog/, current: 'page' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Back to Summary/ })).toBeNull();

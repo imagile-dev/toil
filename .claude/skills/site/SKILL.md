@@ -32,7 +32,10 @@ from `main`).
   `site/src/styles/global.css` imports that and derives the other roles from it.
   Change the palette, never the generated file; `test/brand-sync.test.ts` fails when
   it has drifted. ok, warn and danger are for status only (a stable level, a sent
-  form), never decoration; no other hue appears, in the site or in generated art.
+  form), never decoration; no other hue appears in the page's surfaces, type, controls or
+  drawn art. The one exception is the **3D kit** (below), which keeps the colours Toil UI
+  ships it in, because it is the product's own art. Its colours never reach text, a
+  control or a status.
   No light palette, no theme toggle. Toil UI's showcase (`/ui/`) keeps each theme's
   own colours inside its frame. The feedback emails wear the palette too (#453): its light
   scheme inline, its dark scheme for clients that ask, from a hand copy in
@@ -54,7 +57,8 @@ from `main`).
   page.
 - **The docs are the toil skill, rendered.** `skills/toil/*.md` is the one copy of
   the reference: every page under `site/src/pages/docs/` and `site/src/pages/connect/`
-  but `/docs/welcome/`, `/docs/ui/` (`ui/README.md`), `/docs/themes/`
+  but `/docs/welcome/`, `/docs/ui/` (`ui/README.md`, a short guide), `/docs/ui/<name>/`
+  (`ui/docs/reference/<name>.md`, each screen in detail), `/docs/themes/`
   (`ui/docs/themes.md`), `/docs/ui-help/` (`ui/docs/help.md`), `/docs/commands/`
   (the registry's lists) and the `/connect/` catalogue renders
   one of its files through `src/components/SkillPage.astro`, the file's own heading
@@ -78,7 +82,14 @@ from `main`).
   animation, even for a moment: they may rise into place, but never fade in (#459).
   A reveal never clips the observed element itself (a fully clipped element never
   intersects, and a lazy image inside it never loads); clip its children.
-- **House style has three registers; pick by job, never mix them in one image.**
+  The footer's **Stop motion** (`SiteFooter.astro`, WCAG 2.2.2) sets `data-motion="off"` on `<html>`, kept in the
+  reader's browser: CSS animations jump to their end (`global.css`), and a script that moves something asks
+  `allowed()` (`src/scripts/stage/gate.ts`) or reads that attribute, beside `prefers-reduced-motion`.
+- **The crate runs the map** (`src/scripts/stage/runner.ts`, `walk.ts`): on a wide screen he carries a request behind the
+  badge to the tool pointed at and brings its answer back, and Send a sample request plays one whole trip. Everywhere else
+  (a phone, less motion, no WebGL) his still picture stands beside the badge, and nothing of the 3D is fetched. What the 3D
+  may weigh is held by `test/site-budget.test.ts`.
+- **House style has four registers; pick by job, never mix them in one image.**
   - *The mark* is toil's logo: the badge, in the brand palette's dark scheme (#442). A
     flat tile in the accent blue whose top-right corner is cut on the diagonal,
     parallel to the fold of the page it holds, and on that page, in the accent's
@@ -130,7 +141,7 @@ from `main`).
     same PR. `test/brand-sync.test.ts` fails when the site's tokens, the emails'
     colours or the terminal's palette differ from `brand-palette.json`, when a colour in Crate's `theme.json` isn't
     the site's token for its role (`line` and `danger` are Crate's own: a quieter
-    hairline, and orange for a failure, #710), when Crate's art strays from the blue palette, or when the terminal's tile, page placement or
+    hairline, and orange for a failure, #710), when Crate's SVG art strays from the blue palette (its 3D pictures aren't checked), or when the terminal's tile, page placement or
     orbit, or any static copy of the badge, differs from the site's. It can't see
     the motion, so a change to it is mirrored by hand.
   - *Toil UI wears the badge in every theme.* A theme that brings none (one from
@@ -166,6 +177,30 @@ from `main`).
     character is the crate, a blue package box in a hard hat. The crate is
     always competent; the joke is on the bureaucracy around it, never on users or
     their employers.
+  - *The 3D kit* is Toil UI's own crew, tools and stations (#697), modelled in code
+    (`ui/scripts/art/kit.py`) and posed for the site by `ui/scripts/art/site.py`; `node
+    ui/scripts/art/site-build.mjs` makes everything in `site/public/3d/`, one model file
+    and the still pictures, on the machine of whoever changes the art. The kit never
+    touches, covers or decorates the mark, and a section never shows a cartoon and the
+    kit together. The rules for a live piece are under **3D pieces**.
+- **3D pieces** (#697) are drawn by three.js through one engine
+  (`site/src/scripts/stage/`) and one model file. **The still picture is the content**:
+  every piece is a `<figure>` with a rendered still, its words and its buttons, and works
+  with no JavaScript, no WebGL, reduced motion, data saver or on a phone, where the
+  buttons swap stills. **Under 1024px a piece is its still**, tablets included, and nothing
+  of the 3D is fetched. The live version loads only after the page has, on idle, near the
+  screen, and never before the largest paint. It moves only in answer to the reader,
+  apart from the hero's one intro of at most 4.5 seconds; it draws nothing at rest, off
+  screen or in a hidden tab, and "Stop motion" is remembered. Every action is a real
+  button outside the canvas and every result a line of text, so nothing is told by the
+  picture alone. Each piece teaches something true about toil, and what it prints comes
+  from a real run (`site/src/data/runs.json`) or the Connect catalogue, never written by hand. The **shift card**
+  (`ShiftCard.astro`, `stage/shift.ts`) lists the four things there are to try, stamps each
+  one tried, and is kept in the reader's browser; nothing waits for it. **Docs reading
+  pages have stills only**: people come there to read. The budget is 260 KB for the
+  models, gzipped, and 48 KB a still and 360 KB of them (`test/site-budget.test.ts`), with
+  140 KB for the engine as a target no test holds, because GitHub Pages allows about 100 GB
+  of traffic a month and 1 GB a site.
 - **Generated art** sits on the deep ground `#0a0c0f` (`--color-bg-deep`, or
   darker), at or below every surface it's shown on, and shows with
   `mix-blend-mode: lighten` on its wrapper, so the grid shows through. The art
@@ -263,7 +298,9 @@ from `main`).
   that theme and route in the frame (`ui/?theme=crate#/project/settlement`). The app's
   views are hash routes: the toil project list at `#/` and a dashboard at `#/project/<name>`;
   `ui/app/?theme=crate#/project/settlement` is the app alone, which `scripts/shoot.mjs`
-  can shoot. `/docs/ui/` renders `ui/README.md`, the package's own reference.
+  can shoot. `/docs/ui/` renders `ui/README.md`, the guide for the person using
+  it; the detail is `ui/docs/reference/*.md`, a page each, and what a contributor needs is
+  `ui/docs/contributing.md`, off the site.
 - Internal links go through `url()` in `site/src/lib/url.ts` because the site is
   served under `/toil/`.
 - **Phones get a menu.** The header's five links (Map, Connect, Toil UI, Docs,

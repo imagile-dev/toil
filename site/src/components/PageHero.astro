@@ -1,19 +1,40 @@
 ---
+// The head of every page but the homepage: where you are, the title, a line
+// about it, and, where the page has one, a small still picture on the right.
+// The picture is decoration, so a screen reader skips it. A docs page wears its
+// group's (data/docs-path.mjs) without asking, any other page names one, and a
+// page with none looks as it always did. On a docs page nothing moves: people
+// came to read, and the letterhead has no business waving.
+import { docsPlace } from '../data/docs-path.mjs';
+import { inlineCode } from '../lib/doc-page.mjs';
+import { sitePath, url } from '../lib/url';
+
 interface Props {
   eyebrow: string;
   title: string;
-  lead: string;
+  /** Plain text; backticks are code. Left out when the page opens by saying it. */
+  lead?: string;
+  /** A still in public/3d/, by name, shown at 176px, 96px and 60px. */
+  art?: string;
+  /** A page people read rather than look at: its head keeps still. Every page under /docs/ is one. */
+  still?: boolean;
+  /** The narrower frame of a reading page, so the title starts where its text does. */
+  frame?: boolean;
 }
-const { eyebrow, title, lead } = Astro.props;
+
+const path = sitePath(Astro.url.pathname);
+const place = docsPlace(path);
+const { eyebrow, title, lead, art = (place.stop ?? place.parent)?.group.art, still = path.startsWith('/docs/'), frame = false } = Astro.props;
 ---
 
-<section class="page-hero grid-ground">
+<section class:list={['page-hero', 'grid-ground', { 'page-hero--still': still, 'page-hero--art': art }]}>
   <div class="page-hero__glow" aria-hidden="true"></div>
-  <div class="container page-hero__inner">
+  <div class:list={['container', 'page-hero__inner', { 'container--read': frame }]}>
     <p class="eyebrow ph-in" style="--i: 0" set:html={eyebrow} />
     <h1 class="ph-in" style="--i: 1" set:html={title} />
-    <p class="page-hero__lead ph-in" style="--i: 2">{lead}</p>
+    {lead && <p class="page-hero__lead ph-in" style="--i: 2" set:html={inlineCode(lead)} />}
     <slot />
+    {art && <img class="page-hero__art" src={url(`/3d/${art}.webp`)} width="176" height="176" alt="" decoding="async" />}
   </div>
 </section>
 
@@ -28,7 +49,7 @@ const { eyebrow, title, lead } = Astro.props;
   .page-hero__glow {
     position: absolute;
     right: -10%;
-    top: -40%;
+    top: -9rem; /* a length, so it stays put while the words below it arrive */
     width: 60vw;
     max-width: 760px;
     aspect-ratio: 1;
@@ -36,7 +57,7 @@ const { eyebrow, title, lead } = Astro.props;
     pointer-events: none;
   }
 
-  .page-hero__inner { position: relative; max-width: var(--max-width); }
+  .page-hero__inner { position: relative; }
 
   h1 {
     font-size: var(--text-3xl);
@@ -53,9 +74,28 @@ const { eyebrow, title, lead } = Astro.props;
 
   .page-hero__lead { font-size: var(--text-lg); color: var(--color-muted); max-width: 60ch; }
 
+  .page-hero__lead :global(code) { color: var(--color-ink); }
+
+  /* The picture sits in the space the words don't use: the top corner on a
+     phone, level with the eyebrow and clear of the title, and the right-hand
+     end from 700px. It is placed, not laid out, so it never moves the words. */
+  .page-hero__art { position: absolute; right: 0; top: -1.6rem; width: 60px; height: 60px; object-fit: contain; }
+  .page-hero--art .eyebrow { margin-right: 72px; }
+  @media (max-width: 359px) { .page-hero__art { display: none; } .page-hero--art .eyebrow { margin-right: 0; } }
+  @media (min-width: 700px) {
+    .page-hero--art h1, .page-hero--art .page-hero__lead { margin-right: 8rem; }
+    .page-hero__art { top: 50%; width: 96px; height: 96px; margin-top: -48px; }
+  }
+  @media (min-width: 1000px) {
+    .page-hero--art h1, .page-hero--art .page-hero__lead { margin-right: 14rem; }
+    .page-hero__art { right: 1.5rem; width: 176px; height: 176px; margin-top: -88px; }
+  }
+
+  .page-hero--still { animation: none; }
+
   @media (prefers-reduced-motion: no-preference) {
     /* A rise, never a fade: the page's title is there on the first paint (#459). */
-    .ph-in {
+    .page-hero:not(.page-hero--still) .ph-in {
       transform: translateY(10px);
       animation: ph-rise 700ms var(--ease-out) forwards;
       animation-delay: calc(80ms + var(--i) * 100ms);

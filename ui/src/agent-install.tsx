@@ -16,10 +16,7 @@ import { useRef, useState } from 'react';
 import { Button, Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { RegistryHelp, type RegistryClient } from './registry-help.tsx';
 import type { AdapterStatus, AgentSettingsClient, InstallPlan } from './server-client.ts';
-import { Card } from './components/layout.tsx';
-import { usePlain } from './plain-words.ts';
 import { homeShort, homeText } from './home-path.ts';
-import { SummaryChevron } from './components/disclosure.tsx';
 import { useHoldRemount } from './remount-hold.ts';
 
 /** What the preview's Install shows instead of running anything. */
@@ -27,13 +24,13 @@ export const INSTALL_PREVIEW = 'This is the preview, so nothing is installed. To
 
 /** Two plain lines on where one helper stands. Package names, file locations and npm's own notes stay out of sight; what must be fixed is said above, and what Install will do is shown before it runs. */
 export function statusLines(a: AdapterStatus): string[] {
-  return [a.installed ? `${a.label} is connected to Toil UI.` : `${a.label} isn't connected to Toil UI yet.`, a.cli.path && !a.signIn ? `Toil UI can start ${a.label}.` : homeText(fixText(a))];
+  return [a.installed ? `${a.label} is connected to Toil UI.` : `${a.label} isn't connected to Toil UI yet.`, a.cli.path && !a.signIn ? `Toil UI can start ${a.label}.` : fixText(a)];
 }
 
 /** What stands between an installed helper and a run, with what to do: its CLI not found, or a CLI that can't sign in for Toil UI (#730). */
 export function fixText(a: AdapterStatus): string {
   const why = a.cli.path && a.signIn ? a.signIn : { problem: a.cli.problem ?? 'Its command-line program was not found.', fix: a.cli.fix };
-  return `${why.problem}${why.fix ? ` ${why.fix}` : ''}`;
+  return homeText(`${why.problem}${why.fix ? ` ${why.fix}` : ''}`);
 }
 
 /**
@@ -43,6 +40,9 @@ export function fixText(a: AdapterStatus): string {
  */
 export const helperState = (a: AdapterStatus): 'ready' | 'new' | 'fix' => (a.installed && a.cli.path !== null && !a.signIn ? 'ready' : a.installed ? 'fix' : 'new');
 export const STATE_WORD = { ready: 'Ready', new: 'Not set up yet', fix: 'Needs one more step' } as const;
+
+/** What Install is, before anyone presses it. The exact command, its version and where it goes are in the window it opens, which runs nothing by itself. */
+export const INSTALL_NOTE = 'Install shows you everything it will do first. Nothing starts until you press Install there.';
 
 /** In plain words, what pressing Install will do for one helper: every package, where it lands, and the rules it runs under. */
 export function willDo(a: AdapterStatus, plan: InstallPlan): string[] {
@@ -75,59 +75,6 @@ export function changed(a: AdapterStatus, plan: InstallPlan): string[] {
 
 /** Whether Install is offered: the SDK is missing, or it is there but its own program (a CLI Toil UI can fetch) isn't. */
 export const needsInstall = (a: AdapterStatus): boolean => !a.installed || (a.cli.path === null && Boolean(a.install.cli));
-
-export function AdaptersCard({ adapters, client, onInstalled }: { adapters: AdapterStatus[]; client: Pick<AgentSettingsClient, 'install'> & RegistryClient | null; onInstalled?: (a: AdapterStatus) => void }) {
-  const [installing, setInstalling] = useState<AdapterStatus | null>(null);
-  const plain = usePlain();
-  return (
-    <Card as="section" className="panel" aria-labelledby="agent-adapters">
-      <h2 id="agent-adapters">{plain.pw('Agents on this machine', 'Your AI agents')}</h2>
-      <ul className="adapter-status">
-        {adapters.map((a) => {
-          const state = helperState(a);
-          return (
-            <li key={a.name} className="adapter-status__row" data-adapter={a.name} data-state={state}>
-              <div className="adapter-status__head">
-                <strong>{a.label}</strong>
-                <span className={state === 'ready' ? 'agent-pick__ready' : 'note'}>{STATE_WORD[state]}</span>
-                {needsInstall(a) && (
-                  <Button className="btn btn--accent" onPress={() => setInstalling(a)} data-install={a.name}>
-                    Install {a.label}
-                  </Button>
-                )}
-              </div>
-              {state === 'fix' && (
-                <p className="agent-notice" data-needs-fix="">
-                  {homeText(fixText(a))}
-                </p>
-              )}
-              <details className="agent-details">
-                <summary><SummaryChevron />Details for whoever sets it up</summary>
-                {statusLines(a).map((line, i) => (
-                  <p key={i} className="note">
-                    {line}
-                  </p>
-                ))}
-              </details>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="note">Install runs one npm command, shown to you first, at the version Toil UI was tested with. Nothing runs until you press Install in that window.</p>
-      {installing && (
-        <InstallDialog
-          adapter={installing}
-          plan={installing.install}
-          client={client}
-          onClose={() => setInstalling(null)}
-          onInstalled={(next) => {
-            onInstalled?.(next);
-          }}
-        />
-      )}
-    </Card>
-  );
-}
 
 /**
  * The Install dialog: the exact command, then Install (when Toil UI can run

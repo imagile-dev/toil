@@ -15,6 +15,9 @@
  *   After it only the report is left to write: every other tool stops
  *   answering.
  *
+ * A run that finished and is then written to by the person gets its tools back
+ * (`reopen`) and finishes again.
+ *
  * A run that has asked or finished is expected to end its own turn. One that
  * doesn't is stopped after a grace period, so an agent can't hold a slot by
  * asking a question and carrying on regardless. A suggestion box, emptied
@@ -52,6 +55,11 @@ export interface Feedback {
   finished(): Finished | null;
   /** Whether the run has said its last word to its tools: asked, or finished. */
   over(): boolean;
+  /**
+   * A person wrote to a run that had already finished: its tools answer again so it can do what they ask, and it finishes
+   * once more. True when it had finished. Until it does so again, `finished` still says what it said the first time.
+   */
+  reopen(): boolean;
   /** Clears the grace timer; call when the run has ended, however it ended. */
   close(): void;
 }
@@ -83,13 +91,14 @@ function questionOf(v: unknown): InterviewQuestion | null {
   const why = text(q.why, 400);
   // A question with no reason is one the person can't weigh, so it isn't asked.
   if (!question || !why) return null;
-  const suggestion = text(q.suggestion, MAX_QUESTION) || null;
+  // "No suggestion: …" is a model filling in a field it should have left empty; kept, it would be sent as the person's answer.
+  const suggestion = text(q.suggestion, MAX_QUESTION).replace(/^(?:no suggestion\b[\s\S]*|none\.?|n\/a\.?)$/i, '') || null;
   return {
     question,
     why,
     suggestion,
     // A source without a suggestion has nothing to be the source of.
-    source: suggestion ? text(q.source, 200) || null : null,
+    source: suggestion ? text(q.source, 200).replace(/^(?:no source|none|n\/a|unknown)\.?$/i, '') || null : null,
     choices: lines(q.choices, MAX_INTERVIEW_CHOICES, 200),
   };
 }
@@ -98,6 +107,7 @@ export function feedbackTools(o: FeedbackOptions): Feedback {
   let asked: Asked | null = null;
   let interviewed: InterviewQuestion[] | null = null;
   let finished: Finished | null = null;
+  let before: Finished | null = null;
   let timer: unknown;
   const setTimer = o.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
   const clearTimer = o.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
@@ -216,8 +226,16 @@ export function feedbackTools(o: FeedbackOptions): Feedback {
     tools,
     asked: () => asked,
     interviewed: () => interviewed,
-    finished: () => finished,
+    finished: () => finished ?? before,
     over: () => asked !== null || interviewed !== null || finished !== null,
+    reopen: () => {
+      if (!finished) return false;
+      before = finished;
+      finished = null;
+      if (timer !== undefined) clearTimer(timer);
+      timer = undefined;
+      return true;
+    },
     close: () => {
       if (timer !== undefined) clearTimer(timer);
       timer = undefined;

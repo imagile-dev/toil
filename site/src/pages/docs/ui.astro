@@ -1,42 +1,25 @@
 ---
-import Layout from '../../layouts/Layout.astro';
-import PageHero from '../../components/PageHero.astro';
-import DocsCrumb from '../../components/DocsCrumb.astro';
-import DocsPager from '../../components/DocsPager.astro';
-import { Content } from '../../../../ui/README.md';
+import UiDoc from '../../components/UiDoc.astro';
+import { Content, getHeadings } from '../../../../ui/README.md';
 import pkg from '../../../../ui/package.json';
-import { repoUrl } from '../../lib/url';
+import { docsLeads } from '../../data/docs-path.mjs';
+import { uiReference } from '../../lib/ui-reference';
+import { url } from '../../lib/url';
 
-// Toil UI is its own package, so its reference is its README (ui/README.md),
-// which is also its npm page, rendered here. The toil skill's setup.md may suggest
-// it, asking the person first (#516), but it never starts without their yes, and
-// approving toil never means approving the UI. The lead is the package's own description.
+// Toil UI is its own package, so its guide is its README (ui/README.md), which
+// is also its npm page, rendered here. It is short, for a person starting it;
+// every screen in detail is a page of its own (ui/docs/reference/*.md, #697).
+// Those details used to be on this page, and every Toil UI released before the
+// split still links to them here, so a hash this page doesn't have goes on to
+// the page that has it. The old address was never told; it just forwards.
+const here = new Set(getHeadings().map((h) => h.slug));
+const moved = Object.fromEntries(uiReference.flatMap((d) => d.headings.filter((h) => !here.has(h.slug)).map((h) => [h.slug, url(d.path)])));
 ---
 
-<Layout title="Toil UI" description={pkg.description}>
-  <PageHero eyebrow="<b>Docs</b> · Toil UI" title="Toil UI" lead={pkg.description}>
-    <DocsCrumb name="Toil UI" />
-  </PageHero>
-
-  <section class="section--tight">
-    <div class="container doc">
-      <article class="doc__body">
-        <div class="skill-doc">
-          <Content />
-        </div>
-        <p class="doc__source"><a href={`${repoUrl}/blob/main/ui/README.md`}><code>ui/README.md</code></a></p>
-        <DocsPager />
-      </article>
-    </div>
-  </section>
-</Layout>
-
-<style>
-  .doc { display: grid; gap: var(--space-lg); align-items: start; padding-block: var(--space-lg); }
-  .doc > * { min-width: 0; }
-  .doc__body { display: grid; gap: var(--space-lg); max-width: 72ch; }
-  .doc__body > * { min-width: 0; }
-  .doc__source { margin-top: var(--space-sm); font-size: var(--text-xs); }
-  .doc__source a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted); }
-  .doc__source a:hover code { color: var(--color-accent); }
-</style>
+<UiDoc file="ui/README.md" title="Toil UI" description={pkg.description} lead={docsLeads['/docs/ui/']}>
+  <Content />
+  <script is:inline define:vars={{ moved }}>
+    const to = moved[decodeURIComponent(location.hash.slice(1))];
+    if (to) location.replace(to + location.hash);
+  </script>
+</UiDoc>

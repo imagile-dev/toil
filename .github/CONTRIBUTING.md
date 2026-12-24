@@ -69,7 +69,7 @@ beside it. Add `-- --ask` when the change touches the agent: it also asks Codex 
 question and checks the answer's citations, its proposals, and that nothing ran.
 The real-data part needs the GitHub CLI signed in with access to
 `imagile-dev/toil-sandbox`; without it, the report says that part was skipped. Paste
-the report's table into the PR. [ui/README.md](../ui/README.md) has the details.
+the report's table into the PR. [ui/docs/contributing.md](../ui/docs/contributing.md) has the details.
 
 ## Review and merge
 

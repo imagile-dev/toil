@@ -95,6 +95,34 @@ describe('an item Toil UI changed is read back by key at the next sync (#657)', 
     expect(named(toil, 'jira issue get')).toEqual([]);
   });
 
+  it('an agent about to start on it has it read back first, once, and asks nothing when nothing is owed', async () => {
+    const { toil, cache, sync, rereads, id } = await rewritten();
+    expect(await sync.bringBack(ctx, 'card-payments', id)).toBe(true);
+    expect(toil.calls).toEqual([]);
+    rereads.mark('card-payments', [id]);
+    // Two steps at once, and a sync already running: each waits, and the item is read by key once.
+    const running = sync.run(ctx, 'settlement');
+    expect(await Promise.all([sync.bringBack(ctx, 'card-payments', id), sync.bringBack(ctx, 'card-payments', id)])).toEqual([true, true]);
+    await running;
+    expect(named(toil, 'jira issue get')).toHaveLength(1);
+    expect(itemText(item(cache, 'card-payments', 'PAY-104'), null)).toContain(NEW_TEXT);
+  });
+
+  it('a Board move is read back too, since it changed when the item was last updated', async () => {
+    const { toil, sync, rereads, id } = await rewritten();
+    rereads.mark('card-payments', [id], { statusOnly: true });
+    expect(await sync.bringBack(ctx, 'card-payments', id)).toBe(true);
+    expect(named(toil, 'jira issue get')).toHaveLength(1);
+    expect(rereads.owedBy('card-payments')).toEqual([]);
+  });
+
+  it('says so when it could not be read back', async () => {
+    const { toil, sync, rereads, id } = await rewritten();
+    rereads.mark('card-payments', [id]);
+    toil.failing.add('jira issue get');
+    expect(await sync.bringBack(ctx, 'card-payments', id)).toBe(false);
+  });
+
   it('a read-back that fails keeps the item owed, with why, and the next sync tries again', async () => {
     const { toil, cache, sync, rereads, id } = await rewritten();
     rereads.mark('card-payments', [id]);

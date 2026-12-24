@@ -1,10 +1,11 @@
 /**
- * Harvest's skins (#208): a 16-bit farm. A board card is a crop that grows a
+ * Harvest's skins (#208): a toy farm. A board card is a crop that grows a
  * stage with each column it moves along (a seed in To do, a growing plant in
  * In progress, a basket once Done), the sprint panel carries a calendar page,
- * and the agent answers in a dialogue box with a portrait. All of it is
- * pixel art drawn for this theme, hidden from screen readers: the words
- * beside it already say what it shows.
+ * and the agent answers in a dialogue box with a portrait, all in pixel
+ * art. An empty state and a loading view show the farm's scarecrow in 3D
+ * (#697). Every picture is hidden from screen readers: the words beside it
+ * already say what it shows.
  * Crops grow only as fast as the status column allows, per the planting policy.
  */
 
@@ -15,6 +16,9 @@ import { useTerm } from '../theme-context.ts';
 import type { StatusCategory } from '../toil.ts';
 
 const art = (file: string) => new URL(`../../themes/harvest/assets/${file}`, import.meta.url).href;
+// Whole paths, because the build looks for `art`'s names in the one folder and not in 3d/ below it.
+const lost = new URL('../../themes/harvest/assets/3d/lost.webp', import.meta.url).href;
+const carrying = new URL('../../themes/harvest/assets/3d/carry.webp', import.meta.url).href;
 
 /** The crop for each column: it grows a stage as the item moves along. */
 export const CROP: Record<StatusCategory, string> = {
@@ -78,15 +82,15 @@ export const harvestSkins: Partial<Skins> = {
   Panel,
   ChatMessage: ({ from, children }) => (from === 'agent' ? <Dialogue>{children}</Dialogue> : <div className="bubble bubble--you">{children}</div>),
   EmptyState: ({ message, children }) => (
-    <div className="skin-empty skin-empty--art harvest-empty">
-      <img src={art('empty-field.svg')} alt="" width={192} height={96} loading="lazy" decoding="async" />
+    <div className="skin-empty skin-empty--art">
+      <img src={lost} alt="" width={320} height={200} />
       <p>{message}</p>
       {children}
     </div>
   ),
   Loading: ({ message }) => (
-    <div className="skin-loading skin-empty--art harvest-loading" role="status">
-      <Sprite src={art('watering-can.svg')} size={64} className="harvest-can" />
+    <div className="skin-loading skin-empty--art" role="status">
+      <img src={carrying} alt="" width={128} height={128} />
       <p>{message}</p>
     </div>
   ),

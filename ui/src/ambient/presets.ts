@@ -1,8 +1,8 @@
 /**
  * Each game theme's particles (#271), on the shared engine (./engine.ts).
  * A theme may have none. Every preset is sparse, faint and slow, and the
- * canvas sits behind the page, so a particle passes behind text rather than
- * over it and never over a panel. Colours are the themes' own, drawn for both
+ * canvas sits behind the page, so a particle never crosses a panel, and the
+ * engine fades it out before it reaches a word. Colours are the themes' own, drawn for both
  * of its schemes: each preset lists them per scheme (the one the theme opens in
  * is the original, the other the same hues deepened or lightened to show on
  * that scheme's page), and the engine hands the resolved scheme's list to
@@ -11,8 +11,7 @@
  * - Crate: dust motes turning in the light at the top of the page,
  *   brighter inside the corner light that theme.css draws in the same place.
  * - Harvest: pixel leaves drifting down and pollen floating up.
- * - Starship: a few stars that twinkle over the drifting starfield, and now
- *   and then a warp streak.
+ * - Starship: a few stars that twinkle at the foot of the page.
  * - Realm: ash drifting down, and embers rising from the foot of the page.
  * - Sprawl: thin rain falling on a slant, most of it catching the cyan neon
  *   and now and then a streak of magenta.
@@ -140,52 +139,31 @@ export const harvest: Preset = {
   },
 };
 
-/** Starship's warp streaks run along the starfield's drift, down and to the right. */
-const WARP = (28 * Math.PI) / 180;
-
+/**
+ * Starship: a few stars that twinkle where they are. Only at the foot of the window: a page's title, tabs and headline
+ * stand straight on the ground at its top, and a light coming and going beside them pulls the eye off them. For the same
+ * reason nothing crosses the page.
+ */
 export const starship: Preset = {
-  density: 1.2,
-  max: 18,
+  density: 0.6,
+  max: 8,
   spawn(p, { w, h }, rand) {
     p.seed = rand();
-    if (rand() < 0.2) {
-      // A streak waits off stage for a few seconds, then crosses fast.
-      p.kind = 1;
-      p.x = between(rand, -0.3, 0.7) * w;
-      p.y = between(rand, -0.2, 0.6) * h;
-      p.vx = Math.cos(WARP) * between(rand, 700, 1000);
-      p.vy = Math.sin(WARP) * between(rand, 700, 1000);
-      p.size = between(rand, 90, 170);
-      p.life = between(rand, 3, 8);
-    } else {
-      p.kind = 0;
-      p.x = rand() * w;
-      p.y = rand() * h;
-      p.life = between(rand, 6, 14);
-      p.age = rand() * p.life;
-      p.size = between(rand, 7, 11);
-    }
+    p.x = rand() * w;
+    p.y = between(rand, 0.75, 1) * h;
+    p.life = between(rand, 6, 14);
+    p.age = rand() * p.life;
+    p.size = between(rand, 7, 11);
   },
-  step(p, dt, { w, h }) {
-    if (p.kind === 1) {
-      const flight = p.age - (p.life - 0.6);
-      if (flight > 0) {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-      }
-      return p.age < p.life && p.x < w + 200 && p.y < h + 200;
-    }
-    return p.age < p.life;
-  },
+  step: (p) => p.age < p.life,
   alpha(p) {
-    if (p.kind === 1) return p.age > p.life - 0.6 ? 0.45 : 0;
     const pulse = Math.max(0, Math.sin((p.age / p.life) * TAU * 2 + p.seed * TAU));
-    return lifeFade(p, 0.15) * (0.15 + 0.6 * pulse ** 3);
+    return lifeFade(p, 0.15) * (0.1 + 0.45 * pulse ** 3);
   },
-  // The glow and streak body, the star's cross and the streak's head, the streak's tail.
+  // The glow, and the star's cross.
   colors: {
-    dark: ['127, 227, 255', '230, 241, 255', '54, 214, 255'],
-    light: ['0, 112, 143', '16, 48, 80', '0, 140, 180'],
+    dark: ['127, 227, 255', '230, 241, 255'],
+    light: ['0, 112, 143', '16, 48, 80'],
   },
   sprites: (make, c) => [
     make(12, (ctx, s) => {
@@ -194,23 +172,8 @@ export const starship: Preset = {
       ctx.fillRect(s / 2 - 0.5, 1, 1, s - 2);
       ctx.fillRect(1, s / 2 - 0.5, s - 2, 1);
     }),
-    make(160, (ctx, s) => {
-      const g = ctx.createLinearGradient(0, 0, s, 0);
-      g.addColorStop(0, `rgba(${c[2]}, 0)`);
-      g.addColorStop(0.85, `rgba(${c[0]}, 0.8)`);
-      g.addColorStop(1, `rgba(${c[1]}, 1)`);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, s / 2 - 1, s, 2);
-    }),
   ],
-  draw(ctx, p, s) {
-    if (p.kind === 0) return stamp(ctx, s[0], p);
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(WARP);
-    ctx.drawImage(s[1]!, -p.size, -p.size / 2, p.size, p.size);
-    ctx.restore();
-  },
+  draw: (ctx, p, s) => stamp(ctx, s[0], p),
 };
 
 /**
