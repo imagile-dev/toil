@@ -148,6 +148,33 @@ export function figureHtml(name, base) {
 }
 
 /**
+ * The principles the site lists (site/src/data/principles.ts), by number: each
+ * answers at /about/principles/#principle-N. Read from the file's own `n: '01'`
+ * lines, so a citation of a principle the page doesn't have stays plain text
+ * rather than a link to nowhere.
+ */
+const principleNumbers = new Set(
+  [...readFileSync(join(repoRoot, 'site', 'src', 'data', 'principles.ts'), 'utf8').matchAll(/^\s*n: '(\d+)'/gm)].map((m) => Number(m[1])),
+);
+const PRINCIPLE = /\bprinciple (\d{1,2})\b/gi;
+
+/** A text node split so every "principle N" the site lists links to it; the rest stays as written. */
+function linkPrinciples(node, base) {
+  const out = [];
+  let last = 0;
+  for (const m of node.value.matchAll(PRINCIPLE)) {
+    const n = Number(m[1]);
+    if (!principleNumbers.has(n)) continue;
+    if (m.index > last) out.push({ type: 'text', value: node.value.slice(last, m.index) });
+    out.push({ type: 'link', url: `${base}/about/principles/#principle-${n}`, children: [{ type: 'text', value: m[0] }] });
+    last = m.index + m[0].length;
+  }
+  if (last === 0) return [node];
+  if (last < node.value.length) out.push({ type: 'text', value: node.value.slice(last) });
+  return out;
+}
+
+/**
  * A remark plugin: inline code naming another file of the skill (`core.md`)
  * becomes a link to its page, and each file's own first heading is dropped,
  * since the page hero shows it. A `<!-- figure: <name> -->` line becomes that
@@ -155,6 +182,8 @@ export function figureHtml(name, base) {
  * Toil UI's README (ui/README.md: its npm page, and /docs/ui/) loses its first
  * heading the same way, and keeps its links as written; Toil UI's own docs
  * (ui/docs/*.md, such as /docs/themes/) do the same and place figures.
+ * In the skill and Toil UI's docs alike, "principle 4" links to that principle
+ * on /about/principles/.
  */
 export function remarkSkillLinks({ base }) {
   return () => (tree, file) => {
@@ -171,14 +200,15 @@ export function remarkSkillLinks({ base }) {
       const name = node.type === 'html' ? FIGURE.exec(node.value.trim())?.[1] : undefined;
       return name ? { type: 'html', value: figureHtml(name, base) } : node;
     });
-    if (uiDoc) return;
-    const walk = (node) => {
-      if (!node.children || node.type === 'link') return;
-      node.children = node.children.map((child) => {
-        const path = child.type === 'inlineCode' ? pagePath(child.value) : undefined;
-        if (path) return { type: 'link', url: `${base}${path}`, children: [child] };
-        walk(child);
-        return child;
+    // A heading keeps its words as they are (its anchor is built from them), so principles link only in running text.
+    const walk = (node, inHeading = node.type === 'heading') => {
+      if (!node.children || node.type === 'link' || node.type === 'linkReference') return;
+      node.children = node.children.flatMap((child) => {
+        if (child.type === 'text' && !inHeading) return linkPrinciples(child, base);
+        const path = !uiDoc && child.type === 'inlineCode' ? pagePath(child.value) : undefined;
+        if (path) return [{ type: 'link', url: `${base}${path}`, children: [child] }];
+        walk(child, inHeading || child.type === 'heading');
+        return [child];
       });
     };
     walk(tree);

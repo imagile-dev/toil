@@ -75,4 +75,10 @@ export const principles: Principle[] = [
     body: 'A screen shows what you need to act on right now and little else. Each one has a single focus, and the detail sits a step further in, opened when you want it. Every page can be reached more than one way. Explanations wait behind an (i) with a link to the docs, and controls sit where you use them. Errors, and where a result came from, always stay in view.',
     forYou: 'You see your work first, go deeper only as far as you want, and never need to know the one way in.',
   },
+  {
+    n: '12',
+    title: 'Unknown is not zero',
+    body: 'A figure nobody has read yet, because nothing has synced, a source failed or the data is not there, says it is unknown. A real count of nothing says zero. The two never look alike: on a screen, unknown is a dash beside the button that reads it, and in JSON it is null, never 0 or an empty list.',
+    forYou: 'A zero means toil looked and found nothing, never that it did not look.',
+  },
 ];
