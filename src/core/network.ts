@@ -44,7 +44,7 @@ export interface NetworkApis {
 // Read through the namespace, not imported by name: a named import of an API an
 // older Node lacks fails the whole bundle at load, before even `toil version`.
 // On a Node that lacks one (toil runs on those with a warning, src/core/runtime.ts), calling it says which API and which release, not "(void 0) is not a function".
-const missing = (name: string, since: string) => new ToilError('UNSUPPORTED_NODE', `This Node (${process.versions.node}) has no ${name}, which arrived in Node ${since}.`, { fix: `Install Node 24.22.1 or later on 24.x, or 26.12.1 or later (also the releases that fix CVE-2026-111497).` });
+const missing = (name: string, since: string) => new ToilError('UNSUPPORTED_NODE', `This Node (${process.versions.node}) has no ${name}, which arrived in Node ${since}.`, { fix: `Install Node 24.22.1 or later on 24.x, or 26.15.1 or later (also the releases that fix CVE-2026-111497 and CVE-2026-143945).` });
 const node: NetworkApis = {
   getCACertificates: (type) => (typeof tls.getCACertificates === 'function' ? tls.getCACertificates(type) : (() => { throw missing('tls.getCACertificates', '24.5'); })()),
   setDefaultCACertificates: (certs) => (typeof tls.setDefaultCACertificates === 'function' ? tls.setDefaultCACertificates(certs) : (() => { throw missing('tls.setDefaultCACertificates', '24.5'); })()),

@@ -4,7 +4,7 @@
 
 toil is a structured-JSON CLI and MCP server, owned by Imagile, that gives AI agents
 and humans one interface to enterprise tools and databases. TypeScript on
-Node.js (24.22.1 or later on 24.x, or 26.12.1 or later), published to npm as `@imagile-dev/toil`.
+Node.js (24.22.1 or later on 24.x, or 26.15.1 or later), published to npm as `@imagile-dev/toil`.
 
 Who it is for, in priority order:
 
@@ -336,14 +336,14 @@ gets made again in the next place it applies.
   the repo LF so Windows checkouts produce identical bundles.
 - Config lives in `~/.toil/` on every platform, so instructions are identical.
 - CI runs the full gate on `windows-latest`, `macos-latest` and `ubuntu-latest`, on
-  Node 24.22.1 (the floor) and 26.12.1, the current release. 24.14 was the floor
+  Node 24.22.1 (the floor) and 26.15.1, the current release. 24.14 was the floor
   first, the first release where toil can trust the OS certificate store and honour
   `HTTPS_PROXY` / `NO_PROXY` from code, with no flag and no package
   (`src/core/network.ts`). The floor also has to be a release patched for every
   known remote code execution in Node, so it is each line's release that fixes
-  CVE-2026-111497 (24.22.1 and 26.12.1, #479), and 25.x, which gets no fix, is
+  CVE-2026-111497 (24.22.1, #479) and, on 26, CVE-2026-143945 (26.15.1), and 25.x, which gets no fix, is
   flagged. On any other Node toil still runs (the maintainer's call, 2026-11-09), but the CLI
-  prints a large stderr warning naming the CVE and the API adds an `UNSUPPORTED_NODE`
+  prints a large stderr warning naming each CVE and the API adds an `UNSUPPORTED_NODE`
   entry to `meta.warnings` on every call (`src/core/runtime.ts`). A test that is skipped on one platform says why in its name.
 
 ## No Executables
@@ -837,7 +837,7 @@ goes in the PR, so the work is verified before the review bot sees it (`ui/READM
 Verify before you open a PR). On a PR and on `main`, CI (`ci.yml`) runs them side by
 side: on Linux on Node 24.22.1, toil's gate, and Toil UI's as one job of checks plus
 its smoke split into eight layout shards (#640); and on Windows and macOS on Node
-24.22.1 and 26.12.1, and Linux on 26.12.1, one job each running both gates except
+24.22.1 and 26.15.1, and Linux on 26.15.1, one job each running both gates except
 lint and `check:lockfile`, which read the same files on every OS, with Toil UI's
 smoke under `--include-tests none`: its layout check runs per PR on Linux only, a trade of
 cost for a day's delay, and on every OS in the daily run. Every job has a time limit. Its `CI ok`

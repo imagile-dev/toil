@@ -11,3 +11,12 @@
 - **The site overrides `css-select` to 7.0.0 and `css-what` to 8.1.0.** svgo 4.1.0, the newest, asks for lines with no fix. The override clears the three css-what alerts and six domutils advisories, and the built site is byte for byte the same. Drop it when svgo's ranges move.
 - **hono waits.** 4.13.26, the fix for a low-severity advisory in its AWS Lambda adapters, came out on 2026-12-12, inside the 14 days. toil gets hono through the MCP SDK and serves MCP over stdio only.
 - **The action pins are unchanged.** Two have minor or patch releases old enough (`create-github-app-token`, `claude-code-action`), but nothing here can run the workflows that use them, and `claude-code-action` 1.0.296 now skips pull requests from forks and restricts commands on those from authors without write access, which the review and triage workflows need a look at first. Dependabot's open actions pull request already carries both.
+
+## Node 26's floor moves to 26.15.1 (2026-12-24)
+
+- **What:** Node published [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability) on 2026-12-17: `JSON.parse` corrupts memory on some malformed, deeply nested input, a critical remote code execution in every 26.x before 26.15.1. Catching the error doesn't help. toil parses JSON from every service it talks to. The published exploit targets a server, not a client like toil, so running code through toil is unproven; the advisory says crashes and other routes are possible, and upgrading is the only fix.
+- **The floor is `^24.22.1 || >=26.15.1`,** following the rule that it is patched for every known remote code execution in Node. Node 24 and 22 don't have the bug, so 24's floor stays. As before, an older Node still runs, with the warning.
+- **24's floor stays although 24.22.3 and 24.24.0 are security releases,** because what I read of their advisories has no remote code execution, which is what the rule names.
+- **The warning names the CVEs the running Node has,** Brotli's, `JSON.parse`'s or both, since telling someone on 26.13 about a Brotli bug they don't have would be wrong.
+- **CI's Node 26 jobs move to 26.15.1.** The 14-day wait is for npm packages, so it doesn't hold back a Node release.
+- **27 alphas before alpha.0.4.0 have the bug and aren't flagged:** a line newer than the last one listed is allowed, and nobody runs toil on an alpha by accident.

@@ -19,7 +19,7 @@ It prints one address, such as `http://127.0.0.1:53117/`. Open it in your browse
 no password and nothing to paste. Toil UI keeps running until you press Ctrl+C in the
 terminal, and you can reload the page, bookmark it or open a second tab.
 
-You need Node 24.22.1 or later on 24.x, or 26.12.1 or later, the same as toil.
+You need Node 24.22.1 or later on 24.x, or 26.15.1 or later, the same as toil.
 
 **Just looking?** `npx @imagile-dev/toil-ui --sample` opens it on a made-up team, connected
 to nothing. The same sample is on [the Toil UI page](https://imagile-dev.github.io/toil/ui/),

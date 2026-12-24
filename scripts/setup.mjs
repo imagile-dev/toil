@@ -25,9 +25,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // The patched release on each Node line toil accepts, as src/core/runtime.ts
-// has them (CVE-2026-111497, #479). Node 25 gets no fix; a newer line is allowed.
-const PATCHED = [[24, 22, 1], [26, 12, 1]];
-const NEED = 'Node.js 24.22.1 or later on 24.x, or 26.12.1 or later';
+// has them (CVE-2026-111497, #479, and CVE-2026-143945, Node 26 only). Node 25 gets no fix; a newer line is allowed.
+const PATCHED = [[24, 22, 1], [26, 15, 1]];
+const NEED = 'Node.js 24.22.1 or later on 24.x, or 26.15.1 or later';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const bundle = join(root, 'dist', 'toil.js');
 const args = process.argv.slice(2);
@@ -55,7 +55,7 @@ if (refused) {
   // Warns and carries on, as toil itself does (src/core/runtime.ts): the reason stays on screen, the decision is the user's.
   const bar = '!'.repeat(78);
   console.error(`${bar}
-WARNING: THIS NODE (${process.versions.node}) HAS A KNOWN REMOTE CODE EXECUTION, CVE-2026-111497, IN ITS BROTLI DECODER. Setup is running anyway. Install ${NEED} from https://nodejs.org.
+WARNING: THIS NODE (${process.versions.node}) HAS A KNOWN REMOTE CODE EXECUTION (${have[0] === 26 ? 'CVE-2026-143945, IN JSON.PARSE' : 'CVE-2026-111497, IN ITS BROTLI DECODER'}). Setup is running anyway. Install ${NEED} from https://nodejs.org.
 ${bar}`);
 }
 

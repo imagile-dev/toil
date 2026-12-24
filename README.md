@@ -81,8 +81,8 @@ point it at. Windows, macOS and Linux are all first-class.
 ## Quick start
 
 There are two ways to run toil: install it from npm, or run it from a clone. Both
-need Node.js 24.22.1 or later on 24.x, or 26.12.1 or later (the releases that fix
-CVE-2026-111497), on Windows, macOS or Linux. There is no executable, no
+need Node.js 24.22.1 or later on 24.x, or 26.15.1 or later (the releases that fix
+CVE-2026-111497 and CVE-2026-143945), on Windows, macOS or Linux. There is no executable, no
 native module and no install script.
 
 ### From npm

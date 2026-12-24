@@ -10,7 +10,7 @@ type Job = { name: string; conclusion: string | null; status?: string; runner_na
 const ran: Job['steps'] = [{ status: 'completed', conclusion: 'success' }, { status: 'completed', conclusion: 'failure' }];
 const job = (name: string, conclusion: string | null, over: Partial<Job> = {}): Job => ({ name, conclusion, status: 'completed', runner_name: 'GitHub Actions 7', steps: ran, ...over });
 const noRunner = (name: string, conclusion = 'cancelled'): Job => job(name, conclusion, { runner_name: null, steps: [] });
-const green = ['windows-latest / Node 24.22.1', 'windows-latest / Node 26.12.1', 'macos-latest / Node 24.22.1', 'macos-latest / Node 26.12.1', 'ubuntu-latest / Node 26.12.1'].map((n) => job(n, 'success'));
+const green = ['windows-latest / Node 24.22.1', 'windows-latest / Node 26.15.1', 'macos-latest / Node 24.22.1', 'macos-latest / Node 26.15.1', 'ubuntu-latest / Node 26.15.1'].map((n) => job(n, 'success'));
 
 describe('CI ok and a macOS job that never got a runner (#715)', () => {
   it('passes when every platform job succeeded', () => {
@@ -18,8 +18,8 @@ describe('CI ok and a macOS job that never got a runner (#715)', () => {
   });
 
   it('waives a macOS job cancelled before it had a runner or ran a step', () => {
-    const jobs = green.map((j) => (j.name === 'macos-latest / Node 26.12.1' ? noRunner(j.name) : j));
-    expect(judge(jobs)).toEqual({ ok: true, waived: ['macos-latest / Node 26.12.1'], failed: [], seen: 5 });
+    const jobs = green.map((j) => (j.name === 'macos-latest / Node 26.15.1' ? noRunner(j.name) : j));
+    expect(judge(jobs)).toEqual({ ok: true, waived: ['macos-latest / Node 26.15.1'], failed: [], seen: 5 });
   });
 
   it('waives one that failed without a runner too, and counts skipped steps as not started', () => {
@@ -39,7 +39,7 @@ describe('CI ok and a macOS job that never got a runner (#715)', () => {
   });
 
   it('never waives Windows or Linux, started or not', () => {
-    for (const name of ['windows-latest / Node 26.12.1', 'ubuntu-latest / Node 26.12.1']) {
+    for (const name of ['windows-latest / Node 26.15.1', 'ubuntu-latest / Node 26.15.1']) {
       const jobs = green.map((j) => (j.name === name ? noRunner(name) : j));
       expect(judge(jobs)).toMatchObject({ ok: false, waived: [], failed: [`${name} (cancelled)`] });
     }
