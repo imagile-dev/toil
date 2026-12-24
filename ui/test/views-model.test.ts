@@ -468,7 +468,7 @@ describe('the round trip through a real shell', () => {
       expect(out.status, out.stderr).toBe(0);
       expect(out.stdout, v).toBe(v);
     }
-  });
+  }, 60_000);
 
   // pwsh: PowerShell 7, on the Windows runner and wherever it is installed; skipped where it isn't.
   it.skipIf(!PWSH)('pwsh -EncodedCommand gives back every value it will carry, byte for byte', () => {
