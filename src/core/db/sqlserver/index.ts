@@ -5,6 +5,7 @@ import { RequestTokenHandler } from 'tedious/lib/token/handler.js';
 import type { DoneInProcToken, DoneToken } from 'tedious/lib/token/token.js';
 import { ToilError } from '../../errors.js';
 import { trustedCertificates, type NetworkApis } from '../../network.js';
+import { warnIfInsecure } from '../insecure.js';
 import type { ColumnInfo, DbCall, DbConnection, DbProvider, ForeignKeyInfo, IndexInfo, ResultColumn, RowSet, TableRef } from '../provider.js';
 import { tlsLabel, trustWithCaFile } from '../tls.js';
 import { notWindows, startSspi, type SspiExchange } from '../../../os/windows-sspi.js';
@@ -208,6 +209,7 @@ class Session {
  */
 async function session<T>(conn: DbConnection, mode: Mode, call: DbCall, work: (s: Session) => Promise<T>): Promise<T> {
   if (call.signal.aborted) throw call.signal.reason;
+  warnIfInsecure(conn, call, windowsAuth(conn) ? 'neither' : 'watching');
   // The connection is built before the SSPI helper starts, so a constructor that throws leaves no process behind.
   const connection = new Connection(connectionConfig(conn, call.debug, undefined, call.protect));
   let exchange: SspiExchange | undefined;

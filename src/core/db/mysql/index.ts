@@ -1,8 +1,8 @@
 import * as tls from 'node:tls';
 import mysql from 'mysql2';
 import type { Connection, ConnectionOptions, FieldPacket, ResultSetHeader } from 'mysql2';
-import type { Warning } from '../../envelope.js';
 import { ToilError } from '../../errors.js';
+import { warnIfInsecure } from '../insecure.js';
 import type { ColumnInfo, DbCall, DbConnection, DbProvider, ForeignKeyInfo, IndexInfo, ResultColumn, RowSet, TableRef } from '../provider.js';
 import { socketTo, tlsLabel, trustWithCaFile } from '../tls.js';
 import { controlsTransaction, splitStatements, writesServerFile, type Statement } from './split.js';
@@ -71,32 +71,13 @@ export function connectionOptions(conn: DbConnection, database: string | null = 
     enableCleartextPlugin: false,
     // MySQL 8's default login needs the server's RSA key whenever the server hasn't cached the account. Without
     // TLS, mysql2 fetches it only when told to, since someone on the network path could swap it and recover the
-    // password. toil allows it, so a working connection keeps working, and insecureWarning() says what it risks.
+    // password. toil allows it, so a working connection keeps working, and warnIfInsecure() says what it risks.
     allowPublicKeyRetrieval: true,
     // As the server wrote them: no Date in the local zone of whoever ran toil.
     dateStrings: true,
     // A BIGINT that fits stays a number; one that doesn't becomes a string, never a different number.
     supportBigNumbers: true,
     bigNumberStrings: false,
-  };
-}
-
-const LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|::1|\[::1\])$/i;
-
-/**
- * The warning every call that connects without TLS carries, or undefined
- * when there is TLS or no network to cross. It doesn't wait for the key to be
- * fetched: a server someone is impersonating can ask for that login at any
- * time, MariaDB's address included, and by then the password is gone. The
- * risk was accepted on the reader's behalf, so it is minuted every time.
- */
-export function insecureWarning(conn: DbConnection): Warning | undefined {
-  if (conn.ssl === true || LOOPBACK.test(conn.host!)) return undefined;
-  return {
-    code: 'DB_CONNECTION_INSECURE',
-    message:
-      `INSECURE: connection ${conn.name} reaches ${conn.host}:${conn.port ?? DEFAULT_PORT} without TLS. Anyone able to watch the network in between can read every query and result, and anyone able to tamper with it can change them and recover this account's password. ` +
-      `Set "ssl": true on connection ${conn.name}, with "tlsCaFile" if a private CA signed the server's certificate. Until then, use it only on a network you trust.`,
   };
 }
 
@@ -137,8 +118,7 @@ interface Work {
  */
 async function session<T>(conn: DbConnection, mode: Mode, call: DbCall, work: (w: Work) => Promise<T>): Promise<T> {
   if (call.signal.aborted) throw call.signal.reason;
-  const insecure = insecureWarning(conn);
-  if (insecure) call.warn?.(insecure);
+  warnIfInsecure(conn, call, 'tampering');
   const client = mysql.createConnection(connectionOptions(conn, conn.database ?? null, call.debug, call.protect));
   // A client still emits 'error' if the server drops it; without a listener that would crash the process.
   client.on('error', (err: Error) => call.debug(`mysql: connection ${conn.name}: ${err.message}`));

@@ -2,6 +2,7 @@ import { apiPath } from '../../api-path.js';
 import { ToilError } from '../../errors.js';
 import { redactUrl } from '../../http.js';
 import { buildUrl, restResponse, type RestOptions } from '../../rest.js';
+import { warnIfInsecure } from '../insecure.js';
 import type { ColumnInfo, DbCall, DbConnection, DbProvider, ForeignKeyInfo, IndexInfo, ResultColumn, RowSet, RowWindow, TableRef } from '../provider.js';
 import { scanSql } from './split.js';
 
@@ -273,6 +274,7 @@ function writeDisabled(conn: DbConnection): ToilError {
  */
 async function session<T>(conn: DbConnection, mode: Mode, call: DbCall, work: (s: Session) => Promise<T>): Promise<T> {
   if (call.signal.aborted) throw call.signal.reason;
+  warnIfInsecure(conn, call, 'watching');
   const request = {
     transaction_mode: 'ANSI',
     auto_commit: false,

@@ -1,6 +1,7 @@
 import { ToilError } from '../../errors.js';
 import { trustedCertificates } from '../../network.js';
 import { serverTooOld, type SupportedVersion } from '../../supported.js';
+import { warnIfInsecure } from '../insecure.js';
 import type { ColumnInfo, DbCall, DbConnection, DbProvider, ForeignKeyInfo, ResultColumn, RowSet, RowWindow, TableRef } from '../provider.js';
 import { tlsLabel, trustWithCaFile } from '../tls.js';
 import { Hs2Link, LinkFailed, ProtocolFailed, SaslRefused, T, type Hs2Status, type Method, type OperationHandle, type Responses } from './hs2.js';
@@ -292,6 +293,7 @@ function port(engine: Engine, conn: DbConnection): number {
  */
 async function session<R>(engine: Engine, conn: DbConnection, mode: Mode, call: DbCall, work: (s: Session) => Promise<R>): Promise<R> {
   if (call.signal.aborted) throw call.signal.reason;
+  warnIfInsecure(conn, call, conn.auth === 'nosasl' ? 'neither' : 'watching');
   call.debug(
     `${engine.engine}: connection ${conn.name}, ${mode === 'read' ? 'read (no read-only mode on this engine: the account decides)' : 'read-write'}, ${conn.auth === 'nosasl' ? 'no SASL' : 'SASL PLAIN'}${conn.ssl ? `, ${tlsLabel(conn)}` : ''}`,
   );

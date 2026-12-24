@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { describeTable, execute as executeCmd, listSchemas, previewTable, query } from '../../src/areas/db/index.js';
 import type { AnyCommand } from '../../src/core/command.js';
 import type { Settings } from '../../src/core/config.js';
-import { connectionOptions, insecureWarning, refusedOnRead } from '../../src/core/db/mysql/index.js';
+import { connectionOptions, refusedOnRead } from '../../src/core/db/mysql/index.js';
 import { controlsTransaction, splitStatements, writesServerFile } from '../../src/core/db/mysql/split.js';
 import type { DbConnection } from '../../src/core/db/provider.js';
 import { execute } from '../../src/core/run.js';
@@ -96,31 +96,8 @@ describe('mysql connection settings', () => {
     expect(ssl.ca.length).toBeGreaterThan(0);
   });
 
-  it('allows the MySQL 8 login that needs the server key without TLS, and warns only when ssl is off', () => {
+  it('allows the MySQL 8 login that needs the server key without TLS, so it keeps connecting', () => {
     expect(connectionOptions(conn).allowPublicKeyRetrieval).toBe(true);
-    for (const off of [conn, { ...conn, ssl: false } as DbConnection]) {
-      const warning = insecureWarning(off);
-      expect(warning).toMatchObject({ code: 'DB_CONNECTION_INSECURE', message: expect.stringMatching(/^INSECURE: connection db reaches db\.imagile\.dev:3306 without TLS.*recover this account's password.*"ssl": true/) });
-      expect(warning!.message).not.toContain('from-toil');
-    }
-    expect(insecureWarning({ ...conn, ssl: true } as DbConnection)).toBeUndefined();
-  });
-
-  it("doesn't warn about a server on this machine, and isn't fooled by a name that starts like one", () => {
-    for (const host of ['localhost', '127.0.0.1', '127.1.2.3', '::1', '[::1]']) expect(insecureWarning({ ...conn, host } as DbConnection), host).toBeUndefined();
-    for (const host of ['localhost.imagile.dev', '127.0.0.1.imagile.dev', '10.0.0.1']) expect(insecureWarning({ ...conn, host } as DbConnection), host).toBeDefined();
-  });
-
-  it('puts the warning in meta.warnings through a real command, on a failed call too, and none with ssl on', async () => {
-    const warned = async (settings: Settings) => {
-      const { context } = testContext({ config: { db: { engine: 'mysql', port: 1, database: 'app', user: 'reader', password: 'from-toil', ...settings } } });
-      const envelope = await execute(listSchemas, {}, context);
-      expect(envelope.ok).toBe(false);
-      return (envelope.meta.warnings ?? []).filter((w) => w.code === 'DB_CONNECTION_INSECURE').length;
-    };
-    // 0.0.0.0 is this machine to a socket and not a loopback name to the check, so nothing leaves it.
-    expect(await warned({ host: '0.0.0.0' })).toBe(1);
-    expect(await warned({ host: '0.0.0.0', ssl: true })).toBe(0);
   });
 });
 
