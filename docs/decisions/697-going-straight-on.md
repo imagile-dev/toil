@@ -55,6 +55,10 @@ What the agent decided by default:
   `--if-unchanged-since`. A milestone or type GitHub ignores is a warning, not a silent success.
   `link` makes a sub-issue only and has no `--type`: GitHub's blocked-by dependencies would be links
   toil can't read back yet (#666). `unlink` sends a `DELETE`, so it is CLI only.
+- **A run starts on the item as its tracker has it** (`bringBack`, `ui/server/sync.ts`). Toil UI's own write used to be
+  read back only at the next sync, so a run started right after one read the old copy, and its change was refused as
+  out of date. Found by a live run on GitHub. Where nothing was written since the last sync, nothing is asked. Where the
+  read fails, the run starts on the last copy and its transcript says so.
 - **Known limit: editing the story in the tracker after approval doesn't take the approval back.** A
   tracker hands text back formatted differently from how it was sent, so comparing the two would
   report edits nobody made. The rules are judged again on an edited story; the approval is not.

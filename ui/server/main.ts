@@ -241,7 +241,7 @@ async function main(): Promise<number> {
     const actions = taskActions({ dataDir, execute, code: codeService, git, items: (toilProject) => data(toilProject)?.items() ?? null, task, ownPlan });
     const queue: AssignmentQueue = new AssignmentQueue({
       keeper: fileKeeper(dataDir, problems),
-      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, code: codeService, git, task, ownPlan, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
+      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, readBack: (toilProject, item) => sync!.bringBack({ viewer: { id: 'local', name: 'you', via: 'loopback' }, signal: new AbortController().signal }, toilProject, item), version: __TOIL_UI_VERSION__, toilVersion, code: codeService, git, task, ownPlan, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
       items: (toilProject) => data(toilProject)?.items() ?? null,
       repos: (toilProject) => codeService.taskRepos(toilProject),
       task,

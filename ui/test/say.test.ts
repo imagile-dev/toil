@@ -29,6 +29,7 @@ import type { RunRequest } from '../server/agents/runtime.ts';
 import { memoryKeeper } from '../server/assign/files.ts';
 import { feedbackTools } from '../server/assign/feedback.ts';
 import { earlierWork, hostRunner } from '../server/assign/runner.ts';
+import type { WorkItem } from '../src/toil.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'toil-ui-say-'));
 // The Codex home of a made-up person, signed in with a file that holds no sign-in.
@@ -640,7 +641,7 @@ describe('a run that had finished', () => {
 });
 
 describe('the runner', () => {
-  const setup = (task: (t: TaskRequest, n: number) => Promise<{ text: string }>) => {
+  const setup = (task: (t: TaskRequest, n: number) => Promise<{ text: string }>, readBack?: (items: WorkItem[]) => Promise<boolean>) => {
     const tasks: TaskRequest[] = [];
     const host = {
       adapterChoices: () => [{ name: 'claude', label: 'Claude', model: null, problem: null, sandbox: null, bare: null, hears: 'now' }],
@@ -648,14 +649,29 @@ describe('the runner', () => {
       cliPath: () => null,
       task: async (t: TaskRequest) => (tasks.push(t), { usage: null, model: null, ...(await task(t, tasks.length)) }),
     } as unknown as Pick<AgentHost, 'task' | 'adapterChoices' | 'chosen' | 'cliPath'>;
-    const items = cards.items;
+    const items = [...cards.items];
     const data = { items: () => items, item: (id: string) => items.find((i) => i.id === id), prs: () => [], changes: () => [] } as never;
-    const runner = hostRunner({ host, dataDir: folder, registry: registry.commands, execute: fixtureExecute().execute, mapIds: () => [], data: () => data, version: 't', toilVersion: 't' });
+    const runner = hostRunner({ ...(readBack ? { readBack: () => readBack(items) } : {}), host, dataDir: folder, registry: registry.commands, execute: fixtureExecute().execute, mapIds: () => [], data: () => data, version: 't', toilVersion: 't' });
     return { ...harness({ runner }), tasks, runner };
   };
 
   it('says when each agent hears a person', () => {
     expect(setup(async () => ({ text: '' })).runner.adapters()[0]!.hears).toBe('now');
+  });
+
+  it('starts on the item as its tracker has it now, read back where Toil UI changed it, and says when it could not be', async () => {
+    const fresh = setup(async () => ({ text: 'Report.' }), async (items) => {
+      const at = items.findIndex((i) => i.id === PAY107);
+      items[at] = { ...items[at]!, title: 'The title Toil UI just wrote' };
+      return true;
+    });
+    const a = await fresh.send(PAY107, 'investigate');
+    await until(() => !['queued', 'working'].includes(fresh.queue.get(a.id).state));
+    expect(fresh.tasks[0]!.prompt).toContain('The title Toil UI just wrote');
+    const stale = setup(async () => ({ text: 'Report.' }), async () => false);
+    const b = await stale.send(PAY107, 'investigate');
+    await until(() => !['queued', 'working'].includes(stale.queue.get(b.id).state));
+    expect(stale.queue.get(b.id).transcript.map((t) => t.title)).toContain("The item couldn't be read back after Toil UI changed it");
   });
 
   it('puts what waited in the prompt, read at the first sign of life, and hands over the rest while it works', async () => {

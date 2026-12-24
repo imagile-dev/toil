@@ -361,6 +361,17 @@ export class SyncService {
     return this.current;
   }
 
+  /**
+   * Brings back an item Toil UI changed, for an agent about to start on it: its Toil project is synced now, after any
+   * sync already running. Nothing is asked when the item isn't owed. True when the cache holds the tracker's copy.
+   */
+  async bringBack(ctx: RequestContext, toilProject: string, id: string): Promise<boolean> {
+    const owed = () => this.rereads?.why(toilProject, id) != null;
+    while (owed() && this.current) await this.current.catch(() => {});
+    if (owed()) await this.run(ctx, toilProject).catch(() => {});
+    return !owed();
+  }
+
   /** Empties the cache. Refused while a sync runs, so the two never interleave. */
   wipe() {
     if (this.current) throw new SyncBusy();
