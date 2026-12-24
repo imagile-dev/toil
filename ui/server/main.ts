@@ -11,6 +11,7 @@
  * job, and after each agent question's start and end.
  */
 
+import { userInfo } from 'node:os';
 import { execute as installedExecute, mapOwi, registry, contractVersion as toilContract, version as toilVersion } from '@imagile-dev/toil/api';
 import { roundsUsedFor } from '../src/model/jobs.ts';
 import { fileURLToPath } from 'node:url';
@@ -265,6 +266,15 @@ async function main(): Promise<number> {
       ruleFor: (toilProject, item, standard, rule) => standards.ruleFor(toilProject, item, standard, rule),
       // A Refine's rewrite is judged against the rules as soon as it is ready: a separate call, the Ready check's own judging.
       checkRewrite: (toilProject, item, signal) => standards.checkRewrite(toilProject, item, signal),
+      // Plan and Implement start only on a story that meets the toil project's ticket rules, however they are started.
+      rulesHeld: (toilProject, item, known) => standards.held(toilProject, item, known),
+      person: () => {
+        try {
+          return userInfo().username;
+        } catch {
+          return null;
+        }
+      },
       settings: () => queueSettings(dataDir),
       ...(fingerprints ? { current: (toilProject: string, mode: Parameters<typeof assignmentPrompts>[0]) => fingerprints!.current(toilProject, assignmentPrompts(mode)), restartNeeded: () => fingerprints!.restartNeeded() } : {}),
       now: () => new Date().toISOString(),

@@ -1,4 +1,5 @@
 // Four steps, one strip, and a next action that never offers to do twice what was done once.
+import { agreed } from './agreed.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -48,7 +49,7 @@ describe('where an item stands', () => {
     const asking = run({ mode: 'refine', state: 'needs-you', interview: { questions: [], at: '' } as unknown as Assignment['interview'] }, 5);
     expect(journey([asking], ITEM).next).toMatchObject({ kind: 'open', run: { id: asking.id }, label: 'Answer the questions' });
     const rewrite = run({ mode: 'refine', state: 'needs-you', proposals: [pending()] }, 6);
-    expect(journey([rewrite], ITEM).next).toMatchObject({ kind: 'open', label: 'Review the changes' });
+    expect(journey([rewrite], ITEM).next).toMatchObject({ kind: 'open', label: 'Review the story' });
   });
 
   it("never lets the tracker's request to start hide a step that finished, and starts it where nothing else did", () => {
@@ -121,7 +122,7 @@ describe('where an item stands, for the Backlog and the start screen (#709)', ()
     const i = run({ mode: 'implement', branch: branch() }, 10);
     expect(journey([i, run({ mode: 'verify', branch: branch() }, 12)], ITEM).next).toMatchObject({ label: 'Commit the change', press: 'commit' });
     expect(journey([i, run({ mode: 'verify', branch: branch({ files: [], commits: [{ at: '', commit: null }] }) }, 12)], ITEM).next).toMatchObject({ label: 'Push the branch', press: 'push' });
-    expect(journey([run({ mode: 'refine', state: 'needs-you', proposals: [pending()] }, 6)], ITEM).next).toMatchObject({ label: 'Review the changes', press: 'apply' });
+    expect(journey([run({ mode: 'refine', state: 'needs-you', proposals: [pending()] }, 6)], ITEM).next).toMatchObject({ label: 'Review the story', press: 'apply' });
   });
 
   it('says where an item stands in words for its row and the Ready line, never by an id', () => {
@@ -185,14 +186,14 @@ describe('the address that opens a code review', () => {
 
 describe('the checks against doing the same work twice', () => {
   const item = { id: ITEM, title: 'One', source: { key: 'PAY-1', area: 'jira' } } as unknown as WorkItem;
-  const kinds = (mode: Assignment['mode'], runs: Assignment[], withPlan?: boolean) => stepFindings({ item, mode, runs, now: NOW, ...(withPlan !== undefined ? { withPlan } : {}) });
+  const kinds = (mode: Assignment['mode'], runs: Assignment[], then: Array<'plan'> = []) => stepFindings({ item, mode, runs, now: NOW, then });
 
   it('says a new Refine replaces one that still waits, and offers to take off a queued Plan a planning Refine makes needless', () => {
     const waiting = run({ mode: 'refine', state: 'needs-you', proposals: [pending()] }, 5);
-    expect(kinds('refine', [waiting])).toEqual([expect.objectContaining({ kind: 'replaces', level: 'warn', run: waiting.id, text: 'This replaces the Refine from 08:05, which is waiting with changes to review: starting this one takes it off.' })]);
+    expect(kinds('refine', [waiting])).toEqual([expect.objectContaining({ kind: 'replaces', level: 'warn', run: waiting.id, text: 'This replaces the Refine from 08:05, which is waiting for you to approve the story: starting this one takes it off.' })]);
     const queued = run({ mode: 'plan', state: 'queued', waiting: 'start', adapter: null }, 6);
-    expect(kinds('refine', [queued], true)).toEqual([expect.objectContaining({ kind: 'planned', run: queued.id })]);
-    expect(kinds('refine', [queued], false)).toEqual([]);
+    expect(kinds('refine', [queued], ['plan'])).toEqual([expect.objectContaining({ kind: 'planned', run: queued.id })]);
+    expect(kinds('refine', [queued])).toEqual([]);
   });
 
   it('says a plan was already written by Refine before another Plan', () => {
@@ -204,8 +205,8 @@ describe('the checks against doing the same work twice', () => {
     const c = run({ mode: 'refine', state: 'needs-you', proposals: [pending()] }, 5);
     const i = run({ mode: 'implement', branch: branch({ files: [{ path: 'a.ts', status: 'modified' }, { path: 'b.ts', status: 'added' }] }) }, 10);
     const found = kinds('implement', [i, c]);
-    expect(found.map((f) => [f.kind, f.level])).toEqual([['unapplied', 'warn'], ['uncommitted', 'warn']]);
-    expect(found[0]!.text).toBe("The rewrite isn't applied to the item yet: apply it first, or implement from the plan anyway.");
+    expect(found.map((f) => [f.kind, f.level])).toEqual([['unapplied', 'stop'], ['uncommitted', 'warn']]);
+    expect(found[0]!.text).toMatch(/^The story isn't approved yet/);
     expect(found[1]!.text).toBe('Implement finished 08:11 and left 2 changed files on toil/PAY-1, not committed. Another Implement works in the same folder, on top of them.');
   });
 
@@ -233,7 +234,8 @@ describe('the sample queue across the steps', () => {
 
   it("ends Verify with Implement's branch, as the real runner does", async () => {
     const queue = await ready();
-    const built = await settled(queue, (await queue.assign({ ...at, mode: 'implement', consent: true })).id);
+    await agreed(queue, (id) => queue.get(id));
+    const built = await settled(queue, (await queue.assign({ ...at, mode: 'implement', storyApproved: true, consent: true })).id);
     const checked = await settled(queue, (await queue.assign({ ...at, mode: 'verify', consent: true })).id);
     expect(checked.branch).toMatchObject({ name: built.branch!.name, folder: built.branch!.folder, files: built.branch!.files, remote: SAMPLE_REMOTE });
     // Committing from Verify's drawer is true of Implement's too: one folder, one branch.
@@ -252,17 +254,18 @@ describe('the sample queue across the steps', () => {
     expect(before.transcript.at(-1)!.title).toBe(`Replaced by a newer Refine, ${second.id}.`);
   });
 
-  it('closes a Refine that waits only on its leftover questions once Implement takes its plan up', async () => {
+  it('closes a Refine that waits only on its leftover questions once Plan takes its story up', async () => {
     const queue = await ready();
-    // The first run asks; answers that leave the scope unknown give a rewrite and a plan, with a question left over.
+    // The first run asks; answers that leave the scope unknown give a rewrite with a question left over.
     const asked = await settled(queue, (await queue.assign({ ...at, mode: 'refine' })).id);
     queue.interview(asked.id, [{ kind: 'accept' }, { kind: 'accept' }, { kind: 'unknown' }]);
     const p = await settled(queue, asked.id);
     expect(p.questions.length).toBeGreaterThan(0);
-    for (const x of p.proposals) queue.dismiss(p.id, x.id);
-    expect(queue.get(p.id).state).toBe('needs-you');
-    await queue.assign({ ...at, mode: 'implement', consent: true });
-    expect(queue.get(p.id).state).toBe('done');
+    expect(p.state).toBe('needs-you');
+    // The one press: the story is written and agreed, its Plan starts, and nothing is left waiting behind it.
+    await queue.approve(p.id);
+    expect(queue.get(p.id)).toMatchObject({ state: 'done', approved: { at: expect.any(String) } });
+    expect(queue.all().filter((a) => a.item === at.item).map((a) => a.mode)).toContain('plan');
   });
 });
 
@@ -290,6 +293,6 @@ describe('a step left waiting behind the build', () => {
     expect(j.steps.map((s) => s.state)).toEqual(['needs-you', 'done', 'done', 'not-started']);
     expect(j.next).toMatchObject({ kind: 'start', mode: 'verify' });
     // Before anything is built, the rewrite still leads.
-    expect(journey([c], ITEM).next).toMatchObject({ kind: 'open', label: 'Review the changes' });
+    expect(journey([c], ITEM).next).toMatchObject({ kind: 'open', label: 'Review the story' });
   });
 });

@@ -19,7 +19,7 @@ beforeEach(() => {
 
 /** A Refine of PAY-107 in the sample, run until it stops on its questions. */
 async function interviewing(api: AssignmentsApi): Promise<Assignment> {
-  const a = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex', withPlan: true });
+  const a = await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
   for (let i = 0; i < 200; i++) {
     const now = await api.get(a.id);
     if (now.interview) return now;
@@ -100,7 +100,7 @@ describe('where a suggestion came from', () => {
 });
 
 describe("a Refine's rewrite in the drawer", () => {
-  it('settles on Apply or Dismiss, says how it stands against the ticket rules, what is still unknown and what became of the build plan', async () => {
+  it('settles on Apply or Dismiss, says how it stands against the ticket rules and what is still unknown', async () => {
     const api = fixtureAssignments({ delay: 0 });
     const a = await rewritten(api);
     await open(`#/project/card-payments/board?agent=${a.id}`, { assignments: api });
@@ -125,18 +125,12 @@ describe("a Refine's rewrite in the drawer", () => {
     expect(within(check).getByRole('button', { name: /Judge it again/ }).querySelector('.agent-mark, [data-agent-mark]')).not.toBeNull();
     // While the rewrite waits, Apply and Dismiss settle the run.
     expect(screen.queryByRole('button', { name: 'Mark reviewed' })).toBeNull();
-    // What became of the build plan, under Apply, with the press that shows it.
-    const line = card.querySelector<HTMLElement>('[data-plan-line]')!;
-    expect(line.textContent).toMatch(/^Build plan: written, kept /);
     // The panel is the one decision: everything else about the run is closed under its own plain name, warnings aside.
     const folds = [...document.querySelectorAll<HTMLDetailsElement>('[data-agent-folds] > details, [data-agent-folds] > [data-agent-plan] > details')];
-    expect(folds.map((f) => f.querySelector('summary')!.textContent)).toEqual([expect.stringMatching(/^What .+ said$/), 'The build plan', 'Your earlier answers (3)', 'What it did', 'What this run started on', 'Run details']);
+    expect(folds.map((f) => f.querySelector('summary')!.textContent)).toEqual([expect.stringMatching(/^What .+ said$/), 'Your earlier answers (3)', 'What it did', 'What this run started on', 'Run details']);
     expect(folds.every((f) => !f.open)).toBe(true);
     expect(document.querySelector('[data-agent-to-check]')!.closest('details')).toBeNull();
     expect(document.getElementById('assign-questions')!.closest('details')).toBeNull();
-    await userEvent.click(within(line).getByRole('button', { name: 'Open the plan' }));
-    expect(document.activeElement).toBe(document.getElementById('agent-plan'));
-    expect(document.getElementById('agent-plan')!.closest('details')!.open).toBe(true);
     // What nobody knew is still unknown, and refining again can settle it.
     expect(screen.getByRole('heading', { name: 'Still unknown' })).toBeTruthy();
     expect(document.querySelector('section[aria-labelledby="assign-questions"] p.note')!.textContent).toBe('Refine the item again to answer them, or answer them in Jira.');
@@ -155,7 +149,7 @@ describe('the start dialog, opened on a step', () => {
     expect(step.textContent).not.toContain('Checks the item against your ticket rules first.');
     expect(step.textContent).not.toContain('Nothing directly');
     expect(within(step).getByRole('button', { name: 'About Refine' })).toBeTruthy();
-    expect(within(dialog).getByRole('group', { name: 'When it stops for you' }).textContent).toContain('Stops for you after each step.');
+    expect(within(dialog).getByRole('group', { name: 'When it stops for you' }).textContent).toContain('Stops for you to approve the story, and that starts Plan.');
     expect(dialog.querySelector('[data-assign-agent="codex"] [data-crew="codex"]')).not.toBeNull();
     expect(within(dialog).queryByRole('radiogroup')).toBeNull();
     expect(within(dialog).getByRole('button', { name: /^Start/ })).toBeTruthy();
@@ -262,8 +256,8 @@ describe('the Refine button on an item that needs more detail', () => {
     for (let i = 0; i < 200 && !(await api.get(a.id)).proposals.length; i++) await new Promise((r) => setTimeout(r, 5));
     await view();
     said = await note();
-    expect(said.textContent).toContain('The rewrite is ready.');
-    expect(within(said).getByRole('link', { name: 'Review the changes' }).getAttribute('href')).toContain(`agent=${a.id}`);
+    expect(said.textContent).toContain('The story is ready for you to approve');
+    expect(within(said).getByRole('link', { name: 'Review the story' }).getAttribute('href')).toContain(`agent=${a.id}`);
     cleanupView();
     const r = await api.get(a.id);
     await api.dismiss(a.id, r.proposals[0]!.id);

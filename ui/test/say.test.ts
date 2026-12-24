@@ -421,7 +421,7 @@ function harness(over: Partial<QueueOptions> = {}) {
     ...over,
   });
   queue.subscribe((e) => events.push(e));
-  const send = (item = PAY107, mode: 'plan' | 'investigate' | 'refine' = 'plan') => queue.assign({ toilProject: 'card-payments', item, mode, adapter: 'claude' });
+  const send = (item = PAY107, mode: 'plan' | 'investigate' | 'refine' = 'plan') => queue.assign({ toilProject: 'card-payments', item, mode, adapter: 'claude', storyApproved: true });
   return { queue, runs, events, keeper, send };
 }
 

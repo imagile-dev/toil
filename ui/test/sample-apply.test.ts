@@ -99,11 +99,11 @@ describe("the sample's other Toil projects", () => {
   it('sends a sample-team item to an agent, as card-payments does: a plan, a refine, a build and a check', async () => {
     const queue = await ready();
     const items = (await loadToilProject(fixtureExecute().execute, 'sample-team')).items.filter((i) => i.statusCategory === 'TODO');
-    const plan = await queue.assign({ toilProject: 'sample-team', item: items[0]!.id, mode: 'plan', adapter: 'codex' });
+    const plan = await queue.assign({ toilProject: 'sample-team', item: items[0]!.id, mode: 'plan', storyApproved: true, adapter: 'codex' });
     expect((await settled(queue, plan.id)).state).not.toBe('failed');
     const refine = await queue.assign({ toilProject: 'sample-team', item: items[1]!.id, mode: 'refine', adapter: 'codex' });
     expect((await settled(queue, refine.id)).interview?.questions.length).toBe(3);
-    const build = await queue.assign({ toilProject: 'sample-team', item: items[0]!.id, mode: 'implement', adapter: 'codex', consent: true });
+    const build = await queue.assign({ toilProject: 'sample-team', item: items[0]!.id, mode: 'implement', storyApproved: true, adapter: 'codex', consent: true });
     const built = await settled(queue, build.id);
     expect(built).toMatchObject({ state: 'done', branch: { repo: 'shop', remote: expect.stringContaining('/shop.git') } });
     const check = await queue.assign({ toilProject: 'sample-team', item: items[0]!.id, mode: 'verify', adapter: 'codex', consent: true });

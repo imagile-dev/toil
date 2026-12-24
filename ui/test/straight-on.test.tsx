@@ -4,9 +4,10 @@
  * the queue that follows them on one yes, and everything that stops it short. The relay race, with a form for the baton.
  */
 
+import { agreed } from './agreed.ts';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { heldLine } from '../src/assign/card.ts';
 import { STEPS, goOnOf, straightOn, stepsNamed, type AssignMode, type AssignmentsApi, type GoOn, type TaskChange } from '../src/assign/model.ts';
 import { AssignmentQueue, type Keeper, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
@@ -25,7 +26,8 @@ describe('which steps follow without a stop', () => {
       for (const plan of [true, false])
         for (const implement of [true, false]) {
           const g = goOn(refine, plan, implement);
-          expect(straightOn('refine', g)).toEqual(!refine ? [] : !plan ? ['plan'] : !implement ? ['plan', 'implement'] : ['plan', 'implement', 'verify']);
+          // Plan follows a Refine either way: from the approval, or without one.
+          expect(straightOn('refine', g)).toEqual(!plan ? ['plan'] : !implement ? ['plan', 'implement'] : ['plan', 'implement', 'verify']);
           expect(straightOn('implement', g)).toEqual(implement ? ['verify'] : []);
           expect(straightOn('verify', g)).toEqual([]);
           expect(straightOn('investigate', g)).toEqual([]);
@@ -35,7 +37,9 @@ describe('which steps follow without a stop', () => {
   it('is nothing where nobody has said, and says in words where it stops', () => {
     expect(goOnOf(undefined)).toEqual(goOn(false, false, false));
     const name = (m: AssignMode) => m[0]!.toUpperCase() + m.slice(1);
-    expect(routeWords('refine', goOn(false, false, false), name)).toBe('Stops for you after each step.');
+    expect(routeWords('refine', goOn(false, false, false), name)).toBe('Stops for you to approve the story, and that starts Plan. Then stops for you after Plan and Implement.');
+    expect(routeWords('refine', goOn(false, true, true), name)).toBe('Stops for you to approve the story, and that starts Plan. Then goes through to Verify without stopping.');
+    expect(routeWords('plan', goOn(false, false, false), name)).toBe('Stops for you after each step.');
     expect(routeWords('refine', goOn(true, true, true), name)).toBe('Goes through to Verify without stopping.');
     expect(routeWords('refine', goOn(true, false, true), name)).toBe('Stops for you after Plan.');
     expect(stepsNamed([...STEPS].slice(1), name)).toBe('Plan, Implement and Verify');
@@ -45,7 +49,7 @@ describe('which steps follow without a stop', () => {
 const ITEMS = (await loadToilProject(fixtureExecute().execute, 'card-payments')).items;
 const ITEM = ITEMS.find((i) => i.id === 'corp-jira:PAY-107')!;
 const TASK = { planStorage: null, sandbox: true, instructions: null, instructionsAt: null, storage: 'private' as const };
-const BRANCH = { name: 'toil/pay-107', folder: '/w/pay-107', files: [{ path: 'a.ts', status: 'modified' }], commits: [], pushed: null, remote: null } as unknown as NonNullable<RunResult['branch']>;
+const BRANCH = { name: 'toil/pay-107', folder: '/w/pay-107', hidden: [], cut: false, files: [{ path: 'a.ts', status: 'modified' }], commits: [], pushed: null, remote: null } as unknown as NonNullable<RunResult['branch']>;
 
 function harness(over: Partial<QueueOptions> = {}, keeper: Keeper = memoryKeeper()) {
   let clock = Date.parse('2026-12-23T08:00:00.000Z');
@@ -73,31 +77,124 @@ function harness(over: Partial<QueueOptions> = {}, keeper: Keeper = memoryKeeper
     runs.at(-1)!.resolve({ report: { parts: [{ text: 'Done.' }], citations: [], unverified: [], warnings: [] }, proposals: [], questions: [], usage: null, summary: { text: 'Done.', outcome: 'done', toCheck: [] }, startedOn: { at: '', toil: 't', toilUi: 't', adapter: 'codex', model: null, skills: [], tools: [], toilProject: { name: 'card-payments', fingerprint: null }, item: { id: ITEM.id, updated: null, fingerprint: null }, prompt: null }, branch: null, ...extra } as unknown as RunResult);
     await tick();
   };
-  const start = (mode: AssignMode, more: object = {}) => queue.assign({ toilProject: 'card-payments', item: ITEM.id, mode, adapter: 'codex', ...more });
+  const start = (mode: AssignMode, more: object = {}) => queue.assign({ toilProject: 'card-payments', item: ITEM.id, mode, adapter: 'codex', ...(mode === 'plan' || mode === 'implement' ? { storyApproved: true } : {}), ...more });
   return { queue, runs, tick, end, start, applied };
 }
 const PLAN = { plan: { storage: 'private', name: 'p.md', date: '2026-12-23', text: '# Plan' } } as Partial<RunResult>;
 
 describe('the queue, going straight on', () => {
-  it('goes from Refine through Verify on the one yes, each a run of its own, and applies nothing', async () => {
+  const REWRITE = { id: 'p1', from: 'agent', item: ITEM.id, title: 'Rewrite', reason: 'Yes.', command: 'jira issue update', input: { id: 'PAY-107', description: 'As a payer, I can pay.' }, note: null, status: 'proposed', diff: null } as never;
+  const PARTIAL = { summary: { text: 'One criterion is not met: the receipt has no date.', outcome: 'partial', toCheck: [] }, branch: BRANCH } as Partial<RunResult>;
+  const built = (diff: string) => ({ branch: { ...BRANCH, diff } }) as Partial<RunResult>;
+  const all: AssignMode[] = ['plan', 'implement', 'verify'];
+
+  it('stops a Refine for its story, and the approval writes it and starts Plan', async () => {
     const h = harness();
-    const a = await h.start('refine', { withPlan: true, then: ['implement', 'verify'], consent: true });
-    expect(a.then).toEqual(['implement', 'verify']);
+    const a = await h.start('refine');
+    expect(a.then).toEqual(['plan']);
+    expect(a.consent ?? null).toBeNull();
     await h.tick();
-    const rewrite = { id: 'p1', from: 'agent', item: ITEM.id, title: 'Rewrite', reason: 'Yes.', command: 'jira issue update', input: {}, note: null, status: 'proposed', diff: null } as never;
-    await h.end({ ...PLAN, proposals: [rewrite] });
-    const [implement] = h.queue.all().filter((x) => x.mode === 'implement');
-    expect(implement).toMatchObject({ state: 'working', follows: a.id, then: ['verify'], consent: a.consent, repo: 'payments-core', adapter: 'codex' });
-    // The rewrite still waits for a press: going on skips the wait, not the approval.
-    expect(h.queue.get(a.id)).toMatchObject({ state: 'needs-you' });
-    expect(h.queue.get(a.id).then).toBeUndefined();
-    await h.end({ branch: BRANCH });
-    const [verify] = h.queue.all().filter((x) => x.mode === 'verify');
-    expect(verify).toMatchObject({ state: 'working', follows: implement!.id, consent: a.consent });
-    expect(verify!.then).toBeUndefined();
-    await h.end();
-    expect(h.queue.all()).toHaveLength(3);
+    await h.end({ proposals: [REWRITE] });
+    expect(h.queue.get(a.id).state).toBe('needs-you');
+    expect(h.queue.all()).toHaveLength(1);
     expect(h.applied).toEqual([]);
+    await h.queue.apply(a.id, 'p1');
+    await h.tick();
+    expect(h.applied).toEqual(['p1']);
+    expect(h.queue.get(a.id).approved).toBeTruthy();
+    expect(h.queue.all().filter((x) => x.mode === 'plan')).toMatchObject([{ state: 'working', follows: a.id }]);
+  });
+
+  it('plans and builds nothing from a story nobody approved, whoever asks', async () => {
+    const h = harness();
+    for (const mode of ['plan', 'implement'] as const) await expect(h.start(mode, { storyApproved: undefined, consent: true })).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/isn't approved yet/) });
+    // With a Refine waiting on the approval, a press that says "approved" doesn't get round it.
+    await h.start('refine');
+    await h.tick();
+    await h.end({ proposals: [REWRITE] });
+    await expect(h.start('plan')).rejects.toThrow(/isn't approved yet/);
+    expect(h.queue.all()).toHaveLength(1);
+  });
+
+  it('goes from Refine to a committed change on the one yes, each step a run of its own, and pushes nothing', async () => {
+    const commits: string[] = [];
+    const push = vi.fn();
+    const h = harness({ commit: async () => (commits.push('c'), { ...BRANCH, files: [], commits: [{ sha: 'abc1234', subject: 'x' }] }) as never, push } as never);
+    const a = await h.start('refine', { then: all, consent: true, autoApprove: true });
+    expect(a.consent).toMatchObject({ covers: ['story', 'rebuild', 'commit'] });
+    await h.tick();
+    await h.end({ proposals: [REWRITE] });
+    expect(h.applied).toEqual(['p1']);
+    await h.end(PLAN);
+    expect(h.queue.all().find((x) => x.mode === 'implement')).toMatchObject({ state: 'working', then: ['verify'], consent: a.consent });
+    await h.end(built('1'));
+    expect(commits).toEqual([]);
+    await h.end(built('1'));
+    expect(h.queue.all()).toHaveLength(4);
+    expect(commits).toEqual(['c']);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('commits nothing and approves nothing that the yes did not say', async () => {
+    const h = harness();
+    // Asking for it without the yes is refused before anything runs.
+    await expect(h.start('refine', { then: ['plan'], autoApprove: true })).rejects.toMatchObject({ status: 409 });
+    const a = await h.start('implement', { consent: true });
+    expect(a.consent!.covers).toBeUndefined();
+    // Nor can a caller write its own cover.
+    const b = harness();
+    const c = await b.start('verify', { consent: { at: 'x', covers: ['commit'] } }).catch(() => null);
+    expect(c?.consent?.covers).toBeUndefined();
+  });
+
+  it('hands a story back when toil refuses to write it, keeps the rest of the run, and goes on once it is approved', async () => {
+    let refuse = true;
+    const h = harness({ apply: async (_a, p) => (refuse ? { ok: false, data: null, error: { code: 'WRITE_DISABLED', message: 'Writes are off.', fix: 'Turn them on.' }, meta: {} } : (h.applied.push(p.id), { ok: true, data: {}, error: null, meta: {} })) as never });
+    const a = await h.start('refine', { then: all, consent: true, autoApprove: true });
+    await h.tick();
+    await h.end({ proposals: [REWRITE] });
+    expect(h.queue.all()).toHaveLength(1);
+    expect(h.queue.get(a.id)).toMatchObject({ state: 'needs-you', then: all, held: { step: 'plan' } });
+    refuse = false;
+    await h.queue.apply(a.id, 'p1');
+    await h.tick();
+    expect(h.queue.get(a.id).held).toBeNull();
+    expect(h.queue.all().filter((x) => x.mode === 'plan')).toHaveLength(1);
+  });
+
+  it('sends what Verify finds back to be built again, twice at most, then stops for the person', async () => {
+    const h = harness();
+    await h.start('implement', { then: ['verify'], consent: true });
+    await h.tick();
+    await h.end(built('1'));
+    await h.end({ ...PARTIAL, ...built('1') });
+    const second = h.queue.all().filter((x) => x.mode === 'implement');
+    expect(second).toHaveLength(2);
+    expect(h.runs.at(-1)!.ctx).toMatchObject({ assignment: { mode: 'implement', round: 1 }, faults: expect.stringContaining('the receipt has no date') });
+    await h.end(built('2'));
+    await h.end({ ...PARTIAL, ...built('2') });
+    await h.end(built('3'));
+    await h.end({ ...PARTIAL, ...built('3') });
+    const ran = h.queue.all().sort((x, y) => x.createdAt.localeCompare(y.createdAt));
+    expect(ran.map((x) => x.mode)).toEqual(['implement', 'verify', 'implement', 'verify', 'implement', 'verify']);
+    expect(heldLine(ran.at(-1)!.held!)).toMatch(/still finds something after 2 rebuilds/);
+  });
+
+  it('does not verify again a rebuild that changed nothing, and leaves a Verify started alone to the person', async () => {
+    const h = harness();
+    await h.start('implement', { then: ['verify'], consent: true });
+    await h.tick();
+    await h.end(built('1'));
+    await h.end({ ...PARTIAL, ...built('1') });
+    await h.end(built('1'));
+    expect(h.queue.all()).toHaveLength(3);
+    const last = h.queue.all().find((x) => x.round === 1)!;
+    expect(heldLine(last.held!)).toMatch(/changed nothing for what Verify found/);
+    const alone = harness();
+    await alone.start('verify', { consent: true });
+    await alone.tick();
+    await alone.end(PARTIAL);
+    expect(alone.queue.all()).toHaveLength(1);
   });
 
   it('starts nothing more where nobody chose it', async () => {
@@ -167,11 +264,11 @@ describe('the queue, going straight on', () => {
     expect(h.queue.all()).toHaveLength(1);
     expect(heldLine(h.queue.get(a.id).held!)).toMatch(/It left a question for you/);
     const r = harness();
-    const b = await r.start('refine', { withPlan: true, then: ['implement'], consent: true });
+    const b = await r.start('refine', { then: ['plan'], consent: true, autoApprove: true });
     await r.tick();
-    await r.end({ ...PLAN, questions: ['Which vault?'] });
-    expect(r.queue.all().filter((x) => x.mode === 'implement')).toHaveLength(1);
-    expect(r.queue.get(b.id).state).toBe('done');
+    await r.end({ proposals: [REWRITE], questions: ['Which vault?'] });
+    expect(r.queue.all().filter((x) => x.mode === 'plan')).toHaveLength(1);
+    expect(r.queue.get(b.id).approved).toBeTruthy();
   });
 
   it('hands each step the plan the one before it worked from, unless a newer one was written', async () => {
@@ -277,6 +374,7 @@ describe('the switches, in the start dialog', () => {
 
   it('asks once for the whole run, starts it so, and remembers the switches for this toil project', async () => {
     const base = fixtureAssignments({ delay: 0 });
+    await agreed(base, (id) => base.get(id));
     const saved: Array<[string, TaskChange]> = [];
     const asked: unknown[] = [];
     const api: AssignmentsApi = {
@@ -304,7 +402,7 @@ describe('the switches, in the start dialog', () => {
     await user.click(next);
     const yes = await screen.findByRole('dialog', { name: /^Before .+ starts$/ });
     expect(yes.querySelector('[data-consent-line]')!.textContent).toContain('Plan, Implement and Verify');
-    expect(yes.querySelector('[data-consent-covers]')!.textContent).toMatch(/^Pressing Start covers Plan, Implement and Verify, and nobody asks again/);
+    expect(yes.querySelector('[data-consent-covers]')!.textContent).toMatch(/^Pressing Start covers Plan, Implement and Verify\. Nobody asks again between them\. If Verify finds a problem it goes back to Implement by itself, at most twice\. Once it passes, the change is committed/);
     await user.click(within(yes).getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(asked).toEqual([expect.objectContaining({ mode: 'plan', then: ['implement', 'verify'], consent: true })]));
     await waitFor(() => expect(saved).toEqual([['card-payments', { goOn: { plan: true, implement: true } }]]));

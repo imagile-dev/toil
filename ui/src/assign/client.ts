@@ -51,6 +51,7 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
     hold: (id) => call<Assignment>('assignments/hold', 'Having it stop after this step', { id }),
     cancel: (id) => call<Assignment>('assignments/cancel', 'Stopping the run', { id }),
     apply: (id, proposal) => call<Assignment>('assignments/apply', 'Applying the proposal', { id, proposal }),
+    approve: (id) => call<Assignment>('assignments/approve', 'Approving the story', { id }),
     dismiss: (id, proposal) => call<Assignment>('assignments/dismiss', 'Dismissing the proposal', { id, proposal }),
     finish: (id) => call<Assignment>('assignments/finish', 'Marking it reviewed', { id }),
     renew: (id) => call<Assignment>('assignments/renew', 'Renewing the run', { id }),

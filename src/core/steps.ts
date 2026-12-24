@@ -30,7 +30,7 @@ import type { PlanStorage } from './plans.js';
 export interface RefineStepSettings {
   /** How to interview, in a person's words. */
   guide?: string;
-  /** Whether Refine goes straight on to the plan; absent, it stops for a person first. */
+  /** Whether Refine goes straight on to the plan, its story approved by the yes given at the start; absent, it stops for a person to approve the story. */
   withPlan?: boolean;
   /** The label that hands an item that needs a person back to its owner; absent, `to-refine`. */
   label?: string;

@@ -16,7 +16,7 @@ import { usePlain } from '../plain-words.ts';
 import { useChatScope, type Turn } from '../components/ask.tsx';
 import { useData } from '../data.ts';
 import { analysesHref, analysisHref, boardHref, dateTime, shortKey } from '../format.ts';
-import { ADAPTER_NAME, pending, renewRefusal, type Assignment } from './model.ts';
+import { ADAPTER_NAME, pending, renewRefusal, storyWaits, type Assignment } from './model.ts';
 import { Limits, RenewAll, StateChip, assignmentHref, useAssignments } from './views.tsx';
 import { WORDS, stepLabel } from './card.ts';
 import './assign.css';
@@ -95,7 +95,7 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
     a.state === 'needs-you' && a.interview && !a.interview.answers ? 'questions to answer' : '',
     // A verified change waits on the person's own press.
     branchWaits(a) === 'commit' ? 'change to commit' : branchWaits(a) === 'push' ? 'branch to push' : '',
-    waits ? WORDS.toReview.toLowerCase() : '',
+    a.state === 'needs-you' && storyWaits(a) ? WORDS.toApprove.toLowerCase() : waits ? WORDS.toReview.toLowerCase() : '',
     // What a Refine couldn't settle is still unknown; nobody is being asked.
     a.state === 'needs-you' && a.questions.length ? (a.mode === 'refine' ? `${a.questions.length} still unknown` : `${a.questions.length} ${noun(a.questions.length, 'question', 'questions')}`) : '',
   ].filter(Boolean);

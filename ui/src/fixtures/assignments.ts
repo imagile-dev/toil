@@ -22,7 +22,7 @@
 import { loadToilProject, type ToilProjectData } from '../load.ts';
 import type { Proposal } from '../proposal.ts';
 import type { Envelope, Execute, WorkItem } from '../toil.ts';
-import { ADAPTER_NAME, answerWords, branchName, planFileName, planPath, proposalDiff, stepWord, writesPlan, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
+import { ADAPTER_NAME, answerWords, branchName, planFileName, planPath, proposalDiff, stepWord, type AdapterChoice, type AssignAdapter, type AssignMode, type AssignedRule, type Assignment, type AssignmentRecord, type AssignmentsApi, type AssignSettings, type Branch, type Finding, type Interview, type InterviewQuestion, type Plan, type PlanStorage, type StartedOn, type TaskSettings } from '../assign/model.ts';
 import { AssignmentQueue, type Keeper, type RunContext, type RunResult, type QueueOptions, type Runner } from '../assign/queue.ts';
 import type { InboxReader } from '../assign/inbox.ts';
 import { findingsFor } from '../assign/checks.ts';
@@ -840,14 +840,12 @@ export function scriptedRunner(delay = 600, criteriaField: (toilProject: string,
         // The first run reads and asks; the one the answers start drafts.
         if (!answered.length) return { report: { parts: [{ text: `Asked three questions about ${cite}: who it is for, how anyone would know it works, and what it leaves out. The sample's canned interview; a real run asks only what the item, its neighbours and the code don't settle.` }], citations: [item.id], unverified: [], warnings: [] }, proposals: [], questions: [], interview: refineQuestions(item, sampleRuleSets(a.toilProject), a.toilProject), ...ran };
         const rewrite = refineRewrite(a.toilProject, item, answered.at(-1)!, criteriaField(a.toilProject, item.source.area));
-        const planned = writesPlan(a);
         return {
-          report: { parts: [{ text: `${cite} rewritten from its own words and your answers: the story, its acceptance criteria and what it leaves out.${planned ? ' Then the plan, built on that rewrite.' : ' The Plan step comes next.'}` }], citations: [item.id], unverified: [], warnings: [] },
+          report: { parts: [{ text: `${cite} rewritten from its own words and your answers: the story, its acceptance criteria and what it leaves out. It is ready to plan once you approve it.` }], citations: [item.id], unverified: [], warnings: [] },
           proposals: [rewrite.proposal],
           questions: rewrite.questions,
           ...ran,
-          ...(planned ? { plan: samplePlan(item, a.repo, FIXTURE_NOW, a.toilProject) } : {}),
-          summary: { text: `The sample's canned Refine of ${cite}: a rewrite of the item${planned ? ', and a plan built on it' : ''}. A real run writes it from the item, your answers and the code.`, outcome: rewrite.questions.length ? 'partial' : 'done', toCheck: ['Read the rewrite before you apply it.'] },
+          summary: { text: `The sample's canned Refine of ${cite}: a rewrite of the item. A real run writes it from the item, your answers and the code.`, outcome: rewrite.questions.length ? 'partial' : 'done', toCheck: ['Read the story before you approve it.'] },
         };
       }
       if (a.rules?.length) {
@@ -981,6 +979,7 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
       },
       ruleFor: (toilProject, item, standard, rule) => rules.ruleFor(toilProject, item, standard, rule),
       checkRewrite: (toilProject, item) => rules.checkRewrite(toilProject, item),
+      rulesHeld: (toilProject, item, known) => rules.held(toilProject, item, known),
       settings: () => SAMPLE_ASSIGN_SETTINGS,
       current: () => SAMPLE_FINGERPRINT_NOW,
       // The seeded working run hears a person too, though nothing runs behind it.
@@ -1032,6 +1031,7 @@ export function fixtureAssignments(o: { delay?: number } = {}): AssignmentsApi {
     hold: async (id) => (await q()).hold(id),
     cancel: async (id) => (await q()).cancel(id),
     apply: async (id, p) => (await q()).apply(id, p),
+    approve: async (id) => (await q()).approve(id),
     dismiss: async (id, p) => (await q()).dismiss(id, p),
     finish: async (id) => (await q()).finish(id),
     renew: async (id) => (await q()).renew(id),

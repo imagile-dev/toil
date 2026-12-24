@@ -125,12 +125,19 @@ gets made again in the next place it applies.
    whose CLI can't enforce the sandbox doesn't implement or verify (the maintainer's
    call, 2026-12-14, #697). Every step (Refine, Plan, Implement, Verify) stops for a
    person when it ends, unless they chose before starting for it to go straight on to the
-   next, in any combination: one yes at the start, on a screen naming every step it covers,
-   stands for them all, and nobody is asked again between them. The choice is remembered
-   per Toil project, starts off, and is only what the switches start on, never the yes; a
-   question, a failure or a step with nothing to work from still stops it, and tracker
-   writes, commits and pushes each still wait for a press (the maintainer's call,
-   2026-12-23, #697). The one exception to the sandbox is Claude on Windows, where Claude Code
+   next, in any combination: one yes at the start, on a screen naming every step and
+   everything else it covers, stands for them all, and nobody is asked again between them.
+   A story is approved by a person before it is planned or built, and that one yes may
+   stand for the approval too, writing the refined story to the tracker unseen; it may also
+   cover Verify sending a problem back to Implement, at most twice, and the commit once
+   Verify passes. A push and a pull request always wait for a press of their own. Where a
+   toil project names ticket rules, a story meets them before Plan or Implement starts,
+   however it is started; a check that couldn't run counts as not met. Moving a card may
+   open the start of its next step only where a person turned that on for the Toil project,
+   and never starts an agent by itself. The choice is remembered per Toil project, starts
+   off, and is only what the switches start on, never the yes; a question, a failure or a
+   step with nothing to work from still stops it (the maintainer's calls, 2026-12-23,
+   #697). The one exception to the sandbox is Claude on Windows, where Claude Code
    has no sandbox: it implements and verifies with none, its file tools changing files only in the
    worktree under Claude Code's own permission rules and its commands not held at all,
    only where a person turned on a second per-Toil-project switch for exactly that, off

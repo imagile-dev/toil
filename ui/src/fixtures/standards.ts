@@ -17,7 +17,7 @@
 import { builtinStandard } from '../../../src/core/standards/builtin.ts';
 import { loadToilProject } from '../load.ts';
 import { readReadiness } from '../model/readiness.ts';
-import { itemEvidence, itemRevision, itemText, type ItemEvidence, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, ruleRevision, type JudgeRule, type RulesBackend, type RuleVerdict, type RulesView, type StandardSummary } from '../rules.ts';
+import { itemEvidence, itemRevision, itemText, type ItemEvidence, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, rulesHeld, ruleRevision, type JudgeRule, type RulesBackend, type RuleVerdict, type RulesView, type StandardSummary } from '../rules.ts';
 import type { Execute, WorkItem } from '../toil.ts';
 import { FIXTURE_NOW, fixtureExecute } from './execute.ts';
 import { TOIL_PROJECTS } from './toil-projects.ts';
@@ -215,6 +215,9 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
       if (o.delay) await new Promise((r) => setTimeout(r, o.delay));
       const judged = take.length && l.standards.length ? judgeWith(tp, l, take, now()) : 0;
       return { view: await read(tp), judged, current: wanted.length - todo.length, left: todo.length - take.length, by: SAMPLE_JUDGE, notes: [] };
+    },
+    async held(tp, item, known) {
+      return rulesHeld({ read: () => read(tp), judge: () => this.judge(tp, { items: [item] }) }, item, known);
     },
     async ruleFor(tp, item, standard, rule) {
       return ruleIn(readingOf(await read(tp)), item, standard, rule);

@@ -137,7 +137,7 @@ describe('an AI agent that is not set up', () => {
 describe("the agent drawer, where the assignment page's work went", () => {
   it('shows the report, the question and each proposal with its diff and Apply, with no axe violations', async () => {
     const { container } = await open('#/project/card-payments/board?agent=sample-needsyou-0002');
-    await screen.findByRole('heading', { name: 'Changes to review' });
+    await screen.findByRole('heading', { name: 'Story to approve' });
     // The drawer is named by the item, and says the step beside its state.
     const drawer = screen.getByRole('complementary', { name: 'Store tokens in the vault' });
     expect(drawer.querySelector('[data-agent-step]')!.textContent).toBe('Refine');
@@ -157,7 +157,7 @@ describe("the agent drawer, where the assignment page's work went", () => {
     expect(card.querySelector('[data-proposal-status]')!.textContent).toBe('Not applied yet');
     expect(await violations(container)).toEqual([]);
     const user = userEvent.setup();
-    await user.click(within(card).getByRole('button', { name: /^Apply/ }));
+    await user.click(within(card).getByRole('button', { name: /^Approve the story/ }));
     // The sample plays Apply: it keeps the change in this sample and says, calmly, that nothing left this computer.
     const sample = await waitFor(() => {
       const el = document.querySelector('[data-sample-applied]');
@@ -184,10 +184,10 @@ describe("the agent drawer, where the assignment page's work went", () => {
       },
     };
     await open('#/project/card-payments/board?agent=sample-needsyou-0002', changed);
-    await screen.findByRole('heading', { name: 'Changes to review' });
+    await screen.findByRole('heading', { name: 'Story to approve' });
     const card = screen.getAllByRole('article').find((a) => a.textContent?.includes('Changed in Jira since the agent read it'))!;
     expect(card).toBeTruthy();
-    expect(within(card).getByRole('button', { name: /^Apply again/ })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: /^Approve the story again|^Approve again/ })).toBeTruthy();
     expect(within(card).getByText(/so nothing was applied/)).toBeTruthy();
   }, 20_000);
 
@@ -234,7 +234,7 @@ describe("the Backlog's start (#307)", () => {
     const api: AssignmentsApi = { ...base, list: async (d) => { const l = await base.list(d); return { ...l, assignments: l.assignments.filter((a) => a.item !== 'corp-jira:PAY-101' || a.id.startsWith('sample-new-')) }; } };
     await open('#/project/card-payments/command-center?verdict=ready', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
     const slate = screen.getByRole('region', { name: 'Where the backlog stands' });
-    await userEvent.setup().click(await within(slate).findByRole('button', { name: /^Plan 1 ready item with AI agent/ }));
+    await userEvent.setup().click(await within(slate).findByRole('button', { name: /^Approve and plan 1 ready item with AI agent/ }));
     // Said on the page, with where each plan waits: under AI agents (#709).
     await screen.findByText(/^Asked Codex for one plan\. It waits under AI agents/);
     const list = await api.list('card-payments');
@@ -252,7 +252,7 @@ describe("the Backlog's start (#307)", () => {
       return f!;
     });
     expect(slate.querySelector('[data-lead-line]')!.textContent).toBe('The one ready item is with an AI agent already.');
-    expect(within(slate).queryByRole('button', { name: /^Plan \d+ ready item/ })).toBeNull();
+    expect(within(slate).queryByRole('button', { name: /^Approve and plan \d+ ready item/ })).toBeNull();
     const failed = within(further).getByRole('link', { name: '1 whose Implement failed' });
     expect(failed.getAttribute('href')).toMatch(/^#\/project\/card-payments\/command-center\?.*agent=sample-failed-0000004$/);
     // The row says where it stands in words, as the button that opens the same run.
@@ -272,7 +272,7 @@ describe("the Backlog's start (#307)", () => {
     await open('#/project/card-payments/command-center?verdict=ready', api, fixtureStandards(), withStatus('PAY-101', 'todo'));
     const slate = screen.getByRole('region', { name: 'Where the backlog stands' });
     await waitFor(() => expect(slate.querySelector('[data-lead-line]')!.textContent).toMatch(/^What is ready to start isn't known yet/));
-    expect(within(slate).queryByRole('button', { name: /^Plan \d+ ready item/ })).toBeNull();
+    expect(within(slate).queryByRole('button', { name: /^Approve and plan \d+ ready item/ })).toBeNull();
   }, 20_000);
 
   it('starts nothing, and says why, where no AI agent is picked', async () => {
@@ -286,17 +286,17 @@ describe("the Backlog's start (#307)", () => {
   it('names the items it queued beside one it could not, with the reason for each', async () => {
     const api = fixtureAssignments({ delay: 1 });
     const { startReadyWith } = await import('../src/assign/start.ts');
-    const flaky = { ...api, assign: async (r: Parameters<typeof api.assign>[0]) => (r.item === 'corp-jira:PAY-106' ? Promise.reject(new Error('That item left the cache.')) : api.assign(r)) };
-    expect(await startReadyWith(flaky, 'card-payments')({ id: 'x', items: ['corp-jira:PAY-105', 'corp-jira:PAY-106'] })).toEqual({
+    const flaky = { ...api, assign: async (r: Parameters<typeof api.assign>[0]) => (r.item === 'sample-jira:SHOP-121' ? Promise.reject(new Error('That item left the cache.')) : api.assign(r)) };
+    expect(await startReadyWith(flaky, 'sample-team')({ id: 'x', items: ['sample-jira:SHOP-120', 'sample-jira:SHOP-121'] })).toEqual({
       line: "Asked Codex for one plan; 1 couldn't start: That item left the cache.",
       tone: 'partial',
-      started: ['corp-jira:PAY-105'],
-      failed: [{ item: 'corp-jira:PAY-106', why: 'That item left the cache.' }],
+      started: ['sample-jira:SHOP-120'],
+      failed: [{ item: 'sample-jira:SHOP-121', why: 'That item left the cache.' }],
       skipped: [],
       ready: [],
       fix: null,
     });
-    expect((await api.list('card-payments')).assignments.filter((a) => a.item === 'corp-jira:PAY-105' && a.id.startsWith('sample-new-')).map((a) => a.mode)).toEqual(['plan']);
+    expect((await api.list('sample-team')).assignments.filter((a) => a.item === 'sample-jira:SHOP-120' && a.id.startsWith('sample-new-')).map((a) => a.mode)).toEqual(['plan']);
   });
 
   it('leaves an item an AI agent already took somewhere, planned, waiting or built, and plans one again only where the plan failed', async () => {

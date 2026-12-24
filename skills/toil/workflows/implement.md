@@ -19,6 +19,9 @@ apply, so ask before anything your controls would ask about.
 
 ## Steps
 
+First, the story has to be approved and meet the toil project's ticket rules
+(`workflows/README.md`, **An approved story, and the ticket rules**).
+
 1. **Read the settings, and where the plan is.**
 
    ```bash

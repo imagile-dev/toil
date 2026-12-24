@@ -81,7 +81,7 @@ asks**, which opens the settings below.
 
 | Step | What the agent does | What it can change |
 |---|---|---|
-| **Refine** | Checks the item against the ticket rules first; one that meets them is Ready, with nothing to ask. Otherwise it asks you up to five questions, then rewrites the item for you to approve. It reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks its questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the form the ticket rules ask for. Where you switch it to go straight on, it writes the plan in the same run. This step took in what Fix with AI agent did | Nothing directly: the rewrite is a proposal you apply, and a plan it writes is kept where the Toil project says (below) |
+| **Refine** | Checks the item against the ticket rules first; one that meets them is Ready, with nothing to ask. Otherwise it asks you up to five questions, then rewrites the item for you to approve. It reads the item, its parent, children, links, likely duplicates and, where Toil UI has a copy, the code; finds what the Toil project's ticket rules and the five readiness checks say is missing; asks its questions in one form, each with why it matters and the answer it suggests from what it read; then drafts one rewrite: the story, its acceptance criteria and what is out of scope, in the form the ticket rules ask for. This step took in what Fix with AI agent did | Nothing directly: the story is a proposal you approve, unless you had it go straight on ([below](#going-straight-on)) |
 | **Plan** | Sizes the item, splits it if it is too big, checks for duplicates, and writes the build plan. Where Refine hasn't settled the acceptance criteria, it drafts them too (where it has, it builds on its rewrite instead). This step took in what Refine did | Nothing directly: the plan is kept where the Toil project says (below), and every change to the item is a proposal |
 | **Implement** | Finds the plan, takes its latest version, and builds it in the task's own folder: changes the code, and builds and tests it with the project's own commands | Files in the task's folder only. Committing, pushing and opening a pull request each wait for your press |
 | **Verify** | Reads what the branch changed against the plan and the item, runs the project's tests, and tries the change the way a person would (for a web app, in a browser) | Nothing: it reports what it found, and is told not to fix it |
@@ -106,7 +106,7 @@ asks**, which opens the settings below.
   drafts with what it has. What nobody knows yet is listed under **Still unknown** beside
   the rewrite, with one line saying that refining again can settle it, never a blank or a
   placeholder in the rewrite.
-- **The rewrite is checked against the ticket rules before you apply it.** Once the run ends,
+- **The rewrite is checked against the ticket rules before you approve it.** Once the run ends,
   Toil UI lays the proposed text over the item as last synced and asks your AI agent to judge
   it against the Toil project's rules, in a call of its own (the judging Find items to refine
   uses), so the agent that wrote it never grades it. Under the proposal one line says
@@ -117,7 +117,7 @@ asks**, which opens the settings below.
   against none, with **Choose ticket rules**. Nothing is stored in the Backlog's verdicts: the
   check is about a proposal, not the item. A fix held to one rule is checked the same way.
 - **The rewrite** is a proposal with a **Not applied yet** chip, under the heading **Changes to
-  review**, whichever step proposed it. While one waits it sits straight under the drawer's
+  review** (**Story to approve** for a refined story). While one waits it sits straight under the drawer's
   status, above how the agent says it went, and the step that follows (Implement, or the plan) appears only
   once each change is applied or dismissed. A field empty now has no
   Now column: its name says "(empty now)", and acceptance criteria written as a "- " list
@@ -129,18 +129,15 @@ asks**, which opens the settings below.
   answers." or "The rewrite is ready.", then **Review the changes**. The button comes back once the rewrite is applied
   or dismissed, or the run failed. A change that waits has one name everywhere, **Changes to review**, and its press is **Review
   the changes**: the board card's line, the AI agents panel and the drawer.
-- **A finished Refine** reads "Rewrite ready." in the drawer, not "Partly done", and "Rewrite
-  applied." once it is, with the heading **Rewrite applied** and what to read before applying it
+- **A finished Refine** reads "Rewrite ready." in the drawer, not "Partly done", and "Story
+  approved." once it is, with the heading **Story approved** and what to read before approving it
   gone. What it
   couldn't settle is listed as **Still unknown** ("2 still unknown" on its card), never as
   questions for you. "Sent" is said only until the run comes back. Its next step is the
   button straight under how it went. Once Implement starts from its plan, a Refine or Plan
   that waits on nothing but its leftover unknowns is done, and says so in its history.
-- **Refine and plan.** Where Refine goes straight on to Plan ([Going straight
-  on](#going-straight-on)), it writes the plan from the refined text after its rewrite, in
-  the same run, and its card and drawer say **Refine and plan**: the Plan step is done by
-  that run, and the next step is Implement. Otherwise, as by default, the next step offered
-  is Plan.
+- **Plan follows the approval.** Approving the story starts Plan from the approved text, as a run
+  of its own ([Going straight on](#going-straight-on)).
 - **Implement with no plan** says so before it starts, and offers to plan first. You may
   start anyway; the agent is then told there is no plan.
 - **One folder for each task.** Implement and Verify work in a git worktree Toil UI makes
@@ -182,8 +179,8 @@ asks**, which opens the settings below.
   with its words ("AI agents 2 need you"): one per task, whatever it waits on. The Backlog
   tab's figure says its words too ("Backlog 3 blocked"). The
   People view shows each agent's assignments as one folded line per kind of work.
-- **From the Backlog**, **Plan N with AI agent** on the "N ready" line asks for a plan for each
-  slated item (ready items are written well already, so they skip Refine), in order, on the agent the Toil project starts on. It doesn't start a build:
+- **From the Backlog**, **Approve and plan N with AI agent** on the "N ready" line approves each
+  slated item as it stands and asks for its plan (ready items are written well already, so they skip Refine), in order, on the agent the Toil project starts on. It doesn't start a build:
   a build needs your yes for that item, on its own screen. An item an agent already has work on (a plan, a build, a
   branch, a run under way or waiting) is never slated, and every bulk press skips it the same way.
 - **Only a press starts a step.** Every step starts from a button in Toil UI: the board card, the
@@ -233,16 +230,28 @@ asks**, which opens the settings below.
 
 ## Going straight on
 
-Every step stops for you when it ends, so you read what it made and start the next one
-yourself. Where you would rather not wait, the start screen's **When it stops for you**
-shows the steps from the one you are starting, with a switch between each two: **Waits
-for you**, or **Straight on**. Any combination works: Refine through Verify in one go, Refine
-and Plan and then a stop, or a stop before Verify alone.
+Refine, Plan, Implement and Verify are a loop with a clear stop between each two. You decide
+which stops you want: the start screen's **When it stops for you** shows the steps from the one
+you are starting, with a switch between each two, **Waits for you** or **Straight on**. Any
+combination works, and **Go all the way** turns every one on, up to the point where a pull
+request would open.
 
-- **One yes covers them all.** When any step it goes on to works in the code, the screen that
-  says what the agent can and cannot reach comes once, before the first step, and names every
-  step the yes covers. Nobody asks again between them. The Toil project's switch for building
-  and testing has to be on, as ever: while it is off, the run stops before Implement.
+- **The story is approved before it is planned.** A Refine ends with **Story to approve**.
+  **Approve the story** writes it to the tracker, records who agreed and when, and starts Plan:
+  one press. An item nobody refined is approved as it stands by the press that starts its Plan or
+  Implement, and the start screen says so. While a refined story waits to be approved, neither
+  can start; dismiss it to go on with the item as it was.
+- **Straight on after Refine skips that stop.** The story is written to the tracker without you
+  seeing it first, and the start screen says exactly that before you press Start.
+- **Verify sends a problem back.** Where you let Implement go straight on to Verify, a Verify that
+  finds something goes back to Implement by itself with what it found, at most twice. Then it
+  stops for you, as it does when a rebuild changed nothing.
+- **It ends with the change committed**, when Verify passes on such a run, on the task's own
+  branch. **Push** and opening the pull request always wait for your press.
+- **One yes covers them all.** The screen that says what the agent can and cannot reach comes
+  once, before the first step, and names every step and everything else the yes covers: writing
+  the story, going back to Implement, and the commit. Nobody asks again between them. The Toil
+  project's switch for building and testing has to be on, as ever.
 - **Your choice is remembered for that Toil project** when you start the run, and other Toil
   projects keep their own. The same switches are under its settings, **AI agents**, and
   `toil projects steps set <name> --refine-with-plan true --plan-with-implement true
@@ -250,21 +259,62 @@ and Plan and then a stop, or a stop before Verify alone.
   toil's own step pages stops where you do. A remembered choice is only what the switches
   start on. It is never the yes.
 - **Each step is a run of its own**, on the same agent and in the same task folder, with its
-  own time limit, card and drawer (Refine and Plan share one). A run says what it goes on to,
-  and **Stop after this step** ends it there. Pressing **Stop** ends all of it.
+  own time limit, card and drawer. A run says what it goes on to, and **Stop after this step**
+  ends it there. Pressing **Stop** ends all of it.
 - **It still stops when it should**: for a question, and it goes on once your answer has been
   worked in; when a Plan or Implement leaves questions in its report (what a Refine lists as
-  **Still unknown** asks nothing, so it goes on); when a step fails, and trying it again then
-  starts that step alone; when it says it is only partly done; when there is no plan to
-  build from, or no change to verify; and when something found before the next step would stop
-  any start (another agent on the item, the switch turned off since). The run then says
-  **Stopped before Implement**, and why. Closing Toil UI between two steps stops it too, a
-  next step still waiting for a free slot included.
-- **It skips the wait, never an approval.** A rewrite, a plan for the work item and any other
-  change to the tracker still wait for **Apply**, and the finished change for **Commit** and
-  **Push**. So a run that went from Refine to Verify leaves you the rewrite and the change to
-  read together. The plan is written from the refined text whether or not you have applied it, and Implement
-  builds from that plan, not an older one still on the work item.
+  **Still unknown** asks nothing, so it goes on); when the story misses a ticket rule, has a gap left in it, or the
+  tracker refused it; when a step fails, and trying it again then starts that step alone; when
+  there is no plan to build from, or no change to verify; and when something found before the
+  next step would stop any start (another agent on the item, the switch turned off since). The
+  run then says **Stopped before Implement**, and why. Closing Toil UI between two steps stops
+  it too, a next step still waiting for a free slot included.
+
+## A story meets your standards first
+
+Where the Toil project names [ticket rules](https://imagile-dev.github.io/toil/docs/ui/tickets/), a
+story has to meet them before Plan or Implement can start: from a card, the Backlog, a moved
+card or a run going straight on alike.
+
+- **It costs you nothing when the story is good.** Toil UI uses the reading it already has. Only
+  where the item changed since, or was never judged, does it ask your AI agent, by itself, as the
+  step starts. A story you just approved was judged as it was written.
+- **When it falls short**, the start screen names what is missing and offers **Refine it to add
+  that**.
+- **A rule the agent can't tell about** is said and doesn't stop you. A check that could not run
+  does, with the reason: not known isn't met.
+- **With no ticket rules, nothing is held up.** The start screen offers the recommended three in
+  one line, once, until you use them or press **Not now**.
+
+## Starting from a moved card
+
+Under a Toil project's settings, **AI agents**, **Moving a card to In progress opens its next
+step** is off until you turn it on. On, a card you move there opens the start of its Plan or
+Implement once the tracker has taken the move. Moving never starts an agent by itself: the
+screen waits for your press, with the same approval, standards and yes as any other start.
+
+## What the commit says it rests on
+
+The message of a commit made in Toil UI ends with the evidence for the change, as git trailers,
+shown on the card before you press **Commit**:
+
+```text
+PAY-107: Retry declined charges once
+
+https://jira.imagile.dev/browse/PAY-107
+
+Story-Approved: 2026-12-23T08:01:30.000Z (by a person)
+Story-Rules: 5 checked, none missed
+Built-By: Codex (AI agent), run abc12345
+Verified: passed, run abc12345
+```
+
+It holds only what is on record: a step nobody ran says so. "By a person, before it was written"
+is a story approved by the yes at the start. The commit's author is you, by your own git. Toil UI
+keeps the account that approved the story with the run on this computer, and toil's
+[audit log](https://imagile-dev.github.io/toil/docs/core/#the-audit-log) has every call it made for it. For
+an audit, treat whoever started the agent as the author, and have somebody else approve the
+pull request: Toil UI never approves or merges one.
 
 ## What Toil UI checks before a run
 
@@ -303,7 +353,7 @@ inside a sandbox, and only where you allowed it twice:
 2. **A press before it starts.** Before an Implement or Verify, a screen says what the
    agent can and cannot reach, and it starts only on your yes. One yes covers the steps you
    chose to go straight on through, which the screen names ([Going straight
-   on](#going-straight-on)). Renewing a stale
+   on](#going-straight-on)), going back to Implement and the commit included. Renewing a stale
    Implement or Verify queues it and waits for that same press.
 
 Inside the sandbox the agent's commands:
@@ -438,8 +488,8 @@ project's ticket rules are in it, fenced as data. A setting is
 saved when you press **Save how items are refined**, in the Toil project's step settings (below).
 
 **When it stops for you** comes next: the four steps with a switch between each two
-([Going straight on](#going-straight-on)), saved as you press it. Whether Refine goes on to the
-plan changes the prompt above it too.
+([Going straight on](#going-straight-on)), saved as you press it, and the switch that lets a moved
+card open its next step ([Starting from a moved card](#starting-from-a-moved-card)).
 
 The rest of that page is folded: **Where plans are kept**, **Building and testing** and
 **Project instructions**, each closed to its name and what it is set to now, and open when

@@ -42,6 +42,8 @@ export interface LocalTask {
   sandbox: boolean;
   /** A person's separate yes to an agent whose CLI has no sandbox on this OS (Claude on Windows): its commands then run as them. */
   bare: boolean;
+  /** Whether moving a card to In progress opens the start of its next step: Toil UI's own board, so Toil UI's own setting. */
+  moveStarts: boolean;
   old: OldStepSettings;
 }
 
@@ -64,6 +66,7 @@ function readLocal(v: unknown): LocalTask {
     // Only the word true turns the sandbox on: anything else in the file is off.
     sandbox: o.sandbox === true,
     bare: o.bare === true,
+    moveStarts: o.moveStarts === true,
     old: {
       ...(PLAN_STORAGES.includes(o.planStorage as PlanStorage) ? { planStorage: o.planStorage as PlanStorage } : {}),
       ...(instructions ? { instructions, ...(typeof o.instructionsAt === 'string' ? { instructionsAt: o.instructionsAt } : {}) } : {}),
@@ -82,6 +85,7 @@ function writeLocal(t: LocalTask): Record<string, unknown> {
   return {
     ...(t.sandbox ? { sandbox: true } : {}),
     ...(t.bare ? { bare: true } : {}),
+    ...(t.moveStarts ? { moveStarts: true } : {}),
     ...(old.planStorage !== undefined ? { planStorage: old.planStorage } : {}),
     ...(old.instructions !== undefined ? { instructions: old.instructions, ...(old.instructionsAt ? { instructionsAt: old.instructionsAt } : {}) } : {}),
     ...(Object.keys(refine).length ? { refine } : {}),
@@ -106,7 +110,7 @@ export class TaskSettingsStore {
 
   get(toilProject: string): LocalTask {
     const kept = this.projects.get(toilProject);
-    return { sandbox: kept?.sandbox ?? false, bare: kept?.bare ?? false, old: { ...kept?.old } };
+    return { sandbox: kept?.sandbox ?? false, bare: kept?.bare ?? false, moveStarts: kept?.moveStarts ?? false, old: { ...kept?.old } };
   }
 
   setSandbox(toilProject: string, on: boolean) {
@@ -116,6 +120,11 @@ export class TaskSettingsStore {
 
   setBare(toilProject: string, on: boolean) {
     this.projects.set(toilProject, { ...this.get(toilProject), bare: on });
+    this.save();
+  }
+
+  setMoveStarts(toilProject: string, on: boolean) {
+    this.projects.set(toilProject, { ...this.get(toilProject), moveStarts: on });
     this.save();
   }
 
@@ -155,7 +164,7 @@ export class TaskSettingsStore {
   }
 }
 
-const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "bare": true | false, "instructions": "<text>" | null, "refine": { "guide": "<text>" | null, "withPlan": true | false }, "goOn": { "plan": true | false, "implement": true | false }, "refineLabel": "<label>" | null.';
+const shape = 'Send any of "planStorage": "repo" | "item" | "private" | null, "sandbox": true | false, "bare": true | false, "moveStarts": true | false, "instructions": "<text>" | null, "refine": { "guide": "<text>" | null, "withPlan": true | false }, "goOn": { "plan": true | false, "implement": true | false }, "refineLabel": "<label>" | null.';
 
 /** The page's change, checked for its form; what toil checks itself (lengths, credentials, a label's form) toil refuses in its own words. */
 function changeOf(input: Record<string, unknown>): StepsChange {
@@ -226,9 +235,11 @@ export class TaskSettingsService {
     if (!TOIL_PROJECT.test(toilProject)) throw new AssignError(`${JSON.stringify(toilProject)} isn't a Toil project's name.`, 'Name one of your Toil projects.');
     if ('sandbox' in input && typeof input.sandbox !== 'boolean') throw new AssignError('sandbox is true or false.', shape);
     if ('bare' in input && typeof input.bare !== 'boolean') throw new AssignError('bare is true or false.', shape);
+    if ('moveStarts' in input && typeof input.moveStarts !== 'boolean') throw new AssignError('moveStarts is true or false.', shape);
     const change = changeOf(input);
     if (typeof input.sandbox === 'boolean') this.o.store.setSandbox(toilProject, input.sandbox);
     if (typeof input.bare === 'boolean') this.o.store.setBare(toilProject, input.bare);
+    if (typeof input.moveStarts === 'boolean') this.o.store.setMoveStarts(toilProject, input.moveStarts);
     if (Object.keys(change).length) await this.write(toilProject, change);
     return this.read(toilProject);
   }

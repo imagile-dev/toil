@@ -212,7 +212,7 @@ The request it sent was
   with exactly one repository, else `item`); the instructions are at most 8000 characters and
   the guide 4000, never shaped like a credential; each step stops for a person unless
   `refine.withPlan`, `plan.withImplement` or `implement.withVerify` is true, which sends that
-  step straight on to the next (`workflows/README.md`, **Going straight on**); the label defaults to `to-refine`. It holds no connection, host or `writes`. The
+  step straight on to the next (Refine's, with the story approved by the person's one yes at the start) (`workflows/README.md`, **Going straight on**); the label defaults to `to-refine`. It holds no connection, host or `writes`. The
   project instructions and the Refine guide reach an agent as its instructions wherever the
   toil project came from, a checked-in one included, as a repository's own notes for agents
   do; they bring no tool, write or permission. Read them with `toil projects show

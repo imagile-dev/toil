@@ -39,3 +39,5 @@
 /* In the drawer: the steps still to come, and the press that stops short of them. */
 .agent-onward { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; }
 .route h3 { margin: 0; }
+[data-theme] .route__all { margin-inline-start: auto; }
+[data-theme] .route__all[data-selected] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }

@@ -181,6 +181,7 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
   const [storage, setStorage] = useState<PlanStorage>(task.planStorage ?? task.storage);
   const [sandbox, setSandbox] = useState(task.sandbox);
   const [goOn, setGoOn] = useState<GoOn>(() => goOnOf(task));
+  const [moveStarts, setMoveStarts] = useState(task.moveStarts === true);
   const [bare, setBare] = useState(task.bare === true);
   // An agent whose CLI has no sandbox on this computer may work without one, on its own switch (#730): shown only where there is one.
   const noSandbox = list.adapters.find((a) => a.implement !== null && a.bare != null) ?? null;
@@ -299,6 +300,19 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
           }}
         />
         {said('route')}
+        <div className="pic-cards">
+          <PictureToggle
+            label="Moving a card to In progress opens its next step"
+            picture={<ThemeArt art="floorQueue" />}
+            on={moveStarts}
+            disabled={!canSave || busy !== null}
+            attrs={{ 'data-move-starts': '' }}
+            onChange={(on) => {
+              setMoveStarts(on);
+              void save('route', { moveStarts: on }, on ? `Moving a card on ${toilProject} now opens its Plan or Implement, ready for you to press Start.` : `Moving a card on ${toilProject} only moves it.`, () => setMoveStarts(!on));
+            }}
+          />
+        </div>
       </section>
 
       <Fold id="agent-task-plans" title="Where plans are kept" now={PLAN_STORAGE_INFO[storage].label} set={task.planStorage !== null}>

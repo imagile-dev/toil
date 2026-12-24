@@ -584,13 +584,12 @@ describe('the check for a copy of the code', () => {
     expect(none.clone).toBeUndefined();
   });
 
-  it("checks for a copy where a Refine plans in the same run, by the run's own choice before the Toil project's default", async () => {
+  it('checks for a copy for a Plan, which has somewhere to put its plan, and not for a Refine', async () => {
     const remoteOnly = [{ name: 'payments-core', path: '', cloned: false, offer: WEB }];
-    const refine = (withPlan?: boolean) => actions(remoteOnly).findings({ toilProject: 'card-payments', item: PAY107, mode: 'refine', repo: null, others: [], ...(withPlan !== undefined ? { withPlan } : {}) });
-    // A run that plans needs somewhere for the plan to go; one that stops first, as the default does, needs no copy.
-    expect((await refine()).filter((f) => f.kind === 'no-clone')).toEqual([]);
-    expect((await refine(true)).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
-    expect((await refine(false)).filter((f) => f.kind === 'no-clone')).toEqual([]);
+    const found = (mode: 'refine' | 'plan') => actions(remoteOnly).findings({ toilProject: 'card-payments', item: PAY107, mode, repo: null, others: [] });
+    // A Refine that goes on to Plan is told the Plan's too: the queue asks for both (straight-on.test.tsx).
+    expect((await found('refine')).filter((f) => f.kind === 'no-clone')).toEqual([]);
+    expect((await found('plan')).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
   });
 });
 
@@ -621,7 +620,7 @@ describe("the queue's question and answer loop", () => {
 
   it('waits at needs you on the question, and the answer starts the same assignment again with it', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', storyApproved: true, adapter: 'codex' });
     h.runs[0]!.ctx.progress!('Reading the retry code');
     expect(h.queue.get(a.id).live).toBe('Reading the retry code');
     h.runs[0]!.resolve(h.result({ ask: { question: 'Three or five?', options: ['Three', 'Five'] }, session: 'thread-1' }));
@@ -648,17 +647,17 @@ describe("the queue's question and answer loop", () => {
     const warn = { kind: 'blocked' as const, level: 'warn' as const, text: 'PAY-107 is blocked by PAY-101.' };
     const h = harness({ findings: async () => [warn] });
     expect(await h.queue.findings({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan' })).toEqual([warn]);
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', storyApproved: true, adapter: 'codex' });
     expect(a.findings).toEqual([warn]);
     // The check before a queued run's Start names that run, which is not "another agent" on its own item.
     const seen: string[][] = [];
     const q = harness({ findings: async ({ others }) => (seen.push(others.map((o) => o.id)), []) });
-    const waiting = await q.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', adapter: 'codex' });
+    const waiting = await q.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', storyApproved: true, adapter: 'codex' });
     await q.queue.findings({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan' });
     await q.queue.findings({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan' }, waiting.id);
     expect(seen.slice(-2)).toEqual([[waiting.id], []]);
     const stop = harness({ findings: async () => [{ kind: 'no-clone', level: 'stop', text: 'Toil UI has no copy of payments-core to work in.', fix: 'Press Get the code.' }] });
-    await expect(stop.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', adapter: 'codex', consent: true })).rejects.toMatchObject({ status: 409, message: 'Toil UI has no copy of payments-core to work in.', fix: 'Press Get the code.' });
+    await expect(stop.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', storyApproved: true, adapter: 'codex', consent: true })).rejects.toMatchObject({ status: 409, message: 'Toil UI has no copy of payments-core to work in.', fix: 'Press Get the code.' });
     // An adapter with no sandbox never takes a step that runs commands.
     await expect(h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'verify', adapter: 'copilot', consent: true })).rejects.toThrow('Copilot has no sandbox.');
   });
@@ -678,7 +677,7 @@ describe("the queue's question and answer loop", () => {
     const h = harness();
     const lines: Array<number | undefined> = [];
     h.queue.subscribe((e) => e.kind === 'line' && lines.push(e.line?.n));
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', storyApproved: true, adapter: 'codex' });
     for (let i = 0; i < MAX_TRANSCRIPT + 5; i++) h.runs[0]!.ctx.record({ kind: 'note', title: `line ${i}` });
     const t = h.queue.get(a.id).transcript;
     expect(t).toHaveLength(MAX_TRANSCRIPT);
@@ -689,7 +688,7 @@ describe("the queue's question and answer loop", () => {
 
   it('lets an agent with no sandbox on this computer take Implement only once its own switch is on (#730)', async () => {
     const windows = { name: 'claude' as const, label: 'Claude', problem: null, implement: 'Claude Code has no sandbox on Windows.', bare: 'Nothing holds its commands.' };
-    const ask = { toilProject: 'card-payments', item: PAY107.id, mode: 'implement' as const, adapter: 'claude' as const, consent: true };
+    const ask = { toilProject: 'card-payments', item: PAY107.id, mode: 'implement' as const, adapter: 'claude' as const, consent: true, storyApproved: true };
     const off = harness({ runner: { adapters: () => [windows], preferred: () => 'claude', run: () => new Promise<RunResult>(() => undefined) } });
     await expect(off.queue.assign(ask)).rejects.toMatchObject({ status: 409, message: 'Claude has no sandbox on this computer, and working without one is off for card-payments.', fix: 'Turn on "Let Claude build and test without a sandbox" for card-payments under Settings, Toil projects, AI agents, then start the step again.' });
     const on = harness({ runner: { adapters: () => [windows], preferred: () => 'claude', run: () => new Promise<RunResult>(() => undefined) }, task: async () => ({ ...TASK_ON, bare: true }) });
@@ -701,7 +700,7 @@ describe("the queue's question and answer loop", () => {
 
   it('keeps why a plan could not be read, apart from there being none', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', adapter: 'codex', consent: true });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', storyApproved: true, adapter: 'codex', consent: true });
     h.runs[0]!.resolve(h.result({ plan: null, planUnread: "No plan could be read from the work item: toil couldn't sign in." }));
     await h.tick();
     expect(h.queue.get(a.id)).toMatchObject({ plan: null, planUnread: "No plan could be read from the work item: toil couldn't sign in." });
@@ -713,7 +712,7 @@ describe("the queue's question and answer loop", () => {
       commit: async (a) => ({ ...a.branch!, files: [], diff: '', commits: [{ at: 'now', commit: 'a'.repeat(40) }] }),
       push: async (a) => ({ ...a.branch!, pushed: { at: 'now', remote: a.branch!.remote! } }),
     });
-    const build = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', adapter: 'codex', consent: true });
+    const build = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', storyApproved: true, adapter: 'codex', consent: true });
     h.runs[0]!.resolve(h.result({ branch, proposals: [{ id: 'pr', from: 'agent', item: PAY107.id, title: 'Open a pull request', reason: 'r', command: 'github pr create', input: { title: 't', head: 'toil/PAY-107' }, note: null }] }));
     await h.tick();
     const check = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'verify', adapter: 'codex', consent: true });
@@ -742,7 +741,7 @@ describe("the queue's question and answer loop", () => {
       commit: async (a) => (calls.push('commit'), { ...a.branch!, files: [], diff: '', commits: [{ at: 'now', commit: 'a'.repeat(40) }] }),
       push: async (a) => (calls.push('push'), { ...a.branch!, pushed: { at: 'now', remote: a.branch!.remote! } }),
     });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', adapter: 'codex', consent: true });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', storyApproved: true, adapter: 'codex', consent: true });
     await expect(h.queue.commit(a.id)).rejects.toMatchObject({ status: 409 });
     h.runs[0]!.resolve(h.result({ branch, proposals: [{ id: 'pr', from: 'agent', item: PAY107.id, title: 'Open a pull request', reason: 'r', command: 'github pr create', input: { title: 't', head: 'toil/PAY-107' }, note: null }] }));
     await h.tick();
@@ -755,7 +754,7 @@ describe("the queue's question and answer loop", () => {
     expect((await h.queue.apply(a.id, 'pr')).proposals[0]!.status).toBe('applied');
     // A push that found another address than the card showed pushes nothing, puts the address on the card, and asks again.
     const moved = harness({ commit: async (x) => ({ ...x.branch!, files: [], commits: [{ at: 'now', commit: 'b'.repeat(40) }] }), push: async (x) => ({ ...x.branch!, remote: 'https://github.com/imagile/moved.git' }) });
-    const c = await moved.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', adapter: 'codex', consent: true });
+    const c = await moved.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', storyApproved: true, adapter: 'codex', consent: true });
     moved.runs[0]!.resolve(moved.result({ branch }));
     await moved.tick();
     await moved.queue.commit(c.id);
@@ -763,7 +762,7 @@ describe("the queue's question and answer loop", () => {
     expect(moved.queue.get(c.id).branch).toMatchObject({ remote: 'https://github.com/imagile/moved.git', pushed: null });
     // A change the diff hides is never committed from the card.
     const hidden = harness({ commit: async (x) => x.branch! });
-    const b = await hidden.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', adapter: 'codex', consent: true });
+    const b = await hidden.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'implement', storyApproved: true, adapter: 'codex', consent: true });
     hidden.runs[0]!.resolve(hidden.result({ branch: { ...branch, hidden: ['logo.png'] } }));
     await hidden.tick();
     await expect(hidden.queue.commit(b.id)).rejects.toThrow(/won't commit it unread/);
@@ -772,7 +771,7 @@ describe("the queue's question and answer loop", () => {
   it('keeps a plan privately only on the press, and settles the proposal that would have put it on the item', async () => {
     const plan: Plan = { storage: 'item', name: 'plan-2026-12-14.md', date: '2026-12-14', text: 'the plan', waiting: "The plan isn't on PAY-107 yet." };
     const h = harness({ keepPlan: async (a) => ({ ...a.plan!, storage: 'private', waiting: null }) });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', storyApproved: true, adapter: 'codex' });
     h.runs[0]!.resolve(h.result({ plan, proposals: [{ id: `agent:${PAY107.id}${PLAN_PROPOSAL}`, from: 'agent', item: PAY107.id, title: 'Attach the plan', reason: 'r', command: 'jira issue attach', input: { key: 'PAY-107', inputFile: 'plan-2026-12-14.md' }, note: null }] }));
     await h.tick();
     expect(h.queue.get(a.id)).toMatchObject({ state: 'needs-you', plan: { storage: 'item', waiting: expect.any(String) } });

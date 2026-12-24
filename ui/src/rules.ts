@@ -121,6 +121,43 @@ export interface RulesBackend extends RulesApi {
    * card shows, when it can't (no agent, an answer it couldn't read).
    */
   checkRewrite(toilProject: string, item: WorkItem, signal?: AbortSignal): Promise<RewriteJudgement>;
+  /** Whether an item meets the toil project's rules now (`rulesHeld`): the gate Plan and Implement pass. */
+  held(toilProject: string, item: string, known?: readonly RuleVerdict[]): Promise<RulesHeld>;
+}
+
+/** How an item stands against the toil project's ticket rules before it is planned or built; `rules` is 0 where it names none. */
+export interface RulesHeld {
+  rules: number;
+  missed: RuleVerdict[];
+  unsure: RuleVerdict[];
+}
+
+/**
+ * Holds an item to the toil project's ticket rules before Plan or Implement (the maintainer's call, 2026-12-23). A
+ * reading that still stands is used as it is, so a story that was checked costs nothing; only one with a rule not judged
+ * on its current text asks the AI agent, by itself. `known` is a judgement of the text the item was just given (a
+ * rewrite's own check), used where it covers every rule. Throws where nobody could judge it: not known is not met.
+ */
+export async function rulesHeld(api: { read(): Promise<RulesView>; judge(): Promise<JudgeResult> }, item: string, known?: readonly RuleVerdict[]): Promise<RulesHeld> {
+  const reading = readingOf(await api.read());
+  const rules = rulesOf(reading);
+  if (!rules.length) return { rules: 0, missed: [], unsure: [] };
+  let verdicts = known && rules.every((r) => known.some((v) => v.standard === r.standard && v.rule === r.id)) ? known : null;
+  if (!verdicts) {
+    let now = reading;
+    let notes: string[] = [];
+    if (unjudged(now, item) > 0) {
+      const j = await api.judge();
+      now = readingOf(j.view);
+      notes = j.notes;
+    }
+    if (unjudged(now, item) > 0) throw new Error(`Its ticket rules couldn't be checked. ${notes.join(' ')}`.trim());
+    verdicts = now.byItem.get(item) ?? [];
+  }
+  const names = new Set(rules.map((r) => `${r.standard}/${r.id}`));
+  const held = verdicts.filter((v) => names.has(`${v.standard}/${v.rule}`));
+  // A "doesn't apply" with no evidence counts as unsure, as readiness counts it.
+  return { rules: rules.length, missed: held.filter((v) => v.verdict === 'missed'), unsure: held.filter((v) => v.verdict === 'unsure' || (v.verdict === 'na' && !v.quote)) };
 }
 
 /** A standard's or a rule's name: what the route and an assignment accept. */

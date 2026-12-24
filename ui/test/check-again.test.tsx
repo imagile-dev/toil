@@ -233,7 +233,7 @@ describe('Sync and judge again (#657, round 4)', () => {
 });
 
 describe('a rewrite that still has gaps (#657)', () => {
-  it('says how many gaps and what each asks for, and keeps Apply off', async () => {
+  it('says how many gaps and what each asks for, and keeps it from being approved', async () => {
     const real = fixtureAssignments({ delay: 0 });
     const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'refine', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
     let r: AssignmentRecord | null = null;
@@ -248,8 +248,8 @@ describe('a rewrite that still has gaps (#657)', () => {
     window.location.hash = `#/project/card-payments/board?agent=${a.id}`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} preview now={FIXTURE_NOW} assignments={api} rules={fixtureStandards()} />);
     const card = await screen.findByRole('article', { name: /Proposal:/ }, { timeout: 4000 });
-    expect(card.querySelector('[data-proposal-gaps]')?.textContent).toBe('This rewrite still has 3 gaps to fill: which page; which payment or card; TODO. Applying it would write those placeholders into the item as they are, so Apply stays off. Answer the questions in Jira and ask for a new rewrite, or dismiss this one.');
-    const apply = [...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Apply'))!;
+    expect(card.querySelector('[data-proposal-gaps]')?.textContent).toBe("This rewrite still has 3 gaps to fill: which page; which payment or card; TODO. Applying it would write those placeholders into the item as they are, so it can't be approved yet. Answer the questions in Jira and ask for a new rewrite, or dismiss this one.");
+    const apply = [...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Approve the story'))!;
     expect(apply.hasAttribute('disabled')).toBe(true);
     // Dismiss stays: the person decides what happens to it.
     expect([...card.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Dismiss'))!.hasAttribute('disabled')).toBe(false);

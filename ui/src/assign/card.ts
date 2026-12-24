@@ -5,7 +5,7 @@
  * nobody has looked yet. One line, because a card that narrates is a card nobody reads; the minutes are in the drawer.
  */
 
-import { ADAPTER_NAME, allApplied, liveLine, modeInfo, pending, writesPlan, type Assignment, type AssignMode } from './model.ts';
+import { ADAPTER_NAME, allApplied, awaitsApproval, liveLine, modeInfo, pending, storyWaits, writesPlan, type Assignment, type AssignMode } from './model.ts';
 
 /**
  * What each step of a run is called, once, for every screen (the board, the Backlog, the item, the panel, the floor):
@@ -21,6 +21,10 @@ export const WORDS = {
   apply: 'Apply',
   /** The state between the two: nothing is written yet. */
   toReview: 'Changes to review',
+  /** The same three for a refined story, whose one press is the point it is agreed and ready to plan. */
+  reviewStory: 'Review the story',
+  approve: 'Approve the story',
+  toApprove: 'Story to approve',
   /** Opens a question or an interview. */
   answer: 'Answer the questions',
   toAnswer: 'Waiting on your answers',
@@ -74,7 +78,7 @@ export const stepLabel = (a: Pick<Assignment, 'mode' | 'rules'> & Partial<Pick<A
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Why a run that was to go straight on stopped instead, in one line. */
-export const heldLine = (held: NonNullable<Assignment['held']>) => `Stopped before ${modeInfo(held.step, false).label}: ${held.why}`;
+export const heldLine = (held: NonNullable<Assignment['held']>) => held.step === 'commit' ? `Not committed: ${held.why}` : `Stopped before ${modeInfo(held.step, false).label}: ${held.why}`;
 
 /**
  * The card's one line: what the agent is doing now, or what it waits on. While it works, its own live line, else what
@@ -92,6 +96,7 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
     if (a.interview && !a.interview.answers) return `${a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent'} asks ${count(a.interview.questions.length, 'question', 'questions')}`;
     if (a.stop?.reason === 'injection') return a.stop.message;
     if (a.held) return heldLine(a.held);
+    if (storyWaits(a)) return WORDS.toApprove;
     if (a.proposals.some(pending)) return WORDS.toReview;
     // What a Refine couldn't settle is still unknown: nobody is being asked anything.
     if (a.questions.length) return a.mode === 'refine' ? `${a.questions.length} still unknown` : `Waiting for you: ${count(a.questions.length, 'question', 'questions')}`;
@@ -113,11 +118,15 @@ export function doingNow(a: Assignment, name: (id: string) => string = (id) => i
  * plan itself; Implement with a change leads to Verify. A fix leads nowhere: it only rewrote the item. Verify's next
  * steps are the branch's (commit, push, a code review), which its drawer shows in their own block.
  */
-export function nextStep(a: Pick<Assignment, 'mode' | 'state' | 'rules' | 'ask' | 'branch' | 'stop'> & Partial<Pick<Assignment, 'interview' | 'withPlan' | 'plan'>>): { mode: AssignMode; label: string } | null {
+export function nextStep(a: Pick<Assignment, 'mode' | 'state' | 'rules' | 'ask' | 'branch' | 'stop'> & Partial<Pick<Assignment, 'interview' | 'withPlan' | 'plan' | 'then' | 'approved' | 'summary'>>): { mode: AssignMode; label: string } | null {
   if (a.rules?.length || a.stop || (a.ask && !a.ask.answer) || (a.interview && !a.interview.answers) || (a.state !== 'done' && a.state !== 'needs-you')) return null;
   const planned = Boolean(a.plan);
+  // Plan starts from the approval, so that is the next press.
+  if (awaitsApproval(a)) return null;
   if (a.mode === 'refine') return !writesPlan(a) ? { mode: 'plan', label: 'Plan it' } : planned ? { mode: 'implement', label: 'Implement it' } : { mode: 'plan', label: 'Write the plan' };
   if (a.mode === 'plan') return planned ? { mode: 'implement', label: 'Implement it' } : { mode: 'plan', label: 'Write the plan' };
+  // Verify only reports: what it found is fixed by building again, with its report.
+  if (a.mode === 'verify' && a.summary && a.summary.outcome === 'partial') return { mode: 'implement', label: 'Fix what it found' };
   if (a.mode === 'implement' && a.branch && (a.branch.files.length > 0 || (a.branch.commits?.length ?? 0) > 0)) return { mode: 'verify', label: 'Verify it' };
   return null;
 }

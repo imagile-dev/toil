@@ -4,7 +4,45 @@ The maintainer's calls (2026-12-23): every step is manual by default; a person c
 run of steps go on without stopping; they agree once, at the start; the choice is quick to
 switch and remembered per Toil project; and it works through toil as well as Toil UI.
 
+Later the same day, on seeing it: the steps are a loop with a clear line between each two; a
+refined story is approved before Plan (and so before Implement); auto-proceed skips that approval
+too, so a non-technical builder can go from a card to the point of a pull request on one yes;
+Verify sends what it found back to Implement by itself; where a Toil project has ticket rules, a
+story meets them before Plan or Implement starts; toil encourages choosing them first; moving a
+card may open the next step only where a person turned that on; and none of it may add so much
+friction that it is hard to use. Then: think about what mid-market and enterprise customers need,
+enforced standards and an audit trail among them.
+
 What the agent decided by default:
+
+- **The approval is one press that also writes the story and starts Plan.** Three presses
+  (apply, approve, start) would each have been a line nobody needs.
+- **The one yes says everything it covers**, kept on the run as `consent.covers`: the story written
+  unseen, going back to Implement, and the commit. The server derives it and refuses a run that
+  would write the story unseen without it. Push and the pull request are never covered: they are
+  what leaves the computer.
+- **Two rebuilds, then a person** (`MAX_REBUILDS`). A rebuild that changed nothing stops at once.
+- **A missed rule stops; an unclear one is said.** The AI agent answers "can't tell" for text no
+  rewrite is sure to settle, and blocking on it would be a gate nobody can open. A check that could
+  not run stops too: unknown isn't met (principle 12).
+- **The check runs by itself**, on the reading already kept where it still stands, and on the
+  approved rewrite's own check, so a good story costs no press and usually no wait.
+- **No ticket rules, no gate.** The nudge is one line at the start of a Refine or Plan, with one
+  press for the recommended three, gone for good on "Not now" (kept in the browser).
+- **A moved card opens the start screen; it never starts an agent.** One switch a Toil project, off
+  by default, kept in Toil UI's own `toil-project-tasks.json` beside the sandbox switches, since it
+  is about Toil UI's board and no other tool reads it.
+- **Dismissing a refined story ends that Refine**, and the item can then be planned as it was.
+- **Evidence goes in the commit message** (`evidenceOf`), as git trailers: when the story was
+  approved, how it stood against the rules, which agent built it, and what Verify said. The history
+  outlives the laptop the run was on, and it is where a reviewer or an auditor looks. The approving
+  account is kept with the run on the computer, not in the message: the commit's author already
+  names the person, and an account name is nobody else's business.
+- **Left for a change of its own:** a policy file a company's administrator owns, which a developer
+  could tighten and never loosen. Every setting here is still the person's own. It would change
+  configuration precedence, so it is the maintainer's to decide.
+
+Decided for the first version, where the above doesn't replace it:
 
 - **Three switches, one between each two steps,** rather than a list of presets or a "stop
   after" picker. Eight combinations, three controls, and each reads the same wherever the
@@ -18,14 +56,14 @@ What the agent decided by default:
   changes, so `contractVersion` stays. An old `toil-project-tasks.json` holding `true` is not
   carried over, since that file wrote it whenever anything beside it was saved.
 - **Each later step is its own run** (`Assignment.follows`), not one long one, so each keeps its
-  time limit, transcript, prompt and sandbox check. Refine and Plan stay one run, as before.
+  time limit, transcript, prompt and sandbox check. Refine and Plan are two runs, so the approval sits between them.
 - **The preference is never the yes.** The consent is stored on the first run and carried to
   each that follows; the server refuses `then` with a code step in it and no consent. The
   sandbox switches are read again before each step.
 - **Only shortening is allowed once it runs** ("Stop after this step"). Adding a step takes a
   start, where the yes is.
 - **It holds, with the reason on the card,** on a question (then resumes after the answer), a
-  failure, an outcome that isn't done, no plan, no change, or any finding that stops a start.
+  failure, an outcome that isn't done (but for a Verify that may send it back), no plan, no change, or any finding that stops a start.
   A restart of Toil UI between steps holds too, a next step still waiting for a slot included.
 - **Questions a Plan or Implement leaves in its report hold it; a Refine's "Still unknown" doesn't.**
   The first ask the person something. The second is a list of gaps that, by Refine's own rules, asks
@@ -33,8 +71,6 @@ What the agent decided by default:
 - **A run that fails drops the rest.** Trying it again starts that step alone, as stopping it does.
 - **The next step gets the plan the last one wrote**, handed over directly when it isn't in place yet,
   so an older plan on the work item is never built instead.
-- **A rewrite nobody applied doesn't hold it.** The plan is written from the refined text, so
-  the build doesn't depend on the tracker, and the proposal waits as it always does.
 - **"Start every ready item" stays Plan only.** One press over many items isn't a yes for each
   item's build.
 - **An item that is already Ready** skips Refine as before; with Refine set to go straight on,

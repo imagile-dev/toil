@@ -33,7 +33,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, MAX_WAITING_SAID, actorOf, refineOf, commitMessage, stepWord, worksInCode, writesPlan, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
+import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, MAX_WAITING_SAID, actorOf, refineOf, commitMessage, stepWord, worksInCode, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
 import { findingsFor } from '../../src/assign/checks.ts';
 import type { InboxReader } from '../../src/assign/inbox.ts';
 import { AssignError, PLAN_PROPOSAL, RunStopped, bareFix, type RunContext, type RunResult, type Runner } from '../../src/assign/queue.ts';
@@ -251,7 +251,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       const run = (command: string, input: Record<string, unknown>, extra?: { workspace?: string }) => read(command, input, { ...extra, actor });
 
       // The task's worktree: where implement and verify work, and where a plan kept in the repository is written.
-      const planning = writesPlan(a);
+      const planning = a.mode === 'plan';
       let tree: Worktree | null = planning && storage !== 'repo' ? null : worktreeOf(a);
       let noTree: string | null = null;
       if (code || (planning && storage === 'repo')) {
@@ -315,14 +315,14 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         code && tree
           ? workPrompt(a.mode as 'implement' | 'verify', a.toilProject, item, now(), { repo: a.repo ?? '', branch: tree.branch, base: tree.base, instructions, ...(bare ? { bare: true } : {}) }, boundary)
           : a.mode === 'refine'
-            ? refinePrompt(a.toilProject, item, now(), boundary, { settings: refineOf(task), withPlan: planning, ...(await refineReading(item, shown.ok ? ((shown.data as { toilProject?: unknown } | null)?.toilProject ?? null) : null, data)), held: a.rules ?? null, interviewed: a.interviewed ?? [] }, readOpts)
+            ? refinePrompt(a.toilProject, item, now(), boundary, { settings: refineOf(task), ...(await refineReading(item, shown.ok ? ((shown.data as { toilProject?: unknown } | null)?.toilProject ?? null) : null, data)), held: a.rules ?? null, interviewed: a.interviewed ?? [] }, readOpts)
             : readPrompt(a.mode as 'plan' | 'investigate', a.toilProject, item, now(), boundary, readOpts);
       // What the person wrote: what waits is this run's to act on, and what the agent already had stays in its context.
       const opening = ctx.inbox?.take() ?? [];
       const had = (a.said ?? []).filter((s) => s.state === 'read').slice(-MAX_WAITING_SAID).map((s) => s.text);
       const changing = a.changing ? { mode: a.mode, retry: a.changing.from === 'failed', work: earlierWork(a) } : null;
       const earlier = !changing && (a.answered?.length || a.interviewed?.length) && a.report ? a.report.parts.map((p) => p.text).join('\n\n') : null;
-      modePrompt = { ...modePrompt, prompt: withContext(modePrompt.prompt, { findings, ...(plan !== undefined ? { plan } : {}), planNote, answered: a.answered ?? [], earlier, refined: ctx.refined ?? null, said: { now: opening.map((m) => m.text), before: had }, changing }, boundary) };
+      modePrompt = { ...modePrompt, prompt: withContext(modePrompt.prompt, { findings, ...(plan !== undefined ? { plan } : {}), planNote, answered: a.answered ?? [], earlier, refined: ctx.refined ?? null, faults: ctx.faults ?? null, said: { now: opening.map((m) => m.text), before: had }, changing }, boundary) };
       // A renewal (#305) carries what the run it renews left, fenced as data.
       modePrompt = { ...modePrompt, prompt: withEarlierRun(modePrompt.prompt, a.history, boundary) };
       const fingerprint = o.fingerprints ? await o.fingerprints.origin(a.toilProject, assignmentPrompts(a.mode)).catch(() => null) : null;
@@ -571,11 +571,10 @@ export function taskActions(o: TaskActionOptions) {
     return w;
   };
   return {
-    async findings({ toilProject, item, mode, repo, others, withPlan }: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[]; withPlan?: boolean }): Promise<Finding[]> {
+    async findings({ toilProject, item, mode, repo, others }: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[] }): Promise<Finding[]> {
       const out = findingsFor({ item, mode, items: o.items(toilProject) ?? [item], others, repo });
       const task = await o.task(toilProject);
-      // A Refine that goes on to the plan keeps it where a Plan would: the run's own choice, else the Toil project's default.
-      const needsTree = worksInCode(mode) || ((mode === 'plan' || (mode === 'refine' && (withPlan ?? refineOf(task).withPlan))) && task.storage === 'repo');
+      const needsTree = worksInCode(mode) || (mode === 'plan' && task.storage === 'repo');
       const repos = needsTree ? await o.code.taskRepos(toilProject) : [];
       const mine = repos.find((r) => r.name === repo) ?? (repo === null && repos.length === 1 ? repos[0] : undefined);
       // No copy yet, and none Toil UI can make without a press: the card offers the press, with the address it would copy from.
@@ -632,7 +631,7 @@ export function taskActions(o: TaskActionOptions) {
       // The diff a person read is the one that is committed: a folder another run changed since is read again first.
       if (!shown || fresh.diff !== shown.diff) throw new AssignError("The task's folder has changed since this card read it, so the diff you read isn't what would be committed.", "Another run on this item changed it. Open that run's card on the board and commit from there.", 409);
       const messageFile = `${w.folder}.commit-message.txt`;
-      writeFileSync(messageFile, commitMessage(item), { mode: 0o600 });
+      writeFileSync(messageFile, commitMessage(item, a.evidence), { mode: 0o600 });
       try {
         const done = await o.git.commit(w, messageFile);
         if (!done.ok) throw new AssignError(done.problem, done.noGit ? 'Install git, or put it on PATH.' : `git commits as you: check that your git has a name and email set (git config --global user.name), or commit in ${slashes(w.folder)} yourself.`, 409);

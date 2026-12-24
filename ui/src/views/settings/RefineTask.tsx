@@ -82,8 +82,7 @@ export function RefineTask({
   // The prompt as Refine would send it now, from the same code the server sends it with, on a placeholder item, with this toil project's rules.
   const rules: RefineRule[] = sets.state === 'read' ? sets.standards.flatMap((s) => s.rules.map((r) => ({ standard: s.name, rule: r.id, name: r.name, text: r.text }))) : [];
   // Whether it goes on to the plan is switched below, between the steps, and changes this prompt too.
-  const { withPlan } = refineOf(task);
-  const p = refinePreview(toilProject, { ...next, withPlan }, withPlan, { instructions: task.instructions, rules });
+  const p = refinePreview(toilProject, { ...refineOf(task), ...next }, { instructions: task.instructions, rules });
   const preview = `${p.system}\n\n${p.prompt}`;
 
   return (

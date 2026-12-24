@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The assignment page was retired with full honours and no leaving do; its duties passed to a drawer, which these tests interview.
+import { agreed } from './agreed.ts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -248,8 +249,8 @@ describe('a finished plan', () => {
   it('puts the change and its one Apply right under the state while it waits, and offers the next step only once each is applied or dismissed (#709)', async () => {
     await open(drawerAt(SAMPLE_IDS.proposals), { assignments: fixtureAssignments({ delay: 0 }) });
     const aside = await screen.findByRole('complementary', undefined, { timeout: 4000 });
-    const changes = await within(aside).findByRole('heading', { name: 'Changes to review' });
-    expect(within(aside).getAllByRole('button', { name: /^Apply/ })).toHaveLength(1);
+    const changes = await within(aside).findByRole('heading', { name: 'Story to approve' });
+    expect(within(aside).getAllByRole('button', { name: /^Approve the story/ })).toHaveLength(1);
     // What the agent did comes after it.
     expect(changes.compareDocumentPosition(aside.querySelector('[data-agent-did]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing after it is offered while the change waits: Apply is the next press.
@@ -461,7 +462,7 @@ describe("the board card's agent row", () => {
     expect(now('PAY-104')).toBe('Reading the code reviews linked to PAY-104');
     expect(now('PAY-103')).toMatch(/^Codex asks: The plan charges through the vault's token/);
     // Its Refine proposes a rewrite of the item, named as one on every screen (#709).
-    expect(now('PAY-102')).toBe('Changes to review');
+    expect(now('PAY-102')).toBe('Story to approve');
     expect(now('PAY-101')).toMatch(/^(?:Failed: )?Stopped at the time limit of 20 minutes/);
     // A done item with no agent on it carries no row, and the card's menu still gives it to one.
     expect(screen.getByRole('group', { name: /^PAY-105/ }).querySelector('[data-card-agent]')).toBeNull();
@@ -592,6 +593,7 @@ describe('the assign form', () => {
 
   it('asks for a yes on its own screen before a build: the three sentences word for word, the folder and branch, and consent sent only from there', async () => {
     const base = fixtureAssignments({ delay: 0 });
+    await agreed(base, (id) => base.get(id));
     const asked: AssignRequest[] = [];
     const api: AssignmentsApi = { ...base, assign: async (r) => (asked.push(r), base.assign(r)) };
     const dialog = await formOn(api);

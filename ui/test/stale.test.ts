@@ -333,7 +333,7 @@ describe('a run that fails after it started', () => {
       now: () => FIXTURE_NOW,
       newId: () => 'fail-0000000001',
     });
-    await q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' });
+    await q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', storyApproved: true, adapter: 'codex' });
     while ((await q.read('fail-0000000001')).state !== 'failed') await new Promise((r) => setTimeout(r, 2));
     expect((await q.read('fail-0000000001')).stale).toBeNull();
     current = { ...SAMPLE_FINGERPRINT_NOW, toilProject: 'changed' };

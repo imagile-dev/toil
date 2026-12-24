@@ -63,7 +63,8 @@ subscription. Set one up under **Settings, AI agent**.
 - **Ask** a question in the bar at the top of a Toil project. The answer links to each item it
   used, and asking changes nothing.
 - **Send an item to it**, one step at a time. **Refine** makes the ticket clear, **Plan** writes
-  how to build it, **Implement** changes the code and **Verify** checks the change.
+  how to build it, **Implement** changes the code and **Verify** checks the change. You approve the story
+  before anyone plans it, and choose which later stops you want, or none up to the code review.
 
 Implement and Verify run your project's own commands on this computer, so they are off until you
 turn them on for a Toil project, and starting them asks for your yes. They work in a separate copy of

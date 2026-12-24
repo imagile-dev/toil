@@ -105,14 +105,13 @@ describe("the queue's interview loop", () => {
     return { queue, runs, result, tick };
   }
 
-  it("takes Also write the build plan from the Toil project's setting, unless the run says otherwise", async () => {
+  it('is followed by its Plan once the story is approved, unless the run says to stop there', async () => {
     const h = harness();
     const a = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex' });
-    expect(a.withPlan).toBe(false);
+    expect(a.then).toEqual(['plan']);
     expect(writesPlan(a)).toBe(false);
-    const b = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex', withPlan: true });
-    expect(writesPlan(b)).toBe(true);
-    await expect(h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex', withPlan: 'yes' as unknown as boolean })).rejects.toThrow(/withPlan/);
+    const b = await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex', then: [] });
+    expect(b.then ?? []).toEqual([]);
   });
 
   it('waits at needs you on the questions, and the answers start the same run again, an accepted suggestion kept in its words', async () => {
@@ -173,7 +172,8 @@ describe("the queue's interview loop", () => {
     const proposal = { id: `agent:${c.id}:refine`, item: PAY107.id, title: 'Rewrite PAY-107', command: 'jira issue update', input: { key: 'PAY-107', description: 'As a merchant, I want one retry, so that a blip does not lose a sale.' }, status: 'proposed' as const };
     h.runs[0]!.resolve(h.result({ proposals: [proposal as never] }));
     await h.tick();
-    await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', adapter: 'codex' });
+    await h.queue.apply(c.id, proposal.id);
+    await h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'plan', storyApproved: true, adapter: 'codex' });
     await h.tick();
     expect(h.runs.at(-1)!.ctx.refined).toContain('As a merchant, I want one retry');
     const fix = { mode: 'refine', rules: [{ standard: 's', rule: 'r', name: 'n', text: 't', reason: 'x' }] } as unknown as Assignment;
@@ -182,7 +182,7 @@ describe("the queue's interview loop", () => {
 });
 
 describe("Refine's prompt", () => {
-  const base = { settings: DEFAULT_REFINE, withPlan: true, checks: ['No acceptance criteria'], rules: [] };
+  const base = { settings: DEFAULT_REFINE, checks: ['No acceptance criteria'], rules: [] };
 
   it('fences the checks, the rules and the answers as data, and asks one question a missed rule', () => {
     const p = refinePrompt('card-payments', PAY107, '2026-12-14T08:00:00.000Z', B, { ...base, rules: [{ standard: 'gherkin', rule: 'gwt', name: 'Given/When/Then', text: 'State scenarios.', verdict: 'missed', reason: 'none given' }], interviewed: [{ questions: QUESTIONS, at: 'x', answers: { items: [{ kind: 'accept', text: 'Merchants' }, { kind: 'unknown', text: '' }, { kind: 'edit', text: 'No refunds' }], at: 'y' } }] });
@@ -199,13 +199,13 @@ describe("Refine's prompt", () => {
     expect(p.prompt).toContain('naming the rule it would settle');
     expect(p.prompt).toContain("so don't grade it yourself");
     expect(p.prompt).not.toMatch(/as a checklist|as Given\/When\/Then scenarios/);
-    expect(p.prompt).toContain('```plan');
+    expect(p.prompt).not.toContain('```plan');
     expect(p.prompt).not.toMatch(/\[TBD\]\s*$/m);
   });
 
   it("follows the team's settings: the guide after the rules, and no plan when it's off", () => {
     const settings = { ...DEFAULT_REFINE, guide: 'Ask about accessibility.' };
-    const p = refinePrompt('card-payments', PAY107, 'now', B, { ...base, settings, withPlan: false, interviewed: [1, 2].map(() => ({ questions: QUESTIONS, at: 'x', answers: { items: [], at: 'y' } })) });
+    const p = refinePrompt('card-payments', PAY107, 'now', B, { ...base, settings, interviewed: [1, 2].map(() => ({ questions: QUESTIONS, at: 'x', answers: { items: [], at: 'y' } })) });
     expect(p.prompt).toContain("Don't write a plan");
     expect(p.system.indexOf('Ask about accessibility.')).toBeGreaterThan(p.system.indexOf('9. The person has answered every interview round'));
     expect(p.system).toContain('the rules win');
@@ -219,7 +219,7 @@ describe("Refine's prompt", () => {
   });
 
   it('shows the settings page the prompt from the same code, and fingerprints it', () => {
-    const shown = refinePreview('card-payments', { ...DEFAULT_REFINE, guide: 'Ask about money.' }, true, { rules: [{ standard: 'gherkin', rule: 'scenarios', name: 'Acceptance criteria as Given/When/Then', text: 'State scenarios.', verdict: null, reason: null }] });
+    const shown = refinePreview('card-payments', { ...DEFAULT_REFINE, guide: 'Ask about money.' }, { rules: [{ standard: 'gherkin', rule: 'scenarios', name: 'Acceptance criteria as Given/When/Then', text: 'State scenarios.', verdict: null, reason: null }] });
     expect(shown.system).toContain('Ask about money.');
     expect(shown.prompt).toContain('Acceptance criteria as Given/When/Then');
     expect(shown.prompt).toContain('[[jira:ITEM-1]]');
@@ -231,8 +231,8 @@ describe("Refine's prompt", () => {
 describe('the sample runs Refine end to end', () => {
   it('interviews once on the missed rules, then proposes one rewrite in their form, checked against them, and the plan', async () => {
     const api = fixtureAssignments({ delay: 0 });
-    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex', withPlan: true });
-    expect(stepLabel(a, true)).toBe('Refine and plan');
+    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex' });
+    expect(stepLabel(a, true)).toBe('Refine');
     const waitFor = async (test: (x: Assignment) => boolean) => {
       for (let i = 0; i < 200; i++) {
         const now = await api.get(a.id);
@@ -261,8 +261,9 @@ describe('the sample runs Refine end to end', () => {
     expect(text).not.toMatch(/Out of scope|\[(TBD|TODO|GAP)/);
     expect(done.questions.join(' ')).not.toContain('Why does this matter');
     expect(done.questions.join(' ')).toContain('What does this leave out');
-    expect(done.plan ?? done.proposals.find((p) => p.id.endsWith(':plan'))).toBeTruthy();
-    expect(nextStep(done)?.mode).toBe('implement');
+    // The plan is the next step's, which starts once the story is approved.
+    expect(done.plan ?? null).toBeNull();
+    expect(done.then).toEqual(['plan']);
     // Toil UI checks the rewrite against the rules in a call of its own, and the scripted judge reads the story and the checklist as met.
     const checked = await waitFor((x) => x.rulesCheck?.state === 'read');
     expect(checked.rulesCheck).toMatchObject({ proposal: rewrite.id, rules: 5, by: expect.any(String) });
@@ -271,7 +272,7 @@ describe('the sample runs Refine end to end', () => {
 
   it('checks a rewrite whose criteria nobody knew as missing the rule, and says so rather than meeting 0 before it ran', async () => {
     const api = fixtureAssignments({ delay: 0 });
-    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex', withPlan: false });
+    const a = await api.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'refine', adapter: 'codex' });
     const waitFor = async (test: (x: Assignment) => boolean) => {
       for (let i = 0; i < 200; i++) {
         const now = await api.get(a.id);

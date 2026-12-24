@@ -113,6 +113,8 @@ column, and one notice (not a "proposed move" with nothing to apply) says what's
 The connection's `writes` setting still decides, as it would typed by hand; a Toil project's connection you haven't adopted is refused by toil
 (`WRITE_DISABLED`) and the page says so in toil's words.
 
+Where the Toil project has it on, a card moved to In progress then opens the start of its next agent step ([Starting from a moved card](https://imagile-dev.github.io/toil/docs/ui/assign/#starting-from-a-moved-card)).
+
 On success a line says **Moved PAY-102 to In progress** (with the transition toil chose), with **Undo**, which makes the reverse move the same way, and the card shows the status toil reported until the next sync reads it back.
 If toil refuses or fails, the card goes back to its column and the message, toil's own with its fix, stays above the board until you dismiss it. A write
 that timed out may still have been applied, and the message says to check the tracker.

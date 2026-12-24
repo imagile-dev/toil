@@ -6,8 +6,7 @@
  *   GET  assignments/one?id=<id>           one assignment with its transcript
  *   GET  assignments/events?since=<seq>    NDJSON: the kept events after seq, then each as it happens;
  *                                          since=latest skips the kept ones (#306's notifications)
- *   POST assignments                       { toil project, item, mode, adapter, repo?, standard?, withPlan?, then?, consent? }: assign and queue;
- *                                          withPlan: a Refine goes on to the plan in the same run;
+ *   POST assignments                       { toil project, item, mode, adapter, repo?, standard?, then?, consent? }: assign and queue;
  *                                          then: the later steps to go straight on to, on the one consent;
  *                                          standard { standard, rule } asks a Refine to meet one ticket
  *                                          rule (#657), { standard, rules: [...] } several of one standard;
@@ -18,6 +17,7 @@
  *   POST assignments/say                   { id, text }: writes to a run's agent: a working one reads it as it goes, a
  *                                          finished or failed one runs again to do what it asks
  *   POST assignments/check-rules           { id }: check a Refine's rewrite against the ticket rules again
+ *   POST assignments/approve               { id }: approve a refined story, applying its rewrite; Plan starts from it where that follows
  *   POST assignments/hold                  { id }: stop for the person when this step ends, instead of going straight on
  *   POST assignments/cancel                { id }
  *   POST assignments/apply                 { id, proposal }: run that proposal through toil's write gate
@@ -159,6 +159,9 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       h.json(res, 200, await control.draftInstructions(body.toilProject, body.adapter, stop.signal));
       return true;
     }
+    case 'POST assignments/approve':
+      h.json(res, 200, await queue.approve(idOf(await h.readJson(req))));
+      return true;
     case 'POST assignments/hold':
       h.json(res, 200, queue.hold(idOf(await h.readJson(req))));
       return true;

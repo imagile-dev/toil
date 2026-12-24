@@ -98,6 +98,9 @@ import {
   stepsNamed,
   worksInCode,
   writesPlan,
+  awaitsApproval,
+  isStory,
+  storyWaits,
   type Assignment,
   type AssignmentRecord,
   type AssignMode,
@@ -502,13 +505,18 @@ function Loaded({
     </Button>
   );
   // One name for changes that wait, a rewrite's or any other's, on every screen (#709, #697).
+  const story = isStory(a) && rewrite !== null && !inRun;
   const proposalsHeading = open.length > 0
-      ? WORDS.toReview
+      ? story && storyWaits(a) ? WORDS.toApprove : WORDS.toReview
+      : a.approved ? "Story approved"
       : a.proposals.some((p) => p.status === "applied" && changesItem(a, p))
         ? "Rewrite applied"
         : everyApplied
           ? "Applied"
           : "What it proposed";
+  // What the approval sets going, said before it is pressed.
+  const [firstNext, ...laterNext] = (a.then ?? []).map((m) => modeInfo(m, plain.on).label);
+  const approving = `Approving writes it to ${tracker}${firstNext ? ` and starts ${firstNext}` : ""}.${laterNext.length ? ` ${laterNext.join(" and ")} ${laterNext.length === 1 ? "follows" : "follow"} without asking again.` : firstNext ? "" : " Nothing else starts until you start it."}`;
   const proposals = a.proposals.length > 0 && (
     <section className="proposals" aria-labelledby="assign-proposals">
       <h3 id="assign-proposals">{proposalsHeading}</h3>
@@ -521,6 +529,8 @@ function Loaded({
             : appliedOnes.length === 1
               ? `The applied change is in ${tracker}.`
               : `The applied changes are in ${tracker}.`
+          : open.length > 0 && story && storyWaits(a)
+            ? `Read it through. ${approving}`
           : open.length > 0
             ? `Nothing changes in ${tracker} until you press ${WORDS.apply}.`
             : "Each change the agent proposed."}{" "}
@@ -542,6 +552,7 @@ function Loaded({
             }
             tracker={tracker}
             quiet={Boolean(a.rules?.length)}
+            approves={p.id === rewrite?.id && isStory(a)}
             busy={busy}
             onApply={() =>
               act(
@@ -673,7 +684,7 @@ function Loaded({
         {/* Once applied, the item itself changed, so the outcome says so rather than that a rewrite is ready (#709). */}
         {refining && rewrite?.status === "applied" ? (
           <strong className="agent-outcome agent-outcome--ready" data-rewrite-applied="">
-            Rewrite applied.
+            {a.approved ? "Story approved." : "Rewrite applied."}
           </strong>
         ) : refining && rewrite && a.summary.outcome === "partial" ? (
           <strong className="agent-outcome agent-outcome--ready">
@@ -793,7 +804,7 @@ function Loaded({
         {a.then?.length && a.state !== "failed" ? (
           <div className="agent-onward" data-agent-then={a.then.join(" ")}>
             <span>
-              Then straight on to{" "}
+              {!awaitsApproval(a) ? "Then straight on to " : a.consent?.covers?.includes("story") ? "Then straight on, with its story approved for you, to " : "Once you approve the story, on to "}
               <strong>
                 {stepsNamed(a.then, (m) => modeInfo(m, plain.on).label)}
               </strong>
@@ -956,6 +967,22 @@ function Loaded({
           </section>
         )}
 
+        {/* Nothing was rewritten, or the rewrite was dismissed: the story it has is what the person approves. */}
+        {awaitsApproval(a) && a.state === "needs-you" && !asks && open.length === 0 && api.approve && (
+          <section className="agent-part" aria-labelledby="agent-approve" data-agent-approve="">
+            <h3 id="agent-approve">{WORDS.toApprove}</h3>
+            <p className="note">
+              {rewrite ? "You dismissed the rewrite, so the story stays as it is" : "The agent changed nothing, so the story stays as it is"} in {tracker}. Approving it starts {stepsNamed(a.then!.slice(0, 1), (m) => modeInfo(m, plain.on).label)}.
+            </p>
+            <div className="assign-actions">
+              <Button className="btn btn--accent" onPress={() => act("approve", "Story approved.", () => api.approve!(a.id))} isDisabled={busy} data-approve="">
+                {WORDS.approve}
+              </Button>
+            </div>
+          </section>
+        )}
+        <Outcome said={said} at="approve" />
+
         {/* The step that follows waits until every change is applied or dismissed: Apply is the next press until then (#709). */}
         {following &&
           !unsettled &&
@@ -1010,6 +1037,7 @@ function Loaded({
         {proposalsFirst &&
           a.state === "needs-you" &&
           !asks &&
+          !awaitsApproval(a) &&
           !unsettled && (
             <div className="assign-actions assign-actions--after">
               {markReviewed("reviewed")}
@@ -1048,7 +1076,7 @@ function Loaded({
             branch={a.branch}
             step={a.mode}
             verified={verified}
-            message={item ? commitMessage(item) : null}
+            message={item ? commitMessage(item, a.evidence) : null}
             busy={busy}
             said={said}
             {...(api.commit

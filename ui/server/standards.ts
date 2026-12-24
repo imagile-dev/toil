@@ -22,7 +22,7 @@
  */
 
 import { readReadiness, type ReadinessSettings, type RulesReading } from '../src/model/readiness.ts';
-import { itemEvidence, itemRevision, itemText, type ItemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, ruleRevision, type JudgeAgent, type JudgeRequest, type JudgeResult, type JudgingNow, type RuleFound, type RulesBackend, type RuleVerdict, type RulesView, type RewriteJudgement, type StandardSummary } from '../src/rules.ts';
+import { itemEvidence, itemRevision, itemText, type ItemEvidence, JUDGE_BATCH, JUDGE_PARALLEL, MAX_JUDGE_ITEMS, readingOf, readJudgement, ruleIn, rulesHeld, ruleRevision, type JudgeAgent, type JudgeRequest, type JudgeResult, type JudgingNow, type RuleFound, type RulesBackend, type RulesHeld, type RuleVerdict, type RulesView, type RewriteJudgement, type StandardSummary } from '../src/rules.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { judgePrompt, judgeSystem, newBoundary } from './assign/prompts.ts';
 import { jsonIn } from './classify.ts';
@@ -326,6 +326,22 @@ export class StandardsService implements RulesBackend {
       clearTimeout(timer);
       signal?.removeEventListener('abort', stop);
     }
+  }
+
+  /** Whether an item meets the rules now, judging it first where it isn't; a press already judging this toil project is waited for, not refused. */
+  async held(toilProject: string, item: string, known?: readonly RuleVerdict[]): Promise<RulesHeld> {
+    const until = Date.now() + this.o.timeLimitMs();
+    return rulesHeld(
+      {
+        read: () => this.read(toilProject),
+        judge: async () => {
+          while (this.busy.has(toilProject) && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
+          return this.judge(toilProject, { items: [item] });
+        },
+      },
+      item,
+      known,
+    );
   }
 
   /** One rule on one item, with its text and its verdict now; null when the toil project doesn't name it. */

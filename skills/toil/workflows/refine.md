@@ -72,7 +72,7 @@ step 7 and hand the person the text.
 
    An item that meets every rule and check is **Ready**: say so, with what shows it,
    ask nothing and rewrite nothing. Go on to `workflows/plan.md` if `refine.withPlan` says so;
-   else stop.
+   else stop, and ask whether they approve it as it stands for planning.
 
 6. **Ask once.** Each rule and check the item misses is one topic: ask one question for
    each that nothing you read settles, merged into one where one answer serves several,
@@ -111,8 +111,9 @@ step 7 and hand the person the text.
    again, show what changed, and ask again. If the connection has `writes` off, say so
    and stop.
 
-9. **Go on to plan** when `refine.withPlan` is true or the person asked for both; else
-   stop. Follow `workflows/plan.md` for the same item, building on the rewrite and its criteria rather than drafting others.
+9. **Go on to plan.** Their yes to the rewrite approves the story, so offer the plan next. Where
+   `refine.withPlan` is true or the person asked for both, and their one yes at the start covered
+   it, write the story without showing it first and go straight on, unless it misses a ticket rule. Follow `workflows/plan.md` for the same item, building on the rewrite and its criteria rather than drafting others.
 
 ## Done when
 

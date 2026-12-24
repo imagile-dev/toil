@@ -68,9 +68,9 @@ function service(toil: ReturnType<typeof fakeToil>, file?: unknown) {
 describe("a toil project's step settings, read", () => {
   it("are the toil project's, with the sandbox off and every default where nothing is saved", async () => {
     const { svc } = service(fakeToil());
-    expect(await svc.read('card-payments')).toEqual({ planStorage: null, sandbox: false, bare: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE, goOn: { plan: false, implement: false }, refineLabel: null, storage: 'repo' });
+    expect(await svc.read('card-payments')).toEqual({ planStorage: null, sandbox: false, bare: false, moveStarts: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE, goOn: { plan: false, implement: false }, refineLabel: null, storage: 'repo' });
     const { svc: saved } = service(fakeToil({ planStorage: 'item', instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', withPlan: false, label: 'needs-detail' } }));
-    expect(await saved.read('card-payments')).toEqual({ planStorage: 'item', sandbox: false, bare: false, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', withPlan: false }, goOn: { plan: false, implement: false }, refineLabel: 'needs-detail', storage: 'item' });
+    expect(await saved.read('card-payments')).toEqual({ planStorage: 'item', sandbox: false, bare: false, moveStarts: false, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z', refine: { guide: 'Ask about money.', withPlan: false }, goOn: { plan: false, implement: false }, refineLabel: 'needs-detail', storage: 'item' });
   });
 
   it("say toil's own error when toil can't read the toil project, never the defaults", async () => {
@@ -109,7 +109,7 @@ describe("a toil project's step settings, read", () => {
   it('survive a broken file as the defaults, with the sandbox off', async () => {
     const dataDir = mkdtempSync(join(folder, 'broken-'));
     writeFileSync(taskSettingsFile(dataDir), '{ not json');
-    expect(new TaskSettingsStore(dataDir).get('card-payments')).toEqual({ sandbox: false, bare: false, old: {} });
+    expect(new TaskSettingsStore(dataDir).get('card-payments')).toEqual({ sandbox: false, bare: false, moveStarts: false, old: {} });
   });
 });
 

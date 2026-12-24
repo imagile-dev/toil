@@ -13,7 +13,7 @@
 
 import type { WorkItem } from '../toil.ts';
 import { clock, plannedByRefine } from './journey.ts';
-import { ADAPTER_NAME, pending, rewriteOf, stepWord, worksInCode, type Assignment, type AssignMode, type Finding } from './model.ts';
+import { ADAPTER_NAME, awaitsApproval, pending, rewriteOf, stepWord, storyWaits, worksInCode, type Assignment, type AssignMode, type Finding, type Step } from './model.ts';
 
 /** An estimate past this many points, or this many days, is more than one run should take on. */
 export const BIG_POINTS = 8;
@@ -134,7 +134,7 @@ function refineWaitsOn(a: Assignment): string | null {
   if (a.state !== 'needs-you') return null;
   if ((a.interview && !a.interview.answers) || (a.ask && !a.ask.answer)) return 'waiting on your answers';
   const r = rewriteOf(a);
-  return r && pending(r) ? 'waiting with changes to review' : null;
+  return (r && pending(r)) || awaitsApproval(a) ? 'waiting for you to approve the story' : null;
 }
 
 /**
@@ -144,7 +144,7 @@ function refineWaitsOn(a: Assignment): string | null {
  * nobody has applied or a finished Implement whose change nobody has committed. All warnings: the person may start
  * anyway. `runs` are the item's runs, newest first, without the one being started.
  */
-export function stepFindings(o: { item: WorkItem; mode: AssignMode; withPlan?: boolean; runs: readonly Assignment[]; now: string }): Finding[] {
+export function stepFindings(o: { item: WorkItem; mode: AssignMode; /** The steps that follow this one. */ then?: readonly Step[]; runs: readonly Assignment[]; now: string }): Finding[] {
   const out: Finding[] = [];
   const live = o.runs.filter((a) => a.item === o.item.id && !a.renewedBy);
   const at = (a: Assignment) => clock(a.endedAt ?? a.createdAt, o.now);
@@ -152,16 +152,17 @@ export function stepFindings(o: { item: WorkItem; mode: AssignMode; withPlan?: b
   if (o.mode === 'refine') {
     const waits = refine ? refineWaitsOn(refine) : null;
     if (refine && waits) out.push({ kind: 'replaces', level: 'warn', text: `This replaces the Refine from ${clock(refine.createdAt, o.now)}, which is ${waits}: starting this one takes it off.`, fix: 'Open that one instead to carry on with it.', items: [o.item.id], run: refine.id });
-    const queued = o.withPlan ? live.find((a) => a.mode === 'plan' && a.state === 'queued') : undefined;
-    if (queued) out.push({ kind: 'planned', level: 'warn', text: `A Plan is queued for ${o.item.source.key}${queued.waiting === 'start' ? ', waiting for Start' : ''}. This Refine writes the plan in the same run, so the queued Plan would write it twice.`, fix: 'Take it off the queue below, or leave it.', items: [o.item.id], run: queued.id });
+    const queued = o.then?.includes('plan') ? live.find((a) => a.mode === 'plan' && a.state === 'queued') : undefined;
+    if (queued) out.push({ kind: 'planned', level: 'warn', text: `A Plan is queued for ${o.item.source.key}${queued.waiting === 'start' ? ', waiting for Start' : ''}. This Refine goes on to Plan once you approve the story, so the queued Plan would write it twice.`, fix: 'Take it off the queue below, or leave it.', items: [o.item.id], run: queued.id });
   }
+  // The one gate every plan and build passes: a story still being refined, or refined and not approved, isn't agreed yet.
+  if ((o.mode === 'plan' || o.mode === 'implement') && refine && (refine.state === 'queued' || refine.state === 'working' || (refine.state === 'needs-you' && (storyWaits(refine) || refineWaitsOn(refine)))))
+    out.push({ kind: 'unapplied', level: 'stop', text: `The story isn't approved yet: its Refine is ${refineWaitsOn(refine)}.`, fix: 'Open that Refine and approve the story, or dismiss what it suggests and approve the story as it is.', items: [o.item.id], run: refine.id });
   if (o.mode === 'plan') {
     const planned = live.find((a) => plannedByRefine(a) || (a.mode === 'plan' && a.state !== 'failed' && Boolean(a.plan)));
     if (planned) out.push({ kind: 'planned', level: 'warn', text: planned.mode === 'refine' ? `A plan was already written by Refine ${at(planned)}.` : `${o.item.source.key} already has a plan, written ${at(planned)}.`, fix: 'Plan again only to replace it.', items: [o.item.id], run: planned.id });
   }
   if (o.mode === 'implement') {
-    const r = refine ? rewriteOf(refine) : null;
-    if (refine && r && pending(r)) out.push({ kind: 'unapplied', level: 'warn', text: "The rewrite isn't applied to the item yet: apply it first, or implement from the plan anyway.", fix: 'Its Refine has Apply.', items: [o.item.id], run: refine.id });
     const built = live.find((a) => a.mode === 'implement' && (a.state === 'done' || a.state === 'needs-you') && Boolean(a.branch?.files.length));
     if (built) {
       const n = built.branch!.files.length;

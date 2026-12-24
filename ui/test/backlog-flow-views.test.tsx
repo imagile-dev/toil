@@ -103,7 +103,7 @@ describe('a Refine waiting on the person', () => {
     await ready();
     await waitFor(() => expect(line()).toBe('1 item has changes for you to review.'));
     expect(lead().querySelector('[data-open-waiting="rewrite"]')!.getAttribute('href')).toBe(`${BACKLOG}?agent=${a.id}`);
-    expect(row('SHOP-133').querySelector('[data-refine-wait]')!.textContent).toMatch(/^Changes to review/);
+    expect(row('SHOP-133').querySelector('[data-refine-wait]')!.textContent).toMatch(/^Story to approve/);
   }, 20_000);
 
   it('offers Open it for an item a bulk Refine left alone, by its key', async () => {
@@ -136,11 +136,11 @@ describe('Plan N with AI agent', () => {
     await open(`${BACKLOG}?verdict=ready`, { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 1 }) });
     await ready();
     expect(line()).toBe('4 items are ready to start.');
-    const plan = await within(lead()).findByRole('button', { name: /^Plan \d+ ready items? with AI agent$/ });
-    expect(plan.textContent).toMatch(/^Plan \d+ with AI agent$/);
+    const plan = await within(lead()).findByRole('button', { name: /^Approve and plan \d+ ready items? with AI agent$/ });
+    expect(plan.textContent).toMatch(/^Approve and plan \d+ with AI agent$/);
     expect(plan.querySelector('.agent-mark')).not.toBeNull();
     await user.hover(plan);
-    await waitFor(() => expect(document.querySelector('[data-plan-tip]')?.textContent).toMatch(/^Asks Codex for a plan of each of the \d+ ready items?/));
+    await waitFor(() => expect(document.querySelector('[data-plan-tip]')?.textContent).toMatch(/^Approves these stories as they stand, and asks Codex for a plan of each of the \d+ ready items?/));
   }, 20_000);
 });
 
@@ -154,7 +154,7 @@ describe('a bulk result', () => {
     window.location.hash = `${BACKLOG}?verdict=ready`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview rules={fixtureStandards()} assignments={api} onSync={() => synced++} />);
     await ready();
-    await user.click(await within(lead()).findByRole('button', { name: /^Plan \d+ ready items? with AI agent$/ }));
+    await user.click(await within(lead()).findByRole('button', { name: /^Approve and plan \d+ ready items? with AI agent$/ }));
     const result = await found('[data-bulk-result="failed"]');
     expect(result.querySelector('.bulk-result__line')!.firstElementChild!.textContent).toBe("None started: Toil UI hasn't synced sample-team yet, so the agent has no item to work on.");
     await user.click(within(result).getByRole('button', { name: 'Sync now' }));

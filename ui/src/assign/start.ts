@@ -27,7 +27,7 @@ import type { StartReady } from '../data.ts';
 import { bulkResult, type BulkResult, type LeftAlone } from '../model/bulk-start.ts';
 import { WORDS } from './card.ts';
 import { journey, STAND_MARK, standOf, type Stand } from './journey.ts';
-import { pending, type Assignment, type AssignmentsApi } from './model.ts';
+import { awaitsApproval, pending, type Assignment, type AssignmentsApi } from './model.ts';
 import type { Checked } from './check-first.ts';
 
 /** Each item's newest run that wasn't renewed, of the modes asked for (all when none is named). */
@@ -37,11 +37,11 @@ function newestBy(assignments: readonly Assignment[], mode?: Assignment['mode'])
   return newest;
 }
 
-/** How an item's Refine stands, where it still has a step to go: under way, waiting on the person's answers, or changes to review. */
+/** How an item's Refine stands, where it still has a step to go: under way, waiting on the person's answers, or a story to approve. */
 export type RefineWait = { kind: 'working' | 'answers' | 'rewrite'; assignment: string };
 
 /** The words a Refine that waits goes by, in a row of the list and in a press's result. */
-export const REFINE_WAIT_WORDS: Record<RefineWait['kind'], string> = { working: 'Being refined', answers: WORDS.toAnswer, rewrite: WORDS.toReview };
+export const REFINE_WAIT_WORDS: Record<RefineWait['kind'], string> = { working: 'Being refined', answers: WORDS.toAnswer, rewrite: WORDS.toApprove };
 
 /**
  * The items whose newest Refine still has a step to go: under way (queued or working), waiting on the person's
@@ -51,7 +51,7 @@ export const REFINE_WAIT_WORDS: Record<RefineWait['kind'], string> = { working: 
 export function refineWaits(assignments: readonly Assignment[]): Map<string, RefineWait> {
   const out = new Map<string, RefineWait>();
   for (const [item, a] of newestBy(assignments, 'refine')) {
-    const kind = a.state === 'queued' || a.state === 'working' ? 'working' : (a.interview && !a.interview.answers) || (a.ask && !a.ask.answer) ? 'answers' : a.proposals.some(pending) ? 'rewrite' : null;
+    const kind = a.state === 'queued' || a.state === 'working' ? 'working' : (a.interview && !a.interview.answers) || (a.ask && !a.ask.answer) ? 'answers' : a.proposals.some(pending) || awaitsApproval(a) ? 'rewrite' : null;
     if (kind) out.set(item, { kind, assignment: a.id });
   }
   return out;
@@ -103,7 +103,7 @@ export function startReadyWith(api: AssignmentsApi, toilProject: string): StartR
     });
     const { started, failed } = await queueEach(
       plan.items.filter((id) => !stands.has(id)),
-      (item) => api.assign({ toilProject, item, mode: 'plan', adapter: adapter.name }),
+      (item) => api.assign({ toilProject, item, mode: 'plan', adapter: adapter.name, storyApproved: true }),
     );
     const n = (k: number) => (k === 1 ? 'one plan' : `${k} plans`);
     return bulkResult({

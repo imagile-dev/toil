@@ -18,6 +18,9 @@ job as its **Plan** step, and keeps plans where this page does, so it finds your
 
 ## Steps
 
+First, the story has to be approved and meet the toil project's ticket rules
+(`workflows/README.md`, **An approved story, and the ticket rules**).
+
 1. **Read the settings, and where the plan goes.**
 
    ```bash

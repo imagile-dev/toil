@@ -59,7 +59,7 @@ import {
   type KeyboardCoordinateGetter,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Header, Menu, MenuItem, MenuSection, Popover } from 'react-aria-components';
 import { Avatar, InsightChips, StatusChip, mixedTrackers } from '../components/bits.tsx';
@@ -70,7 +70,7 @@ import { BlockedMove } from '../components/blocked-move.tsx';
 import { ProposalCard } from '../components/proposal.tsx';
 import { ReclassifyDialog } from '../components/reclassify.tsx';
 import { useClassify } from '../classify-state.tsx';
-import { AssignModal } from '../assign/views.tsx';
+import { AssignModal, HandOver } from '../assign/views.tsx';
 import type { AssignMode } from '../assign/model.ts';
 import { CardAgentRow } from '../assign/card-row.tsx';
 import { useData, useDerived } from '../data.ts';
@@ -638,6 +638,9 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
   const [allLanes, setAllLanes] = useState(false);
   const boardRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  /** The card just moved to In progress that is being handed to an agent. */
+  const [handing, setHanding] = useState<WorkItem | null>(null);
+  const handed = useCallback(() => setHanding(null), []);
   const laneSet = group ? boardLanes(ins, items, group, allLanes) : null;
   const cols = columns(items);
   const cats = cols.map((c) => c.category);
@@ -686,7 +689,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
    * Makes the move through the server and toil: the card is in its new column at once, and goes back if toil refuses. What the
    * server leaves as a proposal comes back as one, with its reason; what fails is said in toil's own words and stays until dismissed.
    */
-  const apply = async (item: WorkItem, to: StatusCategory, base: StatusCategory = item.statusCategory, how: MoveOptions = {}) => {
+  const apply = async (item: WorkItem, to: StatusCategory, base: StatusCategory = item.statusCategory, how: MoveOptions & { undo?: boolean } = {}) => {
     if (!isMoveColumn(to) || !classifyApi?.moveItem) return;
     const key = shortKey(item);
     const before = shown.get(item.id);
@@ -719,6 +722,8 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
         if (to === base) unshow(item.id);
         else setShown((m) => new Map(m).set(item.id, { base, at: to, pending: false, status: out.toStatus, landedAt: new Date().toISOString() }));
         setNotice({ kind: 'moved', id: item.id, key, from: item.statusCategory, to, transition: out.transition, added: out.added === true, reopened: out.reopened === true, mayClose: out.mayClose === true });
+        // Moved into the work: where this toil project has it on, the start of its next step opens.
+        if (to === 'IN_PROGRESS' && !how.undo) setHanding(item);
         setSaid(`${out.added ? `Added ${key} to the board and moved it` : out.reopened ? `Reopened and moved ${key}` : `Moved ${key}`} to ${label(to)}${out.transition ? ` with the transition ${out.transition}` : ''}.${out.mayClose ? ` ${MAY_CLOSE}` : ''}`);
         return;
       }
@@ -764,7 +769,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
   const undoMove = (n: Extract<Notice, { kind: 'moved' }>) => {
     const item = byId.get(n.id);
     if (!item) return;
-    void apply(effective(item), n.from, item.statusCategory);
+    void apply(effective(item), n.from, item.statusCategory, { undo: true });
   };
   const dismiss = (move: Move) => setMoves((list) => list.filter((x) => x.proposal.id !== move.proposal.id));
   // Undo hands focus back to the card, which never left its column; looked for on this board only.
@@ -887,6 +892,7 @@ export function Board({ items, group = null }: { items: WorkItem[]; group?: stri
         </div>
       )}
       </Passing>}
+      {handing && <HandOver item={handing} onClose={handed} />}
       <DndContext
         sensors={sensors}
         collisionDetection={dropTarget}

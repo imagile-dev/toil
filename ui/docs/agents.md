@@ -15,13 +15,13 @@ An item goes through six steps, in two halves. Each step starts with a button: t
 
 **Get it ready.**
 
-1. **Refine.** **Refine with AI agent** holds the item to your team's ticket rules, the one definition of a ready item, and finds what is missing. An item that already meets them is **Ready**, with nothing to ask. For one that needs more detail, the agent reads the item and everything around it and asks you up to five questions, each with the answer it would suggest and where that came from. Keep a suggestion, change it, or say you don't know; the agent rewrites the item as a story with acceptance criteria, and you apply the rewrite to the tracker with a press. If the item needs a person instead, **Label to refine** hands it back with the label `to-refine`.
+1. **Refine.** **Refine with AI agent** holds the item to your team's ticket rules, the one definition of a ready item, and finds what is missing. An item that already meets them is **Ready**, with nothing to ask. For one that needs more detail, the agent reads the item and everything around it and asks you up to five questions, each with the answer it would suggest and where that came from. Keep a suggestion, change it, or say you don't know; the agent rewrites the item as a story with acceptance criteria. You read it and press **Approve the story**: that writes it to the tracker and starts the plan. Nothing is planned or built from a story nobody approved, or one that misses your ticket rules. If the item needs a person instead, **Label to refine** hands it back with the label `to-refine`.
 2. **Plan.** The agent sizes the item, splits it if it is too big for one go, and writes the build plan where your Toil project keeps plans: in the repository, on the work item, or privately in Toil UI.
 
 **Build it.**
 
 3. **Implement.** The agent builds the plan on a branch named for the item, and runs the project's own build and tests.
-4. **Verify.** A second run checks the change against each acceptance criterion, runs the tests, and tries the change the way a person would. It reports; it doesn't fix.
+4. **Verify.** A second run checks the change against each acceptance criterion, runs the tests, and tries the change the way a person would. It reports; it doesn't fix. Where you let it, what it finds goes back to Implement by itself, at most twice.
 5. **Commit and push.** Read the change in the drawer, then press **Commit** and **Push**. Nothing leaves this computer before you do.
 6. **Code review.** The pull request is a proposal you apply. Your team reviews it as usual, and a person merges it.
 
@@ -41,7 +41,7 @@ Refine works on one item. To go through a whole backlog, press **Find items to r
 
 The same steps run from two places, and give the same result from either.
 
-- **In Toil UI**, press the step's button on a card, an item or the Backlog. You see each run on the board as it happens. Implement and Verify run in Toil UI's own copy of the code, inside a sandbox, and starting them asks for your yes. Each step stops for you when it ends, unless you switch it to go straight on to the next: then one yes at the start covers every step you chose.
+- **In Toil UI**, press the step's button on a card, an item or the Backlog. You see each run on the board as it happens. Implement and Verify run in Toil UI's own copy of the code, inside a sandbox, and starting them asks for your yes. Each step stops for you when it ends, unless you switch it to go straight on to the next. **Go all the way** takes an item from a rough idea to a committed change on one yes at the start, which says everything it covers. Pushing and opening the code review stay yours to press.
 - **In Claude Code or Codex**, ask for the step in your own words: "refine PAY-107", "plan it", "implement it". With the toil skill installed (`toil skill install --allow-write`), the agent follows toil's page for that step. It works the way your coding agent always does, under its own permission controls, and it offers to work in a separate git worktree so your checkout stays as it is.
 
 Both read the same settings from your Toil project, and both reach Jira, Azure DevOps and GitHub only through toil, so every change still needs a connection that allows changes and someone's yes.
