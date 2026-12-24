@@ -154,7 +154,7 @@ CLI, nothing to install.
 | `database` | yes | The database to connect to. It is also the default schema. |
 | `user` | yes | The account |
 | `password` | no | The account's password. A secret: an env var or the OS credential store, never the config file. |
-| `ssl` | no | `true` connects over TLS and verifies the server's certificate and host name against Node's and the OS's certificate stores. Off by default. |
+| `ssl` | no | `true` connects over TLS and verifies the server's certificate and host name against Node's and the OS's certificate stores. Off by default, and every call then warns `DB_CONNECTION_INSECURE` unless `host` is this machine; see below. |
 | `tlsServerName` | no | With `ssl` (env: `TOIL_DB_TLS_SERVER_NAME`): the host name the server's certificate is verified against (and sent as SNI) instead of `host`, for a server reached through an alias, a VPN name or a tunnel whose name isn't on its certificate. The connection still goes to `host`, and chain and name verification stay fully on. A DNS name only; see [Cloud and private CAs](#cloud-and-private-cas). |
 | `tlsCaFile` | no | With `ssl` (env: `TOIL_DB_TLS_CA_FILE`): an absolute path to a PEM file of CA certificates (Amazon's RDS `global-bundle.pem`, say) trusted for this connection, in addition to the CAs above. Verification stays fully on. |
 | `writes` | no | `true` or `1` lets `db execute` change data on this connection. On when a person created the connection (`toil connections add` at a terminal, or Toil UI), off otherwise; `toil connections writes <name> off` makes it read-only. |
@@ -190,6 +190,18 @@ toil connections login app-mysql   # prompts for the password and stores it
 toil reads no option file (`my.cnf`, `~/.mylogin.cnf`) and no `MYSQL_*` variable. It
 never sends the password in clear text (an account using `mysql_clear_password`
 fails with `AUTH`), and it never uploads a local file: `LOAD DATA LOCAL` is off.
+
+**Turn `ssl` on unless you trust the network.** Without it, anyone able to tamper with
+the network between toil and the server can recover the account's password, and read or
+change every query and result. MySQL 8's default login (`caching_sha2_password`) sends the
+password encrypted with a key the server hands over, and without TLS toil can't tell the
+server's key from an impostor's. toil still connects, and every call carries a
+`DB_CONNECTION_INSECURE` warning in `meta.warnings`; tell the user when you see it. There
+is no warning when `host` is `localhost`, `127.x.x.x` or `::1`.
+
+The certificate MySQL generates for itself doesn't work with `"ssl": true`: it names no
+host. Give the server a certificate that names it, and if a private CA signed it, set
+`tlsCaFile` (see [Cloud and private CAs](#cloud-and-private-cas)).
 
 **Connect with an account that has only `SELECT`** on what the agent should see. See
 the known limits under "Reads are read-only at the engine".
