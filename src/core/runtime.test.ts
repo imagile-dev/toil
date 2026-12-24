@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nodeBanner, nodeRefused, nodeWarning } from './runtime.js';
 
-describe('the Node floor (CVE-2026-111497, #479)', () => {
+describe('the Node floor (CVE-2026-111497, #479; CVE-2026-143945)', () => {
   it('refuses every 24.x before 24.22.1 and accepts it and later, with or without a v', () => {
     expect(nodeRefused('v24.14.0')).toBe(true);
     expect(nodeRefused('24.22.0')).toBe(true);
@@ -15,11 +15,12 @@ describe('the Node floor (CVE-2026-111497, #479)', () => {
     expect(nodeRefused('25.99.99')).toBe(true);
   });
 
-  it('refuses 26.x before 26.12.1 and accepts it and later', () => {
+  it('refuses 26.x before 26.15.1 and accepts it and later', () => {
     expect(nodeRefused('26.0.0')).toBe(true);
-    expect(nodeRefused('26.12.0')).toBe(true);
-    expect(nodeRefused('26.12.1')).toBe(false);
-    expect(nodeRefused('26.13.0')).toBe(false);
+    expect(nodeRefused('26.12.1')).toBe(true);
+    expect(nodeRefused('26.15.0')).toBe(true);
+    expect(nodeRefused('26.15.1')).toBe(false);
+    expect(nodeRefused('26.16.0')).toBe(false);
   });
 
   it('refuses any line older than 24, even one with its own fix, and allows a line newer than 26', () => {
@@ -34,11 +35,21 @@ describe('the Node floor (CVE-2026-111497, #479)', () => {
     expect(warning).toContain('WARNING');
     expect(warning).toContain('CVE-2026-111497');
     expect(warning).toContain('24.22.0');
-    expect(warning).toContain('Install Node 24.22.1 or later on 24.x, or 26.12.1 or later');
+    expect(warning).toContain('Install Node 24.22.1 or later on 24.x, or 26.15.1 or later');
     expect(nodeWarning('25.1.0')).toContain('25.1.0');
     expect(nodeWarning('24.22.1')).toBeUndefined();
-    expect(nodeWarning('26.12.1')).toBeUndefined();
+    expect(nodeWarning('26.15.1')).toBeUndefined();
     expect(nodeBanner('24.22.0')).toMatch(/^!{78}\nWARNING/);
-    expect(nodeBanner('26.12.1')).toBeUndefined();
+    expect(nodeBanner('26.15.1')).toBeUndefined();
+  });
+
+  it('names only the CVEs that Node has: Brotli, JSON.parse, or both', () => {
+    const named = (v: string) => nodeWarning(v)?.match(/CVE-\d+-\d+/g);
+    expect(named('24.22.0')).toEqual(['CVE-2026-111497']);
+    expect(named('25.1.0')).toEqual(['CVE-2026-111497']);
+    expect(named('22.23.4')).toEqual(['CVE-2026-111497']);
+    expect(named('26.12.0')).toEqual(['CVE-2026-111497', 'CVE-2026-143945']);
+    expect(named('26.12.1')).toEqual(['CVE-2026-143945']);
+    expect(named('26.15.0')).toEqual(['CVE-2026-143945']);
   });
 });

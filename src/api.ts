@@ -362,7 +362,7 @@ let secrets: SecretStore | undefined;
  * throws: an unknown command, a bad option or a failure inside is an envelope
  * with `ok: false`, like every other. `input` is the command's MCP fields
  * (`{ jql: "project = PAY", limit: 50 }`), checked strictly. On a Node toil
- * flags (`src/core/runtime.ts`, CVE-2026-111497) every envelope carries the
+ * flags (`src/core/runtime.ts`) every envelope carries the
  * warning in `meta.warnings`, from core like the other front doors; the call still runs.
  */
 export async function execute(command: string, input: Record<string, unknown> = {}, options: ExecuteOptions = {}): Promise<Envelope> {

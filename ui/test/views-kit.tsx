@@ -24,6 +24,7 @@ import { fixtureAnalyses } from '../src/fixtures/analyses.ts';
 import type { RulesApi } from '../src/rules.ts';
 import type { AssignmentsApi } from '../src/assign/model.ts';
 import type { ClassifyApi } from '../src/classify-api.ts';
+import { resetPresses } from '../src/pressing.ts';
 
 const JIRA_STATUS = {
   todo: { name: 'To Do', statusCategory: { key: 'new', name: 'To Do' } },
@@ -85,6 +86,7 @@ export async function metric(name: RegExp) {
 /** Each file calls this in a `beforeEach`: a fresh browser, no saved theme. */
 export function resetBrowserState() {
   localStorage.clear();
+  resetPresses();
   document.documentElement.removeAttribute('data-theme');
 }
 
