@@ -45,7 +45,7 @@ export function nodeRefused(version: string, patched: readonly string[] = PATCHE
  * The CVEs the floor answers, each named in the warning on a Node that has it, so the reason is on screen (principle 4).
  * Every host toil talks to could reach either one: fetch() Brotli-decodes any response marked `Content-Encoding: br`
  * (#479), and toil parses the JSON every service sends back. Catching the SyntaxError doesn't help with the second:
- * the memory is already corrupted. Only Node 26 has it, since 24's V8 is older than the bug.
+ * the memory is already corrupted. Of the lines listed here only 26 has it, since 24's V8 is older than the bug.
  */
 const NODE_CVES: { id: string; where: string; has: (version: string) => boolean }[] = [
   { id: 'CVE-2026-111497', where: 'ITS BROTLI DECODER', has: (v) => nodeRefused(v, ['24.22.1', '26.12.1']) },
@@ -62,7 +62,7 @@ export function nodeWarning(version: string): string | undefined {
   if (!nodeRefused(version)) return undefined;
   const [line24, line26] = PATCHED_NODE;
   const known = NODE_CVES.filter((c) => c.has(version)).map((c) => `${c.id}, IN ${c.where}`);
-  return `WARNING: THIS NODE (${version.replace(/^v/, '')}) HAS A KNOWN REMOTE CODE EXECUTION, ${known.join(', AND ANOTHER, ')}, REACHABLE FROM EVERY HOST TOIL TALKS TO. toil is running anyway. Install Node ${line24} or later on 24.x, or ${line26} or later (nodejs.org, or your organization's approved channel). Node 25 gets no fix.`;
+  return `WARNING: THIS NODE (${version.replace(/^v/, '')}) HAS A KNOWN REMOTE CODE EXECUTION BUG, ${known.join(', AND ANOTHER, ')}, IN CODE THAT READS WHAT EVERY HOST TOIL TALKS TO SENDS BACK. toil is running anyway. Install Node ${line24} or later on 24.x, or ${line26} or later (nodejs.org, or your organization's approved channel). Node 25 gets no fix.`;
 }
 
 /** The same warning as a banner for stderr, which keeps stdout to the one JSON envelope. */

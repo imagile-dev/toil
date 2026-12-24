@@ -35,10 +35,10 @@
 # applies to a security update, so a patched release younger than 14 days may
 # still arrive; the review decides whether to take it early.
 #
-# `ignore` entries here use `update-types` only, never `versions` and never a
-# bare name: Dependabot skips `update-types` when it makes a security update
-# (dependabot-core, ignore_condition.rb), so a fix that needs a major still
-# arrives, while the other two forms would hold it back.
+# `ignore` entries here use `update-types` only. Dependabot skips those when it
+# makes a security update (dependabot-core, ignore_condition.rb), so a fix that
+# needs a major still arrives. Never `versions`, which would hold that fix back,
+# nor a bare name, which hides every version update, minor and patch included.
 
 version: 2
 

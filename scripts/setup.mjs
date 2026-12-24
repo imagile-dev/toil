@@ -55,7 +55,7 @@ if (refused) {
   // Warns and carries on, as toil itself does (src/core/runtime.ts): the reason stays on screen, the decision is the user's.
   const bar = '!'.repeat(78);
   console.error(`${bar}
-WARNING: THIS NODE (${process.versions.node}) HAS A KNOWN REMOTE CODE EXECUTION (${have[0] === 26 ? 'CVE-2026-143945, IN JSON.PARSE' : 'CVE-2026-111497, IN ITS BROTLI DECODER'}). Setup is running anyway. Install ${NEED} from https://nodejs.org.
+WARNING: THIS NODE (${process.versions.node}) HAS A KNOWN REMOTE CODE EXECUTION BUG (CVE-2026-111497 BEFORE 24.22.1 AND 26.12.1, CVE-2026-143945 ON 26 BEFORE 26.15.1). Setup is running anyway. Install ${NEED} from https://nodejs.org.
 ${bar}`);
 }
 
