@@ -402,7 +402,12 @@ describe('the switches, in the start dialog', () => {
     await user.click(next);
     const yes = await screen.findByRole('dialog', { name: /^Before .+ starts$/ });
     expect(yes.querySelector('[data-consent-line]')!.textContent).toContain('Plan, Implement and Verify');
-    expect(yes.querySelector('[data-consent-covers]')!.textContent).toMatch(/^Pressing Start covers Plan, Implement and Verify\. Nobody asks again between them\. If Verify finds a problem it goes back to Implement by itself, at most twice\. Once it passes, the change is committed/);
+    expect([...yes.querySelectorAll('[data-consent-covers] li')].map((l) => l.textContent)).toEqual([
+      'Plan, Implement and Verify, with nobody asking again between them.',
+      'Going back to Implement if Verify finds a problem, at most twice.',
+      'Committing the change on its own branch once Verify passes.',
+    ]);
+    expect(yes.querySelector('[data-consent-covers]')!.textContent).toContain('Pushing it and opening the code review wait for you.');
     await user.click(within(yes).getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(asked).toEqual([expect.objectContaining({ mode: 'plan', then: ['implement', 'verify'], consent: true })]));
     await waitFor(() => expect(saved).toEqual([['card-payments', { goOn: { plan: true, implement: true } }]]));

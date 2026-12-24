@@ -13,7 +13,7 @@ import { basename, dirname, join, sep } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registry } from '@imagile-dev/toil/api';
 import { findingsFor, tooBig } from '../src/assign/checks.ts';
-import { BARE_CONSENT, DEFAULT_TASK_SETTINGS, MODES, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
+import { BARE_CONSENT, consentText, DEFAULT_TASK_SETTINGS, MODES, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
 import { AssignmentQueue, MAX_TRANSCRIPT, PLAN_PROPOSAL, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
@@ -62,11 +62,11 @@ describe('the steps', () => {
   });
 
   it('says in the consent what the agent can change, what it cannot read, and whose the network is', () => {
-    expect(SANDBOX_CONSENT.join(' ')).toMatch(/only inside the task's own folder/);
-    expect(SANDBOX_CONSENT.join(' ')).toMatch(/not toil's or Toil UI's own settings, nor the passwords/);
-    expect(SANDBOX_CONSENT.join(' ')).toMatch(/can use the internet and your network, and connect to other programs running on this computer.*what it reaches there is your responsibility/);
+    expect(consentText(SANDBOX_CONSENT)).toMatch(/Changes files only in its own folders\. The task's own folder and a temporary one/);
+    expect(consentText(SANDBOX_CONSENT)).toMatch(/not toil's or Toil UI's own settings, nor the passwords/);
+    expect(consentText(SANDBOX_CONSENT)).toMatch(/Can use the internet and your network\. And connect to other programs running on this computer.*what it reaches there is your responsibility/);
     // With no sandbox it says the opposite about its commands, and still says whose the network is (#730).
-    expect(BARE_CONSENT.join(' ')).toMatch(/Nothing limits the commands it runs.*anything your account can.*your sign-ins.*Toil UI's own key.*what it reaches is your responsibility/);
+    expect(consentText(BARE_CONSENT)).toMatch(/Nothing limits the commands it runs.*anything your account can.*your sign-ins.*Toil UI's own key.*what it reaches is your responsibility/);
   });
 });
 
@@ -670,7 +670,7 @@ describe("the queue's question and answer loop", () => {
     expect(queued).toMatchObject({ mode: 'implement', state: 'queued', waiting: 'start' });
     await expect(h.queue.start(queued.id, 'codex', true)).rejects.toThrow('lists 2 repositories');
     await expect(h.queue.start(queued.id, 'codex', true, 'elsewhere')).rejects.toThrow('has no repository elsewhere');
-    expect(await h.queue.start(queued.id, 'codex', true, 'ledger')).toMatchObject({ repo: 'ledger', adapter: 'codex' });
+    expect(await h.queue.start(queued.id, 'codex', true, 'ledger', true)).toMatchObject({ repo: 'ledger', adapter: 'codex' });
   });
 
   it('keeps a long transcript at its cap, so a live line\'s number stops there and the drawer can follow', async () => {

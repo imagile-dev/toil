@@ -240,7 +240,8 @@ request would open.
   **Approve the story** writes it to the tracker, records who agreed and when, and starts Plan:
   one press. An item nobody refined is approved as it stands by the press that starts its Plan or
   Implement, and the start screen says so. While a refined story waits to be approved, neither
-  can start; dismiss it to go on with the item as it was.
+  can start; dismiss it to go on with the item as it was. Editing the item in the tracker after
+  that doesn't take the approval back: refine it again where the change matters.
 - **Straight on after Refine skips that stop.** The story is written to the tracker without you
   seeing it first, and the start screen says exactly that before you press Start.
 - **Verify sends a problem back.** Where you let Implement go straight on to Verify, a Verify that
@@ -274,13 +275,16 @@ request would open.
 
 Where the Toil project names [ticket rules](https://imagile-dev.github.io/toil/docs/ui/tickets/), a
 story has to meet them before Plan or Implement can start: from a card, the Backlog, a moved
-card or a run going straight on alike.
+card or a run going straight on alike. Both this and the approval are checked again as the agent
+is about to start, so a run renewed, tried again, changed by a message or left waiting its turn
+meets them too. Answering a run's question only lets it carry on.
 
 - **It costs you nothing when the story is good.** Toil UI uses the reading it already has. Only
   where the item changed since, or was never judged, does it ask your AI agent, by itself, as the
   step starts. A story you just approved was judged as it was written.
 - **When it falls short**, the start screen names what is missing and offers **Refine it to add
-  that**.
+  that** in place of Start. A refined story that still misses a rule says so above **Approve the
+  story**: you can approve it, and Plan waits until the rule is met.
 - **A rule the agent can't tell about** is said and doesn't stop you. A check that could not run
   does, with the reason: not known isn't met.
 - **With no ticket rules, nothing is held up.** The start screen offers the recommended three in
@@ -288,10 +292,10 @@ card or a run going straight on alike.
 
 ## Starting from a moved card
 
-Under a Toil project's settings, **AI agents**, **Moving a card to In progress opens its next
-step** is off until you turn it on. On, a card you move there opens the start of its Plan or
-Implement once the tracker has taken the move. Moving never starts an agent by itself: the
-screen waits for your press, with the same approval, standards and yes as any other start.
+Under a Toil project's settings, **AI agents**, **Moved cards open the next step** is off until
+you turn it on. On, a card you move to In progress opens the start of its Plan or Implement once
+the tracker has taken the move. Moving never starts an agent by itself: the screen waits for your
+press, with the same approval, standards and yes as any other start.
 
 ## What the commit says it rests on
 
@@ -309,7 +313,9 @@ Built-By: Codex (AI agent), run abc12345
 Verified: passed, run abc12345
 ```
 
-It holds only what is on record: a step nobody ran says so. "By a person, before it was written"
+It holds only what is on record: a build nobody has verified since says **not since the last
+build**. If any of it changes while the card is open, **Commit** is refused until the card shows
+the new message. "By a person, before it was written"
 is a story approved by the yes at the start. The commit's author is you, by your own git. Toil UI
 keeps the account that approved the story with the run on this computer, and toil's
 [audit log](https://imagile-dev.github.io/toil/docs/core/#the-audit-log) has every call it made for it. For

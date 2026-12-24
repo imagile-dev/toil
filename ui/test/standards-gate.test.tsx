@@ -16,11 +16,12 @@ import { fixtureClassify } from '../src/fixtures/classify.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { loadToilProject } from '../src/load.ts';
-import { rulesHeld, type JudgeResult, type RulesHeld, type RulesView, type RuleVerdict } from '../src/rules.ts';
+import { ruleRevision, rulesHeld, type JudgeResult, type RulesHeld, type RulesView, type RuleVerdict } from '../src/rules.ts';
 import { memoryKeeper } from '../server/assign/files.ts';
 import { item, open, resetBrowserState } from './views-kit.tsx';
 
 const verdict = (rule: string, said: RuleVerdict['verdict'], quote: string | null = null) => ({ standard: 'story', rule, name: `Rule ${rule}`, verdict: said, reason: 'r', quote, note: null, by: 'Codex', at: 'x' }) as unknown as RuleVerdict;
+const known = (rule: string, said: RuleVerdict['verdict']) => ({ ...verdict(rule, said), ruleRev: ruleRevision({ text: 't' }) });
 const view = (rules: string[], verdicts: RuleVerdict[]): RulesView => ({ toilProject: 't', standards: rules.length ? [{ name: 'story', rules: rules.map((id) => ({ id, name: `Rule ${id}`, text: 't' })) }] : [], verdicts: { a: verdicts }, synced: true, warnings: [], agent: null, judging: null }) as unknown as RulesView;
 const judged = (v: RulesView, notes: string[] = []) => ({ view: v, notes }) as unknown as JudgeResult;
 
@@ -42,9 +43,11 @@ describe('how an item stands against its rules', () => {
   it('takes a rewrite\'s own check only where it covers every rule, and counts an unevidenced "does not apply" as unsure', async () => {
     const judge = vi.fn(async () => judged(view(['x', 'y'], [verdict('x', 'missed'), verdict('y', 'met')])));
     const read = async () => view(['x', 'y'], []);
-    expect(await rulesHeld({ read, judge }, 'a', [verdict('x', 'met'), verdict('y', 'na')])).toMatchObject({ rules: 2, missed: [], unsure: [{ rule: 'y' }] });
+    expect(await rulesHeld({ read, judge }, 'a', [known('x', 'met'), known('y', 'na')])).toMatchObject({ rules: 2, missed: [], unsure: [{ rule: 'y' }] });
     expect(judge).not.toHaveBeenCalled();
-    expect((await rulesHeld({ read, judge }, 'a', [verdict('x', 'met')])).missed).toHaveLength(1);
+    expect((await rulesHeld({ read, judge }, 'a', [known('x', 'met')])).missed).toHaveLength(1);
+    // Reworded since: the check was of another rule.
+    expect((await rulesHeld({ read, judge }, 'a', [known('x', 'met'), { ...known('y', 'met'), ruleRev: 'old' }])).missed).toHaveLength(1);
   });
 
   it('never takes "could not be judged" for "meets them"', async () => {
@@ -113,7 +116,8 @@ describe('the queue holds Plan and Implement to them', () => {
     await h.queue.approve(a.id);
     await h.tick();
     expect(h.queue.all().map((x) => x.mode)).toContain('plan');
-    expect(seen).toEqual([[expect.objectContaining({ rule: 'x', verdict: 'met' })]]);
+    // Asked as it is queued, and again as its agent starts: both on the check already made.
+    expect(seen).toEqual([1, 2].map(() => [expect.objectContaining({ rule: 'x', verdict: 'met' })]));
   });
 
   it('hands a story that falls short back to the person, unwritten, on the one yes for the whole way', async () => {
@@ -124,6 +128,42 @@ describe('the queue holds Plan and Implement to them', () => {
     expect(h.applied).toEqual([]);
     expect(h.queue.get(a.id)).toMatchObject({ state: 'needs-you', held: { why: expect.stringContaining('It misses a ticket rule: "Rule x".') } });
     expect(h.queue.all()).toHaveLength(1);
+  });
+
+  it('asks again however a run comes back: a retry, a renewal, and one that waited while its story was refined anew', async () => {
+    let missed: RuleVerdict[] = [];
+    const h = harness({ rulesHeld: async () => held(missed) });
+    const plan = await h.queue.assign({ ...at, mode: 'plan', storyApproved: true });
+    await h.tick();
+    expect(h.queue.get(plan.id)).toMatchObject({ approved: { how: 'read' }, standards: { rules: 2 } });
+    await h.end();
+    missed = [verdict('x', 'missed')];
+    h.queue.say(plan.id, 'Try a smaller plan.');
+    await h.tick();
+    expect(h.runs).toHaveLength(1);
+    expect(h.queue.get(plan.id)).toMatchObject({ state: 'done', stop: { message: expect.stringContaining('Rule x') } });
+
+    missed = [];
+    await h.queue.assign({ ...at, item: 'corp-jira:PAY-101', mode: 'refine' });
+    await h.tick();
+    const waits = await h.queue.assign({ ...at, mode: 'plan', storyApproved: true });
+    expect(waits.state).toBe('queued');
+    await h.queue.assign({ ...at, mode: 'refine' });
+    await h.end();
+    expect(h.queue.get(waits.id)).toMatchObject({ state: 'failed', stop: { message: expect.stringContaining("isn't approved") } });
+  });
+
+  it('never lets a replaced Refine approve its own story, nor a closed Verify send anything back', async () => {
+    let judged!: (v: unknown) => void;
+    const h = harness({ settings: () => ({ concurrent: 2, timeLimitMinutes: 20 }), checkRewrite: () => new Promise((r) => (judged = r as never)), rulesHeld: async () => held([]) });
+    const first = await h.queue.assign({ ...at, mode: 'refine', then: ['plan'], consent: true, autoApprove: true });
+    await h.tick();
+    await h.end({ proposals: [REWRITE] });
+    await h.queue.assign({ ...at, mode: 'refine' });
+    judged({ rules: 1, verdicts: [verdict('x', 'met')], by: 'Codex', at: 'x', notes: [] });
+    await h.tick();
+    expect(h.queue.get(first.id).approved).toBeUndefined();
+    expect(h.applied).toEqual([]);
   });
 
   it('ends a Refine whose rewrite was dismissed: nothing is approved, and nothing waits', async () => {
@@ -154,8 +194,9 @@ describe('on screen', () => {
       return n!;
     });
     expect(short.textContent).toContain('PAY-103 needs more detail before anyone plans it.');
-    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: /^(Start|Send to AI agent)$/ }).disabled).toBe(true);
-    await user.click(within(short).getByRole('button', { name: 'Refine it to add that' }));
+    // Refine takes Start's place, and what else there is to know folds until this is settled.
+    expect(within(dialog).queryByRole('button', { name: /^(Start|Send to AI agent)$/ })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Refine it to add that' }));
     expect(dialog.querySelector('[data-assign-step="refine"]')).not.toBeNull();
     expect(dialog.querySelector('[data-rules-missed]')).toBeNull();
   }, 20_000);
@@ -234,24 +275,29 @@ describe('choosing standards, and the switch for moved cards', () => {
 });
 
 describe('the evidence a change carries', () => {
-  const run = (o: Partial<Assignment>, minute: number) => ({ id: `r${minute}`, item: ITEM.id, adapter: 'codex', createdAt: `2026-12-23T08:0${minute}:00.000Z`, branch: null, summary: null, ...o }) as unknown as Assignment;
-  const refine = run({ mode: 'refine', approved: { at: '2026-12-23T08:01:30.000Z', by: 'sam', how: 'read' } }, 1);
+  const T = (m: number) => `2026-12-23T08:0${m}:00.000Z`;
+  const run = (o: Partial<Assignment>, m: number) => ({ id: `r${m}`, item: ITEM.id, adapter: 'codex', state: 'done', createdAt: T(m), startedAt: T(m), endedAt: T(m), branch: null, summary: null, ...o }) as unknown as Assignment;
+  const refine = run({ mode: 'refine', approved: { at: T(1), by: 'sam', how: 'read' } }, 1);
   const build = run({ mode: 'implement', branch: {} as never, standards: { rules: 5, unsure: ['Rule y'], at: 'x' } }, 3);
+  const verify = (m: number, o: Partial<Assignment> = {}) => run({ mode: 'verify', summary: { at: T(m), text: '', outcome: 'done', toCheck: [] }, ...o }, m);
 
   it('ends the commit message with who agreed, the rules, the agent and what Verify said', () => {
-    const verify = run({ mode: 'verify', summary: { at: 'x', text: '', outcome: 'done', toCheck: [] } }, 4);
-    expect(commitMessage(ITEM, evidenceOf([verify, refine, build])).trimEnd().split('\n').slice(-4)).toEqual([
-      'Story-Approved: 2026-12-23T08:01:30.000Z (by a person)',
+    expect(commitMessage(ITEM, evidenceOf([verify(4), refine, build])).trimEnd().split('\n').slice(-4)).toEqual([
+      `Story-Approved: ${T(1)} (by a person)`,
       'Story-Rules: 5 checked, none missed, 1 unclear',
       'Built-By: Codex (AI agent), run r3',
       'Verified: passed, run r4',
     ]);
   });
 
-  it('claims only what is on record: no Verify since the build reads as not run, and no account is named', () => {
-    const old = run({ mode: 'verify', summary: { at: 'x', text: '', outcome: 'done', toCheck: [] } }, 2);
-    const said = evidenceOf([old, run({ mode: 'implement', branch: {} as never }, 3)]);
-    expect(said).toEqual(['Built-By: Codex (AI agent), run r3', 'Verified: not run']);
+  it('claims only what is on record, and names no account', () => {
+    const none = 'Verified: not since the last build';
+    expect(evidenceOf([verify(2), run({ mode: 'implement', branch: {} as never }, 3)])).toEqual(['Built-By: Codex (AI agent), run r3', none]);
+    // The same build, asked for a change after Verify passed; and a second Verify that failed.
+    expect(evidenceOf([verify(4), { ...build, endedAt: T(5) }])).toContain(none);
+    expect(evidenceOf([verify(4, { state: 'failed' }), build])).toContain(none);
+    // A later build that failed part way may have left its change in the folder.
+    expect(evidenceOf([build, run({ mode: 'implement', state: 'failed', worktree: {} as never }, 5)])).toContain('Built-By: Codex (AI agent), run r5');
     expect(evidenceOf([refine, build]).join()).not.toContain('sam');
     expect(evidenceOf([refine])).toEqual([]);
   });

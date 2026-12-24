@@ -26,7 +26,7 @@ import { SummaryChevron } from '../../components/disclosure.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { AGENT_SETTINGS_HREF, dateTime } from '../../format.ts';
 import { usePlain } from '../../plain-words.ts';
-import { BARE_CONSENT, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, goOnOf, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type GoOn, type TaskChange, type TaskSettings } from '../../assign/model.ts';
+import { BARE_CONSENT, consentText, MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, goOnOf, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type GoOn, type TaskChange, type TaskSettings } from '../../assign/model.ts';
 import { waitingWords } from '../../assign/steps.ts';
 import { StepRoute } from '../../assign/step-route.tsx';
 import { ReachArt, type Reach } from '../../assign/reach.tsx';
@@ -45,9 +45,9 @@ const BARE_SHORT: ReadonlyArray<readonly [Reach, string]> = [['commands', 'It ha
 const SANDBOX_SHORT: ReadonlyArray<readonly [Reach, string]> = [['commands', 'It runs commands on this computer.'], ['folder', "It can change files only in the task's own folder."], ['network', 'It can use the network.']];
 
 /** What a switch lets an agent do, a line each with the consent screen's picture for it. `whole` is the consent screen's wording, on hover. */
-function Reaches({ id, lines, whole }: { id: string; lines: ReadonlyArray<readonly [Reach, string]>; whole: readonly string[] }) {
+function Reaches({ id, lines, whole }: { id: string; lines: ReadonlyArray<readonly [Reach, string]>; whole: string }) {
   return (
-    <ul className="reaches" id={id} title={whole.join(' ')}>
+    <ul className="reaches" id={id} title={whole}>
       {lines.map(([kind, line]) => (
         <li key={line}>
           <ReachArt kind={kind} size={36} />
@@ -302,7 +302,8 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
         {said('route')}
         <div className="pic-cards">
           <PictureToggle
-            label="Moving a card to In progress opens its next step"
+            label="Moved cards open the next step"
+            line="Opens the start form; never starts an agent."
             picture={<ThemeArt art="floorQueue" />}
             on={moveStarts}
             disabled={!canSave || busy !== null}
@@ -371,7 +372,7 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
               void save('sandbox', { sandbox: on }, on ? `An agent may now be started on ${steps} in ${toilProject}. Each start still asks first.` : `${steps} are off for ${toilProject}.`, () => setSandbox(!on));
             }}
           />
-          <Reaches id="agent-task-sandbox-reach" lines={SANDBOX_SHORT} whole={SANDBOX_CONSENT} />
+          <Reaches id="agent-task-sandbox-reach" lines={SANDBOX_SHORT} whole={consentText(SANDBOX_CONSENT)} />
         </div>
         {said('sandbox')}
         {noSandbox && (
@@ -389,7 +390,7 @@ function Loaded({ api, toilProject, list, task, onSaved, config }: { api: Assign
                   void save('bare', { bare: on }, on ? `${noSandbox.label} may now be started on ${steps} in ${toilProject} with no sandbox. Each start still asks first.` : `${noSandbox.label} no longer works without a sandbox in ${toilProject}.`, () => setBare(!on));
                 }}
               />
-              <Reaches id="agent-task-bare-reach" lines={BARE_SHORT} whole={BARE_CONSENT} />
+              <Reaches id="agent-task-bare-reach" lines={BARE_SHORT} whole={consentText(BARE_CONSENT)} />
             </div>
             {said('bare')}
           </>

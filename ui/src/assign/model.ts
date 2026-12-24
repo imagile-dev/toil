@@ -505,19 +505,29 @@ export interface Approval {
 /** How many times one run sends what Verify found back to Implement before it stops for the person. */
 export const MAX_REBUILDS = 2;
 
+/** One thing a run can reach: the fact, and what it doesn't already say. */
+export interface Reaches {
+  head: string;
+  text: string;
+}
+const COMMANDS: Reaches = { head: 'Runs commands on this computer', text: "The project's build and tests, and anything else it decides it needs." };
+
 /** The consent a person gives for one sandboxed run, word for word what the screen showed them (#697), in words for somebody who has never opened a terminal. */
-export const SANDBOX_CONSENT = [
-  'The agent runs commands on this computer: the project\'s build, tests and anything else it decides it needs.',
-  'It can change files only inside the task\'s own folder and a temporary folder. It can read other files on this computer, but not toil\'s or Toil UI\'s own settings, nor the passwords this computer keeps.',
-  'It can use the internet and your network, and connect to other programs running on this computer, so it can install what the project needs and try the app. Once you start it, what it reaches there is your responsibility.',
-] as const;
+export const SANDBOX_CONSENT: readonly Reaches[] = [
+  COMMANDS,
+  { head: 'Changes files only in its own folders', text: "The task's own folder and a temporary one. It can read other files on this computer, but not toil's or Toil UI's own settings, nor the passwords this computer keeps." },
+  { head: 'Can use the internet and your network', text: 'And connect to other programs running on this computer, to install what the project needs and try the app. Once you start it, what it reaches there is your responsibility.' },
+];
 
 /** The same, for a run with no sandbox (Claude on Windows, #730): what the screen says in place of SANDBOX_CONSENT, which would claim a hold nothing here keeps. */
-export const BARE_CONSENT = [
-  'The agent runs commands on this computer: the project\'s build, tests and anything else it decides it needs.',
-  'Its file tools change files only in the task\'s own folder and its temporary folder, and can\'t read toil\'s or Toil UI\'s own files. Nothing limits the commands it runs: they run as you, and can read and change anything your account can. That includes your sign-ins, and Toil UI\'s own key, with which a command can act in Toil UI as you and change whatever you can change there.',
-  'It can use the internet and your network, and connect to other programs running on this computer. Once you start it, what it reaches is your responsibility.',
-] as const;
+export const BARE_CONSENT: readonly Reaches[] = [
+  COMMANDS,
+  { head: 'Its commands can change anything you can', text: "Nothing limits the commands it runs: they run as you, and can read and change anything your account can. That includes your sign-ins, and Toil UI's own key, with which a command can act in Toil UI as you and change whatever you can change there. Only its file tools are held: they change files in the task's own folder and its temporary folder, and can't read toil's or Toil UI's own files." },
+  { head: 'Can use the internet and your network', text: 'And connect to other programs running on this computer. Once you start it, what it reaches is your responsibility.' },
+];
+
+/** A consent as one passage, for a tooltip. */
+export const consentText = (lines: readonly Reaches[]) => lines.map((l) => `${l.head}. ${l.text}`).join(' ');
 
 /**
  * A ticket rule a plan was asked to meet (#657), as it stood when the
@@ -579,14 +589,13 @@ export const storyWaits = (a: Pick<Assignment, 'item' | 'mode' | 'proposals'> & 
 };
 
 /**
- * Whether the item's story is agreed, so it may be planned (the maintainer's call, 2026-12-23): its newest Refine was
- * approved, or someone has started a later step since, which took the same yes. `runs` are the item's, in any order.
+ * Whether the item's story is agreed, so it may be planned (the maintainer's call, 2026-12-23): the newest thing said
+ * about it is a yes. That is a Refine somebody approved, or a later step whose start approved the story as it stood; a
+ * newer Refine that nobody approved takes it back. A step having run is no yes. `runs` are the item's, in any order.
  */
 export function storyApproved(runs: readonly Assignment[]): boolean {
-  const live = runs.filter((a) => a.state !== 'failed' && a.mode !== 'investigate' && !a.rules?.length).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const newest = live[0];
-  if (!newest) return false;
-  return newest.mode !== 'refine' || Boolean(newest.approved) || rewriteOf(newest)?.status === 'applied';
+  const said = runs.filter((a) => a.approved || (isStory(a) && a.state !== 'failed' && !a.rules?.length)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return Boolean(said && (said.approved || rewriteOf(said)?.status === 'applied'));
 }
 
 /** Whether Plan is next and waits only for the story to be approved. */
@@ -818,7 +827,7 @@ export interface AssignmentsApi {
   get(id: string): Promise<AssignmentRecord>;
   assign(request: AssignRequest): Promise<Assignment>;
   /** Starts an assignment waiting for Start, with an adapter when it has none, and the sandbox consent where its step needs one. */
-  start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment>;
+  start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string, storyApproved?: boolean): Promise<Assignment>;
   /** What Toil UI finds before a run of this step on this item would start (#697). Absent where nothing checks. */
   /** `except` is the run being started, which is not "another agent" on its own item. */
   findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'then'>, except?: string): Promise<Finding[]>;
@@ -836,7 +845,8 @@ export interface AssignmentsApi {
   /** Keeps a plan that couldn't go where the toil project keeps plans privately instead: only on this press. */
   keepPlan?(id: string): Promise<Assignment>;
   /** Commits what the agent changed in the task's worktree, as the diff shows it. */
-  commit?(id: string): Promise<Assignment>;
+  /** `message` is what the card showed it would say: refused where that has changed since. */
+  commit?(id: string, message?: string): Promise<Assignment>;
   /** Pushes the task's branch to the remote the card shows. */
   push?(id: string): Promise<Assignment>;
   /** Saves a toil project's agent settings: the sandbox in Toil UI, the rest in the toil project through toil. */
@@ -888,16 +898,18 @@ export const commitMessage = (item: Pick<WorkItem, 'id' | 'title' | 'url' | 'sou
  */
 export function evidenceOf(runs: readonly Assignment[]): string[] {
   const newest = [...runs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const built = newest.find((a) => a.mode === 'implement' && a.branch);
+  // One that worked in the folder and then failed may have left its change there, so it counts as the build.
+  const built = newest.find((a) => a.mode === 'implement' && (a.branch || a.worktree));
   if (!built) return [];
-  const approval = newest.find((a) => a.approved && a.createdAt <= built.createdAt)?.approved;
-  const checked = newest.find((a) => a.mode === 'verify' && a.createdAt > built.createdAt && a.summary);
+  const approval = runs.flatMap((a) => a.approved ?? []).filter((a) => a.at <= (built.startedAt ?? built.createdAt)).sort((a, b) => b.at.localeCompare(a.at))[0];
+  // By when Verify said it, so a build started again since, or a Verify that failed on its second go, isn't vouched for by the first.
+  const checked = built.endedAt ? newest.find((a) => a.mode === 'verify' && a.state !== 'failed' && a.summary && a.summary.at >= built.endedAt!) : undefined;
   const s = built.standards;
   return [
     ...(approval ? [`Story-Approved: ${approval.at} (${approval.how === 'read' ? 'by a person' : 'by a person, before it was written'})`] : []),
     ...(s ? [`Story-Rules: ${s.rules} checked, none missed${s.unsure.length ? `, ${s.unsure.length} unclear` : ''}`] : []),
     ...(built.adapter ? [`Built-By: ${ADAPTER_NAME[built.adapter]} (AI agent), run ${built.id}`] : []),
-    checked ? `Verified: ${{ done: 'passed', partial: 'in part', blocked: 'could not be verified' }[checked.summary!.outcome]}, run ${checked.id}` : 'Verified: not run',
+    checked ? `Verified: ${{ done: 'passed', partial: 'in part', blocked: 'could not be verified' }[checked.summary!.outcome]}, run ${checked.id}` : 'Verified: not since the last build',
   ];
 }
 

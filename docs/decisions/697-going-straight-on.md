@@ -38,6 +38,18 @@ What the agent decided by default:
   outlives the laptop the run was on, and it is where a reviewer or an auditor looks. The approving
   account is kept with the run on the computer, not in the message: the commit's author already
   names the person, and an account name is nobody else's business.
+- **Both checks are made as the agent is about to start** (`gate` in `queue.ts`), not only where a
+  start is asked for. A review found that renewing, retrying, or messaging a finished run went round
+  them. One place every run passes through can't be forgotten by the next way in. An answer to a
+  run's own question is exempt: that run was already let in.
+- **An approval is recorded, never inferred.** A later step having run no longer counts as one, so a
+  Plan or Implement from before this change asks once.
+- **A rewrite's check holds only for the rule text it read** (`ruleRev`). A reworded rule is judged again.
+- **"Verified" is about the last build only,** by when each ended, and the commit is refused when its
+  message differs from the one the card showed.
+- **Known limit: editing the story in the tracker after approval doesn't take the approval back.** A
+  tracker hands text back formatted differently from how it was sent, so comparing the two would
+  report edits nobody made. The rules are judged again on an edited story; the approval is not.
 - **Left for a change of its own:** a policy file a company's administrator owns, which a developer
   could tighten and never loosen. Every setting here is still the person's own. It would change
   configuration precedence, so it is the maintainer's to decide.

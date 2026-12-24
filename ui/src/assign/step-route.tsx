@@ -13,6 +13,7 @@
 
 import { ToggleButton } from 'react-aria-components';
 import { InfoTip } from '../components/help.tsx';
+import { CheckIcon } from '../components/icons.tsx';
 import { ExternalLink } from '../components/external-link.tsx';
 import { ThemeArt } from '../components/picture-choice.tsx';
 import { HELP, helpHref } from '../help.ts';
@@ -65,6 +66,7 @@ export function StepRoute({ from, goOn, onChange, toilProject, remembers, off = 
         </InfoTip>
         {/* One press for "just do it": every switch at once, and back. */}
         <ToggleButton className="btn btn--sm route__all" isSelected={all} isDisabled={disabled || joins.some((j) => off[j] !== undefined)} onChange={(v) => onChange({ ...goOn, ...Object.fromEntries(joins.map((j) => [j, v])) })} data-route-all="">
+          {all && <CheckIcon size={14} />}
           Go all the way
         </ToggleButton>
       </div>

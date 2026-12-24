@@ -318,7 +318,8 @@ export class StandardsService implements RulesBackend {
       }
       const read = readJudgement(parsed, batch, rules, answer.by, this.now());
       if (!read.verdicts.length) throw new StandardsRefusal(`Your AI agent's answer couldn't be read, so the rewrite wasn't checked. ${read.notes.join(' ')}`.trim(), 'Press Judge it again; if it keeps failing, try another agent under Settings, AI agent.', 502);
-      return { rules: rules.length, verdicts: read.verdicts.map(({ item: _, ...v }) => v), by: answer.by, at: this.now(), notes: read.notes };
+      const revOf = new Map(rules.map((r) => [`${r.standard}/${r.rule}`, ruleRevision(r)]));
+      return { rules: rules.length, verdicts: read.verdicts.map(({ item: _, ...v }) => ({ ...v, ruleRev: revOf.get(`${v.standard}/${v.rule}`)! })), by: answer.by, at: this.now(), notes: read.notes };
     } catch (e) {
       if (controller.signal.reason === 'time') throw new StandardsRefusal(`The check stopped at the time limit of ${Math.round(limit / 60_000)} minutes.`, 'Press Judge it again, or raise the limit under Limits in the AI agents panel.', 504);
       throw e;

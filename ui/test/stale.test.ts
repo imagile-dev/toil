@@ -265,7 +265,8 @@ describe("an assignment's staleness and renewal", () => {
     // A step that runs commands waits for its own Start, where the person says yes to the sandbox for that run (#697).
     expect(fresh).toMatchObject({ item: 'corp-jira:PAY-101', mode: 'implement', adapter: 'codex', repo: 'payments-core', renews: 'sample-failed-0000004', state: 'queued', waiting: 'start' });
     await expect(q.start(fresh.id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('needs your yes') });
-    await q.start(fresh.id, undefined, true);
+    await expect(q.start(fresh.id, undefined, true)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("isn't approved") });
+    await q.start(fresh.id, undefined, true, undefined, true);
     expect(fresh.history).toContain('It ended failed: Stopped at the time limit of 20 minutes');
     const old = await q.read('sample-failed-0000004');
     expect(old).toMatchObject({ renewedBy: fresh.id, stale: null, state: 'failed' });

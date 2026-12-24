@@ -100,7 +100,7 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
     }
     case 'POST assignments/start': {
       const body = await h.readJson(req);
-      h.json(res, 200, await queue.start(idOf(body), body.adapter === undefined ? undefined : (body.adapter as AssignAdapter), body.consent === true, typeof body.repo === 'string' ? body.repo : undefined));
+      h.json(res, 200, await queue.start(idOf(body), body.adapter === undefined ? undefined : (body.adapter as AssignAdapter), body.consent === true, typeof body.repo === 'string' ? body.repo : undefined, body.storyApproved === true));
       return true;
     }
     case 'POST assignments/findings':
@@ -130,9 +130,11 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
     case 'POST assignments/keep-plan':
       h.json(res, 200, await queue.keepPlan(idOf(await h.readJson(req))));
       return true;
-    case 'POST assignments/commit':
-      h.json(res, 200, await queue.commit(idOf(await h.readJson(req))));
+    case 'POST assignments/commit': {
+      const body = await h.readJson(req);
+      h.json(res, 200, await queue.commit(idOf(body), typeof body.message === 'string' ? body.message : undefined));
       return true;
+    }
     case 'POST assignments/push':
       h.json(res, 200, await queue.push(idOf(await h.readJson(req))));
       return true;

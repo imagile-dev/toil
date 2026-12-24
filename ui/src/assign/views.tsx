@@ -77,16 +77,8 @@ export function usageText(a: Pick<Assignment, 'usage'>): string {
 }
 
 /** The consent's sentences each start with a few words and a picture. The words are never safer than the sentence under them. */
-const SANDBOX_HEADS: ReadonlyArray<{ art: Reach; head: string }> = [
-  { art: 'commands', head: 'Runs commands on this computer' },
-  { art: 'folder', head: 'Changes files only in its own folders' },
-  { art: 'network', head: 'Can use the internet and your network' },
-];
-const BARE_HEADS: typeof SANDBOX_HEADS = [
-  { art: 'commands', head: 'Runs commands on this computer' },
-  { art: 'everything', head: 'Its commands can change anything you can' },
-  { art: 'network', head: 'Can use the internet and your network' },
-];
+const SANDBOX_ART: readonly Reach[] = ['commands', 'folder', 'network'];
+const BARE_ART: readonly Reach[] = ['commands', 'everything', 'network'];
 
 /** The findings of one step on one item, read when the form shows that step: null while reading, and `error` when the check itself failed. */
 function useFindings(item: string, mode: AssignMode, repo: string | null, start: Assignment | undefined, then: readonly Step[] = []): { findings: Finding[] | null; error: string | null; checked: boolean; /** Reads them again: after a Clone, the finding that asked for it should be gone. */ again: () => void } {
@@ -122,7 +114,7 @@ export interface CloneOffer {
 }
 
 /** What Toil UI found before the start (#697): what stops the run first, each with what settles it. */
-export function Findings({ findings, headId, onPlanFirst, clone }: { findings: readonly Finding[]; /** Given, the box is headed by how many there are, under this id. */ headId?: string; onPlanFirst?: (() => void) | undefined; /** Given before a start, where a missing copy can be cloned on a press. */ clone?: CloneOffer | undefined }) {
+export function Findings({ findings, headId, folds = false, onPlanFirst, clone }: { /** Folded to its count, where something else has to be settled first; never while one of them stops the start. */ folds?: boolean; findings: readonly Finding[]; /** Given, the box is headed by how many there are, under this id. */ headId?: string; onPlanFirst?: (() => void) | undefined; /** Given before a start, where a missing copy can be cloned on a press. */ clone?: CloneOffer | undefined }) {
   const ordered = [...findings].sort((a, b) => Number(b.level === 'stop') - Number(a.level === 'stop'));
   const list = (
     <ul className="assign-findings" data-findings="">
@@ -156,9 +148,20 @@ export function Findings({ findings, headId, onPlanFirst, clone }: { findings: r
     </ul>
   );
   if (!headId) return list;
+  const count = findings.length === 1 ? '1 thing to know' : `${findings.length} things to know`;
+  if (folds && !findings.some((f) => f.level === 'stop'))
+    return (
+      <details className="assign-run" data-findings-folded="">
+        <summary id={headId}>
+          <SummaryChevron />
+          {count}
+        </summary>
+        <DisclosureBody>{list}</DisclosureBody>
+      </details>
+    );
   return (
     <div className="assign-things">
-      <h3 id={headId}>{findings.length === 1 ? '1 thing to know' : `${findings.length} things to know`}</h3>
+      <h3 id={headId}>{count}</h3>
       {list}
     </div>
   );
@@ -375,7 +378,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
   const codeOff = code ? ((choice && blocked(choice) ? choice.implement : null) ?? (list.repos.length ? null : `${toilProject.name} lists no repository Toil UI can copy, so there is no code to work in. Add one under Settings, Toil projects.`)) : null;
   const waiting = Boolean(api?.findings) && !checked && !findingsError;
   // Nobody has agreed to this story yet, so the press that plans or builds it does, and says so (the queue refuses it otherwise).
-  const approvesNow = !start && (mode === 'plan' || mode === 'implement') && !storyApproved(list.assignments.filter((a) => a.item === item.id));
+  const approvesNow = (mode === 'plan' || mode === 'implement') && !storyApproved(list.assignments.filter((a) => a.item === item.id));
   // A story that misses a ticket rule isn't planned or built (the queue holds it to that): known misses are said here, with the press that fixes them.
   const missed = !start && (mode === 'plan' || mode === 'implement') && rules?.reading.state === 'read' ? (rules.reading.byItem.get(item.id) ?? []).filter((v) => v.verdict === 'missed') : [];
   const canSend = Boolean(api && !missed.length && !api.disabled && adapter !== null && !choice?.problem && !codeOff && !sandboxOff && !stopped && !waiting && !busy && (!code || workIn !== null));
@@ -388,11 +391,14 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
       <p>
         <strong>{key} needs more detail before anyone {mode === 'plan' ? 'plans' : 'builds'} it.</strong> It misses {missed.length === 1 ? 'a ticket rule' : `${missed.length} ticket rules`}: {missed.map((v) => `“${v.name}”`).join(', ')}.
       </p>
-      <Button className="btn btn--sm" onPress={() => (setAsking(false), setMode('refine'), setPickStep(false), setProblem(null))} data-rules-refine="">
-        <AgentMark />
-        {modeInfo('refine', plain.on).label} it to add that
-      </Button>
     </div>
+  );
+  // The way on from there, in Start's place: a Start that can't be pressed is no use to anyone.
+  const refineIt = missed.length > 0 && (
+    <Button className="btn btn--accent" onPress={() => (setAsking(false), setSkipped(false), setMode('refine'), setPickStep(false), setProblem(null))} data-rules-refine="">
+      <AgentMark />
+      {modeInfo('refine', plain.on).label} it to add that
+    </Button>
   );
   const folder = folderOf(list, item.id, code ? workIn : null, start);
   const branch = branchOf(list, item.id, code ? workIn : null, start);
@@ -443,7 +449,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         }
       }
       const a = start
-        ? await api.start(start.id, adapter, code ? true : undefined, code && workIn ? workIn : undefined)
+        ? await api.start(start.id, adapter, code ? true : undefined, code && workIn ? workIn : undefined, approvesNow || undefined)
         : await api.assign({ toilProject: toilProject.name, item: item.id, mode: first, adapter, ...(code && workIn ? { repo: workIn } : {}), ...(code || auto ? { consent: true } : {}), ...(approvesNow || (first === 'plan' && mode === 'refine') ? { storyApproved: true } : {}), ...(first === 'refine' ? { then, ...(auto ? { autoApprove: true } : {}) } : next(first).length ? { then: next(first) } : {}) });
       const forgot = start ? null : await remember();
       if (queuedPlan && dropPlan) {
@@ -486,7 +492,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           Toil UI couldn't finish its check before the start: {findingsError} It checks again when you press Start, and stops if something is in the way.
         </p>
       )}
-      {shown.length > 0 && <Findings findings={shown} headId="assign-found" clone={clone} {...(!start && mode === 'implement' ? { onPlanFirst: () => (setMode('plan'), setAsking(false), setSkipped(false)) } : {})} />}
+      {shown.length > 0 && <Findings findings={shown} headId="assign-found" folds={missed.length > 0} clone={clone} {...(!start && mode === 'implement' ? { onPlanFirst: () => (setMode('plan'), setAsking(false), setSkipped(false)) } : {})} />}
       {cloneSaid && (
         <p className={cloneSaid.ok ? 'note' : 'failure'} role={cloneSaid.ok ? 'status' : 'alert'} data-clone-said="">
           {cloneSaid.text}
@@ -569,6 +575,26 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           )}
         </div>
         {route}
+        {!missed.length && (
+          <section className="assign-covers" aria-labelledby="assign-covers" data-consent-covers="">
+            <h3 id="assign-covers">Pressing Start covers</h3>
+            <ul>
+              {/* What it writes outside this computer comes first: nobody is shown it before it happens. */}
+              {auto && <li>Writing the refined story to {tracker} without showing you first.</li>}
+              {approvesNow && <li data-approves-story="">Your approval of the story as it stands in {tracker}.</li>}
+              <li>
+                {then.length === 0 ? 'This run only.' : approves ? `${stepsNamed([mode, ...then], word)}. It stops once, for you to approve the story.` : `${stepsNamed([mode, ...then], word)}, with nobody asking again between them.`}
+              </li>
+              {then.includes('verify') && (
+                <>
+                  <li>Going back to {word('implement')} if {word('verify')} finds a problem, at most twice.</li>
+                  <li>Committing the change on its own branch once {word('verify')} passes.</li>
+                </>
+              )}
+            </ul>
+            <p className="note">{then.includes('verify') ? 'Pushing it and opening the code review wait for you.' : 'Committing and pushing what it builds each wait for a press of their own.'}</p>
+          </section>
+        )}
         {skipped && (waiting ? <p className="note">Checking…</p> : (shown.length > 0 || findingsError || cloneSaid) && <section className="assign-found" {...foundName}>{found}</section>)}
         {sandboxOff && (
           <p className="failure" data-sandbox-off="">
@@ -586,18 +612,15 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           </p>
         )}
         <ul className="assign-consent" aria-label="What the agent can and cannot reach">
-          {(bareRun ? BARE_CONSENT : SANDBOX_CONSENT).map((line, i) => {
-            const { art, head } = (bareRun ? BARE_HEADS : SANDBOX_HEADS)[i]!;
-            return (
-              <li key={line}>
-                <ReachArt kind={art} />
-                <div>
-                  <strong>{head}</strong>
-                  <p>{line}</p>
-                </div>
-              </li>
-            );
-          })}
+          {(bareRun ? BARE_CONSENT : SANDBOX_CONSENT).map(({ head, text }, i) => (
+            <li key={head}>
+              <ReachArt kind={(bareRun ? BARE_ART : SANDBOX_ART)[i]!} />
+              <div>
+                <strong>{head}</strong>
+                <p>{text}</p>
+              </div>
+            </li>
+          ))}
         </ul>
         <details className="assign-run" data-consent-where="">
           <summary>
@@ -616,24 +639,18 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
           </DisclosureBody>
         </details>
         {missedLine}
-        {!missed.length && approvesLine}
-        <p data-consent-covers="">
-          {then.length ? `Pressing Start covers ${stepsNamed([mode, ...then], word)}.` : 'Pressing Start covers this run only.'}
-          {approves && ' It stops for you to approve the story, and nobody asks again after that.'}
-          {auto && ` It writes the refined story to ${tracker} without showing you first, and nobody asks again between the steps.`}
-          {!approves && !auto && then.length > 0 && ' Nobody asks again between them.'}
-          {then.includes('verify') ? ` If Verify finds a problem it goes back to ${word('implement')} by itself, at most twice. Once it passes, the change is committed on its own branch. Pushing it and opening the code review wait for you.` : ' Committing and pushing what it builds each wait for a press of their own.'}
-        </p>
         {problem && (
           <p role="alert" className="failure">
             {problem}
           </p>
         )}
         <div className="assign-actions assign-actions--sticky">
-          <Button type="submit" className="btn btn--accent" isDisabled={!canSend} data-consent-start="">
-            <AgentMark />
-            {busy ? 'Starting…' : bareRun ? 'Start without limits' : 'Start'}
-          </Button>
+          {refineIt || (
+            <Button type="submit" className="btn btn--accent" isDisabled={!canSend} data-consent-start="">
+              <AgentMark />
+              {busy ? 'Starting…' : bareRun ? 'Start without limits' : 'Start'}
+            </Button>
+          )}
           {skipped ? (
             <Button className="btn" onPress={close} isDisabled={busy}>
               Cancel
@@ -836,7 +853,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
         </p>
       )}
       <div className="assign-actions assign-actions--sticky">
-        {code ? (
+        {refineIt || (code ? (
           // No agent starts on this press: it opens the screen that says what the run can reach, where the start is.
           <Button type="submit" className="btn btn--accent" isDisabled={!canSend} data-assign-next="">
             Continue
@@ -846,7 +863,7 @@ export function AssignForm({ item, list, start, mode: first, repo: firstRepo, di
             <AgentMark />
             {checking ? 'Checking…' : busy ? 'Sending…' : start || chosen ? 'Start' : 'Send to AI agent'}
           </Button>
-        )}
+        ))}
         <Button className="btn" onPress={close}>
           Cancel
         </Button>

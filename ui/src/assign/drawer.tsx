@@ -491,7 +491,8 @@ function Loaded({
   const rewrite = rewriteOf(a);
   const check = rewrite ? checkFor(a, rewrite.id) : null;
   const missedRules = missedRuleLines(check);
-  const unknowns = [...a.questions, ...missedRules];
+  // While the rewrite waits, its card says which rules it misses, above the buttons.
+  const unknowns = [...a.questions, ...(rewrite?.status === "pending" || rewrite?.status === "failed" ? [] : missedRules)];
   // Where the task's copy of the code is: one step in, under Run details, since the branch is what a person acts on.
   const folder = a.branch?.folder ?? a.worktree?.folder ?? null;
 
@@ -516,7 +517,9 @@ function Loaded({
           : "What it proposed";
   // What the approval sets going, said before it is pressed.
   const [firstNext, ...laterNext] = (a.then ?? []).map((m) => modeInfo(m, plain.on).label);
-  const approving = `Approving writes it to ${tracker}${firstNext ? ` and starts ${firstNext}` : ""}.${laterNext.length ? ` ${laterNext.join(" and ")} ${laterNext.length === 1 ? "follows" : "follow"} without asking again.` : firstNext ? "" : " Nothing else starts until you start it."}`;
+  // Approving a story that misses a rule writes it, but the step after it is held until the rules are met: said before the press.
+  const short = story && storyWaits(a) && missedRules.length > 0;
+  const approving = short && firstNext ? `Approving writes it to ${tracker}. ${firstNext} waits until it meets every ticket rule.` : `Approving writes it to ${tracker}${firstNext ? ` and starts ${firstNext}` : ""}.${laterNext.length ? ` ${laterNext.join(" and ")} ${laterNext.length === 1 ? "follows" : "follow"} without asking again.` : firstNext ? "" : " Nothing else starts until you start it."}`;
   const proposals = a.proposals.length > 0 && (
     <section className="proposals" aria-labelledby="assign-proposals">
       <h3 id="assign-proposals">{proposalsHeading}</h3>
@@ -579,9 +582,8 @@ function Loaded({
                 <CheckAgain a={a} />
               ) : null
             }
-            after={
-              <>
-                {p.id === rewrite?.id && (
+            before={
+              p.id === rewrite?.id && (
                   <>
                     <Outcome said={said} at="rules-check" />
                     <RulesCheckLine
@@ -589,6 +591,7 @@ function Loaded({
                       check={check}
                       toilProject={a.toilProject}
                       busy={busy}
+                      onRefine={short ? () => setNext("refine") : undefined}
                       onCheck={
                         api.checkRules
                           ? () =>
@@ -601,7 +604,10 @@ function Loaded({
                       }
                     />
                   </>
-                )}
+              )
+            }
+            after={
+              <>
                 {p.id === a.proposals[0]!.id && writesPlan(a) && !inRun ? (
                   <PlanLine a={a} />
                 ) : null}
@@ -1086,7 +1092,7 @@ function Loaded({
                       "commit",
                       (after) =>
                         `Committed on ${after.branch?.name ?? a.branch!.name}.${sample}`,
-                      () => api.commit!(a.id),
+                      () => api.commit!(a.id, item ? commitMessage(item, a.evidence) : undefined),
                     ),
                 }
               : {})}

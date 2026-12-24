@@ -233,7 +233,8 @@ export function fixtureStandards(execute: Execute = fixtureExecute().execute, o:
       const { verdicts, notes } = readJudgement(rules.map((r) => ({ item: item.id, standard: r.standard, rule: r.rule, ...scriptedVerdict(item, text, r) })), [{ id: item.id, evidence: itemEvidence(item, field) }], rules, SAMPLE_JUDGE, now());
       // Kept by the text it judged, so it still holds if this rewrite is applied word for word (fixtures/sample-writes.ts).
       keepRewriteVerdicts(tp, item.id, itemRevision(text), verdicts.map(({ item: _, ...v }) => v));
-      return { rules: rules.length, verdicts: verdicts.map(({ item: _, ...v }) => v), by: SAMPLE_JUDGE, at: now(), notes };
+      const revs = new Map(l.standards.flatMap((s) => s.rules.map((r) => [`${s.name}/${r.id}`, ruleRevision(r)])));
+      return { rules: rules.length, verdicts: verdicts.map(({ item: _, ...v }) => ({ ...v, ruleRev: revs.get(`${v.standard}/${v.rule}`)! })), by: SAMPLE_JUDGE, at: now(), notes };
     },
   };
 }

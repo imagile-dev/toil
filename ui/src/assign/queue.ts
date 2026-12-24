@@ -42,6 +42,7 @@ import {
   ADAPTER_NAME,
   awaitsApproval,
   storyApproved,
+  commitMessage,
   evidenceOf,
   type Approval,
   rulesCheckTally,
@@ -386,9 +387,18 @@ export class AssignmentQueue {
   }
 
   /** An assignment without its transcript, with how long it has run by the queue's own clock. */
+  /** What a run's change rests on, worked out as it is read, so the card and the commit say the same. */
+  private restsOn(r: AssignmentRecord): Pick<Assignment, 'evidence'> {
+    const evidence = r.branch ? evidenceOf(this.runsOf(r.toilProject, r.item)) : [];
+    return evidence.length ? { evidence } : {};
+  }
+
+  private runsOf(toilProject: string, item: string): AssignmentRecord[] {
+    return [...this.records.values()].filter((x) => x.toilProject === toilProject && x.item === item);
+  }
+
   private summary(r: AssignmentRecord): Assignment {
-    const evidence = r.branch ? evidenceOf([...this.records.values()].filter((x) => x.toilProject === r.toilProject && x.item === r.item)) : [];
-    return { ...strip(r), ranMs: runMs(r, this.o.now()), ...(evidence.length ? { evidence } : {}) };
+    return { ...strip(r), ranMs: runMs(r, this.o.now()), ...this.restsOn(r) };
   }
 
   /** Starts whatever the limits now allow: after the settings change. */
@@ -536,7 +546,8 @@ export class AssignmentQueue {
     const made = x.state === 'needs-you' || (x.changing !== undefined && x.changing !== null && x.changing.from !== 'failed');
     const previous = x.state;
     x.changing = null;
-    delete x.then;
+    // The yes it was started on goes with it: a story nobody will read isn't approved by a check that comes back later.
+    this.noFurther(x);
     x.waiting = null;
     x.endedAt ??= this.o.now();
     x.stop = made ? null : { reason: 'cancelled', message: why, fix: null };
@@ -577,7 +588,7 @@ export class AssignmentQueue {
   get(id: string): AssignmentRecord {
     const r = this.records.get(id);
     if (!r) throw new AssignError(`There is no agent run ${id}.`, 'Open the AI agents panel on the Toil project to see its runs.', 404);
-    return { ...structuredClone(r), ranMs: runMs(r, this.o.now()) };
+    return { ...structuredClone(r), ranMs: runMs(r, this.o.now()), ...this.restsOn(r) };
   }
 
   /** One assignment with its transcript, checked for staleness (#305): what the board's drawer reads. */
@@ -651,7 +662,7 @@ export class AssignmentQueue {
     const findings = await this.ready(req.toilProject, item, req.mode, repo, req.consent === true, undefined, then, req.adapter);
     this.folderFree({ id: '', toilProject: req.toilProject, item: item.id, mode: req.mode }, 'start this step');
     // Nothing is planned or built from a story nobody agreed to: one approved before, or by this press, which said so.
-    const approves = (req.mode === 'plan' || req.mode === 'implement') && !storyApproved([...this.records.values()].filter((x) => x.toilProject === req.toilProject && x.item === item.id));
+    const approves = (req.mode === 'plan' || req.mode === 'implement') && !storyApproved(this.runsOf(req.toilProject, item.id));
     if (approves && req.storyApproved !== true) throw new AssignError(`The story of ${item.source.key} isn't approved yet, so ${stepWord(req.mode)} can't start.`, 'Refine it and approve what comes back, or start it from the board, where the press approves the story as it stands.', 409);
     const record = this.create({ toilProject: req.toilProject, item, mode: req.mode, adapter: req.adapter, waiting: 'slot', repo, ...(rules ? { rules } : {}), findings, ...(approves ? { approved: this.approval('read') } : {}), ...(code || covers.length ? { consent: { at: this.o.now(), ...(covers.length ? { covers } : {}) } } : {}), ...(then.length ? { then } : {}) });
     this.supersede(this.records.get(record.id)!);
@@ -679,7 +690,7 @@ export class AssignmentQueue {
     const stop = findings.find((f) => f.level === 'stop');
     if (stop) throw new AssignError(stop.text, stop.fix ?? 'Settle it, then start the step again.', 409);
     if (worksInCode(mode) && !consent) await this.allowed(toilProject, mode, false, null);
-    return mode === 'plan' || mode === 'implement' ? [...findings, ...(await this.standards(toilProject, item, mode))] : findings;
+    return mode === 'plan' || mode === 'implement' ? [...findings, ...(await this.standards(toilProject, item, mode)).findings] : findings;
   }
 
   /**
@@ -687,8 +698,8 @@ export class AssignmentQueue {
    * 2026-12-23), whoever or whatever starts it. A rule the AI agent couldn't tell about is said and doesn't stop it: no
    * edit to the story could be sure to settle it, and a gate nobody can open is only a wall with a sign on it.
    */
-  private async standards(toilProject: string, item: WorkItem, mode: AssignMode): Promise<Finding[]> {
-    if (!this.o.rulesHeld) return [];
+  private async standards(toilProject: string, item: WorkItem, mode: AssignMode): Promise<{ findings: Finding[]; stood?: NonNullable<Assignment['standards']> }> {
+    if (!this.o.rulesHeld) return { findings: [] };
     const key = item.source.key;
     let held: RulesHeld;
     try {
@@ -699,16 +710,10 @@ export class AssignmentQueue {
     }
     const names = (v: readonly RuleVerdict[]) => v.map((x) => `"${x.name}"`).join(', ');
     if (held.missed.length) throw new AssignError(`${key} doesn't meet ${held.missed.length === 1 ? 'a ticket rule' : `${held.missed.length} ticket rules`} yet, so ${stepWord(mode)} can't start: ${names(held.missed)}.`, `Refine it: ${stepWord('refine')} asks for what is missing and writes it in.`, 409);
-    if (held.rules) this.stood.set(`${toilProject}\n${item.id}`, { rules: held.rules, unsure: held.unsure.map((v) => v.name), at: this.o.now() });
-    else this.stood.delete(`${toilProject}\n${item.id}`);
-    return held.unsure.length ? [{ kind: 'rules', level: 'warn', text: `It isn't clear whether ${key} meets ${names(held.unsure)}.`, items: [item.id] }] : [];
-  }
-
-  /** How each item stood as it last passed the gate, for the run that starts on it. */
-  private readonly stood = new Map<string, NonNullable<Assignment['standards']>>();
-  private stoodAt(toilProject: string, item: string): Pick<Assignment, 'standards'> {
-    const s = this.stood.get(`${toilProject}\n${item}`);
-    return s ? { standards: s } : {};
+    return {
+      findings: held.unsure.length ? [{ kind: 'rules', level: 'warn', text: `It isn't clear whether ${key} meets ${names(held.unsure)}.`, items: [item.id] }] : [],
+      ...(held.rules ? { stood: { rules: held.rules, unsure: held.unsure.map((v) => v.name), at: this.o.now() } } : {}),
+    };
   }
 
   /**
@@ -810,7 +815,8 @@ export class AssignmentQueue {
     if (r.approved || r.state === 'queued' || r.state === 'working' || !r.consent?.covers?.includes('story')) return;
     if (!why) {
       try {
-        await this.approve(r.id);
+        this.unread.add(r.id);
+        await this.approve(r.id).finally(() => this.unread.delete(r.id));
         if (!r.approved) why = rewriteOf(r)?.outcome?.message ?? 'The story could not be written.';
       } catch (e) {
         why = e instanceof AssignError ? `${e.message} ${e.fix}` : e instanceof Error ? e.message : String(e);
@@ -835,7 +841,8 @@ export class AssignmentQueue {
       this.usable(r.adapter!, 'implement');
       const item = this.item(r.toilProject, r.item);
       const findings = await this.ready(r.toilProject, item, 'implement', r.repo, true, r.id, undefined, r.adapter);
-      if (r.state === 'queued' || r.state === 'working') return;
+      // Asked for a change, or closed, while that was checked: the person got there first, and closing took the yes away.
+      if (r.state === 'queued' || r.state === 'working' || !r.consent?.covers?.includes('rebuild')) return;
       this.folderFree({ id: r.id, toilProject: r.toilProject, item: r.item, mode: 'implement' }, 'start this step');
       const next = this.create({ toilProject: r.toilProject, item, mode: 'implement', adapter: r.adapter, waiting: 'slot', repo: r.repo, findings, follows: r.id, round, consent: r.consent!, then: ['verify'] });
       this.note(r, 'note', `Sent what it found back to ${stepWord('implement')}, ${next.id} (${round} of at most ${MAX_REBUILDS}).`);
@@ -881,7 +888,7 @@ export class AssignmentQueue {
   }
 
   /** Starts an assignment that waits for this: a renewed step that runs code, which needs its own yes to the sandbox. */
-  async start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment> {
+  async start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string, approves = false): Promise<Assignment> {
     const r = this.mutable(id);
     if (r.state !== 'queued' || r.waiting !== 'start') throw new AssignError(`Run ${id} isn't waiting for Start: it is ${r.state}.`, 'Only a renewed run of a step that runs code waits for a person to start it.', 409);
     const chosen = adapter ?? r.adapter;
@@ -892,6 +899,9 @@ export class AssignmentQueue {
     r.repo = await this.repoOf(r.toilProject, r.mode, r.repo ?? repo, Boolean(r.rules?.length));
     r.findings = await this.ready(r.toilProject, this.item(r.toilProject, r.item), r.mode, r.repo, consent === true, r.id, r.then, chosen);
     this.folderFree(r, 'press Start again');
+    // The Start form says so where nobody has approved the story yet, as a first start's does.
+    if (approves && r.mode === 'implement' && !storyApproved(this.runsOf(r.toilProject, r.item))) r.approved = this.approval('read');
+    this.agreed(r);
     if (worksInCode(r.mode)) r.consent = { at: this.o.now() };
     r.adapter = chosen;
     r.waiting = 'slot';
@@ -1098,8 +1108,10 @@ export class AssignmentQueue {
   }
 
   /** Commits what the agent changed in the task's worktree, exactly as the diff shows it: on a person's press (#697), or their yes at the start (`commitForThem`). */
-  async commit(id: string): Promise<Assignment> {
-    return this.commitChange(this.idle(id, 'commit'), 'A person committed the change');
+  async commit(id: string, message?: string): Promise<Assignment> {
+    const r = this.idle(id, 'commit');
+    if (message !== undefined && message !== commitMessage(this.item(r.toilProject, r.item), this.restsOn(r).evidence)) throw new AssignError('What the commit would say has changed since the card showed it.', 'Read the message on the card again, then press Commit.', 409);
+    return this.commitChange(r, 'A person committed the change');
   }
 
   private async commitChange(r: AssignmentRecord, who: string): Promise<Assignment> {
@@ -1271,13 +1283,16 @@ export class AssignmentQueue {
     return this.summary(r);
   }
 
+  /** The stories being approved now on a yes given before anyone could read them. */
+  private readonly unread = new Set<string>();
+
   private approval(how: Approval['how']): Approval {
     const by = this.o.person?.();
     return { at: this.o.now(), ...(by ? { by } : {}), how };
   }
 
   private approved(r: AssignmentRecord) {
-    const auto = r.consent?.covers?.includes('story') === true;
+    const auto = this.unread.has(r.id);
     r.approved = this.approval(auto ? 'ahead' : 'read');
     if (r.held?.step === 'plan') r.held = null;
     this.note(r, 'note', auto ? `Story approved on the yes ${r.approved.by ?? 'a person'} gave at the start: ready to plan.` : `Story approved by ${r.approved.by ?? 'a person'}: ready to plan.`);
@@ -1516,7 +1531,6 @@ export class AssignmentQueue {
       ...(o.follows ? { follows: o.follows } : {}),
       ...(o.round ? { round: o.round } : {}),
       ...(o.approved ? { approved: o.approved } : {}),
-      ...(o.mode === 'plan' || o.mode === 'implement' ? this.stoodAt(o.toilProject, o.item.id) : {}),
       transcript: [],
     };
     const who = o.renews
@@ -1635,6 +1649,27 @@ export class AssignmentQueue {
     }
   }
 
+  /** Refuses a Plan or an Implement whose story nobody has approved, or whose newest Refine waits to be. */
+  private agreed(r: AssignmentRecord) {
+    if ((r.mode !== 'plan' && r.mode !== 'implement') || storyApproved(this.runsOf(r.toilProject, r.item))) return;
+    throw new AssignError(`The story of ${this.item(r.toilProject, r.item).source.key} isn't approved, so ${stepWord(r.mode)} can't start.`, 'Refine it and approve what comes back, or start this step again from the board, where the press approves the story as it stands.', 409);
+  }
+
+  /**
+   * The two things every Plan and Implement has behind it, asked as its agent is about to start: an approved story, and
+   * the ticket rules met. Every way in ends here (a start, a renewal, a retry, a change, a run that waited its turn
+   * overnight), so no new one can forget to ask. An answer is the exception: that run was let in, and only stopped to talk.
+   */
+  private gate(r: AssignmentRecord, item: WorkItem, goesOn: boolean): Promise<void> | null {
+    if (goesOn || (r.mode !== 'plan' && r.mode !== 'implement')) return null;
+    this.agreed(r);
+    if (!this.o.rulesHeld) return null;
+    return this.standards(r.toilProject, item, r.mode).then(({ stood }) => {
+      if (stood) r.standards = stood;
+      else delete r.standards;
+    });
+  }
+
   private async run(r: AssignmentRecord) {
     const controller = new AbortController();
     this.running.set(r.id, controller);
@@ -1643,6 +1678,8 @@ export class AssignmentQueue {
     const clearTimer = this.o.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
     const timer = setTimer(() => controller.abort('time'), timeLimitMinutes * 60_000);
     const previous = r.state;
+    const goesOn = (r.answered?.at(-1)?.answer?.at ?? '') > (r.startedAt ?? '');
+    let began = false;
     r.state = 'working';
     r.waiting = null;
     r.startedAt = this.o.now();
@@ -1656,6 +1693,10 @@ export class AssignmentQueue {
     this.save(r, 'state', previous, 'Working.');
     try {
       const item = this.item(r.toilProject, r.item);
+      const gate = this.gate(r, item, goesOn);
+      if (gate) await gate;
+      if (controller.signal.aborted) throw controller.signal.reason;
+      began = true;
       // The synced items as the run starts: every proposal is based on these, never on a sync that lands while the agent works.
       const started = this.o.items(r.toilProject) ?? [];
       const result = await this.o.runner.run({
@@ -1732,7 +1773,7 @@ export class AssignmentQueue {
       if (r.changing && worksInCode(r.mode) && r.branch && this.o.branch) r.branch = (await this.o.branch(this.summary(r)).catch(() => null)) ?? r.branch;
       if (why instanceof Replaced) return this.replaced(r, why.why);
       this.missed(r);
-      this.halt(r, stop, true);
+      this.halt(r, stop, began);
     } finally {
       clearTimer(timer);
       // A message sent while it was going on may have started this same run again: the slot is that run's then.

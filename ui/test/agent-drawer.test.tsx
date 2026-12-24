@@ -624,7 +624,7 @@ describe('the assign form', () => {
     expect(asked).toEqual([]);
     // The screen took the form's place, so focus is on its heading, not on a button that is gone.
     await waitFor(() => expect(document.activeElement).toBe(within(consent).getByRole('heading', { level: 2, name: 'Before Codex starts' })));
-    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual([...SANDBOX_CONSENT]);
+    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual(SANDBOX_CONSENT.map((l) => l.text));
     // Each sentence has a picture and a few words above it, which leave out no reach the sentence has.
     expect([...consent.querySelectorAll('.assign-consent li strong')].map((h) => h.textContent)).toEqual(['Runs commands on this computer', 'Changes files only in its own folders', 'Can use the internet and your network']);
     expect(consent.querySelectorAll('.assign-consent li > svg[aria-hidden="true"]')).toHaveLength(3);
@@ -652,7 +652,7 @@ describe('the assign form', () => {
     await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
     await user.click(next);
     const consent = await waitFor(() => { const f = document.querySelector<HTMLElement>('form[data-consent]'); expect(f).not.toBeNull(); return f!; });
-    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual([...BARE_CONSENT]);
+    expect([...consent.querySelectorAll('.assign-consent li p')].map((p) => p.textContent)).toEqual(BARE_CONSENT.map((l) => l.text));
     // Its few words claim no hold that isn't there.
     expect([...consent.querySelectorAll('.assign-consent li strong')].map((h) => h.textContent)).toEqual(['Runs commands on this computer', 'Its commands can change anything you can', 'Can use the internet and your network']);
     const warning = consent.querySelector('[data-bare-warning]')!;

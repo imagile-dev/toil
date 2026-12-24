@@ -38,6 +38,8 @@ export interface RuleVerdict {
   quote: string | null;
   /** What Toil UI changed and why: a quote it couldn't find in the item turns the verdict into unsure, and this says so. Null otherwise. */
   note: string | null;
+  /** The rule's text as it was judged (`ruleRevision`), where this is a rewrite's own check: a reworded rule was not. */
+  ruleRev?: string;
   /** Which AI agent judged it, as its label reads ("Claude (sonnet)"). */
   by: string;
   /** When. */
@@ -142,7 +144,7 @@ export async function rulesHeld(api: { read(): Promise<RulesView>; judge(): Prom
   const reading = readingOf(await api.read());
   const rules = rulesOf(reading);
   if (!rules.length) return { rules: 0, missed: [], unsure: [] };
-  let verdicts = known && rules.every((r) => known.some((v) => v.standard === r.standard && v.rule === r.id)) ? known : null;
+  let verdicts = known && rules.every((r) => known.some((v) => v.standard === r.standard && v.rule === r.id && v.ruleRev === ruleRevision(r))) ? known : null;
   if (!verdicts) {
     let now = reading;
     let notes: string[] = [];
