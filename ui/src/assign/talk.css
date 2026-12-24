@@ -24,7 +24,7 @@
 /* However long the question, the way on is in view. */
 .talk-bubble .talk-foot { position: sticky; bottom: -0.75rem; z-index: 1; margin-bottom: -0.75rem; padding-block: 0.25rem 0.75rem; background: var(--raised); }
 /* So is it in the agent's panel, down to its edge. */
-.agent-drawer .talk-foot { position: sticky; bottom: -1rem; z-index: 1; margin: 0 -1.1rem -1rem; padding: 0.5rem 1.1rem 1rem; background: var(--raised); }
+.agent-drawer .talk-foot { position: sticky; bottom: -1rem; z-index: 1; margin: 0 0 -1rem; padding: 0.5rem 0 1rem; background: var(--raised); }
 .talk-foot .btn--quiet:first-child { margin-left: -0.5rem; }
 .talk-count { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .talk-foot .info-trigger { margin-left: -0.25rem; }

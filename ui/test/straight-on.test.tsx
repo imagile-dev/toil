@@ -291,8 +291,8 @@ describe('the switches, in the start dialog', () => {
     await user.click(await within(dialog).findByRole('radio', { name: /^Plan/ }));
     const route = within(dialog).getByRole('group', { name: 'When it stops for you' });
     expect(route.textContent).toContain('Stops for you after each step.');
-    await user.click(within(route).getByRole('button', { name: 'Go straight on from Plan to Implement' }));
-    await user.click(within(route).getByRole('button', { name: 'Go straight on from Implement to Verify' }));
+    await user.click(within(route).getByRole('button', { name: 'Waits for you, Plan to Implement' }));
+    await user.click(within(route).getByRole('button', { name: 'Waits for you, Implement to Verify' }));
     expect(route.textContent).toContain('Goes through to Verify without stopping.');
     // Nothing is kept until a run starts on it.
     expect(saved).toEqual([]);

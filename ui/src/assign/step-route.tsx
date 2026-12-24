@@ -62,7 +62,7 @@ export function StepRoute({ from, goOn, onChange, toilProject, remembers, off = 
           return (
             <li key={s} className="route__step" data-route-step={s} data-reached={reached.has(s) || undefined}>
               {before && (
-                <ToggleButton className="route__join" isSelected={on} isDisabled={disabled || off[before] !== undefined} onChange={(v) => onChange({ ...goOn, [before]: v })} aria-label={`Go straight on from ${name(before)} to ${name(s)}`} data-route-join={before}>
+                <ToggleButton className="route__join" isSelected={on} isDisabled={disabled || off[before] !== undefined} onChange={(v) => onChange({ ...goOn, [before]: v })} aria-label={`${on ? 'Straight on' : 'Waits for you'}, ${name(before)} to ${name(s)}`} data-route-join={before}>
                   <svg className="route__sign" viewBox="0 0 24 24" width={22} height={22} aria-hidden="true">
                     {on ? <path d="M4 12h15M13 6l6 6-6 6" /> : <path d="M9 6v12M15 6v12" />}
                   </svg>

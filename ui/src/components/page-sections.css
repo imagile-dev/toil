@@ -24,8 +24,8 @@
 }
 @media (max-width: 399px) {
   .toil-project-tabs-row:has(.page-sections__pick) { gap: 0.2rem; }
-  .toil-project-tabs-row:has(.page-sections__pick) .toil-project-tabs a { padding-inline: 0.4rem; }
+  .toil-project-tabs-row:has(.page-sections__pick) .toil-project-tabs a { padding-inline: 0.25rem; }
   .toil-project-tabs-row:has(.page-sections__pick) .toil-project-tabs ul { gap: 0; }
-  .page-sections__pick.btn { gap: 0.2rem; padding-inline: 0.5rem 0.35rem; }
+  .page-sections__pick.btn { gap: 0.2rem; padding-inline: 0.45rem 0.3rem; font-size: 0.8125rem; }
 }
 @media (pointer: coarse) { .segmented.page-sections { height: 52px; } .page-sections .btn.segmented__item { min-height: 44px; } .toil-project-tabs-row:has(> .page-sections-place > .page-sections) { align-items: center; } }

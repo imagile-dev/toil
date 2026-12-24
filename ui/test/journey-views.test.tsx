@@ -67,7 +67,7 @@ describe("the item page's strip", () => {
     const { part } = await strip();
     await userEvent.click(within(part).getByRole('button', { name: /^Refine with AI agent/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Refine PAY-107' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Go straight on from Refine to Plan' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Waits for you, Refine to Plan' }));
     const drop = await within(dialog).findByRole('checkbox', { name: 'Take the queued Plan off the queue' }, { timeout: 4000 });
     expect((drop as HTMLInputElement).checked).toBe(true);
     await userEvent.click(within(dialog).getByRole('button', { name: /^Start/ }));

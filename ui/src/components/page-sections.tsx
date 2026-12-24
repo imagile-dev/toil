@@ -34,18 +34,19 @@ const Count = ({ n }: { n: number | null | undefined }) => (n === null ? <Unread
 /** Whether the row is too narrow for the tabs and every section side by side. */
 function useFolded(place: HTMLElement | null | undefined, track: React.RefObject<HTMLElement | null>, key: string): boolean {
   const [folded, setFolded] = useState(false);
-  // How wide they are side by side, kept from the last time they were, and what they said then.
+  // How wide the tabs and the sections are side by side, kept from the last time they were, and what the sections said then.
+  // The tabs too: folded, they drop their counts, and measured then they would make the room that unfolds the row, which
+  // brings the counts back and folds it again, for ever.
   const needs = useRef<{ key: string; width: number } | null>(null);
   useLayoutEffect(() => {
     const row = place?.parentElement;
     if (!place || !row) return;
     if (needs.current?.key !== key && !track.current) return setFolded(false);
     const fit = () => {
-      if (track.current) needs.current = { key, width: track.current.scrollWidth };
+      if (track.current) needs.current = { key, width: track.current.scrollWidth + (row.querySelector<HTMLElement>('[data-tab-ink]')?.scrollWidth ?? 0) };
       // A row with no width isn't drawn yet, which says nothing about its room.
       if (!needs.current || !row.clientWidth) return;
-      const tabs = row.querySelector<HTMLElement>('[data-tab-ink]')?.scrollWidth ?? 0;
-      setFolded(tabs + needs.current.width + 16 > row.clientWidth);
+      setFolded(needs.current.width + 16 > row.clientWidth);
     };
     fit();
     if (typeof ResizeObserver !== 'function') return;
