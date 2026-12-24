@@ -18,6 +18,7 @@ release has been verified yet. The auto-merge and merge-queue commands need a re
 that has those features, and so do issue types, sub-issues and Projects (v2). A release
 without issue types just leaves `type` off each issue; one without sub-issues
 (`issue get --sub-issues`) or Projects (`project …`) gets `UNSUPPORTED`, saying so.
+`issue link` and `issue unlink` get `NOT_FOUND` there, which names it as one cause.
 
 ## Credential
 

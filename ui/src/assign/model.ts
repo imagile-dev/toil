@@ -591,10 +591,12 @@ export const storyWaits = (a: Pick<Assignment, 'item' | 'mode' | 'proposals'> & 
 /**
  * Whether the item's story is agreed, so it may be planned (the maintainer's call, 2026-12-23): the newest thing said
  * about it is a yes. That is a Refine somebody approved, or a later step whose start approved the story as it stood; a
- * newer Refine that nobody approved takes it back. A step having run is no yes. `runs` are the item's, in any order.
+ * newer Refine that nobody approved takes it back, one that was written again on a message included, so each counts from
+ * when it was said and not from when its card was made. A step having run is no yes. `runs` are the item's, in any order.
  */
 export function storyApproved(runs: readonly Assignment[]): boolean {
-  const said = runs.filter((a) => a.approved || (isStory(a) && a.state !== 'failed' && !a.rules?.length)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const at = (a: Assignment) => a.approved?.at ?? a.startedAt ?? a.createdAt;
+  const said = runs.filter((a) => a.approved || (isStory(a) && a.state !== 'failed' && !a.rules?.length)).sort((a, b) => at(b).localeCompare(at(a)))[0];
   return Boolean(said && (said.approved || rewriteOf(said)?.status === 'applied'));
 }
 
@@ -847,8 +849,7 @@ export interface AssignmentsApi {
   checkRules?(id: string): Promise<Assignment>;
   /** Keeps a plan that couldn't go where the toil project keeps plans privately instead: only on this press. */
   keepPlan?(id: string): Promise<Assignment>;
-  /** Commits what the agent changed in the task's worktree, as the diff shows it. */
-  /** `message` is what the card showed it would say: refused where that has changed since. */
+  /** Commits what the agent changed in the task's worktree, as the diff shows it. `message` is what the card showed it would say: refused where that has changed since. */
   commit?(id: string, message?: string): Promise<Assignment>;
   /** Pushes the task's branch to the remote the card shows. */
   push?(id: string): Promise<Assignment>;

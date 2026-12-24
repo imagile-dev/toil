@@ -9,7 +9,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { heldLine } from '../src/assign/card.ts';
-import { STEPS, goOnOf, straightOn, stepsNamed, type AssignMode, type AssignmentsApi, type GoOn, type TaskChange } from '../src/assign/model.ts';
+import { STEPS, goOnOf, straightOn, stepsNamed, storyApproved, type AssignMode, type AssignmentsApi, type GoOn, type TaskChange } from '../src/assign/model.ts';
 import { AssignmentQueue, type Keeper, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { routeWords } from '../src/assign/step-route.tsx';
 import { fixtureAssignments } from '../src/fixtures/assignments.ts';
@@ -103,6 +103,43 @@ describe('the queue, going straight on', () => {
     expect(h.applied).toEqual(['p1']);
     expect(h.queue.get(a.id).approved).toBeTruthy();
     expect(h.queue.all().filter((x) => x.mode === 'plan')).toMatchObject([{ state: 'working', follows: a.id }]);
+  });
+
+  it('reads the item back before the rules, the agent and its proposals take it, says when it could not, and a stop ends the wait', async () => {
+    let items = [{ ...ITEM, updated: '2026-01-01T00:00:00Z', title: 'Old' }];
+    const judged: string[] = [];
+    const h = harness({
+      items: () => items,
+      readBack: async () => ((items = [{ ...items[0]!, updated: '2026-01-31T00:00:00Z', title: 'As written' }]), true),
+      rulesHeld: async () => (judged.push(items[0]!.title), { rules: 0, missed: [], unsure: [] }),
+    });
+    const a = await h.start('plan');
+    await h.tick();
+    expect(h.runs[0]!.ctx.item.title).toBe('As written');
+    expect(judged.at(-1)).toBe('As written');
+    await h.end({ ...PLAN, proposals: [REWRITE] });
+    expect(h.queue.get(a.id).proposals[0]!.basedOn).toBe('2026-01-31T00:00:00Z');
+
+    const failed = harness({ readBack: async () => Promise.reject(new Error('503')) });
+    const b = await failed.start('investigate');
+    await failed.tick();
+    expect(failed.runs).toHaveLength(1);
+    expect(failed.queue.get(b.id).transcript.map((t) => t.title)).toContain("The item couldn't be read back after Toil UI changed it");
+
+    const slow = harness({ readBack: () => new Promise(() => undefined) });
+    const c = await slow.start('investigate');
+    await slow.tick();
+    slow.queue.cancel(c.id);
+    await slow.tick();
+    expect(slow.queue.get(c.id).stop?.reason).toBe('cancelled');
+    expect(slow.runs).toHaveLength(0);
+  });
+
+  it('a Refine written again after a later step was approved takes that approval back', () => {
+    const refine = { mode: 'refine', state: 'needs-you', item: ITEM.id, createdAt: '2026-12-23T08:00:00Z', startedAt: '2026-12-23T08:00:00Z', proposals: [] };
+    const plan = { mode: 'plan', state: 'done', item: ITEM.id, createdAt: '2026-12-23T09:00:00Z', approved: { at: '2026-12-23T09:00:00Z', how: 'read' }, proposals: [] };
+    expect(storyApproved([refine, plan] as never)).toBe(true);
+    expect(storyApproved([{ ...refine, startedAt: '2026-12-23T10:00:00Z' }, plan] as never)).toBe(false);
   });
 
   it('plans and builds nothing from a story nobody approved, whoever asks', async () => {

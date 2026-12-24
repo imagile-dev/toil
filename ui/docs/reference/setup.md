@@ -24,7 +24,7 @@ toil's beta commitment to stable commands, flags and output doesn't cover Toil U
 [the site's Toil UI page](https://imagile-dev.github.io/toil/ui/) runs on, with
 nothing connected to a tracker. Every sample Toil project's items can be planned,
 refined, built and checked by the scripted agent. Applying a rewrite (`jira issue
-update`) is kept in the sample and read back over the item until the sample closes;
+update`, `github issue update`) is kept in the sample and read back over the item until the sample closes;
 any other proposal is played as applied with nothing run. Either way nothing leaves
 the computer, and the card says so.
 

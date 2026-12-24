@@ -108,6 +108,14 @@ describe('an item Toil UI changed is read back by key at the next sync (#657)', 
     expect(itemText(item(cache, 'card-payments', 'PAY-104'), null)).toContain(NEW_TEXT);
   });
 
+  it('a Board move is read back too, since it changed when the item was last updated', async () => {
+    const { toil, sync, rereads, id } = await rewritten();
+    rereads.mark('card-payments', [id], { statusOnly: true });
+    expect(await sync.bringBack(ctx, 'card-payments', id)).toBe(true);
+    expect(named(toil, 'jira issue get')).toHaveLength(1);
+    expect(rereads.owedBy('card-payments')).toEqual([]);
+  });
+
   it('says so when it could not be read back', async () => {
     const { toil, sync, rereads, id } = await rewritten();
     rereads.mark('card-payments', [id]);

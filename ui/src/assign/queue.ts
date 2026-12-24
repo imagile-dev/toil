@@ -235,6 +235,8 @@ export interface QueueOptions {
   runner: Runner;
   /** The toil project's synced items, or null when it has never synced. */
   items(toilProject: string): WorkItem[] | null;
+  /** Reads the item back from its tracker first where Toil UI changed it since the last sync; false when it couldn't be. */
+  readBack?(toilProject: string, item: string): Promise<boolean>;
   /** The toil project's repositories with a local path, for implement mode. */
   repos(toilProject: string): Promise<RepoChoice[]>;
   /**
@@ -387,7 +389,6 @@ export class AssignmentQueue {
     queueMicrotask(() => this.pump());
   }
 
-  /** An assignment without its transcript, with how long it has run by the queue's own clock. */
   /** What a run's change rests on, worked out as it is read, so the card and the commit say the same. */
   private restsOn(r: AssignmentRecord): Pick<Assignment, 'evidence'> {
     const evidence = r.branch ? evidenceOf(this.runsOf(r.toilProject, r.item)) : [];
@@ -398,6 +399,7 @@ export class AssignmentQueue {
     return [...this.records.values()].filter((x) => x.toilProject === toilProject && x.item === item);
   }
 
+  /** An assignment without its transcript, with how long it has run by the queue's own clock. */
   private summary(r: AssignmentRecord): Assignment {
     return { ...strip(r), ranMs: runMs(r, this.o.now()), ...this.restsOn(r) };
   }
@@ -1696,6 +1698,12 @@ export class AssignmentQueue {
     const inbox = this.inboxFor(r);
     this.save(r, 'state', previous, 'Working.');
     try {
+      // Before anything reads the item: the rules, the agent and what its proposals are based on all take this one copy.
+      // Toil UI may have written the item since the last sync (the story just approved), and the tracker would refuse a
+      // change based on the copy from before its own write. A stop ends the wait, not the sync, which others may be on.
+      if (this.o.readBack && !(await orStopped(this.o.readBack(r.toilProject, r.item).catch(() => false), controller.signal))) {
+        this.note(r, 'note', "The item couldn't be read back after Toil UI changed it", 'The agent starts on the copy from the last sync. A change it proposes is still checked against the tracker before it is applied.');
+      }
       const item = this.item(r.toilProject, r.item);
       const gate = this.gate(r, item, goesOn);
       if (gate) await gate;
@@ -1785,6 +1793,16 @@ export class AssignmentQueue {
       this.pump();
     }
   }
+}
+
+/** Waits for the work, or throws the signal's reason as soon as it is stopped; the work itself goes on. */
+function orStopped<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    if (signal.aborted) return stop();
+    signal.addEventListener('abort', stop, { once: true });
+    void work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
 }
 
 /** The end of the id of the proposal that puts a plan on its work item (ui/server/assign/plans.ts). */

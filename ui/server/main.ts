@@ -241,8 +241,9 @@ async function main(): Promise<number> {
     const actions = taskActions({ dataDir, execute, code: codeService, git, items: (toilProject) => data(toilProject)?.items() ?? null, task, ownPlan });
     const queue: AssignmentQueue = new AssignmentQueue({
       keeper: fileKeeper(dataDir, problems),
-      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, readBack: (toilProject, item) => sync!.bringBack({ viewer: { id: 'local', name: 'you', via: 'loopback' }, signal: new AbortController().signal }, toilProject, item), version: __TOIL_UI_VERSION__, toilVersion, code: codeService, git, task, ownPlan, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
+      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, code: codeService, git, task, ownPlan, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
       items: (toilProject) => data(toilProject)?.items() ?? null,
+      readBack: (toilProject, item) => sync!.bringBack({ viewer: { id: 'local', name: 'you', via: 'loopback' }, signal: new AbortController().signal }, toilProject, item),
       repos: (toilProject) => codeService.taskRepos(toilProject),
       task,
       findings: actions.findings,
@@ -252,7 +253,7 @@ async function main(): Promise<number> {
       branch: actions.branch,
       // The one write an assignment makes, and only on a person's Apply: toil's own command, through its own gate, labelled with the assignment,
       // and refused by toil if the item changed after the read the proposal was based on (#667).
-      // A write that may have landed (it worked, or toil stopped waiting) is read back by key at the next sync, before the rules judge the item again.
+      // A write that may have landed (it worked, or toil stopped waiting) is read back by key at the next sync, or before an agent starts on the item, and before the rules judge it again.
       apply: async (a, p) => {
         // A plan's attachment is a file of Toil UI's own: toil reads it from the one folder it is in, and nowhere else.
         const item = p.id.endsWith(PLAN_PROPOSAL) ? data(a.toilProject)?.items().find((i) => i.id === a.item) : undefined;

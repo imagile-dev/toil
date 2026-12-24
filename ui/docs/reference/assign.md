@@ -109,9 +109,9 @@ asks**, which opens the settings below.
 - **The rewrite is checked against the ticket rules before you approve it.** Once the run ends,
   Toil UI lays the proposed text over the item as last synced and asks your AI agent to judge
   it against the Toil project's rules, in a call of its own (the judging Find items to refine
-  uses), so the agent that wrote it never grades it. Under the proposal one line says
+  uses), so the agent that wrote it never grades it. Above **Approve the story** one line says
   "Meets 4 of 4 ticket rules", or which rules it misses and why, labelled as that agent's
-  reading with when; each rule it misses is also listed under **Still unknown**. Before the
+  reading with when. Before the
   check has run, while it runs, or when it failed, the line says so with a dash and **Judge
   it again** (or **Judge the rewrite**), never "meets 0" (principle 12). A Toil project with no rules says it was checked
   against none, with **Choose ticket rules**. Nothing is stored in the Backlog's verdicts: the
@@ -191,6 +191,8 @@ asks**, which opens the settings below.
   run ended, through toil's write gate: the connection needs `writes: true`, and your
   press of Apply is the call's `--allow-write`. Each call toil makes for an assignment
   is in toil's audit log with `caller: "toil-ui"` and `actor: "assignment-<id>"`.
+  An item Toil UI changed since the last sync is read again before the agent starts; if that
+  fails, the run says so and uses the last copy.
   Each proposal is based on the item as the run started: Apply sends that copy's
   updated time as `--if-unchanged-since` (#667), so toil refuses it, writing nothing,
   if the item changed in the tracker since. The card then says **Changed in Jira since

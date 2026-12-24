@@ -62,8 +62,6 @@ export interface HostRunnerOptions {
   execute: Execute;
   mapIds: MapIds;
   data(toilProject: string): AgentData | null;
-  /** Reads the item back from its tracker first where Toil UI changed it since the last sync; false when it couldn't be. */
-  readBack?(toilProject: string, item: string): Promise<boolean>;
   version: string;
   toilVersion: string;
   /** Toil UI's own clones, and where a branch would be pushed. Absent, no step works in the code. */
@@ -226,19 +224,15 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       return ready(o.memory?.get(toilProject)) ?? ready(o.host.chosen);
     },
     async run(ctx): Promise<RunResult> {
-      const { assignment: a } = ctx;
+      const { assignment: a, item } = ctx;
       const adapter = a.adapter as AssignAdapter;
       try {
         o.memory?.set(a.toilProject, adapter);
       } catch {
         // The run matters more than the memory.
       }
-      // Toil UI may have written this item since the last sync (the story just approved): an agent that read the old copy
-      // would plan it, and base its next change on it, which the tracker's copy then refuses.
-      if (o.readBack && !(await o.readBack(a.toilProject, ctx.item.id).catch(() => false))) ctx.record({ kind: 'note', title: "The item couldn't be read back after Toil UI changed it", detail: 'The agent starts on the copy from the last sync. A change it proposes is still checked against the tracker before it is applied.' });
       const data = o.data(a.toilProject);
       if (!data) throw new RunStopped('error', `Toil UI hasn't synced ${a.toilProject}, so the agent has nothing to read.`, 'Press Sync now in the Sync panel, then send it to an agent again.');
-      const item = data.items().find((i) => i.id === ctx.item.id) ?? ctx.item;
       const actor = actorOf(a.id);
       const date = now().slice(0, 10);
       const code = worksInCode(a.mode);

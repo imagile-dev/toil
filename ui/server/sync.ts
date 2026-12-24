@@ -363,10 +363,11 @@ export class SyncService {
 
   /**
    * Brings back an item Toil UI changed, for an agent about to start on it: its Toil project is synced now, after any
-   * sync already running. Nothing is asked when the item isn't owed. True when the cache holds the tracker's copy.
+   * sync already running. A Board move counts: it changed when the item
+   * was last updated. Nothing is asked when the item isn't owed. True when the cache holds the tracker's copy.
    */
   async bringBack(ctx: RequestContext, toilProject: string, id: string): Promise<boolean> {
-    const owed = () => this.rereads?.why(toilProject, id) != null;
+    const owed = () => this.rereads?.owedBy(toilProject).includes(id) ?? false;
     while (owed() && this.current) await this.current.catch(() => {});
     if (owed()) await this.run(ctx, toilProject).catch(() => {});
     return !owed();

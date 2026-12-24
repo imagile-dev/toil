@@ -309,7 +309,7 @@ const subIssueText = 'The issue to make a sub-issue: a number in this repository
 /** A sub-issue is named to GitHub by its database id, which nobody has ever seen written down, so its number is looked up first. */
 async function subIssueId(ctx: GitHubContext, value: number | string): Promise<{ id: number; name: string }> {
   const at = target(ctx);
-  const m = /^(?:([A-Za-z0-9][A-Za-z0-9-]*)\/([A-Za-z0-9._-]+))?#?([1-9]\d*)$/.exec(String(value));
+  const m = /^(?:([A-Za-z0-9][A-Za-z0-9-]*)\/([A-Za-z0-9._-]+)#|#)?([1-9]\d*)$/.exec(String(value));
   if (!m) {
     throw new ToilError('INVALID_INPUT', `--target ${JSON.stringify(String(value))} isn't an issue.`, { fix: 'Pass an issue number (12), or owner/repo#number for one in another repository.' });
   }

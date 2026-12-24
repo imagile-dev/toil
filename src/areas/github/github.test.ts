@@ -682,7 +682,7 @@ describe('repositories, issues, labels, assignees and reviewers', () => {
   });
 
   it('issue link refuses a target that names no issue before any request, and a 404 says what to check', async () => {
-    for (const target of ['PAY-1', '0', '../x#1', 'imagile/..#1']) {
+    for (const target of ['PAY-1', '0', '../x#1', 'imagile/..#1', 'imagile/toil-probe10']) {
       const { envelope, calls } = await run(linkIssueCommand, { ...BASE, number: 9, target, allowWrite: true });
       expect(envelope.error?.code, target).toBe('INVALID_INPUT');
       expect(calls, target).toEqual([]);
