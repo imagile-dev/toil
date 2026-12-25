@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.1.0-beta.8](https://github.com/imagile-dev/toil/compare/toil-ui-v0.1.0-beta.7...toil-ui-v0.1.0-beta.8) (2026-12-25)
+
+
+### Features
+
+* one switch for changes, short skill pages, and a public site that shows both ([#755](https://github.com/imagile-dev/toil/issues/755)) ([448e08d](https://github.com/imagile-dev/toil/commit/448e08d050660b3a1bc6bb6cf8ada2288a41d8fa))
+* Refine to a pushed branch as presses, step settings in the toil project, and quieter Toil UI screens ([#737](https://github.com/imagile-dev/toil/issues/737)) ([e214d02](https://github.com/imagile-dev/toil/commit/e214d0227b0703300ffb480d97265b81f7243e50))
+* **ui:** a 3D look, agents you can write to, and one yes from Refine to Verify ([#744](https://github.com/imagile-dev/toil/issues/744)) ([820f24f](https://github.com/imagile-dev/toil/commit/820f24fd7fab67389c051d2d76a0eb3cc741d00b))
+* **ui:** Implement and Verify on Windows: Codex in its sandbox, Claude with none behind its own switch ([#741](https://github.com/imagile-dev/toil/issues/741)) ([f9c22b8](https://github.com/imagile-dev/toil/commit/f9c22b82cba72d1842122c218ab7312b32d5feb2))
+* **ui:** send a card to an AI agent to Plan, Implement and Verify from the board; connections a person creates start with writes on ([#735](https://github.com/imagile-dev/toil/issues/735)) ([7761156](https://github.com/imagile-dev/toil/commit/77611565c455f64141b6fc176d04f32b83d0341a))
+
+
+### Bug Fixes
+
+* **git:** settle local git suspected bugs 1-10 ([#74](https://github.com/imagile-dev/toil/issues/74)) ([#734](https://github.com/imagile-dev/toil/issues/734)) ([2f16be7](https://github.com/imagile-dev/toil/commit/2f16be7a9f7ce578881e9d03b7fdf62ed9472256))
+* **ui:** a finished sync no longer closes the Install window; Classify's unread agreement says so aloud ([#725](https://github.com/imagile-dev/toil/issues/725)) ([0c2ba2a](https://github.com/imagile-dev/toil/commit/0c2ba2a73e2bea8aa5796e19e1bdcf2763448b19))
+* **ui:** Codex implements and verifies when its CLI lives in its own home ([#736](https://github.com/imagile-dev/toil/issues/736)) ([ed159fb](https://github.com/imagile-dev/toil/commit/ed159fb683977c150720e0210003241dd882acad))
+* **ui:** count every Copilot session event as a sign of life ([#708](https://github.com/imagile-dev/toil/issues/708)) ([#732](https://github.com/imagile-dev/toil/issues/732)) ([5cbac97](https://github.com/imagile-dev/toil/commit/5cbac975b085a7b09ae38000acb180a2fc55c758))
+* update dependencies, and require a Node 26 patched for CVE-2026-143945 ([#745](https://github.com/imagile-dev/toil/issues/745)) ([9aeee01](https://github.com/imagile-dev/toil/commit/9aeee0183498bf280d65c167644e185c8100d720))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @imagile-dev/toil bumped from 0.1.0-beta.7 to 0.1.0-beta.8
+
 ## [0.1.0-beta.7](https://github.com/imagile-dev/toil/compare/toil-ui-v0.1.0-beta.6...toil-ui-v0.1.0-beta.7) (2026-12-09)
 
 
