@@ -38,7 +38,7 @@ export function judge(jobs) {
   return { ok: platform.length > 0 && failed.length === 0, waived, failed, seen: platform.length };
 }
 
-async function jobsOf(repo, runId, token) {
+export async function jobsOf(repo, runId, token) {
   const jobs = [];
   for (let page = 1; page <= 10; page++) {
     const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}/jobs?filter=latest&per_page=100&page=${page}`, {

@@ -877,7 +877,7 @@ succeed still fails it (the maintainer's call, 2026-12-08, #715). A PR against `
 and `CI ok` accepts that skip only when the scope check passed and said so; toil's
 gate still runs (the maintainer's call, 2026-11-16). `platforms.yml` runs the
 whole smoke, layout included, on every OS and both Node lines, plus the skill install,
-daily and on demand; a failed or timed-out daily run files a `platforms-failure`
+daily and on demand; a daily run that failed, timed out or never got a runner files a `platforms-failure`
 issue (#376), and a passing run on `main` closes it. It doesn't run on pull requests,
 the release PR included; instead `CI ok` on the release PR fails while that issue is
 open, so nothing ships over a known break on any OS (the maintainer's call,

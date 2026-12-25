@@ -119,7 +119,9 @@ describe('ci.yml wires the scope check fail-closed', () => {
     const platforms = load(readFileSync(join(root, '.github', 'workflows', 'platforms.yml'), 'utf8')) as { jobs: Record<string, Job> };
     for (const [name, job] of [...Object.entries(ci.jobs), ...Object.entries(platforms.jobs)]) expect((job as { 'timeout-minutes'?: number })['timeout-minutes'], name).toBeGreaterThan(0);
     // A job past its limit ends as cancelled, so the daily report counts that as a failure too.
-    expect(platforms.jobs.report!.if).toContain("contains(needs.*.result, 'cancelled')");
+    // GitHub has results it doesn't document ("abandoned", #756), so the report names success, never the ways to miss it.
+    expect(platforms.jobs.report!.if).toBe("always() && github.event_name == 'schedule' && (needs.gate.result != 'success' || needs.skill-install.result != 'success')");
+    expect(platforms.jobs.report!.needs).toEqual(['gate', 'skill-install']);
   });
 
   it('holds the release PR while a platforms-failure issue is open, and a passing run on main closes it (#605)', () => {
