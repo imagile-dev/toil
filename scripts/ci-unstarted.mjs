@@ -4,7 +4,8 @@
 // code, so it alone doesn't hold a merge. Everything else still does: a macOS job
 // that ran and failed, timed out or was cancelled once it had a runner, and every
 // Windows or Linux job that didn't succeed. The daily platforms run still covers
-// macOS, and a release waits while it is failing (principle 8).
+// macOS, and a release waits until it passes (principle 8). platforms-report.mjs uses
+// unstarted() and jobsOf() too, to say which daily jobs never started (#756).
 //
 //   GH_TOKEN=… REPO=owner/name RUN_ID=… node ci-unstarted.mjs   exits 0 to pass, 1 to fail
 //
@@ -38,11 +39,12 @@ export function judge(jobs) {
   return { ok: platform.length > 0 && failed.length === 0, waived, failed, seen: platform.length };
 }
 
-async function jobsOf(repo, runId, token) {
+export async function jobsOf(repo, runId, token) {
   const jobs = [];
   for (let page = 1; page <= 10; page++) {
     const res = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}/jobs?filter=latest&per_page=100&page=${page}`, {
       headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
+      signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) throw new Error(`listing the run's jobs answered ${res.status}`);
     const body = await res.json();

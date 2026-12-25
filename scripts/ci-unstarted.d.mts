@@ -9,4 +9,5 @@ export interface Job {
 }
 
 export function unstarted(job: Job): boolean;
+export function jobsOf(repo: string, runId: string, token: string): Promise<Job[]>;
 export function judge(jobs: Job[]): { ok: boolean; waived: string[]; failed: string[]; seen: number };

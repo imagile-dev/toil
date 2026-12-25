@@ -241,10 +241,10 @@ jobs:
   # On the release PR only: the release waits while the daily run on every OS is
   # failing. CI checks every OS on every PR, but Toil UI's layout check and the
   # skill install run on Windows and macOS only daily (platforms.yml), and a
-  # failed or timed-out daily run keeps a platforms-failure issue open until a
-  # daily run passes, which closes it. So an open one means a known break on some
-  # OS, and nothing ships over it (principle 8; the maintainer's call,
-  # 2026-11-17). Once it closes, re-run this job.
+  # daily run that didn't pass, one that never got a runner included, keeps a
+  # platforms-failure issue open until a run passes, which closes it. So an open one
+  # means some OS is broken or wasn't tested, and nothing ships over it (principle 8; the maintainer's call,
+  # 2026-11-17, for a failing run; #756 for one that never got a runner). Once it closes, re-run this job.
   release-platforms:
     name: No open platforms failure
     if: startsWith(github.head_ref, 'release-please--')
@@ -259,7 +259,7 @@ jobs:
         run: |
           open=$(gh issue list --label platforms-failure --state open --json number,url --jq '.[] | "#\(.number) \(.url)"')
           if [ -n "$open" ]; then
-            echo "::error::The daily run on Windows, macOS and Linux is failing, so the release waits. Fix the break; the next passing daily run closes the issue (or run platforms.yml on main by hand), then re-run this job. Open: $open"
+            echo "::error::The daily run on Windows, macOS and Linux hasn't passed, so the release waits. The issue says whether a job failed or never got a runner. Fix what failed; the next passing daily run closes the issue (or run platforms.yml on main by hand), then re-run this job. Open: $open"
             exit 1
           fi
           echo "No platforms-failure issue is open."

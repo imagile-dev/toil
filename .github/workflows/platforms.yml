@@ -7,7 +7,7 @@ name: Platforms
 # third-party CLI. It no longer runs on pull requests: on the release PR, which
 # release-please pushes again with every merge to main, a run of over an hour
 # was cancelled before it finished almost every time (the maintainer's call,
-# 2026-11-17). A scheduled run that fails opens an issue, or comments on the
+# 2026-11-17). A scheduled run that doesn't pass opens an issue, or comments on the
 # open one, so nobody has to watch the Actions tab. Every job has a time limit,
 # so a hang is filed the same day rather than after six hours.
 on:
@@ -18,9 +18,9 @@ on:
 permissions:
   contents: read
 
-# Runs on one ref queue rather than cancel each other: the report counts a
-# cancelled job as a failure (a job past its time limit ends that way), so a run
-# started by hand must never cancel the scheduled one and file a false failure.
+# Runs on one ref queue rather than cancel each other: the report files a
+# cancelled job (a job past its time limit ends that way), so a run started by
+# hand must never cancel the scheduled one and file a false report.
 concurrency:
   group: platforms-${{ github.ref }}
   cancel-in-progress: false
@@ -122,29 +122,44 @@ jobs:
           claude plugin details toil@toil | tee "$RUNNER_TEMP/details.txt"
           grep -q 'Skills (1)' "$RUNNER_TEMP/details.txt"
 
-  # A failed scheduled run is filed, once: an open issue labelled
+  # A scheduled run that didn't pass is filed, once: an open issue labelled
   # platforms-failure gets a comment instead of a second issue.
   report:
-    name: File a failed daily run
+    name: File a daily run that didn't pass
     needs: [gate, skill-install]
-    # A job past its time limit ends as cancelled, not failed, so both count.
-    if: always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    # Anything but success counts, never a list of bad results: a job past its time
+    # limit ends as cancelled, and one GitHub never gave a runner as "abandoned",
+    # which isn't documented and went unreported for weeks (#756).
+    if: always() && github.event_name == 'schedule' && (needs.gate.result != 'success' || needs.skill-install.result != 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions: read lets it list this run's jobs, to say which failed and which never started.
     permissions:
+      contents: read
+      actions: read
       issues: write
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh label create platforms-failure --color B60205 --description "The daily Windows/macOS/Node 26 run failed" 2>/dev/null || true
+          node scripts/platforms-report.mjs > "$RUNNER_TEMP/report.json"
+          title=$(jq -r .title "$RUNNER_TEMP/report.json")
+          jq -r .body "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/body.md"
+          gh label create platforms-failure --color B60205 --description "The daily platforms run didn't pass" 2>/dev/null || true
           open=$(gh issue list --label platforms-failure --state open --json number --jq '.[0].number')
           if [ -n "$open" ]; then
-            gh issue comment "$open" --body "The daily platforms run failed again: $RUN_URL"
+            gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+            # An issue opened for a missing runner is a real failure once a job fails, and its title says so.
+            if [ "$(jq -r .failed "$RUNNER_TEMP/report.json")" = "true" ]; then gh issue edit "$open" --title "$title"; fi
           else
-            gh issue create --label platforms-failure --title "The daily platforms run failed" --body "Windows, macOS or Node 26 failed on main: $RUN_URL. The next daily run that passes closes this, and a release PR waits until then."
+            gh issue create --label platforms-failure --title "$title" --body-file "$RUNNER_TEMP/body.md"
           fi
 
   # A passing run on main closes the open platforms-failure issue, so the release
