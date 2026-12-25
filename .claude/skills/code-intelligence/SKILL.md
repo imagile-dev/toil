@@ -64,7 +64,7 @@ The smallest version worth building:
 - Structural search by code shape, using a WASM build of ast-grep.
 
 Every result carries a `precision` field (`syntactic` or `semantic`), per
-*principle 4*. Any write to the codebase needs the same standing opt-in and explicit
-flag as other writes (see **Writes** in CLAUDE.md). Grammars should load lazily
+*principle 4*. Any write to the codebase passes the same gate as other
+writes (see **Writes** in CLAUDE.md). Grammars should load lazily
 rather than being base64-encoded into the bundle, which needs a reviewed exception
 to the single-file rule in **No Executables**.

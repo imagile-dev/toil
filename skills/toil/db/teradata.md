@@ -20,14 +20,14 @@ system's alias.
 | Key | Required | Meaning |
 |-----|----------|---------|
 | `engine` | yes | `teradata` |
-| `baseUrl` | yes | The Query Service's base URL, everything before `/systems/...`: `https://teradata.imagile.dev:1443`, or with the path your site serves it under, such as `https://teradata.imagile.dev/api/query`. No default: toil only talks to the host you give it. An `http://` address sends the password or token and every result unencrypted: see [Connections without TLS](#connections-without-tls). |
+| `baseUrl` | yes | The Query Service's base URL, everything before `/systems/...`: `https://teradata.imagile.dev:1443`, or with the path your site serves it under, such as `https://teradata.imagile.dev/api/query`. No default: toil only talks to the host you give it. An `http://` address sends the password or token and every result unencrypted: see [Connections without TLS](setup.md#connections-without-tls). |
 | `system` | yes | The system's alias in the Query Service, as its administrator named it (`prod`) |
 | `user` | with `password` | The database user. Leave it out when you use `token`. |
 | `password` | no | The user's password. A secret: an env var or the OS credential store, never the config file. Sent as HTTP Basic authentication. |
 | `token` | instead of `user` | A bearer token for the Query Service, such as a JWT for a database that accepts JWT logons. A secret, like `password`. toil doesn't issue or refresh it: when it expires, the service refuses it with `AUTH`, and you store a new one. |
 | `database` | with `token` | The default database: unqualified names resolve in it, and it's what `--schema` defaults to. Without it, the user's own database. |
 | `logMech` | no | The session's logon mechanism: `TD2`, `LDAP` (a directory account) or `JWT`. Default: the system's own default. |
-| `writes` | no | `true` or `1` lets `db execute` change data on this connection. On when a person created the connection (`toil connections add` at a terminal, or Toil UI), off otherwise; `toil connections writes <name> off` makes it read-only. |
+| `writes` | no | `true` or `1` lets `db execute` change data on this connection. toil asks a person who creates the connection (`toil connections add` at a terminal, or Toil UI), and yes is the default; off otherwise; `toil connections writes <name> off` makes it read-only. |
 
 ```bash
 export TOIL_DB_ENGINE=teradata
@@ -76,7 +76,7 @@ GRANT SELECT ON sales TO toil_reader;
 
 What toil does do is roll back. Every read runs in a session of its own, opened in
 ANSI mode with auto-commit off, and ends with `ROLLBACK` and the session closed (see
-"Reads are read-only at the engine"). Use a second connection, with a user that may
+**Teradata: reads**). Use a second connection, with a user that may
 write and `writes: true`, for `db execute`.
 
 ## Teradata: values and types

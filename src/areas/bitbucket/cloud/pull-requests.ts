@@ -153,7 +153,6 @@ export const createPrCommand = bitbucketArea.command({
       reviewers: '557058:abc12345, {abc12345-0000-0000-0000-000000000000}',
       closeSourceBranch: true,
       draft: true,
-      
     },
   ],
   run: (input, ctx) => {

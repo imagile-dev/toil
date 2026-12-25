@@ -17,7 +17,7 @@ import { resolveScheme, toilProjectField, toilProjectFor, toilProjectOption } fr
  * and `import` are CLI only (a host may run them for a person, `registry.personCommands`),
  * while `init` and `export` only copy a scheme that already exists and so change
  * no rule. A scheme holds no secret, host or `writes`, so none of these needs
- * `--allow-write`, which governs changes to remote systems. Every revision is
+ * a connection's `writes`, which governs changes to remote systems. Every revision is
  * filed in triplicate by the same process that will later ignore it.
  */
 export function classifySchemeCommands(): AnyCommand[] {

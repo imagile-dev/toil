@@ -185,7 +185,7 @@ export function skillsConfigCommands(): AnyCommand[] {
         total: available.length,
         next: writes
           ? `Writes are on for it${fromEnv ? ' (from an env var)' : ''}. Install from it with: toil skills marketplace sync all --marketplace ${name}`
-          : `Writes are off for it${fromEnv ? ' (from an env var)' : ''}, so nothing was installed. To install from it, set "writes": true on connection "${name}" in ${slashes(path)} (or TOIL_CONN_${name.toUpperCase().replace(/-/g, '_')}_WRITES=true), then run: toil skills marketplace sync all --marketplace ${name}`,
+          : `Writes are off for it${fromEnv ? ' (from an env var)' : ''}, so nothing was installed. Turning them on is a person's to do, in their own terminal: toil connections writes ${name} on. Then run: toil skills marketplace sync all --marketplace ${name}`,
       };
     },
   });

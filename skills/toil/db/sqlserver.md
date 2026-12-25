@@ -20,12 +20,12 @@ authentication (`"auth": "windows"`, below).
 | `database` | yes | The database to connect to |
 | `user` | for a SQL login | The SQL Server login; with `"auth": "windows"`, another domain account to sign in as |
 | `password` | no | The login's password. A secret: an env var or the OS credential store, never the config file. |
-| `ssl` | no | `true` encrypts the connection with TLS and verifies the server's certificate against the OS certificate store. Off by default, which sends the login and every result unencrypted, so turn it on unless the network is trusted: see [Connections without TLS](#connections-without-tls). There is no setting to trust any certificate: add the server's certificate, or your organization's CA, to the OS store instead. |
-| `tlsServerName` | no | With `ssl` (env: `TOIL_DB_TLS_SERVER_NAME`): the host name the server's certificate is verified against (and sent as SNI) instead of `host`, for a server reached through an alias, a VPN name or a tunnel whose name isn't on its certificate. The connection still goes to `host` (Azure SQL's Redirect policy is the exception: use Proxy), and chain and name verification stay fully on. A DNS name only; see [Cloud and private CAs](#cloud-and-private-cas). |
+| `ssl` | no | `true` encrypts the connection with TLS and verifies the server's certificate against the OS certificate store. Off by default, which sends the login and every result unencrypted, so turn it on unless the network is trusted: see [Connections without TLS](setup.md#connections-without-tls). There is no setting to trust any certificate: add the server's certificate, or your organization's CA, to the OS store instead. |
+| `tlsServerName` | no | With `ssl` (env: `TOIL_DB_TLS_SERVER_NAME`): the host name the server's certificate is verified against (and sent as SNI) instead of `host`, for a server reached through an alias, a VPN name or a tunnel whose name isn't on its certificate. The connection still goes to `host` (Azure SQL's Redirect policy is the exception: use Proxy), and chain and name verification stay fully on. A DNS name only; see [Cloud and private CAs](setup.md#cloud-and-private-cas). |
 | `tlsCaFile` | no | With `ssl` (env: `TOIL_DB_TLS_CA_FILE`): an absolute path to a PEM file of CA certificates (Amazon's RDS `global-bundle.pem`, say) trusted for this connection, in addition to the CAs above. Verification stays fully on. |
 | `auth` | no | `sql` (a SQL Server login, the default) or `windows` (Windows authentication, Windows only) |
 | `domain` | no | With `"auth": "windows"` and `user`: the account's domain |
-| `writes` | no | `true` or `1` lets `db execute` change data on this connection. On when a person created the connection (`toil connections add` at a terminal, or Toil UI), off otherwise; `toil connections writes <name> off` makes it read-only. |
+| `writes` | no | `true` or `1` lets `db execute` change data on this connection. toil asks a person who creates the connection (`toil connections add` at a terminal, or Toil UI), and yes is the default; off otherwise; `toil connections writes <name> off` makes it read-only. |
 
 **Environment variables**, for the default `db` connection:
 
@@ -112,7 +112,7 @@ Constrained Language Mode policy.
 
 **Connect with a read-only login.** SQL Server has no read-only transaction, so toil
 can't ask the server to refuse writes the way it does for PostgreSQL. It rolls back
-every read instead (see "Reads are read-only at the engine"), and the login is what
+every read instead (see **SQL Server: reads**), and the login is what
 makes the server itself refuse a write. A login whose database user is only in
 `db_datareader` is enough:
 

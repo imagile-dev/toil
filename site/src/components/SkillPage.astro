@@ -53,9 +53,9 @@ const lead = docsLeads[path] ?? doc.description;
 // Only a description can say the opening again; a line written for this page never does.
 // An integration's page opens with a plainer line of its own.
 const said = !docsLeads[path] && (doc.details.length > 0 || repeatsLead(lead, readFileSync(join(skillDir, file), 'utf8')));
-// A page with nothing beside its text but its contents list is read in a narrower frame, so the two sit together in the middle.
 /** Pages that give an agent its steps, where "you" is the agent and "the person" is whoever is reading this. */
 const toAgent = file === 'setup.md' || file === 'upgrading.md' || file.startsWith('workflows/');
+// A page with nothing beside its text but its contents list is read in a narrower frame, so the two sit together in the middle.
 const read = !hasFacts && !index && !wide;
 const eyebrow = root ? [`<b>${root.label}</b>`, ...trail] : ['<b>Docs</b>', ...(group ? [group] : [])];
 ---

@@ -14,7 +14,7 @@ import { access } from './build.js';
  * model (`util c4`) that says, for each thing in it, whether it was read from
  * somewhere or concluded. `check` runs every check `save` runs, so an agent
  * can fix its model before a person is asked to keep it; `save` is a local
- * write and so needs no `--allow-write`, which governs remote systems, and an
+ * write and so needs no connection's `writes`, which governs remote systems, and an
  * agent may do it over MCP; `remove` is a delete, so it stays on the CLI. A
  * diagram holds no URL, no host with a port and nothing shaped like a
  * credential: a fact cites the file and line or the

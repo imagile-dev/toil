@@ -291,7 +291,7 @@ export function connectionsCommands(areas: readonly AnyArea[]): AnyCommand[] {
         // script or an agent: there is no flag that skips this question.
         if (!prompt) {
           throw new ToilError('INVALID_INPUT', 'Turning writes on asks you to type the connection name on a terminal, and this isn\'t one.', {
-            fix: `Run it in a terminal, or set "writes": true on connection "${input.name}" in ${slashes(path)} yourself (${connectionEnvName(input.name, 'writes')}=true for one process).`,
+            fix: `A person runs it in their own terminal, or sets "writes": true on connection "${input.name}" in ${slashes(path)} (${connectionEnvName(input.name, 'writes')}=true for one process).`,
           });
         }
         const typed = await prompt.ask(`Writes let commands change data in ${conn.area} through "${input.name}". Type ${input.name} to turn them on`, undefined, 'confirm-name');

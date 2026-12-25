@@ -39,7 +39,7 @@ other PR that does. `git checkout -- dist/` puts the released bundle back.
   fully verified before it opens.
 - **Keep the rules** that matter most here:
   - no executables, native modules, install scripts or runtime dependencies
-  - writes need `writes: true` on the connection and `--allow-write` on the call
+  - writes need `writes: true` on the connection
   - placeholder hosts only: `<service>.imagile.dev`, IDs as `abc12345`, email as
     `you@example.com`
   - every command returns one JSON envelope, on the CLI and over MCP alike

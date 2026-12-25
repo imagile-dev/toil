@@ -18,8 +18,8 @@ toil never switches the driver to Thick mode.
 | `database` | yes | The **service name** (`FREEPDB1`, `ORCLPDB1`). Not a SID, and not a TNS alias. |
 | `user` | yes | The user. Unquoted, it's read in upper case, as Oracle does; wrap it in double quotes for a case-sensitive one. |
 | `password` | no | The user's password. A secret: an env var or the OS credential store, never the config file. |
-| `ssl` | no | `true` connects over TCPS and verifies the server's certificate, and that its name matches `host`, against the OS certificate store. Off by default: see [Connections without TLS](#connections-without-tls). |
-| `writes` | no | `true` or `1` lets `db execute` change data on this connection. On when a person created the connection (`toil connections add` at a terminal, or Toil UI), off otherwise; `toil connections writes <name> off` makes it read-only. |
+| `ssl` | no | `true` connects over TCPS and verifies the server's certificate, and that its name matches `host`, against the OS certificate store. Off by default: see [Connections without TLS](setup.md#connections-without-tls). |
+| `writes` | no | `true` or `1` lets `db execute` change data on this connection. toil asks a person who creates the connection (`toil connections add` at a terminal, or Toil UI), and yes is the default; off otherwise; `toil connections writes <name> off` makes it read-only. |
 
 ```bash
 export TOIL_DB_ENGINE=oracle
@@ -51,7 +51,7 @@ saying so.
 
 **Connect with a read-only account**: a user granted `SELECT` (or `READ`) on what the
 agent should see, and nothing that writes. On Oracle this matters more than on the
-other engines; see the known limit under "Reads are read-only at the engine".
+other engines; see the known limit under **Oracle: reads**.
 
 ## Oracle: values and types
 

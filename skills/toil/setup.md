@@ -17,8 +17,9 @@ in order, and say what you are about to do before each one that changes anything
   it, because it is now in a transcript.
 - Create a connection only after the person says yes to its name, area and URL.
 - `writes` stays off on every connection you create. You never turn it on; the person
-  does (step 7). A connection the person makes themselves, in Toil UI or at their own
-  terminal, starts with writes on: tell them so, and how to make it read-only (step 7).
+  does (step 7). When the person makes one themselves, in Toil UI or at their own
+  terminal, toil asks whether it may make changes there, and yes is the default: tell them
+  so, and how to make it read-only (step 7).
 
 ## 0. Is toil installed?
 
@@ -139,8 +140,8 @@ toil project's context. Report what each returned, what is connected, and what i
 
 Tell the person which connections can write: run `toil connections list` and read each
 one's `writes`. Every connection you created is read-only. One they made themselves, in
-Toil UI or with `toil connections add` in their own terminal, started with writes on,
-and `toil connections writes <name> off`, or the switch on its card in Toil UI's Settings,
+Toil UI or with `toil connections add` in their own terminal, has writes on unless they
+answered no, and `toil connections writes <name> off`, or the switch on its card in Toil UI's Settings,
 makes it read-only at any time. If they ever want a write on a read-only connection, they
 turn it on themselves with `toil connections writes <name> on`, which asks them to
 type the connection's name. Once writes are on, nothing else stops a write. Don't turn

@@ -22,8 +22,7 @@ import type { SupportedVersion } from '../../core/supported.js';
  *
  * Reads run read-only at the engine, or, where the engine has no read-only
  * mode (SQL Server, Teradata), in a transaction that is always rolled back. The one command that writes, `execute`,
- * goes through core's two-step gate: `writes: true` on the connection and
- * `--allow-write` on the call.
+ * goes through core's write gate: `writes: true` on the connection.
  */
 export const area = defineArea({
   name: 'db',

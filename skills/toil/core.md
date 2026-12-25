@@ -219,7 +219,7 @@ warning. `allowWrite: false` still refuses the write. Two commands still need th
 because they have no connection to hold the switch: `toil skill install` and
 `toil skills marketplace add`.
 
-**A connection a person creates starts with writes on**: one made with
+**A connection a person creates has writes on unless they say no**: one made with
 `toil connections add <name>` at a terminal (it asks whether toil may make changes there, and
 Enter means yes), in the menu a bare `toil` opens, or in Toil UI's setup and
 Settings, which ask the same. Answer no and it starts read-only. **One command makes it read-only at any time**, and asks nothing:
@@ -581,9 +581,10 @@ const envelope = await execute('jira issue search', { jql: 'project = PAY', limi
   `import`, `standards save` and `remove`, `projects standards set`, and `feedback`
   (`registry.personCommands`). Each question arrives as `{ id, text, secret,
   fallback }`, and `ask` returns what the person typed. The `id` is one of `area`,
-  `setting:<key>`, `secret:<key>`, `confirm` (`y` saves what they reviewed; a
-  connection saved this way starts with writes on, which the question's text says, and
-  `connections writes` with `state: "off"` makes it read-only with no question),
+  `setting:<key>`, `secret:<key>`, `writes` (may toil make changes there? `y`, the
+  fallback, or `n` for read-only; left unanswered it is `y`, and the next question's text
+  says so), `confirm` (`y` saves what they reviewed; `connections writes` with
+  `state: "off"` makes a connection read-only later with no question),
   `confirm-name` (the connection's name, typed to turn writes on), `unwrap:<key>`
   (the secret is in quotes or starts with `Bearer ` or `token `: `y` stores it
   without them, `n` as typed; call `checkSecret` first to know whether it will be

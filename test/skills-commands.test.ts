@@ -171,7 +171,7 @@ describe('toil skills marketplace add', () => {
       cloned: true,
       available: [{ name: 'review', description: 'Code review' }, { name: 'docs', description: 'Docs' }],
       total: 2,
-      next: expect.stringContaining('set "writes": true on connection "corp-skills"'),
+      next: expect.stringContaining('toil connections writes corp-skills on'),
     });
     // Adding grants nothing: no skill folder, and sync is refused until a person turns writes on.
     expect(existsSync(userSkills())).toBe(false);

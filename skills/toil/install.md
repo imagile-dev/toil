@@ -217,7 +217,8 @@ version. Nothing else in a skills folder is ever touched. This is one of the wri
 that toil makes on its own: `core.md`, under **Writes**, says why, and how to avoid
 it. Connections that only `TOIL_*` env vars define are named when they're set in the
 process that writes the skill, and the output says which. With no connections, the
-description is the general one.
+description is the general one. The installed `SKILL.md` also carries the short page of up to
+eight connected areas, so an agent has them without opening a file, and links to the rest.
 
 `toil skill show` (`skill_show` over MCP) prints the description toil would write now
 and every installed copy, with its version and whether it's current.

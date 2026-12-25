@@ -17,9 +17,9 @@ port.
   `jira issue schema`).
 - **Writes**: a write tool is listed only when one of its area's connections has
   `writes: true`, and then it runs when it is called: that switch is the only check toil
-  makes. Your MCP client's own approval prompt, if it has one, is separate. A connection a person
-  created (`toil connections add` at a terminal, or Toil UI) starts with writes on, so
-  that area's write tools are listed to the MCP client from the start;
+  makes. Your MCP client's own approval prompt, if it has one, is separate. When a person creates
+  a connection (`toil connections add` at a terminal, or Toil UI), toil asks whether it may
+  make changes, and yes is the default. With yes, that area's write tools are listed to the MCP client from the start;
   `toil connections writes <name> off` makes the connection read-only, and the tools
   go once no connection to the area has writes on. One an agent set up, imported, or
   made by env vars alone starts with writes off. Deletes, and the

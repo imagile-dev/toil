@@ -1,5 +1,10 @@
-# Short skill pages, and the token test on the site (#697)
+# One switch for changes, short skill pages, and the token test on the site (#754)
 
+- **`writes` on the connection is the only gate, and setup asks with yes as the default** (the
+  maintainer's calls, 2026-12-24, in CLAUDE.md, **Writes**). By default, and open to change: an
+  explicit `allowWrite: false` still refuses; a host program that leaves the new `writes` question
+  unanswered gets yes, as before, and the confirm question says so; the welcome menu asks before
+  a raw request that may write; `upgrading.md` tells an agent to name the connections with writes on.
 - **An integration's documentation is a short page and the detail beside it**
   (`skills/toil/<area>.md`, `skills/toil/<area>/*.md`), in the one toil skill (the
   maintainer's call, 2026-12-24: one skill, progressive disclosure, easy to understand). One
@@ -28,5 +33,7 @@
   one, with `readOnly` and `source` fields no answer has.
 - **"The token-efficient alternative to MCP" stays**, now after the plain sentence in the hero. The
   review would drop it, since toil is an MCP server too; the line is the maintainer's to change.
+- **The demo and seed scripts in `ui/scripts/` still pass `--allow-write`.** They may drive a
+  released toil that needs it, and a newer one only warns.
 - **Not taken from the review:** screenshots in Toil UI's docs (#374 replaced them with the live
   page), and folding the skill's index on `/docs/`, which search and links land inside.

@@ -35,7 +35,8 @@ const losses = [
   { title: "It isn't the fastest", body: `Answers took ${seconds('cli')} seconds with the toil command and ${seconds('vendor')} with Jira's own server, because the AI stops to open toil's page first. toil can also run as an MCP server itself, and that way it took ${seconds('mcp')}.` },
   { title: "It isn't always the cheapest", body: `AI providers charge less for text an AI reads a second time, so the bill doesn't follow the pile. The one-ticket question cost ${cents(jira.one.cli.cost)} with toil and ${cents(jira.one.vendor.cost)} with Jira's server. The comments question cost ${cents(jira.multi.cli.cost)} and ${cents(jira.multi.vendor.cost)}.` },
   { title: "It doesn't make the AI smarter", body: 'Every way got every one of these questions right, every time. toil saves reading. It does not improve the answer.' },
-  { title: 'More tools narrow the gap', body: `With Jira, GitHub, Azure DevOps and a database all connected, the same question takes ${about(list.four.tokens)} tokens. Jira's own server, with only Jira to describe, takes ${about(list.vendor.tokens)}.` },
+  { title: 'More tools narrow the gap', body: `With Jira, GitHub, Azure DevOps and a database all connected, the same question takes ${about(list.four.tokens)} tokens. Jira's own server, with only Jira to describe, takes ${about(list.vendor.tokens)}, which is close to a tie.` },
+  { title: "toil's own MCP server can beat its command", body: `On the one-ticket question it took ${about(jira.one.mcp.tokens)} tokens, and the command took ${about(jira.one.cli.tokens)}. On the other two the command took fewer.` },
 ];
 
 const rows = [
@@ -90,8 +91,8 @@ const rows = [
   <section class="section section--rule" aria-labelledby="page-title">
     <div class="container">
       <div class="section-head" data-reveal>
-        <h2 id="page-title">A shorter page cut toil's own pile in half.</h2>
-        <p>toil's old guide to each tool was one long page. Now the AI gets a short one with examples that work, and opens a detail page only when it needs one. Here is a question that lists tickets, before and after.</p>
+        <h2 id="page-title">A shorter page cut toil's own pile by about half.</h2>
+        <p>toil's old guide to each tool was one long page. Now the AI gets a short one with examples that work, and opens a detail page only when it needs one. Here is a question that lists tickets, before and after. Finding one ticket saved less, {less(test.others.github.one.cli.tokens, test.others.github.one.before.tokens)}% to {less(jira.one.cli.tokens, jira.one.before.tokens)}%.</p>
       </div>
       <div class="shrink" data-reveal>
         {tools.map((t, n) => (
@@ -141,8 +142,8 @@ const rows = [
         <h2 id="how-title">How the test was run.</h2>
       </div>
       <ul class="how__list">
-        <li><b>The setup.</b> {test.model} in {test.app}, on {new Date(`${test.date}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}, against a Jira Cloud project of made-up tickets. Every connection was read-only. Jira is still marked <code>unit</code> on the Connect page: this test used two commands that read, and a level moves only when the whole integration has been checked.</li>
-        <li><b>The count.</b> Every input token of every step, tool descriptions and repeats included. {test.runs} fresh runs of each question each way. The chart shows the middle one.</li>
+        <li><b>The setup.</b> {test.model} in {test.app}, on {new Date(`${test.date}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}, against a Jira Cloud project of made-up tickets. Every toil connection was read-only, so toil's MCP server listed no tools that make changes; with changes allowed it lists more, and takes more. Jira is still marked <code>unit</code> on the Connect page: this test used two commands that read, and a level moves only when the whole integration has been checked.</li>
+        <li><b>The count.</b> Every input token of every step, tool descriptions and repeats included. {test.runs} fresh runs of each question each way. The chart shows the middle one. Most ways varied little between runs, but the old guide varied a lot, and so did the costs.</li>
         <li><b>The paper.</b> A page is about 500 words, or {TOKENS_A_PAGE} tokens. The assistant's own instructions are about {about(test.base)} tokens a step, whatever it uses.</li>
         <li><b>The other tools.</b> Azure DevOps was the real service. GitHub was a copy of a real test repository's issues, answered by a small local server. Neither was compared with its maker's own server.</li>
         <li><b>What it doesn't show.</b> One model, one app, a small project, and questions that only read. Yours will differ. The <a href={`${repoUrl}/blob/main/site/src/data/token-test.json`}>raw numbers</a> are in the repository.</li>

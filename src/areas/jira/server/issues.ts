@@ -178,7 +178,6 @@ export const createIssue = jiraArea.command({
       assignee: 'jsmith',
       labels: 'frontend,urgent',
       parent: 'PROJ-100',
-      
     },
     { inputFile: 'issue.json', fieldsFile: 'fields.json', field: ['Story Points=5', 'customfield_10050=@ac.md'], priority: 'Low' },
   ],

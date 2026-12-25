@@ -33,7 +33,7 @@ export const EXAMPLE_PEOPLE_RECORDS = JSON.stringify({
  * describe | export | import | unlink | remove`: building a toil project, and sharing one
  * through a repository.
  *
- * Writing a toil project is a local write, so none of these needs,
+ * Writing a toil project is a local write, so none of these needs a connection's `writes`,
  * which governs changes to remote systems; an agent may build one over MCP.
  * What an agent may not do is make a toil project point a write somewhere new:
  * over MCP, any change that would make a section select a connection with
@@ -926,7 +926,7 @@ export interface Access {
 /**
  * Whether a person is making this call, so a binding to a connection with writes on is theirs to make: the CLI,
  * as it always was, or the API with the host's `person` (the maintainer's call, 2026-12-14, #697: a connection a
- * person creates starts with writes on, so Toil UI's setup links exactly such a connection, on the person's
+ * person creates has writes on unless they say no, so Toil UI's setup links exactly such a connection, on the person's
  * press). MCP has no person, and neither has an API call made without one. The approval committee for bindings
  * has one member, and this checks that the member showed up.
  */

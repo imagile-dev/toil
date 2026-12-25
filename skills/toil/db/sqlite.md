@@ -12,7 +12,7 @@ There is nothing to install: toil uses the SQLite built into Node.
 |-----|----------|---------|
 | `engine` | yes | `sqlite` |
 | `path` | yes | Absolute path to an existing database file. toil never creates one. |
-| `writes` | no | `true` or `1` lets `db execute` change data on this connection. On when a person created the connection (`toil connections add` at a terminal, or Toil UI), off otherwise; `toil connections writes <name> off` makes it read-only. |
+| `writes` | no | `true` or `1` lets `db execute` change data on this connection. toil asks a person who creates the connection (`toil connections add` at a terminal, or Toil UI), and yes is the default; off otherwise; `toil connections writes <name> off` makes it read-only. |
 
 **Environment variables**, for the default `db` connection:
 

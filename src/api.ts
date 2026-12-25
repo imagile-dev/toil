@@ -245,7 +245,7 @@ export interface ExecuteOptions {
    * the `consent` question, which shows the report and the disclaimer. With
    * `readOnly` too, nothing is asked: `feedback` returns its preview and sends
    * nothing. Without one, those commands are refused, as before. A connection
-   * they add starts with `writes` on (#697), and with one a `projects` change
+   * they add has `writes` on unless they answer no to the `writes` question (#697), and with one a `projects` change
    * may make a toil project select a connection with writes on, since that
    * binding is theirs to make; without one it is refused, as over MCP.
    */

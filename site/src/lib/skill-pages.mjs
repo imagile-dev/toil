@@ -210,6 +210,10 @@ export function remarkSkillLinks({ base }) {
     });
     if (uiDoc) return;
     const walk = (node) => {
+      // A detail page's link to a section of the page beside it (`setup.md#connections-without-tls`): the site shows
+      // the set as one page, so there it is a link within it.
+      const beside = node.type === 'link' ? /^[a-z0-9-]+\.md(#[a-z0-9-]+)$/.exec(node.url)?.[1] : undefined;
+      if (beside) node.url = beside;
       if (!node.children || node.type === 'link') return;
       node.children = node.children.map((child) => {
         const path = child.type === 'inlineCode' ? pagePath(child.value) : undefined;

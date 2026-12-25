@@ -404,7 +404,7 @@ describe('the menu', () => {
     for (const line of help.slice(0, -1)) expect(visibleLength(line), line).toBeLessThanOrEqual(80);
     // The empty list says it before the first connection exists, and the add's own result says it again with the name.
     const none = connectionsScreen(plain, data({ config: testConfig({}) })).join('\n');
-    expect(none).toContain('One you add here starts with writes on, and Turn writes off on its screen makes it read-only.');
+    expect(none).toContain('Adding one here asks if toil may make changes, and Turn writes off on its screen makes it read-only.');
     const meta = { command: 'connections add', durationMs: 1, version: '0', contractVersion: 1 };
     const added = outcome({ args: ['connections', 'add', 'jira', '--area', 'jira'], envelope: { ok: true, data: { name: 'jira', area: 'jira', writes: true }, error: null, meta } });
     expect(added.text).toBe('Saved jira (jira) to your config file, and toil can make changes through it. Turn writes off on its screen, or toil connections writes jira off, makes it read-only.');

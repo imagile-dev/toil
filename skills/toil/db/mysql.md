@@ -18,10 +18,10 @@ CLI, nothing to install.
 | `database` | yes | The database to connect to. It is also the default schema. |
 | `user` | yes | The account |
 | `password` | no | The account's password. A secret: an env var or the OS credential store, never the config file. |
-| `ssl` | no | `true` connects over TLS and verifies the server's certificate and host name against Node's and the OS's certificate stores. Off by default, and every call that connects then warns `DB_CONNECTION_INSECURE` unless `host` is this machine; see [Connections without TLS](#connections-without-tls). |
-| `tlsServerName` | no | With `ssl` (env: `TOIL_DB_TLS_SERVER_NAME`): the host name the server's certificate is verified against (and sent as SNI) instead of `host`, for a server reached through an alias, a VPN name or a tunnel whose name isn't on its certificate. The connection still goes to `host`, and chain and name verification stay fully on. A DNS name only; see [Cloud and private CAs](#cloud-and-private-cas). |
+| `ssl` | no | `true` connects over TLS and verifies the server's certificate and host name against Node's and the OS's certificate stores. Off by default, and every call that connects then warns `DB_CONNECTION_INSECURE` unless `host` is this machine; see [Connections without TLS](setup.md#connections-without-tls). |
+| `tlsServerName` | no | With `ssl` (env: `TOIL_DB_TLS_SERVER_NAME`): the host name the server's certificate is verified against (and sent as SNI) instead of `host`, for a server reached through an alias, a VPN name or a tunnel whose name isn't on its certificate. The connection still goes to `host`, and chain and name verification stay fully on. A DNS name only; see [Cloud and private CAs](setup.md#cloud-and-private-cas). |
 | `tlsCaFile` | no | With `ssl` (env: `TOIL_DB_TLS_CA_FILE`): an absolute path to a PEM file of CA certificates (Amazon's RDS `global-bundle.pem`, say) trusted for this connection, in addition to the CAs above. Verification stays fully on. |
-| `writes` | no | `true` or `1` lets `db execute` change data on this connection. On when a person created the connection (`toil connections add` at a terminal, or Toil UI), off otherwise; `toil connections writes <name> off` makes it read-only. |
+| `writes` | no | `true` or `1` lets `db execute` change data on this connection. toil asks a person who creates the connection (`toil connections add` at a terminal, or Toil UI), and yes is the default; off otherwise; `toil connections writes <name> off` makes it read-only. |
 
 **Environment variables**, for the default `db` connection:
 
@@ -56,7 +56,7 @@ never sends the password in clear text (an account using `mysql_clear_password`
 fails with `AUTH`), and it never uploads a local file: `LOAD DATA LOCAL` is off.
 
 **Connect with an account that has only `SELECT`** on what the agent should see. See
-the known limits under "Reads are read-only at the engine".
+the known limits under **MySQL and MariaDB: reads**.
 
 ## MySQL and MariaDB: values and types
 

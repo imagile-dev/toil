@@ -198,7 +198,6 @@ export const createIssue = jiraArea.command({
       assignee: '5b10ac8d82e05b22cc7d4ef5',
       labels: 'frontend,urgent',
       parent: 'PROJ-100',
-      
     },
     { summary: 'Tidy the release checklist' },
     { inputFile: 'cloud-issue.json', fieldsFile: 'fields.json', field: ['Story Points=5', 'Reviewer=5b10ac8d82e05b22cc7d4ef5'], priority: 'Low' },

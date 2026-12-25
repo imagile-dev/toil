@@ -246,8 +246,8 @@ from `main`).
     in `site/src/data/token-test.json`, where toil loses included), the principles, the changelog
     (`CHANGELOG.md`, rendered) and the feedback form, and the case for toil that
     no longer fits on the homepage. **The homepage stays at six sections**: the
-    hero, which is the toil map, Get started, what a question costs (the maintainer's call,
-    2026-12-24), Connect, Toil UI and the principles. Something added there means something comes off (principle 11).
+    hero, which is the toil map, Get started, Toil UI, what a question costs (the maintainer's call,
+    2026-12-24), Connect and the principles. Something added there means something comes off (principle 11).
     Get started opens with the start-here paths by role (#433), `startPaths` in
     `docs-path.mjs`: three steps each, every one a page or heading already on the
     docs path, never a page of its own.

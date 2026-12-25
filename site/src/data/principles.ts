@@ -19,7 +19,7 @@ export const principles: Principle[] = [
     n: '02',
     title: 'Safe by default when an agent is driving',
     body: 'Reading is always allowed. Changing something, whether a database, a ticket or a pull request, needs a connection that allows changes. toil asks when you connect a tool, and yes is the default. While a connection allows changes, toil sends any change your agent asks for, and one command or one press makes it read-only at any time. A connection an agent or CI sets up starts read-only.',
-    forYou: 'You choose which tools toil can change. toil gives an agent no way to turn that on.',
+    forYou: "You choose which tools toil can change. An agent is told never to turn that on, and toil won't do it for one over MCP.",
   },
   {
     n: '03',

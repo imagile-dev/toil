@@ -179,7 +179,7 @@ export function connectionsScreen(caps: Caps, data: WelcomeData, session: Sessio
     lines.push(muted(caps, 'No connections yet. Add one below, or set them up with environment variables:'));
     lines.push(faint(caps, '  TOIL_JIRA_BASE_URL=https://jira.imagile.dev'));
     lines.push(faint(caps, '  TOIL_JIRA_API_TOKEN=<your token>'));
-    lines.push('', muted(caps, 'One you add here starts with writes on, and Turn writes off on its screen makes it read-only.'));
+    lines.push('', muted(caps, 'Adding one here asks if toil may make changes, and Turn writes off on its screen makes it read-only.'));
     lines.push(muted(caps, 'One made by environment variables starts read-only.'));
     return lines;
   }
