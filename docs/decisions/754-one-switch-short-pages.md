@@ -1,10 +1,14 @@
 # One switch for changes, short skill pages, and the token test on the site (#754)
 
 - **`writes` on the connection is the only gate, and setup asks with yes as the default** (the
-  maintainer's calls, 2026-12-24, in CLAUDE.md, **Writes**). By default, and open to change: an
-  explicit `allowWrite: false` still refuses; a host program that leaves the new `writes` question
-  unanswered gets yes, as before, and the confirm question says so; the welcome menu asks before
+  maintainer's calls, 2026-12-24, in CLAUDE.md, **Writes**). A host program that leaves the new
+  `writes` question unanswered gets yes, as before, and the confirm question says so (the
+  maintainer's call, 2026-12-24: convenience beats a second safety here). By default, and open to
+  change: an explicit `allowWrite: false` still refuses; the welcome menu asks before
   a raw request that may write; `upgrading.md` tells an agent to name the connections with writes on.
+- **MCP write tools don't repeat "only when the user asked"** (the maintainer's call, 2026-12-24).
+  The sentence went with the retired field. What the person asked for is with their agent;
+  toil's safety is that a connection is easily switched to read-only.
 - **An integration's documentation is a short page and the detail beside it**
   (`skills/toil/<area>.md`, `skills/toil/<area>/*.md`), in the one toil skill (the
   maintainer's call, 2026-12-24: one skill, progressive disclosure, easy to understand). One
@@ -19,7 +23,8 @@
   down a page; the split is for agents.
 - **The homepage has a sixth section**, one Jira question asked three ways (the maintainer's
   call, 2026-12-24). The page behind it says where toil loses, too.
-- **The site says "Jira's own MCP server"** and names no other product, by principle 6.
+- **The site says "Jira's own MCP server"** and names no brand: the exception for
+  measured comparisons in principle 6 (the maintainer's call, 2026-12-24).
 - **GitHub was measured against a local copy** of the sandbox repository's issues, because no
   toil connection to GitHub was set up and an agent doesn't move a token. The page says so.
 - **Not split:** `util.md`, `core.md` and `projects.md`. They aren't integrations, and

@@ -55,7 +55,9 @@ gets made again in the next place it applies.
    to a database or an enterprise tool, needs the connection's `writes` on, and
    that one switch is the gate: a second yes on every call was given by the same agent
    that made the call, so it protected nothing and confused everybody (the maintainer's
-   call, 2026-12-24). Toil UI still changes nothing without a person's press. **Setting
+   call, 2026-12-24). Holding an agent to what the person asked for is the agent's part, so
+   toil's MCP tools carry no reminder of it; toil's part is that a connection is made
+   read-only in one step (the maintainer's call, 2026-12-24, #754). Toil UI still changes nothing without a person's press. **Setting
    up a connection asks the person whether toil may make changes there, and yes is the
    default** (Toil UI's setup and Settings, `toil connections add` at a terminal), and read-only is one press or one command away at
    any time (`toil connections writes <name> off`, Toil UI's read-only switch); toil's
@@ -175,7 +177,10 @@ gets made again in the next place it applies.
    its design system: a design is judged against current tools in general terms
    (the maintainer's call, 2026-12-08, #710). The command contract
    (**The command contract**, below) is toil's own record, kept by hand in this
-   repository. The one exception is learning content: Context Overflow's glossary
+   repository. There are two exceptions. One is a measured comparison: the site may set
+   toil's own numbers beside another product's, described and never named by its brand
+   ("Jira's own MCP server"), with how it was measured and where toil doesn't win no
+   more than one link away (the maintainer's call, 2026-12-24, #754). The other is learning content: Context Overflow's glossary
    and modules, the maintainer's AI-fluency course, may be linked from Toil UI's
    learning links (behind its "Links to learning content" setting), the welcome
    menu's Learn, and one line in `skills/toil/core.md`. They are links a person
