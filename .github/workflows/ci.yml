@@ -244,7 +244,7 @@ jobs:
   # daily run that didn't pass, one that never got a runner included, keeps a
   # platforms-failure issue open until a run passes, which closes it. So an open one
   # means some OS is broken or wasn't tested, and nothing ships over it (principle 8; the maintainer's call,
-  # 2026-11-17). Once it closes, re-run this job.
+  # 2026-11-17, for a failing run; #756 for one that never got a runner). Once it closes, re-run this job.
   release-platforms:
     name: No open platforms failure
     if: startsWith(github.head_ref, 'release-please--')

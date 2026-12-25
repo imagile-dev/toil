@@ -881,7 +881,7 @@ daily and on demand; a daily run that failed, timed out or never got a runner fi
 issue (#376), and a passing run on `main` closes it. It doesn't run on pull requests,
 the release PR included; instead `CI ok` on the release PR fails while that issue is
 open, so nothing ships over a known break on any OS (the maintainer's call,
-2026-11-17). Other checks stay optional:
+2026-11-17), nor, by default, over one that run never tested (#756). Other checks stay optional:
 the review job (approval is required separately, and it skips the release PR), the
 daily platforms run, and path-filtered jobs, which would block PRs they never run on.
 

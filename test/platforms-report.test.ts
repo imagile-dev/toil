@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { load } from 'js-yaml';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Job } from '../scripts/ci-unstarted.mjs';
-import { report } from '../scripts/platforms-report.mjs';
+import { report, reportFrom } from '../scripts/platforms-report.mjs';
 
 const URL = 'https://github.com/imagile-dev/toil/actions/runs/1';
 const job = (name: string, conclusion: string | null, over: Partial<Job> = {}): Job => ({ name, conclusion, status: 'completed', runner_name: 'GitHub Actions 7', steps: [{ status: 'completed', conclusion: 'success' }], ...over });
@@ -39,8 +39,14 @@ describe("a daily platforms run that didn't pass (#756)", () => {
     expect(r.body).toContain('tested nothing:\n- macos-latest / Node 24.22.1');
   });
 
-  it("still reports when the run's jobs couldn't be read, and never calls that untested", () => {
-    expect(report([], URL)).toMatchObject({ failed: true, title: 'The daily platforms run failed' });
+  it("still reports when the run's jobs couldn't be read, and calls that neither failed nor untested", async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const r = await reportFrom(() => Promise.reject(new Error('answered 502')), URL);
+    expect(said).toHaveBeenCalledWith(expect.stringContaining('answered 502'));
+    said.mockRestore();
+    expect(r).toMatchObject({ failed: false, title: "The daily platforms run didn't pass" });
+    expect(r.body).toContain("couldn't be read");
+    expect(await reportFrom(() => Promise.resolve([job('windows-latest / Node 24.22.1', 'failure')]), URL)).toMatchObject({ failed: true });
   });
 
   it('is what the report job files, with a token that can read the jobs, and names every job that tests an OS', () => {
@@ -48,6 +54,10 @@ describe("a daily platforms run that didn't pass (#756)", () => {
     expect(wf.jobs.report!.permissions).toEqual({ contents: 'read', actions: 'read', issues: 'write' });
     const run = wf.jobs.report!.steps.map((s) => s.run ?? '').join('\n');
     expect(run).toContain('node scripts/platforms-report.mjs');
+    expect(run).toContain('gh issue create --label platforms-failure --title "$title" --body-file "$RUNNER_TEMP/body.md"');
+    expect(run).toContain('gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"');
+    // Only a job that failed retitles an open issue.
+    expect(run).toContain('if [ "$(jq -r .failed "$RUNNER_TEMP/report.json")" = "true" ]; then gh issue edit "$open" --title "$title"; fi');
     expect(run).not.toContain('${{');
     for (const id of ['gate', 'skill-install']) expect(wf.jobs[id]!.name).toContain('${{ matrix.os }}');
   });

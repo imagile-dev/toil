@@ -27,7 +27,14 @@ export function report(jobs, runUrl) {
       body: `${untested}\n\nNo job that ran failed. Run: ${runUrl}\n\nThis says nothing about the code. Run the Platforms workflow again on main; a run that passes closes this, and a release PR waits until then.`,
     };
   }
-  const failed = ran.length ? `These jobs failed on main:\n${list(ran)}` : "The run didn't pass, and its jobs don't say why.";
+  if (!ran.length) {
+    return {
+      failed: false,
+      title: "The daily platforms run didn't pass",
+      body: `Which jobs didn't pass couldn't be read, so this can't say whether one failed or never ran. Run: ${runUrl}\n\nThe next run on main that passes closes this, and a release PR waits until then.`,
+    };
+  }
+  const failed = `These jobs failed on main:\n${list(ran)}`;
   return {
     failed: true,
     title: 'The daily platforms run failed',
@@ -35,11 +42,17 @@ export function report(jobs, runUrl) {
   };
 }
 
+/** The report, whether or not `listJobs` answers: an API that is down must not be the reason nobody hears. */
+export async function reportFrom(listJobs, runUrl) {
+  try {
+    return report(await listJobs(), runUrl);
+  } catch (err) {
+    console.error(`::warning::Couldn't list the run's jobs (${err.message}), so the report can't say which didn't pass.`);
+    return report([], runUrl);
+  }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { GH_TOKEN, REPO, RUN_ID, RUN_URL } = process.env;
-  const jobs = await jobsOf(REPO, RUN_ID, GH_TOKEN).catch((err) => {
-    console.error(`::warning::Couldn't list the run's jobs (${err.message}), so the report can't say which failed.`);
-    return [];
-  });
-  console.log(JSON.stringify(report(jobs, RUN_URL)));
+  console.log(JSON.stringify(await reportFrom(() => jobsOf(REPO, RUN_ID, GH_TOKEN), RUN_URL)));
 }

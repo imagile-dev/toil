@@ -18,9 +18,9 @@ on:
 permissions:
   contents: read
 
-# Runs on one ref queue rather than cancel each other: the report counts a
-# cancelled job as a failure (a job past its time limit ends that way), so a run
-# started by hand must never cancel the scheduled one and file a false failure.
+# Runs on one ref queue rather than cancel each other: the report files a
+# cancelled job (a job past its time limit ends that way), so a run started by
+# hand must never cancel the scheduled one and file a false report.
 concurrency:
   group: platforms-${{ github.ref }}
   cancel-in-progress: false
@@ -152,7 +152,7 @@ jobs:
           node scripts/platforms-report.mjs > "$RUNNER_TEMP/report.json"
           title=$(jq -r .title "$RUNNER_TEMP/report.json")
           jq -r .body "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/body.md"
-          gh label create platforms-failure --color B60205 --description "The daily Windows/macOS/Node 26 run failed" 2>/dev/null || true
+          gh label create platforms-failure --color B60205 --description "The daily platforms run didn't pass" 2>/dev/null || true
           open=$(gh issue list --label platforms-failure --state open --json number --jq '.[0].number')
           if [ -n "$open" ]; then
             gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
