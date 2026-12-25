@@ -1106,7 +1106,7 @@ agent's, env-only or imported one starts without it.
 Without it, the command fails with a `ToilError` naming the connection. **`--allow-write`
 (`allowWrite: true` over MCP) is retired**: it was a second yes on every call until
 2026-12-24. A call that still passes it runs as it would without, with a
-`DEPRECATED_FLAG` warning, and `allowWrite: false` still refuses the write
+`DEPRECATED_FLAG` warning, and `allowWrite: false`, which only MCP and the API can send, still refuses the write
 (principle 7). `--help` no longer lists it. Retiring it is not a
 breaking change (the maintainer's call, 2026-12-24): it lets calls through that were refused,
 and its PR says plainly that a connection with writes on has no check on the call any more.

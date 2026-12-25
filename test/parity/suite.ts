@@ -513,17 +513,18 @@ export async function defineParity(shard: number, shards: number): Promise<void>
             expect(operations).toHaveLength(0);
           });
 
-          it(`${commandName(def)}: an explicit allowWrite: false is still a no through both doors, even with writes on`, async () => {
-            const cli = testContext({ config: suite.fixture.config, routes: suite.fixture.routes, files: suite.fixture.files, ...localOf(suite.fixture) });
-            const { result: viaCli, operations: cliOps } = await recordOperations(() => execute(def, { ...example, allowWrite: false }, cli.context));
+          // The CLI has no way to send false: whoever types the line says no by not running it.
+          it(`${commandName(def)}: an explicit allowWrite: false is still a no in core and over MCP, even with writes on`, async () => {
+            const core = testContext({ config: suite.fixture.config, routes: suite.fixture.routes, files: suite.fixture.files, ...localOf(suite.fixture) });
+            const { result: viaCore, operations: coreOps } = await recordOperations(() => execute(def, { ...example, allowWrite: false }, core.context));
             const { session, http } = await mcpFor(suite.commands, suite.fixture.config, suite.fixture.routes, suite.fixture.files, localOf(suite.fixture));
             const { result: viaMcp, operations: mcpOps } = await recordOperations(() => session.call(toolName(def), { ...example, allowWrite: false }));
 
-            expect(viaCli.error?.code).toBe('WRITE_DISABLED');
-            expect(comparable(viaMcp.envelope)).toEqual(comparable(viaCli));
+            expect(viaCore.error?.code).toBe('WRITE_DISABLED');
+            expect(comparable(viaMcp.envelope)).toEqual(comparable(viaCore));
             expect(viaMcp.isError).toBe(true);
-            expect([...cli.http.calls, ...http.calls]).toHaveLength(0);
-            expect([...cliOps, ...mcpOps]).toHaveLength(0);
+            expect([...core.http.calls, ...http.calls]).toHaveLength(0);
+            expect([...coreOps, ...mcpOps]).toHaveLength(0);
           });
         }
       }

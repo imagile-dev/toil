@@ -4,7 +4,7 @@
   maintainer's calls, 2026-12-24, in CLAUDE.md, **Writes**). A host program that leaves the new
   `writes` question unanswered gets yes, as before, and the confirm question says so (the
   maintainer's call, 2026-12-24: convenience beats a second safety here). By default, and open to
-  change: an explicit `allowWrite: false` still refuses; the welcome menu asks before
+  change: an explicit `allowWrite: false`, over MCP or the API, still refuses; the welcome menu asks before
   a raw request that may write; `upgrading.md` tells an agent to name the connections with writes on.
 - **MCP write tools don't repeat "only when the user asked"** (the maintainer's call, 2026-12-24).
   The sentence went with the retired field. What the person asked for is with their agent;

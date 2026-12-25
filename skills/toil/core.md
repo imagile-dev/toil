@@ -215,7 +215,7 @@ happens: make only the writes the person asked for.
 
 `--allow-write` (`allowWrite: true` over MCP) used to be needed as well. An old script or
 prompt that still passes it keeps working: toil ignores it and adds a `DEPRECATED_FLAG`
-warning. `allowWrite: false` still refuses the write. Two commands still need the flag,
+warning. `allowWrite: false` (MCP and the API) still refuses the write. Two commands still need the flag,
 because they have no connection to hold the switch: `toil skill install` and
 `toil skills marketplace add`.
 
