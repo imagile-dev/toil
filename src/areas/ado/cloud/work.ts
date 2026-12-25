@@ -24,7 +24,7 @@ import { andWhere, checkFlat, wiqlInstant } from './wiql.js';
 export const at = { project: 'Imagile' };
 /** Both group inputs, set on one example of each command so the parity suite covers them; a command that doesn't use one ignores it. */
 const all = { ...at, repo: 'imagile-api' };
-const W = { ...at, allowWrite: true };
+const W = { ...at };
 const id = z.number().int().positive().describe('Work item ID');
 const idArg = { name: 'id', field: 'id', description: 'Work item ID' };
 
@@ -164,7 +164,7 @@ export const workTransitionCommand = adoArea.command({
   examples: [
     { ...W, id: 42, state: 'Resolved' },
     // The fixture's Bug is Scrum's, captured, which has no review state: done resolves.
-    { ...all, allowWrite: true, id: 42, to: 'done' },
+    { ...all, id: 42, to: 'done' },
     { ...W, id: 42, state: 'Resolved', ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
@@ -504,8 +504,8 @@ export const workLinkCommand = adoArea.command({
   ],
   examples: [
     { ...W, id: 42, target: '7' },
-    { ...all, allowWrite: true, id: 42, target: '8', type: 'child' },
-    { ...all, allowWrite: true, id: 42, pr: 44 },
+    { ...all, id: 42, target: '8', type: 'child' },
+    { ...all, id: 42, pr: 44 },
   ],
   run: async (input, ctx) => {
     if ((input.target === undefined) === (input.pr === undefined)) {

@@ -12,7 +12,7 @@
  * and the server hands them to toil as the call's `person`. A secret goes from
  * a password field to toil's login path, which keeps it in the OS credential
  * store. It is never kept by the page after the call, never logged, and never
- * sent back. A connection added here starts with writes on (the maintainer's
+ * sent back. A connection added here starts with whatever the form's own question answered, yes by default (the maintainer's
  * call, 2026-12-14, #697), because the person at the page made it; Make read
  * only is one call with nothing typed (`connections writes <name> off`), and
  * turning writes back on needs the connection's name typed, exactly as
@@ -59,7 +59,7 @@ export const CONFIG_CHANGES = [
   'classify correct',
   // Which scheme a toil project sorts its work by, and the field it writes the category to in each tracker (#566): the toil project's own `classify` key, which can't select a connection or turn writes on.
   'projects classify set',
-  // Keeping the architecture diagram the Diagram job drew (#582): toil's own storage, a local write with no allowWrite, on the person's press.
+  // Keeping the architecture diagram the Diagram job drew (#582): toil's own storage, a local write, on the person's press.
   'projects diagram save',
   // The theme a person picks, as toil's own setting, which the welcome menu follows too (#427).
   'theme set',
@@ -100,7 +100,7 @@ export interface AreaInfo {
 
 /** What a person typed for one call: answers by question id, and secrets by key. */
 export interface ConfigAnswers {
-  /** `setting:<key>`, `area`, `confirm`, `confirm-name`, `unwrap:<key>` (`n` keeps a secret's quotes or `Bearer ` prefix as typed), and `borrow:<key>` (`y` reuses another connection's secret instead of one typed). */
+  /** `setting:<key>`, `area`, `writes` (`n` makes it read-only), `confirm`, `confirm-name`, `unwrap:<key>` (`n` keeps a secret's quotes or `Bearer ` prefix as typed), and `borrow:<key>` (`y` reuses another connection's secret instead of one typed). */
   answers?: Record<string, string>;
   /** Secret values by connection key. Only a hidden question is answered from these. */
   secrets?: Record<string, string>;

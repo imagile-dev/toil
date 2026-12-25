@@ -1,5 +1,4 @@
 ---
-import ShiftCard from './ShiftCard.astro';
 import Stage from './Stage.astro';
 import { levels, type Status } from '../data/integrations';
 import { reach } from '../data/map';
@@ -33,7 +32,7 @@ const used = [...levels].reverse().filter((l) => reach.some((c) => c.nodes.some(
       <p class="board__ask" data-js>Pick a kind of tool to plug in.</p>
       <div class="board__keys" role="group" aria-label="Kinds of tool" data-js>
         {lines.map((c, i) => (
-          <button type="button" class="key" data-socket={i} id={i === 0 ? 'try-plug' : undefined} aria-pressed="false"><span class="key__lamp" aria-hidden="true"></span>{c.title}</button>
+          <button type="button" class="key" data-socket={i} aria-pressed="false"><span class="key__lamp" aria-hidden="true"></span>{c.title}</button>
         ))}
       </div>
       <div class="board__lines" aria-live="polite">
@@ -53,14 +52,13 @@ const used = [...levels].reverse().filter((l) => reach.some((c) => c.nodes.some(
       </div>
     </div>
   </Stage>
-  <div class="board__card"><ShiftCard compact /></div>
   <script is:inline>document.currentScript.parentElement.dataset.on = '';</script>
 </div>
 
 <script>
   import { mount } from '../scripts/stage/engine';
+  import { lively } from '../scripts/stage/idle';
   import { mover } from '../scripts/stage/motion';
-  import { stampShift } from '../scripts/stage/shift';
   import { HOME_AT, PLUG_MS, plugMove } from '../scripts/stage/switchboard';
 
   // The words answer the first press at once. The 3D joins when it is ready, if it comes at all.
@@ -72,6 +70,14 @@ const used = [...levels].reverse().filter((l) => reach.some((c) => c.nodes.some(
     let chosen: number | undefined;
 
     const show = (id: string) => { for (const l of lines) l.toggleAttribute('data-shown', l.dataset.line === id); };
+    /** The still gives a start when a press changes it, so a phone shows that something happened. */
+    const settle = () => {
+      const still = figure?.querySelector<HTMLElement>('[data-stage-still]');
+      if (!still || figure?.dataset.live !== undefined) return;
+      still.classList.remove('is-swapped');
+      void still.offsetWidth;
+      still.classList.add('is-swapped');
+    };
     show('idle');
     for (const key of keys) {
       key.addEventListener('click', () => {
@@ -82,7 +88,7 @@ const used = [...levels].reverse().filter((l) => reach.some((c) => c.nodes.some(
         for (const l of root.querySelectorAll<HTMLElement>('[data-lit]')) l.toggleAttribute('data-shown', l.dataset.lit === key.dataset.socket);
         for (const k of keys) k.setAttribute('aria-pressed', String(k === key));
         show(String(socket));
-        stampShift('plug');
+        settle();
         void play?.((from) => plugMove(from, socket));
       });
     }
@@ -91,7 +97,7 @@ const used = [...levels].reverse().filter((l) => reach.some((c) => c.nodes.some(
       // Pressed before the 3D was ready: the stage opens on what the page already says.
       const from = chosen === undefined ? {} : plugMove({}, chosen).at(1);
       player.pose(from);
-      play = mover(player, from);
+      play = lively(figure, mover(player, from), { rx: -1.2, ry: .1, rz: 1.3 });
     });
   }
 </script>
@@ -100,7 +106,6 @@ const used = [...levels].reverse().filter((l) => reach.some((c) => c.nodes.some(
   .board { container-type: inline-size; min-width: 0; }
   .board :global(.stage) { gap: var(--space-md); }
   @container (min-width: 760px) { .board :global(.stage) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: var(--space-lg); } }
-  .board__card { margin-top: var(--space-lg); }
   .key { scroll-margin-block: 40vh; }
 
   /* Without the 3D, the socket that was picked lights up on the picture: its lamp comes on and its ring glows. */

@@ -5,6 +5,8 @@ export interface SkillFile {
   description: string;
   title: string;
   path: string | undefined;
+  /** An integration's detail pages (`jira/read.md`), in the order its page shows them. */
+  details: string[];
 }
 export declare const skillDir: string;
 export declare const skillFiles: SkillFile[];

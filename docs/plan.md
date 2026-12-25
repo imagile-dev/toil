@@ -29,8 +29,8 @@ interface to the work around the code: enterprise tools and databases. The princ
   Server, SQLite (built into Node) and Oracle (Thin mode). List connections, test,
   list schemas, describe objects, preview rows, run a query with a row cap and paging,
   cancel. A write goes only through `db execute`, and needs `writes` on for the
-  connection (on for a connection a person creates, off for any other, and one command
-  turns it off) and `--allow-write` on the call. Covers what an IDE's database tools give an agent, without the IDE.
+  connection (asked, yes by default, when a person creates one, off for any other, and one
+  command turns it off). Covers what an IDE's database tools give an agent, without the IDE.
 - **No code intelligence, for now.** Symbol search, references and diagnostics are
   left to language servers, which engineers already get from their IDE or can
   install for their agent. Without executables, Java and C# could only get

@@ -84,10 +84,12 @@ const canned = new Map<string, string>([
   [['diff', ...DIFF_PREFIXES], DIFF],
   [['diff', '--staged', ...DIFF_PREFIXES, '--', 'src/retry.ts'], DIFF.split('diff --git a/logo.png')[0]!],
   [['log', `--format=%H${US}%an${US}%aI${US}%s`, '-n10'], LOG],
+  [['log', `--format=%H${US}%an${US}%aI${US}%s`, '-n5'], LOG],
   [['log', `--format=%H${US}%an${US}%aI${US}%s`, '-n5', '--since=2 weeks ago'], LOG],
   [['log', `--format=${RS}%H${US}%an${US}%aI${US}%s`, '--name-status', '-m', '--no-renames', '-n10', '--since=2026-09-01'], LOG_FILES],
   [['branch', '-a'], BRANCHES],
   [['log', `--format=${MARK}%H\t%an\t%aI\t%s`, '--numstat'], NUMSTAT],
+  [['log', `--format=${MARK}%H\t%an\t%aI\t%s`, '--numstat', '--end-of-options', 'main..feature/retries'], NUMSTAT],
   [
     ['log', `--format=${MARK}%H\t%an\t%aI\t%s`, '--numstat', '--since=2026-08-31T00:00:00+00:00', '--until=2026-10-02T00:00:00+00:00', '--end-of-options', 'main..feature/retries'],
     NUMSTAT,

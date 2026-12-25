@@ -26,7 +26,7 @@ const adoApi = apiCommand(adoArea, {
   examples: [
     { method: 'GET', path: '/_apis/projects', query: ['api-version=7.1'], project: 'Imagile', repo: 'imagile-api' },
     { method: 'GET', path: 'Imagile/_apis/wit/workitemtypes', query: ['api-version=7.1', '$expand=states'] },
-    { method: 'PATCH', path: '/_apis/wit/workitems/42', query: ['api-version=7.1'], bodyFile: 'patch.json', contentType: 'application/json-patch+json', allowWrite: true },
+    { method: 'PATCH', path: '/_apis/wit/workitems/42', query: ['api-version=7.1'], bodyFile: 'patch.json', contentType: 'application/json-patch+json' },
   ],
 });
 

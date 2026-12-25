@@ -98,7 +98,7 @@ describe('the views on a dashboard (#252, #253)', () => {
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'In progress' }));
     expect(screen.queryByRole('menu')).toBeNull();
     const card = within(board).getByRole('article', { name: 'Proposal: Move PAY-102 to In progress' });
-    expect(card.textContent).toContain("toil jira issue transition 'PAY-102' --toil-project 'card-payments' --to 'start' --allow-write");
+    expect(card.textContent).toContain("toil jira issue transition 'PAY-102' --toil-project 'card-payments' --to 'start'");
     expect(screen.getByText(/Proposed: Move PAY-102 to In progress. Nothing has changed/)).toBeTruthy();
     // The card is still where Jira says it is, and nothing was asked of toil.
     expect(within(within(board).getByRole('region', { name: /^To do/ })).getByText('Store tokens in the vault')).toBeTruthy();

@@ -12,8 +12,8 @@
  * `projects link`, and the helper is the same Install dialog and Save the Agent
  * page has. The guide never sees a secret and runs nothing itself: a command it
  * suggests is run by a person pressing Run this, through the same allowlist.
- * A connection made here starts with writes on (the maintainer's call, 2026-12-14,
- * #697): the wizard says so before Save, and once the link is saved it shows
+ * The form asks whether toil may make changes, yes by default (the maintainer's call,
+ * 2026-12-24), and once the link is saved it shows
  * what it may do beside Make read only, one press (`connections writes <name>
  * off`). Its first page says the same in one line, nothing changes without your
  * press and Make read only turns changes off, under a picture of the three things
@@ -288,7 +288,7 @@ function Welcome() {
       </ol>
       {/* Principle 2 (#697): the first run says a link made here allows changes and names the switch; the link step shows it beside the button. */}
       <p className="note" data-setup-promise="">
-        Toil UI changes your tools only when you press a button. A link you make allows that, and a switch turns it off at any time.
+        Toil UI changes your tools only when you press a button. Each link asks whether to allow that, and a switch changes it at any time.
       </p>
       {/* Only where the sample is on offer: already in it, the sentence would end on an empty link. */}
       {offerSample && (

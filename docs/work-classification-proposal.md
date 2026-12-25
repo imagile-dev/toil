@@ -109,7 +109,7 @@ readiness, decision 304).
   classify it locally, then write the category to that one tracker. No command asks
   several trackers at once.
 - **Writes stay gated** (principle 2). Labels and fields go back through the
-  connection's `writes: true` and `--allow-write`, on a person's yes. A tuned scheme
+  connection's `writes: true`, on a person's yes. A tuned scheme
   changes only when a person applies it.
 - **Every verdict says where it came from** (principle 4): the team's rule, a built-in
   signal, the AI agent and the scheme revision it ran under, a person, or a label or
@@ -327,9 +327,9 @@ new command per tracker, with the same verb in all three (principle 10), applies
 plan to the items on the connection it resolves:
 
 ```bash
-toil jira issue categorize --from plan.json --allow-write
-toil github issue categorize --from plan.json --allow-write
-toil ado work-item categorize --from plan.json --allow-write
+toil jira issue categorize --from plan.json
+toil github issue categorize --from plan.json
+toil ado work-item categorize --from plan.json
 ```
 
 - **One command, one connection.** Plan entries for other connections are skipped with a
@@ -378,8 +378,7 @@ toil ado work-item categorize --from plan.json --allow-write
   - `github issue categorize` must be listed in `src/areas/github/scopes.ts` (Issues
     write, plus Projects write when it sets the field), or the repository's scopes test
     fails. Jira and ADO declare no scopes.
-- **Over MCP**, the command is served behind the same gate (`writes` on the connection,
-  plus `--allow-write`):
+- **Over MCP**, the command is served behind the same gate (`writes` on the connection):
   - A plan that removes a GitHub label sends a `DELETE`, so it's refused over MCP
     (`offMcpWhen`). The person applies it on the CLI or in Toil UI. (As built: no plan
     sends a `DELETE`, so nothing is refused over MCP; see the label bullet above.)

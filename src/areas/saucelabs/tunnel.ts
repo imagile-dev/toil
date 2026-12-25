@@ -55,7 +55,7 @@ export const tunnelStopCommand = saucelabsArea.command({
   // A DELETE on the tunnel: kept off MCP with the other deletes.
   mcp: false,
   args: tunnelArg,
-  examples: [{ tunnelId: 'abc12345', allowWrite: true }],
+  examples: [{ tunnelId: 'abc12345' }],
   run: async (input, ctx) => sauce(ctx, `${userPath(ctx)}/tunnels/${id(input.tunnelId)}`, { method: 'DELETE' }),
 });
 

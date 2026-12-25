@@ -295,7 +295,7 @@ describe('proposals', () => {
 
   it('become cards with a safe command line, the Toil project forced and allowWrite never taken from the model', () => {
     const a = finish(
-      `Estimate [[corp-jira:PAY-107]].${block({ item: 'corp-jira:PAY-107', title: 'Estimate PAY-107', reason: 'No estimate on [[corp-jira:PAY-107]].', command: 'jira issue update', input: { key: 'PAY-107', field: ['Story Points=3'], toilProject: 'elsewhere', allowWrite: true }, note: null })}`,
+      `Estimate [[corp-jira:PAY-107]].${block({ item: 'corp-jira:PAY-107', title: 'Estimate PAY-107', reason: 'No estimate on [[corp-jira:PAY-107]].', command: 'jira issue update', input: { key: 'PAY-107', field: ['Story Points=3'], toilProject: 'elsewhere' }, note: null })}`,
       f,
     );
     expect(a.parts.map((p) => p.text)).toEqual(['Estimate [[corp-jira:PAY-107]].']);
@@ -303,7 +303,7 @@ describe('proposals', () => {
     const p = a.proposals[0]!;
     expect(p).toMatchObject({ from: 'agent', item: 'corp-jira:PAY-107', command: 'jira issue update', input: { toilProject: 'card-payments', key: 'PAY-107', field: ['Story Points=3'] } });
     expect(p.input).not.toHaveProperty('allowWrite');
-    expect(commandLine(p, 'posix').line).toBe("toil jira issue update 'PAY-107' --toil-project 'card-payments' --field 'Story Points=3' --allow-write");
+    expect(commandLine(p, 'posix').line).toBe("toil jira issue update 'PAY-107' --toil-project 'card-payments' --field 'Story Points=3'");
   });
 
   it("name a command toil doesn't have as having none, rather than inventing one", () => {

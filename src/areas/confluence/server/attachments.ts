@@ -57,8 +57,8 @@ export const uploadAttachment = confluenceArea.command({
     { flags: '--comment <text>', field: 'comment', description: 'Optional comment to attach to the file version' },
   ],
   examples: [
-    { id: '12345', inputFile: 'diagram.png', allowWrite: true },
-    { id: '12345', inputFile: 'notes.txt', comment: 'First draft', allowWrite: true },
+    { id: '12345', inputFile: 'diagram.png' },
+    { id: '12345', inputFile: 'notes.txt', comment: 'First draft' },
   ],
   run: async (input, ctx) => {
     if (!ctx.files.exists(input.inputFile)) {
@@ -99,7 +99,7 @@ export const deleteAttachment = confluenceArea.command({
   writes: true,
   mcp: false,
   args: [attachmentArg],
-  examples: [{ id: '98765', allowWrite: true }],
+  examples: [{ id: '98765' }],
   run: async (input, ctx) => {
     await client.deleteContent(ctx, input.id);
     return { deleted: input.id };

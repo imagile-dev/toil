@@ -85,7 +85,7 @@ const keys = [
           <p>
             The menu opens only when you run <code>toil</code> with no arguments and both stdin and stdout are a terminal, outside CI. Anything else,
             an agent, a script, a pipe or <code>toil mcp</code>, gets the plain JSON CLI: one envelope on stdout. The menu can change your
-            connections and turn writes on, which agents over MCP never can. A connection you add in the menu starts with writes on, and its own
+            connections and turn writes on, which agents over MCP never can. Adding a connection asks whether toil may make changes there, and its own
             screen has <b>Turn writes off</b> to make it read only.
           </p>
         </section>
@@ -106,7 +106,7 @@ const keys = [
             <code>toil &lt;service&gt; &lt;resource&gt; &lt;action&gt;</code>. Pick a service (the ones you have a connection for come first), then what
             to act on (an issue, a work item, a pull request), then the action, and the screen shows the command with its arguments and flags.
             <strong>Run it</strong> asks for each id, then a line of flags with the required ones filled in, and runs that line. A command that
-            changes something shows the line with <code>--allow-write</code> and asks first; it still needs writes on for the connection.
+            changes something shows the line and asks first; it still needs writes on for the connection.
             <strong>Find a command</strong> searches every service by name or description.
           </p>
         </section>
@@ -148,12 +148,12 @@ const keys = [
         </section>
 
         <section data-reveal>
-          <h2>Writes start on, and turning them back on needs the name typed</h2>
+          <h2>You choose whether toil can make changes, and turning that back on needs the name typed</h2>
           <p>
-            A connection you add starts with writes on, and the last question before it is saved says so. <b>Turn writes off</b> on its screen, or
+            The last question before a connection is saved is whether toil may make changes there. Enter means yes, and no makes it read-only. <b>Turn writes off</b> on its screen, or
             <code>toil connections writes &lt;name&gt; off</code>, makes it read only and asks nothing. Turning writes back on asks you to type its name. There is no flag that skips the question, and without a terminal the command
-            refuses and tells you to set <code>"writes": true</code> yourself. Removing a connection asks for the name too. Even with writes on, every
-            write still needs <code>--allow-write</code> on the call. <a href={url('/about/how-it-works/#safety')}>How writes are gated</a>.
+            refuses and tells you to set <code>"writes": true</code> yourself. Removing a connection asks for the name too. That switch is the only check, so a
+            connection with writes on takes any change your agent sends. <a href={url('/about/how-it-works/#safety')}>How writes are gated</a>.
           </p>
         </section>
 

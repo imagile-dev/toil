@@ -63,8 +63,8 @@ describe('the upgrading page', () => {
   it('points to the per-area Moving from sections, which exist', () => {
     for (const old of Object.keys(RENAMED_AREAS)) {
       const area = RENAMED_AREAS[old]!.area;
-      expect(page).toContain(`\`${area}.md\``);
-      expect(readFileSync(join(root, 'skills', 'toil', `${area}.md`), 'utf8')).toContain(`## Moving from \`${old}\``);
+      expect(page).toContain(`\`${area}/setup.md\``);
+      expect(readFileSync(join(root, 'skills', 'toil', area, 'setup.md'), 'utf8')).toContain(`## Moving from \`${old}\``);
     }
   });
 

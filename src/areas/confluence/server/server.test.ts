@@ -22,7 +22,7 @@ import { createSpace, getSpace, listSpaces } from './spaces.js';
 
 const API = `${CONFLUENCE}/rest/api`;
 const JSON_HEADERS = { authorization: 'Bearer test-token', 'content-type': 'application/json', accept: 'application/json', connection: 'close' };
-const write = { allowWrite: true };
+const write = {};
 
 async function run(
   def: AnyCommand,

@@ -5,7 +5,7 @@ import type { CommandContext, ConfigAccess } from '../core/context.js';
 import { askCheckedSecret } from '../core/secret-input.js';
 import { ToilError } from '../core/errors.js';
 import { isKeychainRef, KEYCHAIN_PREFIX, refFor, refName, storeVerified } from '../core/keychain.js';
-import { allowWriteField } from '../core/run.js';
+import { confirmWriteField } from '../core/run.js';
 import {
   AGENT_CHOICES,
   AGENT_NAMES,
@@ -56,7 +56,7 @@ export function skillsConfigCommands(): AnyCommand[] {
       branch: z.string().min(1).optional().describe('Branch to clone (default: remote HEAD)'),
       username: z.string().min(1).optional().describe('User name sent with the token'),
       provider: z.enum(PROVIDERS).optional().describe('Git host type, when detection guesses wrong'),
-      ...allowWriteField,
+      ...confirmWriteField,
     }),
     writes: true,
     writesLocal: true,
@@ -95,7 +95,7 @@ export function skillsConfigCommands(): AnyCommand[] {
       }
       const sameUrl = Object.entries(file.connections).find(([n, c]) => n !== name && c.area === AREA && c.repoUrl === input.url);
       if (sameUrl) {
-        throw new ToilError('INVALID_INPUT', `${input.url} is already registered as marketplace "${sameUrl[0]}".`, { fix: `Run toil skills marketplace sync --marketplace ${sameUrl[0]} --allow-write to refresh it.` });
+        throw new ToilError('INVALID_INPUT', `${input.url} is already registered as marketplace "${sameUrl[0]}".`, { fix: `Run toil skills marketplace sync --marketplace ${sameUrl[0]} to refresh it.` });
       }
 
       // An absolute folder is the person's choice, as --output-file is; a relative one is in the workspace.
@@ -184,8 +184,8 @@ export function skillsConfigCommands(): AnyCommand[] {
         available,
         total: available.length,
         next: writes
-          ? `Writes are on for it${fromEnv ? ' (from an env var)' : ''}. Install from it with: toil skills marketplace sync all --marketplace ${name} --allow-write`
-          : `Writes are off for it${fromEnv ? ' (from an env var)' : ''}, so nothing was installed. To install from it, set "writes": true on connection "${name}" in ${slashes(path)} (or TOIL_CONN_${name.toUpperCase().replace(/-/g, '_')}_WRITES=true), then run: toil skills marketplace sync all --marketplace ${name} --allow-write`,
+          ? `Writes are on for it${fromEnv ? ' (from an env var)' : ''}. Install from it with: toil skills marketplace sync all --marketplace ${name}`
+          : `Writes are off for it${fromEnv ? ' (from an env var)' : ''}, so nothing was installed. Turning them on is a person's to do, in their own terminal: toil connections writes ${name} on. Then run: toil skills marketplace sync all --marketplace ${name}`,
       };
     },
   });
@@ -235,7 +235,7 @@ export function skillsConfigCommands(): AnyCommand[] {
       const dir = clonePathOf(asMarketplace(name, c), rootsOf(ctx).home);
       if (!isClone(dir)) {
         throw new ToilError('INVALID_INPUT', `Marketplace ${name} isn't cloned yet: nothing at ${slashes(dir)}.`, {
-          fix: `Clone it with toil skills marketplace sync --marketplace ${name} --allow-write.`,
+          fix: `Clone it with toil skills marketplace sync --marketplace ${name}.`,
         });
       }
       const found = pluginsIn(dir).map((p) => ({ name: p.name, description: p.description }));

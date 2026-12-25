@@ -200,14 +200,14 @@ describe.skipIf(skip !== undefined)(`sqlserver server${skip ? ` (skipped: ${skip
     expect(await activeSum()).toBe(7);
   });
 
-  // Known limit, documented in skills/toil/db.md: a COMMIT inside dynamic SQL
+  // Known limit, documented in skills/toil/db/sqlserver.md: a COMMIT inside dynamic SQL
   // or a procedure can't be refused by name. toil sees the transaction end
   // and says so loudly; a read-only login is what stops the write.
   it('known limit: a COMMIT inside dynamic SQL saves a write, and the read says so', async () => {
     const envelope = await run(query, { sql: "EXEC('SET NOCOUNT ON; UPDATE people SET active = 0 WHERE id = 1; COMMIT')" }, { ...db.settings, writes: true });
     expect(envelope.error).toMatchObject({ code: 'DATABASE', message: expect.stringContaining('may have been saved') });
     expect(await activeSum()).toBe(7);
-    const script = await run(executeCmd, { sql: "UPDATE people SET active = 0 WHERE id = 2; EXEC('COMMIT')", allowWrite: true }, { ...db.settings, writes: true });
+    const script = await run(executeCmd, { sql: "UPDATE people SET active = 0 WHERE id = 2; EXEC('COMMIT')" }, { ...db.settings, writes: true });
     expect(script.error).toMatchObject({ code: 'DATABASE', message: expect.stringContaining('may have been applied') });
   });
 
@@ -228,7 +228,7 @@ describe.skipIf(skip !== undefined)(`sqlserver server${skip ? ` (skipped: ${skip
         expect(denied.error, sql).toMatchObject({ code: 'DATABASE', message: expect.stringContaining('permission'), fix: expect.stringContaining('lacks that permission') });
       }
       // A write through execute reaches the same refusal: the login is the boundary.
-      const denied = await run(executeCmd, { sql: 'UPDATE people SET active = 0', allowWrite: true }, reader);
+      const denied = await run(executeCmd, { sql: 'UPDATE people SET active = 0' }, reader);
       expect(denied.error).toMatchObject({ code: 'DATABASE', message: expect.stringContaining('permission') });
       expect(await activeSum()).toBe(8);
     } finally {
@@ -266,7 +266,7 @@ describe.skipIf(skip !== undefined)(`sqlserver server${skip ? ` (skipped: ${skip
 
   it('runs a script with a block and a CASE through db execute, and counts only changed rows', async () => {
     const sql = "IF EXISTS (SELECT 1 FROM people) BEGIN UPDATE people SET active = CASE WHEN id = 1 THEN 0 ELSE active END END; SELECT * FROM teams";
-    expect((await run(executeCmd, { sql, allowWrite: true }, { ...db.settings, writes: true })).data).toEqual({ changes: 12 });
+    expect((await run(executeCmd, { sql }, { ...db.settings, writes: true })).data).toEqual({ changes: 12 });
     expect(await activeSum()).toBe(7);
   });
 

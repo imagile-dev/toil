@@ -20,7 +20,7 @@ import { toilProjectFor } from '../classify/run.js';
  * the rules are what an agent's verdicts are held to, and their text reaches an
  * agent's prompt, so agents never rewrite the rules that judge their own work
  * (principle 2). A standard holds no secret, host or `writes`, so none of these
- * needs `--allow-write`, which governs changes to remote systems. Every revision
+ * needs a connection's `writes`, which governs changes to remote systems. Every revision
  * is counted, which is more than the old ticket template ever managed.
  */
 

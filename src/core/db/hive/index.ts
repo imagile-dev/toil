@@ -384,7 +384,7 @@ export function refusedPrivilege(message: string): string | undefined {
 
 function writeRefused(engine: Engine, conn: DbConnection): ToilError {
   return new ToilError('WRITE_DISABLED', `The statement tried to change data, and the account on connection ${conn.name} may not: ${engine.label} refused it before it ran. Nothing was changed.`, {
-    fix: `To make a change, use toil db execute with --allow-write on a connection whose account may write, with writes on.`,
+    fix: `To make a change, use toil db execute on a connection whose account may write, with writes on.`,
   });
 }
 

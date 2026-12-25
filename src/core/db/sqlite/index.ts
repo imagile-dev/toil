@@ -68,7 +68,7 @@ const VACUUM = /^(?:\s|;|--[^\n]*(?:\n|$)|\/\*(?:[^*]|\*(?!\/))*\*\/)*VACUUM\b/i
 export function assertNoVacuumOnRead(sql: string): void {
   if (!VACUUM.test(sql)) return;
   throw new ToilError('INVALID_INPUT', 'VACUUM is refused on reads: it can create files even on a read-only connection.', {
-    fix: 'Run it with toil db execute --allow-write, on a connection with writes on.',
+    fix: 'Run it with toil db execute, on a connection with writes on.',
   });
 }
 
@@ -108,7 +108,7 @@ function toToilError(err: SqliteWorkerError, conn: DbConnection, write: boolean)
   const primary = (f.errcode ?? -1) & 0xff;
   if (primary === 8 && !write) {
     return new ToilError('WRITE_DISABLED', `The statement tried to change data, and reads on connection ${conn.name} are read-only.`, {
-      fix: `To make a change, use toil db execute with --allow-write; writes must also be on for connection ${conn.name}.`,
+      fix: `To make a change, use toil db execute; writes must be on for connection ${conn.name}.`,
     });
   }
   if (primary === 14) {

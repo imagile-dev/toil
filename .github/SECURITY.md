@@ -36,8 +36,8 @@ Everything in this repository:
   and the site at https://imagile-dev.github.io/toil/
 
 Particularly welcome: a credential reaching a host other than the connection it
-belongs to, a write that gets past the write gate (`writes: true` plus
-`--allow-write`), a file path that escapes the workspace or reaches toil's own
+belongs to, a write that gets past the write gate (`writes: true` on the
+connection), a file path that escapes the workspace or reaches toil's own
 config, a spawn outside the reviewed list, and anything an agent can do over MCP
 that the CLI refuses. [`docs/bounds.md`](../docs/bounds.md) lists every limit toil
 holds itself to and where each is enforced.

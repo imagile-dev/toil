@@ -34,7 +34,9 @@ import { tunnelGetCommand, tunnelListCommand } from './tunnel.js';
 
 const BASIC = `Basic ${Buffer.from(`${USER}:${ACCESS_KEY}`).toString('base64')}`;
 const HEADERS = { authorization: BASIC, 'content-type': 'application/json', accept: 'application/json', connection: 'close' };
-const write = { allowWrite: true };
+const write = {};
+
+const READ_ONLY = { saucelabs: { ...fixtureConfig.saucelabs, writes: false } };
 
 async function run(def: AnyCommand, input: Record<string, unknown>, routes: Route[], config: Record<string, Record<string, unknown>> = fixtureConfig) {
   const t = testContext({ config, routes });
@@ -178,8 +180,8 @@ describe('jobs', () => {
     expect(calls[0]!.url).toBe(`${SAUCE}/v1/rdc/jobs?limit=3&offset=0&type=LIVE`);
   });
 
-  it('writes are gated: no --allow-write, no request', async () => {
-    const { envelope, calls } = await run(jobDeleteCommand, { jobId: 'job-1' }, []);
+  it('writes are gated: writes off on the connection, no request', async () => {
+    const { envelope, calls } = await run(jobDeleteCommand, { jobId: 'job-1' }, [], READ_ONLY);
     expect(calls).toEqual([]);
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
   });
@@ -282,7 +284,7 @@ describe('sessions', () => {
     expect(JSON.parse(off.calls[0]!.body!)).toEqual({ app: 'storage:abc12345', enableInstrumentation: false, launchAfterInstall: true });
 
     const t = testContext({ config: fixtureConfig, routes: [ok({}, 'POST')] });
-    const cli = await runCli(['saucelabs', 'session', 'install-app', 's1', 'storage:abc12345', '--no-instrumentation', '--allow-write'], { commands, context: t.context });
+    const cli = await runCli(['saucelabs', 'session', 'install-app', 's1', 'storage:abc12345', '--no-instrumentation'], { commands, context: t.context });
     expect(cli.envelope?.ok, cli.stdout).toBe(true);
     expect(JSON.parse(t.http.calls[0]!.body!)).toEqual({ app: 'storage:abc12345', enableInstrumentation: false, launchAfterInstall: false });
   });
@@ -323,7 +325,7 @@ describe('sessions', () => {
     const start = await run(sessionAppiumCommand, { sessionId: 's1', start: true, ...write }, [ok({}, 'POST')]);
     expect(start.calls[0]!.body).toBe('{}');
     expect((await run(sessionAppiumCommand, { sessionId: 's1', appiumVersion: '2.11.0', ...write }, [])).envelope.error?.message).toBe('--appium-version requires --start.');
-    expect((await run(sessionAppiumCommand, { sessionId: 's1' }, [])).envelope.error?.code).toBe('WRITE_DISABLED');
+    expect((await run(sessionAppiumCommand, { sessionId: 's1' }, [], READ_ONLY)).envelope.error?.code).toBe('WRITE_DISABLED');
   });
 });
 

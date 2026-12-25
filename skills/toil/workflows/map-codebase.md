@@ -107,9 +107,9 @@ inside the workspace.
    GitHub), or a Confluence page. If the repository shouldn't hold it, keep the model
    and diagrams in another folder and pass that as `--workspace` for the `c4`
    commands. For Confluence, Data Center takes
-   `toil confluence page update <id> --body-file <file> --markdown --allow-write`;
+   `toil confluence page update <id> --body-file <file> --markdown`;
    Cloud takes storage format, from `toil util md --input-file <file> --to storage`, saved and sent as
-   `--body-file`. Attach the SVG with `toil confluence page attach <id> --input-file <svg> --allow-write`.
+   `--body-file`. Attach the SVG with `toil confluence page attach <id> --input-file <svg>`.
 
 4. **Keep the map.** Write one JSON file at a path the person picks, inside the
    repository or the workspace they chose (propose `docs/map/map.json`, with the
@@ -153,7 +153,7 @@ inside the workspace.
    **Keep it in toil too.** When a toil project applies, the model can also be kept in
    the person's own toil storage, `~/.toil/diagrams/<toil-project>.json`, where Toil UI
    and other agents find it. Check it first, so every problem is fixed before anyone is
-   asked, then save it on the person's yes (a local write, so no `--allow-write`; a
+   asked, then save it on the person's yes (a local write; a
    diagram holds no URL, no host with a port and nothing shaped like a credential, so
    cite a file and line or a command, never an address):
 

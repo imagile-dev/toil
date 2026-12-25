@@ -9,19 +9,21 @@ import { envName } from '../src/core/config.js';
 import { supportedText, type SupportedVersion } from '../src/core/supported.js';
 import { areas, commands } from '../src/registry.js';
 import { checkInvocation, flagsOf, invocations, program, subcommand } from './harness/cli-lines.js';
+import { allSkillFiles, areaDoc, detailFiles } from './harness/skill-docs.js';
 
 /**
  * The skill shipped to users (skills/toil/) is how an agent learns an area
  * exists and how to configure it. SKILL.md is generic on purpose: it names the
  * rule (`<area>.md`, beside it), and each area's file carries its own
- * frontmatter, so twenty integrations never edit one index table. A registered area
+ * frontmatter, so twenty integrations never edit one index table. An area's
+ * detail is in the folder beside its file (test/skill-layout.test.ts). A registered area
  * with no reference file is an area nobody's agent will find. Undocumented
  * capability is, for audit purposes, indistinguishable from no capability.
  */
 const dir = join(import.meta.dirname, '..', 'skills', 'toil');
 const workflowsDir = join(dir, 'workflows');
-/** Every Markdown file of the skill, as a path from its folder: the pages beside SKILL.md, and the workflow pages. */
-const allFiles = [...readdirSync(dir).filter((f) => f.endsWith('.md')), ...readdirSync(workflowsDir).map((f) => `workflows/${f}`)];
+/** Every Markdown file of the skill, as a path from its folder: the pages beside SKILL.md, each area's detail pages, and the workflow pages. */
+const allFiles = allSkillFiles;
 /** The files in the skill that belong to no area: the index, what every command shares, toil projects, installing toil, and the MCP server. */
 const GENERAL = ['SKILL.md', 'core.md', 'projects.md', 'classify.md', 'standards.md', 'install.md', 'mcp.md', 'setup.md', 'upgrading.md'];
 const integrations = join(import.meta.dirname, '..', 'site', 'src', 'data', 'integrations');
@@ -83,7 +85,7 @@ describe('shipped skill', () => {
     });
 
     it(`${area.name}: its reference names every command and every connection key's env var`, () => {
-      const doc = readFileSync(join(dir, `${area.name}.md`), 'utf8');
+      const doc = areaDoc(area.name);
       for (const def of commands.filter((d) => d.path[0] === area.name)) {
         // In code, either bare (`issue get`) or in full (`toil jira issue get`).
         const name = def.path.slice(1).join(' ');
@@ -96,7 +98,7 @@ describe('shipped skill', () => {
     });
 
     it(`${area.name}: its reference names every CI fallback variable it declares`, () => {
-      const doc = readFileSync(join(dir, `${area.name}.md`), 'utf8');
+      const doc = areaDoc(area.name);
       const fallbacks = Object.entries((area.fallbacks ?? {}) as Record<string, string[] | undefined>);
       for (const [key, names] of fallbacks) {
         for (const name of names ?? []) expect(doc, `${area.name}.${key} falls back to ${name}; say so in skills/toil/${area.name}.md`).toContain(name);
@@ -106,8 +108,8 @@ describe('shipped skill', () => {
     it(`${area.name}: declares its supported versions once, and its skill file and site data say the same`, () => {
       const supported = supportedOf.get(area.name);
       expect(supported, `export const supported: SupportedVersion from src/areas/${area.name}/index.ts`).toBeDefined();
-      const doc = readFileSync(join(dir, `${area.name}.md`), 'utf8');
-      expect(doc, `skills/toil/${area.name}.md needs a "**Supported versions:**" line`).toContain(`**Supported versions:** ${supportedText(supported!)}`);
+      const doc = areaDoc(area.name);
+      expect(doc, `skills/toil/${area.name}/ needs a "**Supported versions:**" line`).toContain(`**Supported versions:** ${supportedText(supported!)}`);
       const site = join(integrations, `${area.name}.json`);
       if (existsSync(site)) {
         const data = JSON.parse(readFileSync(site, 'utf8')) as { supported?: SupportedVersion };
@@ -145,7 +147,7 @@ describe('commands and flags the skill names exist', () => {
   });
 
   for (const area of areas) {
-    it(`${area.name}: every flag in a command table row of skills/toil/${area.name}.md is a flag of that command`, () => {
+    it(`${area.name}: every flag in a command table row of its pages is a flag of that command`, () => {
       expect(flagCells(area).bad).toEqual([]);
     });
   }
@@ -162,7 +164,7 @@ function flagCells(area: { name: string }): { rows: number; bad: string[] } {
   const group = subcommand(program, area.name);
   const bad: string[] = [];
   let rows = 0;
-  for (const line of readFileSync(join(dir, `${area.name}.md`), 'utf8').split(/\r?\n/)) {
+  for (const line of areaDoc(area.name).split(/\r?\n/)) {
     if (!line.startsWith('|')) continue;
     const cells = line.split(' | ');
     const name = /`([^`]+)`/.exec(cells[0] ?? '')?.[1]?.replace(`toil ${area.name} `, '');
@@ -205,10 +207,10 @@ describe('installable skill', () => {
   });
 
   it('stands alone: every file the skill points to is in its own folder, so a copy anywhere works', () => {
-    const present = new Set(readdirSync(dir));
+    const present = new Set(allFiles);
     for (const file of allFiles) {
       const text = readFileSync(join(dir, file), 'utf8');
-      for (const m of text.matchAll(/`([a-z0-9-]+\.md)`/g)) // changelog.md is generated into the bundle from CHANGELOG.md, not a file in this folder.
+      for (const m of text.matchAll(/`((?:[a-z0-9-]+\/)?[a-z0-9-]+\.md)`/g)) // changelog.md is generated into the bundle from CHANGELOG.md, not a file in this folder.
       expect(present.has(m[1]!) || m[1] === 'changelog.md', `${file} points to ${m[1]}`).toBe(true);
     }
   });
@@ -262,15 +264,15 @@ describe('the skill tells an agent to ticket the work before starting it (#304)'
   it('core.md has the rule: match, offer three choices, and write only on a yes', () => {
     const rule = section(read('core.md')).replace(/\s+/g, ' ');
     expect(rule).not.toBe('');
-    for (const text of ['toil util owi map', 'toil util owi similar --query', 'Never decide on your own', '**Attach**', '**Create a sub-task**', '**Create a new ticket**', 'OWI_SIMILAR_NO_MATCH', '`--allow-write`', "the person's yes"]) {
+    for (const text of ['toil util owi map', 'toil util owi similar --query', 'Never decide on your own', '**Attach**', '**Create a sub-task**', '**Create a new ticket**', 'OWI_SIMILAR_NO_MATCH', 'writes on for the connection', "the person's yes"]) {
       expect(rule, text).toContain(text);
     }
   });
 
   for (const area of ['jira', 'ado', 'github']) {
-    it(`${area}.md shows its own search, mapped and ranked, and points to the rule`, () => {
-      const rule = section(read(`${area}.md`));
-      expect(rule, `add "## Ticket the work" to skills/toil/${area}.md`).not.toBe('');
+    it(`${area}: a detail page shows its own search, mapped and ranked, and points to the rule`, () => {
+      const rule = detailFiles(area).map((f) => section(read(f))).find(Boolean) ?? '';
+      expect(rule, `add "## Ticket the work" to a page of skills/toil/${area}/`).not.toBe('');
       expect(rule).toMatch(new RegExp(`^toil ${area} .* [|] toil util owi map [|] toil util owi similar --query `, 'm'));
       const flat = rule.replace(/\s+/g, ' ');
       expect(flat).toContain('`core.md`, **Ticket the work**');

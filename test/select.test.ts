@@ -111,11 +111,11 @@ describe('--select', () => {
       description: 'Make a thing',
       input: z.object({ ...allowWriteField }),
       writes: true,
-      examples: [{ allowWrite: true }],
+      examples: [{}],
       run: async () => ({ id: 7 }),
     });
     const { context } = testContext({ config: { demo: { writes: true } } });
-    const envelope = await execute(write, { allowWrite: true, select: 'abs(id) | length(@)' }, context);
+    const envelope = await execute(write, { select: 'abs(id) | length(@)' }, context);
     expect(envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('ran and made its change'), fix: expect.stringContaining("Don't repeat the write") });
   });
 

@@ -202,7 +202,7 @@ export function toToilError(raw: unknown, conn: DbConnection, mode: Mode): unkno
   if (errno === 1792) {
     if (mode === 'read') {
       return new ToilError('WRITE_DISABLED', `The statement tried to change data, and reads on connection ${conn.name} are read-only.`, {
-        fix: `To make a change, use toil db execute with --allow-write; writes must also be on for connection ${conn.name}.`,
+        fix: `To make a change, use toil db execute; writes must be on for connection ${conn.name}.`,
       });
     }
     return new ToilError('DATABASE', `MySQL: ${message}`, {
@@ -351,12 +351,12 @@ export function refusedOnRead(sql: string): ToilError | undefined {
     for (const statement of splitStatements(sql, { backslashEscapes })) {
       if (statement.words[0] === 'SET') {
         return new ToilError('INVALID_INPUT', 'SET is refused on reads: SET GLOBAL and SET PERSIST change the server, even in a read-only transaction, and a session setting ends with the call.', {
-          fix: 'Leave SET out of db query. To change a server setting, use your own tools; to run a script that needs one, use toil db execute --allow-write.',
+          fix: 'Leave SET out of db query. To change a server setting, use your own tools; to run a script that needs one, use toil db execute.',
         });
       }
       if (writesServerFile(statement)) {
         return new ToilError('INVALID_INPUT', 'SELECT ... INTO OUTFILE and INTO DUMPFILE are refused on reads: they write a file on the server, even in a read-only transaction.', {
-          fix: 'Leave out the INTO clause, and page through the rows with db query. To write the file, use toil db execute --allow-write on a connection with writes on.',
+          fix: 'Leave out the INTO clause, and page through the rows with db query. To write the file, use toil db execute on a connection with writes on.',
         });
       }
     }

@@ -381,9 +381,9 @@ export const projectStatusCommand = githubArea.command({
     ifUnchangedSinceOption,
   ],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', project: '3', number: '9', to: 'done', allowWrite: true },
-    { item: 'PVTI_abc12345', to: 'Done', allowWrite: true },
-    { item: 'PVTI_abc12345', to: 'Done', ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', project: '3', number: '9', to: 'done' },
+    { item: 'PVTI_abc12345', to: 'Done' },
+    { item: 'PVTI_abc12345', to: 'Done', ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
     const byItem = input.item !== undefined;
@@ -419,7 +419,7 @@ export const projectStatusCommand = githubArea.command({
       if (!here) {
         const on = items.map((i) => `${i.project?.owner?.login ?? '?'}/${i.project?.number}`);
         throw new ToilError('NOT_FOUND', `${what} is not on project ${project} owned by ${owner}${on.length ? ` (it is on ${on.join(', ')})` : ' (it is on no project)'}.`, {
-          fix: `Add it with 'toil github project add ${project} ${number} --owner ${owner} --repo ${repository.repo} --allow-write', or on the project's page, then run this again. This command never adds an item as a side effect. If ${owner} has no project ${project}, 'toil github project list --owner ${owner}' lists the ones the token can see. A project owned by someone other than the repository's owner needs --item (the id from project items).`,
+          fix: `Add it with 'toil github project add ${project} ${number} --owner ${owner} --repo ${repository.repo}', or on the project's page, then run this again. This command never adds an item as a side effect. If ${owner} has no project ${project}, 'toil github project list --owner ${owner}' lists the ones the token can see. A project owned by someone other than the repository's owner needs --item (the id from project items).`,
         });
       }
       found = here;
@@ -485,7 +485,7 @@ export const projectAddCommand = githubArea.command({
   writes: true,
   args: [projectArg, { name: 'number', field: 'number', description: 'Issue or pull request number' }],
   options: [],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', project: '3', number: '9', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', project: '3', number: '9' }],
   run: async (input, ctx) => {
     const repository = target(ctx);
     const project = parseIntText(input.project);

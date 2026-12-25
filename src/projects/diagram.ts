@@ -14,7 +14,7 @@ import { access } from './build.js';
  * model (`util c4`) that says, for each thing in it, whether it was read from
  * somewhere or concluded. `check` runs every check `save` runs, so an agent
  * can fix its model before a person is asked to keep it; `save` is a local
- * write and so needs no `--allow-write`, which governs remote systems, and an
+ * write and so needs no connection's `writes`, which governs remote systems, and an
  * agent may do it over MCP; `remove` is a delete, so it stays on the CLI. A
  * diagram holds no URL, no host with a port and nothing shaped like a
  * credential: a fact cites the file and line or the
@@ -100,7 +100,7 @@ export function diagramCommands(): AnyCommand[] {
     path: ['projects', 'diagram', 'save'],
     description: "Keep a toil project's architecture diagram in your own folder (~/.toil/diagrams)",
     toolDescription:
-      "Checks a C4 model exactly as projects_diagram_check does and keeps it as the toil project's architecture diagram: ~/.toil/diagrams/<toil-project>.json, in your own storage, never in a repository. The toil project must exist (a name, as projects_list shows). Without replace, a toil project that already has a diagram is refused, naming it; with replace, the file is replaced and its revision goes up by one, only if the file there is a valid diagram. A diagram holds no URL, no host with a port and nothing shaped like a credential: a string holding one, or a token-shaped value, is refused, by path. Pass the model as inputFile (a JSON file in the workspace) or text; notMapped lists paths left out on purpose. Returns { toilProject, revision, savedAt, file, views [{ key, type, title }], counts { elements, relationships, observed, inferred, unmarked } }. Ask the person before saving. A local write: it needs no allowWrite.",
+      "Checks a C4 model exactly as projects_diagram_check does and keeps it as the toil project's architecture diagram: ~/.toil/diagrams/<toil-project>.json, in your own storage, never in a repository. The toil project must exist (a name, as projects_list shows). Without replace, a toil project that already has a diagram is refused, naming it; with replace, the file is replaced and its revision goes up by one, only if the file there is a valid diagram. A diagram holds no URL, no host with a port and nothing shaped like a credential: a string holding one, or a token-shaped value, is refused, by path. Pass the model as inputFile (a JSON file in the workspace) or text; notMapped lists paths left out on purpose. Returns { toilProject, revision, savedAt, file, views [{ key, type, title }], counts { elements, relationships, observed, inferred, unmarked } }. Ask the person before saving. A local write.",
     input: z.object({
       toilProject: z.string().min(1).describe('The toil project the diagram is for: a name, e.g. payments'),
       ...modelInputs,

@@ -164,7 +164,7 @@ describe('the rule rows on an item (#657)', () => {
   it('says a writes-off refusal in plain words with toil\'s own error one press in, offers no Mark reviewed while the rewrite waits, and reads After once applied', async () => {
     const real = fixtureAssignments({ delay: 0 });
     // Each Apply answers as toil would: first the write gate's refusal, then a success.
-    const off = 'jira issue update changes data in jira, and writes are off for connection corp-jira. To allow writes, set "writes": true on connection "corp-jira" in your toil config (or TOIL_JIRA_WRITES=true), then pass --allow-write.';
+    const off = 'jira issue update changes data in jira, and writes are off for connection corp-jira. To allow writes, set "writes": true on connection "corp-jira" in your toil config (or TOIL_JIRA_WRITES=true), then pass.';
     let tries = 0;
     const patched = new Map<string, AssignmentRecord>();
     const api: AssignmentsApi = {

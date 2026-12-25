@@ -54,6 +54,9 @@ const total = groups.reduce((n, g) => n + g.list.length, 0);
 
 <style>
   .jump ul { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: var(--space-sm); font-family: var(--font-mono); font-size: var(--text-sm); }
+  /* Clear of the picture at the right-hand end of the page's head. */
+  @media (min-width: 700px) { .jump { margin-right: 8rem; } }
+  @media (min-width: 1000px) { .jump { margin-right: 14rem; } }
   .jump a { color: var(--color-muted); }
   .jump a:hover { color: var(--color-accent); }
 

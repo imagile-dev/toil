@@ -27,7 +27,7 @@ const graphql = (...answers: unknown[]): Route[] => {
   return [{ method: 'POST', url: /graphql$/, respond: () => ({ json: answers[Math.min(n++, answers.length - 1)] }) }];
 };
 const read = (nodes: unknown[]) => ({ data: { repository: { issueOrPullRequest: { __typename: 'Issue', projectItems: { nodes } } } } });
-const move = { ...BASE, project: '3', number: '9', to: 'Done', allowWrite: true };
+const move = { ...BASE, project: '3', number: '9', to: 'Done' };
 
 describe('github project status', () => {
   it('finds the issue on the project, resolves the option by name, then sends the mutation with the ids it found', async () => {
@@ -42,7 +42,7 @@ describe('github project status', () => {
   });
 
   it('takes a project item id on its own, reading the node and not the repository', async () => {
-    const { envelope, calls } = await run(projectStatusCommand, { item: 'PVTI_abc12345', to: 'Todo', allowWrite: true });
+    const { envelope, calls } = await run(projectStatusCommand, { item: 'PVTI_abc12345', to: 'Todo' });
     const [find, set] = sentOf(calls);
     expect(find!.variables).toEqual({ item: 'PVTI_abc12345' });
     expect(set!.variables).toMatchObject({ item: 'PVTI_abc12345', option: 'f75ad846' });
@@ -70,7 +70,7 @@ describe('github project status', () => {
   it('an issue that is not on the project is NOT_FOUND, says where it is, and is never added', async () => {
     const other = { ...statusItem(), project: { ...statusItem().project, number: 8 } };
     const { envelope, calls } = await run(projectStatusCommand, move, graphql(read([other])));
-    expect(envelope.error).toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('is not on project 3 owned by imagile (it is on imagile/8)'), fix: expect.stringContaining('toil github project add 3 9 --owner imagile --repo toil-probe --allow-write') });
+    expect(envelope.error).toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('is not on project 3 owned by imagile (it is on imagile/8)'), fix: expect.stringContaining('toil github project add 3 9 --owner imagile --repo toil-probe') });
     expect(envelope.error?.fix).toContain('never adds an item as a side effect');
     expect(calls).toHaveLength(1);
     const none = await run(projectStatusCommand, move, graphql(read([])));
@@ -81,11 +81,11 @@ describe('github project status', () => {
     const noField = { ...statusItem(), project: { ...statusItem().project, field: null } };
     expect((await run(projectStatusCommand, move, graphql(read([noField])))).envelope.error).toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('no single-select field named Status') });
     expect((await run(projectStatusCommand, move, graphql({ data: { repository: { issueOrPullRequest: null } } }))).envelope.error).toMatchObject({ code: 'NOT_FOUND' });
-    expect((await run(projectStatusCommand, { item: 'PVTI_nope', to: 'Done', allowWrite: true }, graphql({ data: { node: null } }))).envelope.error).toMatchObject({ code: 'NOT_FOUND', fix: expect.stringContaining('PVTI_') });
+    expect((await run(projectStatusCommand, { item: 'PVTI_nope', to: 'Done' }, graphql({ data: { node: null } }))).envelope.error).toMatchObject({ code: 'NOT_FOUND', fix: expect.stringContaining('PVTI_') });
   });
 
   it('wants the item named one way, and the write gate holds', async () => {
-    expect((await run(projectStatusCommand, { ...BASE, to: 'Done', allowWrite: true })).envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('Say which project board'), fix: expect.stringContaining('project list --owner') });
+    expect((await run(projectStatusCommand, { ...BASE, to: 'Done' })).envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('Say which project board'), fix: expect.stringContaining('project list --owner') });
     expect((await run(projectStatusCommand, { ...move, item: 'PVTI_abc12345' })).envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('one way') });
     const gated = await run(projectStatusCommand, { ...move, allowWrite: false });
     expect(gated.envelope.error?.code).toBe('WRITE_DISABLED');
@@ -101,10 +101,10 @@ describe('github project status', () => {
   it("an unadopted toil project's owner never blocks --item, which does not use it, but does block the project and number form", async () => {
     // A checked-in toil project (never adopted) that says the owner is someone else.
     const unadopted = { toilProject: (area: string, key: string) => (area === 'github' && key === 'owner' ? 'someone-else' : key === 'repo' ? 'elsewhere' : undefined), adopted: () => false };
-    const byItem = await run(projectStatusCommand, { item: 'PVTI_abc12345', to: 'Todo', allowWrite: true }, fixture.routes!, unadopted);
+    const byItem = await run(projectStatusCommand, { item: 'PVTI_abc12345', to: 'Todo' }, fixture.routes!, unadopted);
     expect(byItem.envelope.error?.code).not.toBe('WRITE_DISABLED');
     expect(byItem.envelope.data).toMatchObject({ to: 'Todo', changed: true });
-    const byNumbers = await run(projectStatusCommand, { project: '3', number: '9', to: 'Done', allowWrite: true }, fixture.routes!, unadopted);
+    const byNumbers = await run(projectStatusCommand, { project: '3', number: '9', to: 'Done' }, fixture.routes!, unadopted);
     expect(byNumbers.envelope.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining("which you haven't adopted") });
     expect(byNumbers.calls).toHaveLength(0);
   });

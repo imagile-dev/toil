@@ -11,7 +11,7 @@
  * boxes, none of them a training module.
  *
  * One line under the steps says what a new connection may do (#697): a
- * connection a person creates starts able to change things, on their press,
+ * person chooses, as they add it, whether it can change things,
  * and the control beside it goes to where one press makes it read-only.
  */
 
@@ -108,7 +108,7 @@ export function FirstRun({ toilProjects, synced, config, onSync, lede }: FirstRu
         </Step>
       </ol>
       <p className="note first-run__writes" data-first-run-writes="">
-        A connection you create can make changes, only when you press for one.{' '}
+        You choose whether each connection can make changes.{' '}
         <NavButton href={CONNECTIONS_HREF} kind="quiet" size="sm" data-first-run-step="read-only">
           Make a connection read-only
         </NavButton>

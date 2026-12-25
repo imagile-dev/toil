@@ -17,7 +17,7 @@ demo database) is held to what keeps people and sandboxes safe, not to the produ
 rules written for a customer's machine:
 
 - **Principle 2 still holds in full.** Every toil write goes through the connection's
-  `writes` and `--allow-write`; a person types every secret and turns every `writes`
+  `writes`; a person types every secret and turns every `writes`
   on; a script never prints, stores or moves a token (handing `gh auth token` to a
   process the person starts, as `demo-home.mjs --launch` does, is the person's act).
 - **Principle 8 still holds**, since every contributor runs it: Windows, macOS and
@@ -53,7 +53,7 @@ run may write.
   repository or space for the demo), and give a fresh site's placeholder items (Jira's
   "Task 1") real titles while they still carry the placeholder title, marking them as
   it goes. The connection's
-  `writes` and `--allow-write` still decide (**Writes**); an agent never turns `writes`
+  `writes` still decides (**Writes**); an agent never turns `writes`
   on, so a sandbox whose connection has it off is read-only until a person changes it.
 - **Name the project on every call** (`--project SCRUM`, `--project "Toil Sandbox"`,
   `--owner imagile-dev --repo toil-sandbox`). A default connection can reach other

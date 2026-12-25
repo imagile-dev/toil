@@ -20,6 +20,15 @@ export function deprecatedName(old: string, replacement: string, ignored = false
 /** The warning every retired spelling of a flag gets (#622): `--file` for `--input-file`, `util`'s `[file]` positional. */
 export const DEPRECATED_FLAG = 'DEPRECATED_FLAG';
 
+/** The warning a call gets for passing the retired per-call write flag, in the words of the front door it came through. */
+export function retiredAllowWrite(via: 'cli' | 'mcp' | 'api'): Warning {
+  const name = via === 'cli' ? '--allow-write' : 'allowWrite';
+  return {
+    code: DEPRECATED_FLAG,
+    message: `${name} no longer does anything here: whether a connection may change data is its writes setting alone. Leave ${name} out before a later release drops it.`,
+  };
+}
+
 /** A sentence's first letter, raised: `the [file] argument` opens one. A flag starts with -, which has no capital. */
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 

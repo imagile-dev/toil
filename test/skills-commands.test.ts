@@ -130,7 +130,7 @@ async function addCorp(git = fakeGit(), extra: string[] = []): Promise<CliRun> {
   const added = await cli(['skills', 'marketplace', 'add', REPO, '--name', 'corp', '--allow-write'], context({ git, secrets: fakeStore(), prompt: terminal().prompt }));
   expect(added.envelope?.ok, added.stdout).toBe(true);
   turnOnWrites('corp');
-  return cli(['skills', 'marketplace', 'sync', 'all', '--allow-write', ...extra], context({ git }));
+  return cli(['skills', 'marketplace', 'sync', 'all', ...extra], context({ git }));
 }
 
 describe('toil skills marketplace add', () => {
@@ -171,16 +171,16 @@ describe('toil skills marketplace add', () => {
       cloned: true,
       available: [{ name: 'review', description: 'Code review' }, { name: 'docs', description: 'Docs' }],
       total: 2,
-      next: expect.stringContaining('set "writes": true on connection "corp-skills"'),
+      next: expect.stringContaining('toil connections writes corp-skills on'),
     });
     // Adding grants nothing: no skill folder, and sync is refused until a person turns writes on.
     expect(existsSync(userSkills())).toBe(false);
-    const refused = await cli(['skills', 'marketplace', 'sync', 'all', '--allow-write'], context({ git, secrets: store }));
+    const refused = await cli(['skills', 'marketplace', 'sync', 'all'], context({ git, secrets: store }));
     expect(refused.envelope?.error?.code).toBe('WRITE_DISABLED');
     expect(existsSync(userSkills())).toBe(false);
 
     turnOnWrites('corp-skills');
-    const synced = await cli(['skills', 'marketplace', 'sync', 'all', '--allow-write'], context({ git, secrets: store }));
+    const synced = await cli(['skills', 'marketplace', 'sync', 'all'], context({ git, secrets: store }));
     expect(synced.envelope?.data).toMatchObject({ plugins: { review: { installed: ['code-review'], failed: [] }, docs: { installed: ['write-docs'], failed: [] } }, total: 2, target: userSkills().replace(/\\/g, '/') });
     expect(git.calls.filter((c) => c.subcommand === 'pull').every((c) => c.secretConfig?.length === 1)).toBe(true);
     expect(existsSync(userSkills('code-review', 'SKILL.md'))).toBe(true);
@@ -243,7 +243,7 @@ describe('toil skills marketplace add', () => {
     expect(run.envelope?.data).toMatchObject({ writes: true, next: expect.stringContaining('Writes are on for it (from an env var)') });
     expect(readJson(file).connections.corp.writes).toBeUndefined();
     // The next call's gate agrees: sync is allowed with the same env.
-    const synced = await cli(['skills', 'marketplace', 'sync', 'all', '--allow-write'], context({ git: fakeGit(), env: { TOIL_CONN_CORP_WRITES: 'true' } }));
+    const synced = await cli(['skills', 'marketplace', 'sync', 'all'], context({ git: fakeGit(), env: { TOIL_CONN_CORP_WRITES: 'true' } }));
     expect(synced.envelope?.ok, synced.stdout).toBe(true);
   });
 
@@ -289,10 +289,10 @@ describe('toil skills marketplace add', () => {
 describe('toil skills marketplace sync', () => {
   it('pulls the clone and refreshes the installed plugins, leaving a switched-off one off', async () => {
     await addCorp();
-    await cli(['skills', 'marketplace', 'disable', 'docs', '--allow-write'], context({ git: fakeGit() }));
+    await cli(['skills', 'marketplace', 'disable', 'docs'], context({ git: fakeGit() }));
     write(join(home, '.agents', 'marketplaces', 'skills'), { 'plugins/review/skills/code-review/notes.md': 'v2\n', 'plugins/docs/skills/write-docs/notes.md': 'v2\n' });
     const git = fakeGit();
-    const run = await cli(['skills', 'marketplace', 'sync', '--allow-write'], context({ git }));
+    const run = await cli(['skills', 'marketplace', 'sync'], context({ git }));
 
     expect(run.envelope?.ok, run.stdout).toBe(true);
     expect(git.calls.map((c) => c.subcommand)).toEqual(['rev-parse', 'pull', 'rev-parse']);
@@ -307,7 +307,7 @@ describe('toil skills marketplace sync', () => {
   it('clones on first use for a marketplace defined only by env vars, and sends its env token', async () => {
     const git = fakeGit();
     const env = { TOIL_CONN_CI_AREA: 'skills', TOIL_CONN_CI_REPO_URL: 'https://github.com/imagile/skills.git', TOIL_CONN_CI_TOKEN: TOKEN, TOIL_CONN_CI_WRITES: 'true' };
-    const run = await cli(['skills', 'marketplace', 'sync', 'review', '--claude', '--allow-write'], context({ git, env }));
+    const run = await cli(['skills', 'marketplace', 'sync', 'review', '--claude'], context({ git, env }));
     expect(run.envelope?.ok, run.stdout).toBe(true);
     expect(run.envelope?.data).toMatchObject({ marketplace: 'ci', plugin: 'review', installed: ['code-review'], total: 1, marketplaceUpdated: true });
     const clone = git.calls.find((c) => c.subcommand === 'clone')!;
@@ -356,7 +356,7 @@ describe('toil skills marketplace sync', () => {
 
   it('refuses a plugin the marketplace does not have, naming the ones it does', async () => {
     await addCorp();
-    const run = await cli(['skills', 'marketplace', 'sync', 'nope', '--allow-write'], context({ git: fakeGit() }));
+    const run = await cli(['skills', 'marketplace', 'sync', 'nope'], context({ git: fakeGit() }));
     expect(run.envelope?.error).toMatchObject({ code: 'INVALID_INPUT', message: 'Plugin "nope" isn\'t in marketplace corp. It has: review, docs.' });
   });
 
@@ -385,7 +385,7 @@ describe('toil skills marketplace disable and enable', () => {
     writeFileSync(index, JSON.stringify({ ...before, note: 'kept', skills: { ...before.skills, 'code-review': { ...before.skills['code-review'], pinned: true } } }, null, 2));
     const seeded = readJson(index);
 
-    const off = await cli(['skills', 'marketplace', 'disable', 'review', '--allow-write'], context());
+    const off = await cli(['skills', 'marketplace', 'disable', 'review'], context());
     expect(off.envelope?.data).toEqual({
       disabled: ['code-review'],
       alreadyDisabled: [],
@@ -403,25 +403,25 @@ describe('toil skills marketplace disable and enable', () => {
     expect(offIndex.skills['write-docs']).toEqual(seeded.skills['write-docs']);
     expect(offIndex.disabled['code-review']).toEqual(seeded.skills['code-review']);
 
-    const on = await cli(['skills', 'marketplace', 'enable', 'review', '--allow-write'], context());
+    const on = await cli(['skills', 'marketplace', 'enable', 'review'], context());
     expect(on.envelope?.data).toMatchObject({ enabled: ['code-review'], total: 1, plugin: 'review', marketplace: 'corp' });
     // Off and on again is the file it started as.
     expect(readJson(index)).toEqual({ ...seeded, disabled: {} });
   });
 
-  it('needs writes on the marketplace, then --allow-write', async () => {
+  it('needs writes on the marketplace', async () => {
     await addCorp();
     const config = readJson(file);
     config.connections.corp.writes = false;
     writeConfig(config);
-    expect((await cli(['skills', 'marketplace', 'disable', 'review', '--allow-write'], context())).envelope?.error?.code).toBe('WRITE_DISABLED');
+    expect((await cli(['skills', 'marketplace', 'disable', 'review'], context())).envelope?.error?.code).toBe('WRITE_DISABLED');
     expect(existsSync(userSkills('code-review'))).toBe(true);
   });
 
   it('refuses to read an index that is not valid, and leaves it untouched', async () => {
     await addCorp();
     writeFileSync(userSkills('.toil-installed.json'), '{ not json');
-    const run = await cli(['skills', 'marketplace', 'disable', 'review', '--allow-write'], context());
+    const run = await cli(['skills', 'marketplace', 'disable', 'review'], context());
     expect(run.envelope?.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining("can't be read") });
     expect(readFileSync(userSkills('.toil-installed.json'), 'utf8')).toBe('{ not json');
     expect(existsSync(userSkills('code-review'))).toBe(true);
@@ -429,9 +429,9 @@ describe('toil skills marketplace disable and enable', () => {
 
   it('reports a stashed skill that has gone, and keeps it recorded as disabled', async () => {
     await addCorp();
-    await cli(['skills', 'marketplace', 'disable', 'docs', '--allow-write'], context());
+    await cli(['skills', 'marketplace', 'disable', 'docs'], context());
     rmSync(userSkills('.toil-disabled', 'write-docs'), { recursive: true });
-    const run = await cli(['skills', 'marketplace', 'enable', 'docs', '--allow-write'], context());
+    const run = await cli(['skills', 'marketplace', 'enable', 'docs'], context());
     expect(run.envelope?.data).toMatchObject({ enabled: [], stashMissing: ['write-docs'], warning: expect.stringContaining('toil skills marketplace sync docs') });
     expect(readMeta(userSkills()).disabled?.['write-docs']).toBeDefined();
   });
@@ -440,7 +440,7 @@ describe('toil skills marketplace disable and enable', () => {
 describe('toil skills status, marketplace list, plugins and remove', () => {
   it('lists every skill with its plugin and whether it is on, and untracked ones too', async () => {
     await addCorp();
-    await cli(['skills', 'marketplace', 'disable', 'docs', '--allow-write'], context());
+    await cli(['skills', 'marketplace', 'disable', 'docs'], context());
     write(userSkills(), { 'my-notes/SKILL.md': '---\nname: my-notes\n---\n' });
     const run = await cli(['skills', 'status', '--agent', 'codex', '--scope', 'user'], context());
     const data = run.envelope?.data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -489,7 +489,7 @@ describe('toil skills status, marketplace list, plugins and remove', () => {
     writeConfig({ version: 2, connections: { 'corp-jira': { area: 'jira', baseUrl: 'https://jira.imagile.dev' } }, defaults: {}, bounds: { files: 'workspace' } });
     await cli(['skills', 'marketplace', 'add', REPO, '--name', 'corp', '--allow-write'], context({ git: fakeGit(), secrets: store, prompt: terminal({ 'Access token': TOKEN }).prompt }));
     turnOnWrites('corp');
-    expect((await cli(['skills', 'marketplace', 'sync', 'all', '--allow-write'], context({ git: fakeGit(), secrets: store }))).envelope?.ok).toBe(true);
+    expect((await cli(['skills', 'marketplace', 'sync', 'all'], context({ git: fakeGit(), secrets: store }))).envelope?.ok).toBe(true);
     const run = await cli(['skills', 'marketplace', 'remove', 'corp'], context({ secrets: store }));
     expect(run.envelope?.data).toEqual({ removed: { name: 'corp', repoUrl: REPO, localPath: join(home, '.agents', 'marketplaces', 'skills').replace(/\\/g, '/') }, keychainEntryDeleted: true, remaining: 0 });
     expect(readJson(file)).toEqual({ version: 4, connections: { 'corp-jira': { area: 'jira', baseUrl: 'https://jira.imagile.dev' } }, defaults: {}, bounds: { files: 'workspace' } });
@@ -514,12 +514,12 @@ describe('against the real git', () => {
     expect(added.envelope?.ok, added.stdout).toBe(true);
     expect(added.envelope?.data).toMatchObject({ name: 'local', cloned: true, tokenConfigured: false, writes: false, total: 2 });
     turnOnWrites('local');
-    const first = await cli(['skills', 'marketplace', 'sync', 'all', '--allow-write'], context({ git }));
+    const first = await cli(['skills', 'marketplace', 'sync', 'all'], context({ git }));
     expect(first.envelope?.data, first.stdout).toMatchObject({ total: 2, marketplaceUpdated: false });
 
     write(origin, { 'plugins/review/skills/code-review/notes.md': 'v2\n' });
     g('commit', '-q', '-am', 'two');
-    const synced = await cli(['skills', 'marketplace', 'sync', 'review', '--allow-write'], context({ git }));
+    const synced = await cli(['skills', 'marketplace', 'sync', 'review'], context({ git }));
     expect(synced.envelope?.ok, synced.stdout).toBe(true);
     expect(synced.envelope?.data).toMatchObject({ plugin: 'review', installed: ['code-review'], marketplaceUpdated: true });
     // A checkout may turn LF into CRLF (core.autocrlf on Windows); the content is what counts.

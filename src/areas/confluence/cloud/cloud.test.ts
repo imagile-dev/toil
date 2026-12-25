@@ -24,7 +24,7 @@ const GET_HEADERS = { authorization: AUTH, accept: 'application/json' };
 const JSON_HEADERS = { ...GET_HEADERS, 'content-type': 'application/json' };
 const V2 = `${SITE}/wiki/api/v2`;
 const V1 = `${SITE}/wiki/rest/api`;
-const write = { allowWrite: true };
+const write = {};
 
 async function run(def: AnyCommand, input: Record<string, unknown>, routes: Route[] = fixtureRoutes, options: { files?: Record<string, string>; config?: Record<string, Record<string, unknown>> } = {}) {
   const t = testContext({ config: options.config ?? fixtureConfig, routes, files: options.files ?? {} });
@@ -285,8 +285,8 @@ describe('pages', () => {
     expect(deleteAttachment.mcp).toBe(false);
   });
 
-  it('writes need writes on the connection and --allow-write', async () => {
-    const { envelope, calls } = await run(createPage, { space: 'DOCS', title: 'x', body: 'y' });
+  it('writes need writes on the connection', async () => {
+    const { envelope, calls } = await run(createPage, { space: 'DOCS', title: 'x', body: 'y' }, fixtureRoutes, { config: { 'confluence-cloud': { ...fixtureConfig['confluence-cloud'], writes: false } } });
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
     expect(calls).toHaveLength(0);
   });

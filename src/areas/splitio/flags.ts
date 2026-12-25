@@ -35,7 +35,7 @@ const flagArg = { name: 'flag', field: 'flag', description: 'Feature flag name' 
 const environmentOption = { flags: '--environment <id>', field: 'environment', description: 'Environment ID' };
 
 /** What a change-request example needs besides its own fields. */
-const CR = { workspace: 'ws-abc12345', mnemonic: 'flag-change', description: 'Rollout step', changeNumber: 'CHG0001234', approvers: 'you@example.com', rolloutStatus: 'abc12345-0000-0000-0000-000000000000', allowWrite: true } as const;
+const CR = { workspace: 'ws-abc12345', mnemonic: 'flag-change', description: 'Rollout step', changeNumber: 'CHG0001234', approvers: 'you@example.com', rolloutStatus: 'abc12345-0000-0000-0000-000000000000' } as const;
 
 const WEIGHTS_FIX = 'Pass --weights as a JSON array such as [{"treatment":"on","size":50},{"treatment":"off","size":50}], or use --treatment.';
 

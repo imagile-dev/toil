@@ -43,7 +43,7 @@ export const addCommentCommand = githubArea.command({
   writes: true,
   args: [itemNumberArg],
   options: [{ flags: '--body <text>', field: 'body', description: 'Comment text' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', body: 'Looks right.', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', body: 'Looks right.' }],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
     return github(ctx, apiPath`/repos/${owner}/${repo}/issues/${parseIntText(input.number)}/comments`, { method: 'POST', json: { body: input.body } });
@@ -90,8 +90,8 @@ export const addInlineCommentCommand = githubArea.command({
     { flags: '--side <side>', field: 'side', description: 'Comment side (choices: "LEFT", "RIGHT", default: "RIGHT")' },
   ],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', number: '7', commit: 'abc1234', path: 'src/probe.ts', line: '12', body: 'Off by one?', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '7', commit: 'abc1234', path: 'src/probe.ts', line: 3, body: 'Was this removed on purpose?', side: 'LEFT', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '7', commit: 'abc1234', path: 'src/probe.ts', line: '12', body: 'Off by one?' },
+    { owner: 'imagile', repo: 'toil-probe', number: '7', commit: 'abc1234', path: 'src/probe.ts', line: 3, body: 'Was this removed on purpose?', side: 'LEFT' },
   ],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
@@ -109,7 +109,7 @@ export const replyCommentCommand = githubArea.command({
   writes: true,
   args: [prNumberArg, { name: 'comment-id', field: 'commentId', description: 'Review comment ID to reply to' }],
   options: [{ flags: '--body <text>', field: 'body', description: 'Reply text' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', commentId: '501', body: 'Fixed.', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', commentId: '501', body: 'Fixed.' }],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
     return github(ctx, apiPath`/repos/${owner}/${repo}/pulls/${parseIntText(input.number)}/comments/${parseIntText(input.commentId)}/replies`, { method: 'POST', json: { body: input.body } });
@@ -124,7 +124,7 @@ export const deleteCommentCommand = githubArea.command({
   // A delete: never served over MCP (CLAUDE.md, Writes).
   mcp: false,
   args: [{ name: 'comment-id', field: 'commentId', description: 'Comment ID' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', commentId: '401', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', commentId: '401' }],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
     await github(ctx, apiPath`/repos/${owner}/${repo}/issues/comments/${parseIntText(input.commentId)}`, { method: 'DELETE' });
@@ -140,7 +140,7 @@ export const deleteReviewCommentCommand = githubArea.command({
   // A delete: never served over MCP (CLAUDE.md, Writes).
   mcp: false,
   args: [{ name: 'comment-id', field: 'commentId', description: 'Review comment ID' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', commentId: '501', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', commentId: '501' }],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
     await github(ctx, apiPath`/repos/${owner}/${repo}/pulls/comments/${parseIntText(input.commentId)}`, { method: 'DELETE' });

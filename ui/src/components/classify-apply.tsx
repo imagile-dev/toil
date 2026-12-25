@@ -4,7 +4,7 @@
  * the field from and to, then the one command that applies it, which is the one
  * place a command line is shown (an approval card is where the other proposals
  * show theirs). A press runs the tracker's own `categorize` through toil's write
- * gate: the connection's `writes` must be on, and the call carries `allowWrite`.
+ * gate: the connection's `writes` must be on.
  * When writes are off the card says so in plain words and where to turn them on;
  * in a sample it shows everything and says the sample can't write. Each item's
  * result is reported (changed, already as wanted, or failed with the tracker's

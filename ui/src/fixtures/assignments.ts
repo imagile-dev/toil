@@ -984,7 +984,7 @@ export function sampleQueue(execute: Execute = fixtureExecute().execute, o: { de
       // read again here, so the queue, the Ready check and the ticket rules all see the rewrite. Nothing leaves this computer.
       apply: async (a, p) => {
         if (!p.command || !p.input || !keepsAsSampleWrite(p.command, p.input)) return played(p.command ?? 'that');
-        const done = await execute(p.command, { ...p.input, allowWrite: true }, { caller: 'toil-ui' });
+        const done = await execute(p.command, p.input, { caller: 'toil-ui' });
         if (done.ok) data.set(a.toilProject, await loadToilProject(execute, a.toilProject));
         return done;
       },

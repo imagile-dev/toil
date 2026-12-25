@@ -46,6 +46,8 @@ const steps = [
 ];
 /** The wordmark with "UI" stuck on beside it; a screen reader hears the two words. */
 const heading = '<span class="wordmark">toil</span> <span class="uix-sticker" aria-hidden="true">UI</span><span class="visually-hidden">UI</span>';
+/** What switching a box off does, from Toil UI's own docs, without the pointer to a section this page doesn't have. */
+const off = (text: string) => `Off: ${text.charAt(0).toLowerCase()}${text.slice(1)}`.replace(/; with it on, a theme words only its flavour keys.*$/, '. On: the theme rewrites only the small print: notes, empty states and loading lines') + '.';
 const firstStep = 'dashboard';
 const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
 ---
@@ -55,7 +57,7 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
     <PageHero
       eyebrow="<b>Toil UI</b> · Beta"
       title={heading}
-      lead={`Your toil projects on one screen: the sprint, the board, pull requests, builds and deployments, and a chat that cites every item it reads. ${themeCount[0]!.toUpperCase() + themeCount.slice(1)} themes change how it looks and how its agent talks. Below is the real app, on sample data.`}
+      lead={`See what is blocked, check tickets against your team's own rules, and hand a card to your AI agent. ${themeCount[0]!.toUpperCase() + themeCount.slice(1)} themes change how it looks and how its agent talks. Below is the real app, on sample data.`}
       art="docs-ui"
     >
       <div class="uix-hero__more">
@@ -146,7 +148,7 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
             {CHECKBOXES.map((c) => (
               <label class="uix-check">
                 <input type="checkbox" checked data-check={c.name === 'Themed wording' ? 'wording' : 'voice'} />
-                <span><b>{c.name}</b> <span class="uix-check__off">Off: {c.off.charAt(0).toLowerCase() + c.off.slice(1)}.</span></span>
+                <span><b>{c.name}</b> <span class="uix-check__off">{off(c.off)}</span></span>
               </label>
             ))}
           </fieldset>
@@ -180,7 +182,8 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
           ))}
         </div>
 
-        <h3 class="uix-sub">What the agent is told</h3>
+        <details class="uix-fold">
+        <summary><h3 class="uix-sub">What the agent is told</h3></summary>
         <p class="uix-sub__lead">Every agent gets one system prompt, built in the same order: the rules, then the theme's voice, then your own instructions. Each later layer says the rules win.</p>
         <div class="uix-pair">
           <article class="uix-card uix-card--standard uix-prompt" aria-labelledby="prompt-std">
@@ -246,7 +249,9 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
         </div>
         <p class="uix-fine">The example instruction is “{SAMPLE_INSTRUCTIONS}” The page sends the server only the theme's name and whether the voice is on; the voice text comes from the server's own copy of the theme.</p>
 
-        <h3 class="uix-sub">The words around the data</h3>
+        </details>
+        <details class="uix-fold">
+        <summary><h3 class="uix-sub">The words around the data</h3></summary>
         <p class="uix-sub__lead">Themed wording changes the microcopy: eyebrows, notes, empty states, loading and status lines. A renamed term always keeps the real one beside it. Buttons, field names, ids, numbers, dates and errors never change.</p>
         <div class="uix-words">
           {THEMES.map((t) => (
@@ -276,6 +281,7 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
           ))}
         </div>
         <p class="uix-fine">The table is shown with plain words off. With them on, which is how Toil UI starts, the app reads these places in plain words instead.</p>
+        </details>
         <p class="uix-fine"><a href={url('/docs/themes/')}>Themes, in full</a>: what each theme looks like, its accessibility bar, and how custom instructions and a custom voice work.</p>
       </div>
     </section>
@@ -296,6 +302,14 @@ const crate = THEMES.find((t) => t.name === DEFAULT_THEME)!;
 <script src="../scripts/ui-showcase.ts"></script>
 
 <style>
+  /* The long parts of the voice section, one press away. */
+  .uix-fold { margin-top: var(--space-sm); border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: 0 var(--space-sm); }
+  .uix-fold[open] { padding-bottom: var(--space-sm); }
+  .uix-fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; cursor: pointer; list-style: none; }
+  .uix-fold > summary::-webkit-details-marker { display: none; }
+  .uix-fold > summary .uix-sub { margin: 0; }
+  .uix-fold > summary::after { content: ''; flex: none; width: 0.6rem; height: 0.6rem; border: solid var(--color-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--duration-fast) var(--ease-out); }
+  .uix-fold[open] > summary::after { transform: rotate(225deg); }
   .uix [hidden] { display: none !important; }
   .uix .table-scroll { overflow-x: auto; max-width: 100%; }
   .uix :global(.visually-hidden) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

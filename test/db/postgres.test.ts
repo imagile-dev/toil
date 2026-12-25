@@ -226,7 +226,7 @@ describe.skipIf(skip !== undefined)(`postgres server${skip ? ` (skipped: ${skip}
     expect((await direct(`SELECT pg_stat_file('${file}-toil', true) IS NULL AS missing`)).rows[0].missing).toBe(true);
   });
 
-  // Known limit, documented in skills/toil/db.md: functions with server-side
+  // Known limit, documented in skills/toil/db/postgres.md: functions with server-side
   // effects run in a read-only transaction for a role allowed to call them.
   // They can't be refused by name, so the fix is a role that can't.
   it('known limit: a superuser can still call lo_export from a read', async () => {
@@ -241,18 +241,18 @@ describe.skipIf(skip !== undefined)(`postgres server${skip ? ` (skipped: ${skip}
 
   it('runs a function body holding semicolons through db execute', async () => {
     const sql = 'CREATE FUNCTION two() RETURNS int AS $$ BEGIN RETURN 2; END $$ LANGUAGE plpgsql; UPDATE people SET active = two() WHERE id = 1';
-    expect((await run(executeCmd, { sql, allowWrite: true }, { ...db.settings, writes: true })).data).toEqual({ changes: 1 });
+    expect((await run(executeCmd, { sql }, { ...db.settings, writes: true })).data).toEqual({ changes: 1 });
   });
 
   it('refuses a COMMIT after a carriage-return comment, before running any of it', async () => {
     const sql = 'UPDATE people SET active = 0 WHERE id = 1; -- x\rCOMMIT\nAND NO CHAIN; SELECT * FROM no_such_table';
-    const envelope = await run(executeCmd, { sql, allowWrite: true }, { ...db.settings, writes: true });
+    const envelope = await run(executeCmd, { sql }, { ...db.settings, writes: true });
     expect(envelope.error?.code).toBe('INVALID_INPUT');
     expect((await direct('SELECT active FROM people WHERE id = 1')).rows[0].active).toBe(1);
   });
 
   it('refuses PREPARE TRANSACTION in a script before running any of it', async () => {
-    const envelope = await run(executeCmd, { sql: "UPDATE people SET active = 0 WHERE id = 1; PREPARE /* x */ TRANSACTION 'p'", allowWrite: true }, { ...db.settings, writes: true });
+    const envelope = await run(executeCmd, { sql: "UPDATE people SET active = 0 WHERE id = 1; PREPARE /* x */ TRANSACTION 'p'" }, { ...db.settings, writes: true });
     expect(envelope.error?.code).toBe('INVALID_INPUT');
     expect((await direct('SELECT active FROM people WHERE id = 1')).rows[0].active).toBe(1);
   });

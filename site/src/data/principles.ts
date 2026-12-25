@@ -18,8 +18,8 @@ export const principles: Principle[] = [
   {
     n: '02',
     title: 'Safe by default when an agent is driving',
-    body: 'Reads are free. Anything that writes — to a database, a ticket, a pull request — needs writes on for the connection and an explicit flag on the call, or your press. A connection you create starts with writes on, and one command or one press makes it read-only; one an agent or CI sets up starts read-only.',
-    forYou: 'An agent never turns writes on, and no write happens without the flag or your press.',
+    body: 'Reading is always allowed. Changing something, whether a database, a ticket or a pull request, needs a connection that allows changes. toil asks when you connect a tool, and yes is the default. While a connection allows changes, toil sends any change your agent asks for, and one command or one press makes it read-only at any time. A connection an agent or CI sets up starts read-only.',
+    forYou: "You choose which tools toil can change. An agent is told never to turn that on, and toil won't do it for one over MCP.",
   },
   {
     n: '03',
@@ -31,7 +31,7 @@ export const principles: Principle[] = [
     n: '04',
     title: 'Honest about what is known',
     body: 'Every result says where it came from and how precise it is. Every integration says how far it has been verified: unit, live or stable.',
-    forYou: 'A green check means something was actually run against a real system.',
+    forYou: 'Each integration says whether it has met a real server yet (live or stable) or only its own tests (unit).',
   },
   {
     n: '05',

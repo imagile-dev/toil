@@ -26,8 +26,8 @@ request to the page in `SKILL.md`, **By job**.
   them), and if the page needs a host the person has no connection for, stop and say
   which.
 - **Reads free, writes asked.** Reading is always fine. Every write is a named step,
-  and each needs the connection's `writes: true` (a person's setting) and
-  `--allow-write` on the call. Make a write only on the person's yes, unless their
+  and each needs the connection's `writes: true` (a person's setting). toil asks nothing
+  more once that is on, so make a write only on the person's yes, unless their
   request already named it ("post the review", "open the PR"). Never turn `writes`
   on, never enter a secret, never approve a pull request, never merge one.
 - **Split by role.** A page is one person's job with one set of permissions. The

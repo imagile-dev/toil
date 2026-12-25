@@ -102,8 +102,8 @@ export const propertiesSetCommand = artifactoryArea.command({
   ],
   options: [{ flags: '--recursive', field: 'recursive', description: 'Apply recursively to folder contents (default: false)' }],
   examples: [
-    { repo: 'libs-release-local', path: 'dev/imagile/api/1.4.0/api-1.4.0.jar', keyvals: ['qa.status=passed', 'build.ticket=ABC-123'], allowWrite: true },
-    { repo: 'libs-release-local', path: '/dev/imagile/api', keyvals: ['retention=keep'], recursive: true, allowWrite: true },
+    { repo: 'libs-release-local', path: 'dev/imagile/api/1.4.0/api-1.4.0.jar', keyvals: ['qa.status=passed', 'build.ticket=ABC-123'] },
+    { repo: 'libs-release-local', path: '/dev/imagile/api', keyvals: ['retention=keep'], recursive: true },
   ],
   run: async (input, ctx) => {
     const keyvals = input.keyvals ?? [];

@@ -90,4 +90,9 @@ const anchorOf = (n: string) => `principle-${Number(n)}`;
 
   .plist__src { margin-top: var(--space-lg); color: var(--color-muted); }
   .plist__src a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
+  /* Each number is written as its row arrives. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.reveal-armed) .pitem:global(.is-visible) .pitem__n { animation: number-in 800ms var(--ease-out) 250ms both; }
+  }
+  @keyframes number-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-10%); } }
 </style>

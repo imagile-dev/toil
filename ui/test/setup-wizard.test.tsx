@@ -93,7 +93,7 @@ describe('the setup wizard', () => {
   it('welcomes in plain words and promises nothing changes without you', async () => {
     await open(emptyMachine().config);
     expect(progress()).toContain('Step 1 of 7');
-    expect(document.querySelector('[data-setup-promise]')!.textContent).toBe('Toil UI changes your tools only when you press a button. A link you make allows that, and a switch turns it off at any time.');
+    expect(document.querySelector('[data-setup-promise]')!.textContent).toBe('Toil UI changes your tools only when you press a button. Each link asks whether to allow that, and a switch changes it at any time.');
     // Three pictures say what setup does, in order, and a screen reader hears the words alone.
     const steps = within(screen.getByRole('list', { name: 'What setup does' })).getAllByRole('listitem');
     expect(steps.map((s) => s.querySelector('.welcome__name')!.lastChild!.textContent)).toEqual(['Link your tools', 'Make a Toil project', 'See your work']);
@@ -262,7 +262,7 @@ describe('the setup wizard', () => {
     const linked = document.querySelector('[data-setup-linked]')!;
     expect(linked.textContent).toMatch(/Saved as github\./);
     expect(linked.textContent).toMatch(/Changes are allowed through this link\./);
-    expect(linked.textContent).toMatch(/Every change still waits for your press/);
+    expect(linked.textContent).toMatch(/In Toil UI, every change still waits for your press/);
     expect(linked.querySelector('[data-writes-switch="github"]')!.getAttribute('data-writes')).toBe('on');
     expect(screen.getByRole('button', { name: 'Make read only' })).toBeTruthy();
 
@@ -307,7 +307,7 @@ describe('the setup wizard', () => {
     await press('Next');
     await screen.findByRole('heading', { level: 1, name: 'Link GitHub' });
     // Before Save, the form says what the link will be allowed to do.
-    expect(document.body.textContent).toMatch(/Changes to GitHub are allowed once the link is saved/);
+    expect(document.body.textContent).toMatch(/You choose whether Toil can make changes to GitHub/);
     await userEvent.type(screen.getByLabelText(/^Access token/), SECRET);
     await userEvent.click(screen.getByRole('button', { name: 'Save connection' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Make read only' }));

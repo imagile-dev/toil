@@ -200,9 +200,9 @@ export const createPage = confluenceArea.command({
     representationOption,
   ],
   examples: [
-    { space: 'DOCS', title: 'Release notes', body: '<p>Shipped.</p>', parentId: '12345', allowWrite: true },
-    { space: 'DOCS', title: 'Runbook', bodyFile: 'runbook.md', markdown: true, allowWrite: true },
-    { space: 'DOCS', title: 'Wiki page', body: 'h1. Heading', representation: 'wiki', allowWrite: true },
+    { space: 'DOCS', title: 'Release notes', body: '<p>Shipped.</p>', parentId: '12345' },
+    { space: 'DOCS', title: 'Runbook', bodyFile: 'runbook.md', markdown: true },
+    { space: 'DOCS', title: 'Wiki page', body: 'h1. Heading', representation: 'wiki' },
   ],
   run: async (input, ctx) => {
     let sent: string | undefined;
@@ -248,10 +248,10 @@ export const updatePage = confluenceArea.command({
     representationOption,
   ],
   examples: [
-    { id: '12345', body: '<p>Updated.</p>', allowWrite: true },
-    { id: '12345', title: 'Renamed', status: 'draft', allowWrite: true },
-    { id: '12345', bodyFile: 'runbook.md', markdown: true, allowWrite: true },
-    { id: '12345', body: 'h1. Heading', representation: 'wiki', allowWrite: true },
+    { id: '12345', body: '<p>Updated.</p>' },
+    { id: '12345', title: 'Renamed', status: 'draft' },
+    { id: '12345', bodyFile: 'runbook.md', markdown: true },
+    { id: '12345', body: 'h1. Heading', representation: 'wiki' },
   ],
   run: async (input, ctx) => {
     let sent: string | undefined;
@@ -279,7 +279,7 @@ export const deletePage = confluenceArea.command({
   writes: true,
   mcp: false,
   args: [idArg],
-  examples: [{ id: '12345', allowWrite: true }],
+  examples: [{ id: '12345' }],
   run: async (input, ctx) => {
     await client.deleteContent(ctx, input.id);
     return { deleted: input.id };

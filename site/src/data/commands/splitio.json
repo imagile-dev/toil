@@ -59,8 +59,7 @@
       "--approvers <ids>",
       "--rollout-status <id>",
       "--input-file <path>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -80,8 +79,7 @@
       "--change-number <CHG>",
       "--approvers <ids>",
       "--rollout-status <id>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -99,8 +97,7 @@
       "--change-number <CHG>",
       "--approvers <ids>",
       "--rollout-status <id>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -118,8 +115,7 @@
       "--change-number <CHG>",
       "--approvers <ids>",
       "--rollout-status <id>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -136,8 +132,7 @@
       "--approvers <ids>",
       "--rollout-status <id>",
       "--input-file <path>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -154,8 +149,7 @@
       "--change-number <CHG>",
       "--approvers <ids>",
       "--rollout-status <id>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -172,8 +166,7 @@
       "--change-number <CHG>",
       "--approvers <ids>",
       "--rollout-status <id>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -190,8 +183,7 @@
       "--change-number <CHG>",
       "--approvers <ids>",
       "--rollout-status <id>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -235,8 +227,7 @@
       "--description <text>",
       "--change-number <CHG>",
       "--approvers <ids>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -254,8 +245,7 @@
       "--description <text>",
       "--change-number <CHG>",
       "--approvers <ids>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {
@@ -316,8 +306,7 @@
       "--description <text>",
       "--change-number <CHG>",
       "--approvers <ids>",
-      "--ws <id>",
-      "--allow-write"
+      "--ws <id>"
     ]
   },
   {

@@ -86,15 +86,15 @@ export const docsPath = [
   },
 ];
 
-// Start here, by role (#433): the homepage's Get started section shows these
+// Start here, by how you use it (#433): the homepage's Get started section shows these
 // beside the two ways to install. Each step is a page or a heading the docs
 // already have, so a path is a reading order, never a new page; check-links
-// fails the build when a step stops landing. Three roles, three steps each:
+// fails the build when a step stops landing. Three ways, three steps each:
 // the org chart, abridged.
 export const startPaths = [
   {
     id: 'agent',
-    role: 'You work with an agent',
+    role: 'In your terminal, with an AI agent',
     steps: [
       { label: 'Install toil', href: '/docs/install/' },
       { label: 'Add the skill', href: '/docs/install/#installing-this-skill' },
@@ -103,20 +103,20 @@ export const startPaths = [
   },
   {
     id: 'lead',
-    role: 'You lead a team',
+    role: 'On a screen, with Toil UI',
     steps: [
-      { label: 'Run Toil UI', href: '/docs/ui/#start-it' },
-      { label: 'Onboard to a toil project', href: '/docs/projects/#onboarding-to-a-repo-that-has-a-toil-project' },
-      { label: 'Get a briefing', href: '/docs/ui/#the-main-screens' },
+      { label: 'Try it on sample data', href: '/ui/' },
+      { label: 'Run it on your machine', href: '/docs/ui/#start-it' },
+      { label: 'See what it can change', href: '/docs/ui/#what-it-can-change' },
     ],
   },
   {
     id: 'ci',
-    role: 'You run CI/CD',
+    role: 'In CI/CD',
     steps: [
       { label: 'Set it up with no config file', href: '/docs/core/#configuration' },
       { label: 'What every answer looks like', href: '/docs/core/#the-envelope-and-errors' },
-      { label: 'Writes: on or off, and the flag', href: '/docs/core/#writes' },
+      { label: 'Changes: on or off, per connection', href: '/docs/core/#writes' },
     ],
   },
 ];

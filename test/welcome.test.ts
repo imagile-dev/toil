@@ -386,34 +386,34 @@ describe('the menu', () => {
     const d = data({ config: fileConfig({ jira: { baseUrl: 'https://jira.imagile.dev', apiToken: 'keychain:jira.apiToken', writes: true } }) });
     const conn = press(settled, d, '3', '1');
     const text = render(conn, plain, d).join('\n');
-    expect(text).toMatch(/Writes\s+on\s+\(each write still needs --allow-write; Turn writes off makes it read only\)/);
+    expect(text).toMatch(/Writes\s+on\s+\(Turn writes off makes it read only\)/);
     expect(text).toContain('Turn writes off');
     expect(text).not.toContain('Turn writes on');
     // One press, nothing typed: the real command, as-is.
     expect(press(conn, d, '3').pending?.steps.map((s) => s.args)).toEqual([['connections', 'writes', 'jira', 'off']]);
   });
 
-  it("says, where toil is introduced, that a connection you add starts with writes on and how to make it read-only (#697)", () => {
+  it("says, where toil is introduced, that you choose whether a connection makes changes and how to make it read-only", () => {
     const help = helpScreen(plain, data());
     const text = help.join('\n');
-    expect(text).toContain('A connection you add starts with writes on;');
-    expect(text).toContain('One an agent or CI sets up starts read-only.');
-    expect(text).toContain('--allow-write on the call');
+    expect(text.replace(/\s+/g, ' ')).toContain('you choose when you add one');
+    expect(text.replace(/\s+/g, ' ')).toContain('One an agent or CI sets up starts read-only');
+    expect(text).not.toContain('--allow-write');
     expect(text).toMatch(/toil connections writes <name> off\s+make it read-only/);
     expect(text).toMatch(/toil connections writes <name> on\s+allow writes again \(asks first\)/);
     for (const line of help.slice(0, -1)) expect(visibleLength(line), line).toBeLessThanOrEqual(80);
     // The empty list says it before the first connection exists, and the add's own result says it again with the name.
     const none = connectionsScreen(plain, data({ config: testConfig({}) })).join('\n');
-    expect(none).toContain('One you add here starts with writes on, and Turn writes off on its screen makes it read-only.');
+    expect(none).toContain('Adding one here asks if toil may make changes, and Turn writes off on its screen makes it read-only.');
     const meta = { command: 'connections add', durationMs: 1, version: '0', contractVersion: 1 };
     const added = outcome({ args: ['connections', 'add', 'jira', '--area', 'jira'], envelope: { ok: true, data: { name: 'jira', area: 'jira', writes: true }, error: null, meta } });
-    expect(added.text).toBe('Saved jira (jira) to your config file, with writes on: a command still needs --allow-write to change anything. Turn writes off on its screen, or toil connections writes jira off, makes it read-only.');
+    expect(added.text).toBe('Saved jira (jira) to your config file, and toil can make changes through it. Turn writes off on its screen, or toil connections writes jira off, makes it read-only.');
     const bySet = outcome({ args: ['connections', 'add', 'jira', '--area', 'jira'], envelope: { ok: true, data: { name: 'jira', area: 'jira', writes: false }, error: null, meta } });
     expect(bySet.text).toBe('Saved jira (jira) to your config file, read-only.');
     // An agent's snippet no longer promises reads only: a connection you added shows its area's write tools.
     const agent = agentScreen(plain, data(), 'claude').join('\n');
-    expect(agent).toContain("An area's write tools appear when one of its connections has writes on, as one you added does;");
-    expect(agent).toContain('each call still needs allowWrite. toil connections writes <name> off makes a connection read-only.');
+    expect(agent).toContain("An area's write tools appear when one of its connections has writes on, as one you added does unless");
+    expect(agent).toContain('you said no. toil connections writes <name> off makes a connection read-only.');
   });
 
   it('removes a connection only once its name is typed back', () => {

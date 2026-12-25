@@ -50,6 +50,10 @@ import { url } from '../lib/url';
   .nf__json .s { color: var(--color-ok); }
   .nf__json .p { color: var(--color-muted); }
 
+  /* He looks one way, then the other, and back at the map. */
+  @media (prefers-reduced-motion: no-preference) { .nf__art { transform-origin: 50% 90%; animation: nf-look 5s ease-in-out infinite; } }
+  @keyframes nf-look { 0%, 12%, 88%, 100% { transform: none; } 28%, 42% { transform: rotate(-4deg); } 58%, 72% { transform: rotate(4deg); } }
+
   @media (min-width: 900px) {
     .nf { align-items: center; }
     .nf__inner { grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); }

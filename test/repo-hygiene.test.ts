@@ -52,7 +52,7 @@ const GITHUB_TOKEN = /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82}
  * are the occurrences that are meant: a regex's end anchor or a bash quote inside
  * code. A new one is added here on purpose.
  */
-const DOLLAR_PATTERNS: Record<string, number> = { 'CLAUDE.md': 1, 'skills/toil/jira.md': 1, 'skills/toil/util.md': 1 };
+const DOLLAR_PATTERNS: Record<string, number> = { 'CLAUDE.md': 1, 'skills/toil/jira/write.md': 1, 'skills/toil/util.md': 1 };
 const DOLLAR = /\$[`']/g;
 
 /** Level-one headings outside fenced code; a document has one title. */

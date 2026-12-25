@@ -23,7 +23,7 @@
  *   outranks a label already on the item, over the decided items only) makes
  *   the plan; Apply writes it to a file in Toil UI's own workspace folder
  *   through toil's file service (`--summary-file`), then runs the tracker's
- *   own `categorize` on it with `allowWrite`, behind the connection's `writes`.
+ *   own `categorize` on it behind the connection's `writes`.
  *   Then `classify run --record`, with the same input and flags, tells the
  *   ledger what the verdicts are. Running it twice changes nothing.
  * - **Tune**: `classify tune`, the agent, `readScheme`, the revised scheme and
@@ -476,7 +476,7 @@ export class ClassifyService {
     try {
       const outcomes: ApplyOutcome[] = [];
       for (const g of staged.groups) {
-        const e = await this.call(g.command.name, { connection: g.connection, inputFile: staged.planFile, allowWrite: true }, { write: true, files: true, signal });
+        const e = await this.call(g.command.name, { connection: g.connection, inputFile: staged.planFile }, { write: true, files: true, signal });
         if (!e.ok) {
           outcomes.push({ connection: g.connection, changed: [], unchanged: [], failed: [], refused: `${e.error.message}${e.error.fix ? ` ${e.error.fix}` : ''}` });
           continue;

@@ -322,7 +322,7 @@ toil projects people save card-payments --repo .
   toil project holds no secret, so none is written.
 
 Each command returns the change it made, refuses a value that's already there unless
-`--replace`, and needs no `--allow-write`, since it only writes your own toil project.
+`--replace`, and only writes your own toil project, so no connection's `writes` is involved.
 The same steps are under **Settings → Toil projects** in Toil UI, where a toil project's name
 and description are also edited in place on its card and dashboard, and, apart from
 people, the limit and `describe`, under **Toil projects** in the menu a bare `toil` opens.
@@ -540,7 +540,7 @@ toil projects diagram remove card-payments
 | Command | What it does |
 |---------|--------------|
 | `toil projects diagram check [--input-file <path>] [--text <json>] [--view <key>] [--not-mapped <path>]` | Runs every check `save` runs and keeps nothing: the model's own checks, then the stored-diagram checks. Returns the views, the counts (elements, relationships, `observed`, `inferred`, `unmarked`) and, with `--view`, that view as computed. Fix a model here before asking for a save |
-| `toil projects diagram save <toil-project> [--input-file <path>] [--text <json>] [--not-mapped <path>] [--replace]` | Keeps the diagram. A toil project that has one is refused, naming it, unless `--replace`, which replaces only a valid diagram and raises the revision by one. A local write: no `--allow-write`, and an agent may run it over MCP, on your yes |
+| `toil projects diagram save <toil-project> [--input-file <path>] [--text <json>] [--not-mapped <path>] [--replace]` | Keeps the diagram. A toil project that has one is refused, naming it, unless `--replace`, which replaces only a valid diagram and raises the revision by one. A local write, and an agent may run it over MCP, on your yes |
 | `toil projects diagram show <toil-project> [--view <key>]` | The stored model with its revision, views and counts, and with `--view` that view computed. `toil projects diagram show card-payments --select model` feeds `toil util c4 render` |
 | `toil projects diagram list` | Every diagram kept, with whether its toil project still resolves (`known`). A file that isn't a valid diagram is a `DIAGRAM_SKIPPED` warning naming the file and why, and is skipped |
 | `toil projects diagram remove <toil-project>` | Deletes a diagram, only a valid one. CLI only: a delete is never an MCP tool. `toil projects remove` keeps the diagram and says so |
@@ -575,7 +575,7 @@ lands: a write whose owner, repo or project came from a toil project you haven't
 fails with `WRITE_DISABLED`, even on your default connection, until you adopt it or
 pass `--owner`, `--repo` or `--project` yourself. Reads, field aliases and transition
 pins follow any toil project straight away. Writes still need `writes: true` on
-the connection and `--allow-write` on the call, as everywhere. Over MCP, and in Toil
+the connection, as everywhere. Over MCP, and in Toil
 UI, the toil project commands refuse to point a toil project at a connection with writes on; a
 person makes that link on the command line.
 

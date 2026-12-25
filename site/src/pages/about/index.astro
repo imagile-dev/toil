@@ -5,13 +5,14 @@ import Terminal from '../../components/Terminal.astro';
 import { principles } from '../../data/principles';
 import { url, repoUrl } from '../../lib/url';
 
-// About toil (#431): the four pages about the project rather than about using
+// About toil (#431): the five pages about the project rather than about using
 // it, then the case for toil that the homepage used to make at length. Each
 // section here was a homepage section until the homepage was cut to five.
 // Nothing was lost in the reorganisation; it was merely transferred to a new
 // department.
 const pages = [
   { href: '/about/how-it-works/', title: 'How it works', body: 'The big picture: one core, the envelope, configuration, credentials and safety.' },
+  { href: '/about/tokens/', title: 'The token test', body: 'One question, asked three ways: how much your AI reads with toil and without it.' },
   { href: '/about/principles/', title: 'Principles', body: `The ${principles.length} principles every decision traces back to.` },
   { href: '/about/changelog/', title: 'Changelog', body: 'Every release, from the commits that made it.' },
   { href: '/about/feedback/', title: 'Feedback', body: 'Report a bug or ask for a feature, without a GitHub account.' },
@@ -120,7 +121,7 @@ const beforeAfter = {
       <div class="section-head" data-reveal>
         <p class="eyebrow">Token-efficient by design</p>
         <h2>Less of the context window, more of the work.</h2>
-        <p>Many MCP clients put every tool's schema in context before the first question. toil is a CLI the agent already knows how to call, so the context goes on answers instead.</p>
+        <p>An AI can only hold so much text at once. toil hands it short answers, so more of that room is left for your work. Many MCP clients put every tool's schema in context before the first question. toil is a CLI the agent already knows how to call, so the context goes on answers instead.</p>
       </div>
       <ul class="facts facts--four">
         {lean.map((f, n) => (
@@ -135,12 +136,12 @@ const beforeAfter = {
       </ul>
       <div class="before-after" data-reveal>
         <figure>
-          <figcaption><span class="eyebrow">Before</span><code>{beforeAfter.before.command}</code><span class="before-after__size">{beforeAfter.before.size}</span></figcaption>
-          <pre tabindex="0" role="region" aria-label="Before, as it comes back by default"><code>{beforeAfter.before.excerpt.split('\n').map((l) => <span class="before-after__line">{l}</span>)}</code></pre>
+          <figcaption><span class="eyebrow">Every row</span><code>{beforeAfter.before.command}</code><span class="before-after__size">{beforeAfter.before.size}</span><span class="before-after__bar" aria-hidden="true"></span></figcaption>
+          <pre tabindex="0" role="region" aria-label="Every row, as it comes back by default"><code>{beforeAfter.before.excerpt.split('\n').map((l) => <span class="before-after__line">{l}</span>)}</code></pre>
         </figure>
         <figure>
-          <figcaption><span class="eyebrow">After</span><code>{beforeAfter.after.command}</code><span class="before-after__size">{beforeAfter.after.size}</span></figcaption>
-          <pre tabindex="0" role="region" aria-label="After, with a summary file and TOON"><code>{beforeAfter.after.excerpt.split('\n').map((l) => <span class="before-after__line">{l}</span>)}</code></pre>
+          <figcaption><span class="eyebrow">A summary, with every row in a file</span><code>{beforeAfter.after.command}</code><span class="before-after__size">{beforeAfter.after.size}</span><span class="before-after__bar before-after__bar--after" aria-hidden="true"></span></figcaption>
+          <pre tabindex="0" role="region" aria-label="A summary, with a summary file and TOON"><code>{beforeAfter.after.excerpt.split('\n').map((l) => <span class="before-after__line">{l}</span>)}</code></pre>
         </figure>
       </div>
     </div>
@@ -152,11 +153,11 @@ const beforeAfter = {
       <div class="section-head" data-reveal>
         <p class="eyebrow">One envelope, every command</p>
         <h2>Answers an agent can act on.</h2>
-        <p>Every command returns the same JSON shape, says where its data came from, and changes nothing unless the connection allows writes and the call asks for one.</p>
+        <p>Every command returns the same JSON shape, says where its data came from, and changes something only through a connection you have allowed to make changes.</p>
         <ul class="demo__notes">
           <li><b>ok / data / error / meta</b> on every call, CLI or MCP</li>
-          <li><b>readOnly</b> reported, not assumed</li>
-          <li><b>source</b> on every result, so nothing is a mystery</li>
+          <li><b>error</b> with a code and what to do about it</li>
+          <li><b>meta.context</b> says which connection answered, and what chose it</li>
         </ul>
       </div>
       <div data-reveal style="--d: 120ms">
@@ -240,10 +241,10 @@ const beforeAfter = {
 </Layout>
 
 <style>
-  /* ---------- The four pages ---------- */
+  /* ---------- The pages ---------- */
   .about-pages { display: grid; gap: var(--space-sm); }
   @media (min-width: 640px) { .about-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (min-width: 1000px) { .about-pages { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 1000px) { .about-pages { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
   .about-page { position: relative; display: grid; gap: 0.4rem; align-content: start; transition: transform var(--duration-base) var(--ease-out), border-color var(--duration-base) var(--ease-out); }
   .about-page:hover { transform: translateY(-3px); border-color: color-mix(in oklab, var(--color-accent) 40%, var(--color-line)); }
   .about-page h2 { font-size: var(--text-xl); }
@@ -285,8 +286,19 @@ const beforeAfter = {
   /* Cartoon spot art: painted on (slightly darker than) the page colour, so
      lighten drops its background. A small tilt on hover, nothing more. */
   .toon { mix-blend-mode: lighten; }
-  .toon img { width: 100%; height: auto; transition: transform 600ms var(--ease-out); }
-  .toon:hover img { transform: rotate(-1.2deg) scale(1.02); }
+  .toon img { width: 100%; height: auto; transform-origin: 50% 100%; transition: scale 600ms var(--ease-out); }
+  .toon:hover img { scale: 1.02; }
+  /* The before bar is the whole of what came back; the after bar is the same scale. */
+  .before-after__bar { display: block; height: 0.9rem; margin-top: var(--space-3xs); border-radius: 0 4px 4px 0; background: #5d6976; }
+  .before-after__bar--after { width: 1.7%; min-width: 4px; background: var(--color-accent); }
+  @media (prefers-reduced-motion: no-preference) {
+    .toon img { animation: toon-sway 5s ease-in-out infinite alternate; }
+    :global(.reveal-armed) .before-after:not(.is-visible) .before-after__bar { clip-path: inset(0 100% 0 0); }
+    .before-after:global(.is-visible) .before-after__bar { animation: bar-read 1400ms linear 300ms both; }
+    .before-after:global(.is-visible) .before-after__bar--after { animation-duration: 120ms; }
+  }
+  @keyframes toon-sway { from { transform: rotate(-0.8deg); } to { transform: rotate(0.8deg) translateY(-3px); } }
+  @keyframes bar-read { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
   .mcp__art { margin: var(--space-md) calc(-1 * var(--gutter)) 0; }
   @media (min-width: 980px) { .mcp__art { margin-inline: -4% 0; max-width: 520px; } }

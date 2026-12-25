@@ -280,7 +280,7 @@ describe('an agent never points a toil project at a connection with writes on', 
   it('adopts with import on the CLI, after which a write follows the binding; MCP refuses that import', async () => {
     const d = disk({ 'work/.toil/projects/payments.json': { name: 'payments', 'demo-context': { connection: 'prod', project: 'PRD' } } });
     d.write('work/.git/HEAD', 'ref: refs/heads/main\n');
-    const write = ['demo-context', 'rename-widget', 'W-1', '--name', 'N', '--allow-write'];
+    const write = ['demo-context', 'rename-widget', 'W-1', '--name', 'N'];
     expect((await cli(d, write)).envelope.error).toMatchObject({ code: 'WRITE_DISABLED', fix: expect.stringContaining('projects import') });
 
     const refused = await mcp(d, 'projects_import', { source: '.toil/projects/payments.json' });
@@ -362,7 +362,7 @@ describe('field aliases and check-toil-project on Jira', () => {
 
   it('lets --field use a toil project alias, typed as the connection registers the field', async () => {
     const d = disk({ 'home/.toil/projects/payments.json': jiraToilProject });
-    const run = await cli(d, ['jira', 'issue', 'create', '--project', 'PROJ', '--summary', 'S', '--field', 'storyPoints=5', '--toil-project', 'payments', '--allow-write']);
+    const run = await cli(d, ['jira', 'issue', 'create', '--project', 'PROJ', '--summary', 'S', '--field', 'storyPoints=5', '--toil-project', 'payments']);
     expect(run.envelope.ok, JSON.stringify(run.envelope.error)).toBe(true);
     const post = run.calls.find((c) => c.method === 'POST');
     expect(JSON.parse(post!.body!).fields).toMatchObject({ customfield_10016: 5 });

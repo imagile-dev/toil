@@ -12,7 +12,7 @@ import { intText } from './work.js';
  * for the minutes.
  */
 
-const W = { ...IN_REPO, allowWrite: true };
+const W = { ...IN_REPO };
 const prInput = intText.describe('Pull request ID');
 const threadInput = intText.describe('Thread ID');
 const threadArg = { name: 'thread-id', field: 'threadId', description: 'Thread ID' };

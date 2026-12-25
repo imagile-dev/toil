@@ -47,7 +47,7 @@ import {
 
 const AUTH = { authorization: 'Bearer test-admin-key', accept: 'application/json' };
 const CR_PATH = `${API}/changeRequests/ws/${WS}/environments/${ENV}`;
-const CR = { workspace: WS, mnemonic: 'segment-change', description: 'Beta cohort', changeNumber: 'CHG0001234', allowWrite: true };
+const CR = { workspace: WS, mnemonic: 'segment-change', description: 'Beta cohort', changeNumber: 'CHG0001234' };
 const COMMENT = 'Beta cohort\n\nChange number: CHG0001234';
 
 async function run(def: AnyCommand, input: Record<string, unknown>, routes: Route[], files?: Record<string, string>) {
@@ -176,7 +176,7 @@ describe('segment add-keys and remove-keys', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('holds the write gate: no --allow-write, no request', async () => {
+  it('holds the write gate: allowWrite false, no request', async () => {
     const { envelope, calls } = await run(segmentAddKeysCommand, { ...CR, allowWrite: false, segment: 'beta_users', environment: ENV, key: ['user-1'] }, [postCr]);
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
     expect(calls).toHaveLength(0);

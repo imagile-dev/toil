@@ -14,7 +14,7 @@ import { projectAddCommand } from './projects.js';
  */
 
 const BASE = { owner: 'imagile', repo: 'toil-probe' };
-const add = { ...BASE, project: '3', number: '9', allowWrite: true };
+const add = { ...BASE, project: '3', number: '9' };
 
 async function run(input: Record<string, unknown>, routes: Route[] = fixture.routes!) {
   const t = testContext({ config: { github: { ...fixture.config!.github } }, routes, files: fixture.files! });
@@ -94,7 +94,7 @@ describe('github project add', () => {
 
   it('wants an owner and a repository, and the write gate holds', async () => {
     const t = testContext({ config: { github: { baseUrl: fixture.config!.github!.baseUrl, token: 'ghp_abc12345', writes: true } }, routes: [] });
-    expect((await execute(projectAddCommand, { project: '3', number: '9', allowWrite: true }, t.context)).error?.message).toContain('Could not determine');
+    expect((await execute(projectAddCommand, { project: '3', number: '9' }, t.context)).error?.message).toContain('Could not determine');
     const gated = await run({ ...add, allowWrite: false });
     expect(gated.envelope.error?.code).toBe('WRITE_DISABLED');
     expect(gated.calls).toHaveLength(0);

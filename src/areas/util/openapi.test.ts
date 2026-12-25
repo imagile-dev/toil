@@ -227,7 +227,7 @@ describe('util openapi show', () => {
       contentType: null,
       writes: true,
       unsupported: [],
-      cli: 'toil <area> api POST /rest/api/2/issue --body-file body.json --allow-write',
+      cli: 'toil <area> api POST /rest/api/2/issue --body-file body.json',
     });
     expect(data.verified.passed).toBe(true);
   });
@@ -303,7 +303,7 @@ describe('util openapi show', () => {
     const { data } = await run(openapiShowCommand, { inputFile: BITBUCKET, method: 'POST', path: '/repositories/{workspace}/{repo_slug}/pullrequests' });
     expect(data.parameters.map((p: Data) => `${p.in} ${p.name}`)).toEqual(['path repo_slug', 'path workspace']);
     expect(data.requestBody).toMatchObject({ required: false, contentTypes: ['application/json'], contentType: 'application/json', schemaPointer: expect.stringMatching(/\/parameters\/0\/schema$/) });
-    expect(data.call).toMatchObject({ path: '/2.0/repositories/{workspace}/{repo_slug}/pullrequests', pathParameters: ['repo_slug', 'workspace'], cli: 'toil <area> api POST /2.0/repositories/{workspace}/{repo_slug}/pullrequests --body-file body.json --allow-write' });
+    expect(data.call).toMatchObject({ path: '/2.0/repositories/{workspace}/{repo_slug}/pullrequests', pathParameters: ['repo_slug', 'workspace'], cli: 'toil <area> api POST /2.0/repositories/{workspace}/{repo_slug}/pullrequests --body-file body.json' });
   });
 
   it('lists required query parameters and a non-JSON body type in the call, and the headers it cannot send', async () => {
@@ -315,7 +315,7 @@ describe('util openapi show', () => {
     doc.paths['/orders'].post.requestBody.content = { 'application/xml': doc.paths['/orders'].post.requestBody.content['application/json'] };
     const { data } = await run(openapiShowCommand, { text: asText(doc), operation: 'createOrder' });
     expect(data.call).toMatchObject({ path: '/v1/orders', query: ['dryRun=<dryRun>'], contentType: 'application/xml', unsupported: ['header X-Request-Id'] });
-    expect(data.call.cli).toBe("toil <area> api POST /v1/orders --query dryRun=<dryRun> --body-file body.json --content-type application/xml --allow-write");
+    expect(data.call.cli).toBe("toil <area> api POST /v1/orders --query dryRun=<dryRun> --body-file body.json --content-type application/xml");
   });
 
   it.each([

@@ -573,7 +573,7 @@ files directly:
 ## Commands
 
 - **Building a toil project** (all served over MCP, all local writes, none needs
-  `--allow-write`; each returns the change it made, and `changed: false` when there
+  a connection's `writes`; each returns the change it made, and `changed: false` when there
   was nothing to change):
   - `toil projects init <name> [--description <text>]` creates `~/.toil/projects/<name>.json`.
     `--shared [--repo <root>]` creates `<root>/.toil/projects/<name>.json` instead, in
@@ -759,7 +759,7 @@ exporting it into a repository for the team.
 
 - **Agents may** read and write toil projects, in your folder and in a repository working
   tree. They are non-secret and every edit goes through the same validated commands.
-  Writing a toil project is a local write, so it doesn't need `--allow-write`, which
+  Writing a toil project is a local write, so it doesn't need a connection's `writes`, which
   governs changes to remote systems.
 - **Agents never** create or change connections, credentials or `writes`
   (*principle 2*). No tool for those exists over MCP.
@@ -801,8 +801,7 @@ exporting it into a repository for the team.
 (`toil connections add` at a terminal, Toil UI's setup and Settings) starts with
 `writes: true`, so creating one shows that area's write tools to an MCP client from
 then on. Listing grants nothing: every call still resolves its one connection, and the
-gate is checked against that connection (`writes: true` on it, plus `allowWrite` on the
-call). A write that resolves to a read-only connection fails with `WRITE_DISABLED`,
+gate is checked against that connection (`writes: true` on it). A write that resolves to a read-only connection fails with `WRITE_DISABLED`,
 naming the connection. To keep an area read-only over MCP, make its connections
 read-only: `toil connections writes <name> off`, or the switch on the
 connection's card in Toil UI, does it, and the area's write tools are no longer listed once none

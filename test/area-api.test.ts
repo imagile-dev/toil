@@ -364,7 +364,7 @@ describe('writes on a connection the toil project or the git remote chose', () =
   );
   const write = async (input: Record<string, unknown>, extra: object = {}) => {
     const { context, http } = testContext({ routes: demoContextRoutes });
-    const envelope = await execute(renameWidget, { id: 'W-1', name: 'N', allowWrite: true, ...input }, { ...context, config: two, ...extra });
+    const envelope = await execute(renameWidget, { id: 'W-1', name: 'N', ...input }, { ...context, config: two, ...extra });
     return { envelope, calls: http.calls };
   };
   const toilProject = (_area: string, key: string) => (key === 'env' ? 'staging' : undefined);
@@ -398,10 +398,10 @@ describe('writes on a connection the toil project or the git remote chose', () =
       connection: z.object({ instance: z.string().optional() }),
       context: { instance: { description: 'Instance', selectsConnection: true, git: (r) => new URL(r.url).hostname.split('.')[0] } },
     });
-    const change = gitArea.command({ path: ['git-picked', 'change'], description: 'test', input: z.object({ ...allowWriteField }), writes: true, examples: [{ allowWrite: true }], run: async () => ({ changed: true }) });
+    const change = gitArea.command({ path: ['git-picked', 'change'], description: 'test', input: z.object({ ...allowWriteField }), writes: true, examples: [{}], run: async () => ({ changed: true }) });
     const config = configOf({ alpha: { area: 'git-picked', writes: true }, beta: { area: 'git-picked', writes: true } }, { 'git-picked': { connection: 'alpha' } });
     const { context } = testContext();
-    const envelope = await execute(change, { allowWrite: true }, { ...context, config, gitRemote: async () => [{ name: 'origin', url: 'https://beta.imagile.dev/x.git' }] });
+    const envelope = await execute(change, {}, { ...context, config, gitRemote: async () => [{ name: 'origin', url: 'https://beta.imagile.dev/x.git' }] });
     expect(envelope.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('connection beta was chosen by the git remote') });
   });
 });

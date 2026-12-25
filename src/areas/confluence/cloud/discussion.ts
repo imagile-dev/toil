@@ -42,8 +42,8 @@ export const addComment = confluenceArea.command({
     { flags: '--representation <format>', field: 'representation', description: 'Body format: storage (default) or wiki' },
   ],
   examples: [
-    { id: '12345', body: '<p>Reviewed.</p>', allowWrite: true },
-    { id: '12345', body: 'Reviewed, *approved*.', representation: 'wiki', allowWrite: true },
+    { id: '12345', body: '<p>Reviewed.</p>' },
+    { id: '12345', body: 'Reviewed, *approved*.', representation: 'wiki' },
   ],
   run: async (input, ctx) => withBodyText(await client.addComment(ctx, input.id, input.body, input.representation ?? 'storage')),
 });
@@ -65,7 +65,7 @@ export const addLabel = confluenceArea.command({
   writes: true,
   args: [idArg],
   options: [{ flags: '--labels <names>', field: 'labels', description: 'Comma-separated label names' }],
-  examples: [{ id: '12345', labels: 'runbook, ops,', allowWrite: true }],
+  examples: [{ id: '12345', labels: 'runbook, ops,' }],
   run: (input, ctx) =>
     client.addLabels(
       ctx,
@@ -84,7 +84,7 @@ export const removeLabel = confluenceArea.command({
   writes: true,
   args: [idArg],
   options: [{ flags: '--label <name>', field: 'label', description: 'Label name to remove' }],
-  examples: [{ id: '12345', label: 'runbook', allowWrite: true }],
+  examples: [{ id: '12345', label: 'runbook' }],
   run: async (input, ctx) => {
     await client.removeLabel(ctx, input.id, input.label);
     return { removed: input.label, from: input.id };

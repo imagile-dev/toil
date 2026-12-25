@@ -31,5 +31,8 @@ const { lines, caption } = Astro.props;
     font-size: clamp(0.4rem, 0.15rem + 0.62vw, 0.68rem); line-height: 1.3;
   }
   .shot__pre :global(.cell) { display: inline-block; width: 1ch; font-style: normal; overflow: hidden; vertical-align: top; }
+  /* The menu draws itself from the top, a line at a time, as it does in a terminal. */
+  @media (prefers-reduced-motion: no-preference) { :global(.reveal-armed .is-visible) .shot__pre { animation: shot-draw 900ms steps(18) both; } }
+  @keyframes shot-draw { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
   figcaption { color: var(--color-faint); font-size: var(--text-sm); }
 </style>

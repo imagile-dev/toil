@@ -8,6 +8,6 @@ export const bitbucketApi = apiCommand(bitbucketArea, {
   examples: [
     { method: 'GET', path: '/repositories/imagile/toil', workspace: 'imagile', repo: 'toil' },
     { method: 'GET', path: 'repositories/imagile/toil/refs/branches', query: ['q=name ~ "release"', 'pagelen=10'] },
-    { method: 'POST', path: '/repositories/imagile/toil/pullrequests/42/comments', bodyFile: 'comment.json', contentType: 'application/json', allowWrite: true },
+    { method: 'POST', path: '/repositories/imagile/toil/pullrequests/42/comments', bodyFile: 'comment.json', contentType: 'application/json' },
   ],
 });

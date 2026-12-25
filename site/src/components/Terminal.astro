@@ -7,20 +7,23 @@
 interface Props {
   tag?: string;
 }
-const { tag = 'Preview · planned output' } = Astro.props;
+const { tag = 'Real output, shortened' } = Astro.props;
 
 const command = 'npx -y @imagile-dev/toil db query --connection reporting "select status, count(*) from orders group by status"';
 
+// What the command answered on a made-up orders table, with the parts left out shown as an ellipsis.
 // Pre-highlighted response lines: k = key, s = string/value, p = punctuation.
 const lines = [
   '<span class="p">{</span>',
   '  <span class="k">"ok"</span><span class="p">:</span> <span class="s">true</span><span class="p">,</span>',
-  '  <span class="k">"data"</span><span class="p">: {</span>',
-  '    <span class="k">"columns"</span><span class="p">:</span> <span class="p">[</span><span class="s">"status"</span><span class="p">,</span> <span class="s">"count"</span><span class="p">],</span>',
-  '    <span class="k">"rows"</span><span class="p">:</span> <span class="p">[[</span><span class="s">"open"</span><span class="p">,</span> <span class="s">42</span><span class="p">], [</span><span class="s">"shipped"</span><span class="p">,</span> <span class="s">318</span><span class="p">]],</span>',
-  '    <span class="k">"truncated"</span><span class="p">:</span> <span class="s">false</span>',
+  '  <span class="k">"data"</span><span class="p">:</span> <span class="p">{</span>',
+  '    <span class="k">"columns"</span><span class="p">:</span> <span class="p">[{ </span><span class="k">"name"</span><span class="p">:</span> <span class="s">"status"</span><span class="p">, … }, { </span><span class="k">"name"</span><span class="p">:</span> <span class="s">"count(*)"</span><span class="p">, … }],</span>',
+  '    <span class="k">"rows"</span><span class="p">:</span> <span class="p">[[</span><span class="s">"open"</span><span class="p">, </span><span class="s">42</span><span class="p">], [</span><span class="s">"shipped"</span><span class="p">, </span><span class="s">318</span><span class="p">]]</span>',
   '  <span class="p">},</span>',
-  '  <span class="k">"meta"</span><span class="p">: {</span> <span class="k">"source"</span><span class="p">:</span> <span class="s">"postgres:reporting"</span><span class="p">,</span> <span class="k">"readOnly"</span><span class="p">:</span> <span class="s">true</span> <span class="p">}</span>',
+  '  <span class="k">"error"</span><span class="p">:</span> <span class="s">null</span><span class="p">,</span>',
+  '  <span class="k">"meta"</span><span class="p">:</span> <span class="p">{ </span><span class="k">"command"</span><span class="p">:</span> <span class="s">"db query"</span><span class="p">, …</span>',
+  '    <span class="k">"context"</span><span class="p">:</span> <span class="p">{ </span><span class="k">"connection"</span><span class="p">:</span> <span class="p">{ </span><span class="k">"value"</span><span class="p">:</span> <span class="s">"reporting"</span><span class="p">, </span><span class="k">"source"</span><span class="p">:</span> <span class="s">"input"</span><span class="p"> } }</span>',
+  '  <span class="p">}</span>',
   '<span class="p">}</span>',
 ];
 ---

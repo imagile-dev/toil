@@ -3,8 +3,8 @@
  * of what it would change, what came of it, and Apply and Dismiss while it
  * waits; and, under a rule fix's applied card, Sync and judge again (#657).
  * Apply asks the server to run the proposal it stored when the run ended,
- * through toil's write gate (the connection's `writes`, and this press as the
- * call's allow-write); nothing else here can change a tracker. These were the
+ * through toil's write gate (the connection's `writes`), and only on this
+ * press; nothing else here can change a tracker. These were the
  * assignment page's; the page is gone and the forms moved desks, with every
  * signature line still at the bottom.
  */

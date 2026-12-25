@@ -7,17 +7,19 @@ import { skillFiles } from '../skill-pages.generated.js';
 import { ORIGIN_FILE, knownFolders, readMeta, recordOf, slashes, writeMeta, type InstallRecord, type Roots, type Target } from './folders.js';
 
 /**
- * The toil skill that ships inside toil: skills/toil/*.md, embedded in the
+ * The toil skill that ships inside toil: skills/toil/, embedded in the
  * bundle at build time (src/skill-pages.generated.ts), written into an agent
  * host's skills folder by `toil skill install`, and kept current from then on
  * without anyone asking.
  *
- * The one thing that isn't a copy is SKILL.md's `description`, which agent
- * hosts read to decide when to load the skill. It names the areas and database
+ * The one file that isn't a copy is SKILL.md. Its `description`, which agent
+ * hosts read to decide when to load the skill, names the areas and database
  * engines the user has connections for, by name only, never a host, a user
  * or a credential, so an agent reaches for toil when a task touches one of
- * them. With no connections it is the general text the repository's SKILL.md
- * carries.
+ * them. And the short page of each connected tool is written into it, so the
+ * file an agent has just loaded already answers the common question: opening a
+ * second file costs a whole extra turn, which is most of what a question costs.
+ * With no connections it is the general text the repository's SKILL.md carries.
  *
  * Only a `toil` folder that toil recorded as `bundled` is ever rewritten: a
  * copy someone made by hand, or one a marketplace installed, is theirs, and
@@ -52,6 +54,8 @@ function frontmatterOf(text: string): Record<string, string> {
 }
 
 const INDEX = skillFiles['SKILL.md'] ?? '';
+/** How many connected tools' short pages go into SKILL.md. Past it, the rest are links, so the file stays a few pages long. */
+export const PAGES_INLINE = 8;
 /** The description the repository's SKILL.md carries, used when nothing is configured. */
 export const GENERAL_DESCRIPTION = frontmatterOf(INDEX).description ?? '';
 
@@ -96,23 +100,39 @@ export function connectionsInFile(path: string): Set<string> {
   }
 }
 
+/** All the text the skill has on an area: its short page and every page beside it. */
+const bulk = (area: string) => Object.entries(skillFiles).reduce((n, [name, text]) => (name === `${area}.md` || name.startsWith(`${area}/`) ? n + text.length : n), 0);
+
+/** A short page as a section of SKILL.md: no frontmatter, and its headings two levels down. A `# comment` inside a code fence is not a heading. */
+export const asSection = (text: string) =>
+  text
+    .replace(/^---\n[\s\S]*?\n---\n+/, '')
+    .replace(/^```[\s\S]*?^```|^(?=#+ )/gm, (fence) => fence || '##')
+    .trim();
+
 /**
  * The skill's files as installed: every file the bundle carries, with
- * SKILL.md's description replaced and, when something is configured, a short
- * index of the configured areas' references appended.
+ * SKILL.md's description replaced and the short page of each configured area
+ * written into it. With more than PAGES_INLINE of them, the areas there is most
+ * to know about go in, since those are the ones an agent would otherwise go and
+ * read about, and the rest are listed by name.
  */
 export function skillFilesFor(d: SkillDescription): Record<string, string> {
   const index = INDEX.replace(/^(---\n[\s\S]*?^description: ).*$/m, `$1${d.description}`);
-  const pages = [...d.areas, ...(d.engines.length ? ['db'] : [])]
-    .sort()
-    .flatMap((area) => {
-      const text = skillFiles[`${area}.md`];
-      return text ? [`- \`${area}.md\`: ${frontmatterOf(text).description ?? area}${area === 'db' ? `. Engines set up here: ${d.engines.join(', ')}` : ''}`] : [];
-    });
-  const configured = pages.length
-    ? `${index.trimEnd()}\n\n## Configured here\n\nWhen this skill was written, toil had connections for these areas. Each reference is beside this file; every other area's is too, for one set up later.\n\n${pages.join('\n')}\n`
-    : index;
-  return { ...skillFiles, 'SKILL.md': configured };
+  const known = [...d.areas, ...(d.engines.length ? ['db'] : [])].filter((area) => skillFiles[`${area}.md`] !== undefined).sort();
+  if (known.length === 0) return { ...skillFiles, 'SKILL.md': index };
+  const inline = new Set([...known].sort((a, b) => bulk(b) - bulk(a)).slice(0, PAGES_INLINE));
+  const engines = (area: string) => (area === 'db' ? `Engines set up here: ${d.engines.join(', ')}.` : '');
+  const sections = known.filter((area) => inline.has(area)).map((area) => [asSection(skillFiles[`${area}.md`]!), engines(area)].filter(Boolean).join('\n\n'));
+  const rest = known.filter((area) => !inline.has(area)).map((area) => `- \`${area}.md\`: ${frontmatterOf(skillFiles[`${area}.md`]!).description ?? area}${engines(area) && `. ${engines(area).slice(0, -1)}`}`);
+  const configured = [
+    index.trimEnd(),
+    '## Connected here',
+    'toil had connections to these tools when this skill was written. Every other tool has its page beside this file.',
+    ...sections,
+    ...(rest.length ? ['### Also connected', rest.join('\n')] : []),
+  ].join('\n\n');
+  return { ...skillFiles, 'SKILL.md': `${configured}\n` };
 }
 
 /** Whether `dir/toil` is free to write: absent, or a skill toil recorded as bundled. */

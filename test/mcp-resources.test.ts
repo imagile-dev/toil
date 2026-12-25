@@ -93,6 +93,8 @@ describe('MCP resources', () => {
     const result = await client.readResource({ uri: 'toil://skill/jira' });
     expect(result.contents[0]).toMatchObject({ mimeType: 'text/markdown', text: skillPages.jira });
     expect(text(result)).toContain('toil jira');
+    // The detail its table names is a resource too, for the areas served and no others.
+    expect(text(await client.readResource({ uri: 'toil://skill/jira/write' }))).toBe(skillPages['jira/write']);
   });
 
   it('follows --areas: only those areas, and no toil projects unless their tools are served', async () => {
@@ -102,6 +104,11 @@ describe('MCP resources', () => {
       'toil://connections',
       'toil://skill/changelog',
       'toil://skill/jira',
+      'toil://skill/jira/categorize',
+      'toil://skill/jira/fields',
+      'toil://skill/jira/read',
+      'toil://skill/jira/setup',
+      'toil://skill/jira/write',
       'toil://skill/upgrading',
       'toil://skill/workflows/README',
       'toil://skill/workflows/classify',
@@ -120,6 +127,7 @@ describe('MCP resources', () => {
     expect(text(await client.readResource({ uri: 'toil://skill/upgrading' }))).toBe(skillPages.upgrading);
     expect(text(await client.readResource({ uri: 'toil://skill/changelog' }))).toContain('# toil changelog');
     await expect(client.readResource({ uri: 'toil://skill/demo' })).rejects.toThrow(/no resource/);
+    await expect(client.readResource({ uri: 'toil://skill/github/setup' })).rejects.toThrow(/no resource/);
     await expect(client.readResource({ uri: 'toil://projects' })).rejects.toThrow(/no resource/);
     expect((await client.listResourceTemplates()).resourceTemplates).toEqual([]);
   });

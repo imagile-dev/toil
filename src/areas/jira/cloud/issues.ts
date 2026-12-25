@@ -198,10 +198,9 @@ export const createIssue = jiraArea.command({
       assignee: '5b10ac8d82e05b22cc7d4ef5',
       labels: 'frontend,urgent',
       parent: 'PROJ-100',
-      allowWrite: true,
     },
-    { summary: 'Tidy the release checklist', allowWrite: true },
-    { inputFile: 'cloud-issue.json', fieldsFile: 'fields.json', field: ['Story Points=5', 'Reviewer=5b10ac8d82e05b22cc7d4ef5'], priority: 'Low', allowWrite: true },
+    { summary: 'Tidy the release checklist' },
+    { inputFile: 'cloud-issue.json', fieldsFile: 'fields.json', field: ['Story Points=5', 'Reviewer=5b10ac8d82e05b22cc7d4ef5'], priority: 'Low' },
   ],
   run: async (input, ctx) => {
     // A toil project's field aliases join the connection's names, only when the call names a field (src/core/toil-project.ts).
@@ -269,9 +268,9 @@ export const updateIssue = jiraArea.command({
     ifUnchangedSinceOption,
   ],
   examples: [
-    { key: 'PROJ-123', summary: 'Login broken on Safari 17', description: 'Narrowed down to 17.x.', priority: 'Highest', assignee: '5b10ac8d82e05b22cc7d4ef5', labels: 'frontend', allowWrite: true },
-    { key: 'PROJ-123', inputFile: 'cloud-update.json', fieldsFile: 'fields.json', field: ['Story Points=8'], allowWrite: true },
-    { key: 'PROJ-123', description: 'Narrowed down to 17.x.', ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
+    { key: 'PROJ-123', summary: 'Login broken on Safari 17', description: 'Narrowed down to 17.x.', priority: 'Highest', assignee: '5b10ac8d82e05b22cc7d4ef5', labels: 'frontend' },
+    { key: 'PROJ-123', inputFile: 'cloud-update.json', fieldsFile: 'fields.json', field: ['Story Points=8'] },
+    { key: 'PROJ-123', description: 'Narrowed down to 17.x.', ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
     // A toil project's field aliases join the connection's names, only when the call names a field (src/core/toil-project.ts).
@@ -321,8 +320,8 @@ export const logWork = jiraArea.command({
     { flags: '--comment <text>', field: 'comment', description: 'Worklog comment (plain text)' },
   ],
   examples: [
-    { key: 'PROJ-123', timeSpent: '2h 30m', started: '2026-01-15T09:00:00.000+0000', allowWrite: true },
-    { key: 'PROJ-123', timeSpent: '1d', started: '2026-01-15T09:00:00.000+0000', comment: 'Investigated the failing build', allowWrite: true },
+    { key: 'PROJ-123', timeSpent: '2h 30m', started: '2026-01-15T09:00:00.000+0000' },
+    { key: 'PROJ-123', timeSpent: '1d', started: '2026-01-15T09:00:00.000+0000', comment: 'Investigated the failing build' },
   ],
   run: async (input, ctx) => {
     const worklog = await client.addWorklog(ctx, input.key, input);
@@ -350,10 +349,10 @@ export const transitionIssue = jiraArea.command({
     ifUnchangedSinceOption,
   ],
   examples: [
-    { key: 'PROJ-123', transition: 'In Progress', allowWrite: true },
-    { key: 'PROJ-123', transition: '31', allowWrite: true },
-    { key: 'PROJ-123', to: 'review', allowWrite: true },
-    { key: 'PROJ-123', to: 'review', ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
+    { key: 'PROJ-123', transition: 'In Progress' },
+    { key: 'PROJ-123', transition: '31' },
+    { key: 'PROJ-123', to: 'review' },
+    { key: 'PROJ-123', to: 'review', ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
     if ((input.to === undefined) === (input.transition === undefined)) throw oneOfTransition(TRANSITION_HELP, input.to !== undefined);
@@ -403,7 +402,7 @@ export const addComment = jiraArea.command({
   writes: true,
   args: [keyArg()],
   options: [{ flags: '--body <text>', field: 'body', description: 'Comment text (plain text)' }],
-  examples: [{ key: 'PROJ-123', body: 'Reproduced on staging.', allowWrite: true }],
+  examples: [{ key: 'PROJ-123', body: 'Reproduced on staging.' }],
   run: async (input, ctx) => {
     if (input.body.trim() === '') throw new ToilError('INVALID_INPUT', '--body is blank.', { fix: 'Pass the comment text in --body.' });
     return withBodyText(await client.addComment(ctx, input.key, textToAdf(input.body)));
@@ -440,7 +439,7 @@ export const addLabel = jiraArea.command({
   writes: true,
   args: [keyArg()],
   options: [{ flags: '--labels <labels>', field: 'labels', description: 'Comma-separated labels to add' }],
-  examples: [{ key: 'PROJ-123', labels: 'backend,urgent', allowWrite: true }],
+  examples: [{ key: 'PROJ-123', labels: 'backend,urgent' }],
   run: async (input, ctx) => {
     const labels = labelList(input.labels);
     await client.changeLabels(ctx, input.key, 'add', labels);
@@ -456,7 +455,7 @@ export const removeLabel = jiraArea.command({
   writes: true,
   args: [keyArg()],
   options: [{ flags: '--labels <labels>', field: 'labels', description: 'Comma-separated labels to remove' }],
-  examples: [{ key: 'PROJ-123', labels: 'urgent', allowWrite: true }],
+  examples: [{ key: 'PROJ-123', labels: 'urgent' }],
   run: async (input, ctx) => {
     const labels = labelList(input.labels);
     await client.changeLabels(ctx, input.key, 'remove', labels);
@@ -473,8 +472,8 @@ export const assign = jiraArea.command({
   args: [keyArg()],
   options: [{ flags: '--assignee <account-id>', field: 'assignee', description: 'Assignee accountId (from user search)' }, ifUnchangedSinceOption],
   examples: [
-    { key: 'PROJ-123', assignee: '5b10ac8d82e05b22cc7d4ef5', allowWrite: true },
-    { key: 'PROJ-123', assignee: '5b10ac8d82e05b22cc7d4ef5', ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
+    { key: 'PROJ-123', assignee: '5b10ac8d82e05b22cc7d4ef5' },
+    { key: 'PROJ-123', assignee: '5b10ac8d82e05b22cc7d4ef5', ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
     await unchanged(ctx, input.key, input.ifUnchangedSince);
@@ -501,8 +500,8 @@ export const linkIssue = jiraArea.command({
     { flags: '--type <type>', field: 'type', description: 'Link type name or ID' },
   ],
   examples: [
-    { key: 'PROJ-123', target: 'PROJ-456', type: 'Blocks', allowWrite: true },
-    { key: 'PROJ-123', target: 'PROJ-456', type: '10000', allowWrite: true },
+    { key: 'PROJ-123', target: 'PROJ-456', type: 'Blocks' },
+    { key: 'PROJ-123', target: 'PROJ-456', type: '10000' },
   ],
   run: async (input, ctx) => {
     await client.linkIssue(ctx, { key: input.key, linkType: input.type, target: input.target });

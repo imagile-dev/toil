@@ -33,7 +33,7 @@ const optionalEnvironment = { environment: z.string().optional().describe('Envir
 const optionalEnvironmentOption = { flags: '--environment <id>', field: 'environment', description: 'Environment ID or name; list only what is enabled there' };
 
 /** What a change-request example needs besides its own fields. */
-const CR = { workspace: 'ws-abc12345', mnemonic: 'segment-change', description: 'Beta cohort', changeNumber: 'CHG0001234', approvers: 'you@example.com', allowWrite: true } as const;
+const CR = { workspace: 'ws-abc12345', mnemonic: 'segment-change', description: 'Beta cohort', changeNumber: 'CHG0001234', approvers: 'you@example.com' } as const;
 
 /** Split takes at most 10,000 new keys in one call. https://docs.split.io/reference/update-segment-keys-in-environment-via-json */
 export const MAX_KEYS = 10_000;

@@ -256,7 +256,7 @@ export function toToilError(err: unknown, conn: DbConnection, mode: Mode): unkno
 
 function writeDisabledOnRead(conn: DbConnection): ToilError {
   return new ToilError('WRITE_DISABLED', `The statement tried to change data, and reads on connection ${conn.name} are read-only.`, {
-    fix: `To make a change, use toil db execute with --allow-write; writes must also be on for connection ${conn.name}.`,
+    fix: `To make a change, use toil db execute; writes must be on for connection ${conn.name}.`,
   });
 }
 
@@ -353,7 +353,7 @@ export function refusedOnRead(statement: Statement, conn: DbConnection): ToilErr
   if (PLSQL_ON_READ.has(first) || (first === 'WITH' && (second === 'FUNCTION' || second === 'PROCEDURE'))) {
     const what = first === 'WITH' ? `WITH ${second}` : first;
     return new ToilError('INVALID_INPUT', `${what} is refused on reads: PL/SQL can commit, or run an autonomous transaction, inside a read-only transaction.`, {
-      fix: `Read the rows with a SELECT instead. To run PL/SQL, use toil db execute --allow-write on a connection with writes on.`,
+      fix: `Read the rows with a SELECT instead. To run PL/SQL, use toil db execute on a connection with writes on.`,
     });
   }
   return undefined;

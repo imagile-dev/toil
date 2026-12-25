@@ -740,7 +740,7 @@ export const confirmView: View = {
     return [
       ok(caps, false, `${p.frame.params.connection} has writes on.`),
       '',
-      'Binding the toil project to it means a write command run in its repositories goes to that connection without --connection, as long as you allow the write on the call.',
+      'Binding the toil project to it means a write command run in its repositories goes to that connection without --connection, and toil doesn\'t ask again.',
       '',
       ...steps.map((args) => faint(caps, `$ ${commandLine(p.data, args)}`)),
     ];
@@ -1180,7 +1180,7 @@ export const importCheckView: View = {
 
 export const importConfirmView: View = {
   title: () => 'Confirm',
-  body: (caps, p) => [ok(caps, false, `Importing ${p.frame.params.name} binds it to ${p.frame.params.writes}, with writes on.`), '', 'Once it is yours, a write command run in its repositories may go there without --connection, as long as you allow the write on the call.'],
+  body: (caps, p) => [ok(caps, false, `Importing ${p.frame.params.name} binds it to ${p.frame.params.writes}, with writes on.`), '', 'Once it is yours, a write command run in its repositories may go there without --connection, and toil does not ask again.'],
   input: {
     label: (p) => `Type ${p.frame.params.name} to import it`,
     submit: (text, p): Action | { error: string } => {

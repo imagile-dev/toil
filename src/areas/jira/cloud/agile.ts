@@ -80,8 +80,8 @@ export const setSprint = jiraArea.command({
     ifUnchangedSinceOption,
   ],
   examples: [
-    { key: 'PROJ-123', sprint: 42, allowWrite: true },
-    { key: 'PROJ-123', sprint: 42, ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
+    { key: 'PROJ-123', sprint: 42 },
+    { key: 'PROJ-123', sprint: 42, ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
     // Moving an issue to another sprint replaces the one it was in, so it is checked like any other replace (#667).
@@ -137,7 +137,7 @@ export const createSprint = jiraArea.command({
   writes: true,
   args: [{ name: 'name', field: 'name', description: 'Sprint name' }],
   options: [{ flags: '--board <id>', field: 'board', description: 'Board ID (from board list)' }, ...dateOptions, { flags: '--goal <text>', field: 'goal', description: 'Sprint goal' }],
-  examples: [{ name: 'Sprint 43', board: 1, allowWrite: true }, { name: 'Sprint 43', board: 1, start: '2026-02-01', end: '2026-02-14', goal: 'Ship the fix', allowWrite: true }],
+  examples: [{ name: 'Sprint 43', board: 1 }, { name: 'Sprint 43', board: 1, start: '2026-02-01', end: '2026-02-14', goal: 'Ship the fix' }],
   run: (input, ctx) => {
     const startDate = isoDate('--start', input.start);
     const endDate = isoDate('--end', input.end);
@@ -165,7 +165,7 @@ export const updateSprint = jiraArea.command({
   writes: true,
   args: sprintArg,
   options: [{ flags: '--name <text>', field: 'name', description: 'New name' }, ...dateOptions, { flags: '--goal <text>', field: 'goal', description: 'New goal' }],
-  examples: [{ sprint: 42, goal: 'Ship login fix', allowWrite: true }, { sprint: 42, name: 'Sprint 42b', start: '2026-01-15', end: '2026-01-30', allowWrite: true }],
+  examples: [{ sprint: 42, goal: 'Ship login fix' }, { sprint: 42, name: 'Sprint 42b', start: '2026-01-15', end: '2026-01-30' }],
   run: (input, ctx) => {
     const startDate = isoDate('--start', input.start);
     const endDate = isoDate('--end', input.end);
@@ -196,7 +196,7 @@ export const startSprint = jiraArea.command({
   writes: true,
   args: sprintArg,
   options: dateOptions,
-  examples: [{ sprint: 43, start: '2026-01-30', end: '2026-02-14', allowWrite: true }, { sprint: 43, start: '2026-01-30T09:00:00Z', allowWrite: true }],
+  examples: [{ sprint: 43, start: '2026-01-30', end: '2026-02-14' }, { sprint: 43, start: '2026-01-30T09:00:00Z' }],
   run: async (input, ctx) => {
     const startDate = isoDate('--start', input.start) ?? new Date().toISOString();
     const planned = await client.getSprint(ctx, input.sprint);
@@ -224,7 +224,7 @@ export const completeSprint = jiraArea.command({
   writes: true,
   args: sprintArg,
   options: [{ flags: '--move-open-to <sprint|backlog>', field: 'moveOpenTo', description: 'Move issues not done to this sprint id, or to the backlog, before completing' }],
-  examples: [{ sprint: 42, allowWrite: true }, { sprint: 42, moveOpenTo: 'backlog', allowWrite: true }, { sprint: 42, moveOpenTo: '43', allowWrite: true }],
+  examples: [{ sprint: 42 }, { sprint: 42, moveOpenTo: 'backlog' }, { sprint: 42, moveOpenTo: '43' }],
   run: async (input, ctx) => {
     const target = input.moveOpenTo === undefined ? undefined : input.moveOpenTo === 'backlog' ? 'backlog' : /^[1-9]\d*$/.test(input.moveOpenTo) ? Number(input.moveOpenTo) : undefined;
     if (input.moveOpenTo !== undefined && target === undefined) {

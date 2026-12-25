@@ -12,7 +12,7 @@ const listed = await execute(
   { readOnly: true, caller: 'api-consumer', onProgress: (event) => events.push({ type: event.type, command: event.command, message: event.message }) },
 );
 // Refused before any request: the stub would record a POST if one were sent.
-const refused = await execute('bitbucket pr create', { project: 'PAY', repo: 'web', title: 'Add retries', source: 'feature/retries', allowWrite: true }, { readOnly: true, caller: 'api-consumer' });
+const refused = await execute('bitbucket pr create', { project: 'PAY', repo: 'web', title: 'Add retries', source: 'feature/retries' }, { readOnly: true, caller: 'api-consumer' });
 const unknown = await execute('no such command');
 const badCaller = await execute('version', {}, { caller: 'Not A Label' });
 // The Open Work Item mappers, in-process, on an envelope a host already holds: a toil project's fields point estimate at the team's field.

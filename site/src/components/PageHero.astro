@@ -3,8 +3,9 @@
 // about it, and, where the page has one, a small still picture on the right.
 // The picture is decoration, so a screen reader skips it. A docs page wears its
 // group's (data/docs-path.mjs) without asking, any other page names one, and a
-// page with none looks as it always did. On a docs page nothing moves: people
-// came to read, and the letterhead has no business waving.
+// page with none looks as it always did. On a wide screen the crate walks in
+// along the line under it and waves (scripts/stage/potter.ts). On a docs page he does that once
+// and stands still: people came to read, and the letterhead has made its point.
 import { docsPlace } from '../data/docs-path.mjs';
 import { inlineCode } from '../lib/doc-page.mjs';
 import { sitePath, url } from '../lib/url';
@@ -18,25 +19,43 @@ interface Props {
   art?: string;
   /** A page people read rather than look at: its head keeps still. Every page under /docs/ is one. */
   still?: boolean;
+  /** The page has the crate on it already, so none walks in up here: there are never two of him. */
+  alone?: boolean;
   /** The narrower frame of a reading page, so the title starts where its text does. */
   frame?: boolean;
 }
 
 const path = sitePath(Astro.url.pathname);
 const place = docsPlace(path);
-const { eyebrow, title, lead, art = (place.stop ?? place.parent)?.group.art, still = path.startsWith('/docs/'), frame = false } = Astro.props;
+const { eyebrow, title, lead, art = (place.stop ?? place.parent)?.group.art, still = path.startsWith('/docs/'), frame = false, alone = false } = Astro.props;
+/** The pictures that are the crate himself, with nobody else in them. The live one takes over from these, so there are never two of him. */
+const SELF = ['runner', 'docs-start', 'docs-use'];
 ---
 
-<section class:list={['page-hero', 'grid-ground', { 'page-hero--still': still, 'page-hero--art': art }]}>
+<section class:list={['page-hero', 'grid-ground', { 'page-hero--still': still, 'page-hero--art': art }]} data-potter={alone ? undefined : still ? 'once' : 'about'}>
   <div class="page-hero__glow" aria-hidden="true"></div>
   <div class:list={['container', 'page-hero__inner', { 'container--read': frame }]}>
     <p class="eyebrow ph-in" style="--i: 0" set:html={eyebrow} />
     <h1 class="ph-in" style="--i: 1" set:html={title} />
     {lead && <p class="page-hero__lead ph-in" style="--i: 2" set:html={inlineCode(lead)} />}
     <slot />
-    {art && <img class="page-hero__art" src={url(`/3d/${art}.webp`)} width="176" height="176" alt="" decoding="async" />}
+    {art && <img class:list={['page-hero__art', { 'page-hero__art--self': SELF.includes(art) }]} src={url(`/3d/${art}.webp`)} width="176" height="176" alt="" decoding="async" />}
   </div>
 </section>
+
+<script>
+  import { openPotter } from '../scripts/stage/potter';
+
+  for (const floor of document.querySelectorAll<HTMLElement>('[data-potter]')) {
+    const self = floor.querySelector<HTMLImageElement>('.page-hero__art--self');
+    openPotter(floor, {
+      size: self ? self.offsetWidth : 104,
+      self,
+      once: floor.dataset.potter === 'once',
+      clear: () => [...(floor.querySelector('.page-hero__inner')?.children ?? [])],
+    });
+  }
+</script>
 
 <style>
   .page-hero {
@@ -89,6 +108,10 @@ const { eyebrow, title, lead, art = (place.stop ?? place.parent)?.group.art, sti
   @media (min-width: 1000px) {
     .page-hero--art h1, .page-hero--art .page-hero__lead { margin-right: 14rem; }
     .page-hero__art { right: 1.5rem; width: 176px; height: 176px; margin-top: -88px; }
+    /* The crate himself stands on the line, where the live one can walk off along it: down by the head's own padding, and by the air
+       each picture has under his feet. */
+    .page-hero__art--self { top: auto; bottom: calc(-1 * var(--space-lg) - 10px); margin-top: 0; }
+    .page-hero__art--self[src$='/runner.webp'] { bottom: calc(-1 * var(--space-lg) - 1px); }
   }
 
   .page-hero--still { animation: none; }
@@ -101,6 +124,12 @@ const { eyebrow, title, lead, art = (place.stop ?? place.parent)?.group.art, sti
       animation-delay: calc(80ms + var(--i) * 100ms);
     }
   }
+
+  /* A picture that isn't the crate himself floats a little, on the pages people look at. */
+  @media (prefers-reduced-motion: no-preference) {
+    .page-hero:not(.page-hero--still) .page-hero__art:not(.page-hero__art--self) { animation: ph-float 3.4s ease-in-out infinite alternate; }
+  }
+  @keyframes ph-float { from { transform: translateY(3px) rotate(-1.5deg); } to { transform: translateY(-7px) rotate(2deg); } }
 
   @keyframes ph-rise { to { transform: none; } }
 </style>

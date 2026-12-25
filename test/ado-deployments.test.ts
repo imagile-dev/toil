@@ -75,9 +75,9 @@ describe('a call the connection\'s deployment can\'t serve is refused before any
     const t = ctx();
     const collection = await runCli(['ado', '--collection', 'DefaultCollection', '--project', 'Imagile', 'work-item', 'get', '42', '--connection', 'ado-cloud'], { commands, context: t.context });
     expect(collection.envelope).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED', message: expect.stringContaining('--collection') } });
-    const rev = await runCli(['ado', '--project', 'Imagile', 'work-item', 'update', '42', '--field', 'state=Active', '--rev', '3', '--allow-write'], { commands, context: t.context });
+    const rev = await runCli(['ado', '--project', 'Imagile', 'work-item', 'update', '42', '--field', 'state=Active', '--rev', '3'], { commands, context: t.context });
     expect(rev.envelope).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED', message: expect.stringContaining('--rev') } });
-    const parent = await runCli(['ado', '--project', 'Imagile', 'work-item', 'create', '--type', 'Task', '--title', 'T', '--parent', '7', '--connection', 'ado-cloud', '--allow-write'], { commands, context: t.context });
+    const parent = await runCli(['ado', '--project', 'Imagile', 'work-item', 'create', '--type', 'Task', '--title', 'T', '--parent', '7', '--connection', 'ado-cloud'], { commands, context: t.context });
     expect(parent.envelope).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED', message: expect.stringContaining('--parent') } });
     expect(t.http.calls).toEqual([]);
   });

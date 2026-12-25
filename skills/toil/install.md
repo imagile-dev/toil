@@ -214,10 +214,11 @@ or over MCP, rewrites every copy toil installed when that command changed the co
 file (`toil connections add`, `login`, `remove`, `writes`, `default`, `migrate`,
 `import --save`, `toil skills marketplace add` and `remove`), and when the copy was written by another toil
 version. Nothing else in a skills folder is ever touched. This is one of the writes
-that need no `--allow-write`: `core.md`, under **Writes**, says why, and how to avoid
+that toil makes on its own: `core.md`, under **Writes**, says why, and how to avoid
 it. Connections that only `TOIL_*` env vars define are named when they're set in the
 process that writes the skill, and the output says which. With no connections, the
-description is the general one.
+description is the general one. The installed `SKILL.md` also carries the short page of up to
+eight connected areas, so an agent has them without opening a file, and links to the rest.
 
 `toil skill show` (`skill_show` over MCP) prints the description toil would write now
 and every installed copy, with its version and whether it's current.
@@ -239,5 +240,5 @@ Other ways in, for agents toil doesn't write to:
 
 ## Next
 
-Connect toil to a tool: each area's file (`jira.md`, `db.md`, …) gives its credential,
-its env vars and its config. To run toil as an MCP server, see `mcp.md`.
+Connect toil to a tool: each area's setup page (`jira/setup.md`, `db/postgres.md`, …)
+gives its credential, its env vars and its config. To run toil as an MCP server, see `mcp.md`.

@@ -17,7 +17,7 @@ import { resolveScheme, toilProjectField, toilProjectFor, toilProjectOption } fr
  * and `import` are CLI only (a host may run them for a person, `registry.personCommands`),
  * while `init` and `export` only copy a scheme that already exists and so change
  * no rule. A scheme holds no secret, host or `writes`, so none of these needs
- * `--allow-write`, which governs changes to remote systems. Every revision is
+ * a connection's `writes`, which governs changes to remote systems. Every revision is
  * filed in triplicate by the same process that will later ignore it.
  */
 export function classifySchemeCommands(): AnyCommand[] {
@@ -80,7 +80,7 @@ export function classifySchemeCommands(): AnyCommand[] {
     path: ['classify', 'scheme', 'init'],
     description: 'Create a scheme in your own folder (~/.toil/classify) as a copy of another one',
     toolDescription:
-      "Creates ~/.toil/classify/<name>.json as a copy of an existing scheme (from: a scheme name or file; default ktlo-feature), with its name set and its revision 1, so a team can adapt the categories, guidance and rules. Copying changes no rule that already exists. Refuses a name already in your folder. A local write: it needs no allowWrite.",
+      "Creates ~/.toil/classify/<name>.json as a copy of an existing scheme (from: a scheme name or file; default ktlo-feature), with its name set and its revision 1, so a team can adapt the categories, guidance and rules. Copying changes no rule that already exists. Refuses a name already in your folder. A local write.",
     input: z.object({
       name: z.string().min(1).describe('The new scheme name: lowercase letters, digits and single hyphens, e.g. payments'),
       from: z.string().min(1).optional().describe('The scheme to copy: a scheme name or a file (default ktlo-feature)'),

@@ -11,7 +11,7 @@
     {
       "allows": [],
       "old": "Every write asking \"Submit Change Request ...?\" on the terminal unless --yes is given; declining ends with \"Aborted by user.\" and exit code 0",
-      "toil": "No prompt and no --yes. A write needs writes: true on the connection and --allow-write on the call, and fails with WRITE_DISABLED naming the missing one",
+      "toil": "No prompt and no --yes. A write needs writes: true on the connection, and fails with WRITE_DISABLED naming it",
       "why": "toil's write gate replaces per-command confirmation everywhere. It also settles #79 item 13: the prompt blocked --input-file - and unattended runs.",
       "principle": "2"
     },

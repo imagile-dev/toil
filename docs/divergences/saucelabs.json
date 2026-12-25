@@ -4,7 +4,7 @@
     {
       "allows": [],
       "old": "saucelabs session appium <session-id> reading the Appium server URL with no write gate, and --start starting one",
-      "toil": "Both need writes: true on the connection and --allow-write on the call, because one command both reads and starts a server; without them it fails with WRITE_DISABLED before any request",
+      "toil": "Both need writes: true on the connection, because one command both reads and starts a server; without it it fails with WRITE_DISABLED before any request",
       "why": "A command that can change something outside the machine goes through the write gate, and a command is a read or a write as a whole, not per flag.",
       "principle": "2"
     },

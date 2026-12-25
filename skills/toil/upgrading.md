@@ -20,7 +20,8 @@ and CI; you propose, they approve.
   - `TOIL_PROJECT_DEPRECATED_NAME`, `CONFIG_RENAMED_KEY` or `TOIL_PROJECT_OLD_FOLDER`:
     what earlier versions called a dossier is now a toil project
   - `DEPRECATED_FLAG`: a flag or positional was renamed (the file flags, contract
-    version 4), and the warning names the new spelling
+    version 4), and the warning names the new spelling; or `--allow-write` (`allowWrite`)
+    is no longer needed, so drop it everywhere but `skill install` and `skills marketplace add`
   - `INVALID_INPUT` saying a command, area or tool "no longer exists"
   - Over MCP, the SDK's `-32602 Unknown tool: dossiers_list` (no envelope: the tool name is
     gone, so `projects_list` is the one to call), or `INVALID_INPUT` with `Unrecognized key:
@@ -36,12 +37,18 @@ and CI; you propose, they approve.
 Open `changelog.md`, beside this file (over MCP, `toil://skill/changelog`). It is
 the changelog of the newest versions of this toil, newest first, with
 **BREAKING CHANGES** before **Features**. Read every section between the version you
-knew and `toil version`. Each breaking change says how to migrate; an area's page
-has a **Moving from** section with the detail: `jira.md`, `confluence.md`,
-`bitbucket.md`, `ado.md`. If the version you knew is older than the changelog goes
-back, say so and read the area pages' **Moving from** sections.
+knew and `toil version`. Each breaking change says how to migrate; these pages
+have a **Moving from** section with the detail: `jira/setup.md`, `confluence/setup.md`,
+`bitbucket/setup.md`, `ado/setup.md`. If the version you knew is older than the changelog goes
+back, say so and read those **Moving from** sections.
 
 Tell the user what you found before changing anything.
+
+**A connection with `writes` on has no second check any more.** Until 2026-12-24 a change also
+needed `--allow-write` (`allowWrite: true` over MCP) on the call. Now `writes` alone decides,
+and a call that leaves the flag out makes the change. When the version you knew still asked
+for the flag, run `toil connections list`, tell the user which connections have `writes` on, and
+offer `toil connections writes <name> off` for any they want read-only.
 
 ## 2. Convert, by kind
 

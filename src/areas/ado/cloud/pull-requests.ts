@@ -13,7 +13,7 @@ import { wiqlInstant } from './wiql.js';
  */
 
 export const inRepo = { project: 'Imagile', repo: 'imagile-api' };
-const W = { ...inRepo, allowWrite: true };
+const W = { ...inRepo };
 const prId = z.number().int().positive().describe('Pull request ID');
 export const prArg = { name: 'id', field: 'id', description: 'Pull request ID' };
 

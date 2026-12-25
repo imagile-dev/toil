@@ -26,7 +26,7 @@ answer the review on #12"), do that flow and its round bookkeeping, nothing else
    mention it: `toil util size --input-file docs --depth 2` shows where the documents are, and for
    a wiki `toil confluence page search --cql "text ~ \"<name>\"" --limit 10`. Edit
    the files in the branch. A wiki page changes only on the person's yes:
-   `toil confluence page update <id> --body-file <file> --markdown --allow-write`.
+   `toil confluence page update <id> --body-file <file> --markdown`.
 3. **Check your own diff against the principles.** Do the reviewer's steps 4 and 5
    (`workflows/review.md`) on it: the repository's rules, as on the base branch,
    each principle and what your diff does to it. A break or a gap goes to the person
@@ -36,15 +36,15 @@ answer the review on #12"), do that flow and its round bookkeeping, nothing else
 
    | Host | Command |
    |------|---------|
-   | GitHub | `toil github pr create --title "<title>" --head <branch> --base <base> --body-file <file> --allow-write` |
-   | Bitbucket | `toil bitbucket pr create --title "<title>" --source <branch> --target <base> --description "<text>" --allow-write` |
-   | Azure DevOps | `toil ado pr create --title "<title>" --source <branch> --target <base> --description "<text>" --allow-write` |
+   | GitHub | `toil github pr create --title "<title>" --head <branch> --base <base> --body-file <file>` |
+   | Bitbucket | `toil bitbucket pr create --title "<title>" --source <branch> --target <base> --description "<text>"` |
+   | Azure DevOps | `toil ado pr create --title "<title>" --source <branch> --target <base> --description "<text>"` |
 
    The description says what changed, links the ticket (`core.md`, **Ticket the
    work**, if there is none), and says what was verified: the gate's result lines, real
    runs, what was not verified and why. Commit and push with your own git first. On
    Azure DevOps Services, toil can push workspace files with no git at all:
-   `toil ado commit create --branch <branch> --message "<text>" --input-file <path> --allow-write`.
+   `toil ado commit create --branch <branch> --message "<text>" --input-file <path>`.
 
 ## Flow 2: answer the review
 
@@ -64,8 +64,8 @@ answer the review on #12"), do that flow and its round bookkeeping, nothing else
 4. **Reply in each thread** with what changed, and resolve only the threads you fixed:
 
    ```bash
-   toil <host> pr reply <id> <comment-id> --body "<what changed>" --allow-write
-   toil <host> pr resolve <id> <comment-id> --allow-write
+   toil <host> pr reply <id> <comment-id> --body "<what changed>"
+   toil <host> pr resolve <id> <comment-id>
    ```
 
    GitHub's `pr resolve` takes the thread id alone (`pr resolve <thread-id>`), and Azure
@@ -115,12 +115,12 @@ comments` carry no thread status, so on Server there is no wait on threads yet: 
 For `bitbucket` and `ado`, read `pr builds` once to see which field holds a build's
 state, then wait on it. On Azure DevOps Services `pr builds` lists the merge ref's
 validation builds; statuses other CI posts are in `toil ado pr get <id> --include checks`. After three rounds, label the PR `needs-human` and stop, saying
-what is left: `toil github issue label <id> --label needs-human --allow-write`. The other
+what is left: `toil github issue label <id> --label needs-human`. The other
 two hosts have no label command: post `needs-human` and what is left with
-`toil <host> pr comment <id> --body "<what is left>" --allow-write`.
+`toil <host> pr comment <id> --body "<what is left>"`.
 
 Turn on auto-merge only where the person's standing instruction says so:
-`toil github pr enable-auto-merge <id> --method squash --match-head-commit <head-sha> --allow-write`.
+`toil github pr enable-auto-merge <id> --method squash --match-head-commit <head-sha>`.
 
 ## Done when
 

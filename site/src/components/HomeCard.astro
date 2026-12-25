@@ -1,0 +1,41 @@
+---
+/**
+ * Where a visitor's work ends up, in one card on the toil map: the tools they already use, and nowhere else. Each
+ * link opens something that shows it, the write gate on the home page and the sample app's review screen. It is plain
+ * HTML and keeps nothing. Any resemblance to a system of record is what it is arguing against.
+ */
+import { url } from '../lib/url';
+import { DEFAULT_THEME, THEMES } from '../../../ui/scripts/showcase.ts';
+
+const { scheme } = THEMES.find((t) => t.name === DEFAULT_THEME)!;
+/** The sample project with changes waiting to be reviewed, so "Review and apply" is on the screen it opens. */
+const review = `${url('/ui/app/')}?theme=${DEFAULT_THEME}&scheme=${scheme}#/project/sample-team/command-center/sort`;
+---
+
+<section class="home-card" aria-labelledby="home-card-title">
+  <h2 class="home-card__title" id="home-card-title">Your work stays in your tools</h2>
+  <p>Changes go into your own Jira, GitHub or Azure DevOps. toil sends them nowhere else.</p>
+  <p>Free and open source: no toil account, no toil subscription. Bring the AI agent you already use.</p>
+  <ul>
+    <li><a class="tap" href={`${url('/')}#principles-title`}>See a change reach Jira <span aria-hidden="true">→</span></a></li>
+    <li>
+      <a class="tap" href={review} target="_blank" rel="noopener">
+        <span>Review changes on a screen <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg><span class="home-card__sr"> (opens the sample app in a new tab)</span></span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+<style>
+  .home-card {
+    display: grid; gap: var(--space-xs); min-width: 0; padding: var(--space-xs); text-align: left;
+    border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); background: var(--color-surface);
+  }
+  .home-card__title { font-family: var(--font-action); font-weight: 600; font-size: var(--text-sm); line-height: 1.3; letter-spacing: 0; color: var(--color-ink); }
+  .home-card p { font-size: var(--text-xs); line-height: 1.5; color: var(--color-muted); }
+  .home-card ul { display: grid; }
+  .home-card a { min-height: 44px; font-family: var(--font-action); font-weight: 500; font-size: 0.82rem; line-height: 1.3; color: var(--color-accent); }
+  .home-card a:hover { text-decoration: underline; }
+  .home-card__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .home-card svg { display: inline; vertical-align: -1px; }
+</style>

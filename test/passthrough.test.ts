@@ -54,20 +54,16 @@ describe('jira api', () => {
     expect(run.envelope?.meta.context?.connection).toMatchObject({ value: 'jira' });
   });
 
-  it('is gated by method: POST needs writes on and --allow-write, and sends the body file as given', async () => {
+  it('is gated by method: POST needs writes on, and sends the body file as given', async () => {
     const routes: Route[] = [{ method: 'POST', path: '/jira/rest/api/2/component', respond: { status: 201, json: { id: '10500' } } }];
 
     const off = cli(routes, false);
-    const refused = await runCli(['jira', 'api', 'POST', '/rest/api/2/component', '--body-file', 'body.json', '--allow-write'], { commands, context: off.context });
+    const refused = await runCli(['jira', 'api', 'POST', '/rest/api/2/component', '--body-file', 'body.json'], { commands, context: off.context });
     expect(refused.envelope?.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('writes are off') });
     expect(off.http.calls).toHaveLength(0);
 
     const on = cli(routes);
-    const noFlag = await runCli(['jira', 'api', 'POST', '/rest/api/2/component', '--body-file', 'body.json'], { commands, context: on.context });
-    expect(noFlag.envelope?.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('--allow-write') });
-    expect(on.http.calls).toHaveLength(0);
-
-    const made = await runCli(['jira', 'api', 'POST', '/rest/api/2/component', '--body-file', 'body.json', '--allow-write'], { commands, context: on.context });
+    const made = await runCli(['jira', 'api', 'POST', '/rest/api/2/component', '--body-file', 'body.json'], { commands, context: on.context });
     expect(made.envelope?.data).toEqual({ id: '10500' });
     expect(made.envelope?.meta.response?.status).toBe(201);
     expect(on.http.calls[0]).toMatchObject({ method: 'POST', body: '{"name":"Payments"}' });
@@ -78,18 +74,18 @@ describe('jira api', () => {
     expect(read.envelope).toMatchObject({ ok: true, data: null, meta: { response: { status: 200 } } });
     const { session } = await mcp(routes, false);
     expect((await session.client.listTools()).tools.map((t) => t.name)).toEqual(['jira_api']);
-    expect((await session.call('jira_api', { method: 'PATCH', path: '/rest/api/2/component/1', bodyFile: 'body.json', allowWrite: true })).envelope.error?.code).toBe('WRITE_DISABLED');
+    expect((await session.call('jira_api', { method: 'PATCH', path: '/rest/api/2/component/1', bodyFile: 'body.json' })).envelope.error?.code).toBe('WRITE_DISABLED');
   });
 
   it('runs DELETE on the CLI behind the gate, and never over MCP, whatever the connection allows', async () => {
     const routes: Route[] = [{ method: 'DELETE', path: '/jira/rest/api/2/component/10500', respond: { status: 204 } }];
     const { context, http } = cli(routes);
-    const ran = await runCli(['jira', 'api', 'DELETE', '/rest/api/2/component/10500', '--allow-write'], { commands, context });
+    const ran = await runCli(['jira', 'api', 'DELETE', '/rest/api/2/component/10500'], { commands, context });
     expect(ran.envelope).toMatchObject({ ok: true, data: null, meta: { response: { status: 204 } } });
     expect(http.calls.map((c) => c.method)).toEqual(['DELETE']);
 
     const { session, http: mcpHttp } = await mcp(routes);
-    const viaMcp = await session.call('jira_api', { method: 'DELETE', path: '/rest/api/2/component/10500', allowWrite: true });
+    const viaMcp = await session.call('jira_api', { method: 'DELETE', path: '/rest/api/2/component/10500' });
     expect(viaMcp.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('DELETE is never served over MCP') });
     expect(viaMcp.isError).toBe(true);
     expect(mcpHttp.calls).toHaveLength(0);
@@ -132,10 +128,10 @@ describe('jira api', () => {
 
   it('refuses a content type with a line break as INVALID_INPUT on both doors, naming the problem, before anything is sent', async () => {
     const { context, http } = cli([]);
-    const viaCli = await runCli(['jira', 'api', 'POST', '/x', '--body-file', 'body.json', '--content-type', 'application/json\r\nX-Evil: 1', '--allow-write'], { commands, context });
+    const viaCli = await runCli(['jira', 'api', 'POST', '/x', '--body-file', 'body.json', '--content-type', 'application/json\r\nX-Evil: 1'], { commands, context });
     expect(viaCli.envelope?.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('one line with no control characters') });
     const { session, http: mcpHttp } = await mcp([]);
-    const viaMcp = await session.call('jira_api', { method: 'POST', path: '/x', bodyFile: 'body.json', contentType: 'text/plain\n', allowWrite: true });
+    const viaMcp = await session.call('jira_api', { method: 'POST', path: '/x', bodyFile: 'body.json', contentType: 'text/plain\n' });
     expect(viaMcp.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('one line with no control characters') });
     expect([...http.calls, ...mcpHttp.calls]).toHaveLength(0);
   });
@@ -200,9 +196,9 @@ describe('jira api', () => {
       ['jira', 'api', 'GET', '/x', '--query', 'novalue'],
       ['jira', 'api', 'GET', '/x', '--query', '=v'],
       ['jira', 'api', 'GET', '/x', '--body-file', 'body.json'],
-      ['jira', 'api', 'POST', '/x', '--content-type', 'text/plain', '--allow-write'],
+      ['jira', 'api', 'POST', '/x', '--content-type', 'text/plain'],
       ['jira', 'api', 'get', '/x'],
-      ['jira', 'api', 'POST', '/x', '--body-file', 'body.json', '--content-type', 'application/json\r\nX-Evil: 1', '--allow-write'],
+      ['jira', 'api', 'POST', '/x', '--body-file', 'body.json', '--content-type', 'application/json\r\nX-Evil: 1'],
     ]) {
       const run = await runCli(argv, { commands, context });
       expect(run.envelope?.error?.code, argv.join(' ')).toBe('INVALID_INPUT');

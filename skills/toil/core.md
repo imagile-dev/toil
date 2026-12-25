@@ -24,7 +24,7 @@ don't know as a generic failure. `meta.warnings` lists anything worth knowing th
 isn't a failure, such as a truncated result. `meta.context` says which connection a
 call used and how it was chosen, and where any project, repo or environment it
 resolved came from. `meta.lint`, on the `db` commands that run SQL you wrote, names
-the engine whose dialect toil checked it against and the rules that ran (`db.md`,
+the engine whose dialect toil checked it against and the rules that ran (`db/commands.md`,
 **Pre-flight lint**). `--pretty` formats the output for people.
 
 `meta.contractVersion` (also in `toil version`) is the version of toil's command
@@ -64,12 +64,12 @@ category and id. On success `meta.transition` says what was resolved: `{ intent,
 transition, toStatus, resolvedBy }`, `resolvedBy` being `toil-project`, `status`,
 `category` or `name`. Resolving only reads (Jira: the issue with its transitions; Azure
 DevOps: the item and its type's states), after the write gate, which is unchanged:
-writes on for the connection and `--allow-write`. `--transition` (Jira) and `--state`
+writes on for the connection. `--transition` (Jira) and `--state`
 (Azure DevOps) still name the move exactly; give one or `--to`, not both.
 
 ```bash
-toil jira issue transition PAY-12 --to review --allow-write
-toil ado work-item transition 42 --to done --allow-write
+toil jira issue transition PAY-12 --to review
+toil ado work-item transition 42 --to done
 ```
 
 ## Ticket the work
@@ -97,7 +97,7 @@ it. Never decide on your own, and never start the work untracked without asking.
    ticket and suggest creating one. Don't lower `--threshold` to find something.
 4. **A sub-task or a new ticket is a write.** Show the exact command first, and run
    it only on the person's yes to that one item, with writes on for the connection
-   and `--allow-write` (**Writes**, below).
+   (**Writes**, below).
 
 ```bash
 toil jira issue search --jql "assignee = currentUser() AND statusCategory != Done" --fields summary,description,status,issuetype,labels,parent | toil util owi map | toil util owi similar --query "Card payments time out at checkout"
@@ -207,14 +207,22 @@ to the read, so `--until` sees what it selected. Other global flags go before `w
 ## Writes
 
 Reads are always allowed. A command that changes something, in a service, a database
-or a file on this machine outside toil's own config, needs both `writes: true` on the
-connection it uses and `--allow-write` on the call (`allowWrite: true` over MCP).
-Without either it fails with `WRITE_DISABLED`, naming what's missing.
+or a file on this machine outside toil's own config, needs `writes: true` on the
+connection it uses, and nothing else. That one switch is the person's. Without it the
+command fails with `WRITE_DISABLED`, naming the connection, before anything is sent.
+There is no second check on the call, so a write you run on a connection with writes on
+happens: make only the writes the person asked for.
 
-**A connection a person creates starts with writes on**: one made with
-`toil connections add <name>` at a terminal (its last question says so before
-anything is saved), in the menu a bare `toil` opens, or in Toil UI's setup and
-Settings. **One command makes it read-only at any time**, and asks nothing:
+`--allow-write` (`allowWrite: true` over MCP) used to be needed as well. An old script or
+prompt that still passes it keeps working: toil ignores it and adds a `DEPRECATED_FLAG`
+warning. `allowWrite: false` (MCP and the API) still refuses the write. Two commands still need the flag,
+because they have no connection to hold the switch: `toil skill install` and
+`toil skills marketplace add`.
+
+**A connection a person creates has writes on unless they say no**: one made with
+`toil connections add <name>` at a terminal (it asks whether toil may make changes there, and
+Enter means yes), in the menu a bare `toil` opens, or in Toil UI's setup and
+Settings, which ask the same. Answer no and it starts read-only. **One command makes it read-only at any time**, and asks nothing:
 `toil connections writes <name> off` (or **Turn writes off** on the connection's
 screen in the menu, or Toil UI's read-only switch). Turning writes back on is
 `toil connections writes <name> on`, which asks the person to type the connection's name.
@@ -227,8 +235,8 @@ what it saved in `data.writes`, and where an env var decides instead of the file
 envelope carries an `OVERRIDDEN_BY_ENV` warning naming the variable.
 
 Over MCP an area's write tools are listed once one of its connections has writes on,
-so a connection a person created shows that area's write tools to the MCP client;
-each call still needs `allowWrite: true`, and `toil connections writes <name> off`
+so a connection a person created shows that area's write tools to the MCP client, and
+`toil connections writes <name> off`
 takes the tools away again when no other connection to the area has writes on.
 Deletes are never tools. A command that is CLI only and has no connection yet
 (`toil skills marketplace add`) needs `--allow-write` alone. In an env var, `true` or `1` turns writes on and `false` or
@@ -273,22 +281,22 @@ never overwrite anything, and don't take it.
 
 ### Exceptions
 
-Exactly four writes don't need both `writes: true` and `--allow-write`. Each is the maintainer's choice, made
+Apart from `toil skills marketplace add`, above, exactly four writes don't go by a connection's `writes: true`. Each is the maintainer's choice, made
 deliberately, and is listed here with how to avoid it.
 
 | Write | What it writes, and when | Why | To avoid it |
 |-------|--------------------------|-----|-------------|
 | **`toil skill install`** | With `--allow-write` alone (CLI only, no connection): the toil skill, into one agent's skills folder as `toil/`, recorded as `bundled`. | Its contents are fixed: the files embedded in toil, no third-party code. It replaces only a `toil/` folder it recorded as `bundled` and refuses any other. | Don't run it. |
-| **The toil skill keeping itself current** | With no `--allow-write`: a `toil/` skill folder recorded as `bundled`, and nothing else in a skills folder (never a marketplace or hand-made skill). Rewritten by any command that loads config, on the CLI or over MCP, when that command changed the config file (a connection added, changed or removed) or when the copy was written by another toil version. Said in `meta.warnings` as `SKILL_REWRITTEN`. | So an installed skill never describes connections you no longer have, or a toil you no longer run, with no update command to forget. The contents are fixed; the description holds only area and engine names checked against toil's own list, never a host or a credential; and a rewrite that fails is a `SKILL_REWRITE_FAILED` warning, never a failed command. | Don't install the skill with `toil skill install` (copy `skills/toil` yourself, or use the Claude Code plugin marketplace), or delete the installed `toil/` folder. A call with `--config <file>` never rewrites it. |
-| **`toil feedback`** | With no connection and no `--allow-write`: one bug report or feature request, sent to Imagile LLC, which files it as a public GitHub issue. Only with `--consent` on the call, or `yes` typed at a terminal after it shows the report. CLI only. | Feedback has no connection to hold a standing opt-in, so the approval of each report is the opt-in. It sends only what you typed, plus toil's version and commit, and is the one request toil makes to a host you didn't configure (**Feedback**, below). | Don't run it, or run it without `--consent`: it then sends nothing and shows what it would send. |
-| **The welcome menu's game save** | With no `--allow-write`: the game's progress, under the `"game"` key of `~/.toil/config.json`, every other key kept as it was. Only while you play Two Weeks' Notice in the menu bare `toil` opens. | It's a game a person plays at a terminal, and its save touches nothing but its own key. The save is sealed against tampering, not kept secret. | Don't play it. There is no setting to turn the save off. |
+| **The toil skill keeping itself current** | On its own: a `toil/` skill folder recorded as `bundled`, and nothing else in a skills folder (never a marketplace or hand-made skill). Rewritten by any command that loads config, on the CLI or over MCP, when that command changed the config file (a connection added, changed or removed) or when the copy was written by another toil version. Said in `meta.warnings` as `SKILL_REWRITTEN`. | So an installed skill never describes connections you no longer have, or a toil you no longer run, with no update command to forget. The contents are fixed; the description holds only area and engine names checked against toil's own list, never a host or a credential; and a rewrite that fails is a `SKILL_REWRITE_FAILED` warning, never a failed command. | Don't install the skill with `toil skill install` (copy `skills/toil` yourself, or use the Claude Code plugin marketplace), or delete the installed `toil/` folder. A call with `--config <file>` never rewrites it. |
+| **`toil feedback`** | With no connection: one bug report or feature request, sent to Imagile LLC, which files it as a public GitHub issue. Only with `--consent` on the call, or `yes` typed at a terminal after it shows the report. CLI only. | Feedback has no connection to hold a standing opt-in, so the approval of each report is the opt-in. It sends only what you typed, plus toil's version and commit, and is the one request toil makes to a host you didn't configure (**Feedback**, below). | Don't run it, or run it without `--consent`: it then sends nothing and shows what it would send. |
+| **The welcome menu's game save** | On its own: the game's progress, under the `"game"` key of `~/.toil/config.json`, every other key kept as it was. Only while you play Two Weeks' Notice in the menu bare `toil` opens. | It's a game a person plays at a terminal, and its save touches nothing but its own key. The save is sealed against tampering, not kept secret. | Don't play it. There is no setting to turn the save off. |
 
 ## The raw API passthrough
 
 For an endpoint no command covers, an HTTP area has `toil <area> api <METHOD> <path>`
 (`<area>_api` over MCP), which sends the connection's own credential to a path under
 its base URL. GET and HEAD are reads; other methods are writes, and `DELETE` is CLI
-only. The area's reference describes it where the area has one (`jira.md`).
+only. The area's pages describe it where the area has one (`jira/read.md`).
 
 ## Files and the workspace
 
@@ -492,7 +500,7 @@ workspace. Then:
   overwriting a file. Earlier versions called a toil project a dossier; `projects.md`,
   **Moving from dossiers**, lists the old names, and `upgrading.md` converts a setup.
 
-These are local writes and need no `--allow-write`. Each refuses a value that's already
+These are local writes: no connection's `writes` is involved. Each refuses a value that's already
 set unless `--replace`. Over MCP, and through the API without a `person`, they refuse to
 make a toil project select a connection with writes on, which a connection the person
 created has until they turn it off; the user does that on the command line, in Toil UI,
@@ -573,9 +581,10 @@ const envelope = await execute('jira issue search', { jql: 'project = PAY', limi
   `import`, `standards save` and `remove`, `projects standards set`, and `feedback`
   (`registry.personCommands`). Each question arrives as `{ id, text, secret,
   fallback }`, and `ask` returns what the person typed. The `id` is one of `area`,
-  `setting:<key>`, `secret:<key>`, `confirm` (`y` saves what they reviewed; a
-  connection saved this way starts with writes on, which the question's text says, and
-  `connections writes` with `state: "off"` makes it read-only with no question),
+  `setting:<key>`, `secret:<key>`, `writes` (may toil make changes there? `y`, the
+  fallback, or `n` for read-only; left unanswered it is `y`, and the next question's text
+  says so), `confirm` (`y` saves what they reviewed; `connections writes` with
+  `state: "off"` makes a connection read-only later with no question),
   `confirm-name` (the connection's name, typed to turn writes on), `unwrap:<key>`
   (the secret is in quotes or starts with `Bearer ` or `token `: `y` stores it
   without them, `n` as typed; call `checkSecret` first to know whether it will be
@@ -706,4 +715,4 @@ toil trusts the OS certificate store and Node's bundled CAs, and uses `HTTPS_PRO
 certificate means the CA is in neither; `NODE_EXTRA_CA_CERTS` adds it. A database
 connection can also take one CA file of its own (`tlsCaFile`), and a name to verify the
 certificate against when the server is reached by another one (`tlsServerName`); see
-**Cloud and private CAs** in `db.md`.
+**Cloud and private CAs** in `db/setup.md`.

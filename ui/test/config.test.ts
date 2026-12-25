@@ -142,7 +142,7 @@ const audit = () => {
 };
 const jiraAnswers = (baseUrl = 'https://jira.imagile.dev') => {
   const fields = registry.areas.find((a) => a.name === 'jira')!.connection.filter((f) => !f.secret);
-  return { confirm: 'y', ...Object.fromEntries(fields.map((f) => [`setting:${f.name}`, f.name === 'baseUrl' ? baseUrl : ''])) };
+  return { writes: 'y', confirm: 'y', ...Object.fromEntries(fields.map((f) => [`setting:${f.name}`, f.name === 'baseUrl' ? baseUrl : ''])) };
 };
 
 /** An envelope assertion that prints toil's error, so a failure on CI says why. */
@@ -180,7 +180,7 @@ describe('the allowlist', () => {
   it("refuses a tracker write and every other command before toil sees it, so the audit log has no line for it", async () => {
     const { config } = await serve();
     for (const command of ['jira issue create', 'jira issue transition', 'github issue create', 'connections import', 'projects remove', 'setup alias']) {
-      const { status, envelope } = await config(command, { project: 'PAY', summary: 'x', allowWrite: true });
+      const { status, envelope } = await config(command, { project: 'PAY', summary: 'x' });
       expect(status, command).toBe(403);
       expect(envelope).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     }
@@ -276,7 +276,7 @@ describe('connections, through toil', () => {
     const { config } = await serve();
     const fields = registry.areas.find((a) => a.name === 'openshift')!.connection;
     expect(fields.find((f) => f.name === 'token')).toMatchObject({ secret: true, required: false });
-    const answers = { confirm: 'y', ...Object.fromEntries(fields.filter((f) => !f.secret).map((f) => [`setting:${f.name}`, f.name === 'baseUrl' ? 'https://openshift.imagile.dev' : ''])) };
+    const answers = { writes: 'y', confirm: 'y', ...Object.fromEntries(fields.filter((f) => !f.secret).map((f) => [`setting:${f.name}`, f.name === 'baseUrl' ? 'https://openshift.imagile.dev' : ''])) };
     const added = await config('connections add', { name: 'ocp-lab', area: 'openshift' }, { answers, secrets: { token: '' } });
     expect(added.envelope).toMatchObject({ ok: true, data: { name: 'ocp-lab', area: 'openshift', secrets: {} } });
     expect(JSON.parse(fileText()).connections['ocp-lab']).toEqual({ area: 'openshift', baseUrl: 'https://openshift.imagile.dev', writes: true });
@@ -552,7 +552,7 @@ describe('keeping the Diagram job’s architecture diagram (#582)', () => {
     return JSON.stringify({ title: 'Big', systems: [{ id: 's', name: 'System', containers }], views: [{ key: 'v', type: 'container', scope: 's', title: 'All of it' }] });
   };
 
-  it('saves through the settings path with no allowWrite, takes a model past the small body limit, and a reader reads it back', async () => {
+  it('saves through the settings path, takes a model past the small body limit, and a reader reads it back', async () => {
     const { config, origin, headers } = await serve();
     await config('projects init', { name: 'payments' });
     const text = bigModel();

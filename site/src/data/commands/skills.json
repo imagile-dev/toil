@@ -12,8 +12,7 @@
       "--all-agents",
       "--scope <scope>",
       "--installed-only",
-      "--marketplace <name>",
-      "--allow-write"
+      "--marketplace <name>"
     ]
   },
   {
@@ -27,8 +26,7 @@
       "--agent <agent>",
       "--claude",
       "--scope <scope>",
-      "--marketplace <name>",
-      "--allow-write"
+      "--marketplace <name>"
     ]
   },
   {
@@ -42,8 +40,7 @@
       "--agent <agent>",
       "--claude",
       "--scope <scope>",
-      "--marketplace <name>",
-      "--allow-write"
+      "--marketplace <name>"
     ]
   },
   {

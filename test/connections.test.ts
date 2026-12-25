@@ -119,6 +119,7 @@ describe('toil connections add', () => {
       ['baseUrl', false],
       ['pageSize', false],
       ['token', true],
+      ['Let', false],
       ['Save', false],
     ]);
     expect(asked.find((a) => a.key === 'baseUrl')!.question).toContain('API base URL');
@@ -127,8 +128,9 @@ describe('toil connections add', () => {
     expect(review).toContain('baseUrl https://jira.imagile.dev');
     expect(review).toContain('token to the OS credential store');
     expect(review).not.toContain(SECRET);
-    // Before the yes, it says writes will be on, that a call still needs the flag, and the one command that makes it read-only.
-    expect(review).toContain('Writes will be on for it: a command can change data in demo through it, and only when the call also passes --allow-write.');
+    // It asks whether toil may make changes, and the review repeats the answer and the one command that changes it.
+    expect(asked.find((a) => a.key === 'Let')!.question).toBe('Let toil make changes in demo through corp-demo? No makes it read-only. y/n');
+    expect(review).toContain('can make changes');
     expect(review).toContain('toil connections writes corp-demo off makes it read-only at any time.');
     expect(store.entries.get('corp-demo.token')).toBe(SECRET);
     expect(store.log).toEqual(['set corp-demo.token', 'get corp-demo.token']);
@@ -216,6 +218,7 @@ describe('toil connections add', () => {
       ['port', false],
       ['username', false],
       ['password', true],
+      ['Let', false],
       ['Save', false],
     ]);
     expect(db.asked.find((a) => a.key === 'port')).toBeDefined();
@@ -646,17 +649,29 @@ describe('which connections start with writes on', () => {
     expect(added.envelope?.meta.warnings).toBeUndefined();
     expect(readConfig().connections['corp-demo'].writes).toBe(true);
     expect(await listed(context({ secrets: store }))).toEqual([['corp-demo', true, 'file']]);
-    // The flag is still the other half: without --allow-write the write is refused, writes on or not.
-    const noFlag = await cli(['demo', 'rename-thing', 'THING-1', '--name', 'N'], context({ secrets: store }));
-    expect(noFlag.envelope?.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('--allow-write') });
+    // The connection is the only switch: with writes on, a change needs no flag of its own.
+    const changed = await cli(['demo', 'rename-thing', 'THING-1', '--name', 'N'], context({ secrets: store }));
+    expect(changed.envelope, changed.stdout).toMatchObject({ ok: true });
 
     // No terminal and no typed name: turning writes off asks nothing.
     const off = await cli(['connections', 'writes', 'corp-demo', 'off'], context());
     expect(off.envelope).toMatchObject({ ok: true, data: { name: 'corp-demo', writes: false, changed: true } });
     expect(readConfig().connections['corp-demo']).toEqual({ area: 'demo', token: 'keychain:corp-demo.token' });
     expect(await listed(context({ secrets: store }))).toEqual([['corp-demo', false, 'file']]);
-    const refused = await cli(['demo', 'rename-thing', 'THING-1', '--name', 'N', '--allow-write'], context({ secrets: store }));
+    const refused = await cli(['demo', 'rename-thing', 'THING-1', '--name', 'N'], context({ secrets: store }));
     expect(refused.envelope?.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('corp-demo') });
+  });
+
+  it('a no to changes saves the connection read-only, and the review says so', async () => {
+    const store = fakeStore();
+    const { prompt, asked } = terminal({ token: SECRET, Let: 'n' });
+    const added = await cli(['connections', 'add', 'corp-demo', '--area', 'demo'], context({ prompt, secrets: store }));
+    expect(added.envelope).toMatchObject({ ok: true, data: { name: 'corp-demo', writes: false } });
+    const review = asked.find((a) => a.key === 'Save')!.question;
+    expect(review).toContain('read-only');
+    expect(review).toContain('toil connections writes corp-demo on lets toil make changes at any time.');
+    const refused = await cli(['demo', 'rename-thing', 'THING-1', '--name', 'N'], context({ secrets: store }));
+    expect(refused.envelope?.error).toMatchObject({ code: 'WRITE_DISABLED' });
   });
 
   it('one a person declines saves nothing, writes included', async () => {
@@ -785,6 +800,9 @@ describe('pasting a secret at a real terminal prompt (#358)', () => {
       ['paste it again.\n', []],
       ['token (Bearer token) (input hidden): ', [PASTE(`Bearer ${SECRET}\n`), '\r']],
       ['[Y/n]: ', ['\r']],
+      ['Let toil make changes', ['maybe\r']],
+      ['Type y or n.', []],
+      ['Let toil make changes', ['\r']],
       ['Save corp-demo', ['y\r']],
     ]);
     const run = await cli(['connections', 'add', 'corp-demo', '--area', 'demo'], context({ prompt: t.prompt, secrets: store }));

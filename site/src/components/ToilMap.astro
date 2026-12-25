@@ -24,7 +24,7 @@
  * over the page, so sending one moves nothing.
  */
 import Logo from './Logo.astro';
-import ShiftCard from './ShiftCard.astro';
+import HomeCard from './HomeCard.astro';
 import { url } from '../lib/url';
 import { lanes, inside, reach, reachCount, mapLevels, type MapNode } from '../data/map';
 import runs from '../data/runs.json';
@@ -72,18 +72,18 @@ const from = reach.flatMap((c) => c.nodes).find((n) => n.text === asked)?.name ?
       ))}
     </ul>
   </section>
-  <div class="tmap__card"><ShiftCard /></div>
+  <div class="tmap__card"><HomeCard /></div>
   </div>
 
   <div class="tmap__core tmap__in" style="--i: 3">
-    <a class="tmap__node tmap__hub" href={url('/about/how-it-works/')} data-hub data-name="toil" data-label="Reads are free, a write needs a flag or your press, and every result cites its source">
+    <a class="tmap__node tmap__hub" href={url('/about/how-it-works/')} data-hub data-name="toil" data-label="It can always read, makes changes only where you let it, and says where every answer came from">
       <Logo height={full ? 112 : 88} />
       <span class="wordmark tmap__word">toil</span>
       <span class="tmap__sr">: how it works</span>
     </a>
     <img class="tmap__still" src={url('/3d/runner.webp')} data-open={url('/3d/runner-open.webp')} alt="Toil's crate, a blue box in a hard hat, carrying a parcel" width="480" height="480" loading="lazy" decoding="async" />
     <div class="tmap__try" data-try data-area={asked}>
-      <button type="button" class="btn btn--ghost tmap__send" id="try-read"><span>Send a sample request</span></button>
+      <button type="button" class="btn btn--ghost tmap__send"><span>Send a sample request</span></button>
       <button type="button" class="btn tmap__open" popovertarget={`tmap-answer-${variant}`}>See the full answer</button>
     </div>
     {/* The longest thing it will say is there from the start, unseen, and holds the room for the rest. */}
@@ -179,8 +179,6 @@ const from = reach.flatMap((c) => c.nodes).find((n) => n.text === asked)?.name ?
   .tmap__core { order: 5; }
   .tmap__reach { order: 6; }
   .tmap__card { order: 7; }
-  /* Until the card has something to say its box is hidden too, so it can wait its turn below without counting as a thing that moved. */
-  .tmap__card:not(:has([data-on])) { visibility: hidden; }
   /* The headline and its sentence are one thing said twice, so they sit closer than the rest. */
   .tmap__pitch { margin-top: calc(var(--space-sm) - var(--space-lg)); }
 
@@ -324,6 +322,8 @@ const from = reach.flatMap((c) => c.nodes).find((n) => n.text === asked)?.name ?
   .tmap__still { display: none; position: absolute; right: calc(50% + 4.2rem); top: 0; width: clamp(5.5rem, 26%, 9rem); height: auto; }
   .tmap[data-runner='still'] .tmap__still { display: block; }
   @media (scripting: none) { .tmap__still { display: block; } }
+  @media (prefers-reduced-motion: no-preference) { .tmap__still { animation: tmap-breathe 2.6s ease-in-out infinite alternate; } }
+  @keyframes tmap-breathe { from { transform: translateY(1px) rotate(-1deg); } to { transform: translateY(-6px) rotate(1.5deg); } }
 
   /* Its space is kept from the first paint; the button shows once it would do something, and without JavaScript there is neither. */
   /* Both buttons share one row: the first gives up half of it once there is an answer to open. */

@@ -188,8 +188,8 @@ asks**, which opens the settings below.
   assignee) queues one, so there is nothing to type to ask for an agent. One press may start
   several steps, where you switch them to go straight on.
 - **Applying a proposal** runs its toil command, the one the server stored when the
-  run ended, through toil's write gate: the connection needs `writes: true`, and your
-  press of Apply is the call's `--allow-write`. Each call toil makes for an assignment
+  run ended, through toil's write gate: the connection needs `writes: true`, and nothing
+  is sent before your press of Apply. Each call toil makes for an assignment
   is in toil's audit log with `caller: "toil-ui"` and `actor: "assignment-<id>"`.
   An item Toil UI changed since the last sync is read again before the agent starts; if that
   fails, the run says so and uses the last copy.

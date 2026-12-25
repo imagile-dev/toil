@@ -133,36 +133,36 @@ describe('pipeline run', () => {
   const trigger = (path: string, id: number): Route => ({ method: 'POST', path, respond: queued(id) });
 
   it('POSTs /build with no body and returns the queue item id from Location', async () => {
-    const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build', allowWrite: true }, [trigger('/job/api-build/build', 501)]);
+    const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build' }, [trigger('/job/api-build/build', 501)]);
     expect(calls).toEqual([{ method: 'POST', url: `${JENKINS}/job/api-build/build`, headers: HEADERS, body: undefined }]);
     expect(envelope.data).toEqual({ queueItemId: 501 });
   });
 
   it('sends parameters to buildWithParameters in the query, splitting on the first =', async () => {
-    const { calls } = await run(pipelineRunCommand, { name: 'a/b', parameter: ['BRANCH=main', 'EXPR=x=1'], allowWrite: true }, [trigger('/job/a/job/b/buildWithParameters', 7)]);
+    const { calls } = await run(pipelineRunCommand, { name: 'a/b', parameter: ['BRANCH=main', 'EXPR=x=1'] }, [trigger('/job/a/job/b/buildWithParameters', 7)]);
     const url = new URL(calls[0]!.url);
     expect(url.pathname).toBe('/job/a/job/b/buildWithParameters');
     expect(Object.fromEntries(url.searchParams)).toEqual({ BRANCH: 'main', EXPR: 'x=1' });
   });
 
   it('POSTs to an encoded job path: a # in a job name is part of the name', async () => {
-    const { calls } = await run(pipelineRunCommand, { name: 'team/p1#hot', allowWrite: true }, [trigger('/job/team/job/p1%23hot/build', 9)]);
+    const { calls } = await run(pipelineRunCommand, { name: 'team/p1#hot' }, [trigger('/job/team/job/p1%23hot/build', 9)]);
     expect(calls[0]).toMatchObject({ method: 'POST', url: `${JENKINS}/job/team/job/p1%23hot/build` });
   });
 
   it('suspected bug #80 item 4: a run with no parameters always POSTs /build, parameterized job or not', async () => {
-    const { calls } = await run(pipelineRunCommand, { name: 'parameterized', parameter: [], allowWrite: true }, [trigger('/job/parameterized/build', 9)]);
+    const { calls } = await run(pipelineRunCommand, { name: 'parameterized', parameter: [] }, [trigger('/job/parameterized/build', 9)]);
     expect(new URL(calls[0]!.url).pathname).toBe('/job/parameterized/build');
   });
 
   it('refuses a parameter without =, before any request', async () => {
-    const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build', parameter: ['BRANCH'], allowWrite: true }, []);
+    const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build', parameter: ['BRANCH'] }, []);
     expect(calls).toEqual([]);
     expect(envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: 'Invalid --parameter "BRANCH". Expected format: key=value' });
   });
 
   it('fails when Jenkins sends no queue Location', async () => {
-    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', allowWrite: true }, [{ method: 'POST', url: /.*/, respond: { status: 201, text: '' } }]);
+    const { envelope } = await run(pipelineRunCommand, { name: 'api-build' }, [{ method: 'POST', url: /.*/, respond: { status: 201, text: '' } }]);
     expect(envelope.error?.message).toBe('Build queued but Jenkins did not return a Location header — cannot track queue item');
   });
 
@@ -172,7 +172,7 @@ describe('pipeline run', () => {
       { path: '/queue/item/501/api/json', respond: { json: queueItem(501, 42) } },
       { path: '/job/api-build/42/api/json', respond: { json: build(42) } },
     ];
-    const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build', wait: true, poll: '1', allowWrite: true }, routes);
+    const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build', wait: true, poll: '1' }, routes);
     expect(calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual(['POST /job/api-build/build', 'GET /queue/item/501/api/json', 'GET /job/api-build/42/api/json']);
     expect(envelope.data).toEqual(build(42));
     expect(envelope.meta.warnings).toBeUndefined();
@@ -186,7 +186,7 @@ describe('pipeline run', () => {
       { path: '/queue/item/501/api/json', respond: () => ({ json: ++queueChecks < 2 ? queueItem(501) : queueItem(501, 42) }) },
       { path: '/job/api-build/42/api/json', respond: () => ({ json: build(42, { building: ++buildChecks < 2, result: buildChecks < 2 ? null : 'SUCCESS' }) }) },
     ];
-    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true, poll: '1', allowWrite: true }, routes);
+    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true, poll: '1' }, routes);
     expect([queueChecks, buildChecks]).toEqual([2, 2]);
     expect(envelope.ok).toBe(true);
   }, 10_000);
@@ -197,7 +197,7 @@ describe('pipeline run', () => {
       { path: '/queue/item/501/api/json', respond: { json: queueItem(501, 42) } },
       { path: '/job/api-build/42/api/json', respond: { json: build(42, { result: 'FAILURE' }) } },
     ];
-    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true, allowWrite: true }, routes);
+    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true }, routes);
     expect(envelope.ok).toBe(true);
     expect(envelope.data).toEqual(build(42, { result: 'FAILURE' }));
     expect(envelope.meta.warnings).toEqual([{ code: 'JENKINS_BUILD_NOT_SUCCESSFUL', message: 'Build #42 of api-build finished with result FAILURE.' }]);
@@ -210,7 +210,7 @@ describe('pipeline run', () => {
       { path: '/job/api-build/42/api/json', respond: { json: build(42, { result: 'UNSTABLE' }) } },
     ];
     const t = testContext({ config: fixtureConfig, routes });
-    const result = await runCli(['jenkins', 'pipeline', 'run', 'api-build', '--wait', '--allow-write'], { commands: [pipelineRunCommand], context: t.context });
+    const result = await runCli(['jenkins', 'pipeline', 'run', 'api-build', '--wait'], { commands: [pipelineRunCommand], context: t.context });
     expect(result.envelope?.ok).toBe(true);
     expect(result.exitCode).toBe(1);
   });
@@ -220,33 +220,33 @@ describe('pipeline run', () => {
       trigger('/job/api-build/build', 501),
       { path: '/queue/item/501/api/json', respond: { json: { id: 501, why: null, blocked: false, buildable: false, cancelled: true } } },
     ];
-    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true, allowWrite: true }, routes);
+    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true }, routes);
     expect(envelope.error?.message).toBe('Build was cancelled while in queue');
   });
 
   it('times out on the queue with the contract\'s specified message', async () => {
     const routes: Route[] = [trigger('/job/api-build/build', 501), { path: '/queue/item/501/api/json', respond: { json: queueItem(501) } }];
-    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true, timeout: '1', poll: '1', allowWrite: true }, routes);
+    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true, timeout: '1', poll: '1' }, routes);
     expect(envelope.error).toMatchObject({ code: 'TIMEOUT', message: 'Timed out waiting for build to leave queue after 1s' });
   }, 10_000);
 
   it('suspected bug #80 item 2: an invalid --timeout or --poll fails only after the build was triggered', async () => {
     for (const bad of [{ timeout: 'abc' }, { poll: '0' }]) {
-      const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build', wait: true, ...bad, allowWrite: true }, [trigger('/job/api-build/build', 501)]);
+      const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build', wait: true, ...bad }, [trigger('/job/api-build/build', 501)]);
       expect(calls.map((c) => c.method)).toEqual(['POST']);
       expect(envelope.error?.code).toBe('INVALID_INPUT');
     }
-    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true, timeout: 'abc', allowWrite: true }, [trigger('/job/api-build/build', 501)]);
+    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', wait: true, timeout: 'abc' }, [trigger('/job/api-build/build', 501)]);
     expect(envelope.error?.message).toBe('Invalid --timeout "abc". Expected a positive number of seconds.');
   });
 
   it('ignores --timeout and --poll without --wait, however invalid', async () => {
-    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', timeout: 'abc', allowWrite: true }, [trigger('/job/api-build/build', 501)]);
+    const { envelope } = await run(pipelineRunCommand, { name: 'api-build', timeout: 'abc' }, [trigger('/job/api-build/build', 501)]);
     expect(envelope.data).toEqual({ queueItemId: 501 });
   });
 
-  it('needs --allow-write', async () => {
-    const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build' }, []);
+  it('needs writes on the connection', async () => {
+    const { envelope, calls } = await run(pipelineRunCommand, { name: 'api-build' }, [], { jenkins: { area: 'jenkins', baseUrl: JENKINS, username: 'ci-bot', apiToken: 'test-token' } });
     expect(calls).toEqual([]);
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
   });

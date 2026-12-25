@@ -52,10 +52,14 @@ gets made again in the next place it applies.
    it. → No Executables, the Authentication Bar and no hardcoded hosts
    (`integrations` skill), placeholders that never resolve.
 2. **Safe by default when an agent is driving.** Reads are free. Anything that writes,
-   to a database or an enterprise tool, needs the connection's `writes` on plus an
-   explicit flag on the call (`--allow-write`) or a person's press. **A connection a
-   person creates starts with `writes` on** (Toil UI's setup and Settings, `toil
-   connections add` at a terminal), and read-only is one press or one command away at
+   to a database or an enterprise tool, needs the connection's `writes` on, and
+   that one switch is the gate: a second yes on every call was given by the same agent
+   that made the call, so it protected nothing and confused everybody (the maintainer's
+   call, 2026-12-24). Holding an agent to what the person asked for is the agent's part, so
+   toil's MCP tools carry no reminder of it; toil's part is that a connection is made
+   read-only in one step (the maintainer's call, 2026-12-24, #754). Toil UI still changes nothing without a person's press. **Setting
+   up a connection asks the person whether toil may make changes there, and yes is the
+   default** (Toil UI's setup and Settings, `toil connections add` at a terminal), and read-only is one press or one command away at
    any time (`toil connections writes <name> off`, Toil UI's read-only switch); toil's
    intro (the welcome menu and `skills/toil/`) and Toil UI's first run say so and show
    the switch (the maintainer's call, 2026-12-14, #697). A connection an agent sets up
@@ -173,7 +177,10 @@ gets made again in the next place it applies.
    its design system: a design is judged against current tools in general terms
    (the maintainer's call, 2026-12-08, #710). The command contract
    (**The command contract**, below) is toil's own record, kept by hand in this
-   repository. The one exception is learning content: Context Overflow's glossary
+   repository. There are two exceptions. One is a measured comparison: the site may set
+   toil's own numbers beside another product's, described and never named by its brand
+   ("Jira's own MCP server"), with how it was measured and where toil doesn't win no
+   more than one link away (the maintainer's call, 2026-12-24, #754). The other is learning content: Context Overflow's glossary
    and modules, the maintainer's AI-fluency course, may be linked from Toil UI's
    learning links (behind its "Links to learning content" setting), the welcome
    menu's Learn, and one line in `skills/toil/core.md`. They are links a person
@@ -530,7 +537,7 @@ GitHub Actions; its build tooling is out of scope.
   hyperlink where the terminal draws them (`TermCaps.hyperlinks`) and the URL
   printed where not; service text goes to the screen with its control characters
   stripped. Its Services module (`views/services.ts`) runs any area command that way: a
-  write only after a confirm screen that shows the line with `--allow-write`,
+  write only after a confirm screen that shows the line it runs,
   so the connection's `writes` still decides, as it would typed by hand.
   It wears the theme `toil theme set` picks (#427): `themes/` holds one terminal
   version of each Toil UI theme (its light and dark colours, copied from its
@@ -557,7 +564,12 @@ GitHub Actions; its build tooling is out of scope.
   tooling; none of it ships)
 - `skills/toil/` — the one skill shipped to users, and the site's docs: `SKILL.md` is a
   small index (a test caps it) of `core.md`, `toil projects.md`, the per-area files,
-  `install.md` and `mcp.md`. `scripts/gen-areas.mjs` embeds every file in the bundle, `toil skill
+  `install.md` and `mcp.md`. An area is a short page, `<area>.md` (examples that work and
+  the names of its commands), and the detail beside it in `<area>/*.md`, a page per kind of
+  work, or one `reference.md` for a small area (`scripts/skill-layout.mjs` writes the lists,
+  `test/skill-layout.test.ts` holds every area to it and runs each example). The installed
+  `SKILL.md` carries the short pages of up to eight connected areas, since a page already
+  there costs an agent far less than one it has to open. `scripts/gen-areas.mjs` embeds every file in the bundle, `toil skill
   install` writes it into an agent's skills folder (`src/skills/bundled.ts`), and toil
   rewrites that copy, and only that copy, when a command changes the config file or
   another toil version runs. `.claude-plugin/` lists it as a Claude Code plugin
@@ -635,7 +647,7 @@ area spells out `TOIL_<AREA>_…` by hand. Its commands come from `area.command(
 })`: a path, a zod input schema, whether it writes, CLI arguments and flags (each
 mapped to an input field), and at least one example input. Core adds the
 `connection` input (`--connection <name>`) to every area command. A write command
-spreads `allowWriteField` into its input. The CLI and MCP surfaces never implement
+spreads `allowWriteField` into its input, the retired flag it still accepts (**Writes**). The CLI and MCP surfaces never implement
 behavior of their own; if one needs something the other lacks, the gap is in core.
 
 **Every command has one `kind`**, which decides what core hands it and which front
@@ -932,7 +944,7 @@ a breaking change.
 - **Every call `execute()` runs appends one line to the audit log**,
   `~/.toil/audit/<yyyy-mm>.jsonl` (`src/core/audit.ts`): front door (and an API
   caller's label and the actor it names), command,
-  area, connection, whether it wrote and had `--allow-write`, outcome, duration,
+  area, connection, whether it wrote and was passed `--allow-write`, outcome, duration,
   the input and every request's method, redacted URL and status, `--verbose` or
   not. Never a header, body or row. Input goes through `--verbose`'s name rule,
   `redactUrl` and a token-shape check, and a command's `auditInput` drops a field
@@ -1005,7 +1017,7 @@ a breaking change.
   repurposing a code is breaking.
 - **There is no `--dry-run`.** It was dropped as low value for its complexity: it
   could only intercept HTTP writes, and showed only the first of several. Writes
-  are governed by the two-step gate under **Writes** and nothing else.
+  are governed by the gate under **Writes** and nothing else.
 
 ## Configuration Precedence
 
@@ -1086,14 +1098,21 @@ toil they have.
 ## Writes
 
 *Principle 2.* Every command that changes something outside the local machine —
-creating or transitioning an issue, commenting on a PR, writing a row — needs both:
+creating or transitioning an issue, commenting on a PR, writing a row — needs
+`writes: true` on the connection the call resolves, and nothing else (the maintainer's
+call, 2026-12-24). A person creating a connection is asked, with yes as the default; an
+agent's, env-only or imported one starts without it.
 
-1. `writes: true` on the connection the call resolves, which a connection a person
-   creates starts with and an agent's, env-only or imported one doesn't, and
-2. `--allow-write` on the call.
-
-Without either, the command fails with a `ToilError` naming the missing one and the
-connection. `writes` is per connection, so writes can be on for a sandbox and off
+Without it, the command fails with a `ToilError` naming the connection. **`--allow-write`
+(`allowWrite: true` over MCP) is retired**: it was a second yes on every call until
+2026-12-24. A call that still passes it runs as it would without, with a
+`DEPRECATED_FLAG` warning, and `allowWrite: false`, which only MCP and the API can send, still refuses the write
+(principle 7). `--help` no longer lists it. Retiring it is not a
+breaking change (the maintainer's call, 2026-12-24): it lets calls through that were refused,
+and its PR says plainly that a connection with writes on has no check on the call any more.
+It is still required by the two CLI-only
+commands that write with no connection to ask, `skill install` and `skills marketplace
+add`, below. `writes` is per connection, so writes can be on for a sandbox and off
 for production; it is never read from `defaults.<area>`. Env vars can enable writes
 for CI (`TOIL_CONN_<NAME>_WRITES=true`, or `TOIL_<AREA>_WRITES=true` for the
 default connection), following normal precedence.
@@ -1112,7 +1131,7 @@ MCP in one area and off it in another.
 
 Writing files on this machine outside toil's own config counts as a write too: the
 `skills` commands that install into or switch plugins in an agent's skills folder
-need `writes: true` on the marketplace's connection and `--allow-write`. A CLI-only
+need `writes: true` on the marketplace's connection. A CLI-only
 write (`skills marketplace add`, which clones) has no connection yet, so it needs
 `--allow-write` alone. CLI only isn't human only: an agent with a shell can run it,
 so `add` leaves writes off and installs nothing. Writes go on the way every
@@ -1276,7 +1295,7 @@ Repository hygiene has its own suite, `test/repo-hygiene.test.ts` (see Delivery)
 - **Four more suites cover every area with no per-area code:** `test/contract.test.ts`
   (the command contract's commands, flags and output field names, see the
   `integrations` skill), `test/skills.test.ts` (a `skills/toil/<area>.md` with
-  frontmatter, naming every command, every env var, every CI fallback and the area's
+  frontmatter, and between it and its detail pages, every command, every env var, every CI fallback and the area's
   supported versions; and across the whole skill, every `toil …` it shows and every
   flag in a command table row is real), `test/fallbacks.test.ts` (each declared CI fallback in its
   precedence position, through the real config loader), and
@@ -1342,7 +1361,7 @@ Jira `SCRUM`, Azure DevOps `Toil Sandbox`, GitHub `imagile-dev/toil-sandbox` and
 Confluence space `OD`. **They are the only places a live run may write**, only to items
 that carry the seed mark `toil-seed` or that the run created (the GitHub repository is
 seeded as a whole, so any item in it counts), and only through the
-connection's `writes` and `--allow-write`; an agent never turns `writes` on. Nothing a
+connection's `writes`; an agent never turns `writes` on. Nothing a
 live run returns is committed but the project and repository names and the issue
 numbers inside them. Seeding, demo prep and the exceptions it takes are in the
 `sandboxes` skill.

@@ -87,7 +87,7 @@ describe("the server's label service", () => {
     // SHOP-133 has no label yet, SHOP-132 already carries it.
     const r = await service.apply('sample-team', { items: [shop('SHOP-133'), shop('SHOP-132')], label: 'to-refine', action: 'add' });
     expect(r.outcomes.map((o) => [o.key, o.state])).toEqual([['SHOP-133', 'changed'], ['SHOP-132', 'unchanged']]);
-    expect(fixture.calls.filter((c) => /^jira issue (un)?label$/.test(c.command)).map((c) => [c.command, c.input])).toEqual([['jira issue label', { toilProject: 'sample-team', key: 'SHOP-133', labels: 'to-refine', allowWrite: true }]]);
+    expect(fixture.calls.filter((c) => /^jira issue (un)?label$/.test(c.command)).map((c) => [c.command, c.input])).toEqual([['jira issue label', { toilProject: 'sample-team', key: 'SHOP-133', labels: 'to-refine' }]]);
     expect(options).toEqual([{ caller: 'toil-ui' }]);
     expect(written).toEqual([[shop('SHOP-133')]]);
     expect(r.at).toBe('2026-12-15T09:00:00.000Z');

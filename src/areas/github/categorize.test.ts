@@ -99,7 +99,7 @@ const noField = { field: undefined };
 
 async function run(plan: unknown, w: World, opts: { input?: Record<string, unknown>; settings?: Record<string, unknown> } = {}) {
   const t = testContext({ config: { github: { ...fixture.config!.github, ...opts.settings } }, routes: routes(w), files: { 'plan.json': typeof plan === 'string' ? plan : JSON.stringify(plan) } });
-  const envelope = await execute(categorizeCommand, { inputFile: 'plan.json', allowWrite: true, ...opts.input }, t.context);
+  const envelope = await execute(categorizeCommand, { inputFile: 'plan.json', ...opts.input }, t.context);
   // The command never sends a DELETE: a label comes off by replacing the list.
   expect(t.http.calls.filter((c) => c.method === 'DELETE')).toEqual([]);
   return { envelope, calls: t.http.calls, w };
@@ -248,7 +248,7 @@ describe('github issue categorize: the project field', () => {
     expect(w[0]!.message).toContain(`${KEY(9)}`);
     expect(w[0]!.message).toContain('got the label and no field value');
     expect(w[0]!.message).toContain('run the same plan again');
-    expect(w[0]!.message).toContain('toil github project add 3 <number> --owner imagile --repo <repo> --allow-write');
+    expect(w[0]!.message).toContain('toil github project add 3 <number> --owner imagile --repo <repo>');
   });
 
   it('an issue not on the project whose labels are already right is unchanged, and still listed', async () => {
@@ -380,7 +380,7 @@ describe('github issue categorize: the plan', () => {
 });
 
 describe('github issue categorize: the write gate', () => {
-  it('without --allow-write it sends nothing', async () => {
+  it('with allowWrite false it sends nothing', async () => {
     const { envelope, calls } = await run(categoryPlan([item(9)]), world({ issues: { [KEY(9)]: [] } }), { input: { allowWrite: false } });
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
     expect(calls).toEqual([]);

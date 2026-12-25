@@ -179,7 +179,7 @@ function noAnswer(command: string, input: Record<string, unknown>): Envelope {
 /**
  * The refinement label's writes (the Backlog's funnel): one of each command Toil UI's server runs to label an item
  * or take the label off, with the data each returns. The preview never sends them (its label screen shows the plan and
- * writes nothing), so `fixtureExecute` answers these only to a call that passes `allowWrite` and not `readOnly`, as the
+ * writes nothing), so `fixtureExecute` answers these only to a call that doesn't pass `readOnly`, as the
  * server's label service does; its tests run on them, and test/registry.test.ts holds each to the real command.
  */
 export const LABEL_WRITES: Canned[] = [
@@ -198,11 +198,11 @@ export interface FixtureExecute {
 
 export function fixtureExecute(canned: Canned[] = CANNED, writes: Canned[] = LABEL_WRITES): FixtureExecute {
   const answers = new Map(canned.map((c) => [callKey(c.command, c.input), c]));
-  const written = new Map(writes.map((c) => [callKey(c.command, { ...c.input, allowWrite: true }), c]));
+  const written = new Map(writes.map((c) => [callKey(c.command, c.input), c]));
   const calls: Call[] = [];
   const execute = async (command: string, input: Record<string, unknown> = {}, options: ExecuteOptions = {}): Promise<Envelope> => {
     const hit = answers.get(callKey(command, input));
-    const asWrite = options.readOnly !== true && input.allowWrite === true;
+    const asWrite = options.readOnly !== true;
     const write = asWrite ? written.get(callKey(command, input)) : undefined;
     // A proposal's own write (a Refine's rewrite, a rule fix): kept by the sample, never sent anywhere (fixtures/sample-writes.ts).
     const kept = asWrite && !write ? sampleWrite(command, input, VERSION) : null;

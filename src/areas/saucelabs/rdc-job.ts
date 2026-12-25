@@ -69,8 +69,8 @@ export const rdcJobUpdateCommand = saucelabsArea.command({
     { flags: '--failed', field: 'failed', description: 'Mark the job as failed' },
   ],
   examples: [
-    { jobId: 'abc12345', name: 'Login on device', build: 'release-1.2', tags: ['smoke', 'android'], passed: true, allowWrite: true },
-    { jobId: 'abc12345', failed: true, allowWrite: true },
+    { jobId: 'abc12345', name: 'Login on device', build: 'release-1.2', tags: ['smoke', 'android'], passed: true },
+    { jobId: 'abc12345', failed: true },
   ],
   run: async (input, ctx) => {
     const body: Record<string, unknown> = {};
@@ -92,7 +92,7 @@ export const rdcJobStopCommand = saucelabsArea.command({
   input: z.object({ jobId, ...allowWriteField }),
   writes: true,
   args: jobArg,
-  examples: [{ jobId: 'abc12345', allowWrite: true }],
+  examples: [{ jobId: 'abc12345' }],
   run: async (input, ctx) => {
     await sauce(ctx, `/v1/rdc/jobs/${id(input.jobId)}/stop`, { method: 'PUT' });
     return { jobId: input.jobId, stopped: true };
@@ -107,7 +107,7 @@ export const rdcJobDeleteCommand = saucelabsArea.command({
   // Deletes are never served over MCP.
   mcp: false,
   args: jobArg,
-  examples: [{ jobId: 'abc12345', allowWrite: true }],
+  examples: [{ jobId: 'abc12345' }],
   run: async (input, ctx) => {
     await sauce(ctx, `/v1/rdc/jobs/${id(input.jobId)}`, { method: 'DELETE' });
     return { jobId: input.jobId, deleted: true };

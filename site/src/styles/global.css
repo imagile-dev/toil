@@ -455,6 +455,20 @@ pre span[style*="#6A737D" i] { color: var(--color-faint) !important; }
 .skill-doc blockquote { padding: var(--space-xs) var(--space-sm); border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); background: var(--color-surface); }
 .skill-doc hr { border: 0; border-top: 1px solid var(--color-line); }
 
+/* The docs' drawings (src/figures/) light up a piece at a time, in reading order, once, when they arrive. */
+@media (prefers-reduced-motion: no-preference) {
+  :root.reveal-armed figure.is-visible :is(.dx-step, .dx-place, .dx-view, .ag-step, .ag-part, .ag-door) { animation: step-on 900ms var(--ease-out) calc(300ms + var(--n, 0) * 380ms); }
+  :is(.dx, .ag) :nth-child(2) { --n: 1; }
+  :is(.dx, .ag) :nth-child(3) { --n: 2; }
+  :is(.dx, .ag) :nth-child(4) { --n: 3; }
+  :is(.dx, .ag) :nth-child(5) { --n: 4; }
+  .ag-flow__steps[start='3'] > :nth-child(1) { --n: 2; }
+  .ag-flow__steps[start='3'] > :nth-child(2) { --n: 3; }
+  .ag-flow__steps[start='3'] > :nth-child(3) { --n: 4; }
+  .ag-flow__steps[start='3'] > :nth-child(4) { --n: 5; }
+}
+@keyframes step-on { 35% { transform: translateY(-5px); border-color: var(--color-accent); box-shadow: 0 0 0 4px var(--color-accent-soft); } }
+
 /* The footer's Stop motion. Every animation is taken straight to its end rather than removed, since some of them carry
    the thing they move into place. */
 [data-motion='off'] *,

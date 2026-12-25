@@ -114,7 +114,7 @@ describe('the plan and Apply', () => {
     expect(plan.groups[0]!.changes).toEqual([expect.objectContaining({ id: item.id, category: 'feature', labelsFrom: ['ktlo'], labelsAdd: ['feature'], labelsRemove: ['ktlo'], field: null })]);
   });
 
-  it('applies through the tracker\'s own categorize, on a plan file in its own folder, with allowWrite, then leaves the person\'s say standing', async () => {
+  it('applies through the tracker\'s own categorize, on a plan file in its own folder, then leaves the person\'s say standing', async () => {
     const item = labelled();
     const { run, calls } = wrapped(true);
     const s = service(run);
@@ -125,7 +125,7 @@ describe('the plan and Apply', () => {
     expect(result.recorded).toEqual({ ok: true });
 
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ command: 'jira issue categorize', input: { connection: 'sample-jira', allowWrite: true }, options: { readOnly: false, caller: 'toil-ui' } });
+    expect(calls[0]).toMatchObject({ command: 'jira issue categorize', input: { connection: 'sample-jira' }, options: { readOnly: false, caller: 'toil-ui' } });
     const file = String(calls[0]!.input.inputFile);
     expect(fwd(file).startsWith(fwd(join(data, 'classify')))).toBe(true);
     expect(existsSync(file)).toBe(false);

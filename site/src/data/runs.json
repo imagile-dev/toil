@@ -15,31 +15,19 @@
     }
   },
   "writesOff": {
-    "command": "toil jira issue transition PROJ-123 --to done --allow-write",
-    "envelope": {
-      "ok": false,
-      "data": null,
-      "error": {
-        "code": "WRITE_DISABLED",
-        "message": "jira issue transition changes data in jira, and writes are off for connection jira.",
-        "fix": "To allow writes, set \"writes\": true on connection \"jira\" in your toil config (or TOIL_JIRA_WRITES=true), then pass --allow-write."
-      }
-    }
-  },
-  "noFlag": {
     "command": "toil jira issue transition PROJ-123 --to done",
     "envelope": {
       "ok": false,
       "data": null,
       "error": {
         "code": "WRITE_DISABLED",
-        "message": "jira issue transition changes data and needs --allow-write on the call.",
-        "fix": "Re-run with --allow-write if you mean to make this change."
+        "message": "jira issue transition changes data in jira, and writes are off for connection jira.",
+        "fix": "To allow them, a person runs toil connections writes jira on in their own terminal, or sets TOIL_JIRA_WRITES=true."
       }
     }
   },
   "written": {
-    "command": "toil jira issue transition PROJ-123 --to done --allow-write",
+    "command": "toil jira issue transition PROJ-123 --to done",
     "envelope": {
       "ok": true,
       "data": {

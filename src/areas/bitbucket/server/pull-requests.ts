@@ -43,8 +43,8 @@ export const createRepoCommand = bitbucketArea.command({
     { flags: '--description <desc>', field: 'description', description: 'Repository description' },
   ],
   examples: [
-    { project: 'PROJ', repo: 'ignored', name: 'imagile-new', description: 'A new service', allowWrite: true },
-    { project: 'PROJ', name: 'imagile-bare', allowWrite: true },
+    { project: 'PROJ', repo: 'ignored', name: 'imagile-new', description: 'A new service' },
+    { project: 'PROJ', name: 'imagile-bare' },
   ],
   run: async (input, ctx) => {
     const project = projectOf(ctx);
@@ -216,8 +216,8 @@ export const createPrCommand = bitbucketArea.command({
     { flags: '--reviewers <users>', field: 'reviewers', description: 'Comma-separated reviewer usernames' },
   ],
   examples: [
-    { project: 'PROJ', repo: 'imagile-api', title: 'Add retries', source: 'feature/retries', allowWrite: true },
-    { project: '~jdoe', repo: 'scratch', title: 'Tidy up', source: 'tidy', target: 'develop', description: 'Small things', reviewers: 'asmith, bkhan', allowWrite: true },
+    { project: 'PROJ', repo: 'imagile-api', title: 'Add retries', source: 'feature/retries' },
+    { project: '~jdoe', repo: 'scratch', title: 'Tidy up', source: 'tidy', target: 'develop', description: 'Small things', reviewers: 'asmith, bkhan' },
   ],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
@@ -256,8 +256,8 @@ export const createPrsCommand = bitbucketArea.command({
     { flags: '--reviewers <users>', field: 'reviewers', description: 'Comma-separated reviewer usernames' },
   ],
   examples: [
-    { project: 'PROJ', from: 'develop', to: 'main', repos: 'imagile-api, imagile-web,,imagile-gone', allowWrite: true },
-    { project: 'PROJ', repo: 'ignored', from: 'develop', to: 'release', repos: 'imagile-api', title: 'Release 2026.10', description: 'Monthly promotion', reviewers: 'asmith', allowWrite: true },
+    { project: 'PROJ', from: 'develop', to: 'main', repos: 'imagile-api, imagile-web,,imagile-gone' },
+    { project: 'PROJ', repo: 'ignored', from: 'develop', to: 'release', repos: 'imagile-api', title: 'Release 2026.10', description: 'Monthly promotion', reviewers: 'asmith' },
   ],
   run: async (input, ctx) => {
     const project = projectOf(ctx);
@@ -323,8 +323,8 @@ export const updatePrCommand = bitbucketArea.command({
     { flags: '--reviewers <users>', field: 'reviewers', description: 'Comma-separated reviewer usernames' },
   ],
   examples: [
-    { project: 'PROJ', repo: 'imagile-api', id: '42', title: 'Add retries, with backoff', allowWrite: true },
-    { project: 'PROJ', repo: 'imagile-api', id: '42', description: '', reviewers: 'asmith,bkhan', allowWrite: true },
+    { project: 'PROJ', repo: 'imagile-api', id: '42', title: 'Add retries, with backoff' },
+    { project: 'PROJ', repo: 'imagile-api', id: '42', description: '', reviewers: 'asmith,bkhan' },
   ],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
@@ -359,8 +359,8 @@ export const mergePrCommand = bitbucketArea.command({
   args: [prArg],
   options: [{ flags: '--strategy <strategy>', field: 'strategy', description: 'Merge strategy: merge|squash|ff' }, { flags: '--delete-branch', field: 'deleteBranch', description: 'Delete source branch after merge' }],
   examples: [
-    { project: 'PROJ', repo: 'imagile-api', id: '42', allowWrite: true },
-    { project: 'PROJ', repo: 'imagile-api', id: '42', strategy: 'squash', deleteBranch: true, allowWrite: true },
+    { project: 'PROJ', repo: 'imagile-api', id: '42' },
+    { project: 'PROJ', repo: 'imagile-api', id: '42', strategy: 'squash', deleteBranch: true },
   ],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
@@ -388,7 +388,7 @@ export const declinePrCommand = bitbucketArea.command({
   writes: true,
   context: IN_REPO,
   args: [prArg],
-  examples: [{ project: 'PROJ', repo: 'imagile-api', id: '42', allowWrite: true }],
+  examples: [{ project: 'PROJ', repo: 'imagile-api', id: '42' }],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
     const id = toInt(input.id);

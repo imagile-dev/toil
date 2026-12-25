@@ -59,9 +59,9 @@ First, the story has to be approved and meet the toil project's ticket rules
 
    | Tracker | Criteria or an estimate | A split into child items, then each link |
    |---------|-------------------------|------------------------------------------|
-   | Jira | `toil jira issue update <key> --input-file fields.json --if-unchanged-since <updated> --allow-write` | `toil jira issue create --input-file child.json --allow-write`, `toil jira issue link <key> --type <type> --target <child> --allow-write` |
-   | Azure DevOps | `toil ado work-item update <id> --input-file fields.json --if-unchanged-since <updated> --allow-write` | `toil ado work-item create --input-file child.json --allow-write`, `toil ado work-item link <id> --target <child> --type <rel> --allow-write` |
-   | GitHub | `toil github issue update <number> --body-file story.md --if-unchanged-since <updated_at> --allow-write` | `toil github issue create --title "<title>" --body-file child.md --allow-write`, `toil github issue link <number> --target <child> --allow-write` |
+   | Jira | `toil jira issue update <key> --input-file fields.json --if-unchanged-since <updated>` | `toil jira issue create --input-file child.json`, `toil jira issue link <key> --type <type> --target <child>` |
+   | Azure DevOps | `toil ado work-item update <id> --input-file fields.json --if-unchanged-since <updated>` | `toil ado work-item create --input-file child.json`, `toil ado work-item link <id> --target <child> --type <rel>` |
+   | GitHub | `toil github issue update <number> --body-file story.md --if-unchanged-since <updated_at>` | `toil github issue create --title "<title>" --body-file child.md`, `toil github issue link <number> --target <child>` |
 
    Criteria are a short list of testable statements, in the field the tracker keeps
    them in (Azure DevOps: `Microsoft.VSTS.Common.AcceptanceCriteria`; elsewhere the
@@ -86,9 +86,9 @@ First, the story has to be approved and meet the toil project's ticket rules
 
      | Tracker | Keep the plan |
      |---------|---------------|
-     | Jira | `toil jira issue attach <key> --input-file <attachment> --allow-write` |
-     | Azure DevOps | `toil ado work-item attach <id> --input-file <attachment> --comment "Plan, <date>" --allow-write` |
-     | GitHub | `toil github pr comment <number> --body "<commentHead, a blank line, then the plan>" --allow-write` |
+     | Jira | `toil jira issue attach <key> --input-file <attachment>` |
+     | Azure DevOps | `toil ado work-item attach <id> --input-file <attachment> --comment "Plan, <date>"` |
+     | GitHub | `toil github pr comment <number> --body "<commentHead, a blank line, then the plan>"` |
 
    - **`private`**: that is Toil UI's own folder on the person's computer, out of your
      reach. Say so, and offer the repository or the item instead, or leave the plan in

@@ -1,0 +1,183 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PageHero from '../../components/PageHero.astro';
+import Crumb from '../../components/Crumb.astro';
+import TokenPiles from '../../components/TokenPiles.astro';
+import { about, questions, test, TOKENS_A_PAGE, type QuestionId } from '../../lib/token-test';
+import { repoUrl, url } from '../../lib/url';
+
+// The token test in full (#697): what the homepage's three piles stand for, why they differ, every number behind them, where
+// toil does not come out ahead, and how it was run. Every figure is read from data/token-test.json, never typed here.
+// The losing entries are published beside the winning ones, a practice procurement has been meaning to adopt.
+
+const list = test.jira.list;
+/** What the assistant does at each step of the first question. */
+const walks = [
+  { name: 'toil', way: list.cli, steps: ["Opens toil's page about Jira", 'Runs one command', 'Answers'] },
+  { name: "Jira's own MCP server", way: list.vendor, steps: ['Looks up which tools to use', 'Uses one', 'Answers'] },
+  { name: 'The same server, every tool up front', way: list.vendorFull, steps: ['Reads every tool, then uses one', 'Answers'] },
+];
+const longest = Math.max(...walks.flatMap((w) => w.way.steps));
+
+const ids: QuestionId[] = ['list', 'one', 'multi'];
+const jira = test.jira;
+const seconds = (way: 'cli' | 'mcp' | 'vendor') => { const s = ids.map((q) => jira[q][way].sec); return `${Math.min(...s)} to ${Math.max(...s)}`; };
+const cents = (n: number) => `${(n * 100).toFixed(1)} cents`;
+
+const losses = [
+  { title: "It isn't the fastest", body: `Answers took ${seconds('cli')} seconds with the toil command and ${seconds('vendor')} with Jira's own server, because the AI stops to open toil's page first. toil can also run as an MCP server itself, and that way it took ${seconds('mcp')}.` },
+  { title: "It isn't always the cheapest", body: `AI providers charge less for text an AI reads a second time, so the bill doesn't follow the pile. The one-ticket question cost ${cents(jira.one.cli.cost)} with toil and ${cents(jira.one.vendor.cost)} with Jira's server. The comments question cost ${cents(jira.multi.cli.cost)} and ${cents(jira.multi.vendor.cost)}.` },
+  { title: "It doesn't make the AI smarter", body: 'Every way got every one of these questions right, every time. toil saves reading. It does not improve the answer.' },
+  { title: 'More tools narrow the gap', body: `With Jira, GitHub, Azure DevOps and a database all connected, the same question takes ${about(list.four.tokens)} tokens. Jira's own server, with only Jira to describe, takes ${about(list.vendor.tokens)}, which is close to a tie.` },
+  { title: "toil's own MCP server can beat its command", body: `On the one-ticket question it took ${about(jira.one.mcp.tokens)} tokens, and the command took ${about(jira.one.cli.tokens)}. On the other two the command took fewer.` },
+];
+
+const rows = [
+  { name: 'toil', key: 'cli' }, { name: 'toil, with four tools connected', key: 'four' },
+  { name: "toil's own MCP server", key: 'mcp' }, { name: "toil's own MCP server, every tool up front", key: 'mcpFull' },
+  { name: "Jira's own MCP server", key: 'vendor' }, { name: "Jira's own MCP server, every tool up front", key: 'vendorFull' },
+] as const;
+---
+
+<Layout title="The token test" description="The same Jira questions asked three ways: how much an AI reads with toil and with Jira's own MCP server, where toil doesn't win, and how the test was run.">
+  <PageHero eyebrow="<b>The token test</b>" title="How much does your AI <em>have to read?</em>" lead="We asked the same assistant the same Jira questions, three ways, and measured everything it read on the way to the answer.">
+    <Crumb steps={[{ label: 'About', href: '/about/' }, { label: 'The token test' }]} />
+  </PageHero>
+
+  <section class="section--tight" aria-labelledby="piles-title">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="piles-title">Ask Jira something.</h2>
+        <p>Each pile is what the AI read to answer you once, drawn as paper. Pick a question and watch it stack up.</p>
+      </div>
+      <TokenPiles size="full" />
+    </div>
+  </section>
+
+  <section class="section section--rule" aria-labelledby="why-title">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <h2 id="why-title">It starts again from page one, every step.</h2>
+        <p>An AI has no memory between steps. Before each one it re-reads its own instructions, your question and everything it has found so far. So whatever is handed to it at the start gets read again and again.</p>
+      </div>
+      <div class="walks">
+        {walks.map((w) => (
+          <div class="walk" data-reveal>
+            <h3>{w.name}</h3>
+            <ol>
+              {w.steps.map((s, n) => (
+                <li style={`--n: ${n}`}>
+                  <span class="walk__step">{n + 1}. {s}</span>
+                  <span class="walk__track"><span class="walk__bar" style={`width: ${(w.way.steps[n]! / longest) * 100}%`}><i class="own" style={`flex: ${test.base}`}></i><i style={`flex: ${w.way.steps[n]! - test.base}`}></i></span></span>
+                  <span class="walk__n">{about(w.way.steps[n]!)}</span>
+                </li>
+              ))}
+            </ol>
+            <p class="walk__total">{about(w.way.tokens)} tokens in all</p>
+          </div>
+        ))}
+      </div>
+      <p class="key-line"><span class="key key--own" aria-hidden="true"></span>The assistant's own instructions <span class="key key--tool" aria-hidden="true"></span>Everything else</p>
+    </div>
+  </section>
+
+  <section class="section section--rule" aria-labelledby="losses-title">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <h2 id="losses-title">Where toil doesn't win.</h2>
+      </div>
+      <ul class="losses">
+        {losses.map((l, n) => <li class="card" data-reveal style={`--d: ${n * 90}ms`}><h3>{l.title}</h3><p>{l.body}</p></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section--rule" aria-labelledby="dev-title">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <h2 id="dev-title">For developers: the exact commands and numbers.</h2>
+        <p>These are the commands the assistant wrote for itself. <code>--select</code> is what keeps an answer small: Jira sends back the whole ticket, and the AI sees only the fields it asked for.</p>
+      </div>
+      <dl class="cmds">
+        {questions.map((q) => <div><dt>{q.ask}</dt><dd><pre class="cmd" tabindex="0" role="region" aria-label={`The command for: ${q.ask}`}><code>{q.command}</code></pre></dd></div>)}
+      </dl>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Every way, in tokens for one question">
+        <table>
+          <caption>Input tokens for one question, all steps added up. The middle of three runs.</caption>
+          <thead><tr><th scope="col">Way</th>{ids.map((id) => <th scope="col">{questions.find((q) => q.id === id)!.short}</th>)}</tr></thead>
+          <tbody>{rows.map((r) => <tr class:list={[{ 'is-toil': r.key === 'cli' }]}><th scope="row">{r.name}</th>{ids.map((id) => <td>{jira[id][r.key].tokens.toLocaleString('en-US')}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--rule" aria-labelledby="how-title">
+    <div class="container how">
+      <div class="section-head" data-reveal>
+        <h2 id="how-title">How the test was run.</h2>
+      </div>
+      <ul class="how__list">
+        <li><b>The setup.</b> {test.model} in {test.app}, on {new Date(`${test.date}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}, against a Jira Cloud project of made-up tickets. Every toil connection was read-only, so toil's MCP server listed no tools that make changes; with changes allowed it lists more, and takes more. Jira is still marked <code>unit</code> on the Connect page: this test used two commands that read, and a level moves only when the whole integration has been checked.</li>
+        <li><b>The count.</b> Every input token of every step, tool descriptions and repeats included. {test.runs} fresh runs of each question each way. The chart shows the middle one. The counts varied little between runs, except for toil's own MCP server on the comments question, where one run took about a quarter more.</li>
+        <li><b>The paper.</b> A page is about 500 words, or {TOKENS_A_PAGE} tokens. The assistant's own instructions are about {about(test.base)} tokens a step, whatever it uses.</li>
+        <li><b>What it doesn't show.</b> One model, one app, a small project, and questions that only read. Yours will differ. The <a href={`${repoUrl}/blob/main/site/src/data/token-test.json`}>raw numbers</a> are in the repository.</li>
+      </ul>
+      <p class="how__go"><a class="btn btn--primary" href={url('/docs/install/')}>Install toil</a> <a class="btn btn--ghost" href={url('/connect/jira/')}>Connect Jira</a></p>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .key-line { margin-top: var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
+  .key { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; border-radius: 2px; vertical-align: -1px; }
+  .key--own { background: #3a434e; border: 1px solid #5d6976; }
+  .key--tool { margin-left: 0.9rem; background: var(--color-accent); }
+
+  .walks { display: grid; gap: var(--space-lg); }
+  .walk { min-width: 0; }
+  .walk h3, .losses h3 { font-family: var(--font-action); font-weight: 600; font-size: var(--text-lg); }
+  .walk ol { display: grid; gap: var(--space-2xs); margin-top: var(--space-xs); padding: 0; list-style: none; }
+  .walk li { display: grid; grid-template-columns: minmax(0, 1fr) 4.2rem; align-items: center; gap: 0.2rem var(--space-sm); }
+  .walk__step { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-muted); }
+  .walk__track { display: block; min-width: 0; }
+  .walk__bar { display: flex; gap: 2px; height: 1.5rem; border-radius: 0 4px 4px 0; overflow: hidden; }
+  .walk__bar i { display: block; min-width: 0; background: var(--color-accent); }
+  .walk__bar .own { background: #3a434e; }
+  .walk__n { font-family: var(--font-mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  .walk__total { margin-top: var(--space-2xs); font-weight: 600; }
+  @media (min-width: 760px) {
+    .walk li { grid-template-columns: 17rem minmax(0, 1fr) 4.2rem; }
+    .walk__step { grid-column: auto; }
+  }
+
+
+  .losses { display: grid; gap: var(--space-sm); padding: 0; list-style: none; }
+  .losses p { margin-top: var(--space-2xs); color: var(--color-muted); }
+  @media (min-width: 760px) { .losses { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .cmds { display: grid; gap: var(--space-md); margin-bottom: var(--space-lg); }
+  .cmds > div { min-width: 0; }
+  .cmds dt { font-weight: 600; }
+  .cmds dd { margin: var(--space-2xs) 0 0; }
+  .cmd { margin: 0; padding: 0.8rem 0.9rem; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-bg-deep); font-size: 0.8rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: var(--text-sm); }
+  caption { padding-bottom: var(--space-xs); text-align: left; color: var(--color-muted); }
+  th, td { padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--color-line); text-align: left; font-weight: 400; }
+  thead th { color: var(--color-muted); }
+  td, thead th:not(:first-child) { text-align: right; }
+  td { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .is-toil > * { background: var(--color-accent-soft); font-weight: 600; }
+
+  .how__list { display: grid; gap: var(--space-sm); max-width: var(--measure); padding: 0; list-style: none; color: var(--color-muted); }
+  .how__list b { color: var(--color-ink); }
+  .how__list a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
+  .how__go { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-lg); }
+
+  /* Each step's bar is read across, then the next begins, so the re-reading is seen. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.reveal-armed) .walk:not(.is-visible) .walk__bar { clip-path: inset(0 100% 0 0); }
+    :global(.reveal-armed) .walk.is-visible .walk__bar { animation: read-across 900ms linear both; animation-delay: calc(300ms + var(--n) * 950ms); }
+  }
+  @keyframes read-across { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+</style>

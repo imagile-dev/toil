@@ -22,8 +22,7 @@ import type { SupportedVersion } from '../../core/supported.js';
  *
  * Reads run read-only at the engine, or, where the engine has no read-only
  * mode (SQL Server, Teradata), in a transaction that is always rolled back. The one command that writes, `execute`,
- * goes through core's two-step gate: `writes: true` on the connection and
- * `--allow-write` on the call.
+ * goes through core's write gate: `writes: true` on the connection.
  */
 export const area = defineArea({
   name: 'db',
@@ -191,17 +190,17 @@ export const query = area.command({
 
 export const execute = area.command({
   path: ['db', 'execute'],
-  description: 'Run SQL that changes data, in one transaction (needs writes on and --allow-write)',
+  description: 'Run SQL that changes data, in one transaction (needs writes on for the connection)',
   toolDescription:
-    "Run one or more SQL statements that change data (INSERT, UPDATE, DELETE, DDL), in one transaction that commits only if every statement succeeds; leave out BEGIN, COMMIT and ROLLBACK. Returns { changes }: rows inserted, updated or deleted. The SQL is first checked against the engine's dialect, as db_query's is. Only for a change the user asked for; to read, use db_query.",
+    "Run one or more SQL statements that change data (INSERT, UPDATE, DELETE, DDL), in one transaction that commits only if every statement succeeds; leave out BEGIN, COMMIT and ROLLBACK. Returns { changes }: rows inserted, updated or deleted. The SQL is first checked against the engine's dialect, as db_query's is. To read, use db_query.",
   input: z.object({ sql: z.string().min(1).describe('SQL to run; several statements separated by semicolons run as one transaction'), lint: lintField, ...allowWriteField }),
   writes: true,
   auditInput: { sql: 'hash' },
   args: [{ name: 'sql', field: 'sql', description: 'SQL to run, quoted' }],
   options: [lintOption],
   examples: [
-    { sql: "UPDATE people SET active = 1 WHERE name = 'Ada'", allowWrite: true },
-    { sql: "UPDATE people SET active = 1 WHERE name = 'Ada'", lint: false, allowWrite: true },
+    { sql: "UPDATE people SET active = 1 WHERE name = 'Ada'" },
+    { sql: "UPDATE people SET active = 1 WHERE name = 'Ada'", lint: false },
   ],
   run: async (input, ctx) => {
     preflight(ctx, input.sql, 'execute', input.lint);

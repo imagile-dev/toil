@@ -61,7 +61,7 @@ export const renameThing = demoArea.command({
   writes: true,
   args: [{ name: 'id', field: 'id', description: 'Thing id' }],
   options: [{ flags: '--name <name>', field: 'name', description: 'New name' }],
-  examples: [{ id: 'THING-1', name: 'Renamed', allowWrite: true }],
+  examples: [{ id: 'THING-1', name: 'Renamed' }],
   run: async (input, ctx) => {
     const res = await ctx.fetch(new URL(`/api/things/${encodeURIComponent(input.id)}`, ctx.connection.baseUrl), {
       method: 'PUT',
@@ -81,7 +81,7 @@ export const deleteThing = demoArea.command({
   writes: true,
   mcp: false,
   args: [{ name: 'id', field: 'id', description: 'Thing id' }],
-  examples: [{ id: 'THING-1', allowWrite: true }],
+  examples: [{ id: 'THING-1' }],
   run: async (input, ctx) => {
     await ctx.fetch(new URL(`/api/things/${encodeURIComponent(input.id)}`, ctx.connection.baseUrl), { method: 'DELETE', headers: auth(ctx.connection.token) });
     return { deleted: input.id };

@@ -92,7 +92,7 @@ describe('a request path with a "." or ".." segment', () => {
     description: 'test',
     input: z.object({ id: z.string(), allowWrite: z.boolean().optional() }),
     writes: true,
-    examples: [{ id: '1', allowWrite: true }],
+    examples: [{ id: '1' }],
     run: (input, ctx) => apiRequest(vault, ctx, `api/items/${encodeURIComponent(input.id)}/delete`, { method: 'POST' }),
   });
   const raw = vault.command({
@@ -100,7 +100,7 @@ describe('a request path with a "." or ".." segment', () => {
     description: 'test',
     input: z.object({ id: z.string(), allowWrite: z.boolean().optional() }),
     writes: true,
-    examples: [{ id: '1', allowWrite: true }],
+    examples: [{ id: '1' }],
     run: (input, ctx) => apiRequest(vault, ctx, `api/items/${input.id}/delete`, { method: 'POST' }),
   });
   const config = { vault: { ...vaultConfig.vault, writes: true } };
@@ -110,7 +110,7 @@ describe('a request path with a "." or ".." segment', () => {
       const { context, http } = testContext({ config, routes: vaultRoutes });
       // encodeURIComponent leaves dots alone, so `..` reaches the path as it is; `%2e` arrives encoded once more, so build that one by hand.
       const run = id.includes('%') ? raw : del;
-      const envelope = await execute(run, { id, allowWrite: true }, context);
+      const envelope = await execute(run, { id }, context);
       expect(envelope.error, id).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining(`"${id}" as a segment`) });
       expect(http.calls, id).toHaveLength(0);
     }
@@ -118,7 +118,7 @@ describe('a request path with a "." or ".." segment', () => {
 
   it('leaves a dot inside a segment alone', async () => {
     const { context, http } = testContext({ config, routes: [...vaultRoutes, { method: 'POST', path: /^\/api\/items\/[^/]+\/delete$/, respond: { json: {} } }] });
-    for (const id of ['v1.2', '.hidden', '...', 'a..b']) expect((await execute(del, { id, allowWrite: true }, context)).ok, id).toBe(true);
+    for (const id of ['v1.2', '.hidden', '...', 'a..b']) expect((await execute(del, { id }, context)).ok, id).toBe(true);
     expect(http.calls.filter((c) => c.url.includes('/api/')).map((c) => new URL(c.url).pathname)).toEqual(['/api/items/v1.2/delete', '/api/items/.hidden/delete', '/api/items/.../delete', '/api/items/a..b/delete']);
   });
 });

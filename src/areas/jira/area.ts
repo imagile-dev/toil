@@ -133,5 +133,5 @@ export const jiraSupported: SupportedVersion = {
   product: 'Jira Data Center',
   minimum: '8.14',
   api: 'REST API 2 and Agile REST API 1.0',
-  note: 'toil authenticates to Data Center with a personal access token, which Jira Data Center added in 8.14. No release has been verified yet. Jira Cloud (a connection with deployment cloud) is always current: toil calls REST API 3 (/rest/api/3, with the enhanced JQL search at /rest/api/3/search/jql) and the Agile REST API 1.0, with an Atlassian account email and API token sent as Basic auth. Nothing has been run against a live Cloud site yet.',
+  note: 'toil authenticates to Data Center with a personal access token, which Jira Data Center added in 8.14. No release has been verified yet. Jira Cloud (a connection with deployment cloud) is always current: toil calls REST API 3 (/rest/api/3, with the enhanced JQL search at /rest/api/3/search/jql) and the Agile REST API 1.0, with an Atlassian account email and API token sent as Basic auth. A few read commands have been run against a live Cloud site; the rest has not yet.',
 };

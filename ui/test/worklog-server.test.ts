@@ -218,7 +218,7 @@ describe('agent runs', () => {
   });
 
   it("say a proposal was applied only when toil's audit log has the same write on the same item, after the run", async () => {
-    const entry = (over: Record<string, unknown>) => ({ time: '2026-10-12T07:30:00.000Z', via: 'cli', command: 'jira issue transition', writes: true, outcome: 'ok', input: { key: 'PAY-1', intent: 'done', allowWrite: true }, ...over });
+    const entry = (over: Record<string, unknown>) => ({ time: '2026-10-12T07:30:00.000Z', via: 'cli', command: 'jira issue transition', writes: true, outcome: 'ok', input: { key: 'PAY-1', intent: 'done' }, ...over });
     const cases: Array<[unknown[], string]> = [
       [[entry({})], "applied: toil's audit log has the write at 12 Oct 2026 07:30 UTC (cli)"],
       [[entry({ input: { key: 'PAY-2' } })], 'not applied'],
@@ -239,7 +239,7 @@ describe('agent runs', () => {
   it('match a create, which has no id to act on, by every field the proposal named', async () => {
     const create = run({ proposals: [{ id: 'p2', title: 'Split PAY-1', item: 'jira:PAY-1', command: 'jira issue create', input: { project: 'PAY', summary: 'Split part 2', type: 'Story' } }] });
     const entry = (input: unknown) => ({ time: '2026-10-12T07:30:00.000Z', via: 'cli', command: 'jira issue create', writes: true, outcome: 'ok', input });
-    for (const [input, text] of [[{ project: 'PAY', summary: 'Something else', type: 'Story' }, 'not applied'], [{ project: 'PAY', summary: 'Split part 2', type: 'Story', allowWrite: true }, 'applied: ']] as const) {
+    for (const [input, text] of [[{ project: 'PAY', summary: 'Something else', type: 'Story' }, 'not applied'], [{ project: 'PAY', summary: 'Split part 2', type: 'Story' }, 'applied: ']] as const) {
       const { cache, worklog } = await setup({ audit: () => ok('audit list', [entry(input)]) });
       cache.saveToilProject(save(T));
       await worklog.recordRun(create);
@@ -257,7 +257,7 @@ describe('agent runs', () => {
 
   it('match an id the proposal gives as text against the number the CLI typed', async () => {
     const comment = run({ proposals: [{ id: 'p4', title: 'Comment on #7', item: 'github:imagile/payments-web#7', command: 'github pr comment', input: { number: '7', body: 'Looks done.' } }] });
-    const { cache, worklog } = await setup({ audit: () => ok('audit list', [{ time: '2026-10-12T07:30:00.000Z', via: 'cli', command: 'github pr comment', writes: true, outcome: 'ok', input: { number: 7, body: 'Looks done.', allowWrite: true } }]) });
+    const { cache, worklog } = await setup({ audit: () => ok('audit list', [{ time: '2026-10-12T07:30:00.000Z', via: 'cli', command: 'github pr comment', writes: true, outcome: 'ok', input: { number: 7, body: 'Looks done.' } }]) });
     cache.saveToilProject(save(T));
     await worklog.recordRun(comment);
     expect((await worklog.day('card-payments', '2026-10-12')).markdown).toContain("Comment on #7 (`toil github pr comment`), applied: toil's audit log has the write at 12 Oct 2026 07:30 UTC (cli)");

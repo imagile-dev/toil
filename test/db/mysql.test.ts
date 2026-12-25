@@ -216,7 +216,7 @@ for (const target of targets.filter((t) => t.engine === 'mysql')) {
       expect(await scalar('SELECT COUNT(*) FROM teams')).toBe(2);
     });
 
-    // Known limit, documented in skills/toil/db.md: a stored procedure that
+    // Known limit, documented in skills/toil/db/mysql.md: a stored procedure that
     // commits and turns read-write itself still writes when a read CALLs it.
     // Refusing CALL would refuse every reporting procedure, so the fix is an
     // account without EXECUTE on such a procedure.
@@ -232,7 +232,7 @@ for (const target of targets.filter((t) => t.engine === 'mysql')) {
 
     it('refuses LOCK TABLES and SET autocommit in a script before running any of it', async () => {
       for (const sql of ['UPDATE people SET active = 0 WHERE id = 1; LOCK TABLES people WRITE', 'UPDATE people SET active = 0 WHERE id = 1; SET autocommit = 1']) {
-        expect((await run(executeCmd, { sql, allowWrite: true }, writable())).error?.code, sql).toBe('INVALID_INPUT');
+        expect((await run(executeCmd, { sql }, writable())).error?.code, sql).toBe('INVALID_INPUT');
       }
       expect(await scalar('SELECT active FROM people WHERE id = 1')).toBe(1);
     });
@@ -245,7 +245,7 @@ for (const target of targets.filter((t) => t.engine === 'mysql')) {
       setTimeout(() => controller.abort(), 300);
       const { context } = testContext({ config: { db: writable() } });
       const sql = 'UPDATE people SET active = 0 WHERE id = 1; SELECT SLEEP(3); UPDATE people SET active = 0 WHERE id = 2';
-      const envelope = await execute(executeCmd, { sql, allowWrite: true }, { ...context, signal: controller.signal });
+      const envelope = await execute(executeCmd, { sql }, { ...context, signal: controller.signal });
       expect(envelope.error?.code).toBe('CANCELLED');
       await expect.poll(db.running!, { timeout: 5000 }).toBe(0);
       // Long enough for the rest of the script and a COMMIT to have landed, had they been sent.

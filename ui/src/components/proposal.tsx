@@ -56,7 +56,7 @@ export function ProposalCard({ proposal, onDismiss, kind = 'Proposed change, not
   const shell = useShell();
   const { line, reason, mcp } = commandLine(proposal, shell);
   const hint = proposal.hint ? { text: proposal.hint.text, ...readLine(proposal.hint, shell) } : null;
-  // A second write, run after the first has worked: its own line, with its own --allow-write.
+  // A second write, run after the first has worked: its own line.
   const then = proposal.then ? { text: proposal.then.text, ...commandLine(proposal.then, shell) } : null;
   // The toggle stays even when this shell can't carry a value, so the card can switch to one that can.
   const showShells = Boolean(proposal.command || proposal.hint || proposal.then);

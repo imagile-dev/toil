@@ -12,7 +12,14 @@ export type Load = 'none' | 'request' | 'answer';
 
 /** The wire in his own lengths, measured from the middle of the badge: where he stands each side, and half the badge. With `away` he is
  * near you on the asking side and that much smaller out on the other, so a big runner fits where there is only room for one. */
-export interface Track { ask: number; reach: number; badge: number; away?: number }
+export interface Track {
+  ask: number;
+  reach: number;
+  badge: number;
+  away?: number;
+  /** A level floor with nothing in the middle: he stays one size, and walks at this many of his lengths a second. */
+  pace?: number;
+}
 
 /** A value on a spring: where it is and how fast it is going. The springs are what give him weight. */
 type Spring = [at: number, speed: number];
@@ -42,6 +49,10 @@ export interface Walker {
   tag: Spring;
   load: Load;
   open: boolean;
+  /** How far his hand is up, how long he will go on waving, and where he is in the wave, both in seconds. */
+  hand: Spring;
+  waving: number;
+  wag: number;
   /** Seconds since he last had anything to do. */
   still: number;
 }
@@ -70,12 +81,13 @@ function pull(s: Spring, to: number, stiff: number, damp: number, dt: number): v
 export function newWalker(track: Track): Walker {
   return {
     x: track.ask, v: 0, to: null, wind: 0, phase: 0, gait: 0, face: [1, 0], lean: [0, 0], tall: [1, 0], hop: 0, hopSpeed: 0,
-    parcel: [0, 0], sway: [0, 0], lid: [0, 0], tag: [0, 0], load: 'none', open: false, still: 0,
+    parcel: [0, 0], sway: [0, 0], lid: [0, 0], tag: [0, 0], load: 'none', open: false, hand: [0, 0], waving: 0, wag: 0, still: 0,
   };
 }
 
 /** How far out from behind the badge he is at `x`: 0 while he is behind it or about to be, 1 on the open wire. */
 export function out(x: number, track: Track): number {
+  if (track.pace) return 1;
   const leg = Math.min(-track.ask, track.reach);
   const gone = track.away ? leg * .52 : track.badge + .5;
   const room = track.away ? leg * .44 : Math.max(.6, leg - .3 - gone);
@@ -83,10 +95,11 @@ export function out(x: number, track: Track): number {
 }
 
 /** How big he is at `x`, from FAR behind the badge to full size on the open wire, or to `away` on the far side. */
-export const depth = (x: number, track: Track): number => FAR + ((x > 0 ? track.away ?? 1 : 1) - FAR) * out(x, track);
+export const depth = (x: number, track: Track): number => track.pace ? 1 : FAR + ((x > 0 ? track.away ?? 1 : 1) - FAR) * out(x, track);
 
 /** Top speed for this wire: a leg takes about 900 ms, however long the wire is, and the whole wire a little less than two. */
 function top(track: Track, far: number): number {
+  if (track.pace) return track.pace;
   const leg = Math.max(-track.ask, track.reach);
   return clamp(leg / .7, 2.4, 9) * (1 + .5 * ease((far - leg * .6) / leg));
 }
@@ -100,6 +113,7 @@ export function send(w: Walker, track: Track, side: Side): void {
   if (w.to === side || (w.to === null && isAt(w, track, side))) return;
   if (w.to === null) w.wind = WIND;
   w.to = side;
+  w.waving = 0;
   w.open = false;
   w.still = 0;
 }
@@ -109,6 +123,13 @@ export function jump(w: Walker, height = .22): void {
   w.hopSpeed = Math.sqrt(2 * GRAVITY * height);
   w.hop = 1e-4;
   w.tall[1] += 1.4;
+  w.still = 0;
+}
+
+/** He turns to you and waves for this many seconds. A walk that starts meanwhile ends it. */
+export function wave(w: Walker, seconds = 1.7): void {
+  w.waving = seconds;
+  w.wag = 0;
   w.still = 0;
 }
 
@@ -166,7 +187,13 @@ function step(w: Walker, track: Track, dt: number): void {
   w.gait += (clamp(speed * 1.25, 0, 1) - w.gait) * Math.min(1, dt * (w.to ? 16 : 11));
   w.phase = (w.phase + (Math.abs(w.v) / STRIDE / depth(w.x, track)) * TAU * dt * .8) % TAU;
   // He looks where he is going, and once there, back along the wire, turned to you.
-  pull(w.face, going || (w.x < 0 ? .72 : -.72), going ? 17 : 11, going ? .78 : .7, dt);
+  if (w.waving > 0) {
+    w.waving -= dt;
+    w.wag += dt;
+    w.still = 0;
+  }
+  pull(w.hand, w.waving > 0 ? 1 : 0, 13, .62, dt);
+  pull(w.face, going || (w.waving > 0 ? .12 : w.x < 0 ? .72 : -.72), going ? 17 : 11, going ? .78 : .7, dt);
   // Into the start, back against the stop, and through upright once before he settles. The crouch leans the other way first.
   pull(w.lean, w.wind > 0 ? going * .16 : -(w.v / top(track, 0)) * .1 - pushed * (pushed * w.v < 0 ? .26 : .17), 19, .42, dt);
   pull(w.tall, w.wind > 0 ? .86 : 1, 26, .4, dt);
@@ -187,9 +214,9 @@ function step(w: Walker, track: Track, dt: number): void {
 
 /** True once nothing about him is moving, so the page can stop drawing him. */
 export function settled(w: Walker): boolean {
-  if (w.to || w.hop > 0 || w.gait > .01 || w.still < .3) return false;
+  if (w.to || w.waving > 0 || w.hop > 0 || w.gait > .01 || w.still < .3) return false;
   const quiet = (s: Spring, to: number) => Math.abs(s[0] - to) < .01 && Math.abs(s[1]) < .05;
-  return quiet(w.lean, 0) && quiet(w.tall, 1) && quiet(w.sway, 0) && quiet(w.face, w.x < 0 ? .72 : -.72) && Math.abs(w.lid[1]) < .03 && Math.abs(w.parcel[1]) < .03 && Math.abs(w.tag[1]) < .03;
+  return quiet(w.hand, 0) && quiet(w.lean, 0) && quiet(w.tall, 1) && quiet(w.sway, 0) && quiet(w.face, w.x < 0 ? .72 : -.72) && Math.abs(w.lid[1]) < .03 && Math.abs(w.parcel[1]) < .03 && Math.abs(w.tag[1]) < .03;
 }
 
 /** How the runner was built, read off the model (engine.ts, `built`), so a change to the art never puts his feet in the air. */
@@ -208,6 +235,9 @@ const SIDE_ON = 64 * TAU / 360;
 const REACH = .82;
 /** From holding out in front to hanging at his side. */
 const DOWN = 1.2;
+/** And up beside his hat, and how far out to the side, for a wave. */
+const UP = -1.65;
+const OUT = -.62;
 
 /** How his parts sit at this moment, for the engine. */
 export function posture(w: Walker, b: Build): Record<string, Nudge> {
@@ -226,16 +256,21 @@ export function posture(w: Walker, b: Build): Record<string, Nudge> {
   const ry = w.face[0] * SIDE_ON;
   // The lean is along the wire whichever way he faces: some of it from his feet, most of it from the hips.
   const bend = w.lean[0] * .75;
+  // One hand up beside the hat, going from side to side, whatever the other is holding.
+  const up = Math.max(0, w.hand[0]);
+  const wag = Math.sin(w.wag * 13) * up;
   const arm = (1 - free) * (w.sway[0] * .4 + knock * .05);
   return {
     hero: { ry: ry - b.face, rz: w.lean[0] * .4, y: hips * (1 - Math.max(0, 1 - w.tall[0])) + w.hop, high: w.tall[0] + g * .03 * Math.cos(w.phase * 2 + .5) },
     body: { rx: -bend * Math.sin(ry), rz: bend * Math.cos(ry) },
+    // He is pleased to see you, which closes his eyes a little.
+    eyes: { high: 1 - .45 * Math.min(1, up) },
     // The hat is a size too big and always a moment behind him.
     hat: { y: Math.max(0, (1 - w.tall[0]) * .3 + knock * .018), rx: clamp(w.sway[0] * .22 + knock * .03, -.12, .12) },
     legL: { rx: left - b.legL },
     legR: { rx: right - b.legR },
     armL: { rx: free * (DOWN + s * .95 * g) + arm, ry: free * .25 },
-    armR: { rx: free * (DOWN - s * .95 * g) + arm, ry: free * -.25 },
+    armR: { rx: (free * (DOWN - s * .95 * g) + arm) * (1 - up) + UP * up, ry: free * -.25 * (1 - up) + OUT * up + .3 * wag, rz: -.8 * up },
     parcel: { size, rx: w.sway[0] * .7 + knock * .05, y: knock * .035 + (1 - Math.min(1, size)) * .12, z: (1 - Math.min(1, size)) * -.1 },
     lid: { rz: -1.95 * w.lid[0] },
     goods: { y: .42 * Math.max(0, w.lid[0]) },

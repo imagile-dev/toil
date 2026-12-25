@@ -31,8 +31,8 @@ export const workCategorizeCommand = adoArea.command({
   timeLimitMs: CATEGORIZE_TIME_LIMIT_MS,
   options: categorizeOptions,
   examples: [
-    { collection: 'DefaultCollection', inputFile: 'categorize-plan.json', allowWrite: true },
-    { collection: 'DefaultCollection', organization: 'DefaultCollection', project: 'Imagile', repo: 'imagile-api', inputFile: 'categorize-plan.json', allowWrite: true },
+    { collection: 'DefaultCollection', inputFile: 'categorize-plan.json' },
+    { collection: 'DefaultCollection', organization: 'DefaultCollection', project: 'Imagile', repo: 'imagile-api', inputFile: 'categorize-plan.json' },
   ],
   run: (input, ctx) => categorize(ctx, input, wire(ctx)),
 });

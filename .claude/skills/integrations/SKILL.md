@@ -25,12 +25,22 @@ No hardcoded vendor base URLs; every host is user-supplied.
 Confirm the Authentication Bar first. Then, in one change: `src/areas/<area>/` with
 its `defineArea` (connection schema, secrets, CI fallbacks), its commands and its
 `supported` export, a `test/fixtures/<area>.fixture.ts`, `config init`/`check`/`test`
-entries (once the `config` commands exist), `skills/toil/<area>.md`, its board entry
+entries (once the `config` commands exist), its skill pages (`skills/toil/<area>.md` and `skills/toil/<area>/`, below), its board entry
 `site/src/data/integrations/<area>.json`, and `docs/divergences/<area>.json` if it
 diverges. Every one of those files is the area's own; no integration edits a shared list.
 `test/skills.test.ts` fails when a registered area has no skill file, the file has no
 frontmatter, or it misses a command, a connection key's env var or the supported
 versions.
+
+**Its skill pages are a short one and the detail.** `skills/toil/<area>.md` is what an agent
+reads first, and all it reads for a common question: a sentence, four to six examples it can
+copy, each with the `--select` that keeps the answer small, and the few tips that save a
+second call. It stays under 3.5 KB. Everything else goes in `skills/toil/<area>/`, a page per
+kind of work (`setup.md`, `read.md`, `write.md`), or one `reference.md` for a small area, each
+with a one-line `description`. Run `node scripts/skill-layout.mjs <area>` to write the command
+list and the table of pages at the foot of the short one. `test/skill-layout.test.ts` runs every
+example against the area's fixture. The website shows the set as one page, so no two pages of
+an area share a level-two heading.
 
 ### Building an area, step by step
 
@@ -190,9 +200,9 @@ versions.
 - **Raw API passthrough** (`<area> api`): an HTTP area adds
   `apiCommand(area, { service, examplePath, examples })` from
   `src/core/passthrough.ts` to its `commands`. Give it a read example, one with a
-  `query`, and a write with `bodyFile`, `contentType` and `allowWrite: true`; the
+  `query`, and a write with `bodyFile` and `contentType`; the
   fixture answers each, and the parity suite proves the write gate. Copy the **Any
-  endpoint** section of `skills/toil/jira.md` into the area's skill file, with its
+  endpoint** section of `skills/toil/jira/read.md` into the area's skill file, with its
   own paths. Don't add one to an area that isn't HTTP (`db`, `git`).
 - **A command the contract records answering with the service unconfigured** (`git current-pr`
   answering that Bitbucket isn't set up) sets `connectionOptional: true`. When the

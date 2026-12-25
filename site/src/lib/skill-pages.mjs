@@ -59,6 +59,29 @@ export function workflowFiles() {
   return skillFiles.filter((f) => f.file.startsWith('workflows/') && f.file !== 'workflows/README.md');
 }
 
+/**
+ * An integration's detail pages, in the order its short page's table names
+ * them: `jira/setup.md`, `jira/read.md`. A page the table leaves out fails the
+ * build, since nobody, person or agent, would find it.
+ */
+function detailFiles(area) {
+  const listed = [...readFileSync(join(skillDir, `${area}.md`), 'utf8').matchAll(/^\| `([a-z0-9-]+\/[a-z0-9-]+\.md)` \|/gm)].map((m) => m[1]);
+  const present = readdirSync(join(skillDir, area)).filter((f) => f.endsWith('.md')).map((f) => `${area}/${f}`);
+  const lost = present.filter((f) => !listed.includes(f));
+  if (lost.length) throw new Error(`skills/toil/${area}.md's table doesn't name ${lost.join(', ')}. Run node scripts/skill-layout.mjs ${area}.`);
+  return listed;
+}
+
+/** The first level-two heading outside a code fence, as the id Astro gives it. */
+function firstSection(text) {
+  let fenced = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith('```')) fenced = !fenced;
+    else if (!fenced && line.startsWith('## ')) return line.slice(3).trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/ /g, '-');
+  }
+  return undefined;
+}
+
 /** `key: value` frontmatter lines. */
 function frontmatterOf(text) {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text);
@@ -80,11 +103,19 @@ function firstHeading(text) {
   return undefined;
 }
 
+const allFiles = markdownFiles('');
+
+/** Whether a file is an integration's detail page: `jira/write.md`, beside a `jira.md`. */
+const isDetail = (file) => file.includes('/') && allFiles.includes(`${file.split('/')[0]}.md`);
+
 /**
- * Every file in the skill: its page, its frontmatter, and its title (the first
- * heading, without the `(\`area\`)` the agent-facing copy carries).
+ * Every file in the skill with a page of its own: that page, its frontmatter,
+ * and its title (the first heading, without the `(\`area\`)` the agent-facing
+ * copy carries). An integration is one page here, however many files an agent
+ * opens: `details` are the files it shows after the short one.
  */
-export const skillFiles = markdownFiles('')
+export const skillFiles = allFiles
+  .filter((file) => !isDetail(file))
   .sort()
   .map((file) => {
     const text = readFileSync(join(skillDir, file), 'utf8');
@@ -92,12 +123,18 @@ export const skillFiles = markdownFiles('')
     const heading = firstHeading(text) ?? file;
     const title = heading.replace(/\s*\(`[^`]+`\)\s*$/, '').replace(/`/g, '');
     const path = OWN_PAGES[file] ?? workflowPath(file) ?? (meta.area ? `/connect/${meta.area}/` : undefined);
-    return { file, area: meta.area, description: meta.description ?? '', title, path };
+    const details = meta.area && existsSync(join(skillDir, meta.area)) ? detailFiles(meta.area) : [];
+    return { file, area: meta.area, description: meta.description ?? '', title, path, details };
   });
+
+/** Where each detail page starts on its integration's page: `jira/write.md` → `/connect/jira/#write-commands`. */
+const detailPaths = new Map(
+  skillFiles.flatMap((f) => f.details.map((d) => [d, `${f.path}#${firstSection(readFileSync(join(skillDir, d), 'utf8'))}`])),
+);
 
 /** The site path of a skill file's page, or undefined when it has none. */
 export function pagePath(file) {
-  return skillFiles.find((f) => f.file === file)?.path;
+  return skillFiles.find((f) => f.file === file)?.path ?? detailPaths.get(file);
 }
 
 /** The areas whose file is an integration page: every area file without a page of its own. */
@@ -173,6 +210,10 @@ export function remarkSkillLinks({ base }) {
     });
     if (uiDoc) return;
     const walk = (node) => {
+      // A detail page's link to a section of the page beside it (`setup.md#connections-without-tls`): the site shows
+      // the set as one page, so there it is a link within it.
+      const beside = node.type === 'link' ? /^[a-z0-9-]+\.md(#[a-z0-9-]+)$/.exec(node.url)?.[1] : undefined;
+      if (beside) node.url = beside;
       if (!node.children || node.type === 'link') return;
       node.children = node.children.map((child) => {
         const path = child.type === 'inlineCode' ? pagePath(child.value) : undefined;

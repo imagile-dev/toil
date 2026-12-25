@@ -192,10 +192,24 @@ describe('settings', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ command: 'connections add', input: { name: 'corp-jira-2', area: 'jira' }, answers: { secrets: { apiToken: 'fake-pat-abc12345' } } });
     const answers = (sent[0]!.answers as { answers: Record<string, string> }).answers;
-    expect(answers).toMatchObject({ confirm: 'y', 'setting:deployment': 'server', 'setting:baseUrl': 'https://jira.imagile.dev', 'setting:project': '', 'setting:email': '' });
+    expect(answers).toMatchObject({ writes: 'y', confirm: 'y', 'setting:deployment': 'server', 'setting:baseUrl': 'https://jira.imagile.dev', 'setting:project': '', 'setting:email': '' });
     // The form starts over, so the deployment must be chosen again and no secret box is left holding anything.
     expect(within(form).queryByLabelText(/^API token/)).toBeNull();
     expect(document.body.textContent).not.toContain('fake-pat-abc12345');
+  });
+
+  it('asks toil for a read-only connection when the person says no to changes', async () => {
+    const { config, sent } = recording();
+    await open('#/settings/connections', { config });
+    const form = await addConnectionForm();
+    await pickTool(form, 'Jira', 'corp-jira-2');
+    await userEvent.click(within(form).getByRole('radio', { name: 'Data Center' }));
+    await userEvent.type(within(form).getByRole('textbox', { name: /^Address/ }), 'https://jira.imagile.dev');
+    await userEvent.type(within(form).getByLabelText(/^API token/), 'fake-pat-abc12345');
+    await userEvent.click(within(form).getByRole('radio', { name: 'No, read only' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect((sent[0]!.answers as { answers: Record<string, string> }).answers).toMatchObject({ writes: 'n', confirm: 'y' });
   });
 
   it('says a connection it just added allows changes, each waiting for a press, and makes it read only in one press with nothing typed (#697)', async () => {
@@ -217,12 +231,13 @@ describe('settings', () => {
     await open('#/settings/connections', { config });
     const form = await addConnectionForm();
     // Before Save, the form says what the connection will be allowed to do, and how to stop it.
-    expect(form.textContent).toContain('Changes to the tool are allowed once the link is saved, each on your press; the switch on its card turns them off.');
+    expect(form.textContent).toContain('You choose whether Toil can make changes to the tool, and can switch it later on its card.');
     await pickTool(form, 'OpenShift', 'ocp-lab');
+    expect((within(form).getByRole('radio', { name: 'Yes, allow changes' }) as HTMLInputElement).getAttribute('aria-checked') ?? String((within(form).getByRole('radio', { name: 'Yes, allow changes' }) as HTMLInputElement).checked)).toBe('true');
     await userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
     const added = await waitFor(() => document.querySelector('[data-conn-added="ocp-lab"]') as HTMLElement);
     expect(added.textContent).toMatch(/ocp-lab was added\./);
-    expect(added.textContent).toMatch(/Changes are allowed through this link\. Every change still waits for your press\./);
+    expect(added.textContent).toMatch(/Changes are allowed through this link\. In Toil UI, every change still waits for your press\./);
     expect(sent).toEqual([]);
     await userEvent.click(within(added).getByRole('button', { name: 'Make read only' }));
     await waitFor(() => expect(added.querySelector('[data-writes-switch]')!.getAttribute('data-writes')).toBe('off'));

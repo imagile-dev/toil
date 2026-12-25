@@ -11,8 +11,7 @@
       "--project <key>",
       "--ws <slug>",
       "--repo <slug>",
-      "--public",
-      "--allow-write"
+      "--public"
     ]
   },
   {
@@ -66,8 +65,7 @@
       "--ws <slug>",
       "--repo <slug>",
       "--close-source-branch",
-      "--draft",
-      "--allow-write"
+      "--draft"
     ]
   },
   {
@@ -85,8 +83,7 @@
       "--reviewers <users>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -103,8 +100,7 @@
       "--project <key>",
       "--ws <slug>",
       "--repo <slug>",
-      "--target <branch>",
-      "--allow-write"
+      "--target <branch>"
     ]
   },
   {
@@ -120,8 +116,7 @@
       "--project <key>",
       "--ws <slug>",
       "--repo <slug>",
-      "--message <text>",
-      "--allow-write"
+      "--message <text>"
     ]
   },
   {
@@ -134,8 +129,7 @@
       "<id>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -180,8 +174,7 @@
       "--body <text>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -198,8 +191,7 @@
       "--line-type <type>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -214,8 +206,7 @@
       "--body <text>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -230,8 +221,7 @@
       "--comment-version <n>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -246,8 +236,7 @@
       "--comment-version <n>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -289,8 +278,7 @@
       "<id>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -303,8 +291,7 @@
       "<id>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -317,8 +304,7 @@
       "<id>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ],
     "aliases": [
       "bitbucket pr request-changes"
@@ -360,8 +346,7 @@
       "--user <username>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -455,8 +440,7 @@
       "--commit <sha>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -486,8 +470,7 @@
       "--message <text>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   },
   {
@@ -616,8 +599,7 @@
       "--content-type <type>",
       "--project <key>",
       "--ws <slug>",
-      "--repo <slug>",
-      "--allow-write"
+      "--repo <slug>"
     ]
   }
 ]

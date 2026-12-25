@@ -165,7 +165,7 @@ export class BoardService implements BoardBackend {
     if (row.writes !== true) return this.writesOff(connection);
 
     const command = family === 'jira' ? `${area} issue transition` : `${area} work-item transition`;
-    const plain = family === 'jira' ? { toilProject, key, to: MOVE_INTENT[to], allowWrite: true } : { toilProject, id: Number(key), to: MOVE_INTENT[to], allowWrite: true };
+    const plain = family === 'jira' ? { toilProject, key, to: MOVE_INTENT[to] } : { toilProject, id: Number(key), to: MOVE_INTENT[to] };
     // Refused by toil, with nothing sent, if the item changed after the copy the page showed (#667).
     const input = withPrecondition(this.o.takes ?? (() => false), command, plain, options.basedOn);
     const reread = () => (family === 'jira' ? this.call(`${area} issue get`, { toilProject, key }, { signal }) : this.call(`${area} work-item get`, { toilProject, id: Number(key) }, { signal }));
@@ -265,14 +265,14 @@ export class BoardService implements BoardBackend {
     if (!writesOn) return this.writesOff(connection);
     if (this.unbased(plan.reopen ? 'github issue reopen' : plan.command, options)) return this.changed(key, 'GitHub', read, true);
     if (plan.reopen) {
-      const reopened = await this.call('github issue reopen', { ...withPrecondition(takes, 'github issue reopen', plan.reopen, options.basedOn), allowWrite: true }, { write: true, signal });
+      const reopened = await this.call('github issue reopen', withPrecondition(takes, 'github issue reopen', plan.reopen, options.basedOn), { write: true, signal });
       if (!reopened.ok && reopened.error.code === 'CHANGED_SINCE_READ') return this.changed(key, 'GitHub', await reread());
       if (!reopened.ok) throw new BoardRefusal(`${key} was not reopened, so it was not moved: ${reopened.error.message}`, `${reopened.error.fix ?? 'Check GitHub before trying again.'} Nothing was changed.`.trim(), reopened.error.code === 'WRITE_DISABLED' ? 403 : 502);
-      const moved = await this.call(plan.command, { ...plan.input, allowWrite: true }, { write: true, signal });
+      const moved = await this.call(plan.command, plan.input, { write: true, signal });
       if (moved.ok) return { status: 'applied', transition: null, toStatus: plan.toStatus, reopened: true, ...(await this.updatedAfter(options, reread)) };
       throw new BoardRefusal(`${key} was reopened, but its Status was not set to ${plan.toStatus}: ${moved.error.message}`, `${moved.error.fix ?? ''} The issue is open again and its Status is unchanged, so drop the card on the column again, or set it with toil github project status.`.trim(), moved.error.code === 'WRITE_DISABLED' ? 403 : 502);
     }
-    const done = await this.call(plan.command, { ...withPrecondition(takes, plan.command, plan.input, options.basedOn), allowWrite: true }, { write: true, signal });
+    const done = await this.call(plan.command, withPrecondition(takes, plan.command, plan.input, options.basedOn), { write: true, signal });
     if (done.ok) return { status: 'applied', transition: null, toStatus: plan.toStatus, ...(plan.mayClose ? { mayClose: true as const } : {}), ...(await this.updatedAfter(options, reread)) };
     if (done.error.code === 'CHANGED_SINCE_READ') return this.changed(key, 'GitHub', await reread());
     // As above: toil refused before anything was sent, and says what to pass instead.
@@ -391,11 +391,11 @@ export class BoardService implements BoardBackend {
     if (!writesOn) return { ...base, add, detail: `Changes to ${connection} are switched off, so toil can't add it for you. Turn them on under Settings, Connections, or run the commands yourself.` };
     if (options.addToBoard !== true) return { ...base, add };
 
-    const put = await this.call('github project add', { toilProject, owner, repo, project: one, number, allowWrite: true }, { write: true, signal });
+    const put = await this.call('github project add', { toilProject, owner, repo, project: one, number }, { write: true, signal });
     if (!put.ok) throw new BoardRefusal(`${key} was not added to ${name}: ${put.error.message}`, put.error.fix ?? 'Nothing was changed. Check GitHub before trying again.', put.error.code === 'WRITE_DISABLED' ? 403 : 502);
     const item = asRecord(put.data).item;
     if (typeof item !== 'string') throw new BoardRefusal(`${key} may have been added to ${name}, but toil returned no project item to move.`, `Check the project's page, then drop the card again.`, 502);
-    const moved = await this.call('github project status', { toilProject, item, to: add.status, allowWrite: true }, { write: true, signal });
+    const moved = await this.call('github project status', { toilProject, item, to: add.status }, { write: true, signal });
     if (moved.ok) return { status: 'applied', transition: null, toStatus: add.status, added: true };
     throw new BoardRefusal(`${key} was added to ${name}, but its Status was not set to ${add.status}: ${moved.error.message}`, `${moved.error.fix ?? ''} It is on the board now, so drop the card on the column again, or set it with toil github project status.`.trim(), moved.error.code === 'WRITE_DISABLED' ? 403 : 502);
   }

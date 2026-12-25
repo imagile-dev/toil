@@ -84,9 +84,9 @@ export const pipelineRunCommand = jenkinsArea.command({
     { flags: '--poll <s>', field: 'poll', description: POLL_DESCRIPTION },
   ],
   examples: [
-    { name: 'api-build', instance: 'jenkins', allowWrite: true },
-    { name: 'platform/api-build', parameter: ['BRANCH=main', 'DEPLOY=false'], allowWrite: true },
-    { name: 'api-build', wait: true, timeout: '60', poll: '1', allowWrite: true },
+    { name: 'api-build', instance: 'jenkins' },
+    { name: 'platform/api-build', parameter: ['BRANCH=main', 'DEPLOY=false'] },
+    { name: 'api-build', wait: true, timeout: '60', poll: '1' },
   ],
   run: async (input, ctx) => {
     const raw = input.parameter ?? [];

@@ -158,7 +158,7 @@ export function toToilError(err: unknown, conn: DbConnection, mode: Mode): unkno
   if (sqlstate === '25006') {
     if (mode === 'read') {
       return new ToilError('WRITE_DISABLED', `The statement tried to change data, and reads on connection ${conn.name} are read-only.`, {
-        fix: `To make a change, use toil db execute with --allow-write; writes must also be on for connection ${conn.name}.`,
+        fix: `To make a change, use toil db execute; writes must be on for connection ${conn.name}.`,
       });
     }
     return new ToilError('DATABASE', `PostgreSQL: ${message}`, {
@@ -282,7 +282,7 @@ const REFUSED_ON_READ = new Set(['COPY', 'DO']);
 
 function refusedOnRead(keyword: string): ToilError {
   return new ToilError('INVALID_INPUT', `${keyword} is refused on reads: it can write files or run programs on the server, even in a read-only transaction.`, {
-    fix: `Read the rows with a SELECT instead. To run ${keyword}, use toil db execute --allow-write on a connection with writes on.`,
+    fix: `Read the rows with a SELECT instead. To run ${keyword}, use toil db execute on a connection with writes on.`,
   });
 }
 

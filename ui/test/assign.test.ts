@@ -642,7 +642,7 @@ describe('the plain words on an assignment page (#657, round 3)', () => {
   });
 
   it('turns a writes-off refusal into plain words naming the tracker and the connection, and leaves any other refusal as toil said it', () => {
-    const off = { ok: false, code: 'WRITE_DISABLED', message: 'jira issue update changes data in jira, and writes are off for connection jira. To allow writes, set "writes": true on connection "jira" in your toil config (or TOIL_JIRA_WRITES=true), then pass --allow-write.' };
+    const off = { ok: false, code: 'WRITE_DISABLED', message: 'jira issue update changes data in jira, and writes are off for connection jira. To allow writes, set "writes": true on connection "jira" in your toil config (or TOIL_JIRA_WRITES=true), then pass.' };
     expect(writesOffText(off, 'Jira')).toBe('Not applied. Writes to Jira are off on this computer, so nothing changed. Turn writes on for the jira connection, then press it again.');
     // A record from before codes were kept reads the same.
     expect(writesOffText({ ok: false, message: off.message }, 'Jira')).toContain('Turn writes on for the jira connection');

@@ -158,7 +158,7 @@ describe("the Ready check's sentence and steps", () => {
       ['Jira SHOP-132', 'Labelled already, left alone'],
       ['Jira SHOP-133', '+ to-refine'],
     ]);
-    expect(dialog.querySelector('.apply__command code')!.textContent).toBe("toil jira issue label 'SHOP-133' --toil-project 'sample-team' --labels 'to-refine' --allow-write");
+    expect(dialog.querySelector('.apply__command code')!.textContent).toBe("toil jira issue label 'SHOP-133' --toil-project 'sample-team' --labels 'to-refine'");
     // The sample writes nothing, and says so beside the button that would.
     expect(dialog.querySelector('[data-sample-cannot-write]')!.textContent).toMatch(/^This is sample data/);
     expect(within(dialog).getByRole('button', { name: 'Label 1 item' }).hasAttribute('disabled')).toBe(true);

@@ -39,8 +39,8 @@ export const enableAutoMergeCommand = githubArea.command({
     { flags: '--match-head-commit <sha>', field: 'matchHeadCommit', description: 'Only enable if the PR head matches this SHA (prevents race conditions)' },
   ],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', number: '7', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '7', method: 'squash', matchHeadCommit: 'abc1234', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '7' },
+    { owner: 'imagile', repo: 'toil-probe', number: '7', method: 'squash', matchHeadCommit: 'abc1234' },
   ],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
@@ -70,7 +70,7 @@ export const disableAutoMergeCommand = githubArea.command({
   input: z.object({ number: prNumber, ...allowWriteField }),
   writes: true,
   args: [prNumberArg],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7' }],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
     const pullRequestId = await prNodeId(ctx, owner, repo, parseIntText(input.number));
@@ -102,8 +102,8 @@ export const enqueuePrCommand = githubArea.command({
     { flags: '--match-head-commit <sha>', field: 'matchHeadCommit', description: 'Only enqueue if the PR head matches this SHA (prevents race conditions)' },
   ],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', number: '7', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '7', method: 'rebase', matchHeadCommit: 'abc1234', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '7' },
+    { owner: 'imagile', repo: 'toil-probe', number: '7', method: 'rebase', matchHeadCommit: 'abc1234' },
   ],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
@@ -137,7 +137,7 @@ function draftCommand(name: 'draft' | 'ready', description: string, mutationName
     input: z.object({ number: prNumber, ...allowWriteField }),
     writes: true,
     args: [prNumberArg],
-    examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', allowWrite: true }],
+    examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7' }],
     run: async (input, ctx) => {
       const { owner, repo } = target(ctx);
       const pullRequestId = await prNodeId(ctx, owner, repo, parseIntText(input.number));

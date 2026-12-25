@@ -93,14 +93,13 @@ change nothing.
    category. Then ask. Write nothing yet.
 
 6. **Categorize on a yes** (or when the request already said to write them). One call
-   per connection, each a write on a connection with `writes` on and with
-   `--allow-write`:
+   per connection, each a write on a connection with `writes` on:
 
    | Tracker | Write the plan |
    |---------|----------------|
-   | Jira | `toil jira issue categorize --input-file plan.json --allow-write` |
-   | GitHub | `toil github issue categorize --input-file plan.json --allow-write` |
-   | Azure DevOps | `toil ado work-item categorize --input-file plan.json --allow-write` |
+   | Jira | `toil jira issue categorize --input-file plan.json` |
+   | GitHub | `toil github issue categorize --input-file plan.json` |
+   | Azure DevOps | `toil ado work-item categorize --input-file plan.json` |
 
    A plan that holds several connections is applied one call at a time, with
    `--connection <name>` each; the entries for other connections come back in `skipped`

@@ -184,8 +184,8 @@ export const createPrCommand = githubArea.command({
     { flags: '--repo <repo>', field: 'repo', description: 'GitHub repository name (overrides parent --repo)' },
   ],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', title: 'Add the probe', head: 'feature', body: 'Adds it.', draft: true, base: 'develop', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', title: 'Add the probe', head: 'imagile:feature', bodyFile: 'pr-body.md', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', title: 'Add the probe', head: 'feature', body: 'Adds it.', draft: true, base: 'develop' },
+    { owner: 'imagile', repo: 'toil-probe', title: 'Add the probe', head: 'imagile:feature', bodyFile: 'pr-body.md' },
   ],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
@@ -226,7 +226,7 @@ export const updatePrCommand = githubArea.command({
     { flags: '--body <body>', field: 'body', description: 'New description' },
     { flags: '--base <branch>', field: 'base', description: 'New base branch' },
   ],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', title: 'Renamed', body: 'Updated.', base: 'develop', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', title: 'Renamed', body: 'Updated.', base: 'develop' }],
   run: async (input, ctx) => updatePr(ctx, parseIntText(input.number), { title: input.title, body: input.body, base: input.base }),
 });
 
@@ -236,7 +236,7 @@ export const closePrCommand = githubArea.command({
   input: z.object({ number: prNumber, ...allowWriteField }),
   writes: true,
   args: [prNumberArg],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7' }],
   run: async (input, ctx) => updatePr(ctx, parseIntText(input.number), { state: 'closed' }),
 });
 
@@ -246,7 +246,7 @@ export const reopenPrCommand = githubArea.command({
   input: z.object({ number: prNumber, ...allowWriteField }),
   writes: true,
   args: [prNumberArg],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7' }],
   run: async (input, ctx) => updatePr(ctx, parseIntText(input.number), { state: 'open' }),
 });
 
@@ -268,8 +268,8 @@ export const mergePrCommand = githubArea.command({
     { flags: '--commit-message <msg>', field: 'commitMessage', description: 'Commit message for merge/squash' },
   ],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', number: '7', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '7', method: 'squash', commitTitle: 'Add the probe (#7)', commitMessage: 'Squashed.', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '7' },
+    { owner: 'imagile', repo: 'toil-probe', number: '7', method: 'squash', commitTitle: 'Add the probe (#7)', commitMessage: 'Squashed.' },
   ],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);

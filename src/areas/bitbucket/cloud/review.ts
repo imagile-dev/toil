@@ -80,7 +80,7 @@ export const approveCommand = bitbucketArea.command({
   writes: true,
   context: IN_REPO,
   args: [prArg],
-  examples: [{ ...example, allowWrite: true }],
+  examples: [{ ...example }],
   run: (input, ctx) => bbc(ctx, `${prPath(ctx, input.id)}/approve`, { method: 'POST' }),
 });
 
@@ -92,7 +92,7 @@ export const unapproveCommand = bitbucketArea.command({
   writes: true,
   context: IN_REPO,
   args: [prArg],
-  examples: [{ ...example, allowWrite: true }],
+  examples: [{ ...example }],
   run: async (input, ctx) => {
     await bbc(ctx, `${prPath(ctx, input.id)}/approve`, { method: 'DELETE' });
     return { unapproved: true };
@@ -109,7 +109,7 @@ export const requestChangesCommand = bitbucketArea.command({
   writes: true,
   context: IN_REPO,
   args: [prArg],
-  examples: [{ ...example, allowWrite: true }],
+  examples: [{ ...example }],
   run: (input, ctx) => bbc(ctx, `${prPath(ctx, input.id)}/request-changes`, { method: 'POST' }),
 });
 

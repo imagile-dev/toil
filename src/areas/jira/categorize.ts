@@ -291,7 +291,7 @@ function defineCategorize(adapter: CategorizeAdapter, planFile: string) {
     writes: true,
     timeLimitMs: CATEGORIZE_TIME_LIMIT_MS,
     options: [{ flags: '--input-file <path>', field: 'inputFile', description: PLAN_FROM_DESCRIPTION, deprecated: ['--from <file>'] }],
-    examples: [{ inputFile: planFile, allowWrite: true }],
+    examples: [{ inputFile: planFile }],
     run: (input, ctx) => run(adapter, input, ctx),
   });
 }
