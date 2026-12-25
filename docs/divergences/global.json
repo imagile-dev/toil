@@ -30,8 +30,8 @@
         "--dry-run"
       ],
       "old": "Global --dry-run",
-      "toil": "Removed. Run the command without --allow-write, which refuses the write",
-      "why": "It could only intercept writes made over HTTP, showed only the first of several, and saw little use. Writes are governed by the two-step gate (writes enabled in config plus --allow-write) alone.",
+      "toil": "Removed. On a connection with writes off, the command is refused before anything is sent",
+      "why": "It could only intercept writes made over HTTP, showed only the first of several, and saw little use. Writes are governed by the connection's writes setting alone.",
       "principle": "decision"
     },
     {

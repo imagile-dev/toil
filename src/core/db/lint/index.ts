@@ -116,7 +116,7 @@ const readOnlyWrite: Rule = {
       {
         at,
         message: `${at.upper} changes the database, and db query runs read-only.`,
-        fix: 'To make this change, run it with toil db execute --allow-write, on a connection with "writes": true. To read, send a SELECT.',
+        fix: 'To make this change, run it with toil db execute, on a connection with "writes": true. To read, send a SELECT.',
       },
     ];
   },

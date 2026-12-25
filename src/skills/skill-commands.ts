@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { AnyArea } from '../core/area.js';
 import { defineConfigCommand, type AnyCommand } from '../core/command.js';
 import type { CommandContext, ConfigAccess } from '../core/context.js';
-import { allowWriteField } from '../core/run.js';
+import { confirmWriteField } from '../core/run.js';
 import { bundledSkills, connectionsInFile, describeConfig, installBundledSkill, realRoots, SKILL_NAME, skillFilesFor, type SkillDescription } from './bundled.js';
 import { AGENT_CHOICES, AGENT_NAMES, agentOf, DEFAULT_AGENT, rootsOf, skillsDir, slashes } from './folders.js';
 import { join } from 'node:path';
@@ -49,7 +49,7 @@ export function skillCommands(areas: readonly AnyArea[]): AnyCommand[] {
       agent: z.enum(AGENT_NAMES).optional().describe(`Agent host whose skills folder to use: ${AGENT_CHOICES} (default: ${DEFAULT_AGENT})`),
       claude: z.boolean().optional().describe('Shorthand for agent claude-code'),
       scope: z.enum(['user', 'project']).optional().describe('user (default: the home folder) or project (the repository root)'),
-      ...allowWriteField,
+      ...confirmWriteField,
     }),
     writes: true,
     writesLocal: true,

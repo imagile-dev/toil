@@ -161,12 +161,12 @@ describe('the Agent skills module', () => {
     const scope = press(agent, d, 'return');
     expect(top(scope)).toMatchObject({ view: 'skills-scope', selected: 0, params: { agent: 'codex', plugin: 'review' } });
     const install = press(scope, d, 'return');
-    expect(steps(install)).toEqual([['skills', 'marketplace', 'sync', 'review', '--marketplace', 'skills', '--agent', 'codex', '--scope', 'user', '--allow-write']]);
+    expect(steps(install)).toEqual([['skills', 'marketplace', 'sync', 'review', '--marketplace', 'skills', '--agent', 'codex', '--scope', 'user']]);
     const done = await perform(install, home);
     expect(top(done).results?.[0]?.envelope.ok).toBe(true);
     // Claude Code, in this repository, is two moves away.
     expect(steps(press(picker, d, 'return', 'down', 'down', 'return', 'down', 'return'))).toEqual([
-      ['skills', 'marketplace', 'sync', 'review', '--marketplace', 'skills', '--agent', 'claude-code', '--scope', 'project', '--allow-write'],
+      ['skills', 'marketplace', 'sync', 'review', '--marketplace', 'skills', '--agent', 'claude-code', '--scope', 'project'],
     ]);
   });
 });
@@ -199,8 +199,8 @@ describe('switching skill plugins', () => {
     expect(review.pending).toBeUndefined();
     const save = press(review, d, 'return');
     expect(steps(save)).toEqual([
-      ['skills', 'marketplace', 'enable', 'docs', '--marketplace', 'skills', '--agent', 'codex', '--scope', 'user', '--allow-write'],
-      ['skills', 'marketplace', 'disable', 'review', '--marketplace', 'skills', '--agent', 'codex', '--scope', 'user', '--allow-write'],
+      ['skills', 'marketplace', 'enable', 'docs', '--marketplace', 'skills', '--agent', 'codex', '--scope', 'user'],
+      ['skills', 'marketplace', 'disable', 'review', '--marketplace', 'skills', '--agent', 'codex', '--scope', 'user'],
     ]);
   });
 
@@ -209,10 +209,10 @@ describe('switching skill plugins', () => {
     const byHand = seeded();
     const d = data();
     const save = press(await checkboxes(viaMenu, ['down', 'down']), d, 'down', ' ', 'return', 'return');
-    expect(steps(save)).toEqual([['skills', 'marketplace', 'disable', 'review', '--marketplace', 'skills', '--agent', 'claude-code', '--scope', 'user', '--allow-write']]);
+    expect(steps(save)).toEqual([['skills', 'marketplace', 'disable', 'review', '--marketplace', 'skills', '--agent', 'claude-code', '--scope', 'user']]);
     const saved = await perform(save, viaMenu);
     expect(top(saved).results?.every((r) => r.envelope.ok)).toBe(true);
-    await runStep(['skills', 'marketplace', 'disable', 'review', '--marketplace', 'skills', '--claude', '--allow-write'], byHand);
+    await runStep(['skills', 'marketplace', 'disable', 'review', '--marketplace', 'skills', '--claude'], byHand);
 
     const index = (home: string) => readFileSync(join(home, '.claude', 'skills', '.toil-installed.json'), 'utf8');
     expect(index(viaMenu)).toBe(index(byHand));

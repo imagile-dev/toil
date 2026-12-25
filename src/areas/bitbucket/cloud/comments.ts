@@ -59,7 +59,7 @@ export const addCommentCommand = bitbucketArea.command({
   context: IN_REPO,
   args: [prArg],
   options: [{ flags: '--body <text>', field: 'body', description: 'Comment text (Markdown)' }],
-  examples: [{ ...at, body: 'Looks good to me.', allowWrite: true }],
+  examples: [{ ...at, body: 'Looks good to me.' }],
   run: (input, ctx) => bbc(ctx, `${prPath(ctx, input.id)}/comments`, { method: 'POST', json: { content: { raw: input.body } } }),
 });
 
@@ -86,8 +86,8 @@ export const addInlineCommentCommand = bitbucketArea.command({
     { flags: '--line-type <type>', field: 'lineType', description: 'Line type: ADDED|REMOVED|CONTEXT (default: "ADDED")' },
   ],
   examples: [
-    { ...at, path: 'src/retry.ts', line: 12, body: 'Cap the backoff?', allowWrite: true },
-    { ...at, path: 'src/old.ts', line: 3, body: 'Why was this removed?', lineType: 'REMOVED', allowWrite: true },
+    { ...at, path: 'src/retry.ts', line: 12, body: 'Cap the backoff?' },
+    { ...at, path: 'src/old.ts', line: 3, body: 'Why was this removed?', lineType: 'REMOVED' },
   ],
   run: (input, ctx) => {
     // `to` is a line of the new file, `from` one of the old: a removed line exists only in the old.
@@ -105,7 +105,7 @@ export const replyCommentCommand = bitbucketArea.command({
   context: IN_REPO,
   args: [prArg, { name: 'comment-id', field: 'commentId', description: 'Comment ID to reply to' }],
   options: [{ flags: '--body <text>', field: 'body', description: 'Reply text (Markdown)' }],
-  examples: [{ ...at, commentId: 1001, body: 'Done.', allowWrite: true }],
+  examples: [{ ...at, commentId: 1001, body: 'Done.' }],
   run: (input, ctx) => bbc(ctx, `${prPath(ctx, input.id)}/comments`, { method: 'POST', json: { content: { raw: input.body }, parent: { id: input.commentId } } }),
 });
 
@@ -117,7 +117,7 @@ export const resolveCommentCommand = bitbucketArea.command({
   writes: true,
   context: IN_REPO,
   args: [prArg, commentIdArg],
-  examples: [{ ...at, commentId: 1001, allowWrite: true }],
+  examples: [{ ...at, commentId: 1001 }],
   run: (input, ctx) => bbc(ctx, `${prPath(ctx, input.id)}/comments/${input.commentId}/resolve`, { method: 'POST' }),
 });
 
@@ -131,7 +131,7 @@ export const deleteCommentCommand = bitbucketArea.command({
   writes: true,
   context: IN_REPO,
   args: [prArg, commentIdArg],
-  examples: [{ ...at, commentId: 1002, allowWrite: true }],
+  examples: [{ ...at, commentId: 1002 }],
   run: async (input, ctx) => {
     await bbc(ctx, `${prPath(ctx, input.id)}/comments/${input.commentId}`, { method: 'DELETE' });
     return { deleted: true };

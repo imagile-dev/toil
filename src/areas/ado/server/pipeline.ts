@@ -14,7 +14,7 @@ import { AT, intText } from './work.js';
  * present continuous of every decision taken by committee.
  */
 
-const W = { ...AT, allowWrite: true };
+const W = { ...AT };
 const idArg = (description: string) => ({ name: 'id', field: 'id', description });
 
 /** The default 600 s wait plus a minute of slack; a longer --timeout still stops here unless TOIL_TIMEOUT_MS says otherwise. */

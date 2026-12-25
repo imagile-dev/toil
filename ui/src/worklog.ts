@@ -7,7 +7,7 @@
  *
  * Export writes a page through toil's own file service, so a file lands only
  * inside the folder the person names and never in toil's config. Publishing
- * one anywhere is a proposal: the `toil … --allow-write` line for a person to
+ * one anywhere is a proposal: the `toil …` line for a person to
  * run through the write gate. Toil UI posts nothing. The out tray, emptied by
  * hand, as the policy requires.
  */

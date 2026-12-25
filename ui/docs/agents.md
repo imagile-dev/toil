@@ -44,7 +44,7 @@ The same steps run from two places, and give the same result from either.
 - **In Toil UI**, press the step's button on a card, an item or the Backlog. You see each run on the board as it happens. Implement and Verify run in Toil UI's own copy of the code, inside a sandbox, and starting them asks for your yes. Each step stops for you when it ends, unless you switch it to go straight on to the next. **Go all the way** takes an item from a rough idea to a committed change on one yes at the start, which says everything it covers. Pushing and opening the code review stay yours to press.
 - **In Claude Code or Codex**, ask for the step in your own words: "refine PAY-107", "plan it", "implement it". With the toil skill installed (`toil skill install --allow-write`), the agent follows toil's page for that step. It works the way your coding agent always does, under its own permission controls, and it offers to work in a separate git worktree so your checkout stays as it is.
 
-Both read the same settings from your Toil project, and both reach Jira, Azure DevOps and GitHub only through toil, so every change still needs a connection that allows changes and someone's yes.
+Both read the same settings from your Toil project, and both reach Jira, Azure DevOps and GitHub only through toil, so every change needs a connection that allows changes. Toil UI sends one only when you press. In a coding agent, its own permission prompts are where you say yes.
 
 <!-- figure: agents-doors -->
 
@@ -56,7 +56,7 @@ Five parts, each with one job:
 2. **Toil UI**, on this computer. It queues the runs, checks the item before a run starts, writes the agent's prompt with the tracker's text fenced off as data, keeps the plan, and holds every change until you press.
 3. **The agent's own CLI** (Claude, Codex or GitHub Copilot), on the subscription you already have. It gets Toil UI's read tools, and three more for talking to you: say what it is doing, ask a question, finish with a summary.
 4. **The task's folder**: a git worktree of Toil UI's own copy of the repository, on a branch named for the item. Implement and Verify run the project's commands here, inside a sandbox, and never in your checkout.
-5. **toil**, underneath. Every read of a tracker and every change to one goes through it, and a change goes through its write gate: the connection must allow changes, and your press is the call's `--allow-write`.
+5. **toil**, underneath. Every read of a tracker and every change to one goes through it, and a change goes through its write gate: the connection must allow changes, and Toil UI sends one only when you press.
 
 <!-- figure: agents-pieces -->
 

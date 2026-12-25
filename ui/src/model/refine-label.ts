@@ -30,7 +30,7 @@ export const carries = (item: Pick<WorkItem, 'labels'>, label: string): boolean 
 
 export type LabelAction = 'add' | 'remove';
 
-/** A tracker's own command for one item, with its MCP input (no `allowWrite`: the server adds it, and the line shows it). */
+/** A tracker's own command for one item, with its MCP input. */
 export interface LabelCall {
   command: string;
   input: Record<string, unknown>;

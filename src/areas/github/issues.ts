@@ -32,8 +32,8 @@ export const createRepoCommand = githubArea.command({
     { flags: '--auto-init', field: 'autoInit', description: 'Initialize with a README' },
   ],
   examples: [
-    { name: 'toil-probe', allowWrite: true },
-    { owner: 'imagile', repo: 'unused', name: 'toil-probe', description: 'A probe', private: true, autoInit: true, allowWrite: true },
+    { name: 'toil-probe' },
+    { owner: 'imagile', repo: 'unused', name: 'toil-probe', description: 'A probe', private: true, autoInit: true },
   ],
   run: async (input, ctx) => {
     // Only an explicit --owner counts, and always as an org (suspected bug,
@@ -75,8 +75,8 @@ export const createIssueCommand = githubArea.command({
     { flags: '--assignee <login>', field: 'assignee', description: 'Assignee login (repeatable) (default: [])' },
   ],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', title: 'Probe failed', body: 'Details.', label: ['bug', 'area/api'], assignee: ['octo-dev'], allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', title: 'Probe failed', bodyFile: 'issue-body.md', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', title: 'Probe failed', body: 'Details.', label: ['bug', 'area/api'], assignee: ['octo-dev'] },
+    { owner: 'imagile', repo: 'toil-probe', title: 'Probe failed', bodyFile: 'issue-body.md' },
   ],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
@@ -102,7 +102,7 @@ export const addLabelsCommand = githubArea.command({
   writes: true,
   args: [itemNumberArg],
   options: [{ flags: '--label <label>', field: 'label', description: 'Label to add (repeatable) (default: [])' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', label: ['bug', 'needs-review'], allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', label: ['bug', 'needs-review'] }],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
     if (!input.label?.length) throw new ToilError('INVALID_INPUT', 'At least one --label is required', { fix: 'Pass --label <label>; repeat it for more than one.' });
@@ -121,7 +121,7 @@ export const removeLabelCommand = githubArea.command({
   mcp: false,
   args: [itemNumberArg],
   options: [{ flags: '--label <label>', field: 'label', description: 'Label name to remove' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', label: 'needs review', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', label: 'needs review' }],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
     // The label is one path segment, encoded, so `area/api` or `needs-info?`
@@ -146,7 +146,7 @@ export const addAssigneesCommand = githubArea.command({
   writes: true,
   args: [itemNumberArg],
   options: [{ flags: '--assignee <login>', field: 'assignee', description: 'Assignee login (repeatable) (default: [])' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', assignee: ['octo-dev', 'octo-ops'], allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', assignee: ['octo-dev', 'octo-ops'] }],
   run: async (input, ctx) => assignees(ctx, input.number, input.assignee, 'POST'),
 });
 
@@ -161,7 +161,7 @@ export const removeAssigneesCommand = githubArea.command({
   mcp: false,
   args: [itemNumberArg],
   options: [{ flags: '--assignee <login>', field: 'assignee', description: 'Assignee login to remove (repeatable) (default: [])' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', assignee: ['octo-ops'], allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', assignee: ['octo-ops'] }],
   run: async (input, ctx) => assignees(ctx, input.number, input.assignee, 'DELETE'),
 });
 
@@ -189,7 +189,7 @@ async function unchangedSince(ctx: GitHubContext, owner: string, repo: string, n
  *
  * Written from https://docs.github.com/en/rest/issues/issues#update-an-issue
  * (state, state_reason). Run against a real GitHub on 12 November 2026, on a
- * sandbox issue: close without --allow-write was refused, then close (with
+ * sandbox issue: close with writes off was refused, then close (with
  * --reason not-planned) and reopen each answered 200 with the state changed.
  */
 async function setIssueState(ctx: GitHubContext, number: number | string, state: 'open' | 'closed', since: string | undefined, stateReason?: 'completed' | 'not_planned') {
@@ -209,9 +209,9 @@ export const closeIssueCommand = githubArea.command({
   args: [itemNumberArg],
   options: [{ flags: '--reason <reason>', field: 'reason', description: closeReasonText }, ifUnchangedSinceOption],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', number: '9', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '9', reason: 'not-planned', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '9', ifUnchangedSince: '2026-11-01T00:00:00Z', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '9' },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', reason: 'not-planned' },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', ifUnchangedSince: '2026-11-01T00:00:00Z' },
   ],
   run: async (input, ctx) => setIssueState(ctx, input.number, 'closed', input.ifUnchangedSince, input.reason === undefined ? undefined : input.reason === 'not-planned' ? 'not_planned' : 'completed'),
 });
@@ -224,8 +224,8 @@ export const reopenIssueCommand = githubArea.command({
   args: [itemNumberArg],
   options: [ifUnchangedSinceOption],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', number: '9', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '9', ifUnchangedSince: '2026-11-01T00:00:00Z', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '9' },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', ifUnchangedSince: '2026-11-01T00:00:00Z' },
   ],
   run: async (input, ctx) => setIssueState(ctx, input.number, 'open', input.ifUnchangedSince),
 });
@@ -269,9 +269,9 @@ export const updateIssueCommand = githubArea.command({
     ifUnchangedSinceOption,
   ],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', number: '9', title: 'Probe fails on a cold start', body: 'Details.', milestone: '1', type: 'Bug', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '9', bodyFile: 'issue-body.md', ifUnchangedSince: '2026-11-01T00:00:00Z', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '9', milestone: 'none', type: 'none', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', title: 'Probe fails on a cold start', body: 'Details.', milestone: '1', type: 'Bug' },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', bodyFile: 'issue-body.md', ifUnchangedSince: '2026-11-01T00:00:00Z' },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', milestone: 'none', type: 'none' },
   ],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
@@ -348,8 +348,8 @@ export const linkIssueCommand = githubArea.command({
   args: [{ name: 'number', field: 'number', description: 'The parent issue number' }],
   options: [{ flags: '--target <issue>', field: 'target', description: subIssueText }],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', number: '9', target: '10', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '9', target: 'imagile/toil-probe#10', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', target: '10' },
+    { owner: 'imagile', repo: 'toil-probe', number: '9', target: 'imagile/toil-probe#10' },
   ],
   run: async (input, ctx) => changeSubIssue(ctx, input.number, input.target, 'POST'),
 });
@@ -363,7 +363,7 @@ export const unlinkIssueCommand = githubArea.command({
   mcp: false,
   args: [{ name: 'number', field: 'number', description: 'The parent issue number' }],
   options: [{ flags: '--target <issue>', field: 'target', description: 'The sub-issue to take off: a number in this repository, or owner/repo#number' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '9', target: '10', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '9', target: '10' }],
   run: async (input, ctx) => changeSubIssue(ctx, input.number, input.target, 'DELETE'),
 });
 

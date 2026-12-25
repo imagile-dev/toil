@@ -12,7 +12,7 @@ import { OUTPUT_FORMAT_FIELD, SUMMARY_FILE_FIELD } from '../../src/core/output/f
 import { CORE_OUTPUT_PROPERTIES } from '../../src/mcp/server.js';
 import type { GitRunner } from '../../src/core/git.js';
 import type { GitContext } from '../../src/core/git-repo.js';
-import { runCommand } from '../../src/core/run.js';
+import { execute, runCommand } from '../../src/core/run.js';
 import { clearTokenCache, watchTokenExchanges } from '../../src/core/token.js';
 import { argvFor, routedArgvFor } from '../../src/program.js';
 import { areas as registeredAreas, commands, routedAliases } from '../../src/registry.js';
@@ -322,7 +322,7 @@ export async function defineParity(shard: number, shards: number): Promise<void>
             // `connection`, `toil-project` and `cwd` are added by core to every area command; the suites below cover them.
             // A command with an implementation per deployment lists the area's other-deployment inputs too (`--ws` on `pr create-many`), which no deployment of it takes.
             const taken = def.deployments ? new Set(Object.values(def.deployments.routes).flatMap((r) => r.fields)) : undefined;
-            const unused = Object.keys(def.input.shape).filter((f) => !used.has(f) && !CORE_FIELDS.includes(f) && (taken === undefined || taken.has(f)));
+            const unused = Object.keys(def.input.shape).filter((f) => f !== 'allowWrite' && !used.has(f) && !CORE_FIELDS.includes(f) && (taken === undefined || taken.has(f)));
             expect(unused, `${commandName(def)}: fields no example sets`).toEqual([]);
           }
         });
@@ -483,8 +483,6 @@ export async function defineParity(shard: number, shards: number): Promise<void>
         if (writing) {
           const area = areaOf(def);
           const example = writing;
-          const withoutFlag = { ...example };
-          delete withoutFlag.allowWrite;
 
           if (def.writes) {
             it(`${commandName(def)}: hidden from MCP when writes are off for ${area}`, async () => {
@@ -515,14 +513,14 @@ export async function defineParity(shard: number, shards: number): Promise<void>
             expect(operations).toHaveLength(0);
           });
 
-          it(`${commandName(def)}: refused without allowWrite through both doors, even with writes on`, async () => {
+          it(`${commandName(def)}: an explicit allowWrite: false is still a no through both doors, even with writes on`, async () => {
             const cli = testContext({ config: suite.fixture.config, routes: suite.fixture.routes, files: suite.fixture.files, ...localOf(suite.fixture) });
-            const { result: viaCli, operations: cliOps } = await recordOperations(() => runCli(argvFor(def, withoutFlag, def.path, suite.commands), { commands: suite.commands, context: cli.context }));
+            const { result: viaCli, operations: cliOps } = await recordOperations(() => execute(def, { ...example, allowWrite: false }, cli.context));
             const { session, http } = await mcpFor(suite.commands, suite.fixture.config, suite.fixture.routes, suite.fixture.files, localOf(suite.fixture));
-            const { result: viaMcp, operations: mcpOps } = await recordOperations(() => session.call(toolName(def), withoutFlag));
+            const { result: viaMcp, operations: mcpOps } = await recordOperations(() => session.call(toolName(def), { ...example, allowWrite: false }));
 
-            expect(viaCli.envelope?.error?.code).toBe('WRITE_DISABLED');
-            expect(comparable(viaMcp.envelope)).toEqual(comparable(viaCli.envelope));
+            expect(viaCli.error?.code).toBe('WRITE_DISABLED');
+            expect(comparable(viaMcp.envelope)).toEqual(comparable(viaCli));
             expect(viaMcp.isError).toBe(true);
             expect([...cli.http.calls, ...http.calls]).toHaveLength(0);
             expect([...cliOps, ...mcpOps]).toHaveLength(0);
@@ -622,16 +620,12 @@ export async function defineParity(shard: number, shards: number): Promise<void>
           }
         });
         if (def.writes) {
-          it(`${commandName(def)}: WRITE_DISABLED on the CLI without writes on or without --allow-write, before any request`, async () => {
+          it(`${commandName(def)}: WRITE_DISABLED on the CLI without writes on, before any request`, async () => {
             const example = examplesOf(def, f)[0]!;
-            const withoutFlag = { ...example };
-            delete withoutFlag.allowWrite;
-            for (const [config, input] of [[withoutWrites(f.config, f.area), example], [f.config, withoutFlag]] as const) {
-              const { context, http } = testContext({ config, routes: f.routes, files: f.files, ...localOf(f) });
-              const run = await runCli(argvFor(def, input), { commands: f.commands, context });
-              expect(run.envelope?.error?.code).toBe('WRITE_DISABLED');
-              expect(http.calls).toHaveLength(0);
-            }
+            const { context, http } = testContext({ config: withoutWrites(f.config, f.area), routes: f.routes, files: f.files, ...localOf(f) });
+            const run = await runCli(argvFor(def, example), { commands: f.commands, context });
+            expect(run.envelope?.error?.code).toBe('WRITE_DISABLED');
+            expect(http.calls).toHaveLength(0);
           });
         }
       }

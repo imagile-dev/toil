@@ -45,8 +45,8 @@ export const approveCommand = githubArea.command({
   args: [prNumberArg],
   options: [{ flags: '--body <text>', field: 'body', description: 'Review body text' }],
   examples: [
-    { owner: 'imagile', repo: 'toil-probe', number: '7', allowWrite: true },
-    { owner: 'imagile', repo: 'toil-probe', number: '7', body: 'Ship it.', allowWrite: true },
+    { owner: 'imagile', repo: 'toil-probe', number: '7' },
+    { owner: 'imagile', repo: 'toil-probe', number: '7', body: 'Ship it.' },
   ],
   run: async (input, ctx) => submitReview(ctx, input.number, 'APPROVE', input.body),
 });
@@ -58,7 +58,7 @@ export const requestChangesCommand = githubArea.command({
   writes: true,
   args: [prNumberArg],
   options: [{ flags: '--body <text>', field: 'body', description: 'Review feedback text' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', body: 'Please add a test.', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', body: 'Please add a test.' }],
   run: async (input, ctx) => submitReview(ctx, input.number, 'REQUEST_CHANGES', input.body),
 });
 
@@ -100,7 +100,7 @@ export const addReviewersCommand = githubArea.command({
     { flags: '--reviewer <login>', field: 'reviewer', description: 'User reviewer login (repeatable)' },
     { flags: '--team-reviewer <slug>', field: 'teamReviewer', description: 'Team slug to request (repeatable)' },
   ],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', reviewer: ['octo-dev', 'octo-ops'], teamReviewer: ['platform'], allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', reviewer: ['octo-dev', 'octo-ops'], teamReviewer: ['platform'] }],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
     const json = reviewersBody(input.reviewer, input.teamReviewer);
@@ -120,7 +120,7 @@ export const removeReviewersCommand = githubArea.command({
     { flags: '--reviewer <login>', field: 'reviewer', description: 'User reviewer login to remove (repeatable)' },
     { flags: '--team-reviewer <slug>', field: 'teamReviewer', description: 'Team slug to remove (repeatable)' },
   ],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', reviewer: ['octo-dev'], teamReviewer: ['platform'], allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', number: '7', reviewer: ['octo-dev'], teamReviewer: ['platform'] }],
   run: async (input, ctx) => {
     const { owner, repo } = target(ctx);
     const json = reviewersBody(input.reviewer, input.teamReviewer);
@@ -186,7 +186,7 @@ export const resolveThreadCommand = githubArea.command({
   input: z.object({ threadId: z.string().describe('GraphQL node ID of the review thread (e.g. PRT_kwDO...)'), ...allowWriteField }),
   writes: true,
   args: [{ name: 'thread-id', field: 'threadId', description: 'GraphQL node ID of the review thread (e.g. PRT_kwDO...)' }],
-  examples: [{ owner: 'imagile', repo: 'toil-probe', threadId: 'PRT_kwDOabc12345', allowWrite: true }],
+  examples: [{ owner: 'imagile', repo: 'toil-probe', threadId: 'PRT_kwDOabc12345' }],
   run: async (input, ctx) => {
     // Owner and repo are required though the mutation never uses them (suspected bug, #72 item 8).
     target(ctx);

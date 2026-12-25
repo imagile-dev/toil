@@ -5,9 +5,9 @@ description: Rules for toil's `db` area and its database providers (PostgreSQL, 
 
 # Databases
 
-- **Reads stay reads; a write needs both halves of the gate**, per **Writes** in
-  CLAUDE.md: `writes: true` on the connection (which one a person creates starts with,
-  and an agent's, env-only or imported one doesn't) and `--allow-write` on the call.
+- **Reads stay reads; a write needs the connection's yes**, per **Writes** in
+  CLAUDE.md: `writes: true` on the connection, which a person is asked for when they create
+  one, and which an agent's, env-only or imported one starts without.
 - Statements run in a read-only transaction or session where the engine supports it,
   then rolled back. Do not rely on parsing SQL to decide whether it writes.
 - Every query has a row cap (default 100) and a timeout, returns a cursor for paging,
@@ -94,7 +94,7 @@ one they got.
   `read-only-write` rule is not what keeps reads read-only: the engine is, as above.
   A new rule gets a bad and a good fixture for every engine it runs on in
   `src/core/db/lint/lint.test.ts`, which fails until it has them, and a row in the
-  rule table in `skills/toil/db.md`.
+  rule table in `skills/toil/db/commands.md`.
 - **`execute` is all or nothing.** A script that starts or ends its own transaction
   is refused before any of it runs, so a mid-script `COMMIT` can't leave half a
   change applied.
@@ -102,14 +102,14 @@ one they got.
   add it to `providers` in `src/core/db/engines.ts`, add its connection keys
   (optional in the zod schema in `src/areas/db/index.ts`, listed in the provider's
   `requires`, and secrets in the area's `secrets`; an engine that takes a `token`, or takes no `password`, gets its entry in the area's `appliesTo`, so Toil UI says "not needed" rather than "missing"), add a target to
-  `test/db/targets.ts`, and add its section to `skills/toil/db.md` and its tile to
+  `test/db/targets.ts`, and add its page, `skills/toil/db/<engine>.md`, and its tile to
   the site's Databases group. An engine reached over HTTP sends through `call.fetch`
   and core's `restResponse`, never a fetch of its own, and sends what must go out
   after an abort (a server-side cancel, closing a session) through
   `call.cleanupFetch`, each request with a timeout of its own. Its session calls
   `warnIfInsecure` before connecting (`src/core/db/insecure.ts`), saying what an
   unencrypted sign-in exposes, read from the driver's code, with its steps for turning
-  TLS on in `SERVER`, a row under `db.md`'s **Connections without TLS** and a case in
+  TLS on in `SERVER`, a row under `db/setup.md`'s **Connections without TLS** and a case in
   `test/db/insecure.test.ts`.
 - **Cancellation:** a provider passes `call.signal` to its driver. Hive and Impala send
   CancelOperation on a second connection as well as the call's own

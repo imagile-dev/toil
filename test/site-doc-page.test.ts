@@ -47,9 +47,10 @@ describe('a docs page', () => {
     for (const f of skillFiles.filter((s) => s.path?.startsWith('/docs/'))) expect(docsLeads[f.path!] ?? f.description, f.path).not.toMatch(/`|standing instructions|use (when|for) /i);
   });
 
-  it("an integration's page opens with its description once", () => {
+  it("an integration's page opens with its own plain line, and the hero doesn't say the agent's description over it", () => {
     const jira = readFileSync(join(skillDir, 'jira.md'), 'utf8');
-    expect(repeatsLead(skillFiles.find((f) => f.file === 'jira.md')!.description, jira)).toBe(true);
+    expect(openingParagraph(jira)).toMatch(/^Issues, .* Jira Cloud\.$/);
+    expect(readFileSync(join(import.meta.dirname, '..', 'site', 'src', 'components', 'SkillPage.astro'), 'utf8')).toContain('doc.details.length > 0 || repeatsLead(');
   });
 
   it('a page under one on the path takes its place from it, and every group has its picture and sentence', () => {

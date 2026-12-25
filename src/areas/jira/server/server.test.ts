@@ -31,7 +31,7 @@ async function run(
   return { envelope, calls: t.http.calls, written: t.files.written };
 }
 
-const write = { allowWrite: true };
+const write = {};
 
 describe('issues', () => {
   it('issue get: GETs the issue with the PAT and translates registered custom fields', async () => {

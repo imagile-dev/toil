@@ -66,7 +66,7 @@ precise it is.
   <tr>
     <td width="33%" valign="top"><b>Runs where executables can't</b><br>Plain JavaScript on Node. No binary, no native module, no install script, no runtime dependencies. Node and one npm package are all a security team has to approve.</td>
     <td width="33%" valign="top"><b>One core, three front doors</b><br>The CLI, the MCP server (<code>toil mcp</code>) and a programmatic API all run the same <code>execute()</code>, and a test proves the CLI and MCP agree on every command.</td>
-    <td width="33%" valign="top"><b>Safe when an agent drives</b><br>Reads are free. A write needs <code>writes: true</code> on the connection and <code>--allow-write</code> on the call. A connection you create starts with writes on, and <code>toil connections writes &lt;name&gt; off</code> makes it read-only; one an agent or CI sets up starts read-only. Deletes are never served over MCP.</td>
+    <td width="33%" valign="top"><b>Safe when an agent drives</b><br>Reads are free. A write needs <code>writes: true</code> on the connection, and that switch is yours: toil asks when you create one (Enter means yes), and <code>toil connections writes &lt;name&gt; off</code> makes it read-only; one an agent or CI sets up starts read-only. Deletes are never served over MCP.</td>
   </tr>
   <tr>
     <td width="33%" valign="top"><b>Secrets stay put</b><br>Credentials come from the OS credential store or env vars, never from a plaintext file, and go only to the connection they belong to, or one you paired them with.</td>

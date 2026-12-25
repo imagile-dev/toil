@@ -3,7 +3,7 @@
  * press, after a screen that showed exactly what goes to which item. The page names a Toil project, items by OWI id,
  * the label and whether it goes on or comes off. It never sends a command, a connection or a path: each item is read
  * from the last sync, and its tracker's own command is worked out here by the same plan the page showed
- * (src/model/refine-label.ts). Each call runs through toil's `execute()` with `allowWrite`, as `caller: 'toil-ui'`, so
+ * (src/model/refine-label.ts). Each call runs through toil's `execute()` as `caller: 'toil-ui'`, so
  * the connection's `writes` still decides and toil's audit log records it; a refusal comes back in toil's own words,
  * with its fix (principle 4). The sample answers every press with what it would have done and writes nothing.
  *
@@ -85,7 +85,7 @@ export class LabelService implements LabelBackend {
           outcomes.push({ ...base, state: 'failed', message: 'Stopped before this one was sent.', fix: 'Press again for the rest.' });
           continue;
         }
-        const e = await this.o.execute(step.call.command, { ...step.call.input, allowWrite: true }, { caller: CALLER, ...(signal ? { signal } : {}) });
+        const e = await this.o.execute(step.call.command, step.call.input, { caller: CALLER, ...(signal ? { signal } : {}) });
         outcomes.push(e.ok ? { ...base, state: 'changed', message: request.action === 'add' ? `Labelled ${request.label}.` : `Took ${request.label} off.`, fix: null } : { ...base, state: 'failed', message: e.error.message, fix: e.error.fix ?? null });
       }
     } finally {

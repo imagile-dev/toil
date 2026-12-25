@@ -88,7 +88,7 @@ describe('the path a server receives', () => {
   };
 
   it('a label with path, query and fragment syntax reaches the server as one segment of the intended endpoint', async () => {
-    const run = await cli(['github', 'issue', 'unlabel', '7', '--label', 'area/api?y=1#z', '--allow-write']);
+    const run = await cli(['github', 'issue', 'unlabel', '7', '--label', 'area/api?y=1#z']);
     expect(run.envelope?.ok, JSON.stringify(run.envelope?.error)).toBe(true);
     expect(seen).toEqual([{ method: 'DELETE', url: '/repos/imagile/toil-probe/issues/7/labels/area%2Fapi%3Fy%3D1%23z' }]);
   });
@@ -106,7 +106,7 @@ describe('the path a server receives', () => {
     mkdirSync(join(repo, '.toil', 'projects'), { recursive: true });
     const file = join(repo, '.toil', 'projects', 'acme.json');
     writeFileSync(file, JSON.stringify({ name: 'acme', repos: [{ name: 'app', path: repo }], github: { owner: 'other-org' } }));
-    const unlabel = ['github', 'issue', 'unlabel', '7', '--label', 'x', '--allow-write', '--cwd', repo];
+    const unlabel = ['github', 'issue', 'unlabel', '7', '--label', 'x', '--cwd', repo];
 
     const refused = await cli(unlabel);
     expect(refused.envelope?.error).toMatchObject({ code: 'WRITE_DISABLED', fix: expect.stringContaining('toil projects import acme') });

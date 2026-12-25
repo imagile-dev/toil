@@ -277,7 +277,7 @@ jobs:
                  (`ui/src/`, `ui/server/` but not `ui/server/agents/install.ts`, the one file that spawns,
                  `ui/test/`, `ui/docs/`, `ui/themes/`), with the tests, fixtures and docs the change needs.
                  Per-area files are `src/areas/<area>/`, `test/fixtures/<area>.fixture.ts`,
-                 `skills/toil/<area>.md`, `docs/divergences/<area>.json` and the site's per-area data
+                 `skills/toil/<area>.md`, `skills/toil/<area>/`, `docs/divergences/<area>.json` and the site's per-area data
                  `site/src/data/integrations|commands|settings/<area>.json`.
                  **Being unsure is a reason to fix, not to wait** (the maintainer's call, 2026-11-19). When
                  you cannot confirm how a vendor's API behaves (a parameter, a filter, a response field), or

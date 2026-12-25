@@ -106,7 +106,7 @@ export const renameWidget = demoContextArea.command({
   context: { project: 'required' },
   args: [{ name: 'id', field: 'id', description: 'Widget id' }],
   options: [{ flags: '--name <name>', field: 'name', description: 'New name' }],
-  examples: [{ id: 'W-1', name: 'Renamed', project: 'PRJ', env: 'staging', allowWrite: true }],
+  examples: [{ id: 'W-1', name: 'Renamed', project: 'PRJ', env: 'staging' }],
   run: async (input, ctx) => {
     const url = new URL(`/api/projects/${ctx.context.project!}/widgets/${encodeURIComponent(input.id)}`, ctx.connection.baseUrl);
     const res = await ctx.fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${ctx.connection.token ?? ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: input.name }) });

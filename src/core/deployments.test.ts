@@ -78,11 +78,11 @@ describe('area.byDeployment', () => {
   });
 
   it('refuses before the write gate, so a missing command is not reported as a missing opt-in', async () => {
-    const write = widget.command({ path: ['widget', 'make'], description: 'Make', input: z.object({ ...allowWriteField }), writes: true, examples: [{ allowWrite: true }], run: async () => 'made' });
+    const write = widget.command({ path: ['widget', 'make'], description: 'Make', input: z.object({ ...allowWriteField }), writes: true, examples: [{}], run: async () => 'made' });
     const [onlyServer] = widget.byDeployment({ server: [write] });
     const off = { widget: { area: 'widget', baseUrl: 'https://widget.imagile.dev' }, 'widget-cloud': { area: 'widget', baseUrl: 'https://c.imagile.dev', deployment: 'cloud' } };
     expect((await run(onlyServer!, { connection: 'widget-cloud' }, 'cli', off)).error?.code).toBe('UNSUPPORTED');
-    expect((await run(onlyServer!, { allowWrite: true }, 'cli', off)).error?.code).toBe('WRITE_DISABLED');
+    expect((await run(onlyServer!, {}, 'cli', off)).error?.code).toBe('WRITE_DISABLED');
   });
 
   it("holds each deployment to its own input schema: a stricter field is checked for its calls only", async () => {
@@ -108,7 +108,7 @@ describe('area.byDeployment definition checks', () => {
   const two = (server: AnyCommand, cloud: AnyCommand) => () => widget.byDeployment({ server: [server], cloud: [cloud] });
 
   it('throws when the deployments disagree about writing, or describe a command or a field differently without saying how', () => {
-    const w = widget.command({ path: ['widget', 'get'], description: 'Get a widget', input: z.object({ ...allowWriteField }), writes: true, examples: [{ allowWrite: true }], run: async () => 1 });
+    const w = widget.command({ path: ['widget', 'get'], description: 'Get a widget', input: z.object({ ...allowWriteField }), writes: true, examples: [{}], run: async () => 1 });
     expect(two(get('server'), w)).toThrow(/writes is true for Cloud but false for Data Center/);
     expect(two(get('server'), get('cloud', {}, 'Get a Cloud widget'))).toThrow(/description differs/);
     const described = (text: string) => widget.command({ path: ['widget', 'get'], description: 'Get', input: z.object({ id: z.string().describe(text) }), writes: false, examples: [{ id: '1' }], run: async () => 1 });

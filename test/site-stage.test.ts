@@ -3,13 +3,12 @@ import { stripTypeScriptTypes } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The rules behind the site's 3D pieces (#697): who gets them, what the shift remembers, and how the runner walks. The
+ * The rules behind the site's 3D pieces (#697): who gets them, and how the runner walks. The
  * modules are read as text with their types taken off, because importing one would load the site's tsconfig, which needs
  * site/'s own install. None of them imports anything, so each stands alone, as witnesses are asked to.
  */
 const load = (name: string) => import(`data:text/javascript,${encodeURIComponent(stripTypeScriptTypes(readFileSync(new URL(`../site/src/scripts/stage/${name}.ts`, import.meta.url), 'utf8')))}`);
 const gate = await load('gate');
-const shift = await load('shift');
 const w = await load('walk');
 
 describe('the gate', () => {
@@ -21,15 +20,6 @@ describe('the gate', () => {
   });
   it.each([['reduced motion', { reducedMotion: true }], ['"Stop motion"', { stopped: true }], ['data saver', { saveData: true }], ['a phone', { width: 375 }], ['anything narrower than a laptop', { width: 1023 }], ['two cores', { cores: 2 }]])('keeps the still for %s', (_, change) => {
     expect(gate.admits({ ...fine, ...change })).toBe(false);
-  });
-});
-
-describe('the shift', () => {
-  it('counts each thing once, in its own order', () => {
-    expect(shift.withStamp(shift.withStamp(['stopped'], 'read'), 'read')).toEqual(['read', 'stopped']);
-  });
-  it.each([[null, []], ['not json', []], ['{"read":true}', []], ['["read","read","lunch"]', ['read']]])('reads %s without trusting it', (text, done) => {
-    expect(shift.parseShift(text)).toEqual(done);
   });
 });
 
@@ -109,6 +99,42 @@ describe('the runner', () => {
       if (lowest > 0.05) off++;
     }
     expect(off).toBeGreaterThan(10);
+  });
+
+  it('raises one hand to wave, faces you, and puts it down again', () => {
+    const track = small['a small map'];
+    const me = w.newWalker(track);
+    const down = w.posture(me, build).armR.rx;
+    w.wave(me, 1.5);
+    let up = down;
+    const sides = [];
+    for (let t = 0; t < 1.5; t += FRAME) {
+      w.walk(me, track, FRAME);
+      const { armR } = w.posture(me, build);
+      up = Math.min(up, armR.rx);
+      sides.push(armR.ry);
+      expect(w.settled(me)).toBe(false);
+    }
+    expect(up).toBeLessThan(-1.2);
+    expect(Math.max(...sides.slice(40)) - Math.min(...sides.slice(40))).toBeGreaterThan(0.4);
+    expect(Math.abs(me.face[0])).toBeLessThan(0.3);
+    for (let t = 0; t < 3; t += FRAME) w.walk(me, track, FRAME);
+    expect(w.settled(me)).toBe(true);
+    expect(w.posture(me, build).armR.rx).toBeCloseTo(down, 1);
+  });
+
+  it('strolls a level floor at one size, and at the pace he was given', () => {
+    const track = { ask: -4, reach: 4, badge: 0, pace: 2 };
+    const me = w.newWalker(track);
+    for (const x of [-4, -1, 0, 4]) {
+      expect(w.out(x, track)).toBe(1);
+      expect(w.depth(x, track)).toBe(1);
+    }
+    w.send(me, track, 'reach');
+    const s = arrive(me, track);
+    expect(s).toBeGreaterThan(4);
+    expect(s).toBeLessThan(5.5);
+    expect(me.x).toBe(track.reach);
   });
 
   it('crouches before he goes, and leans into it', () => {

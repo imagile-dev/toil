@@ -95,9 +95,12 @@ import { url } from '../../lib/url';
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .path::before { transform-origin: top; animation: path-draw 1.6s var(--ease-out) 200ms both; }
     .stop__art { transition: transform var(--duration-base) var(--ease-out); }
     .stop:hover .stop__art, .stop:focus-within .stop__art { transform: translateY(-4px) rotate(-3deg); }
   }
+
+  @keyframes path-draw { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 
   /* Columns rather than rows, so a short category leaves no hole beside a long one. */
   .index { columns: 4 13rem; column-gap: var(--space-lg); }

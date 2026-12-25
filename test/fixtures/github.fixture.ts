@@ -239,6 +239,8 @@ const routes: Route[] = [
   { path: `${pr}/files`, respond: { json: [file()] } },
   { path: `${pr}/commits`, respond: { json: [prCommit()] } },
   { path: `${REPO}/issues/7/comments`, respond: { json: [comment()] } },
+  { path: `${REPO}/issues/9/comments`, respond: { json: [comment()] } },
+  { method: 'POST', path: `${REPO}/issues/9/comments`, respond: { status: 201, json: comment() } },
   { method: 'POST', path: `${REPO}/issues/7/comments`, respond: { status: 201, json: comment() } },
   { path: `${pr}/comments`, respond: { json: [comment(501)] } },
   { method: 'POST', path: `${pr}/comments`, respond: { status: 201, json: comment(502) } },

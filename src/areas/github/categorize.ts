@@ -90,7 +90,7 @@ export const categorizeCommand = githubArea.command({
   timeLimitMs: CATEGORIZE_TIME_LIMIT_MS,
   options: [{ flags: '--input-file <path>', field: 'inputFile', description: PLAN_FROM_DESCRIPTION, deprecated: ['--from <file>'] }],
   // The second names an owner and repo the plan never uses: the keys in the plan say where each item is.
-  examples: [{ inputFile: 'classify-plan.json', allowWrite: true }, { owner: 'imagile', repo: 'unused', inputFile: 'classify-plan.json', allowWrite: true }],
+  examples: [{ inputFile: 'classify-plan.json' }, { owner: 'imagile', repo: 'unused', inputFile: 'classify-plan.json' }],
   run: async (input, ctx) => {
     // The plan's keys say which repository each item is in, so the owner and repo core resolved were never used.
     delete ctx.resolved.inputs?.owner;
@@ -111,7 +111,7 @@ export const categorizeCommand = githubArea.command({
         const shown = notOnProject.slice(0, 5).join(', ') + (notOnProject.length > 5 ? `, and ${notOnProject.length - 5} more in data.notOnProject` : '');
         warnings.push({
           code: 'CATEGORIZE_NOT_ON_PROJECT',
-          message: `${notOnProject.length} ${notOnProject.length === 1 ? 'issue is' : 'issues are'} not on project ${group?.field?.project}, so ${notOnProject.length === 1 ? 'it' : 'they'} got the label and no field value: ${shown}. categorize never adds an issue to a project. Add ${notOnProject.length === 1 ? 'it' : 'each'} with 'toil github project add ${(group?.field?.project ?? '').split('/')[1] ?? '<project>'} <number> --owner ${(group?.field?.project ?? '').split('/')[0] ?? '<owner>'} --repo <repo> --allow-write', or on the project's page, then run the same plan again to set the field.`,
+          message: `${notOnProject.length} ${notOnProject.length === 1 ? 'issue is' : 'issues are'} not on project ${group?.field?.project}, so ${notOnProject.length === 1 ? 'it' : 'they'} got the label and no field value: ${shown}. categorize never adds an issue to a project. Add ${notOnProject.length === 1 ? 'it' : 'each'} with 'toil github project add ${(group?.field?.project ?? '').split('/')[1] ?? '<project>'} <number> --owner ${(group?.field?.project ?? '').split('/')[0] ?? '<owner>'} --repo <repo>', or on the project's page, then run the same plan again to set the field.`,
         });
       }
       for (const w of warnings) ctx.warn(w);

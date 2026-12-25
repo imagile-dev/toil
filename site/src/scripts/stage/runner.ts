@@ -6,7 +6,7 @@
  */
 import { mount, type Player } from './engine.ts';
 import { allowed, MOTION_KEY } from './gate.ts';
-import { carry, depth, isAt, jump, newWalker, out, posture, send, settled, walk, type Build, type Side, type Track, type Walker } from './walk.ts';
+import { carry, depth, isAt, jump, newWalker, out, posture, send, settled, walk, wave, type Build, type Side, type Track, type Walker } from './walk.ts';
 
 /** Where the map drew the wire, in CSS pixels from its top left. */
 export interface Wire {
@@ -27,6 +27,8 @@ export interface Runner {
   lay(wire: Wire | null): void;
   /** Somebody is looking at a node: he goes to that side, and what he brings back is tagged `tag`. */
   visit(side: Side, tag?: string): void;
+  /** Somebody is, or is no longer, looking at a node. */
+  look(is: boolean): void;
   /** The whole trip, there and back. Resolves true when the answer is in, false where he can't make it. */
   fetch(tag: string, on?: { out?: () => void; back?: () => void }): Promise<boolean>;
 }
@@ -61,6 +63,13 @@ export function openRunner(root: HTMLElement): Runner {
   let frame = 0;
   let last = 0;
   let errand: { step: 'fetch' | 'out' | 'wait' | 'back'; tag: string; on: { out?: () => void; back?: () => void }; hold: number; done: (made: boolean) => void } | null = null;
+
+  /** What he does by himself: a wave, then a trip, then a wave. */
+  let idle = 0;
+  let round = 0;
+  /** Out for a walk: nobody asked, so he carries nothing out and brings nothing back that would look like an answer. */
+  let strolling = false;
+  let looked = false;
 
   const opened = performance.now();
   const mode = (is: 'live' | 'still') => {
@@ -120,13 +129,44 @@ export function openRunner(root: HTMLElement): Runner {
     if (errand) chase(dt);
     place();
     if (errand || !settled(me)) frame = requestAnimationFrame(turn);
+    else potter();
   }
+
+  /** Left alone a few seconds, he finds something to do. Anybody's pointer or press comes first, and starts the wait again. */
+  function potter(ms = 3200) {
+    window.clearTimeout(idle);
+    idle = window.setTimeout(() => {
+      if (!me || !track || errand || frame || !allowed() || box.hidden) return;
+      if (looked || !onScreen()) return potter();
+      const home = isAt(me, track, 'ask');
+      if (!home) {
+        send(me, track, 'ask');
+      } else if (round++ % 2 === 0) {
+        me.open = false;
+        if (me.load === 'answer') carry(me, 'none');
+        wave(me, 2);
+      } else {
+        strolling = true;
+        carry(me, 'none');
+        me.open = false;
+        send(me, track, 'reach');
+      }
+      wake();
+    }, ms);
+  }
+  const onScreen = () => {
+    const r = box.getBoundingClientRect();
+    return r.bottom > 0 && r.top < window.innerHeight;
+  };
 
   /** What happens at each end: the answer is handed over at one, and opened at the other. */
   function arrive(side: Side) {
     if (!me) return;
     if (errand) return;
-    if (side === 'reach') take(tag);
+    if (strolling) {
+      strolling = side === 'reach';
+      jump(me, .12);
+    } else if (side === 'reach') take(tag);
     else if (me.load === 'answer') {
       me.open = true;
       jump(me, .1);
@@ -176,6 +216,7 @@ export function openRunner(root: HTMLElement): Runner {
 
   function gone() {
     hired = false;
+    window.clearTimeout(idle);
     cancelAnimationFrame(frame);
     frame = 0;
     player = null;
@@ -226,7 +267,11 @@ export function openRunner(root: HTMLElement): Runner {
       place();
       if (me && !me.to) wake();
     },
+    look(is) {
+      looked = is;
+    },
     visit(side, from = '') {
+      strolling = false;
       if (!me || !track || errand) return;
       if (side === 'reach') {
         if (isAt(me, track, 'reach')) {

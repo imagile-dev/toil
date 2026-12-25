@@ -13,7 +13,8 @@ import { skillPages } from '../skill-pages.generated.js';
  *   area's default and whether writes are on. Never a host, a key or a value.
  * - `toil://projects` and `toil://projects/<name>`: what `toil projects list` and
  *   `toil projects show <name>` return, run through the same core as the tools.
- * - `toil://skill/<area>`: the distributed skill's page for each area served.
+ * - `toil://skill/<area>`: the distributed skill's short page for each area served.
+ * - `toil://skill/<area>/<page>`: the detail pages that short page's table names.
  * - `toil://skill/workflows/<job>`: the skill's workflow pages (and their shared
  *   README), whatever --areas says, since a job spans areas.
  *
@@ -36,6 +37,9 @@ const UPGRADE_DESCRIPTIONS: Record<(typeof UPGRADE_PAGES)[number], string> = {
 
 /** The workflow pages, `workflows/review` and the rest, which belong to no one area. */
 const workflowPages = () => Object.keys(skillPages).filter((name) => name.startsWith('workflows/')).sort();
+
+/** The detail pages of an area, `jira/write` and the rest. */
+const detailPages = (area: string) => Object.keys(skillPages).filter((name) => name.startsWith(`${area}/`)).sort();
 
 export interface ResourceEntry {
   uri: string;
@@ -96,7 +100,10 @@ export async function listResources(host: ResourceHost): Promise<ResourceEntry[]
   }
   for (const area of [...servedAreas(host)].sort()) {
     if (skillPages[area] === undefined) continue;
-    list.push({ uri: `${SKILL_PREFIX}${area}`, name: `skill ${area}`, title: `toil ${area} reference`, description: `The toil skill's page for ${area}: its configuration keys, credential and every command.`, mimeType: 'text/markdown' });
+    list.push({ uri: `${SKILL_PREFIX}${area}`, name: `skill ${area}`, title: `toil ${area}`, description: `The toil skill's short page for ${area}: working examples, every command by name, and which page has the detail.`, mimeType: 'text/markdown' });
+    for (const page of detailPages(area)) {
+      list.push({ uri: `${SKILL_PREFIX}${page}`, name: `skill ${page}`, title: `toil ${page.replace('/', ' ')}`, description: `${/^description: (.+)$/m.exec(skillPages[page]!)?.[1] ?? page}.`, mimeType: 'text/markdown' });
+    }
   }
   for (const page of UPGRADE_PAGES) {
     list.push({ uri: `${SKILL_PREFIX}${page}`, name: `skill ${page}`, title: page === 'upgrading' ? 'Upgrading toil' : 'toil changelog', description: UPGRADE_DESCRIPTIONS[page], mimeType: 'text/markdown' });
@@ -141,9 +148,10 @@ export async function readResource(host: ResourceHost, uri: string): Promise<{ u
     return json(await viaCommand(host, 'projects show', { toilProject: name }));
   }
   if (uri.startsWith(SKILL_PREFIX)) {
-    const area = uri.slice(SKILL_PREFIX.length);
-    const page = skillPages[area];
-    if (page !== undefined && (servedAreas(host).has(area) || (UPGRADE_PAGES as readonly string[]).includes(area) || workflowPages().includes(area))) return { uri, mimeType: 'text/markdown', text: page };
+    const name = uri.slice(SKILL_PREFIX.length);
+    const page = skillPages[name];
+    // A detail page follows its area: `jira/write` is served where `jira` is.
+    if (page !== undefined && (servedAreas(host).has(name.split('/')[0]!) || (UPGRADE_PAGES as readonly string[]).includes(name) || workflowPages().includes(name))) return { uri, mimeType: 'text/markdown', text: page };
   }
   throw new ResourceError(`toil serves no resource ${uri} here. resources/list names the ones it does.`, true);
 }

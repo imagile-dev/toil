@@ -257,7 +257,7 @@ async function main(): Promise<number> {
       apply: async (a, p) => {
         // A plan's attachment is a file of Toil UI's own: toil reads it from the one folder it is in, and nowhere else.
         const item = p.id.endsWith(PLAN_PROPOSAL) ? data(a.toilProject)?.items().find((i) => i.id === a.item) : undefined;
-        const done = await toilExecute(p.command!, { ...withPrecondition(precondition, p.command!, p.input!, p.basedOn), allowWrite: true }, { caller: CALLER, actor: actorOf(a.id), ...(item && typeof p.input?.inputFile === 'string' ? { workspace: planWorkspace(dataDir, a.toilProject, item) } : {}) });
+        const done = await toilExecute(p.command!, withPrecondition(precondition, p.command!, p.input!, p.basedOn), { caller: CALLER, actor: actorOf(a.id), ...(item && typeof p.input?.inputFile === 'string' ? { workspace: planWorkspace(dataDir, a.toilProject, item) } : {}) });
         if (done.ok || done.error.code === 'TIMEOUT' || done.error.code === 'CANCELLED') rereads.mark(a.toilProject, [a.item]);
         return done;
       },

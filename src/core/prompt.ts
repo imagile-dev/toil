@@ -17,7 +17,7 @@ export interface Prompter {
   /**
    * A visible answer; an empty one returns `fallback` (or ''). `id` names the
    * question for a host that asks it in its own interface (src/api.ts,
-   * `person`): `area`, `setting:<key>`, `confirm`, `confirm-name` or
+   * `person`): `area`, `setting:<key>`, `writes`, `confirm`, `confirm-name` or
    * `consent` (toil feedback's report, shown whole in the question). A
    * terminal shows only the question.
    */

@@ -28,7 +28,7 @@ const write = vault.command({
   description: 'test',
   input: z.object({ path: z.string(), allowWrite: z.boolean().optional() }),
   writes: true,
-  examples: [{ path: 'api/items/1/delete', allowWrite: true }],
+  examples: [{ path: 'api/items/1/delete' }],
   // The path as an area would build it from an input, unencoded so every control character reaches core.
   run: (input, ctx) => apiRequest(vault, ctx, input.path, { method: 'POST' }),
 });
@@ -44,14 +44,14 @@ describe('a dot segment hidden by what the URL parser drops first', () => {
     const resolved = new URL(path, BASE).pathname;
     expect(resolved, 'the parser collapses it').toMatch(/^\/api\/(items\/)?(delete)?$/);
     const { context, http } = testContext({ config });
-    const envelope = await execute(write, { path, allowWrite: true }, context);
+    const envelope = await execute(write, { path }, context);
     expect(envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('as a segment') });
     expect(http.calls).toHaveLength(0);
   });
 
   it('is refused in a full URL handed to the request too', async () => {
     const { context, http } = testContext({ config });
-    const envelope = await execute(write, { path: `${BASE}api/items/.\t./delete`, allowWrite: true }, context);
+    const envelope = await execute(write, { path: `${BASE}api/items/.\t./delete` }, context);
     expect(envelope.error?.code).toBe('INVALID_INPUT');
     expect(http.calls).toHaveLength(0);
   });
@@ -60,7 +60,7 @@ describe('a dot segment hidden by what the URL parser drops first', () => {
     for (const path of ['api/items/a\t.b/delete', 'api/items/.. x/delete', 'api/items/v1.2/delete']) {
       expect(new URL(path, BASE).pathname, path).toMatch(/^\/api\/items\/[^/]+\/delete$/);
       const { context, http } = testContext({ config, routes: [{ method: 'POST', path: /^\/api\/items\/[^/]+\/delete$/, respond: { json: {} } }] });
-      expect((await execute(write, { path, allowWrite: true }, context)).ok, path).toBe(true);
+      expect((await execute(write, { path }, context)).ok, path).toBe(true);
       expect(http.calls).toHaveLength(1);
     }
   });
@@ -70,7 +70,7 @@ describe('a dot segment hidden by ;params, which servlet containers strip before
   // Tomcat and Jetty read `..;x` as `..`: `content/12345/label/..;x` reaches `content/12345`.
   it.each(['..;x', '.;', '..;', '%2e%2e;x', '.%2e;jsessionid=1', '.;a;b'].map((id) => [id]))('%s is refused with nothing sent', async (id) => {
     const { context, http } = testContext({ config });
-    const envelope = await execute(write, { path: `api/content/12345/label/${id}`, allowWrite: true }, context);
+    const envelope = await execute(write, { path: `api/content/12345/label/${id}` }, context);
     expect(envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining(`"${id}" as a segment`) });
     expect(http.calls).toHaveLength(0);
   });
@@ -78,7 +78,7 @@ describe('a dot segment hidden by ;params, which servlet containers strip before
   it('leaves a ; after anything else alone', async () => {
     for (const id of ['a;b', 'v1;rev=2', '...;x', ';..', 'x..;y']) {
       const { context, http } = testContext({ config, routes: [{ method: 'POST', path: /^\/api\/content\/12345\/label\/[^/]+$/, respond: { json: {} } }] });
-      expect((await execute(write, { path: `api/content/12345/label/${id}`, allowWrite: true }, context)).ok, id).toBe(true);
+      expect((await execute(write, { path: `api/content/12345/label/${id}` }, context)).ok, id).toBe(true);
       expect(http.calls).toHaveLength(1);
     }
   });

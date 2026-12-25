@@ -496,7 +496,7 @@ describe('Apply', () => {
     expect(cells[3]).toMatch(/^(\+ (feature|ktlo)|\w+ \u2192 (feature|ktlo))/);
     expect(card.textContent!.match(/Nothing is written until you press Apply\./g)).toHaveLength(1);
     expect(document.querySelector("[data-pending]")!.textContent!.match(/Nothing is written until you press Apply./g)).toHaveLength(1);
-    expect(card.querySelector('.apply__command code')!.textContent).toMatch(/^toil jira issue categorize .*--allow-write$/);
+    expect(card.querySelector('.apply__command code')!.textContent).toMatch(/^toil jira issue categorize /);
     expect(card.querySelector('[data-sample-cannot-write]')!.textContent).toMatch(/This is sample data, so nothing here can be written/);
     expect((within(card).getByRole('button', { name: /^Apply \d+ changes$/ }) as HTMLButtonElement).disabled).toBe(true);
   });

@@ -80,7 +80,7 @@ describe('a dashboard', () => {
     const card = await within(chat).findByRole('article', { name: 'Proposal: Move 2303 to Sprint 43' });
     expect(card.textContent).toContain('Proposed change, not applied');
     // jsdom has no platform, so the viewer's shell is POSIX; the toggle switches it, for every card.
-    expect(within(card).getByText(/^toil ado work-item update/).textContent).toBe("toil ado work-item update '2303' --toil-project 'settlement' --field 'System.IterationPath=Payments\\Sprint 43' --allow-write");
+    expect(within(card).getByText(/^toil ado work-item update/).textContent).toBe("toil ado work-item update '2303' --toil-project 'settlement' --field 'System.IterationPath=Payments\\Sprint 43'");
     expect(within(card).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['About the write gate', 'Copy command', 'Dismiss']);
     await userEvent.click(within(card).getByRole('radio', { name: 'PowerShell' }));
     expect(within(card).getByRole('radio', { name: 'PowerShell' })).toHaveProperty('checked', true);

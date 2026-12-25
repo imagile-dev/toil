@@ -38,7 +38,7 @@ export interface CommandSummary {
   description: string;
   /** Every call writes. */
   writes: boolean;
-  /** Some calls write, as the input decides (`<area> api` with a POST); they still need --allow-write. */
+  /** Some calls write, as the input decides (`<area> api` with a POST); the connection's writes setting decides those. */
   mayWrite?: boolean;
   args: Array<{ name: string; description: string; required: boolean; variadic: boolean }>;
   /** Its own flags, never the ones core adds to every command (--connection, --toil-project, --cwd). */
@@ -233,8 +233,8 @@ export function agentScreen(caps: Caps, data: WelcomeData, client: AgentClient, 
   lines.push(
     '',
     muted(caps, areas.length ? `The agent gets the tools for ${areas.join(', ')} only.` : 'The agent gets the tools for every area. Pick areas on the step before to narrow it.'),
-    muted(caps, "An area's write tools appear when one of its connections has writes on, as one you added does;"),
-    muted(caps, 'each call still needs allowWrite. toil connections writes <name> off makes a connection read-only.'),
+    muted(caps, "An area's write tools appear when one of its connections has writes on, as one you added does unless"),
+    muted(caps, 'you said no. toil connections writes <name> off makes a connection read-only.'),
   );
   return lines;
 }
@@ -249,10 +249,10 @@ export function helpScreen(caps: Caps, data: WelcomeData): string[] {
     'prints one JSON envelope, { ok, data, error, meta }, and an agent sees the',
     'same commands as MCP tools. A connection is one instance of a service; its',
     'secret lives in your OS credential store or an env var, never in a file.',
-    'Reads are free. A write needs writes on for the connection and',
-    '--allow-write on the call. A connection you add starts with writes on;',
-    'one command, or Turn writes off on its screen under Connections, makes',
-    'it read-only. One an agent or CI sets up starts read-only.',
+    'toil can always read. Whether it can make changes is one switch on each',
+    'connection, writes: you choose when you add one, and Turn writes off on',
+    'its screen under Connections, or one command, makes it read-only. One an',
+    'agent or CI sets up starts read-only, and only you can turn it on.',
     '',
     heading(caps, 'Commands'),
     '',

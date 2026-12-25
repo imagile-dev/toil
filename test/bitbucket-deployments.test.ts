@@ -111,7 +111,7 @@ describe('where a call acts: --project is Data Center’s, --ws is Cloud’s', (
 
   it('takes Cloud’s project only where it means something: repo create puts the repository in a project of the workspace', async () => {
     const t = ctx();
-    const run = await runCli(['bitbucket', 'repo', 'create', '--name', 'scratch', '--project', 'TOIL', '--ws', 'imagile', '--connection', 'bitbucket-cloud', '--allow-write'], { commands, context: t.context });
+    const run = await runCli(['bitbucket', 'repo', 'create', '--name', 'scratch', '--project', 'TOIL', '--ws', 'imagile', '--connection', 'bitbucket-cloud'], { commands, context: t.context });
     expect(run.envelope?.ok, run.stdout).toBe(true);
     expect(JSON.parse(t.http.calls[0]!.body!)).toMatchObject({ project: { key: 'TOIL' } });
     expect(run.envelope?.meta.context?.inputs?.project).toEqual({ value: 'TOIL', source: 'input' });
@@ -121,11 +121,11 @@ describe('where a call acts: --project is Data Center’s, --ws is Cloud’s', (
     const t = ctx();
     t.context.config.defaults.bitbucket = { connection: 'bitbucket', project: 'PAY' };
     t.context.config.connections['bitbucket-cloud'] = { ...t.context.config.connections['bitbucket-cloud']!, project: 'PAY' };
-    const run = await runCli(['bitbucket', 'repo', 'create', '--name', 'scratch', '--ws', 'imagile', '--connection', 'bitbucket-cloud', '--allow-write'], { commands, context: t.context });
+    const run = await runCli(['bitbucket', 'repo', 'create', '--name', 'scratch', '--ws', 'imagile', '--connection', 'bitbucket-cloud'], { commands, context: t.context });
     expect(run.envelope?.ok, run.stdout).toBe(true);
     expect(JSON.parse(t.http.calls[0]!.body!)).not.toHaveProperty('project');
     expect(run.envelope?.meta.context?.inputs).not.toHaveProperty('project');
-    const given = await runCli(['bitbucket', 'repo', 'create', '--name', 'scratch', '--project', 'TOIL', '--ws', 'imagile', '--connection', 'bitbucket-cloud', '--allow-write'], { commands, context: t.context });
+    const given = await runCli(['bitbucket', 'repo', 'create', '--name', 'scratch', '--project', 'TOIL', '--ws', 'imagile', '--connection', 'bitbucket-cloud'], { commands, context: t.context });
     expect(given.envelope?.meta.context?.inputs?.project).toEqual({ value: 'TOIL', source: 'input' });
     expect(JSON.parse(t.http.calls[1]!.body!)).toMatchObject({ project: { key: 'TOIL' } });
   });
@@ -133,7 +133,7 @@ describe('where a call acts: --project is Data Center’s, --ws is Cloud’s', (
   it('still resolves Data Center’s project from the connection and the defaults', async () => {
     const t = ctx();
     t.context.config.connections.bitbucket = { ...t.context.config.connections.bitbucket!, project: 'PAY' };
-    const create = await runCli(['bitbucket', 'repo', 'create', '--name', 'scratch', '--allow-write'], { commands, context: t.context });
+    const create = await runCli(['bitbucket', 'repo', 'create', '--name', 'scratch'], { commands, context: t.context });
     expect(create.envelope?.meta.context?.inputs?.project).toEqual({ value: 'PAY', source: 'connection' });
     const list = await runCli(['bitbucket', 'pr', 'list', '--repo', 'imagile-api'], { commands, context: t.context });
     expect(list.envelope?.meta.context?.inputs?.project).toEqual({ value: 'PAY', source: 'connection' });
@@ -151,17 +151,17 @@ describe('what only one deployment has', () => {
     expect(repoList.envelope?.error).toMatchObject({ code: 'UNSUPPORTED' });
     expect(repoList.envelope?.error?.message).toContain('Data Center');
     expect(repoList.envelope?.error?.fix).toContain('bitbucket-cloud');
-    const createMany = await runCli(['bitbucket', 'pr', 'create-many', '--from', 'a', '--to', 'b', '--repos', 'x', '--project', 'PROJ', '--connection', 'bitbucket-cloud', '--allow-write'], { commands, context: t.context });
+    const createMany = await runCli(['bitbucket', 'pr', 'create-many', '--from', 'a', '--to', 'b', '--repos', 'x', '--project', 'PROJ', '--connection', 'bitbucket-cloud'], { commands, context: t.context });
     expect(createMany.envelope?.error?.code).toBe('UNSUPPORTED');
     expect(t.http.calls).toEqual([]);
   });
 
   it('pr needs-work and its alias pr request-changes are one command, on either deployment', async () => {
     const t = ctx();
-    const dataCenter = await runCli(['bitbucket', 'pr', 'request-changes', '42', '--project', 'PROJ', '--repo', 'imagile-api', '--allow-write'], { commands, context: t.context });
+    const dataCenter = await runCli(['bitbucket', 'pr', 'request-changes', '42', '--project', 'PROJ', '--repo', 'imagile-api'], { commands, context: t.context });
     expect(dataCenter.envelope?.meta.command).toBe('bitbucket pr needs-work');
     expect(dataCenter.envelope?.ok, dataCenter.stdout).toBe(true);
-    const cloud = await runCli(['bitbucket', 'pr', 'needs-work', '42', '--ws', 'imagile', '--repo', 'toil', '--connection', 'bitbucket-cloud', '--allow-write'], { commands, context: t.context });
+    const cloud = await runCli(['bitbucket', 'pr', 'needs-work', '42', '--ws', 'imagile', '--repo', 'toil', '--connection', 'bitbucket-cloud'], { commands, context: t.context });
     expect(cloud.envelope?.ok, cloud.stdout).toBe(true);
     expect(t.http.calls.some((call) => call.url.endsWith('/pullrequests/42/request-changes'))).toBe(true);
   });

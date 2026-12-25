@@ -87,8 +87,8 @@ export const commitCreateCommand = adoArea.command({
     { flags: '--from <branch>', field: 'from', description: FROM },
   ],
   examples: [
-    { ...inRepo, allowWrite: true, branch: 'main', message: 'Update the readme', inputFile: ['README.md'] },
-    { ...inRepo, allowWrite: true, branch: 'feature/retries', from: 'main', message: 'Add retries', inputFile: ['src/retry.js', 'README.md'] },
+    { ...inRepo, branch: 'main', message: 'Update the readme', inputFile: ['README.md'] },
+    { ...inRepo, branch: 'feature/retries', from: 'main', message: 'Add retries', inputFile: ['src/retry.js', 'README.md'] },
   ],
   run: async (input, ctx) => {
     const paths = input.inputFile.map(repoFilePath);

@@ -28,7 +28,7 @@ const BASIC = `Basic ${Buffer.from('you@example.com:test-token').toString('base6
 const GET_HEADERS = { authorization: BASIC, accept: 'application/json' };
 const JSON_HEADERS = { ...GET_HEADERS, 'content-type': 'application/json' };
 const at = { workspace: 'imagile', repo: 'toil' };
-const write = { allowWrite: true };
+const write = {};
 const own = fixtureConfig['bitbucket-cloud'];
 const SPEC = `${HASH.slice(0, 12)}..${BASE_HASH.slice(0, 12)}`;
 
@@ -486,10 +486,10 @@ describe('comments', () => {
     expect(deleteCommentCommand.mcp).toBe(false);
   });
 
-  it('writes need writes on the connection and --allow-write', async () => {
-    const noFlag = await run(addCommentCommand, { ...at, id: 42, body: 'Hi' });
-    expect(noFlag.envelope.error?.code).toBe('WRITE_DISABLED');
-    expect(noFlag.calls).toHaveLength(0);
+  it('writes need writes on the connection', async () => {
+    const off = await run(addCommentCommand, { ...at, id: 42, body: 'Hi' }, fixtureRoutes, { config: { 'bitbucket-cloud': { ...own, writes: false } } });
+    expect(off.envelope.error?.code).toBe('WRITE_DISABLED');
+    expect(off.calls).toHaveLength(0);
   });
 });
 

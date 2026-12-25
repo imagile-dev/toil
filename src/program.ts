@@ -1,5 +1,5 @@
 import { Command, CommanderError, Option } from 'commander';
-import { aliasInput, aliasPaths, commandName, deprecatedPathsOf, takesAllowWrite, toolName, writesFor, type AnyCommand, type CliOption } from './core/command.js';
+import { aliasInput, aliasPaths, commandName, deprecatedPathsOf, isCliOnly, takesAllowWrite, toolName, writesFor, type AnyCommand, type CliOption } from './core/command.js';
 import type { Context } from './core/context.js';
 import { deprecatedFlag, deprecatedName } from './core/deprecation.js';
 import { failure, type Envelope, type Warning } from './core/envelope.js';
@@ -159,7 +159,8 @@ export function buildProgram(options: ProgramOptions): { program: Command; resul
         onLeaf.add(opt.flags);
       }
     }
-    if (takesAllowWrite(def)) leaf.option('--allow-write', 'Allow this command to change data (writes must also be enabled in config)');
+    // On a write through a connection it is retired: hidden, still read, and execute() warns. A CLI-only write has no connection, so there it is the opt-in.
+    if (takesAllowWrite(def)) leaf.addOption(isCliOnly(def) ? new Option('--allow-write', 'Allow this command to change files on this machine') : new Option('--allow-write').hideHelp());
     // `--toil-project` was `--dossier` until toil projects got their name: still read on the CLI, never over MCP or the API.
     const oldFlag = (def.options ?? []).some((o) => o.field === TOIL_PROJECT_FIELD);
     if (oldFlag) leaf.addOption(new Option('--dossier <name|file>').hideHelp());

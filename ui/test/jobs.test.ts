@@ -178,7 +178,7 @@ describe('the preview scripted jobs', () => {
     expect(a.parts.map((p) => p.text).join(' ')).toContain('unchecked');
     const [p] = a.proposals;
     expect(p!.command).toBe('github pr comment');
-    expect(commandLine(p!, 'posix').line).toContain('--allow-write');
+    expect(commandLine(p!, 'posix').line).not.toContain('--allow-write');
     expect(scriptedJob('analyze')).toBeNull();
   });
   it('shows the Ship round, and ends Diagram in a draft to save, never Mermaid', () => {

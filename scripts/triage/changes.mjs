@@ -48,7 +48,7 @@ import { pathToFileURL } from 'node:url';
 const PER_AREA = [
   (a) => (p) => p.startsWith(`src/areas/${a}/`),
   (a) => (p) => p === `test/fixtures/${a}.fixture.ts`,
-  (a) => (p) => p === `skills/toil/${a}.md`,
+  (a) => (p) => p === `skills/toil/${a}.md` || p.startsWith(`skills/toil/${a}/`),
   (a) => (p) => p === `docs/divergences/${a}.json`,
   (a) => (p) => p === `site/src/data/integrations/${a}.json`,
   (a) => (p) => p === `site/src/data/commands/${a}.json`,

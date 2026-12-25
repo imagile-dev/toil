@@ -116,7 +116,7 @@ const FIXES: Record<ErrorCode, string> = {
   NOT_FOUND: 'Check the id, key or path the call named, and that the connection can see it.',
   HTTP: "The service refused the request. Run the call again to read the service's own message.",
   NETWORK: "Check the host is reachable from this machine and the proxy settings, with toil connections test <name>.",
-  WRITE_DISABLED: 'A write needs writes: true on the connection, set by a person, and --allow-write on the call.',
+  WRITE_DISABLED: 'A write needs writes: true on the connection, set by a person.',
   TIMEOUT: 'Narrow the call (a smaller page, a tighter filter), or raise TOIL_TIMEOUT_MS.',
   CANCELLED: 'The call was cancelled by the person or the client; nothing to fix unless that was unintended.',
   DATABASE: "The database refused the statement. Run it again to read the database's own message.",

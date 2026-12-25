@@ -37,4 +37,12 @@ const { name, still, alt, width, height, loading = 'lazy', widest = Astro.props.
   /* Transparent, not display: none, so a screen reader still has the picture's words and the box keeps its size. */
   .stage__still { display: block; width: 100%; height: 100%; object-fit: contain; }
   .stage[data-live] .stage__still { opacity: 0; }
+  /* Where the 3D never comes, under 1024px, the picture still breathes, and settles when a press changes it. What a page draws
+     on the still moves with it. */
+  @media (prefers-reduced-motion: no-preference) {
+    @media (max-width: 1023px) { .stage__art { animation: still-breathe 2.6s ease-in-out infinite alternate; } }
+    .stage__still:global(.is-swapped) { animation: still-settle 420ms var(--ease-out); }
+  }
+  @keyframes still-breathe { from { transform: translateY(2px); } to { transform: translateY(-6px); } }
+  @keyframes still-settle { 0% { transform: scale(0.94) rotate(-1deg); } 60% { transform: scale(1.02); } }
 </style>

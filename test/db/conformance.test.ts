@@ -262,11 +262,11 @@ for (const target of targets) {
           run(query, { sql: 'VACUUM' }),
           run(query, { sql: target.sql.series(5), cursor: 'not-a-cursor' }),
           run(query, { sql: target.sql.series(5), cursor: encodeCursor(1, pageKey('db query', 'SELECT 1')) }),
-          run(executeCmd, { sql: 'UPDATE people SET active = 0', allowWrite: true }),
-          run(executeCmd, { sql: 'UPDATE people SET active = 0' }, { writes: true }),
-          run(executeCmd, { sql: 'COMMIT', allowWrite: true }, { writes: true }),
+          run(executeCmd, { sql: 'UPDATE people SET active = 0' }),
+          run(executeCmd, { sql: 'UPDATE people SET active = 0', allowWrite: false }, { writes: true }),
+          run(executeCmd, { sql: 'COMMIT' }, { writes: true }),
           // An engine that doesn't enforce keys inserts the duplicate.
-          ...(lacks.enforcedKeys ? [] : [run(executeCmd, { sql: 'INSERT INTO teams (id, name) VALUES (1, \'Duplicate\')', allowWrite: true }, { writes: true })]),
+          ...(lacks.enforcedKeys ? [] : [run(executeCmd, { sql: 'INSERT INTO teams (id, name) VALUES (1, \'Duplicate\')' }, { writes: true })]),
           run(listSchemas, {}, { settings }),
           run(listSchemas, {}, { settings: { ...db.settings, engine: 'abacus' } }),
         ]);
@@ -308,55 +308,49 @@ for (const target of targets) {
         expect(await ids()).toHaveLength(PEOPLE.length);
       });
 
-      it('db execute is refused without writes on the connection, even with allowWrite', async () => {
-        const envelope = await run(executeCmd, { sql: 'UPDATE people SET active = 0 WHERE id = 1', allowWrite: true });
+      it('db execute is refused without writes on the connection', async () => {
+        const envelope = await run(executeCmd, { sql: 'UPDATE people SET active = 0 WHERE id = 1' });
         expect(envelope.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('connection db') });
         expect(await activeOf(1)).toBe(1);
       });
 
-      it('db execute is refused without allowWrite, even with writes on', async () => {
-        const envelope = await run(executeCmd, { sql: 'UPDATE people SET active = 0 WHERE id = 1' }, { writes: true });
-        expect(envelope.error).toMatchObject({ code: 'WRITE_DISABLED', fix: expect.stringContaining('--allow-write') });
-        expect(await activeOf(1)).toBe(1);
-      });
-
-      it('db execute writes with both, and reports the rows changed', async () => {
-        const envelope = await run(executeCmd, { sql: 'UPDATE people SET active = 0 WHERE id IN (1, 2)', allowWrite: true }, { writes: true });
+      it('db execute writes with writes on, and reports the rows changed', async () => {
+        const envelope = await run(executeCmd, { sql: 'UPDATE people SET active = 0 WHERE id IN (1, 2)' }, { writes: true });
         expect(envelope.data).toEqual({ changes: 2 });
         expect(await activeOf(1)).toBe(0);
         expect(await activeOf(2)).toBe(0);
       });
 
       it.skipIf(lacks.transactions !== undefined)('db execute runs several statements as one transaction, all or nothing', async () => {
-        const ok = await run(executeCmd, { sql: "INSERT INTO teams (id, name) VALUES (3, 'Ops'); UPDATE people SET team_id = 3 WHERE id = 1", allowWrite: true }, { writes: true });
+        const ok = await run(executeCmd, { sql: "INSERT INTO teams (id, name) VALUES (3, 'Ops'); UPDATE people SET team_id = 3 WHERE id = 1" }, { writes: true });
         expect(ok.data).toEqual({ changes: 2 });
 
-        const failed = await run(executeCmd, { sql: "UPDATE people SET active = 0 WHERE id = 4; INSERT INTO teams (id, name) VALUES (3, 'Duplicate')", allowWrite: true }, { writes: true });
+        const failed = await run(executeCmd, { sql: "UPDATE people SET active = 0 WHERE id = 4; INSERT INTO teams (id, name) VALUES (3, 'Duplicate')" }, { writes: true });
         expect(failed.error?.code).toBe('DATABASE');
         expect(await activeOf(4)).toBe(1);
       });
 
       it.runIf(lacks.transactions !== undefined)(`db execute refuses several statements before running any${noting('transactions')}`, async () => {
-        const envelope = await run(executeCmd, { sql: "INSERT INTO teams (id, name) VALUES (3, 'Ops'); UPDATE people SET team_id = 3 WHERE id = 1", allowWrite: true }, { writes: true });
+        const envelope = await run(executeCmd, { sql: "INSERT INTO teams (id, name) VALUES (3, 'Ops'); UPDATE people SET team_id = 3 WHERE id = 1" }, { writes: true });
         expect(envelope.error?.code).toBe('INVALID_INPUT');
         expect(await ids('SELECT id FROM teams ORDER BY id')).toEqual([1, 2]);
       });
 
       it.skipIf(lacks.transactions !== undefined)('db execute runs DDL and the statements that depend on it in one script', async () => {
-        const envelope = await run(executeCmd, { sql: 'CREATE TABLE notes (id INTEGER PRIMARY KEY, body VARCHAR(20)); INSERT INTO notes (id, body) VALUES (1, \'a\'), (2, \'b\')', allowWrite: true }, { writes: true });
+        const envelope = await run(executeCmd, { sql: 'CREATE TABLE notes (id INTEGER PRIMARY KEY, body VARCHAR(20)); INSERT INTO notes (id, body) VALUES (1, \'a\'), (2, \'b\')' }, { writes: true });
         expect(envelope.data).toEqual({ changes: 2 });
         expect(await ids('SELECT id FROM notes ORDER BY id')).toEqual([1, 2]);
       });
 
       it.runIf(lacks.transactions !== undefined)('db execute runs its one statement, whatever comments sit around it', async () => {
-        const envelope = await run(executeCmd, { sql: '/* a */ UPDATE people SET active = 0 WHERE id = 1 /* b */; -- c\n', allowWrite: true }, { writes: true });
+        const envelope = await run(executeCmd, { sql: '/* a */ UPDATE people SET active = 0 WHERE id = 1 /* b */; -- c\n' }, { writes: true });
         expect(envelope.data).toEqual({ changes: 1 });
         expect(await activeOf(1)).toBe(0);
       });
 
       it.skipIf(lacks.transactions !== undefined)('db execute runs every statement, whatever comments sit between them', async () => {
         const sql = 'UPDATE people SET active = 0 WHERE id = 1; /* c */ UPDATE people SET active = 0 WHERE id = 2; /* d */ -- e\n UPDATE people SET active = 0 WHERE id = 4 /* f */';
-        const envelope = await run(executeCmd, { sql, allowWrite: true }, { writes: true });
+        const envelope = await run(executeCmd, { sql }, { writes: true });
         expect(envelope.data).toEqual({ changes: 3 });
         expect([await activeOf(1), await activeOf(2), await activeOf(4)]).toEqual([0, 0, 0]);
       });
@@ -364,7 +358,7 @@ for (const target of targets) {
       it("db execute refuses a script that ends the transaction itself, before running any of it", async () => {
         for (const control of target.sql.transactionControl ?? ['COMMIT', 'ROLLBACK', 'BEGIN', 'END']) {
           const sql = `UPDATE people SET active = 0 WHERE id = 1; ${control}; UPDATE people SET active = 0 WHERE id = 2; SELECT * FROM no_such_table`;
-          const envelope = await run(executeCmd, { sql, allowWrite: true }, { writes: true });
+          const envelope = await run(executeCmd, { sql }, { writes: true });
           expect(envelope.error?.code, control).toBe('INVALID_INPUT');
           expect(await activeOf(1), control).toBe(1);
           expect(await activeOf(2), control).toBe(1);

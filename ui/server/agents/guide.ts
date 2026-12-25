@@ -31,7 +31,7 @@ export const MAX_DOC_CHARS = 24_000;
 /** At most this many suggested commands per answer are kept. */
 export const MAX_GUIDE_PROPOSALS = 5;
 
-/** One skill page the guide may read: its file's name without `.md`, what it covers, and the area it belongs to, if any. */
+/** One skill page the guide may read: its file's name without `.md` (`jira`, or `jira/setup` for a tool's detail page), what it covers, and the area it belongs to, if any. */
 export interface DocPage {
   page: string;
   description: string;
@@ -40,11 +40,11 @@ export interface DocPage {
 
 const front = (text: string, key: string) => new RegExp(`^${key}:\\s*(.+)$`, 'm').exec(text.split(/\n---\n/)[0] ?? '')?.[1]?.trim() ?? null;
 
-/** Every skill page that is a plain file at the top of the skill (the workflow pages and the index aren't offered), described from its own frontmatter. */
+/** Every skill page but the workflow pages and the index, described from its own frontmatter. A tool's detail pages (`jira/setup.md`) belong to that tool. */
 export function docPages(files: Readonly<Record<string, string>> = skillFiles): DocPage[] {
   return Object.entries(files)
-    .filter(([file]) => file.endsWith('.md') && !file.includes('/') && file !== 'SKILL.md')
-    .map(([file, text]) => ({ page: file.slice(0, -3), description: front(text, 'description') ?? '', area: front(text, 'area') }))
+    .filter(([file]) => file.endsWith('.md') && !file.startsWith('workflows/') && file !== 'SKILL.md')
+    .map(([file, text]) => ({ page: file.slice(0, -3), description: front(text, 'description') ?? '', area: front(text, 'area') ?? (file.includes('/') ? file.split('/')[0]! : null) }))
     .sort((a, b) => a.page.localeCompare(b.page));
 }
 
@@ -145,7 +145,7 @@ export function guideTools(state: GuideState, areas: readonly AreaInfo[], files:
     {
       name: 'docs_read',
       description: `One page of toil's documentation, as written, by name from docs_list. Long pages are cut at ${MAX_DOC_CHARS} characters, and say so.`,
-      inputSchema: { type: 'object', properties: { page: { type: 'string', description: 'A page name from docs_list, such as jira.' } }, required: ['page'], additionalProperties: false },
+      inputSchema: { type: 'object', properties: { page: { type: 'string', description: 'A page name from docs_list, such as jira or jira/setup.' } }, required: ['page'], additionalProperties: false },
       async run(input) {
         const name = str(input.page)?.replace(/\.md$/, '');
         const page = pages.find((p) => p.page === name);

@@ -76,7 +76,7 @@ A toil project names its scheme, and where each tracker keeps the category, in i
 
 `init` and `export` copy a scheme that already exists, and change no rule. `set` and `import`
 change the rulebook an agent's verdicts are held to, so they are a person's, on the CLI only.
-None needs `--allow-write`: they write local files, never a service.
+They write local files, never a service, so no connection's `writes` is involved.
 
 | Command | Flags | What it does |
 |---------|-------|--------------|

@@ -155,6 +155,9 @@ describe("the guide's docs and tools", () => {
     const names = pagesFor(state).map((p) => p.page);
     expect(names).toEqual(expect.arrayContaining(['core', 'connections', 'projects', 'jira']));
     expect(names).not.toContain('github');
+    // Where a login comes from is on the tool's detail page, so those come with it.
+    expect(names).toContain('jira/setup');
+    expect(names.some((n) => n.startsWith('github/') || n.startsWith('workflows/'))).toBe(false);
     expect(pagesFor(guideStateOf({ step: 'tools', areas: [] })).map((p) => p.page)).toEqual(expect.arrayContaining(['jira', 'github']));
     expect(docPages().every((p) => p.description.length > 0 || p.page === 'upgrading' || p.page === 'changelog' || true)).toBe(true);
   });

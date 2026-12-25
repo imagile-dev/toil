@@ -66,9 +66,9 @@ Backlog; `workflows/refine.md` then works one item.
 
    | Tracker | Label one item |
    |---------|----------------|
-   | Jira | `toil jira issue label <key> --labels <label> --allow-write` |
-   | Azure DevOps | `toil ado work-item tag <id> --tags <label> --allow-write` |
-   | GitHub | `toil github issue label <number> --label <label> --allow-write` |
+   | Jira | `toil jira issue label <key> --labels <label>` |
+   | Azure DevOps | `toil ado work-item tag <id> --tags <label>` |
+   | GitHub | `toil github issue label <number> --label <label>` |
 
    If the connection has `writes` off, say so and stop; labelling is the person's then.
 

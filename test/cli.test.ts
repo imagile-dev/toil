@@ -182,13 +182,13 @@ describe('toil CLI', () => {
       return value;
     };
     const readCircular = defineCommand({ path: ['read-circular'], description: 'read returning a circular result', input: z.object({}), writes: false, examples: [{}], run: async () => circular() });
-    const writeCircular = demoArea.command({ path: ['demo', 'write-circular'], description: 'write returning a circular result', input: z.object({ ...allowWriteField }), writes: true, examples: [{ allowWrite: true }], run: async () => circular() });
+    const writeCircular = demoArea.command({ path: ['demo', 'write-circular'], description: 'write returning a circular result', input: z.object({ ...allowWriteField }), writes: true, examples: [{}], run: async () => circular() });
     const { context } = testContext();
     const read = await runCli(['read-circular'], { commands: [readCircular], context });
     expect(read.exitCode).toBe(1);
     expect(read.envelope).toMatchObject({ ok: false, data: null, error: { code: 'INTERNAL', message: expect.stringContaining("couldn't be printed as JSON") } });
     expect(read.stdout.trim().split('\n')).toHaveLength(1);
-    const write = await runCli(['demo', 'write-circular', '--allow-write'], { commands: [writeCircular], context: testContext({ config: { demo: { token: 't', writes: true } }, routes: demoRoutes }).context });
+    const write = await runCli(['demo', 'write-circular'], { commands: [writeCircular], context: testContext({ config: { demo: { token: 't', writes: true } }, routes: demoRoutes }).context });
     expect(write.exitCode).toBe(1);
     expect(write.envelope).toMatchObject({
       ok: false,

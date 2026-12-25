@@ -37,7 +37,7 @@ const pingWidgets = demoContextArea.command({
   description: 'Ping the widget service',
   input: z.object({ ...allowWriteField }),
   writes: true,
-  examples: [{ allowWrite: true }],
+  examples: [{}],
   run: async (_input, ctx) => {
     const res = await ctx.fetch(new URL('/api/ping', ctx.connection.baseUrl), { method: 'PUT', headers: { Authorization: `Bearer ${ctx.connection.token ?? ''}` } });
     return (await res.json()) as unknown;
@@ -375,8 +375,8 @@ describe('connections a toil project selects', () => {
 });
 
 describe('writes through a toil project', () => {
-  const rename = (extra: string[] = []) => ['demo-context', 'rename-widget', 'W-1', '--name', 'N', '--allow-write', ...extra];
-  const renameArgs = { id: 'W-1', name: 'N', allowWrite: true };
+  const rename = (extra: string[] = []) => ['demo-context', 'rename-widget', 'W-1', '--name', 'N', ...extra];
+  const renameArgs = { id: 'W-1', name: 'N' };
 
   it("refuses a write on a connection a checked-in toil project chose, until you import it; reads follow it", async () => {
     const d = disk({ 'work/.toil/projects/payments.json': { ...payments, 'demo-context': { connection: 'stage', project: 'STG' } } });
@@ -409,7 +409,7 @@ describe('writes through a toil project', () => {
 });
 
 describe('a write takes its target only from a toil project you adopted', () => {
-  const rename = (extra: string[] = []) => ['demo-context', 'rename-widget', 'W-1', '--name', 'N', '--allow-write', ...extra];
+  const rename = (extra: string[] = []) => ['demo-context', 'rename-widget', 'W-1', '--name', 'N', ...extra];
   const checkedIn = () => {
     const d = disk({ 'work/.toil/projects/payments.json': { ...payments, 'demo-context': { project: 'OTHER' } } });
     asRepo(d);
@@ -433,7 +433,7 @@ describe('a write takes its target only from a toil project you adopted', () => 
 
   it("refuses a write whose project came from a checked-in toil project, on a writes-on default connection, before any request", async () => {
     const d = checkedIn();
-    const { cli, mcp, calls } = await doors(d, rename(), { id: 'W-1', name: 'N', allowWrite: true });
+    const { cli, mcp, calls } = await doors(d, rename(), { id: 'W-1', name: 'N' });
     expect(calls).toEqual([]);
     expect(cli.meta.context?.connection).toMatchObject({ value: 'prod', source: 'default' });
     expect(cli.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining("project came from toil project payments, which you haven't adopted"), fix: expect.stringContaining('toil projects import payments (the CLI only), or pass --project yourself') });
@@ -446,19 +446,19 @@ describe('a write takes its target only from a toil project you adopted', () => 
     const { context } = testContext({ routes });
     const imported = await runCli(['projects', 'import', join(d.workspace, '.toil', 'projects', 'payments.json')], { commands, context: { ...context, config, toilProjects: d.catalog(config) } });
     expect(imported.envelope?.ok, JSON.stringify(imported.envelope?.error)).toBe(true);
-    const { envelope, calls } = await both(d, rename(), 'demo_context_rename_widget', { id: 'W-1', name: 'N', allowWrite: true });
+    const { envelope, calls } = await both(d, rename(), 'demo_context_rename_widget', { id: 'W-1', name: 'N' });
     expect(envelope.ok).toBe(true);
     expect(calls.map((c) => [c.method, c.url])).toEqual([['PUT', 'https://demo.imagile.dev/api/projects/OTHER/widgets/W-1']]);
   });
 
   it('lets an explicit --project override the toil project and pass', async () => {
-    const { envelope, calls } = await both(checkedIn(), rename(['--project', 'PRD']), 'demo_context_rename_widget', { id: 'W-1', name: 'N', allowWrite: true, project: 'PRD' });
+    const { envelope, calls } = await both(checkedIn(), rename(['--project', 'PRD']), 'demo_context_rename_widget', { id: 'W-1', name: 'N', project: 'PRD' });
     expect(envelope.ok).toBe(true);
     expect(calls.map((c) => c.url)).toEqual(['https://demo.imagile.dev/api/projects/PRD/widgets/W-1']);
   });
 
   it("doesn't refuse a write over a toil project input the write never uses", async () => {
-    const { envelope, calls } = await both(checkedIn(), ['demo-context', 'ping-widgets', '--allow-write'], 'demo_context_ping_widgets', { allowWrite: true });
+    const { envelope, calls } = await both(checkedIn(), ['demo-context', 'ping-widgets'], 'demo_context_ping_widgets', {});
     expect(envelope.ok, JSON.stringify(envelope.error)).toBe(true);
     expect(envelope.meta.context?.inputs?.project).toEqual({ value: 'OTHER', source: 'toil-project' });
     expect(calls.map((c) => c.method + ' ' + new URL(c.url).pathname)).toEqual(['PUT /api/ping']);
@@ -475,7 +475,7 @@ describe('a write takes its target only from a toil project you adopted', () => 
       warnings: [],
     };
     const { context, http } = testContext({ routes: [{ method: 'PATCH', url: /workitems\/42/, respond: { json: { id: 42 } } }] });
-    const run = await runCli(['ado', 'work-item', 'update', '42', '--field', 'System.Title=T', '--allow-write'], { commands: [workUpdateCommand], context: { ...context, config, toilProjects: d.catalog(config, { areas: [{ name: adoArea.name, context: Object.keys(adoArea.context) }] }) } });
+    const run = await runCli(['ado', 'work-item', 'update', '42', '--field', 'System.Title=T'], { commands: [workUpdateCommand], context: { ...context, config, toilProjects: d.catalog(config, { areas: [{ name: adoArea.name, context: Object.keys(adoArea.context) }] }) } });
     expect(run.envelope?.ok, JSON.stringify(run.envelope?.error)).toBe(true);
     expect(run.envelope?.meta.context?.inputs?.project).toEqual({ value: 'PAY', source: 'toil-project' });
     expect(http.calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual(['PATCH /tfs/DefaultCollection/_apis/wit/workitems/42']);
@@ -484,7 +484,7 @@ describe('a write takes its target only from a toil project you adopted', () => 
   it('lets a write follow a toil project in your own folder', async () => {
     const d = disk({ 'home/.toil/projects/payments.json': { ...payments, 'demo-context': { project: 'OTHER' } } });
     asRepo(d);
-    const { envelope } = await both(d, rename(), 'demo_context_rename_widget', { id: 'W-1', name: 'N', allowWrite: true });
+    const { envelope } = await both(d, rename(), 'demo_context_rename_widget', { id: 'W-1', name: 'N' });
     expect(envelope.ok).toBe(true);
     expect(envelope.meta.context?.inputs?.project).toEqual({ value: 'OTHER', source: 'toil-project' });
   });

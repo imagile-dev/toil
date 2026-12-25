@@ -11,7 +11,7 @@ import { inRepo, prArg, prPath } from './pull-requests.js';
  * fixed is a matter for the minutes.
  */
 
-const W = { ...inRepo, allowWrite: true };
+const W = { ...inRepo };
 const prId = z.number().int().positive().describe('Pull request ID');
 const threadId = z.number().int().positive().describe('Thread ID');
 const threadArg = { name: 'thread-id', field: 'threadId', description: 'Thread ID' };

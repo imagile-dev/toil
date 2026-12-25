@@ -391,7 +391,7 @@ describe('teradata: errors from the service', () => {
 });
 
 describe('teradata: execute', () => {
-  const write = (sql: string, routes: Route[]) => run(executeCmd, { sql, allowWrite: true }, routes, { ...SETTINGS, writes: true });
+  const write = (sql: string, routes: Route[]) => run(executeCmd, { sql }, routes, { ...SETTINGS, writes: true });
 
   it('runs the script in the session and commits, counting the rows changed', async () => {
     const { envelope, http } = write("UPDATE people SET active = 0 WHERE id = 1; INSERT INTO teams VALUES (3, 'Ops')", service([[/^UPDATE/, updated(1, 1)]]));

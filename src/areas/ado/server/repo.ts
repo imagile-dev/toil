@@ -14,7 +14,7 @@ import { AT, intText } from './work.js';
  */
 
 export const IN_REPO = AT;
-const W = { ...IN_REPO, allowWrite: true };
+const W = { ...IN_REPO };
 const prInput = intText.describe('Pull request ID');
 export const prArg = { name: 'id', field: 'id', description: 'Pull request ID' };
 
@@ -85,7 +85,7 @@ export const repoCreateCommand = adoArea.command({
   input: z.object({ name: z.string().describe('Repository name'), ...allowWriteField }),
   writes: true,
   options: [{ flags: '--name <name>', field: 'name', description: 'Repository name' }],
-  examples: [{ ...AT, name: 'imagile-new', allowWrite: true }],
+  examples: [{ ...AT, name: 'imagile-new' }],
   run: async (input, ctx) => ado(ctx, `${projectPath(where(ctx))}/_apis/git/repositories?api-version=${API}`, { method: 'POST', json: { name: input.name } }),
 });
 

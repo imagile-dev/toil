@@ -33,7 +33,7 @@ import { commands } from './index.js';
 const AUTH = { authorization: 'Bearer test-admin-key', accept: 'application/json' };
 const POST_HEADERS = { ...AUTH, 'content-type': 'application/json' };
 const CR_PATH = `${API}/changeRequests/ws/${WS}/environments/${ENV}`;
-const CR = { workspace: WS, mnemonic: 'flag-change', description: 'Rollout step', changeNumber: 'CHG0001234', allowWrite: true };
+const CR = { workspace: WS, mnemonic: 'flag-change', description: 'Rollout step', changeNumber: 'CHG0001234' };
 const COMMENT = 'Rollout step\n\nChange number: CHG0001234';
 
 async function run(def: AnyCommand, input: Record<string, unknown>, routes: Route[], options: { config?: Record<string, Record<string, unknown>>; files?: Record<string, string> } = {}) {
@@ -167,12 +167,10 @@ describe('change request writes', () => {
     expect(missing.calls).toEqual([]);
   });
 
-  it('is refused without --allow-write, and with writes off on the connection, before any request', async () => {
-    const noFlag = await run(flagsKillCommand, { ...CR, allowWrite: undefined, flag: 'f', environment: ENV }, []);
-    expect(noFlag.envelope.error?.code).toBe('WRITE_DISABLED');
+  it('is refused with writes off on the connection, before any request', async () => {
     const off = await run(flagsKillCommand, { ...CR, flag: 'f', environment: ENV }, [], { config: { splitio: { ...config.splitio, writes: false } } });
     expect(off.envelope.error?.code).toBe('WRITE_DISABLED');
-    expect([...noFlag.calls, ...off.calls]).toEqual([]);
+    expect(off.calls).toEqual([]);
   });
 
   it('toggle: "false" and "0" kill; anything else restores, "off" included (#79 item 11, kept as a suspected bug)', async () => {

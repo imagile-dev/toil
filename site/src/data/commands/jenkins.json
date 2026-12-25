@@ -33,8 +33,7 @@
       "--wait",
       "--timeout <s>",
       "--poll <s>",
-      "--instance <name>",
-      "--allow-write"
+      "--instance <name>"
     ]
   },
   {

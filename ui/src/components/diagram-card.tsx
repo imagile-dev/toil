@@ -5,8 +5,8 @@
  * given, lifted by the server (server/agents/tools.ts), so Save keeps exactly
  * what toil checked and nothing the agent retyped afterwards. The press runs
  * `projects diagram save` on the settings pages' path (`POST api/config`):
- * toil's own storage, in the person's folder, a local write that needs no
- * `--allow-write`, and the person's own press, since an agent never saves
+ * toil's own storage, in the person's folder, a local write,
+ * and the person's own press, since an agent never saves
  * what a person has not looked at (principle 2).
  *
  * Honest about every state (principle 4): where saving is off (the sample) it

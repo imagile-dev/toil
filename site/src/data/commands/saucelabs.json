@@ -82,8 +82,7 @@
       "--tags <tags>",
       "--passed",
       "--failed",
-      "--public <visibility>",
-      "--allow-write"
+      "--public <visibility>"
     ]
   },
   {
@@ -93,8 +92,7 @@
     "writes": true,
     "connection": true,
     "flags": [
-      "<job-id>",
-      "--allow-write"
+      "<job-id>"
     ]
   },
   {
@@ -104,8 +102,7 @@
     "writes": true,
     "connection": true,
     "flags": [
-      "<job-id>",
-      "--allow-write"
+      "<job-id>"
     ]
   },
   {
@@ -152,8 +149,7 @@
       "--build <build>",
       "--tags <tags>",
       "--passed",
-      "--failed",
-      "--allow-write"
+      "--failed"
     ]
   },
   {
@@ -163,8 +159,7 @@
     "writes": true,
     "connection": true,
     "flags": [
-      "<job-id>",
-      "--allow-write"
+      "<job-id>"
     ]
   },
   {
@@ -174,8 +169,7 @@
     "writes": true,
     "connection": true,
     "flags": [
-      "<job-id>",
-      "--allow-write"
+      "<job-id>"
     ]
   },
   {
@@ -296,8 +290,7 @@
       "--tunnel-owner <username>",
       "--duration <iso8601>",
       "--wait",
-      "--timeout <seconds>",
-      "--allow-write"
+      "--timeout <seconds>"
     ]
   },
   {
@@ -318,8 +311,7 @@
     "connection": true,
     "flags": [
       "<session-id>",
-      "--reboot",
-      "--allow-write"
+      "--reboot"
     ]
   },
   {
@@ -330,8 +322,7 @@
     "connection": true,
     "flags": [
       "<session-id>",
-      "<url>",
-      "--allow-write"
+      "<url>"
     ]
   },
   {
@@ -342,8 +333,7 @@
     "connection": true,
     "flags": [
       "<session-id>",
-      "<command>",
-      "--allow-write"
+      "<command>"
     ]
   },
   {
@@ -356,8 +346,7 @@
       "<session-id>",
       "<app>",
       "--launch",
-      "--no-instrumentation",
-      "--allow-write"
+      "--no-instrumentation"
     ]
   },
   {
@@ -380,8 +369,7 @@
       "<session-id>",
       "--bundle-id <id>",
       "--package-name <name>",
-      "--activity <name>",
-      "--allow-write"
+      "--activity <name>"
     ]
   },
   {
@@ -393,8 +381,7 @@
     "flags": [
       "<session-id>",
       "--bundle-id <id>",
-      "--package-name <name>",
-      "--allow-write"
+      "--package-name <name>"
     ]
   },
   {
@@ -407,8 +394,7 @@
       "<session-id>",
       "--orientation <orientation>",
       "--locale <locale>",
-      "--animations <on|off>",
-      "--allow-write"
+      "--animations <on|off>"
     ]
   },
   {
@@ -426,8 +412,7 @@
       "--device-logs",
       "--network-capture",
       "--screenshots",
-      "--appium-logs",
-      "--allow-write"
+      "--appium-logs"
     ]
   },
   {
@@ -439,8 +424,7 @@
     "flags": [
       "<session-id>",
       "--passed",
-      "--failed",
-      "--allow-write"
+      "--failed"
     ]
   },
   {
@@ -476,8 +460,7 @@
       "--upload <kbps>",
       "--latency <ms>",
       "--loss <percent>",
-      "--reset",
-      "--allow-write"
+      "--reset"
     ]
   },
   {
@@ -489,8 +472,7 @@
     "flags": [
       "<session-id>",
       "--start",
-      "--appium-version <version>",
-      "--allow-write"
+      "--appium-version <version>"
     ]
   },
   {
@@ -530,8 +512,7 @@
     "writes": true,
     "connection": true,
     "flags": [
-      "<tunnel-id>",
-      "--allow-write"
+      "<tunnel-id>"
     ]
   },
   {

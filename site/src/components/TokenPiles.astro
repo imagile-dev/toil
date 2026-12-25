@@ -1,0 +1,178 @@
+---
+/**
+ * Three piles of paper, one for each way an AI can ask Jira the same question, each as tall as what it had to read
+ * (data/token-test.json). The sheets fall into place when the piles come on screen and again on Ask again, and a counter
+ * beside each keeps up. With no JavaScript or with motion off the piles simply stand there, complete. Paperwork, at last,
+ * as the thing being measured rather than the means of measuring it.
+ */
+import { PILE, about, less, pile, questions, reading, ways } from '../lib/token-test';
+
+interface Props {
+  /** `home` asks one question; `full` lets a reader pick from all three. */
+  size?: 'home' | 'full';
+}
+const { size = 'home' } = Astro.props;
+const shown = size === 'full' ? questions : questions.slice(0, 1);
+const id = `piles-${size}`;
+---
+
+<div class:list={['piles', `piles--${size}`]} data-piles>
+  {shown.length > 1 && (
+    <div class="piles__pick" role="group" aria-label="Pick a question" data-js>
+      {shown.map((q, n) => <button type="button" class="btn btn--ghost" aria-pressed={n === 0 ? 'true' : 'false'} data-pick={q.id}>{q.short}</button>)}
+    </div>
+  )}
+  {shown.map((q, n) => {
+    const r = ways.map((w) => ({ ...w, ...reading(q.id, w.id), sheets: pile(q.id, w.id) }));
+    return (
+      <div class="ask" data-question={q.id} data-first={n === 0 ? '' : undefined}>
+        <div class="ask__talk">
+          <p class="ask__q"><span class="ask__who">You ask your AI</span>{q.ask}</p>
+          <p class="ask__a"><span class="ask__who">All three ways, the right answer</span>{q.answer}</p>
+        </div>
+        <ul class="ask__piles">
+          {r.map((w) => (
+            <li class:list={['pile', { 'pile--toil': w.id === 'cli' }]}>
+              <svg viewBox={`0 0 ${PILE.width} ${PILE.height}`} role="img" aria-labelledby={`${id}-${q.id}-${w.id}`}>
+                <title id={`${id}-${q.id}-${w.id}`}>{`${w.name}: a pile of about ${w.pages} pages, ${w.ownPages} of them the assistant's own instructions.`}</title>
+                <ellipse class="pile__shadow" cx={PILE.width / 2} cy={PILE.floor + 6} rx="86" ry="38" />
+                <g class="pile__sheets">
+                  {w.sheets.map((s) => (
+                    <g transform={`translate(${s.x} ${s.y})`}>
+                      <g class:list={['sheet', { 'sheet--tool': s.tool }]} style={`--n: ${s.n}`}>
+                        <path class="sheet__edge" d="M-74 0 0 37 74 0v2.4L0 39.4-74 2.4Z" />
+                        <path class="sheet__top" d="M0-37 74 0 0 37-74 0Z" />
+                      </g>
+                    </g>
+                  ))}
+                </g>
+              </svg>
+              <div class="pile__words">
+                <h3>{w.name}</h3>
+                <p class="pile__count"><b data-count={w.pages}>{w.pages}</b> pages</p>
+                <p class="pile__tokens">{about(w.tokens)} tokens</p>
+                <p class="pile__note">{w.note}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p class="ask__sum">toil read <b>{less(r[0]!.tokens, r[1]!.tokens)}% less</b> than Jira's own MCP server (the connector its maker offers AI apps), and <b>{less(r[0]!.tokens, r[2]!.tokens)}% less</b> when that connector's tools were all loaded first. Measured with only Jira connected.</p>
+      </div>
+    );
+  })}
+  <div class="piles__foot">
+    <p class="piles__key"><span class="key key--own" aria-hidden="true"></span>The assistant's own instructions, the same every way <span class="key key--tool" aria-hidden="true"></span>What finding the answer added. A page is about 500 words.</p>
+    <button type="button" class="btn btn--ghost" data-again data-js>Ask again</button>
+  </div>
+  <script is:inline>document.currentScript.parentElement.dataset.on = '';</script>
+</div>
+
+<script>
+  /** The last sheet lands about this long after the first is let go, in milliseconds, whatever the height of the pile. */
+  const STEP = 22;
+  const FALL = 420;
+  const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-piles]')) {
+    const asks = [...root.querySelectorAll<HTMLElement>('[data-question]')];
+    let run = 0;
+    const play = () => {
+      const mine = ++run;
+      const ask = asks.find((a) => a.dataset.shown !== undefined) ?? asks[0]!;
+      const counts = [...ask.querySelectorAll<HTMLElement>('[data-count]')];
+      const settle = () => counts.forEach((c) => (c.textContent = c.dataset.count!));
+      settle();
+      ask.classList.remove('is-falling');
+      if (still()) return;
+      void ask.offsetWidth; // so the same animation starts over
+      ask.classList.add('is-falling');
+      const start = performance.now();
+      const longest = Math.max(...counts.map((c) => Number(c.dataset.count)));
+      const tick = (now: number) => {
+        if (mine !== run) return;
+        // A sheet is two pages, and it counts once it has landed.
+        const landed = still() ? longest : Math.max(0, ((now - start - FALL * 0.6) / STEP) * 2);
+        for (const c of counts) c.textContent = String(Math.min(Number(c.dataset.count), Math.round(landed)));
+        if (landed < longest) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    };
+    const show = (id: string) => {
+      for (const a of asks) if (a.dataset.question === id) a.dataset.shown = ''; else delete a.dataset.shown;
+      for (const b of root.querySelectorAll<HTMLElement>('[data-pick]')) b.setAttribute('aria-pressed', String(b.dataset.pick === id));
+    };
+    show(asks[0]!.dataset.question!);
+    root.addEventListener('click', (e) => {
+      const button = (e.target as Element).closest<HTMLElement>('[data-pick], [data-again]');
+      if (!button) return;
+      if (button.dataset.pick) show(button.dataset.pick);
+      play();
+    });
+    if (still() || !('IntersectionObserver' in window)) continue;
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      seen.disconnect();
+      play();
+    }, { threshold: 0.35 });
+    seen.observe(asks[0]!.querySelector('.ask__piles')!);
+  }
+</script>
+
+<style>
+  .piles { display: grid; gap: var(--space-md); min-width: 0; }
+  .piles:not([data-on]) [data-js] { display: none; }
+  .piles[data-on] .ask:not([data-shown]):not([data-first]), .piles[data-on]:has([data-shown]) .ask:not([data-shown]) { display: none; }
+  .piles__pick { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+  .piles .btn { min-height: 44px; }
+  .piles__pick .btn[aria-pressed='true'] { border-color: var(--color-accent); background: var(--color-accent-soft); }
+
+  .ask { display: grid; gap: var(--space-md); min-width: 0; }
+  .ask__talk { position: relative; z-index: 1; display: grid; gap: var(--space-xs); max-width: 44rem; }
+  .ask__talk p { width: fit-content; max-width: min(34rem, 92%); padding: 0.7rem 1rem; border-radius: 18px; border: 1px solid var(--color-line-strong); font-size: var(--text-lg); line-height: 1.4; }
+  .ask__q { border-bottom-left-radius: 4px !important; background: var(--color-surface-raised); }
+  .ask__a { justify-self: end; border-bottom-right-radius: 4px !important; background: var(--color-accent-soft); }
+  .ask__who { display: block; font-size: var(--text-xs); color: var(--color-muted); }
+
+  .ask__piles { display: grid; gap: var(--space-md); padding: 0; list-style: none; }
+  .pile { display: grid; grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: var(--space-sm); align-items: end; min-width: 0; }
+  .pile svg { width: 100%; height: auto; overflow: visible; }
+  .pile h3 { font-family: var(--font-action); font-weight: 600; font-size: var(--text-base); line-height: 1.25; }
+  .pile__count { font-size: var(--text-lg); color: var(--color-muted); }
+  .pile__count b { font-family: var(--font-display); font-size: var(--text-3xl); line-height: 1.1; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+  .pile--toil .pile__count b { color: var(--color-highlight); }
+  .pile__tokens { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-muted); }
+  .pile__note { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
+
+  .pile__shadow { fill: #000; opacity: 0.35; }
+  .sheet__top { fill: #3a434e; stroke: #5d6976; stroke-width: 0.8; }
+  .sheet__edge { fill: #252c34; stroke: #5d6976; stroke-width: 0.5; }
+  .sheet--tool .sheet__top { fill: var(--color-accent); stroke: var(--color-highlight); }
+  .sheet--tool .sheet__edge { fill: color-mix(in srgb, var(--color-accent) 58%, #000); stroke: color-mix(in srgb, var(--color-accent) 80%, #000); }
+
+  .ask__sum { font-size: var(--text-lg); max-width: var(--measure); }
+  .ask__sum b { color: var(--color-highlight); }
+  .piles__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-md); }
+  .piles__key { font-size: var(--text-sm); color: var(--color-muted); }
+  .key { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; border-radius: 2px; vertical-align: -1px; }
+  .key--own { background: #3a434e; border: 1px solid #5d6976; }
+  .key--tool { margin-left: 0.9rem; background: var(--color-accent); }
+
+  @media (min-width: 760px) {
+    .ask__piles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); }
+    .pile { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; justify-items: center; text-align: center; }
+    .pile svg { max-width: 17rem; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .is-falling .sheet { animation: sheet-fall 420ms cubic-bezier(0.3, 0, 0.5, 1) both; animation-delay: calc(var(--n) * 22ms); }
+    /* The top sheet lifts now and then when the pile is pointed at, as paper does. */
+    .pile:hover .pile__sheets > g:last-child .sheet { animation: sheet-lift 900ms ease-in-out both; animation-delay: 0ms; }
+  }
+  @keyframes sheet-fall {
+    from { transform: translateY(-190px) rotate(-7deg); opacity: 0; }
+    25% { opacity: 1; }
+    70% { transform: translateY(-14px) rotate(3deg); }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes sheet-lift { 40% { transform: translate(8px, -18px) rotate(5deg); } }
+</style>

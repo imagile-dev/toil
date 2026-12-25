@@ -33,7 +33,7 @@ export const EXAMPLE_PEOPLE_RECORDS = JSON.stringify({
  * describe | export | import | unlink | remove`: building a toil project, and sharing one
  * through a repository.
  *
- * Writing a toil project is a local write, so none of these needs --allow-write,
+ * Writing a toil project is a local write, so none of these needs,
  * which governs changes to remote systems; an agent may build one over MCP.
  * What an agent may not do is make a toil project point a write somewhere new:
  * over MCP, any change that would make a section select a connection with
@@ -63,7 +63,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'init'],
     description: 'Create a toil project in your own folder (~/.toil/projects), or with --shared in a repository for the team',
     toolDescription:
-      "Creates an empty toil project for one body of work: ~/.toil/projects/<name>.json, or with shared, <repo>/.toil/projects/<name>.json in a repository's working tree (repo, else the folder's own repository) for everyone who clones it. A shared toil project selects connections by host, so a later link that names a connection records that connection's host instead. Build it up with projects_add_repo, projects_link, projects_env and projects_field. A local write: it needs no allowWrite. Refuses a name already there.",
+      "Creates an empty toil project for one body of work: ~/.toil/projects/<name>.json, or with shared, <repo>/.toil/projects/<name>.json in a repository's working tree (repo, else the folder's own repository) for everyone who clones it. A shared toil project selects connections by host, so a later link that names a connection records that connection's host instead. Build it up with projects_add_repo, projects_link, projects_env and projects_field. A local write. Refuses a name already there.",
     input: z.object({
       name: z.string().min(1).describe('The toil project name: lowercase letters, digits and single hyphens, e.g. payments'),
       description: z.string().min(1).optional().describe('One line saying what the body of work is'),
@@ -108,7 +108,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'add-repo'],
     description: 'Add a repository to a toil project, by its folder or its remote URL',
     toolDescription:
-      "Adds a repository to a toil project. Give a local folder (its git root becomes the repo's path and its origin remote, without any credential, is recorded too) or a remote URL. The repo is named after the folder or the remote unless name is set. Refuses a repo name, path or remote the toil project already has. A local write: no allowWrite.",
+      "Adds a repository to a toil project. Give a local folder (its git root becomes the repo's path and its origin remote, without any credential, is recorded too) or a remote URL. The repo is named after the folder or the remote unless name is set. Refuses a repo name, path or remote the toil project already has. A local write.",
     input: z.object({
       toilProject: toilProjectField,
       location: z.string().min(1).describe('A local folder in the repository, or its remote URL (https://..., ssh://..., or git@host:path)'),
@@ -183,7 +183,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'link'],
     description: "Attach an area to a toil project: which connection it uses, and its keys",
     toolDescription:
-      "Attaches an area to a toil project, or changes its section: the connection it selects (connection for a private toil project, host for a shared one, or neither for the default), the area's context inputs it supplies (set project=PAY, per repo with forRepo), and reference data (add projects=PAY). Over MCP, a change that would make the section select a connection with writes on is refused: a person does that on the CLI. A local write: no allowWrite.",
+      "Attaches an area to a toil project, or changes its section: the connection it selects (connection for a private toil project, host for a shared one, or neither for the default), the area's context inputs it supplies (set project=PAY, per repo with forRepo), and reference data (add projects=PAY). Over MCP, a change that would make the section select a connection with writes on is refused: a person does that on the CLI. A local write.",
     input: z.object({ toilProject: toilProjectField, area: z.string().min(1).describe('The area, e.g. jira'), ...bindingFields }),
     writes: false,
     writesLocal: true,
@@ -204,7 +204,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'env'],
     description: "Add an environment's resources for an area to a toil project",
     toolDescription:
-      "Sets an area's section for one environment of a toil project (environments.<env>.<area>): its connection or host, the context inputs it supplies there (set namespace=payments-prod), and reference data (add deployments=payments-api). Calls use it when the environment is the call's --env, or the toil project's default environment (default: true makes it that). Over MCP, a change that would make it select a connection with writes on is refused. A local write: no allowWrite.",
+      "Sets an area's section for one environment of a toil project (environments.<env>.<area>): its connection or host, the context inputs it supplies there (set namespace=payments-prod), and reference data (add deployments=payments-api). Calls use it when the environment is the call's --env, or the toil project's default environment (default: true makes it that). Over MCP, a change that would make it select a connection with writes on is refused. A local write.",
     input: z.object({
       toilProject: toilProjectField,
       env: z.string().min(1).describe('The environment, e.g. prod'),
@@ -230,7 +230,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'field'],
     description: "Name one of an area's fields in a toil project, so prompts use the name",
     toolDescription:
-      "Adds a field alias to a toil project's area section (fields.<alias> = <field id>), e.g. storyPoints for customfield_10002, so the friendly name can be used instead of the id. The alias is a camelCase identifier. Refuses an alias or a field id already there unless replace is set. A local write: no allowWrite.",
+      "Adds a field alias to a toil project's area section (fields.<alias> = <field id>), e.g. storyPoints for customfield_10002, so the friendly name can be used instead of the id. The alias is a camelCase identifier. Refuses an alias or a field id already there unless replace is set. A local write.",
     input: z.object({
       toilProject: toilProjectField,
       area: z.string().min(1).describe('The area, e.g. jira'),
@@ -267,7 +267,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'person'],
     description: "Add someone to a toil project's people, with the identity each system knows them by",
     toolDescription:
-      "Adds a person (or an agent, kind agent) to the toil project's people list, or adds to one already there: the identity each area knows them by (id github=pat-ex, id jira=pat), an email used only to suggest matches, and the team they work in (team). An identity is a user name, login or email, never a credential, and one account can be only one person's. Refuses to change an identity, kind, email or team already set unless replace is set. Removing a person or an identity (remove) is a delete: a person does that on the CLI. A local write: no allowWrite.",
+      "Adds a person (or an agent, kind agent) to the toil project's people list, or adds to one already there: the identity each area knows them by (id github=pat-ex, id jira=pat), an email used only to suggest matches, and the team they work in (team). An identity is a user name, login or email, never a credential, and one account can be only one person's. Refuses to change an identity, kind, email or team already set unless replace is set. Removing a person or an identity (remove) is a delete: a person does that on the CLI. A local write.",
     input: z.object({
       toilProject: toilProjectField,
       name: z.string().min(1).describe('The person\'s name as the team writes it, e.g. Pat Example'),
@@ -381,7 +381,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'wip-limit'],
     description: 'Set how many items one person may have in progress at once',
     toolDescription:
-      "Sets the toil project's work-in-progress limit (wipLimit): how many items one person may have in progress at once, as the team agreed. Toil UI's People view counts each person's work in progress against it. Refuses to change a limit already set unless replace is set. Clearing it (clear) is a delete: a person does that on the CLI. A local write: no allowWrite.",
+      "Sets the toil project's work-in-progress limit (wipLimit): how many items one person may have in progress at once, as the team agreed. Toil UI's People view counts each person's work in progress against it. Refuses to change a limit already set unless replace is set. Clearing it (clear) is a delete: a person does that on the CLI. A local write.",
     input: z.object({
       toilProject: toilProjectField,
       limit: z.number().int().positive().optional().describe('The most items one person may have in progress at once, e.g. 3'),
@@ -414,7 +414,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'describe'],
     description: "Rename one of your own toil projects, or change its description",
     toolDescription:
-      "Renames one of your own toil projects (~/.toil/projects), or sets its one-line description, or both. A rename moves the file to ~/.toil/projects/<new name>.json with every section, repo, person and environment as it was, and is refused when you already have a toil project of that name. A checked-in or listed toil project is refused: copy it into your own folder with projects_import first. A local write: no allowWrite.",
+      "Renames one of your own toil projects (~/.toil/projects), or sets its one-line description, or both. A rename moves the file to ~/.toil/projects/<new name>.json with every section, repo, person and environment as it was, and is refused when you already have a toil project of that name. A checked-in or listed toil project is refused: copy it into your own folder with projects_import first. A local write.",
     input: z.object({
       toilProject: toilProjectField,
       name: z.string().min(1).optional().describe('The new name: lowercase letters, digits and single hyphens, e.g. card-payments'),
@@ -479,8 +479,8 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
       path: ['projects', archive ? 'archive' : 'unarchive'],
       description: archive ? 'Archive one of your own toil projects: hidden from lists, kept on disk, reversible' : 'Bring an archived toil project back',
       toolDescription: archive
-        ? 'Archives one of your own toil projects (~/.toil/projects) by setting archived: true in its file. Nothing is deleted and nothing else changes: projects_list leaves it out unless all or archived is set, Toil UI moves it under Archived, and a folder in one of its repos still resolves to it, so calls keep their context. Undo with projects_unarchive. A checked-in or listed toil project is refused: copy it into your own folder with projects_import first. A local write: no allowWrite.'
-        : 'Brings an archived toil project of yours back by removing archived from its file. Asking for one that is not archived changes nothing and says so. A local write: no allowWrite.',
+        ? 'Archives one of your own toil projects (~/.toil/projects) by setting archived: true in its file. Nothing is deleted and nothing else changes: projects_list leaves it out unless all or archived is set, Toil UI moves it under Archived, and a folder in one of its repos still resolves to it, so calls keep their context. Undo with projects_unarchive. A checked-in or listed toil project is refused: copy it into your own folder with projects_import first. A local write.'
+        : 'Brings an archived toil project of yours back by removing archived from its file. Asking for one that is not archived changes nothing and says so. A local write.',
       input: z.object({ toilProject: toilProjectField }),
       writes: false,
       writesLocal: true,
@@ -664,7 +664,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'analyze', 'set'],
     description: 'Tune how Analyze briefs a toil project: its goal, reader, lenses, and what to watch for or leave out',
     toolDescription:
-      "Sets a toil project's Analyze settings (its analyze key): goal (what the work is for), audience (lead, engineer or stakeholder), the lens order (order: lens ids separated by commas, from failing, blocked, waiting, sprint, stale, load, drift and ready), lenses turned on or off, a lens's threshold (threshold, as id=number: failing in hours, waiting in working days, stale in days), and watchFor and leaveOut (words for the agent, up to 1000 characters each). Anything not set follows the standard. projects_brief and projects_analyze_prompt read it. A value already set is refused unless replace is set. Clearing a setting, or reset to the standard, is a delete: a person does that on the CLI. A local write: no allowWrite.",
+      "Sets a toil project's Analyze settings (its analyze key): goal (what the work is for), audience (lead, engineer or stakeholder), the lens order (order: lens ids separated by commas, from failing, blocked, waiting, sprint, stale, load, drift and ready), lenses turned on or off, a lens's threshold (threshold, as id=number: failing in hours, waiting in working days, stale in days), and watchFor and leaveOut (words for the agent, up to 1000 characters each). Anything not set follows the standard. projects_brief and projects_analyze_prompt read it. A value already set is refused unless replace is set. Clearing a setting, or reset to the standard, is a delete: a person does that on the CLI. A local write.",
     input: z.object({
       toilProject: toilProjectField,
       goal: z.string().min(1).optional().describe('What the work is for, in one line, e.g. "Card payments v2 live for all merchants by 31 Oct."'),
@@ -782,7 +782,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     path: ['projects', 'people', 'save'],
     description: "Save a toil project's people into a repository's .toil/projects, so the mapping is checked in with the code",
     toolDescription:
-      "Writes the toil project's people (names, kinds, emails and the identity each area knows them by, never a credential) into <repo>/.toil/projects/<name>.json, where repo is a working tree's root (default: the working folder), so teammates who clone the repository share the mapping. It is only a file: the repository may be hosted on GitHub, Azure DevOps or Bitbucket. If the file is there, only its people change: each person is added, or changed when replace is set (a person already there who differs is refused otherwise), and people only the file lists are kept. If it isn't, the whole toil project is written as a shared one, as projects_export does. It never stages or commits: the change is for a person to review and commit. Over MCP, creating the file from a toil project whose bindings select a connection with writes on is refused. A local write: no allowWrite.",
+      "Writes the toil project's people (names, kinds, emails and the identity each area knows them by, never a credential) into <repo>/.toil/projects/<name>.json, where repo is a working tree's root (default: the working folder), so teammates who clone the repository share the mapping. It is only a file: the repository may be hosted on GitHub, Azure DevOps or Bitbucket. If the file is there, only its people change: each person is added, or changed when replace is set (a person already there who differs is refused otherwise), and people only the file lists are kept. If it isn't, the whole toil project is written as a shared one, as projects_export does. It never stages or commits: the change is for a person to review and commit. Over MCP, creating the file from a toil project whose bindings select a connection with writes on is refused. A local write.",
     input: z.object({
       toilProject: toilProjectField,
       repo: z.string().min(1).optional().describe("The root of a working tree to write .toil/projects/<name>.json into (default: the working folder, which must be a repository's root)"),

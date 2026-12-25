@@ -99,8 +99,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -118,8 +117,7 @@
       "--organization <name>",
       "--project <name>",
       "--repo <name>",
-      "--rev <n>",
-      "--allow-write"
+      "--rev <n>"
     ]
   },
   {
@@ -136,8 +134,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -153,8 +150,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -171,8 +167,7 @@
       "--organization <name>",
       "--project <name>",
       "--repo <name>",
-      "--pr <id>",
-      "--allow-write"
+      "--pr <id>"
     ]
   },
   {
@@ -284,8 +279,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -300,8 +294,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -316,8 +309,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -331,8 +323,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -362,8 +353,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -478,8 +468,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -548,8 +537,7 @@
       "--organization <name>",
       "--project <name>",
       "--repo <name>",
-      "--work-item <id>",
-      "--allow-write"
+      "--work-item <id>"
     ]
   },
   {
@@ -568,8 +556,7 @@
       "--organization <name>",
       "--project <name>",
       "--repo <name>",
-      "--target <branch>",
-      "--allow-write"
+      "--target <branch>"
     ]
   },
   {
@@ -586,8 +573,7 @@
       "--organization <name>",
       "--project <name>",
       "--repo <name>",
-      "--message <text>",
-      "--allow-write"
+      "--message <text>"
     ]
   },
   {
@@ -601,8 +587,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -686,8 +671,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -701,8 +685,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -716,8 +699,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -765,8 +747,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -784,8 +765,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -801,8 +781,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -818,8 +797,7 @@
       "--organization <name>",
       "--project <name>",
       "--repo <name>",
-      "--status <status>",
-      "--allow-write"
+      "--status <status>"
     ]
   },
   {
@@ -835,8 +813,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -884,8 +861,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -933,8 +909,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -994,8 +969,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -1010,8 +984,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -1072,8 +1045,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {
@@ -1149,8 +1121,7 @@
       "--collection <name>",
       "--organization <name>",
       "--project <name>",
-      "--repo <name>",
-      "--allow-write"
+      "--repo <name>"
     ]
   },
   {

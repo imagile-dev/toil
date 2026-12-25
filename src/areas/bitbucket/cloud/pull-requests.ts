@@ -143,7 +143,7 @@ export const createPrCommand = bitbucketArea.command({
     { flags: '--draft', field: 'draft', description: 'Open it as a draft' },
   ],
   examples: [
-    { ...at, title: 'Add retries', source: 'feature/retries', allowWrite: true },
+    { ...at, title: 'Add retries', source: 'feature/retries' },
     {
       ...at,
       title: 'Tidy up',
@@ -153,7 +153,7 @@ export const createPrCommand = bitbucketArea.command({
       reviewers: '557058:abc12345, {abc12345-0000-0000-0000-000000000000}',
       closeSourceBranch: true,
       draft: true,
-      allowWrite: true,
+      
     },
   ],
   run: (input, ctx) => {
@@ -197,8 +197,8 @@ export const updatePrCommand = bitbucketArea.command({
     { flags: '--target <branch>', field: 'target', description: 'New target branch' },
   ],
   examples: [
-    { ...at, id: 42, title: 'Add retries, with backoff', allowWrite: true },
-    { ...at, id: 42, description: '', reviewers: '557058:abc12345', target: 'develop', allowWrite: true },
+    { ...at, id: 42, title: 'Add retries, with backoff' },
+    { ...at, id: 42, description: '', reviewers: '557058:abc12345', target: 'develop' },
   ],
   run: async (input, ctx) => {
     const pr = await getPR(ctx, input.id);
@@ -238,8 +238,8 @@ export const mergePrCommand = bitbucketArea.command({
     { flags: '--delete-branch', field: 'deleteBranch', description: 'Delete source branch after merge' },
   ],
   examples: [
-    { ...at, id: 42, allowWrite: true },
-    { ...at, id: 43, strategy: 'squash', message: 'Add retries (#43)', deleteBranch: true, allowWrite: true },
+    { ...at, id: 42 },
+    { ...at, id: 43, strategy: 'squash', message: 'Add retries (#43)', deleteBranch: true },
   ],
   run: async (input, ctx) => {
     const response = await bbcResponse<unknown>(ctx, `${prPath(ctx, input.id)}/merge`, {
@@ -272,7 +272,7 @@ export const declinePrCommand = bitbucketArea.command({
   writes: true,
   context: IN_REPO,
   args: [prArg],
-  examples: [{ ...at, id: 42, allowWrite: true }],
+  examples: [{ ...at, id: 42 }],
   run: (input, ctx) => bbc(ctx, `${prPath(ctx, input.id)}/decline`, { method: 'POST' }),
 });
 

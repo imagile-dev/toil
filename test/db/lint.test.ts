@@ -71,11 +71,11 @@ describe('db pre-flight lint before SQL runs', () => {
   });
 
   it('lints db execute as a script: several statements and writes are fine, another dialect is not', async () => {
-    const ok = await run(executeCmd, { sql: "UPDATE people SET name = name WHERE id = 1; UPDATE people SET name = name WHERE id = 2", allowWrite: true });
+    const ok = await run(executeCmd, { sql: "UPDATE people SET name = name WHERE id = 1; UPDATE people SET name = name WHERE id = 2" });
     expect(ok.ok).toBe(true);
     expect(ok.meta.lint?.rules).not.toContain('read-only-write');
     const sent = vi.spyOn(sqliteProvider, 'execute');
-    const refused = await run(executeCmd, { sql: "UPDATE people SET name = 'it WHERE id = 1", allowWrite: true });
+    const refused = await run(executeCmd, { sql: "UPDATE people SET name = 'it WHERE id = 1" });
     expect(refused.error?.code).toBe('INVALID_INPUT');
     expect(refused.error?.message).toMatch(/\[unterminated, line 1, column 26\]/);
     expect(sent).not.toHaveBeenCalled();

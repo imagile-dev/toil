@@ -24,7 +24,7 @@ const AUTH = `Basic ${Buffer.from('you@example.com:test-token').toString('base64
 const GET_HEADERS = { authorization: AUTH, accept: 'application/json' };
 const JSON_HEADERS = { ...GET_HEADERS, 'content-type': 'application/json' };
 const API = `${SITE}/rest/api/3`;
-const write = { allowWrite: true };
+const write = {};
 
 async function run(def: AnyCommand, input: Record<string, unknown>, routes: Route[], options: { files?: Record<string, string>; config?: Record<string, Record<string, unknown>> } = {}) {
   const t = testContext({ config: options.config ?? fixtureConfig, routes, files: options.files ?? {} });
@@ -228,8 +228,8 @@ describe('issues', () => {
     expect(bad.envelope.error).toMatchObject({ code: 'INVALID_INPUT', fix: expect.stringContaining('Blocks') });
   });
 
-  it('writes are refused without --allow-write, before any request', async () => {
-    const { envelope, calls } = await run(assign, { key: 'PROJ-123', assignee: ACCOUNT }, []);
+  it('writes are refused with writes off on the connection, before any request', async () => {
+    const { envelope, calls } = await run(assign, { key: 'PROJ-123', assignee: ACCOUNT }, [], { config: { 'jira-cloud': { ...fixtureConfig['jira-cloud'], writes: false } } });
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
     expect(calls).toHaveLength(0);
   });

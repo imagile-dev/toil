@@ -199,7 +199,7 @@ describe('db pre-flight lint', () => {
     const write = lintError(lintSql('DROP TABLE t', 'postgres', { purpose: 'query' }), 'db query')!;
     expect(write.code).toBe('WRITE_DISABLED');
     expect(write.message).toBe('db query refused the SQL before sending it to PostgreSQL: DROP changes the database, and db query runs read-only. [read-only-write, line 1, column 1]');
-    expect(write.fix).toMatch(/toil db execute --allow-write/);
+    expect(write.fix).toMatch(/toil db execute/);
     const dialect = lintError(lintSql('SELECT TOP 1 id FROM t', 'mysql', { purpose: 'query' }), 'db query')!;
     expect(dialect.code).toBe('INVALID_INPUT');
     expect(dialect.details).toEqual({ lint: [expect.objectContaining({ rule: 'dialect-top' })] });

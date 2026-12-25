@@ -59,11 +59,11 @@ describe('MCP results that cannot be serialized', () => {
   });
 
   it('says a write may already have been applied when the command writes', async () => {
-    const writeCircular = demoArea.command({ path: ['demo', 'write-circular'], description: 'write returning a circular result', input: z.object({ ...allowWriteField }), writes: true, examples: [{ allowWrite: true }], run: async () => circular() });
+    const writeCircular = demoArea.command({ path: ['demo', 'write-circular'], description: 'write returning a circular result', input: z.object({ ...allowWriteField }), writes: true, examples: [{}], run: async () => circular() });
     const { context } = testContext({ config: { demo: { token: 't', writes: true } }, routes: demoRoutes });
     const mcp = await connectMcp({ commands: [writeCircular], context });
     try {
-      const result = await mcp.call('demo_write_circular', { allowWrite: true });
+      const result = await mcp.call('demo_write_circular', {});
       expect(result.isError).toBe(true);
       expect(result.envelope).toMatchObject({
         ok: false,

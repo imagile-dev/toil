@@ -21,7 +21,7 @@ export const intText = z.union([z.number(), z.string()]);
 export const idInput = intText.describe('Work item ID');
 export const idArg = { name: 'id', field: 'id', description: 'Work item ID' };
 export const AT = { collection: 'DefaultCollection', organization: 'DefaultCollection', project: 'Imagile', repo: 'imagile-api' };
-const W = { ...AT, allowWrite: true };
+const W = { ...AT };
 /** What resolving `--to` needs to know about a work item: its type, state and project. */
 const STATE_FIELDS = 'System.WorkItemType,System.State,System.TeamProject';
 

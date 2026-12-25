@@ -135,7 +135,7 @@ function plan(connection: string, items: PlanItem[], field: string | false = REF
 
 async function run(d: Deployment, tracker: Tracker, planText: string, input: Record<string, unknown> = {}, settings: Record<string, unknown> = {}, options: Parameters<typeof testContext>[0] = {}) {
   const t = testContext({ config: { [d.connection]: { ...d.config[d.connection], ...settings } }, routes: routesFor(tracker), files: { 'plan.json': planText }, ...options });
-  const envelope = await execute(categorizeCommand(), { ...d.input, inputFile: 'plan.json', allowWrite: true, ...input }, t.context);
+  const envelope = await execute(categorizeCommand(), { ...d.input, inputFile: 'plan.json', ...input }, t.context);
   const data = envelope.data as CategorizeResult | undefined;
   const calls = t.http.calls;
   return {
@@ -417,7 +417,7 @@ describe.each(DEPLOYMENTS)('ado work-item categorize on $name', (d) => {
     expect(r.warnings).toEqual(['CATEGORIZE_SKIPPED']);
   });
 
-  it('is a write: without allowWrite, or with writes off on the connection, nothing is sent', async () => {
+  it('is a write: with allowWrite false, or with writes off on the connection, nothing is sent', async () => {
     const noFlag = await run(d, { items: { 42: {} } }, plan(d.connection, [{ key: '42' }], false), { allowWrite: false });
     expect(noFlag.envelope.error?.code).toBe('WRITE_DISABLED');
     expect(noFlag.calls).toEqual([]);

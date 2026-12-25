@@ -4,6 +4,7 @@ import { defineArea } from '../src/core/area.js';
 import { DEPRECATED_FLAG } from '../src/core/deprecation.js';
 import { allowWriteField } from '../src/core/run.js';
 import { commands, routedAliases } from '../src/registry.js';
+import { demoCommands, demoRoutes } from './fixtures/demo-commands.js';
 import { runCli } from './harness/cli.js';
 import { testContext } from './harness/context.js';
 import { connectMcp } from './harness/mcp.js';
@@ -100,5 +101,31 @@ describe("util's retired [file] positional", () => {
   it('gives no warning for --input-file alone', async () => {
     const run = await runCli(['util', 'md', '--input-file', 'a.md', '--to', 'wiki'], { commands: [md], context: testContext({ files: { 'a.md': '# A' } }).context });
     expect(warningsOf(run.envelope)).toEqual([]);
+  });
+});
+
+describe('the retired per-call write flag', () => {
+  const demo = { demo: { token: 'test-token', writes: true } };
+  const setup = () => testContext({ config: demo, routes: demoRoutes });
+
+  it('changes nothing about the result, and warns in the words of the door it came through', async () => {
+    const plain = await runCli(['demo', 'rename-thing', 'THING-1', '--name', 'N'], { commands: demoCommands, context: setup().context });
+    const cli = await runCli(['demo', 'rename-thing', 'THING-1', '--name', 'N', '--allow-write'], { commands: demoCommands, context: setup().context });
+    expect(plain.envelope?.ok, plain.stdout).toBe(true);
+    expect(warningsOf(plain.envelope)).toEqual([]);
+    expect(cli.envelope?.data).toEqual(plain.envelope?.data);
+    expect(warningsOf(cli.envelope)[0]?.message).toMatch(/^--allow-write no longer does anything here/);
+    const session = await connectMcp({ commands: demoCommands, context: setup().context });
+    const mcp = await session.call('demo_rename_thing', { id: 'THING-1', name: 'N', allowWrite: true });
+    expect(mcp.envelope.data).toEqual(plain.envelope?.data);
+    expect(warningsOf(mcp.envelope)[0]?.message).toMatch(/^allowWrite no longer does anything here/);
+    await session.close();
+  });
+
+  it('never turns writes on by itself', async () => {
+    const off = testContext({ config: { demo: { ...demo.demo, writes: false } }, routes: demoRoutes });
+    const run = await runCli(['demo', 'rename-thing', 'THING-1', '--name', 'N', '--allow-write'], { commands: demoCommands, context: off.context });
+    expect(run.envelope?.error?.code).toBe('WRITE_DISABLED');
+    expect(off.http.calls).toEqual([]);
   });
 });

@@ -14,7 +14,7 @@ level), and the oldest server version it supports. The site's
 those files, beside the database engines (`site/src/data/databases.json`, which
 `test/site-commands.test.ts` writes from the providers, and each engine's sign-in in
 `site/src/data/db-sign-in.json`), and each integration's page, `/connect/<area>/`, is its
-`skills/toil/<area>.md`, rendered, with that file's facts beside it, so there is no
+`skills/toil/<area>.md` and the detail pages in `skills/toil/<area>/`, rendered, with that file's facts beside it, so there is no
 table here to keep in step. One file per area means an integration changes only its own row.
 
 | Key | Meaning |

@@ -8,7 +8,7 @@ import type { AreaScopes } from '../../core/scopes.js';
  * paperwork in this repository that is checked by a machine.
  *
  * A classic token's `repo` scope is all or nothing: GitHub has no read-only
- * form of it. toil's own gate (`writes` on the connection plus `--allow-write`)
+ * form of it. toil's own gate (`writes` on the connection)
  * is what keeps a classic token read-only in practice. A fine-grained token
  * can be limited to Read, so its entries are split by level.
  */

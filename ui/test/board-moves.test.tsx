@@ -278,7 +278,7 @@ describe('a drop that stays a proposal', () => {
     const details = card.querySelector('details')!;
     expect(details.open).toBe(false);
     expect(details.querySelector('summary')!.textContent).toBe('Show the command');
-    expect(details.textContent).toContain("toil jira issue transition 'PAY-102' --toil-project 'card-payments' --to 'start' --allow-write");
+    expect(details.textContent).toContain("toil jira issue transition 'PAY-102' --toil-project 'card-payments' --to 'start'");
     expect(within(details as HTMLElement).getByRole('button', { name: 'Copy command' })).toBeTruthy();
     expect(within(card).getByRole('radio', { name: 'PowerShell' })).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Dismiss' })).toBeTruthy();
@@ -422,8 +422,8 @@ describe('a GitHub card dropped where no project board gives it a place', () => 
     expect(moveItem).toHaveBeenLastCalledWith('checkout-web', id, 'IN_PROGRESS', BASED);
     // Under Show the command, the two commands that work, in order: add by number, then the Status by number.
     const shown = card.querySelector('details')!.textContent!;
-    expect(shown).toMatch(/toil github project add '7' '\d+' --toil-project 'checkout-web' --owner 'imagile' --repo 'payments-web' --allow-write/);
-    expect(shown).toMatch(/toil github project status '7' '\d+' --toil-project 'checkout-web' --owner 'imagile' --repo 'payments-web' --to 'In Progress' --allow-write/);
+    expect(shown).toMatch(/toil github project add '7' '\d+' --toil-project 'checkout-web' --owner 'imagile' --repo 'payments-web'/);
+    expect(shown).toMatch(/toil github project status '7' '\d+' --toil-project 'checkout-web' --owner 'imagile' --repo 'payments-web' --to 'In Progress'/);
     expect(shown.indexOf('project add')).toBeLessThan(shown.indexOf('project status'));
     // Pressing the button is the same move with the add asked for, and nothing else is sent.
     await userEvent.click(within(card).getByRole('button', { name: /^Add to the board and move: / }));
@@ -518,8 +518,8 @@ describe('what the page knows before a drop', () => {
     const item = { ...issue('TODO'), id: 'github:acme/shop#7', typeName: null, status: 'open', url: null } as unknown as WorkItem;
     const p = proposeMove(item, 'IN_PROGRESS', [item], 'card-payments', { projects: [3], unread: [] }, { project: 3, number: 7, status: 'In Progress', canApply: true })!;
     expect(p).toMatchObject({ command: 'github project add', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', project: 3, number: 7 }, then: { command: 'github project status', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', project: 3, number: 7, to: 'In Progress' } } });
-    expect(commandLine(p, 'posix').line).toBe("toil github project add '3' '7' --toil-project 'card-payments' --owner 'acme' --repo 'shop' --allow-write");
-    expect(commandLine(p.then!, 'posix').line).toBe("toil github project status '3' '7' --toil-project 'card-payments' --owner 'acme' --repo 'shop' --to 'In Progress' --allow-write");
+    expect(commandLine(p, 'posix').line).toBe("toil github project add '3' '7' --toil-project 'card-payments' --owner 'acme' --repo 'shop'");
+    expect(commandLine(p.then!, 'posix').line).toBe("toil github project status '3' '7' --toil-project 'card-payments' --owner 'acme' --repo 'shop' --to 'In Progress'");
     // Several boards, or one that wasn't read: no command is guessed.
     expect(proposeMove(item, 'IN_PROGRESS', [item], 'card-payments', { projects: [3, 5], unread: [] })).toMatchObject({ command: null });
     expect(proposeMove(item, 'IN_PROGRESS', [item], 'card-payments', { projects: [3], unread: [3] })).toMatchObject({ command: null });

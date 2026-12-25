@@ -77,7 +77,7 @@ describe('the write gate covers writes that never touch HTTP', () => {
       description: 'test',
       input: z.object({ ...allowWriteField }),
       writes: true,
-      examples: [{ allowWrite: true }],
+      examples: [{}],
       run: async () => {
         wrote++;
         return { rows: 1 };
@@ -85,7 +85,7 @@ describe('the write gate covers writes that never touch HTTP', () => {
     });
 
     const off = testContext({ config: { db: { url: 'x' } } });
-    expect((await execute(dbWrite, { allowWrite: true }, off.context)).error?.code).toBe('WRITE_DISABLED');
+    expect((await execute(dbWrite, {}, off.context)).error?.code).toBe('WRITE_DISABLED');
 
     const onWithoutFlag = testContext({ config: { db: { url: 'x', writes: true } } });
     expect((await execute(dbWrite, {}, onWithoutFlag.context)).error?.code).toBe('WRITE_DISABLED');

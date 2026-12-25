@@ -95,7 +95,7 @@ export interface CommandDefinition<S extends z.ZodObject = z.ZodObject> {
    * passthrough, where GET reads and POST writes. `writes` stays false, so its
    * reads are free and it's served over MCP with writes off; a call this
    * returns true for goes through the write gate (`writes: true` on the
-   * connection plus `allowWrite`), as a write command's every call does. The
+   * connection), as a write command's every call does. The
    * input must spread `allowWriteField`.
    */
   writesWhen?(input: z.output<S>): boolean;
@@ -261,7 +261,7 @@ export function defineConfigCommand<S extends z.ZodObject>(
 
 /** The `cli-only` kind: a config command that may prompt, never an MCP tool and with no time limit. */
 export const isCliOnly = (def: AnyCommand): boolean => def.kind === 'cli-only';
-/** Whether it takes `--allow-write`: a write command, or one whose input can make it write (`writesWhen`). */
+/** Whether any of its calls can write: a write command, or one whose input decides (`writesWhen`). It accepts `--allow-write`, retired everywhere but on a CLI-only write. */
 export const takesAllowWrite = (def: AnyCommand): boolean => def.writes || def.writesWhen !== undefined;
 /** Whether this call writes: every call of a write command, and the calls `writesWhen` picks out. */
 export const writesFor = (def: AnyCommand, input: unknown): boolean => def.writes || (def.writesWhen !== undefined && def.writesWhen(input) === true);

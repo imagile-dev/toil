@@ -57,13 +57,12 @@
   {
     "name": "execute",
     "tool": "db_execute",
-    "description": "Run SQL that changes data, in one transaction (needs writes on and --allow-write)",
+    "description": "Run SQL that changes data, in one transaction (needs writes on for the connection)",
     "writes": true,
     "connection": true,
     "flags": [
       "<sql>",
-      "--no-lint",
-      "--allow-write"
+      "--no-lint"
     ]
   },
   {

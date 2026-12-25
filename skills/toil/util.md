@@ -1240,9 +1240,9 @@ server's base path plus the operation's, with `{name}` for each of
 ```bash
 toil util openapi show --input-file jira-platform.json --operation editIssue --select call
 # { "method": "PUT", "path": "/rest/api/2/issue/{issueIdOrKey}", "bodyFile": "body.json", "writes": true,
-#   "cli": "toil <area> api PUT /rest/api/2/issue/{issueIdOrKey} --body-file body.json --allow-write", ... }
+#   "cli": "toil <area> api PUT /rest/api/2/issue/{issueIdOrKey} --body-file body.json", ... }
 toil util openapi example --input-file jira-platform.json --operation editIssue --select example
-toil jira api PUT /rest/api/2/issue/ABC-123 --body-file body.json --allow-write
+toil jira api PUT /rest/api/2/issue/ABC-123 --body-file body.json
 ```
 
 Save the example as `body.json`, fill in the placeholders, and put the area the

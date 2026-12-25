@@ -33,6 +33,7 @@ export default defineConfig({
   // An old address only forwards to its new home (src/lib/redirects.mjs), so it stays out of the sitemap.
   integrations: [sitemap({ filter: (page) => !isRedirect(new URL(page).pathname.replace(/^\/toil/, '')) })],
   // Astro 7 renders Markdown with Sätteri unless told otherwise; the docs pages depend on remark and rehype plugins, so they keep the unified processor.
-  markdown: { processor: unified({ remarkPlugins: [remarkSkillLinks({ base: '/toil' })], rehypePlugins: [rehypeScrollTables()] }) },
+  // Smart punctuation is off: it turned the two hyphens of a flag into a dash, and a flag copied from the changelog then failed.
+  markdown: { smartypants: false, processor: unified({ smartypants: false, remarkPlugins: [remarkSkillLinks({ base: '/toil' })], rehypePlugins: [rehypeScrollTables()] }) },
   vite: { server: { fs: { allow: ['..'] } }, plugins: [uiPreviewIndex] },
 });

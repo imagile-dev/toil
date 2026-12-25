@@ -326,7 +326,7 @@ describe('util md: the areas accept what it writes', () => {
   it('jira issue create takes the wiki markup as its description', async () => {
     const wiki = (await convert(MD_CORPUS['bug-report.md']!, 'md', 'wiki')).data.output as string;
     const t = testContext({ config: jiraConfig, routes: jiraRoutes });
-    const envelope = await execute(jiraCreateIssue, { project: 'PROJ', summary: 'Sign-in button does nothing', description: wiki, allowWrite: true }, t.context);
+    const envelope = await execute(jiraCreateIssue, { project: 'PROJ', summary: 'Sign-in button does nothing', description: wiki }, t.context);
     expect(envelope.ok).toBe(true);
     expect((POSTED(t.http.calls).fields as { description: string }).description).toBe(wiki);
   });
@@ -334,7 +334,7 @@ describe('util md: the areas accept what it writes', () => {
   it('jira-cloud issue create takes the ADF as the description in --input-file, and sends it as it is', async () => {
     const adf = (await convert(MD_CORPUS['bug-report.md']!, 'md', 'adf')).data.output;
     const t = testContext({ config: jiraCloudConfig, routes: jiraCloudRoutes, files: { 'issue.json': JSON.stringify({ fields: { summary: 'Sign-in button does nothing', description: adf } }) } });
-    const envelope = await execute(jiraCloudCreateIssue, { project: 'PROJ', inputFile: 'issue.json', allowWrite: true }, t.context);
+    const envelope = await execute(jiraCloudCreateIssue, { project: 'PROJ', inputFile: 'issue.json' }, t.context);
     expect(envelope.ok).toBe(true);
     expect((POSTED(t.http.calls).fields as { description: unknown }).description).toEqual(adf);
   });
@@ -342,7 +342,7 @@ describe('util md: the areas accept what it writes', () => {
   it('confluence page create takes the storage format as its body', async () => {
     const storage = (await convert(MD_CORPUS['runbook.md']!, 'md', 'storage')).data.output as string;
     const t = testContext({ config: confluenceConfig, routes: confluenceRoutes });
-    const envelope = await execute(confluenceCreatePage, { space: 'DOCS', title: 'Payments runbook', body: storage, allowWrite: true }, t.context);
+    const envelope = await execute(confluenceCreatePage, { space: 'DOCS', title: 'Payments runbook', body: storage }, t.context);
     expect(envelope.ok).toBe(true);
     expect((POSTED(t.http.calls).body as { storage: { value: string; representation: string } }).storage).toEqual({ value: storage, representation: 'storage' });
   });
@@ -350,7 +350,7 @@ describe('util md: the areas accept what it writes', () => {
   it('confluence page create on a Cloud connection takes the storage format as its body', async () => {
     const storage = (await convert(MD_CORPUS['story.md']!, 'md', 'storage')).data.output as string;
     const t = testContext({ config: confluenceCloudConfig, routes: confluenceCloudRoutes });
-    const envelope = await execute(confluenceCloudCreatePage, { space: 'DOCS', title: 'Invoice export', body: storage, allowWrite: true }, t.context);
+    const envelope = await execute(confluenceCloudCreatePage, { space: 'DOCS', title: 'Invoice export', body: storage }, t.context);
     expect(envelope.ok).toBe(true);
     expect((POSTED(t.http.calls).body as { value: string }).value).toBe(storage);
   });

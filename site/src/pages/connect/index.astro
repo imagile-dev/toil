@@ -14,7 +14,7 @@ import { categories, depsCommands, integrationCount, databaseCount, levels } fro
   <PageHero
     eyebrow={`<b>${integrationCount}</b> integrations · <b>${databaseCount}</b> databases`}
     title="Everything toil <em>connects to.</em>"
-    lead="Each one is a command area or a database engine. It signs in with a token or account you set up once, and every answer comes back in the same form."
+    lead="Each one is a tool or database toil can talk to. You sign in once with a token or account, and every answer comes back in the same form."
     art="docs-connect"
   >
     <nav class="jump" aria-label="Categories">
@@ -129,6 +129,9 @@ import { categories, depsCommands, integrationCount, databaseCount, levels } fro
     background: color-mix(in srgb, currentColor 13%, transparent);
   }
   .status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  /* The levels tick on across each row. */
+  @media (prefers-reduced-motion: no-preference) { .tile.is-visible .status::before { animation: dot-on 900ms var(--ease-out) calc(300ms + var(--d, 0ms) * 1.6) both; } .tile.is-visible .status--live::before { animation: dot-on 900ms var(--ease-out) both, dot 2s ease-in-out 1s infinite; } }
+  @keyframes dot-on { from { transform: scale(0); } 55% { transform: scale(2.4); } to { transform: none; } }
   .status--unit { color: var(--color-muted); }
   .status--live { color: var(--color-accent); }
   .status--stable { color: var(--color-ok); }

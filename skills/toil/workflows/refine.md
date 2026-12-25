@@ -86,9 +86,9 @@ tracker.
 
    | Tracker | Hand it back |
    |---------|--------------|
-   | Jira | `toil jira issue label <key> --labels <label> --allow-write` |
-   | Azure DevOps | `toil ado work-item tag <id> --tags <label> --allow-write` |
-   | GitHub | `toil github issue label <number> --label <label> --allow-write` |
+   | Jira | `toil jira issue label <key> --labels <label>` |
+   | Azure DevOps | `toil ado work-item tag <id> --tags <label>` |
+   | GitHub | `toil github issue label <number> --label <label>` |
 
 7. **Draft one rewrite** and show it: the story and its acceptance criteria in the form
    the team's ticket rules ask for (with no rules: who it is for, what they get and why,
@@ -103,9 +103,9 @@ tracker.
 
    | Tracker | Write the rewrite |
    |---------|-------------------|
-   | Jira | `toil jira issue update <key> --input-file rewrite.json --if-unchanged-since <updated> --allow-write` |
-   | Azure DevOps | `toil ado work-item update <id> --input-file rewrite.json --if-unchanged-since <updated> --allow-write` |
-   | GitHub | `toil github issue update <number> --body-file rewrite.md --if-unchanged-since <updated_at> --allow-write` |
+   | Jira | `toil jira issue update <key> --input-file rewrite.json --if-unchanged-since <updated>` |
+   | Azure DevOps | `toil ado work-item update <id> --input-file rewrite.json --if-unchanged-since <updated>` |
+   | GitHub | `toil github issue update <number> --body-file rewrite.md --if-unchanged-since <updated_at>` |
 
    On GitHub that file holds the new body as Markdown, with the criteria after the story. On Azure DevOps the criteria go in `Microsoft.VSTS.Common.AcceptanceCriteria`; on
    Jira, in the field the toil project names for them, else in the description after

@@ -191,8 +191,7 @@
       "--folder <id>",
       "--template <id>",
       "--parent-document <id>",
-      "--input-file <path>",
-      "--allow-write"
+      "--input-file <path>"
     ]
   },
   {
@@ -207,8 +206,7 @@
       "--description <text>",
       "--folder <id>",
       "--template <id>",
-      "--input-file <path>",
-      "--allow-write"
+      "--input-file <path>"
     ]
   },
   {

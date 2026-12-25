@@ -540,7 +540,7 @@ function Loaded({
             : "Each change the agent proposed."}{" "}
         <Help
           topic="proposal"
-          note="Apply runs its toil command through the write gate: the connection needs writes on, and this press is the call's allow-write."
+          note="Apply runs its toil command through the write gate: the connection must allow changes, and nothing runs until you press."
         />
       </p>
       {a.proposals.map((p) => (

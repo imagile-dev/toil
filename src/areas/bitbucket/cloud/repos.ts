@@ -75,8 +75,8 @@ export const createRepoCommand = bitbucketArea.command({
     { flags: '--public', field: 'public', description: 'Make the repository public (default: private)' },
   ],
   examples: [
-    { workspace: 'imagile', repo: 'ignored', name: 'scratch', allowWrite: true },
-    { workspace: 'imagile', name: 'scratch', description: 'Somewhere to try things', project: 'TOIL', public: true, allowWrite: true },
+    { workspace: 'imagile', repo: 'ignored', name: 'scratch' },
+    { workspace: 'imagile', name: 'scratch', description: 'Somewhere to try things', project: 'TOIL', public: true },
   ],
   run: (input, ctx) =>
     bbc(ctx, `/repositories/${seg(ctx.context.workspace!)}/${seg(input.name)}`, {
@@ -116,7 +116,7 @@ export const createBranchCommand = bitbucketArea.command({
     { flags: '--name <branch>', field: 'name', description: 'Branch name, without refs/heads/' },
     { flags: '--commit <sha>', field: 'commit', description: 'Commit hash the branch points at' },
   ],
-  examples: [{ ...at, name: 'feature/retries', commit: 'abc12345def67890abc12345def67890abc12345', allowWrite: true }],
+  examples: [{ ...at, name: 'feature/retries', commit: 'abc12345def67890abc12345def67890abc12345' }],
   run: (input, ctx) => bbc(ctx, `${repoPath(ctx)}/refs/branches`, { method: 'POST', json: { name: input.name, target: { hash: input.commit } } }),
 });
 
@@ -152,7 +152,7 @@ export const createTagCommand = bitbucketArea.command({
     { flags: '--commit <sha>', field: 'commit', description: 'Commit hash the tag points at' },
     { flags: '--message <text>', field: 'message', description: 'Tag message' },
   ],
-  examples: [{ ...at, name: 'v1.2.0', commit: 'abc12345def67890abc12345def67890abc12345', message: 'Release 1.2.0', allowWrite: true }],
+  examples: [{ ...at, name: 'v1.2.0', commit: 'abc12345def67890abc12345def67890abc12345', message: 'Release 1.2.0' }],
   run: (input, ctx) =>
     bbc(ctx, `${repoPath(ctx)}/refs/tags`, { method: 'POST', json: { name: input.name, target: { hash: input.commit }, ...(input.message !== undefined ? { message: input.message } : {}) } }),
 });

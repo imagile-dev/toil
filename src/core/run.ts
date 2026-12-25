@@ -4,6 +4,7 @@ import { areaOf, changesAnythingFor, commandName, isCliOnly, managesConfig, take
 import type { Connection, ContextInput } from './area.js';
 import { recordAudit } from './audit.js';
 import { flagOf, resolveCall, supplyContext, type ResolvedCall } from './call-context.js';
+import { retiredAllowWrite } from './deprecation.js';
 import { connectionEnvName, connectionsOf, defaultConnectionName, envName } from './config.js';
 import { IncompleteConnectionError } from './connection.js';
 import { refuseForDeployment } from './deployments.js';
@@ -358,6 +359,8 @@ export async function execute(def: AnyCommand, rawInput: unknown, ctx: Context, 
       const refusal = refuseForDeployment(def, (own ?? {}) as Record<string, unknown>, connection, ctx.config, via);
       if (refusal) throw refusal;
     }
+    // Only a CLI-only write still reads it; anywhere else a true is accepted, ignored and said so.
+    if (input.allowWrite === true && !isCliOnly(def)) warnings.push(retiredAllowWrite(via));
     if (writing) assertWritesAllowed(def, input, connection, call?.report, place ? place.adopted : ctx.adopted, ctx);
 
     // Commands get their connection and nothing else: no config, and no env,
@@ -483,9 +486,10 @@ function readOnlyRefusal(def: AnyCommand): ToilError {
 }
 
 /**
- * Writes need both the connection's standing opt-in and --allow-write on this
- * call. Two approvals, like a change request, except both of these are
- * actually read.
+ * A write needs one thing: `writes` on the connection, which only a person
+ * turns on. Until 2026-12-24 it also needed --allow-write on the call, which
+ * the caller passed to itself. An approval form signed by the applicant is
+ * common practice elsewhere.
  */
 function assertWritesAllowed(
   def: AnyCommand,
@@ -519,12 +523,13 @@ function assertWritesAllowed(
     const name = connection?.name ?? area;
     const variable = connection && defaultConnectionName(ctx.config, area) !== name ? connectionEnvName(name, 'writes') : envName(area, 'writes');
     throw new ToilError('WRITE_DISABLED', `${commandName(def)} changes data in ${area}, and writes are off for connection ${name}.`, {
-      fix: `To allow writes, set "writes": true on connection "${name}" in your toil config (or ${variable}=true), then pass --allow-write.`,
+      fix: `To allow them, a person runs toil connections writes ${name} on in their own terminal, or sets ${variable}=true.`,
     });
   }
-  if (input.allowWrite !== true) {
-    throw new ToilError('WRITE_DISABLED', `${commandName(def)} changes data and needs --allow-write on the call.`, {
-      fix: 'Re-run with --allow-write if you mean to make this change.',
+  // A program that still sends the retired field as false is saying no, and gets one.
+  if (input.allowWrite === false) {
+    throw new ToilError('WRITE_DISABLED', `${commandName(def)} changes data, and this call passed allowWrite: false.`, {
+      fix: 'Leave allowWrite out if you mean to make this change.',
     });
   }
 }
@@ -564,10 +569,15 @@ function guardTargets(def: AnyCommand, context: Record<string, string>, report: 
 }
 
 /**
- * Write commands spread this into their input. It is optional in the schema so
- * MCP clients see it as a field they may set; execute() refuses the write when
- * it isn't true, so leaving it out is the safe default.
+ * Write commands spread this into their input. It is retired: the connection's
+ * `writes` decides alone, and execute() accepts a true with a DEPRECATED_FLAG
+ * warning so a caller written for an earlier beta keeps working (principle 7).
  */
 export const allowWriteField = {
-  allowWrite: z.boolean().optional().describe('Must be true to make the change. Set only when the user asked for this write.'),
+  allowWrite: z.boolean().optional().describe('Deprecated: leave it out. Whether a change is allowed is the connection\'s writes setting.'),
+};
+
+/** The same field on a CLI-only write, which has no connection to hold `writes`: there it is still the opt-in. */
+export const confirmWriteField = {
+  allowWrite: z.boolean().optional().describe('Must be true to make the change.'),
 };

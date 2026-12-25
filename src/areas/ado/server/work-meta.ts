@@ -15,7 +15,7 @@ import { downloadFileName } from '../../../core/files.js';
  * designed it.
  */
 
-const W = { ...AT, allowWrite: true };
+const W = { ...AT };
 
 interface Attachment {
   id: string;

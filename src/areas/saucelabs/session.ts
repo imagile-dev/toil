@@ -83,8 +83,8 @@ export const sessionCreateCommand = saucelabsArea.command({
     { flags: '--timeout <seconds>', field: 'timeout', description: 'Maximum seconds to wait with --wait (default: "300")' },
   ],
   examples: [
-    { allowWrite: true },
-    { deviceName: 'Samsung Galaxy.*', os: 'Android', tunnelName: 'sc-proxy', tunnelOwner: 'imagile-qa', duration: 'PT30M', wait: true, timeout: '60', allowWrite: true },
+    {},
+    { deviceName: 'Samsung Galaxy.*', os: 'Android', tunnelName: 'sc-proxy', tunnelOwner: 'imagile-qa', duration: 'PT30M', wait: true, timeout: '60' },
   ],
   run: async (input, ctx) => {
     if (input.tunnelOwner && !input.tunnelName) throw invalid('--tunnel-owner requires --tunnel-name.', 'Pass --tunnel-name with --tunnel-owner, or drop --tunnel-owner.');
@@ -126,7 +126,7 @@ async function waitForSession(ctx: SauceContext, value: string, timeoutSeconds: 
       }
       if (Date.now() + SESSION_POLL_MS > deadline) {
         throw new ToilError('TIMEOUT', `Session ${value} still ${current.state} after ${timeoutSeconds}s. It keeps starting in the background — check it with: toil saucelabs session get ${value}`, {
-          fix: `Check it with toil saucelabs session get ${value}, or release the device with toil saucelabs session delete ${value} --allow-write.`,
+          fix: `Check it with toil saucelabs session get ${value}, or release the device with toil saucelabs session delete ${value}.`,
           details: { sessionId: value, state: current.state, timeoutSeconds },
         });
       }
@@ -160,7 +160,7 @@ export const sessionDeleteCommand = saucelabsArea.command({
   mcp: false,
   args: [sessionArg],
   options: [{ flags: '--reboot', field: 'reboot', description: 'Reboot the device after closing (private devices only)' }],
-  examples: [{ sessionId: 'abc12345', allowWrite: true }, { sessionId: 'abc12345', reboot: true, allowWrite: true }],
+  examples: [{ sessionId: 'abc12345' }, { sessionId: 'abc12345', reboot: true }],
   run: async (input, ctx) => sauce(ctx, sessionPath(input.sessionId), { method: 'DELETE', query: { rebootDevice: input.reboot ? true : undefined } }),
 });
 
@@ -170,7 +170,7 @@ export const sessionOpenUrlCommand = saucelabsArea.command({
   input: z.object({ sessionId, url: z.string().describe('URL to open'), ...allowWriteField }),
   writes: true,
   args: [sessionArg, { name: 'url', field: 'url', description: 'URL to open', required: true }],
-  examples: [{ sessionId: 'abc12345', url: 'https://preview.imagile.dev/welcome-email', allowWrite: true }],
+  examples: [{ sessionId: 'abc12345', url: 'https://preview.imagile.dev/welcome-email' }],
   run: async (input, ctx) => {
     await sauce(ctx, deviceAction(input.sessionId, 'openUrl'), { method: 'POST', body: { url: input.url } });
     return { sessionId: input.sessionId, url: input.url, opened: true };
@@ -187,7 +187,7 @@ export const sessionShellCommand = saucelabsArea.command({
   }),
   writes: true,
   args: [sessionArg, { name: 'command', field: 'command', description: 'Shell command without the "adb shell" prefix, for example "getprop ro.build.version.release"', required: true }],
-  examples: [{ sessionId: 'abc12345', command: 'getprop ro.build.version.release', allowWrite: true }],
+  examples: [{ sessionId: 'abc12345', command: 'getprop ro.build.version.release' }],
   run: async (input, ctx) => {
     const data = await sauce<{ stdout?: string } | undefined>(ctx, deviceAction(input.sessionId, 'executeShellCommand'), {
       method: 'POST',
@@ -215,8 +215,8 @@ export const sessionInstallAppCommand = saucelabsArea.command({
     { flags: '--no-instrumentation', field: 'instrumentation', description: 'Install without Sauce instrumentation' },
   ],
   examples: [
-    { sessionId: 'abc12345', app: 'storage:filename=imagile.apk', allowWrite: true },
-    { sessionId: 'abc12345', app: 'storage:abc12345-0000-0000-0000-000000000000', launch: true, instrumentation: false, allowWrite: true },
+    { sessionId: 'abc12345', app: 'storage:filename=imagile.apk' },
+    { sessionId: 'abc12345', app: 'storage:abc12345-0000-0000-0000-000000000000', launch: true, instrumentation: false },
   ],
   run: async (input, ctx) =>
     sauce(ctx, deviceAction(input.sessionId, 'installApp'), {
@@ -263,8 +263,8 @@ export const sessionLaunchAppCommand = saucelabsArea.command({
     { flags: '--activity <name>', field: 'activity', description: 'Android activity to launch' },
   ],
   examples: [
-    { sessionId: 'abc12345', bundleId: 'dev.imagile.app', allowWrite: true },
-    { sessionId: 'abc12345', packageName: 'dev.imagile.app', activity: '.MainActivity', allowWrite: true },
+    { sessionId: 'abc12345', bundleId: 'dev.imagile.app' },
+    { sessionId: 'abc12345', packageName: 'dev.imagile.app', activity: '.MainActivity' },
   ],
   run: async (input, ctx) => {
     if (input.activity && !input.packageName) throw invalid('--activity requires --package-name.', 'Pass --package-name with --activity, or drop --activity.');
@@ -290,8 +290,8 @@ export const sessionUninstallAppCommand = saucelabsArea.command({
     { flags: '--package-name <name>', field: 'packageName', description: 'Android package name' },
   ],
   examples: [
-    { sessionId: 'abc12345', bundleId: 'dev.imagile.app', allowWrite: true },
-    { sessionId: 'abc12345', packageName: 'dev.imagile.app', allowWrite: true },
+    { sessionId: 'abc12345', bundleId: 'dev.imagile.app' },
+    { sessionId: 'abc12345', packageName: 'dev.imagile.app' },
   ],
   run: async (input, ctx) => {
     const body = appIdentity(input);
@@ -317,7 +317,7 @@ export const sessionSettingsCommand = saucelabsArea.command({
     { flags: '--locale <locale>', field: 'locale', description: 'Locale, for example en_US (Android only)' },
     { flags: '--animations <on|off>', field: 'animations', description: 'Enable or disable system animations (Android only)' },
   ],
-  examples: [{ sessionId: 'abc12345', orientation: 'landscape', locale: 'en_US', animations: 'off', allowWrite: true }],
+  examples: [{ sessionId: 'abc12345', orientation: 'landscape', locale: 'en_US', animations: 'off' }],
   run: async (input, ctx) => {
     const body: Record<string, unknown> = {};
     const orientation = parseChoice(input.orientation, ORIENTATIONS, '--orientation');
@@ -361,8 +361,8 @@ export const sessionStartTestCommand = saucelabsArea.command({
     { flags: '--appium-logs', field: 'appiumLogs', description: 'Capture Appium logs' },
   ],
   examples: [
-    { sessionId: 'abc12345', allowWrite: true },
-    { sessionId: 'abc12345', name: 'Checkout', build: 'release-1.2', tags: ['smoke,android'], video: true, deviceLogs: true, networkCapture: true, screenshots: true, appiumLogs: true, allowWrite: true },
+    { sessionId: 'abc12345' },
+    { sessionId: 'abc12345', name: 'Checkout', build: 'release-1.2', tags: ['smoke,android'], video: true, deviceLogs: true, networkCapture: true, screenshots: true, appiumLogs: true },
   ],
   // Suspected bug (#71 item 8): testName and the artifacts object couldn't be confirmed against public docs.
   run: async (input, ctx) => {
@@ -397,7 +397,7 @@ export const sessionEndTestCommand = saucelabsArea.command({
     { flags: '--passed', field: 'passed', description: 'Mark the test as passed' },
     { flags: '--failed', field: 'failed', description: 'Mark the test as failed' },
   ],
-  examples: [{ sessionId: 'abc12345', passed: true, allowWrite: true }, { sessionId: 'abc12345', failed: true, allowWrite: true }],
+  examples: [{ sessionId: 'abc12345', passed: true }, { sessionId: 'abc12345', failed: true }],
   // Suspected bug (#71 item 8): the result goes as { status }, where Sauce's job APIs take passed: true|false.
   run: async (input, ctx) => {
     const passed = passedFlag(input);
@@ -449,9 +449,9 @@ export const sessionNetworkCommand = saucelabsArea.command({
     { flags: '--reset', field: 'reset', description: 'Remove all throttling' },
   ],
   examples: [
-    { sessionId: 'abc12345', profile: '4G-fast', allowWrite: true },
-    { sessionId: 'abc12345', download: '1500', upload: '750', latency: '300', loss: '2', allowWrite: true },
-    { sessionId: 'abc12345', reset: true, allowWrite: true },
+    { sessionId: 'abc12345', profile: '4G-fast' },
+    { sessionId: 'abc12345', download: '1500', upload: '750', latency: '300', loss: '2' },
+    { sessionId: 'abc12345', reset: true },
   ],
   run: async (input, ctx) => {
     const conditions: Record<string, number> = {};
@@ -481,7 +481,7 @@ export const sessionNetworkCommand = saucelabsArea.command({
 export const sessionAppiumCommand = saucelabsArea.command({
   path: ['saucelabs', 'session', 'appium'],
   description: "Get the session's Appium server URL, or --start one",
-  toolDescription: "Get the session's Appium server URL, or start one with start: true. Because it can start a server, it needs allowWrite even to read.",
+  toolDescription: "Get the session's Appium server URL, or start one with start: true. Because it can start a server, it needs writes on for the connection even to read.",
   input: z.object({
     sessionId,
     start: z.boolean().optional().describe('Start an Appium server for the session'),
@@ -496,8 +496,8 @@ export const sessionAppiumCommand = saucelabsArea.command({
     { flags: '--appium-version <version>', field: 'appiumVersion', description: 'Appium version to start (see appium-version list)' },
   ],
   examples: [
-    { sessionId: 'abc12345', allowWrite: true },
-    { sessionId: 'abc12345', start: true, appiumVersion: '2.11.0', allowWrite: true },
+    { sessionId: 'abc12345' },
+    { sessionId: 'abc12345', start: true, appiumVersion: '2.11.0' },
   ],
   run: async (input, ctx) => {
     if (input.appiumVersion && !input.start) throw invalid('--appium-version requires --start.', 'Pass --start with --appium-version, or drop --appium-version.');

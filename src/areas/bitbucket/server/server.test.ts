@@ -22,7 +22,7 @@ const commands = [...pullRequestCommands, ...commentCommands, ...reviewCommands,
 
 const HEADERS = { authorization: 'Bearer test-token', 'content-type': 'application/json', accept: 'application/json', connection: 'close' };
 const AT = { project: 'PROJ', repo: 'imagile-api' };
-const W = { ...AT, allowWrite: true };
+const W = { ...AT };
 
 const cmd = (name: string): AnyCommand => commands.find((d) => commandName(d) === `bitbucket ${name}`)!;
 
@@ -105,10 +105,10 @@ describe('project and repo', () => {
   });
 
   it('repo create and pr create-many need only a project, with their own wording', async () => {
-    const { envelope, calls } = await run('repo create', { name: 'x', allowWrite: true });
+    const { envelope, calls } = await run('repo create', { name: 'x' });
     expect(calls).toEqual([]);
     expect(envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: 'Could not determine Bitbucket project. Pass --project, or set project on the connection.', fix: expect.stringContaining('TOIL_BITBUCKET_PROJECT') });
-    expect((await run('pr create-many', { from: 'a', to: 'b', repos: 'x', allowWrite: true })).envelope.error?.message).toContain('Could not determine Bitbucket project.');
+    expect((await run('pr create-many', { from: 'a', to: 'b', repos: 'x' })).envelope.error?.message).toContain('Could not determine Bitbucket project.');
   });
 
   it('commit status still demands a project and repo it never uses (#76 item 11)', async () => {
@@ -149,7 +149,7 @@ describe('project and repo', () => {
 
   it('the group flags work after the command on the CLI, as the leaf flags did', async () => {
     const t = testContext({ config: fixtureConfig, routes });
-    const cli = await runCli(['bitbucket', 'pr', 'create', '--project', '~jdoe', '--repo', 'scratch', '--title', 't', '--source', 's', '--allow-write'], { commands, context: t.context });
+    const cli = await runCli(['bitbucket', 'pr', 'create', '--project', '~jdoe', '--repo', 'scratch', '--title', 't', '--source', 's'], { commands, context: t.context });
     expect(cli.envelope?.ok).toBe(true);
     expect(t.http.calls[0]!.url).toBe(`${BITBUCKET}${API}/projects/~jdoe/repos/scratch/pull-requests`);
   });

@@ -17,7 +17,7 @@
  * connection or a path. A person's decision is kept in Toil UI's own data
  * folder, one file per Toil project. The one write is a tracker link on a
  * person's press: the tracker's own link command (`jira issue link`, `ado
- * work-item link`), through toil's gate, with `allowWrite`, so the
+ * work-item link`), through toil's gate, so the
  * connection's `writes` still decides. A tip box, emptied by someone who
  * reads every slip and signs for each one taken out.
  */
@@ -553,7 +553,7 @@ export class HiddenBlockersService {
     this.linking.add(`${toilProject} ${key}`);
     let e: Envelope;
     try {
-      e = await this.o.execute(plan.command, { ...plan.input, toilProject, allowWrite: true }, { caller: CALLER, signal });
+      e = await this.o.execute(plan.command, { ...plan.input, toilProject }, { caller: CALLER, signal });
     } finally {
       this.linking.delete(`${toilProject} ${key}`);
     }

@@ -287,7 +287,7 @@ export interface AddedConnection {
  * What one connection may do, and the one press that makes it read only (#697):
  * shown right after a connection is saved, in Settings, in the setup wizard and
  * in Set up this repo, because a connection a person makes starts with changes
- * allowed. The press runs `connections writes <name> off`, which asks nothing;
+ * allowed unless they said no in the form. The press runs `connections writes <name> off`, which asks nothing;
  * allowing them again is the typed-name form on the connection's card.
  * `writes` is a reading: what `connections list` last said, else what the add
  * itself returned. With neither it is unknown, and the line says that rather
@@ -328,7 +328,7 @@ export function ReadOnlySwitch({ name, area, writes, said = false, locked = fals
       ) : state ? (
         <>
           <p>
-            {!said && <strong>Changes are allowed through this link. </strong>}Every change still waits for your press.
+            {!said && <strong>Changes are allowed through this link. </strong>}In Toil UI, every change still waits for your press.
           </p>
           <div className="change-actions">
             <button type="button" className="btn" onClick={press} disabled={busy || config.disabled !== null || locked} title={`Nothing can change ${tool} through ${name} after this. Reading carries on as before.`} data-make-read-only={name}>
@@ -613,6 +613,8 @@ export function NewConnectionForm({
   const [notes, setNotes] = useState<string[]>([]);
   /** Per secret, false once the person picks its own token over the one offered; reusing is the default, as on the CLI. */
   const [reuse, setReuse] = useState<Record<string, boolean>>({});
+  /** Whether toil may make changes through the new connection: toil's own `writes` question, yes unless the person says no. */
+  const [canWrite, setCanWrite] = useState(true);
   const secretChoices = useSecretChoices();
   if (!chosenArea && fixed !== undefined) return <p className="note">This version of Toil can't say what a {toolName(fixed)} connection holds, so it can't be added from this page.</p>;
 
@@ -624,6 +626,7 @@ export function NewConnectionForm({
     setTouched({});
     setNotes([]);
     setReuse({});
+    setCanWrite(true);
     secretChoices.reset();
   };
   const tools = groupAreas(withFields);
@@ -640,7 +643,7 @@ export function NewConnectionForm({
   );
   const explain = (
     <>
-      Changes to {chosenArea ? toolName(chosenArea.name) : 'the tool'} are allowed once the link is saved, each on your press; the switch on its card turns them off.{' '}
+      You choose whether Toil can make changes to {chosenArea ? toolName(chosenArea.name) : 'the tool'}, and can switch it later on its card.{' '}
       <InfoTip label="saving a connection" tip={SAVED_WHERE}>
         <p>{SAVED_WHERE}</p>
       </InfoTip>
@@ -778,7 +781,7 @@ export function NewConnectionForm({
       blockedBy={report.blockers[0] ? plain(report.blockers[0].reason) : null}
       onBlocked={focusFirstMissing}
       onSubmit={async () => {
-        const answers: Record<string, string> = { confirm: 'y' };
+        const answers: Record<string, string> = { confirm: 'y', writes: canWrite ? 'y' : 'n' };
         // Only what applies is sent; every other setting is answered empty, which saves nothing for it.
         for (const f of fields.filter((g) => !g.secret)) answers[`setting:${f.name}`] = sent[f.name] ?? '';
         const refused = secretChoices.refusal(secretFields.map((f) => [f.name, settingName(chosenArea.name, f.name), form.secrets[f.name] ?? '', rulesFor(f)]));
@@ -799,6 +802,7 @@ export function NewConnectionForm({
           setPressed(false);
           setNotes([]);
           setReuse({});
+          setCanWrite(true);
           const saved = envelope.ok ? (envelope.data as { writes?: unknown } | null)?.writes : undefined;
           await onAdded({ name, area: chosenArea.name, writes: typeof saved === 'boolean' ? saved : null });
         }
@@ -843,6 +847,14 @@ export function NewConnectionForm({
               hint="Saved in this computer's secure store; never shown again."
             />
           ))}
+          <ChoiceRadios
+            compact
+            label={`Let Toil make changes in ${toolName(chosenArea.name)}?`}
+            field="writes"
+            selected={canWrite ? 'yes' : 'no'}
+            onChange={(k) => setCanWrite(k === 'yes')}
+            options={[{ key: 'yes', label: 'Yes, allow changes' }, { key: 'no', label: 'No, read only' }]}
+          />
           {chosenArea.scopes && <ScopesDisclosure scopes={chosenArea.scopes} kindId={state.tokenKind ?? kinds[0]!.id} />}
           {optional.length > 0 && (
             <details className="more">

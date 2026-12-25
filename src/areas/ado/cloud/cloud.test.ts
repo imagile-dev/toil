@@ -24,7 +24,7 @@ const P = `${ORG_URL}/Imagile`;
 const R = `${P}/_apis/git/repositories/imagile-api`;
 const at = { project: 'Imagile' };
 const inRepo = { ...at, repo: 'imagile-api' };
-const write = { allowWrite: true };
+const write = {};
 
 const cmd = (name: string): AnyCommand => {
   const found = commands.find((d) => commandName(d) === `ado ${name}`);
@@ -372,8 +372,8 @@ describe('pull requests', () => {
     expect(data).toMatchObject({ vote: -5 });
   });
 
-  it('a write without --allow-write is refused before anything is sent', async () => {
-    const { envelope, calls } = await run('pr abandon', { ...inRepo, id: 42 });
+  it('a write with writes off on the connection is refused before anything is sent', async () => {
+    const { envelope, calls } = await run('pr abandon', { ...inRepo, id: 42 }, [], { 'ado-cloud': { ...fixtureConfig['ado-cloud'], writes: false } });
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
     expect(calls).toHaveLength(0);
   });

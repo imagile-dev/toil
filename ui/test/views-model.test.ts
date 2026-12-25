@@ -190,10 +190,10 @@ describe('the board', () => {
     expect(proposeMove(pay102, 'TODO', data.items, 'card-payments')).toBeNull();
     const p = proposeMove(pay102, 'IN_PROGRESS', data.items, 'card-payments')!;
     expect(p).toMatchObject({ from: 'board', item: 'corp-jira:PAY-102', title: 'Move PAY-102 to In progress', command: 'jira issue transition', input: { toilProject: 'card-payments', key: 'PAY-102', to: 'start' } });
-    expect(commandLine(p, 'posix').line).toBe("toil jira issue transition 'PAY-102' --toil-project 'card-payments' --to 'start' --allow-write");
-    expect(commandLine(p, 'powershell').line).toBe("toil jira issue transition 'PAY-102' --toil-project 'card-payments' --to 'start' --allow-write");
+    expect(commandLine(p, 'posix').line).toBe("toil jira issue transition 'PAY-102' --toil-project 'card-payments' --to 'start'");
+    expect(commandLine(p, 'powershell').line).toBe("toil jira issue transition 'PAY-102' --toil-project 'card-payments' --to 'start'");
     const settle = await healthOf('settlement');
-    expect(commandLine(proposeMove(settle.byId.get('corp-ado:2303')!, 'IN_PROGRESS', settle.data.items, 'settlement')!, 'posix').line).toBe("toil ado work-item transition '2303' --toil-project 'settlement' --to 'start' --allow-write");
+    expect(commandLine(proposeMove(settle.byId.get('corp-ado:2303')!, 'IN_PROGRESS', settle.data.items, 'settlement')!, 'posix').line).toBe("toil ado work-item transition '2303' --toil-project 'settlement' --to 'start'");
   });
 
   it("proposes a GitHub board item's move with github project status, naming the item and the project's own status word", async () => {
@@ -202,7 +202,7 @@ describe('the board', () => {
     const p = proposeMove(item, 'DONE', data.items, 'checkout-web')!;
     const board = item.native['github project items'] as { id: string };
     expect(p).toMatchObject({ command: 'github project status', input: { toilProject: 'checkout-web', item: board.id, to: 'Done' } });
-    expect(commandLine(p, 'posix').line).toBe(`toil github project status --toil-project 'checkout-web' --item '${board.id}' --to 'Done' --allow-write`);
+    expect(commandLine(p, 'posix').line).toBe(`toil github project status --toil-project 'checkout-web' --item '${board.id}' --to 'Done'`);
     expect(p.hint).toMatchObject({ command: 'github project fields', input: { toilProject: 'checkout-web', project: 7 } });
     expect(readLine(p.hint!, 'posix').line).toBe("toil github project fields '7' --toil-project 'checkout-web' --owner 'imagile'");
   });
@@ -213,7 +213,7 @@ describe('the board', () => {
     // No board: Done closes the issue, To do reopens it, and In progress is no move; the server runs the same commands.
     const close = proposeMove(off, 'DONE', data.items, 'checkout-web')!;
     expect(close).toMatchObject({ command: 'github issue close', input: { toilProject: 'checkout-web', owner: 'imagile', repo: 'payments-web', number: 43 } });
-    expect(commandLine(close, 'posix').line).toBe("toil github issue close '43' --toil-project 'checkout-web' --owner 'imagile' --repo 'payments-web' --allow-write");
+    expect(commandLine(close, 'posix').line).toBe("toil github issue close '43' --toil-project 'checkout-web' --owner 'imagile' --repo 'payments-web'");
     expect(proposeMove({ ...off, status: 'closed', statusCategory: 'DONE' }, 'TODO', data.items, 'checkout-web')).toMatchObject({ command: 'github issue reopen' });
     const progress = proposeMove(off, 'IN_PROGRESS', data.items, 'checkout-web')!;
     expect(progress.command).toBeNull();
@@ -319,11 +319,11 @@ describe('insights', () => {
 });
 
 describe('a proposal', () => {
-  it('reads as one command line, Toil project first, every value single quoted, with --allow-write', () => {
+  it('reads as one command line, Toil project first, every value single quoted', () => {
     const p = { command: 'ado work-item update', input: { id: 2303, toilProject: 'settlement', field: ['System.IterationPath=Payments\\Sprint 43'] } };
     // A backslash is literal inside single quotes in both shells: one stays one.
-    expect(commandLine(p, 'posix').line).toBe("toil ado work-item update '2303' --toil-project 'settlement' --field 'System.IterationPath=Payments\\Sprint 43' --allow-write");
-    expect(commandLine(p, 'powershell').line).toBe("toil ado work-item update '2303' --toil-project 'settlement' --field 'System.IterationPath=Payments\\Sprint 43' --allow-write");
+    expect(commandLine(p, 'posix').line).toBe("toil ado work-item update '2303' --toil-project 'settlement' --field 'System.IterationPath=Payments\\Sprint 43'");
+    expect(commandLine(p, 'powershell').line).toBe("toil ado work-item update '2303' --toil-project 'settlement' --field 'System.IterationPath=Payments\\Sprint 43'");
     expect(commandLine({ command: null, input: null }, 'posix').line).toBeNull();
   });
 
@@ -335,8 +335,8 @@ describe('a proposal', () => {
   });
 
   it('attaches a value that starts with a dash to its flag, so it never reads as a flag', () => {
-    expect(commandLine({ command: 'jira issue update', input: { key: 'A-1', summary: '--allow-write' } }, 'posix').line).toBe("toil jira issue update 'A-1' '--summary=--allow-write' --allow-write");
-    expect(commandLine({ command: 'jira issue update', input: { key: 'A-1', summary: '-x' } }, 'powershell').line).toBe("toil jira issue update 'A-1' '--summary=-x' --allow-write");
+    expect(commandLine({ command: 'jira issue update', input: { key: 'A-1', summary: '--allow-write' } }, 'posix').line).toBe("toil jira issue update 'A-1' '--summary=--allow-write'");
+    expect(commandLine({ command: 'jira issue update', input: { key: 'A-1', summary: '-x' } }, 'powershell').line).toBe("toil jira issue update 'A-1' '--summary=-x'");
   });
 
   it('puts the ids first as positional arguments, and refuses one that starts with a dash, pointing at MCP', () => {
@@ -346,7 +346,7 @@ describe('a proposal', () => {
       expect(out.line).toBeNull();
       expect(out.reason).toContain("The <key> value can't be passed safely");
       expect(out.reason).not.toContain('switch this card');
-      expect(out.mcp).toEqual({ tool: 'jira_issue_update', input: { key: '--allow-write', summary: 's', allowWrite: true } });
+      expect(out.mcp).toEqual({ tool: 'jira_issue_update', input: { key: '--allow-write', summary: 's' } });
     }
   });
 
@@ -366,7 +366,7 @@ describe('a proposal', () => {
     // update-issue takes --input-file, so the advice offers it; MCP is always there.
     expect(ps.reason).toContain("toil jira issue update's --input-file");
     expect(ps.reason).toContain('the tool jira_issue_update');
-    expect(ps.mcp).toEqual({ tool: 'jira_issue_update', input: { ...input, allowWrite: true } });
+    expect(ps.mcp).toEqual({ tool: 'jira_issue_update', input: { ...input } });
     expect(quote(`a ${c} b`, 'powershell')).toBeNull();
     // bash and zsh take all but a line break inside single quotes as they are.
     expect(commandLine({ command: 'jira issue update', input }, 'posix').line === null).toBe(c === '\n' || c === '\r');
@@ -382,8 +382,8 @@ describe('a proposal', () => {
     expect(ps.reason).toContain('it holds &');
     expect(ps.reason).toContain('Switch this card to bash/zsh');
     expect(ps.reason).toContain('the tool jira_issue_transition');
-    expect(ps.mcp).toEqual({ tool: 'jira_issue_transition', input: { toilProject: 'card-payments', key: 'QA-1', transition: 'Code Review & QA', allowWrite: true } });
-    expect(commandLine(p, 'posix').line).toBe("toil jira issue transition 'QA-1' --toil-project 'card-payments' --transition 'Code Review & QA' --allow-write");
+    expect(ps.mcp).toEqual({ tool: 'jira_issue_transition', input: { toilProject: 'card-payments', key: 'QA-1', transition: 'Code Review & QA' } });
+    expect(commandLine(p, 'posix').line).toBe("toil jira issue transition 'QA-1' --toil-project 'card-payments' --transition 'Code Review & QA'");
   });
 
   it('never offers bash/zsh for a line break, which no shell line carries', () => {

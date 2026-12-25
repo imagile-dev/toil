@@ -61,7 +61,7 @@ function toil(over: Partial<Record<string, Envelope>> = {}, writes = true) {
 const signal = new AbortController().signal;
 
 describe('the Board service', () => {
-  it('moves a Jira issue with one toil command: the column as toil\'s intent, allowWrite, as the UI, after reading the issue through the same Toil project', async () => {
+  it('moves a Jira issue with one toil command: the column as toil\'s intent, as the UI, after reading the issue through the same Toil project', async () => {
     const t = toil();
     const out = await new BoardService({ execute: t.execute }).move('card-payments', 'corp-jira:PAY-102', 'IN_PROGRESS', signal);
     expect(out).toEqual({ status: 'applied', transition: 'Start progress', toStatus: 'In Progress' });
@@ -69,7 +69,7 @@ describe('the Board service', () => {
     expect(t.calls.map((c) => c.command)).toEqual(['projects list', 'connections list', 'jira issue get', 'jira issue transition']);
     expect(t.calls.every((c) => c.options.caller === 'toil-ui')).toBe(true);
     expect(t.calls.slice(0, 3).every((c) => c.options.readOnly === true)).toBe(true);
-    expect(t.writesSent()).toEqual([{ command: 'jira issue transition', input: { toilProject: 'card-payments', key: 'PAY-102', to: 'start', allowWrite: true }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) }]);
+    expect(t.writesSent()).toEqual([{ command: 'jira issue transition', input: { toilProject: 'card-payments', key: 'PAY-102', to: 'start' }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) }]);
     // The connection is never sent, so a Toil project's own choice of connection and its adoption rules still decide.
     expect(t.calls.some((c) => 'connection' in c.input)).toBe(false);
   });
@@ -88,7 +88,7 @@ describe('the Board service', () => {
     const t = toil();
     const out = await new BoardService({ execute: t.execute }).move('card-payments', 'corp-ado:2304', 'DONE', signal);
     expect(out.status).toBe('applied');
-    expect(t.writesSent()[0]).toMatchObject({ command: 'ado work-item transition', input: { toilProject: 'card-payments', id: 2304, to: 'done', allowWrite: true } });
+    expect(t.writesSent()[0]).toMatchObject({ command: 'ado work-item transition', input: { toilProject: 'card-payments', id: 2304, to: 'done' } });
   });
 
   it('leaves it a proposal, writing nothing, when the connection has writes off', async () => {
@@ -163,7 +163,7 @@ describe('the Board service, when the item changed since the board read it (#667
   it('sends the time the move is based on as --if-unchanged-since, and reads the item back for the next move', async () => {
     const t = toil({ 'jira issue get': jiraNow });
     const out = await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-jira:PAY-102', 'IN_PROGRESS', signal, { basedOn: READ });
-    expect(t.writesSent()).toEqual([{ command: 'jira issue transition', input: { toilProject: 'card-payments', key: 'PAY-102', to: 'start', ifUnchangedSince: READ, allowWrite: true }, options: expect.objectContaining({ readOnly: false }) }]);
+    expect(t.writesSent()).toEqual([{ command: 'jira issue transition', input: { toilProject: 'card-payments', key: 'PAY-102', to: 'start', ifUnchangedSince: READ }, options: expect.objectContaining({ readOnly: false }) }]);
     expect(out).toEqual({ status: 'applied', transition: 'Start progress', toStatus: 'In Progress', updated: '2026-11-19T10:05:00.000Z' });
   });
 
@@ -199,7 +199,7 @@ describe('the Board service, when the item changed since the board read it (#667
       'github project fields': ok('github project fields', [{ name: 'Status', options: [{ name: 'Todo' }, { name: 'In Progress' }, { name: 'Done' }] }]),
     });
     await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-gh:acme/shop#7', 'IN_PROGRESS', signal, { basedOn: READ });
-    expect(t.writesSent()).toEqual([{ command: 'github project status', input: { toilProject: 'card-payments', item: 'PVTI_seven', to: 'In Progress', ifUnchangedSince: READ, allowWrite: true }, options: expect.anything() }]);
+    expect(t.writesSent()).toEqual([{ command: 'github project status', input: { toilProject: 'card-payments', item: 'PVTI_seven', to: 'In Progress', ifUnchangedSince: READ }, options: expect.anything() }]);
   });
 
   it('with no time to base a move on, sends nothing and comes back with what the item holds now, to ask first', async () => {
@@ -221,7 +221,7 @@ describe('the Board service, when the item changed since the board read it (#667
     const t = toil({ 'github issue get': ok('github issue get', { number: 7, state: 'open', updated_at: '2026-11-19T09:00:00Z' }, viaConnection('corp-gh')) });
     const out = await new BoardService({ execute: t.execute, takes }).move('card-payments', 'corp-gh:acme/shop#7', 'DONE', signal, { basedOn: READ });
     expect(out).toMatchObject({ status: 'applied', toStatus: 'closed' });
-    expect(t.writesSent()).toEqual([{ command: 'github issue close', input: expect.objectContaining({ number: 7, ifUnchangedSince: READ, allowWrite: true }), options: expect.anything() }]);
+    expect(t.writesSent()).toEqual([{ command: 'github issue close', input: expect.objectContaining({ number: 7, ifUnchangedSince: READ }), options: expect.anything() }]);
   });
 });
 
@@ -237,7 +237,7 @@ describe('the Board service, GitHub', () => {
   const standard = fields(['Todo', 'In Progress', 'Done']);
   const closedIssue = ok('github issue get', { number: 7, state: 'closed' }, viaConnection('corp-gh'));
 
-  it('moves a card on a project board by the one Status option that reads as the column: project status with the item id, allowWrite, as the UI', async () => {
+  it('moves a card on a project board by the one Status option that reads as the column: project status with the item id, as the UI', async () => {
     const { t, service } = board({ 'github project items': items, 'github project fields': standard });
     const out = await service.move('card-payments', 'corp-gh:acme/shop#7', 'IN_PROGRESS', signal);
     expect(out).toEqual({ status: 'applied', transition: null, toStatus: 'In Progress' });
@@ -248,7 +248,7 @@ describe('the Board service, GitHub', () => {
     expect(t.calls[4]).toMatchObject({ input: { toilProject: 'card-payments', owner: 'acme', project: 3 } });
     expect(t.calls[5]).toMatchObject({ input: { toilProject: 'card-payments', owner: 'acme', project: 3 } });
     expect(t.calls.slice(0, 6).every((c) => c.options.readOnly === true)).toBe(true);
-    expect(t.writesSent()).toEqual([{ command: 'github project status', input: { toilProject: 'card-payments', item: 'PVTI_seven', to: 'In Progress', allowWrite: true }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) }]);
+    expect(t.writesSent()).toEqual([{ command: 'github project status', input: { toilProject: 'card-payments', item: 'PVTI_seven', to: 'In Progress' }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) }]);
     expect(t.calls.some((c) => 'connection' in c.input)).toBe(false);
   });
 
@@ -280,8 +280,8 @@ describe('the Board service, GitHub', () => {
     const out = await closed.service.move('card-payments', 'corp-gh:acme/shop#7', 'IN_PROGRESS', signal);
     expect(out).toEqual({ status: 'applied', transition: null, toStatus: 'In Progress', reopened: true });
     expect(closed.t.writesSent().map((c) => ({ command: c.command, input: c.input }))).toEqual([
-      { command: 'github issue reopen', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7, allowWrite: true } },
-      { command: 'github project status', input: { toilProject: 'card-payments', item: 'PVTI_seven', to: 'In Progress', allowWrite: true } },
+      { command: 'github issue reopen', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7 } },
+      { command: 'github project status', input: { toilProject: 'card-payments', item: 'PVTI_seven', to: 'In Progress' } },
     ]);
     expect(closed.t.writesSent().every((c) => c.options.readOnly === false && c.options.caller === 'toil-ui')).toBe(true);
   });
@@ -330,12 +330,12 @@ describe('the Board service, GitHub', () => {
   it('closes a plain issue dropped on Done, and reopens a closed one dropped on To do', async () => {
     const open = board({ 'projects show': showWith([]) });
     expect(await open.service.move('card-payments', 'corp-gh:acme/shop#7', 'DONE', signal)).toEqual({ status: 'applied', transition: null, toStatus: 'closed' });
-    expect(open.t.writesSent()).toEqual([{ command: 'github issue close', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7, allowWrite: true }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) }]);
+    expect(open.t.writesSent()).toEqual([{ command: 'github issue close', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7 }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) }]);
     // No board is read when the Toil project names none.
     expect(open.t.calls.map((c) => c.command)).toEqual(['projects list', 'connections list', 'github issue get', 'projects show', 'github issue close']);
     const shut = board({ 'projects show': showWith([]), 'github issue get': closedIssue });
     expect(await shut.service.move('card-payments', 'corp-gh:acme/shop#7', 'TODO', signal)).toEqual({ status: 'applied', transition: null, toStatus: 'open' });
-    expect(shut.t.writesSent()[0]).toMatchObject({ command: 'github issue reopen', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7, allowWrite: true } });
+    expect(shut.t.writesSent()[0]).toMatchObject({ command: 'github issue reopen', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7 } });
   });
 
   it('case 1: In progress with no board named is blocked, not proposed: it says GitHub issues are open or closed, and how to name a board', async () => {
@@ -396,8 +396,8 @@ describe('the Board service, GitHub', () => {
       const out = await service.move('card-payments', 'corp-gh:acme/shop#7', 'IN_PROGRESS', signal, { addToBoard: true });
       expect(out).toEqual({ status: 'applied', transition: null, toStatus: 'In Progress', added: true });
       expect(t.writesSent()).toEqual([
-        { command: 'github project add', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', project: 3, number: 7, allowWrite: true }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) },
-        { command: 'github project status', input: { toilProject: 'card-payments', item: 'PVTI_new1', to: 'In Progress', allowWrite: true }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) },
+        { command: 'github project add', input: { toilProject: 'card-payments', owner: 'acme', repo: 'shop', project: 3, number: 7 }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) },
+        { command: 'github project status', input: { toilProject: 'card-payments', item: 'PVTI_new1', to: 'In Progress' }, options: expect.objectContaining({ readOnly: false, caller: 'toil-ui' }) },
       ]);
       // Every read and refusal was made before the first write.
       expect(t.calls.findIndex((c) => c.options.readOnly === false)).toBe(t.calls.length - 2);

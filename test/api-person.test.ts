@@ -55,7 +55,7 @@ const auditText = () => {
   const dir = join(home, '.toil', 'audit');
   return readdirSync(dir).map((f) => readFileSync(join(dir, f), 'utf8')).join('');
 };
-const jira = { 'setting:baseUrl': 'https://jira.imagile.dev', 'secret:apiToken': SECRET, confirm: 'y' };
+const jira = { 'setting:baseUrl': 'https://jira.imagile.dev', 'secret:apiToken': SECRET, writes: 'y', confirm: 'y' };
 
 it("clears every area's CI fallback, as the registry declares them, so a runner's GITHUB_TOKEN can't add a connection", () => {
   expect(connectionEnvVars(areas, {})).toEqual(expect.arrayContaining(['GITHUB_TOKEN', 'SYSTEM_ACCESSTOKEN']));
@@ -95,10 +95,11 @@ describe('execute() with a person', () => {
     const added = await execute('connections add', { name: 'corp-jira', area: 'jira' }, { person: p, caller: 'toil-ui' });
     // The person at the host's page created it, so it starts with writes on (#697), and the envelope says so.
     expect(added).toMatchObject({ ok: true, data: { name: 'corp-jira', area: 'jira', secrets: { apiToken: 'store' }, writes: true } });
-    expect(p.asked.map((q) => q.id)).toEqual(['setting:baseUrl', 'setting:deployment', 'setting:email', 'setting:customFields', 'setting:project', 'setting:issueType', 'setting:priority', 'secret:apiToken', 'confirm']);
+    expect(p.asked.map((q) => q.id)).toEqual(['setting:baseUrl', 'setting:deployment', 'setting:email', 'setting:customFields', 'setting:project', 'setting:issueType', 'setting:priority', 'secret:apiToken', 'writes', 'confirm']);
     expect(p.asked.find((q) => q.id === 'secret:apiToken')).toMatchObject({ secret: true, fallback: null });
     expect(p.asked.find((q) => q.id === 'confirm')).toMatchObject({ secret: false, fallback: 'y' });
-    expect(p.asked.find((q) => q.id === 'confirm')!.text).toContain('Writes will be on for it');
+    expect(p.asked.find((q) => q.id === 'confirm')!.text).toContain('can make changes');
+    expect(p.asked.find((q) => q.id === 'writes')).toMatchObject({ secret: false, fallback: 'y', text: 'Let toil make changes in jira through corp-jira? No makes it read-only. y/n' });
     expect(p.asked.find((q) => q.id === 'confirm')!.text).toContain('toil connections writes corp-jira off makes it read-only at any time.');
     expect(sharedStore.entries.get('corp-jira.apiToken')).toBe(SECRET);
     expect(config().connections['corp-jira']).toEqual({ area: 'jira', baseUrl: 'https://jira.imagile.dev', apiToken: 'keychain:corp-jira.apiToken', writes: true });
@@ -108,9 +109,17 @@ describe('execute() with a person', () => {
     expect(JSON.parse(auditText().trim())).toMatchObject({ via: 'api', caller: 'toil-ui', command: 'connections add', outcome: 'ok' });
   });
 
+  it('works for a host that does not know the writes question: changes are allowed, and the confirm says so first', async () => {
+    const p = person({ 'setting:baseUrl': 'https://jira.imagile.dev', 'secret:apiToken': SECRET, confirm: 'y' });
+    expect(await execute('connections add', { name: 'corp-jira', area: 'jira' }, { person: p })).toMatchObject({ ok: true, data: { writes: true } });
+    expect(p.asked.find((q) => q.id === 'confirm')!.text).toContain('can make changes');
+  });
+
   it("saves nothing when the person says no, or isn't asked a question the command needs", async () => {
     expect(await execute('connections add', { name: 'corp-jira', area: 'jira' }, { person: person({ ...jira, confirm: 'n' }) })).toMatchObject({ ok: false, error: { code: 'CANCELLED', message: 'Nothing was saved.' } });
-    const unanswered = await execute('connections add', { name: 'corp-jira', area: 'jira' }, { person: person({ 'setting:baseUrl': 'https://jira.imagile.dev', 'secret:apiToken': SECRET }) });
+    // An odd answer to whether toil may make changes is never read as either.
+    expect(await execute('connections add', { name: 'corp-jira', area: 'jira' }, { person: person({ ...jira, writes: 'maybe' }) })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: expect.stringContaining('must be y or n') } });
+    const unanswered = await execute('connections add', { name: 'corp-jira', area: 'jira' }, { person: person({ 'setting:baseUrl': 'https://jira.imagile.dev', 'secret:apiToken': SECRET, writes: 'y' }) });
     expect(unanswered).toMatchObject({ ok: false, error: { code: 'CANCELLED' } });
     expect(!unanswered.ok && unanswered.error.message).toMatch(/^Nothing was saved: "Save corp-jira .*" wasn't answered\.$/);
     expect(JSON.stringify(unanswered)).not.toContain(SECRET);

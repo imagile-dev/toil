@@ -69,13 +69,13 @@ describe('execute', () => {
   });
 
   it('never tells an agent a timed-out or cancelled write was stopped: it may have landed', async () => {
-    const hangWrite = demoArea.command({ ...hang, kind: 'area', path: ['demo', 'hang-write'], input: z.object({ ...allowWriteField }), writes: true, examples: [{ allowWrite: true }] });
+    const hangWrite = demoArea.command({ ...hang, kind: 'area', path: ['demo', 'hang-write'], input: z.object({ ...allowWriteField }), writes: true, examples: [{}] });
     const { context } = testContext({ config: { demo: { token: 't', writes: true } } });
 
-    const timedOut = await execute(hangWrite, { allowWrite: true }, { ...context, timeoutMs: 20 });
+    const timedOut = await execute(hangWrite, {}, { ...context, timeoutMs: 20 });
     expect(timedOut.error).toMatchObject({ code: 'TIMEOUT', message: expect.stringContaining('may already have been applied'), fix: expect.stringContaining('before retrying') });
 
-    const cancelled = await execute(hangWrite, { allowWrite: true }, { ...context, signal: AbortSignal.abort() });
+    const cancelled = await execute(hangWrite, {}, { ...context, signal: AbortSignal.abort() });
     expect(cancelled.error).toMatchObject({ code: 'CANCELLED', message: expect.stringContaining('may already have been applied'), fix: expect.stringContaining('before retrying') });
 
     const read = await execute(hang, {}, { ...context, timeoutMs: 20 });

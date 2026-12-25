@@ -60,15 +60,15 @@ If you have no terminal the person can see, say which steps they will do themsel
    | Host | Area | Connection settings |
    |------|------|---------------------|
    | `github.com` | `github` | `baseUrl=https://api.github.com` |
-   | a GitHub Enterprise Server host | `github` | its API root: `github.md` |
+   | a GitHub Enterprise Server host | `github` | its API root: `github/setup.md` |
    | `dev.azure.com/<org>`, `<org>.visualstudio.com` | `ado` | `deployment=cloud`, `baseUrl=https://dev.azure.com/<org>` |
-   | an Azure DevOps Server host | `ado` | `baseUrl` of the server root: `ado.md` |
-   | `bitbucket.org` | `bitbucket` | `deployment=cloud`: `bitbucket.md` |
+   | an Azure DevOps Server host | `ado` | `baseUrl` of the server root: `ado/setup.md` |
+   | `bitbucket.org` | `bitbucket` | `deployment=cloud`: `bitbucket/setup.md` |
    | `<site>.atlassian.net` | `jira` and `confluence` | `deployment=cloud`, `baseUrl=https://<site>.atlassian.net`, `email=<their Atlassian email>` |
    | a Jira or Confluence Data Center host | `jira`, `confluence` | `baseUrl` of the server root |
 
-   Other hosts, and any other tool the person names, have their own page:
-   `<area>.md`. Run `toil connections list` first, and skip what is already connected.
+   Other hosts, and any other tool the person names, have their own page,
+   `<area>.md`, whose table names the one with its settings. Run `toil connections list` first, and skip what is already connected.
 3. Propose the connections to the person as a list (name, area, URL) and get their yes.
    Ask for anything you cannot read off a remote, such as the Jira site.
 4. For databases, ask which tool they use (DBeaver, SQL Server Management Studio, Azure
@@ -102,8 +102,8 @@ Then hand it over, in the person's terminal or in Toil UI:
   field."
 
 Name the credential and give it the least access that works, read-only to begin with:
-`github.md` (a fine-grained token on the repositories they use), `ado.md` (a token
-with Work Items, Code and Build read), `jira.md` and `confluence.md` (a Data Center
+`github/setup.md` (a fine-grained token on the repositories they use), `ado/setup.md` (a token
+with Work Items, Code and Build read), `jira/setup.md` and `confluence/setup.md` (a Data Center
 personal access token, or an Atlassian API token for Cloud), and the page of any other
 area. Do not wait on the secret in the same turn; ask the person to tell you when
 it is done.
@@ -143,7 +143,7 @@ Toil UI or with `toil connections add` in their own terminal, started with write
 and `toil connections writes <name> off`, or the switch on its card in Toil UI's Settings,
 makes it read-only at any time. If they ever want a write on a read-only connection, they
 turn it on themselves with `toil connections writes <name> on`, which asks them to
-type the connection's name. Either way every write call still needs `--allow-write`. Don't turn
+type the connection's name. Once writes are on, nothing else stops a write. Don't turn
 it on for them, and make only writes they ask for.
 
 ## 8. MCP, if they want it

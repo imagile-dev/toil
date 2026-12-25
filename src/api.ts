@@ -69,7 +69,7 @@ export interface CommandInfo {
   area: string;
   kind: CommandKind;
   description: string;
-  /** Every call writes: refused under `readOnly`, and gated by `writes` plus `allowWrite` otherwise. */
+  /** Every call writes: refused under `readOnly`, and gated by the connection's `writes` otherwise. */
   writes: boolean;
   /** Every call changes something on this machine (toil's config or toil projects, a download): refused under `readOnly`. */
   writesLocal: boolean;
@@ -159,7 +159,8 @@ export interface Registry {
  * One question a person's command asks, which a host shows in its own
  * interface. `id` says what it asks for, so the host can match it to a field:
  * `area`, `setting:<key>` and `secret:<key>` (the connection's fields,
- * `AreaSummary.connection`), `confirm` (save what was reviewed: `y` or `n`),
+ * `AreaSummary.connection`), `writes` (let toil make changes through the new
+ * connection: `y` or `n`), `confirm` (save what was reviewed: `y` or `n`),
  * `confirm-name` (type the connection's name to turn writes on), `unwrap:<key>`
  * (the secret for `<key>` is in quotes or starts with `Bearer ` or `token `:
  * `y` stores it without them, `n` as entered; `checkSecret` says which before
@@ -188,7 +189,8 @@ export interface Question {
  * pages). The host must ask them and pass on what they typed: the commands
  * this opens are a person's, which no agent or script is ever allowed to run
  * on its own. Return `undefined` for a question the person wasn't asked, and
- * the command stops with `CANCELLED`, having saved nothing.
+ * the command stops with `CANCELLED`, having saved nothing (all but `writes`: left unanswered, it is `y`, as the
+ * `confirm` question then says).
  */
 export interface ExecutePerson {
   ask(question: Question): Promise<string | undefined> | string | undefined;
@@ -340,6 +342,9 @@ export const registry: Registry = {
 function prompterFor(person: ExecutePerson): Prompter {
   const ask = async (question: Question): Promise<string> => {
     const answer = await person.ask(question);
+    // A host written before this question existed gets what it always got, a connection that can make changes, and the
+    // confirm question that follows says so before anything is saved (principle 7).
+    if (answer === undefined && question.id === 'writes') return 'y';
     if (answer === undefined) throw new ToilError('CANCELLED', `Nothing was saved: "${question.text}" wasn't answered.`, { fix: 'Answer every question the command asks, then try again.' });
     if (typeof answer !== 'string') throw new ToilError('INVALID_INPUT', `The answer to "${question.text}" must be text.`, { fix: 'Pass the text the person typed.' });
     return answer;

@@ -224,7 +224,7 @@ describe('what already exists', () => {
     await toStep(first.config, /Jira/, 'Link Jira');
     const linked = document.querySelector('[data-setup-linked="jira"]')!;
     expect(document.querySelector('[data-setup-existing] > p')!.textContent).toBe('Already linked. Can make changes.');
-    expect(linked.textContent).toMatch(/^Every change still waits for your press\./);
+    expect(linked.textContent).toMatch(/^In Toil UI, every change still waits for your press\./);
     await userEvent.click(screen.getByRole('button', { name: 'Make read only' }));
     await waitFor(() => expect(first.calls.filter((c) => c.command === 'connections writes').map((c) => c.input)).toEqual([{ name: 'jira', state: 'off' }]));
   });

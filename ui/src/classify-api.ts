@@ -7,8 +7,8 @@
  *
  * Nothing here is a write path of its own. A correction is `classify correct`
  * on a press, a plan is `classify run`, and a tracker is changed only by the
- * tracker's own `categorize` command, behind the connection's `writes` and the
- * call's `allowWrite`, after the person has read every change on an approval
+ * tracker's own `categorize` command, behind the connection's `writes`,
+ * after the person has read every change on an approval
  * card. The AI agent has no tool here: it returns answers, which the page shows
  * as proposals, and a person accepts them one at a time or all at once. The
  * only thing the agent has ever been trusted with in a spreadsheet is the

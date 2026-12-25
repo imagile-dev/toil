@@ -3,18 +3,18 @@ import Layout from '../layouts/Layout.astro';
 import Switchboard from '../components/Switchboard.astro';
 import ToilMap from '../components/ToilMap.astro';
 import WriteGate from '../components/WriteGate.astro';
+import TokenPiles from '../components/TokenPiles.astro';
 import { integrationCount, databaseCount } from '../data/integrations';
 import { principles } from '../data/principles';
 import { startPaths } from '../data/docs-path.mjs';
-import { themeCount } from '../lib/theme-count';
 import { url, repoUrl } from '../lib/url';
 // The two ways to start, copied from README.md; test/start-commands.test.ts keeps them identical.
 import start from '../data/start.json';
 
 const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmCommands, npmPackageUrl } = start;
 
-// Five sections and no more (#431, principle 11): the hero, the two ways to
-// start, what toil connects to, Toil UI, and the principles. The rest of what
+// Six sections and no more (#431, principle 11): the hero, the two ways to
+// start, Toil UI, what one question costs, what toil connects to, and the principles. The rest of what
 // this page used to argue lives on /about/. A homepage, like a meeting, is
 // improved most by what it leaves out.
 ---
@@ -31,18 +31,18 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
         <Fragment slot="head">
           <p class="eyebrow hero__in" style="--i: 0"><span><b>Beta</b> · Open source · By <a class="hero__imagile" href="https://www.imagile.dev">Imagile</a></span></p>
           <h1 class="hero__title" id="hero-title">
-            <span class="hero__in" style="--i: 1">The <em class="hero__mark text-gradient">token-efficient</em></span>
-            <span class="hero__in" style="--i: 2">alternative to MCP.</span>
+            <span class="hero__in" style="--i: 1">Keep your backlog in shape,</span>
+            <span class="hero__in" style="--i: 2">with <em class="hero__mark text-gradient">your own AI</em>.</span>
           </h1>
         </Fragment>
         <Fragment slot="pitch">
-          <p class="hero__subtitle hero__in" style="--i: 3">toil gives you and your AI agent one way into Jira, GitHub, your databases and the other tools at work.</p>
+          <p class="hero__subtitle hero__in" style="--i: 3">One way for you and your AI agent into Jira, GitHub, your databases and the other tools at work. The token-efficient alternative to MCP.</p>
         </Fragment>
         <Fragment slot="sub">
           <div class="hero__agent hero__in" style="--i: 4">
             <div class="hero__ways">
               <p class="hero__agent-title">Let your agent set it up</p>
-              <p class="hero__lead">Lead a team? <a class="btn btn--ghost" href={url('/ui/')}>See it on a screen</a></p>
+              <p class="hero__lead">Prefer a screen? <a class="btn btn--ghost" href={url('/ui/')}>Try Toil UI</a></p>
             </div>
             <pre class="start__code"><code>{agentCommands.map((c) => <span class="start__line"><span class="start__prompt" aria-hidden="true">$ </span>{c.split(' ').map((t, n) => <span class="tok">{n ? ' ' : ''}{t}</span>)}</span>)}</code></pre>
             <p class="hero__agent-note">For Codex or GitHub Copilot, leave out <span class="tok">--claude</span>.</p>
@@ -66,7 +66,7 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
         <p class="eyebrow">Get started</p>
         <h2 id="start-title">Start where you are.</h2>
       </div>
-      <ol class="paths" aria-label="Start here, by role">
+      <ol class="paths" aria-label="Start here, by how you use it">
         {startPaths.map((path) => (
           <li class="path">
             <h3 id={`path-${path.id}`}>{path.role}</h3>
@@ -78,7 +78,10 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
           </li>
         ))}
       </ol>
-      <p class="start__sub">Install by hand, two ways. Both need Node.js 24.22.1 or later on 24.x, or 26.15.1 or later, on Windows, macOS or Linux. <span class="start__beta">Beta</span> Commands, flags and output are stable, and any breaking change comes with a migration note.</p>
+      <p class="start__sub">Engineering leaders, Scrum Masters, Product Owners and developers can all use the screen. It is the same toil underneath.</p>
+      <details class="start__more start__hand" id="by-hand">
+      <summary class="tap">Install by hand, two ways</summary>
+      <p class="start__sub">Both need Node.js 24.22.1 or later on 24.x, or 26.15.1 or later, on Windows, macOS or Linux. <span class="start__beta">Beta</span> Commands, flags and output are stable, and any breaking change comes with a migration note.</p>
       <div class="start__ways">
         <article class="card start__way" aria-labelledby="start-npm">
           <span class="card-tag">npm</span>
@@ -107,21 +110,7 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
           </p>
         </article>
       </div>
-    </div>
-  </section>
-
-  <!-- ============ Connect ============ -->
-  <section class="section section--rule" aria-labelledby="connect-title">
-    <div class="container">
-      <div class="section-head" data-reveal>
-        <p class="eyebrow">Connect</p>
-        <h2 id="connect-title">One switchboard for everything outside the editor.</h2>
-        <p>Your agent asks toil, and toil knows which line to plug in. Databases and every enterprise tool sit behind one interface, and every answer comes back in the same form, so there is nothing new to learn per system.</p>
-      </div>
-      <Switchboard />
-      <p class="areas__more">
-        <a class="tap" href={url('/connect/')}>See all {integrationCount} integrations and {databaseCount} database engines <span aria-hidden="true">→</span></a>
-      </p>
+      </details>
     </div>
   </section>
 
@@ -131,7 +120,7 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
       <div class="section-head" data-reveal>
         <p class="eyebrow"><b>Toil UI</b> · Beta</p>
         <h2 id="toilui-title">Rather see it on a screen?</h2>
-        <p>Toil UI is a local web app on toil: one dashboard per toil project, a chat that cites every item it reads, and {themeCount} themes that change how it looks and how its agent talks.</p>
+        <p>Toil UI is a local web app on toil, for anyone on the team. See what is blocked, check tickets against your team's own rules, and hand a card to your AI agent. The changes it suggests wait for your yes, then go into the tracker you already use.</p>
         <a class="btn btn--primary toilui__go" href={url('/ui/')}>Try it live</a>
       </div>
       <div class="toilui__shot" data-reveal style="--d: 120ms">
@@ -149,14 +138,44 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
     </div>
   </section>
 
+  <!-- ============ What a question costs ============ -->
+  <section class="section section--rule" aria-labelledby="tokens-title">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow">Fewer tokens</p>
+        <h2 id="tokens-title">Same question. Same answer. Less to read.</h2>
+        <p>Your AI reads before it answers. What it reads is counted in tokens, and it takes up room your work could use. We asked Jira one question three ways and stacked up the paper.</p>
+      </div>
+      <TokenPiles />
+      <p class="areas__more">
+        <a class="tap" href={url('/about/tokens/')}>See the whole test, and where toil doesn't win <span aria-hidden="true">→</span></a>
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ Connect ============ -->
+  <section class="section section--rule" aria-labelledby="connect-title">
+    <div class="container">
+      <div class="section-head" data-reveal>
+        <p class="eyebrow">Connect</p>
+        <h2 id="connect-title">One switchboard for every tool at work.</h2>
+        <p>Your agent asks toil, and toil plugs into the right tool. Every answer comes back in the same form, so there is nothing new to learn for each one.</p>
+      </div>
+      <Switchboard />
+      <p class="areas__more">
+        <a class="tap" href={url('/connect/')}>See all {integrationCount} integrations and {databaseCount} database engines <span aria-hidden="true">→</span></a>
+      </p>
+    </div>
+  </section>
+
   <!-- ============ Principles ============
        The one people ask about first, to try rather than read (#697); the rest are a page of their own. -->
   <section class="section section--rule" aria-labelledby="principles-title">
     <div class="container">
       <div class="section-head" data-reveal>
-        <p class="eyebrow">How it's built</p>
-        <h2 id="principles-title">Reads are free. Changes need two yeses.</h2>
-        <p>Every decision in toil traces back to a short list of principles. This is one you can try: flip the switches and send something through.</p>
+        <p class="eyebrow">You stay in charge</p>
+        <h2 id="principles-title">You decide where toil can make changes.</h2>
+        <p>toil can always read. Whether it can also make changes is one switch on each tool you connect, and a change goes straight into that tool.</p>
       </div>
       <WriteGate />
       <p class="areas__more">
@@ -193,7 +212,8 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
   .hero__inner { position: relative; }
 
   .hero__title {
-    font-size: clamp(2.3rem, 1.4rem + 2.4vw, 3rem);
+    font-size: clamp(2rem, 1.1rem + 2.4vw, 2.35rem);
+    text-wrap: balance;
     line-height: 1.04;
     letter-spacing: -0.015em;
     margin-top: var(--space-sm);
@@ -290,7 +310,7 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
   }
 
   /* ---------- Get started ---------- */
-  /* Start here, by role: three short paths into the docs, then the installs. */
+  /* Start here, by how you use it: three short paths into the docs, then the installs. */
   .paths { display: grid; gap: var(--space-xs); margin-bottom: var(--space-lg); }
   .path { min-width: 0; border-top: 1px solid var(--color-line-strong); padding-top: var(--space-xs); }
   .path h3 { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-muted); }
@@ -305,6 +325,8 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
   @media (min-width: 860px) { .paths { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); } }
   .start__sub { color: var(--color-muted); margin-bottom: var(--space-md); max-width: var(--measure); }
 
+  .start__hand > .start__sub { margin-top: var(--space-xs); }
+  .start__hand > summary { width: fit-content; }
   .start__ways { display: grid; gap: var(--space-md); }
   .start__way { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
   .start__way h3 { font-size: var(--text-xl); margin-top: var(--space-2xs); }
@@ -348,13 +370,26 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
   .toilui__inner { display: grid; gap: var(--space-lg); align-items: center; }
   .toilui__inner > * { min-width: 0; }
   .toilui__go { margin-top: var(--space-md); }
-  .toilui__shot { border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); overflow: hidden; box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9); }
+  .toilui__shot { position: relative; border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); overflow: hidden; box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9); }
   .toilui__shot img { width: 100%; height: auto; }
+  /* A ring on the button that hands a card to an agent, three times, once the picture is on screen. */
+  .toilui__shot::after {
+    content: ''; position: absolute; left: 86%; top: 88%; width: 9%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+    border: 3px solid var(--color-highlight); opacity: 0; pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .toilui__shot:global(.is-visible)::after { animation: shot-ping 1.6s ease-out 900ms 3; }
+    .toilui__shot img { transition: scale 900ms var(--ease-out); }
+    .toilui__shot:hover img { scale: 1.02; }
+  }
+  @keyframes shot-ping { from { scale: 0.4; opacity: 0.95; } to { scale: 1.6; opacity: 0; } }
   @media (min-width: 980px) {
     .toilui__inner { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
     .toilui .section-head { margin-bottom: 0; }
   }
 
+  /* The map's card links here, so the heading stops clear of the page's header. */
+  #principles-title { scroll-margin-top: 110px; }
   .areas__more { margin-top: var(--space-lg); }
   .areas__more a {
     font-family: var(--font-action);
@@ -366,6 +401,17 @@ const { agentCommands, agentPrompt, cloneBuild, cloneManual, cloneQuick, npmComm
 </style>
 
 <script>
+  // The hero links to each way to install, inside the fold. Not every browser opens a fold for a link into it.
+  const unfold = () => {
+    const at = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
+    const fold = at?.closest('details');
+    if (!at || !fold || fold.open) return;
+    fold.open = true;
+    at.scrollIntoView();
+  };
+  window.addEventListener('hashchange', unfold);
+  unfold();
+
   // The copy button is a convenience: it appears only where the clipboard exists,
   // and the prompt is selectable text without it.
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {

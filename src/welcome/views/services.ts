@@ -93,7 +93,10 @@ export function splitArgs(text: string): string[] | { error: string } {
 
 function runOf(data: WelcomeData, c: CommandSummary, argv: string[]): Action {
   const run: Run = { title: commandLine(data, argv), steps: [{ args: argv }], showData: true, next: () => ({ go: 'service-command', params: { cmd: c.path.join(' ') }, root: 'service-command' }) };
-  return c.writes ? { go: 'service-confirm', params: { cmd: c.path.join(' '), argv: JSON.stringify(argv) } } : { run };
+  // Anything after the path but a GET or HEAD may write (a passthrough's method), so it asks first, as a write does.
+  const method = argv[c.path.length]?.toUpperCase();
+  const asks = c.writes || (c.mayWrite === true && method !== 'GET' && method !== 'HEAD');
+  return asks ? { go: 'service-confirm', params: { cmd: c.path.join(' '), argv: JSON.stringify(argv) } } : { run };
 }
 
 function commandItem(c: CommandSummary, label = c.path.slice(2).join(' ') || c.path[1]!): Item {
@@ -172,8 +175,8 @@ export const resourceView: View = {
 function commandBody(caps: Caps, c: CommandSummary): string[] {
   const lines = [paint(caps, pal(caps).highlight, c.description), '', paint(caps, pal(caps).ink, usage(c))];
   if (c.writes) lines.push('', ok(caps, false, 'Writes: needs writes on for the connection, and asks you before it runs.'));
-  // A passthrough's method decides; the menu runs the line as typed, and toil's own gate says if it needs --allow-write.
-  if (c.mayWrite) lines.push('', paint(caps, pal(caps).muted, 'Some calls write (a POST, say): add --allow-write to the flags for those; writes must be on for the connection.'));
+  // A passthrough's method decides, so whether to ask first is read from the line that was typed.
+  if (c.mayWrite) lines.push('', paint(caps, pal(caps).muted, 'Some calls write (a POST, say): those need writes on for the connection, and ask you before they run.'));
   if (c.args.length) {
     lines.push('', paint(caps, pal(caps).muted, 'Arguments'));
     for (const a of c.args) lines.push(`  ${`<${a.name}>`.padEnd(28)} ${paint(caps, pal(caps).muted, a.description)}`);
@@ -268,7 +271,7 @@ export const flagsView: View = {
   },
 };
 
-/** A write runs only after this, with --allow-write added; the connection's own writes setting still decides. */
+/** A write runs only after this; the connection's own writes setting still decides. */
 export const confirmView: View = {
   title: () => 'Confirm',
   body: (caps, p) => {
@@ -276,19 +279,19 @@ export const confirmView: View = {
     return [
       ok(caps, false, 'This changes something on the service.'),
       '',
-      paint(caps, pal(caps).ink, `$ ${commandLine(p.data, [...argv, '--allow-write'])}`),
+      paint(caps, pal(caps).ink, `$ ${commandLine(p.data, argv)}`),
       '',
       paint(caps, pal(caps).muted, "It runs only if writes are on for the connection; if they're off, it says so and changes nothing."),
     ];
   },
   items: (p: ViewProps) => {
     const c = findCommand(p.data, p.frame.params.cmd);
-    const argv = [...(JSON.parse(p.frame.params.argv ?? '[]') as string[]), '--allow-write'];
+    const argv = JSON.parse(p.frame.params.argv ?? '[]') as string[];
     const run: Run = { title: commandLine(p.data, argv), steps: [{ args: argv }], showData: true, next: () => ({ go: 'service-command', params: { cmd: c?.path.join(' ') ?? '' }, root: 'service-command' }) };
     // Cancel first, so a stray enter sends nothing.
     return [
       { label: 'Cancel', hint: 'Nothing is sent', action: { go: 'service-command', params: { cmd: c?.path.join(' ') ?? '' }, root: 'service-command' } },
-      { label: 'Run it', hint: 'With --allow-write', action: { run } },
+      { label: 'Run it', hint: 'Makes the change', action: { run } },
     ];
   },
 };

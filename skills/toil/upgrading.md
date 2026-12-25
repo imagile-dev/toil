@@ -36,10 +36,10 @@ and CI; you propose, they approve.
 Open `changelog.md`, beside this file (over MCP, `toil://skill/changelog`). It is
 the changelog of the newest versions of this toil, newest first, with
 **BREAKING CHANGES** before **Features**. Read every section between the version you
-knew and `toil version`. Each breaking change says how to migrate; an area's page
-has a **Moving from** section with the detail: `jira.md`, `confluence.md`,
-`bitbucket.md`, `ado.md`. If the version you knew is older than the changelog goes
-back, say so and read the area pages' **Moving from** sections.
+knew and `toil version`. Each breaking change says how to migrate; these pages
+have a **Moving from** section with the detail: `jira/setup.md`, `confluence/setup.md`,
+`bitbucket/setup.md`, `ado/setup.md`. If the version you knew is older than the changelog goes
+back, say so and read those **Moving from** sections.
 
 Tell the user what you found before changing anything.
 

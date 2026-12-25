@@ -10,7 +10,7 @@ import { docsPath, startPaths } from '../site/src/data/docs-path.mjs';
  * pages and the registry's lists (site/scripts/search-index.mjs), and the
  * browser ranks it with search(). These hold the extraction and the ranking;
  * the build's check-links.mjs holds every record's link to a real page and id.
- * The start-here paths are three stops each on the docs path, held here too.
+ * The start-here paths are three stops each on the docs path or /ui/, held here too.
  */
 const data = join(import.meta.dirname, '..', 'site', 'src', 'data');
 const byName = (dir: string) =>
@@ -75,8 +75,8 @@ describe('site search', () => {
     expect(words('TOIL_X --allow-write, toil.')).toEqual(['toil_x', '--allow-write', 'toil']);
   });
 
-  it('gives every start-here path three steps on pages the docs path walks', () => {
-    const onPath = new Set(docsPath.flatMap((g) => g.links.map((l) => l.href.split('#')[0])));
+  it('gives every start-here path three steps, on pages the docs path walks or the live Toil UI page', () => {
+    const onPath = new Set([...docsPath.flatMap((g) => g.links.map((l) => l.href.split('#')[0])), '/ui/']);
     expect(startPaths.map((p) => p.id)).toEqual(['agent', 'lead', 'ci']);
     for (const path of startPaths) {
       expect(path.steps).toHaveLength(3);

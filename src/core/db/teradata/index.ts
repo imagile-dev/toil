@@ -261,7 +261,7 @@ function unexpected(conn: DbConnection, what: string): ToilError {
 
 function writeDisabled(conn: DbConnection): ToilError {
   return new ToilError('WRITE_DISABLED', `The statement tried to change data, and reads on connection ${conn.name} are read-only. Nothing was changed: the read was rolled back.`, {
-    fix: `To make a change, use toil db execute with --allow-write; writes must also be on for connection ${conn.name}.`,
+    fix: `To make a change, use toil db execute; writes must be on for connection ${conn.name}.`,
   });
 }
 
@@ -553,7 +553,7 @@ export const teradataProvider: DbProvider = {
     if (scan.transactionControl) {
       return Promise.reject(
         new ToilError('INVALID_INPUT', `${scan.transactionControl} is refused on reads: it would end the transaction that keeps a read from changing anything.`, {
-          fix: 'Leave transaction control out of the query. To change data, use toil db execute --allow-write on a connection with writes on.',
+          fix: 'Leave transaction control out of the query. To change data, use toil db execute on a connection with writes on.',
         }),
       );
     }

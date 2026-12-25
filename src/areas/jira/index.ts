@@ -29,7 +29,7 @@ const jiraApi = apiCommand(jiraArea, {
   examples: [
     { method: 'GET', path: '/rest/api/2/issue/PROJ-123' },
     { method: 'GET', path: 'rest/api/2/issue/PROJ-123', query: ['fields=attachment'] },
-    { method: 'POST', path: '/rest/api/2/issue/PROJ-123/comment', bodyFile: 'comment.json', contentType: 'application/json', allowWrite: true },
+    { method: 'POST', path: '/rest/api/2/issue/PROJ-123/comment', bodyFile: 'comment.json', contentType: 'application/json' },
   ],
 });
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { CONNECTION_FIELD, CORE_FIELDS } from '../src/core/area.js';
 import { envName } from '../src/core/config.js';
-import { aliasPaths, servedOverMcp, takesAllowWrite, toolName } from '../src/core/command.js';
+import { aliasPaths, isCliOnly, servedOverMcp, takesAllowWrite, toolName } from '../src/core/command.js';
 import { providers } from '../src/core/db/engines.js';
 import { areas, commands } from '../src/registry.js';
 
@@ -38,7 +38,8 @@ export function siteCommands(): Record<string, SiteCommand[]> {
       ...(def.args ?? []).filter((a) => !a.deprecated).map((a) => (a.required === false ? `[${a.name}${a.variadic ? '...' : ''}]` : `<${a.name}${a.variadic ? '...' : ''}>`)),
       // Core's own per-call inputs (--connection, --toil-project, --cwd) are documented once, not on every command.
       ...(def.options ?? []).filter((o) => !(def.area && CORE_FIELDS.includes(o.field))).map((o) => o.flags),
-      ...(takesAllowWrite(def) ? ['--allow-write'] : []),
+      // Only a command that changes files on this machine still takes the flag; elsewhere the connection's writes setting decides.
+      ...(takesAllowWrite(def) && isCliOnly(def) ? ['--allow-write'] : []),
     ];
     const connection = (def.options ?? []).some((o) => o.field === CONNECTION_FIELD);
     const aliases = aliasPaths(def).map((a) => a.join(' '));
@@ -113,11 +114,11 @@ describe('site command reference', () => {
     for (const provider of providers) expect(STATUSES, provider.engine).toContain(provider.verification);
   });
 
-  it("states each database provider's level in skills/toil/db.md", () => {
-    const skill = readFileSync(join(import.meta.dirname, '..', 'skills', 'toil', 'db.md'), 'utf8');
+  it("states each database provider's level in skills/toil/db/setup.md", () => {
+    const skill = readFileSync(join(import.meta.dirname, '..', 'skills', 'toil', 'db', 'setup.md'), 'utf8');
     for (const provider of providers) {
       const row = skill.split('\n').find((line) => line.startsWith('|') && line.includes(`| \`${provider.engine}\` |`));
-      expect(row, `db.md has no engine row for ${provider.engine}`).toBeDefined();
+      expect(row, `db/setup.md has no engine row for ${provider.engine}`).toBeDefined();
       expect(row, provider.engine).toContain(`| \`${provider.verification}\`:`);
     }
   });

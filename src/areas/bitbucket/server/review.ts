@@ -70,7 +70,7 @@ export const approveCommand = bitbucketArea.command({
   writes: true,
   context: IN_REPO,
   args: [prArg],
-  examples: [{ ...example, allowWrite: true }],
+  examples: [{ ...example }],
   // POST /approve needs no user slug, and Bitbucket promotes the caller to reviewer.
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
@@ -86,7 +86,7 @@ export const unapproveCommand = bitbucketArea.command({
   writes: true,
   context: IN_REPO,
   args: [prArg],
-  examples: [{ ...example, allowWrite: true }],
+  examples: [{ ...example }],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
     return bb(ctx, `${prPath(project, repo, toInt(input.id))}/approve`, { method: 'DELETE' });
@@ -105,8 +105,8 @@ export const needsWorkCommand = bitbucketArea.command({
   context: IN_REPO,
   args: [prArg],
   examples: [
-    { ...example, allowWrite: true },
-    { ...example, id: '43', allowWrite: true },
+    { ...example },
+    { ...example, id: '43' },
   ],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
@@ -161,7 +161,7 @@ export const addReviewerCommand = bitbucketArea.command({
   context: IN_REPO,
   args: [prArg],
   options: [{ flags: '--user <username>', field: 'user', description: 'Username to add as a reviewer' }],
-  examples: [{ ...example, user: 'asmith', allowWrite: true }],
+  examples: [{ ...example, user: 'asmith' }],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
     return bb(ctx, `${prPath(project, repo, toInt(input.id))}/participants`, { method: 'POST', json: { user: { name: input.user }, role: 'REVIEWER' } });

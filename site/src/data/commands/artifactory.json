@@ -50,8 +50,7 @@
       "<repo>",
       "<path>",
       "[keyvals...]",
-      "--recursive",
-      "--allow-write"
+      "--recursive"
     ]
   },
   {

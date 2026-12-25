@@ -225,8 +225,8 @@ export const sprintUpdateCommand = adoArea.command({
     { flags: '--end <date>', field: 'end', description: 'End date (ISO 8601, e.g. 2026-11-27)' },
   ],
   examples: [
-    { ...at, repo: 'imagile-api', allowWrite: true, sprint: 'Sprint 1', start: '2026-11-16', end: '2026-11-27' },
-    { ...at, allowWrite: true, sprint: 'abc12345-0000-0000-0000-000000000102', name: 'Sprint 1b', end: '2026-11-28' },
+    { ...at, repo: 'imagile-api', sprint: 'Sprint 1', start: '2026-11-16', end: '2026-11-27' },
+    { ...at, sprint: 'abc12345-0000-0000-0000-000000000102', name: 'Sprint 1b', end: '2026-11-28' },
   ],
   run: async (input, ctx) => {
     const project = ctx.context.project!;

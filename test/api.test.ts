@@ -158,7 +158,7 @@ describe('progress events', () => {
 describe('read-only calls', () => {
   it('refuse a command that writes before its input is read or anything is sent, whatever the config says', async () => {
     const { context, http, audit } = testContext({ config });
-    const envelope = await execute(renameThing, { id: 'THING-1', name: 'x', allowWrite: true }, context, 'api', { readOnly: true });
+    const envelope = await execute(renameThing, { id: 'THING-1', name: 'x' }, context, 'api', { readOnly: true });
     expect(envelope.ok).toBe(false);
     expect(!envelope.ok && envelope.error.code).toBe('WRITE_DISABLED');
     expect(!envelope.ok && envelope.error.message).toBe('demo rename-thing changes data, and this call was made read-only, so it was refused before anything ran.');
@@ -169,7 +169,7 @@ describe('read-only calls', () => {
 
   it('refuse a call whose input makes it write, and let the same command read', async () => {
     const posted = testContext({ config, routes: [{ method: 'POST', path: '/api/send', respond: { status: 201 } }] });
-    const post = await execute(sendThing, { method: 'POST', allowWrite: true }, posted.context, 'api', { readOnly: true });
+    const post = await execute(sendThing, { method: 'POST' }, posted.context, 'api', { readOnly: true });
     expect(!post.ok && post.error.code).toBe('WRITE_DISABLED');
     expect(posted.http.calls).toEqual([]);
     const got = testContext({ config, routes: [{ path: '/api/send', respond: { status: 200 } }] });
@@ -293,7 +293,7 @@ describe('@imagile-dev/toil/api (src/api.ts)', () => {
 
   it('refuses a write under readOnly before reading config or sending anything', async () => {
     isolatedHome();
-    const envelope = await apiExecute('jira issue create', { project: 'PAY', summary: 'x', allowWrite: true }, { readOnly: true });
+    const envelope = await apiExecute('jira issue create', { project: 'PAY', summary: 'x' }, { readOnly: true });
     expect(envelope).toMatchObject({ ok: false, error: { code: 'WRITE_DISABLED' } });
   });
 });

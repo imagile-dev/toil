@@ -5,7 +5,7 @@
  * (a Board drop, an assignment's proposal). A proposal names
  * the toil command that would make the change and its exact input, and shows
  * the command line to run through toil's write gate (`writes: true` on the
- * connection, `--allow-write` on the call). test/registry.test.ts holds every
+ * connection). test/registry.test.ts holds every
  * proposal the board and the scripted agent can make to the real registry: the
  * command exists, it writes, and its input validates. Where toil has no
  * command for the change, the proposal says so instead of inventing one.
@@ -31,7 +31,7 @@ export interface Proposal {
   note: string | null;
   /** A read-only toil command that helps, such as listing the workflow's transitions, rendered like the main one. */
   hint?: Hint | null;
-  /** A second write, run after the command succeeds (put a card on the board, then set its Status), shown after it with its own --allow-write. */
+  /** A second write, run after the command succeeds (put a card on the board, then set its Status), shown after it. */
   then?: Hint | null;
 }
 
@@ -318,8 +318,8 @@ export type CommandLine = { line: string; reason: null; mcp?: undefined } | { li
 
 /**
  * The command line that applies a proposal, for one shell: the positional
- * arguments (`POSITIONAL_FIELDS`) first, then `--toil-project`, `--allow-write`
- * last, every value single quoted. A flag's value starting with `-` is
+ * arguments (`POSITIONAL_FIELDS`) first, then `--toil-project`, then the rest,
+ * every value single quoted. A flag's value starting with `-` is
  * attached to its flag (`'--summary=-x'`), so it can never read as a flag of
  * its own; a positional one can't be, so it gets no line. Null, with the
  * reason, when there is no command or a value can't be written safely on one
@@ -327,12 +327,12 @@ export type CommandLine = { line: string; reason: null; mcp?: undefined } | { li
  */
 export function commandLine(p: Pick<Proposal, 'command' | 'input'>, shell: Shell): CommandLine {
   if (!p.command || !p.input) return { line: null, reason: 'toil has no command for this change.' };
-  return render(p.command, p.input, shell, true);
+  return render(p.command, p.input, shell);
 }
 
-/** A read-only command line (no `--allow-write`), through the same quoting. */
+/** A read-only command line through the same quoting. */
 export function readLine(h: Pick<Hint, 'command' | 'input'>, shell: Shell): CommandLine {
-  return render(h.command, h.input, shell, false);
+  return render(h.command, h.input, shell);
 }
 
 /**
@@ -350,11 +350,11 @@ function advice(command: string, bashHelps: boolean, tool: string): string {
 }
 
 /** Every toil command line the UI shows is built here, and only here. */
-function render(command: string, input: Record<string, unknown>, shell: Shell, write: boolean): CommandLine {
+function render(command: string, input: Record<string, unknown>, shell: Shell): CommandLine {
   const positionals = POSITIONAL_FIELDS.get(command) ?? [];
   const named = Object.keys(input).filter((k) => !positionals.includes(k)).sort((a, b) => (a === 'toilProject' ? -1 : b === 'toilProject' ? 1 : 0));
   const refuse = (what: string, why: string, bashHelps: boolean): CommandLine => {
-    const mcp = { tool: toolName(command), input: write ? { ...input, allowWrite: true } : input };
+    const mcp = { tool: toolName(command), input: input };
     return { line: null, reason: `The ${what} value can't be passed safely on a ${SHELL_LABEL[shell]} command line: ${why}. ${advice(command, bashHelps, mcp.tool)}`, mcp };
   };
   const parts: string[] = [];
@@ -377,7 +377,7 @@ function render(command: string, input: Record<string, unknown>, shell: Shell, w
       else parts.push(value.startsWith('-') ? quote(`${flag}=${value}`, shell)! : `${flag} ${quote(value, shell)}`);
     }
   }
-  return { line: `toil ${command} ${parts.join(' ')}${write ? ' --allow-write' : ''}`, reason: null };
+  return { line: `toil ${command} ${parts.join(' ')}`, reason: null };
 }
 
 /** The viewer's shell: PowerShell on Windows, POSIX anywhere else. */

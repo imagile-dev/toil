@@ -78,8 +78,8 @@ export const setSprint = jiraArea.command({
     ifUnchangedSinceOption,
   ],
   examples: [
-    { key: 'PROJ-123', sprint: 42, allowWrite: true },
-    { key: 'PROJ-123', sprint: 42, ifUnchangedSince: '2026-11-01T00:00:00.000Z', allowWrite: true },
+    { key: 'PROJ-123', sprint: 42 },
+    { key: 'PROJ-123', sprint: 42, ifUnchangedSince: '2026-11-01T00:00:00.000Z' },
   ],
   run: async (input, ctx) => {
     // Moving an issue to another sprint replaces the one it was in, so it is checked like any other replace (#667).

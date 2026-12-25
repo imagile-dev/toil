@@ -82,18 +82,18 @@ whichever connection the PR is on; `<id>` is the PR's number or id.
    principles table from step 5. Post nothing yet.
 
 7. **Post on a yes** (or when the request already said to post). Each is a write on
-   a connection with `writes` on, with `--allow-write`:
+   a connection with `writes` on:
 
    ```bash
-   toil <host> pr comment-inline <id> --path <path> --line <n> --body "<finding>" --allow-write
-   toil <host> pr comment <id> --body "<summary>" --allow-write
+   toil <host> pr comment-inline <id> --path <path> --line <n> --body "<finding>"
+   toil <host> pr comment <id> --body "<summary>"
    ```
 
    | Host | Also needs | Verdict that asks for changes |
    |------|------------|-------------------------------|
-   | GitHub | `--commit <head-sha>`, and `--side LEFT` for a removed line | `toil github pr request-changes <id> --body "<why>" --allow-write` |
-   | Bitbucket | `--line-type REMOVED` for a removed line, `CONTEXT` for an unchanged one | `toil bitbucket pr needs-work <id> --allow-write` |
-   | Azure DevOps | `--line-type left` for a removed line | `toil ado pr wait-for-author <id> --allow-write` |
+   | GitHub | `--commit <head-sha>`, and `--side LEFT` for a removed line | `toil github pr request-changes <id> --body "<why>"` |
+   | Bitbucket | `--line-type REMOVED` for a removed line, `CONTEXT` for an unchanged one | `toil bitbucket pr needs-work <id>` |
+   | Azure DevOps | `--line-type left` for a removed line | `toil ado pr wait-for-author <id>` |
 
    Each comment is its own call; no host here posts several as one review. Use the
    verdict only when there is a blocking finding, and only on the person's yes.
@@ -105,9 +105,9 @@ whichever connection the PR is on; `<id>` is the PR's number or id.
 
    | Host | Threads | Reply | Resolve |
    |------|---------|-------|---------|
-   | GitHub | `toil github pr threads <id>` | `toil github pr reply <id> <comment-id> --body "<text>" --allow-write` | `toil github pr resolve <thread-id> --allow-write` |
-   | Bitbucket | `toil bitbucket pr comments <id>` | `toil bitbucket pr reply <id> <comment-id> --body "<text>" --allow-write` | `toil bitbucket pr resolve <id> <comment-id> --allow-write` |
-   | Azure DevOps | `toil ado pr comments <id>` | `toil ado pr reply <id> <thread-id> --body "<text>" --allow-write` | `toil ado pr resolve <id> <thread-id> --allow-write` |
+   | GitHub | `toil github pr threads <id>` | `toil github pr reply <id> <comment-id> --body "<text>"` | `toil github pr resolve <thread-id>` |
+   | Bitbucket | `toil bitbucket pr comments <id>` | `toil bitbucket pr reply <id> <comment-id> --body "<text>"` | `toil bitbucket pr resolve <id> <comment-id>` |
+   | Azure DevOps | `toil ado pr comments <id>` | `toil ado pr reply <id> <thread-id> --body "<text>"` | `toil ado pr resolve <id> <thread-id>` |
 
 ## Done when
 

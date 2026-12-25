@@ -27,7 +27,7 @@ export const addAttachment = jiraArea.command({
   writes: true,
   args: [keyArg],
   options: [{ flags: '--input-file <path>', field: 'inputFile', description: 'Path to the file to upload', deprecated: ['--file <path>'] }],
-  examples: [{ key: 'PROJ-123', inputFile: 'screenshot.png', allowWrite: true }],
+  examples: [{ key: 'PROJ-123', inputFile: 'screenshot.png' }],
   run: async (input, ctx) => {
     const data = await ctx.files.readBytes(input.inputFile);
     return client.uploadAttachment(ctx, input.key, baseName(input.inputFile), data);

@@ -154,11 +154,11 @@ describe('owner and repo', () => {
 
   it('pr create takes --owner/--repo after the leaf over the group\'s', async () => {
     const t = setup(fixture.routes!);
-    const cli = await runCli(['github', '--owner', 'group-owner', '--repo', 'group-repo', 'pr', 'create', '--owner', 'imagile', '--repo', 'toil-probe', '--title', 'T', '--head', 'feature', '--allow-write'], { commands, context: t.context });
+    const cli = await runCli(['github', '--owner', 'group-owner', '--repo', 'group-repo', 'pr', 'create', '--owner', 'imagile', '--repo', 'toil-probe', '--title', 'T', '--head', 'feature'], { commands, context: t.context });
     expect(cli.envelope?.ok).toBe(true);
     expect(t.http.calls[0]!.url).toBe(`${API}/repos/imagile/toil-probe/pulls`);
     const group = setup(fixture.routes!);
-    await runCli(['github', '--owner', 'imagile', '--repo', 'toil-probe', 'pr', 'create', '--title', 'T', '--head', 'feature', '--allow-write'], { commands, context: group.context });
+    await runCli(['github', '--owner', 'imagile', '--repo', 'toil-probe', 'pr', 'create', '--title', 'T', '--head', 'feature'], { commands, context: group.context });
     expect(group.http.calls[0]!.url).toBe(`${API}/repos/imagile/toil-probe/pulls`);
   });
 });
@@ -297,21 +297,21 @@ describe('pull requests', () => {
   });
 
   it('pr create POSTs title, head and base, defaulting base to targetBranch then main; --body wins over --body-file', async () => {
-    const plain = await run(createPrCommand, { ...BASE, title: 'T', head: 'feature', allowWrite: true });
+    const plain = await run(createPrCommand, { ...BASE, title: 'T', head: 'feature' });
     expect(plain.calls[0]).toMatchObject({ method: 'POST', url: `${API}/repos/imagile/toil-probe/pulls`, headers: HEADERS });
     expect(JSON.parse(plain.calls[0]!.body!)).toEqual({ title: 'T', head: 'feature', base: 'main' });
-    const configured = await run(createPrCommand, { ...BASE, title: 'T', head: 'feature', bodyFile: 'pr-body.md', draft: false, allowWrite: true }, fixture.routes!, { targetBranch: 'develop' });
+    const configured = await run(createPrCommand, { ...BASE, title: 'T', head: 'feature', bodyFile: 'pr-body.md', draft: false }, fixture.routes!, { targetBranch: 'develop' });
     expect(configured.calls[0]!.body).toBe(JSON.stringify({ title: 'T', head: 'feature', base: 'develop', body: 'Body from a file.\n', draft: false }));
-    const both = await run(createPrCommand, { ...BASE, title: 'T', head: 'feature', body: 'inline', bodyFile: 'missing.md', allowWrite: true });
+    const both = await run(createPrCommand, { ...BASE, title: 'T', head: 'feature', body: 'inline', bodyFile: 'missing.md' });
     expect(JSON.parse(both.calls[0]!.body!).body).toBe('inline');
   });
 
   it('pr merge: suspected bug #72 item 12, merge_method is always sent, defaulting to merge', async () => {
-    const { calls, envelope } = await run(mergePrCommand, { ...BASE, number: '7', allowWrite: true });
+    const { calls, envelope } = await run(mergePrCommand, { ...BASE, number: '7' });
     expect(calls[0]).toMatchObject({ method: 'PUT', url: `${API}/repos/imagile/toil-probe/pulls/7/merge` });
     expect(calls[0]!.body).toBe('{"merge_method":"merge"}');
     expect(envelope.data).toEqual({ sha: 'abc1234', merged: true, message: 'Pull Request successfully merged' });
-    const squash = await run(mergePrCommand, { ...BASE, number: '7', method: 'squash', commitTitle: 't', commitMessage: 'm', allowWrite: true });
+    const squash = await run(mergePrCommand, { ...BASE, number: '7', method: 'squash', commitTitle: 't', commitMessage: 'm' });
     expect(squash.calls[0]!.body).toBe('{"commit_title":"t","commit_message":"m","merge_method":"squash"}');
   });
 
@@ -362,7 +362,7 @@ describe('repo file', () => {
 
 describe('GraphQL', () => {
   it('enable-auto-merge GETs the node id, then POSTs the mutation to /api/graphql with the method upper-cased', async () => {
-    const { calls, envelope } = await run(enableAutoMergeCommand, { ...BASE, number: '7', method: 'squash', matchHeadCommit: 'abc1234', allowWrite: true });
+    const { calls, envelope } = await run(enableAutoMergeCommand, { ...BASE, number: '7', method: 'squash', matchHeadCommit: 'abc1234' });
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET ${API}/repos/imagile/toil-probe/pulls/7`, `POST ${GHE}/api/graphql`]);
     expect(calls[1]!.headers).toEqual(HEADERS);
     const sent = JSON.parse(calls[1]!.body!) as { query: string; variables: unknown };
@@ -372,7 +372,7 @@ describe('GraphQL', () => {
   });
 
   it('pr enqueue sends only the variables given and returns mergeQueueUrl', async () => {
-    const { calls, envelope } = await run(enqueuePrCommand, { ...BASE, number: '7', allowWrite: true });
+    const { calls, envelope } = await run(enqueuePrCommand, { ...BASE, number: '7' });
     expect(JSON.parse(calls[1]!.body!).variables).toEqual({ pullRequestId: 'PR_kwDOabc123457' });
     expect(envelope.data).toEqual({ mergeQueueUrl: `${GHE}/imagile/toil-probe/queue/main` });
   });
@@ -477,10 +477,10 @@ describe('GraphQL', () => {
   });
 
   it('pr resolve: suspected bug #72 item 8, it needs an owner and repo it never sends', async () => {
-    const without = await run(resolveThreadCommand, { threadId: 'PRT_1', allowWrite: true });
+    const without = await run(resolveThreadCommand, { threadId: 'PRT_1' });
     expect(without.calls).toEqual([]);
     expect(without.envelope.error?.message).toMatch(/^Could not determine/);
-    const withRepo = await run(resolveThreadCommand, { ...BASE, threadId: 'PRT_1', allowWrite: true });
+    const withRepo = await run(resolveThreadCommand, { ...BASE, threadId: 'PRT_1' });
     expect(JSON.parse(withRepo.calls[0]!.body!).variables).toEqual({ threadId: 'PRT_1' });
     expect(withRepo.envelope.data).toMatchObject({ isResolved: true });
   });
@@ -489,14 +489,14 @@ describe('GraphQL', () => {
 describe('dot segments', () => {
   it('refuses a . or .. segment in any path value before sending, so a DELETE stays on the resource it names', async () => {
     const cases: Array<[AnyCommand, Record<string, unknown>]> = [
-      [removeLabelCommand, { ...BASE, number: '7', label: '../../../../../repos/imagile/victim', allowWrite: true }],
-      [removeLabelCommand, { ...BASE, number: '7', label: '..', allowWrite: true }],
-      [removeLabelCommand, { ...BASE, number: '7', label: '..\\x', allowWrite: true }],
+      [removeLabelCommand, { ...BASE, number: '7', label: '../../../../../repos/imagile/victim' }],
+      [removeLabelCommand, { ...BASE, number: '7', label: '..' }],
+      [removeLabelCommand, { ...BASE, number: '7', label: '..\\x' }],
       [getPrCommand, { owner: 'imagile', repo: '..', number: '7' }],
       [getStatusCommand, { ...BASE, ref: 'a/./b' }],
       [diffCommand, { owner: '.', repo: 'toil-probe', number: '7' }],
       // Encoded, the slash is %2F, which core's check also reads as the end of a segment.
-      [removeLabelCommand, { ...BASE, number: '7', label: '../x', allowWrite: true }],
+      [removeLabelCommand, { ...BASE, number: '7', label: '../x' }],
     ];
     for (const [def, input] of cases) {
       const { envelope, calls } = await run(def, input, []);
@@ -515,7 +515,7 @@ describe('dot segments', () => {
       ['x/..\u0000', 'x%2F..%00'],
     ];
     for (const [label, sent] of cases) {
-      const { calls } = await run(removeLabelCommand, { ...BASE, number: '7', label, allowWrite: true }, any);
+      const { calls } = await run(removeLabelCommand, { ...BASE, number: '7', label }, any);
       expect(calls.map((c) => c.url), JSON.stringify(label)).toEqual([`${API}/repos/imagile/toil-probe/issues/7/labels/${sent}`]);
     }
   });
@@ -546,7 +546,7 @@ describe('dot segments', () => {
   });
 
   it('keeps dots inside a segment and leaves the query alone', async () => {
-    const { calls } = await run(removeLabelCommand, { ...BASE, number: '7', label: 'v1..2', allowWrite: true }, [{ method: 'DELETE', url: /.*/, respond: { json: [] } }]);
+    const { calls } = await run(removeLabelCommand, { ...BASE, number: '7', label: 'v1..2' }, [{ method: 'DELETE', url: /.*/, respond: { json: [] } }]);
     expect(calls[0]!.url).toBe(`${API}/repos/imagile/toil-probe/issues/7/labels/v1..2`);
   });
 
@@ -577,26 +577,26 @@ describe('status and checks', () => {
 
 describe('repositories, issues, labels, assignees and reviewers', () => {
   it('repo create: suspected bug #72 item 6, an explicit --owner is always an org; the remote and defaults are never read', async () => {
-    const org = await run(createRepoCommand, { owner: 'imagile', name: 'toil-probe', allowWrite: true });
+    const org = await run(createRepoCommand, { owner: 'imagile', name: 'toil-probe' });
     expect(org.calls[0]).toMatchObject({ method: 'POST', url: `${API}/orgs/imagile/repos` });
     expect(org.calls[0]!.body).toBe('{"name":"toil-probe"}');
-    const user = await run(createRepoCommand, { name: 'toil-probe', private: true, autoInit: true, description: 'd', allowWrite: true }, fixture.routes!, { owner: 'imagile', repo: 'x' }, remote('git@ghe.imagile.dev:imagile/x.git'));
+    const user = await run(createRepoCommand, { name: 'toil-probe', private: true, autoInit: true, description: 'd' }, fixture.routes!, { owner: 'imagile', repo: 'x' }, remote('git@ghe.imagile.dev:imagile/x.git'));
     expect(user.calls[0]).toMatchObject({ method: 'POST', url: `${API}/user/repos` });
     expect(user.calls[0]!.body).toBe('{"name":"toil-probe","description":"d","private":true,"auto_init":true}');
     expect(user.envelope.meta.context?.inputs).toEqual({});
   });
 
   it('issue create sends labels and assignees only when given, and reads --body-file', async () => {
-    const { calls } = await run(createIssueCommand, { ...BASE, title: 'T', bodyFile: 'issue-body.md', label: [], allowWrite: true });
+    const { calls } = await run(createIssueCommand, { ...BASE, title: 'T', bodyFile: 'issue-body.md', label: [] });
     expect(calls[0]!.body).toBe(JSON.stringify({ title: 'T', body: 'Issue body from a file.\n' }));
-    const full = await run(createIssueCommand, { ...BASE, title: 'T', label: ['bug'], assignee: ['octo-dev'], allowWrite: true });
+    const full = await run(createIssueCommand, { ...BASE, title: 'T', label: ['bug'], assignee: ['octo-dev'] });
     expect(full.calls[0]!.body).toBe(JSON.stringify({ title: 'T', labels: ['bug'], assignees: ['octo-dev'] }));
   });
 
   it('issue label needs a label, checked after the repo; data is GitHub\'s array as it came', async () => {
-    expect((await run(addLabelsCommand, { number: '7', allowWrite: true })).envelope.error?.message).toMatch(/^Could not determine/);
-    expect((await run(addLabelsCommand, { ...BASE, number: '7', allowWrite: true })).envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: 'At least one --label is required' });
-    const { envelope, calls } = await run(addLabelsCommand, { ...BASE, number: '7', label: ['bug', 'needs-review'], allowWrite: true });
+    expect((await run(addLabelsCommand, { number: '7' })).envelope.error?.message).toMatch(/^Could not determine/);
+    expect((await run(addLabelsCommand, { ...BASE, number: '7' })).envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: 'At least one --label is required' });
+    const { envelope, calls } = await run(addLabelsCommand, { ...BASE, number: '7', label: ['bug', 'needs-review'] });
     expect(calls[0]!.body).toBe('{"labels":["bug","needs-review"]}');
     expect(envelope.data).toEqual([label('bug'), label('needs-review', 2)]);
   });
@@ -613,82 +613,82 @@ describe('repositories, issues, labels, assignees and reviewers', () => {
       ['%2e%2E/x', `${API}/repos/imagile/toil-probe/issues/7/labels/%252e%252E%2Fx`],
     ];
     for (const [name, url] of cases) {
-      const { envelope, calls } = await run(removeLabelCommand, { ...BASE, number: '7', label: name, allowWrite: true }, any);
+      const { envelope, calls } = await run(removeLabelCommand, { ...BASE, number: '7', label: name }, any);
       expect(calls[0]!.url, name).toBe(url);
       expect(envelope.data).toEqual({ removed: true, label: name });
     }
   });
 
   it('issue close and reopen PATCH the issue; close sends a reason only when asked, and the issue comes back as issue get reads it', async () => {
-    const plain = await run(closeIssueCommand, { ...BASE, number: '9', allowWrite: true });
+    const plain = await run(closeIssueCommand, { ...BASE, number: '9' });
     expect(plain.calls[0]).toMatchObject({ method: 'PATCH', url: `${API}/repos/imagile/toil-probe/issues/9`, body: '{"state":"closed"}' });
     expect(plain.envelope.data).toMatchObject({ number: 9, state: 'closed', state_reason: 'completed' });
-    const planned = await run(closeIssueCommand, { ...BASE, number: 9, reason: 'not-planned', allowWrite: true });
+    const planned = await run(closeIssueCommand, { ...BASE, number: 9, reason: 'not-planned' });
     expect(planned.calls[0]!.body).toBe('{"state":"closed","state_reason":"not_planned"}');
-    const done = await run(closeIssueCommand, { ...BASE, number: '9', reason: 'completed', allowWrite: true });
+    const done = await run(closeIssueCommand, { ...BASE, number: '9', reason: 'completed' });
     expect(done.calls[0]!.body).toBe('{"state":"closed","state_reason":"completed"}');
-    const reopened = await run(reopenIssueCommand, { ...BASE, number: '9', allowWrite: true });
+    const reopened = await run(reopenIssueCommand, { ...BASE, number: '9' });
     expect(reopened.calls[0]).toMatchObject({ method: 'PATCH', url: `${API}/repos/imagile/toil-probe/issues/9`, body: '{"state":"open"}' });
     expect(reopened.envelope.data).toMatchObject({ number: 9, state: 'open' });
   });
 
-  it('issue close and reopen are writes: refused without --allow-write, and a bad --reason is INVALID_INPUT before any request', async () => {
-    const refused = await run(closeIssueCommand, { ...BASE, number: '9' });
+  it('issue close and reopen are writes: refused with writes off on the connection, and a bad --reason is INVALID_INPUT before any request', async () => {
+    const refused = await run(closeIssueCommand, { ...BASE, number: '9' }, fixture.routes!, { writes: false });
     expect(refused.envelope.error?.code).toBe('WRITE_DISABLED');
     expect(refused.calls).toEqual([]);
-    const bad = await run(closeIssueCommand, { ...BASE, number: '9', reason: 'duplicate', allowWrite: true });
+    const bad = await run(closeIssueCommand, { ...BASE, number: '9', reason: 'duplicate' });
     expect(bad.envelope.error?.code).toBe('INVALID_INPUT');
     expect(bad.calls).toEqual([]);
-    expect((await run(reopenIssueCommand, { ...BASE, number: '9' })).envelope.error?.code).toBe('WRITE_DISABLED');
+    expect((await run(reopenIssueCommand, { ...BASE, number: '9' }, fixture.routes!, { writes: false })).envelope.error?.code).toBe('WRITE_DISABLED');
   });
 
   it('issue update PATCHes only the fields passed, none clears one, and an empty body is a change', async () => {
-    const all = await run(updateIssueCommand, { ...BASE, number: '9', title: 'New', body: 'Text', milestone: '1', type: 'Bug', allowWrite: true });
+    const all = await run(updateIssueCommand, { ...BASE, number: '9', title: 'New', body: 'Text', milestone: '1', type: 'Bug' });
     expect(all.calls).toEqual([expect.objectContaining({ method: 'PATCH', url: `${API}/repos/imagile/toil-probe/issues/9`, body: '{"title":"New","body":"Text","milestone":1,"type":"Bug"}' })]);
     expect(all.envelope.data).toMatchObject({ number: 9, title: 'New', body: 'Text' });
     expect(all.envelope.meta.warnings?.map((w) => w.code)).toEqual(['UNGUARDED_WRITE']);
-    const cleared = await run(updateIssueCommand, { ...BASE, number: 9, body: '', milestone: 'none', type: 'none', allowWrite: true });
+    const cleared = await run(updateIssueCommand, { ...BASE, number: 9, body: '', milestone: 'none', type: 'none' });
     expect(cleared.calls[0]!.body).toBe('{"body":"","milestone":null,"type":null}');
   });
 
   it('issue update says so when GitHub answers 200 and leaves the milestone or type as it was', async () => {
     const routes = [{ method: 'PATCH', path: `${new URL(API).pathname}/repos/imagile/toil-probe/issues/9`, respond: { json: { number: 9, title: 'New', milestone: null, type: { name: 'Bug' } } } }];
-    const { envelope } = await run(updateIssueCommand, { ...BASE, number: 9, title: 'New', milestone: 2, type: 'Task', allowWrite: true }, routes);
+    const { envelope } = await run(updateIssueCommand, { ...BASE, number: 9, title: 'New', milestone: 2, type: 'Task' }, routes);
     expect(envelope.ok).toBe(true);
     expect(envelope.meta.warnings).toContainEqual({ code: 'GITHUB_FIELD_IGNORED', message: expect.stringContaining('milestone and type of imagile/toil-probe#9') });
-    const same = await run(updateIssueCommand, { ...BASE, number: 9, type: 'bug', allowWrite: true }, routes);
+    const same = await run(updateIssueCommand, { ...BASE, number: 9, type: 'bug' }, routes);
     expect(same.envelope.meta.warnings?.map((w) => w.code)).toEqual(['UNGUARDED_WRITE']);
   });
 
-  it('issue update refuses nothing to change, a milestone that is not a number, and a call without --allow-write, before any request', async () => {
-    for (const input of [{ allowWrite: true }, { milestone: 'v1.0', allowWrite: true }, { milestone: 0, allowWrite: true }, { title: '', allowWrite: true }]) {
+  it('issue update refuses nothing to change, a milestone that is not a number, and a connection with writes off, before any request', async () => {
+    for (const input of [{}, { milestone: 'v1.0' }, { milestone: 0 }, { title: '' }]) {
       const { envelope, calls } = await run(updateIssueCommand, { ...BASE, number: 9, ...input });
       expect(envelope.error?.code, JSON.stringify(input)).toBe('INVALID_INPUT');
       expect(calls).toEqual([]);
     }
-    expect((await run(updateIssueCommand, { ...BASE, number: 9, title: 'x' })).envelope.error?.code).toBe('WRITE_DISABLED');
+    expect((await run(updateIssueCommand, { ...BASE, number: 9, title: 'x' }, fixture.routes!, { writes: false })).envelope.error?.code).toBe('WRITE_DISABLED');
   });
 
   it("issue link and unlink look up the target's id, then change the parent's sub-issues", async () => {
-    const link = await run(linkIssueCommand, { ...BASE, number: '9', target: 'imagile/toil-probe#10', allowWrite: true });
+    const link = await run(linkIssueCommand, { ...BASE, number: '9', target: 'imagile/toil-probe#10' });
     expect(link.calls.map((c) => [c.method, c.url, c.body])).toEqual([
       ['GET', `${API}/repos/imagile/toil-probe/issues/10`, undefined],
       ['POST', `${API}/repos/imagile/toil-probe/issues/9/sub_issues`, '{"sub_issue_id":2010}'],
     ]);
     expect(link.envelope.data).toEqual({ parent: 'imagile/toil-probe#9', subIssue: 'imagile/toil-probe#10', linked: true });
-    const unlink = await run(unlinkIssueCommand, { ...BASE, number: 9, target: 10, allowWrite: true });
+    const unlink = await run(unlinkIssueCommand, { ...BASE, number: 9, target: 10 });
     expect(unlink.calls[1]).toMatchObject({ method: 'DELETE', url: `${API}/repos/imagile/toil-probe/issues/9/sub_issue`, body: '{"sub_issue_id":2010}' });
     expect(unlink.envelope.data).toMatchObject({ linked: false });
   });
 
   it('issue link refuses a target that names no issue before any request, and a 404 says what to check', async () => {
     for (const target of ['PAY-1', '0', '../x#1', 'imagile/..#1', 'imagile/toil-probe10']) {
-      const { envelope, calls } = await run(linkIssueCommand, { ...BASE, number: 9, target, allowWrite: true });
+      const { envelope, calls } = await run(linkIssueCommand, { ...BASE, number: 9, target });
       expect(envelope.error?.code, target).toBe('INVALID_INPUT');
       expect(calls, target).toEqual([]);
     }
     const at = `${new URL(API).pathname}/repos/imagile/toil-probe/issues`;
-    const gone = await run(linkIssueCommand, { ...BASE, number: 9, target: 10, allowWrite: true }, [
+    const gone = await run(linkIssueCommand, { ...BASE, number: 9, target: 10 }, [
       { path: `${at}/10`, respond: { json: { id: 2010 } } },
       { method: 'POST', path: `${at}/9/sub_issues`, respond: { status: 404, json: { message: 'Not Found' } } },
     ]);
@@ -696,11 +696,11 @@ describe('repositories, issues, labels, assignees and reviewers', () => {
   });
 
   it('issue assign POSTs the logins; pr remove-reviewers DELETEs with a JSON body and returns { removed: true }', async () => {
-    const add = await run(addAssigneesCommand, { ...BASE, number: '7', assignee: ['octo-dev'], allowWrite: true });
+    const add = await run(addAssigneesCommand, { ...BASE, number: '7', assignee: ['octo-dev'] });
     expect(add.calls[0]).toMatchObject({ method: 'POST', url: `${API}/repos/imagile/toil-probe/issues/7/assignees`, body: '{"assignees":["octo-dev"]}' });
-    const remove = await run(removeReviewersCommand, { ...BASE, number: '7', teamReviewer: ['platform'], allowWrite: true });
+    const remove = await run(removeReviewersCommand, { ...BASE, number: '7', teamReviewer: ['platform'] });
     expect(remove.calls[0]).toMatchObject({ method: 'DELETE', url: `${API}/repos/imagile/toil-probe/pulls/7/requested_reviewers`, body: '{"team_reviewers":["platform"]}' });
     expect(remove.envelope.data).toEqual({ removed: true });
-    expect((await run(removeReviewersCommand, { ...BASE, number: '7', allowWrite: true })).envelope.error?.message).toBe('At least one --reviewer or --team-reviewer is required');
+    expect((await run(removeReviewersCommand, { ...BASE, number: '7' })).envelope.error?.message).toBe('At least one --reviewer or --team-reviewer is required');
   });
 });

@@ -50,7 +50,7 @@ export function connectionsCommands(areas: readonly AnyArea[]): AnyCommand[] {
 
   const add = defineConfigCommand({
     path: ['connections', 'add'],
-    description: 'Set up a connection, asking for its settings and secret on the terminal; it starts with writes on, and toil connections writes <name> off makes it read-only',
+    description: 'Set up a connection, asking on the terminal for its settings, its secret and whether toil may make changes through it',
     input: z.object({
       name: z.string().describe('Connection name, e.g. corp-jira'),
       area: z.string().optional().describe('The area it connects to; asked for when left out'),
@@ -294,7 +294,7 @@ export function connectionsCommands(areas: readonly AnyArea[]): AnyCommand[] {
             fix: `Run it in a terminal, or set "writes": true on connection "${input.name}" in ${slashes(path)} yourself (${connectionEnvName(input.name, 'writes')}=true for one process).`,
           });
         }
-        const typed = await prompt.ask(`Writes let commands change data in ${conn.area} through "${input.name}" when a call also passes --allow-write. Type ${input.name} to turn them on`, undefined, 'confirm-name');
+        const typed = await prompt.ask(`Writes let commands change data in ${conn.area} through "${input.name}". Type ${input.name} to turn them on`, undefined, 'confirm-name');
         if (typed !== input.name) throw new ToilError('CANCELLED', `Writes stay off for "${input.name}": what was typed didn't match the name.`, { fix: `Run toil connections writes ${input.name} on again.` });
       }
       if (on !== was) {
@@ -481,10 +481,11 @@ export async function addConnection(ctx: CommandContext<unknown>, areas: readonl
     ...Object.entries(settings).map(([k, v]) => `${k} ${typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}`),
     ...Object.keys(secretValues).map((k) => `${k} to the OS credential store`),
   ].join(', ');
-  // The standing half of the write gate is said before the yes, not found out after it: a person's own
-  // connection starts with writes on (the maintainer's call, 2026-12-14, #697), and the way back is one command.
+  // The one switch a write needs is a question of its own, answered by the person whose connection it is, with yes
+  // the default (the maintainer's call, 2026-12-24).
+  const writes = await askWrites(prompt, area, input.name);
   const answer = await prompt.ask(
-    `Save ${input.name} (${review})? Writes will be on for it: a command can change data in ${area.name} through it, and only when the call also passes --allow-write. toil connections writes ${input.name} off makes it read-only at any time. y/n`,
+    `Save ${input.name} (${review}, ${writes ? 'can make changes' : 'read-only'})? toil connections writes ${input.name} ${writes ? 'off makes it read-only' : 'on lets toil make changes'} at any time. y/n`,
     'y',
     'confirm',
   );
@@ -497,7 +498,7 @@ export async function addConnection(ctx: CommandContext<unknown>, areas: readonl
   const kept = await storeNew(secrets, input.name, secretValues, ctx.signal);
   let saved: ReturnType<typeof saveNew>;
   try {
-    saved = saveNew(path, input.name, area, settings, kept);
+    saved = saveNew(path, input.name, area, settings, kept, writes);
   } catch (err) {
     throw await withdrawStored(err, path, Object.values(kept).filter(isKeychainRef), secrets, ctx);
   }
@@ -514,16 +515,29 @@ export async function addConnection(ctx: CommandContext<unknown>, areas: readonl
 }
 
 /**
- * Adds connection `name` to the config file as it is at this moment, and makes it the area's default when it's the first.
- * Only the prompted flow comes here, so only a connection a person created (at a terminal, or in Toil UI through the
- * API's `person`) is saved with `writes: true`: the standing half of the write gate, which the confirm question said
- * first. Every write still needs `--allow-write` or the person's press, and `connections writes <name> off` takes it
- * back. The form asking permission to grant permission was retired; the person filling it in was the permission.
+ * Whether toil may make changes through a new connection. Yes unless the person says no; an answer that is neither
+ * is asked again at a terminal and refused from a host, never guessed at.
  */
-function saveNew(path: string, name: string, area: AnyArea, settings: Settings, kept: Settings) {
+async function askWrites(prompt: Prompter, area: AnyArea, name: string): Promise<boolean> {
+  for (;;) {
+    const answer = await prompt.ask(`Let toil make changes in ${area.name} through ${name}? No makes it read-only. y/n`, 'y', 'writes');
+    if (/^y(es)?$/i.test(answer.trim())) return true;
+    if (/^no?$/i.test(answer.trim())) return false;
+    if (!prompt.canAskAgain) throw new ToilError('INVALID_INPUT', `Whether toil may make changes through "${name}" must be y or n. Nothing was saved.`, { fix: `Run toil connections add ${name} again.` });
+    prompt.note?.('Type y or n.');
+  }
+}
+
+/**
+ * Adds connection `name` to the config file as it is at this moment, and makes it the area's default when it's the first.
+ * Only the prompted flow comes here, so `writes` is what a person answered (at a terminal, or in Toil UI through the
+ * API's `person`): the only switch a write needs. `connections writes <name> on|off` changes it later. The form asking
+ * permission to grant permission was retired; the person filling it in was the permission.
+ */
+function saveNew(path: string, name: string, area: AnyArea, settings: Settings, kept: Settings, writes: boolean) {
   const file = readConfigForEdit(path);
   if (file.connections[name]) throw changedMeanwhile(path, name, 'add');
-  file.connections[name] = { area: area.name, ...settings, ...kept, writes: true };
+  file.connections[name] = { area: area.name, ...settings, ...kept, writes };
   // The first connection to an area becomes its default, so adding a
   // second one later doesn't leave the area with no default.
   const others = Object.keys(file.connections).filter((n) => n !== name && file.connections[n]!.area === area.name);
@@ -531,7 +545,7 @@ function saveNew(path: string, name: string, area: AnyArea, settings: Settings, 
     file.defaults[area.name] = { ...(file.defaults[area.name] ?? {}), connection: name };
   }
   writeConfigFile(path, file);
-  return { name, area: area.name, configFile: slashes(path), secrets: whereKept(kept), writes: true };
+  return { name, area: area.name, configFile: slashes(path), secrets: whereKept(kept), writes };
 }
 
 /**

@@ -2,14 +2,13 @@
 // complete without this script: every node is already a link. This draws the
 // wires between who asks, toil and what it reaches, lights a node's paths and
 // shows its label on hover, focus or a first tap, and, when motion is allowed,
-// sends one request in and one answer back along them. It runs for a few
-// seconds and stops, so nothing on the page moves for longer than five
-// (WCAG 2.2.2). Like a status meeting, it is over before anyone asks for it to be.
+// sends one request in and one answer back along them, once. After that only
+// the runner moves, and "Stop motion" in the footer stops him (WCAG 2.2.2).
+// Status meetings have no such button.
 // On a wide screen it also tells the runner (stage/runner.ts, #697) where the
 // wire is and which side is being looked at, and it runs the sample trip under
 // the badge, which gives the same answer whether or not he is there to fetch it.
 import { openRunner } from './stage/runner.ts';
-import { stampShift } from './stage/shift.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -189,11 +188,13 @@ function setUp(root) {
     showTip(node);
     // The middle is where he passes through, not somewhere he goes.
     const { lane, cat } = related(node);
+    runner.look(true);
     if (lane !== undefined) runner.visit('ask');
     else if (cat !== undefined) runner.visit('reach', node.dataset.text);
   }
 
   function clear() {
+    runner.look(false);
     active?.classList.remove('is-active');
     active = null;
     root.classList.remove('is-lit');
@@ -312,7 +313,6 @@ function setUp(root) {
     send.removeAttribute('aria-disabled');
     send.firstElementChild.textContent = 'Send it again';
     going = false;
-    stampShift('read');
   });
 
   /** One run of light along some wires, at once: a request going, or an answer coming. */

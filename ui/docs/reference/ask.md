@@ -183,7 +183,7 @@ for (docs/decisions/343-ask-up-front.md).
   as unverified above the answer. An assignment's own item, handed to the agent in its
   prompt (and so the item a ticket rule was checked on), counts as returned; no other id does.
 - **Writes are proposals.** A change the agent suggests comes back as a card with the
-  `toil … --allow-write` command line for you to run through toil's write gate. The
+  `toil …` command line for you to run through toil's write gate. The
   agent can't run it.
 - **Codex takes tools only from an MCP server**, so for the length of one question
   Toil UI serves them at `api/agent/mcp` on its own loopback port, behind a token made

@@ -1,6 +1,6 @@
 // Writes the skeleton of one area from docs/command-contract.json: its
 // defineArea, one area.command() per contract command with the exact path,
-// positional arguments and flags, an index.ts, a fixture and a skill file.
+// positional arguments and flags, an index.ts, a fixture and its skill pages.
 // Every command's run() throws until it's built, so the stub registers and
 // the contract test passes on the surface at once, while the parity suite
 // fails on every example until the real behavior is in. The form arrives
@@ -21,6 +21,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { withGenerated } from './skill-layout.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -83,7 +84,6 @@ function commandSource(entry, area, contextFields = new Set()) {
   });
   const writes = WRITE_VERBS.test(path[path.length - 1]);
   const example = args.flatMap((a, i) => (a.required ? [`${argFields[i]}: ${a.variadic ? "['TODO']" : "'TODO'"}`] : []));
-  if (writes) example.push('allowWrite: true');
   return [
     `export const ${exportName(entry.command)} = ${camel(area)}Area.command({`,
     `  path: [${path.map(quote).join(', ')}],`,
@@ -236,12 +236,32 @@ export const fixture = defineFixture({
 });
 `;
 
-  files[`skills/toil/${area}.md`] = `---
+  // The short page an agent reads first, then the detail beside it (scripts/skill-layout.mjs).
+  const short = `---
 area: ${area}
 description: TODO what the area covers, in one line with no colon and space
 ---
 
 # TODO service name (\`${area}\`)
+
+TODO: what it covers, in one plain sentence.
+
+\`\`\`bash
+${entries.slice(0, 1).map((c) => `toil ${c.command} TODO an example the fixture answers, with --select`).join('\n')}
+\`\`\`
+
+- TODO: what saves a second call: where the useful fields are, what a list leaves out.
+`;
+  const reference = { page: 'reference', description: 'Credential, settings, and every command with its flags and what it returns' };
+  const listed = entries.map((c) => ({ name: c.command.split(' ').slice(1).join(' '), writes: WRITE_VERBS.test(c.command.split(' ').at(-1)) }));
+  files[`skills/toil/${area}.md`] = withGenerated(area, short, listed, [reference]);
+  files[`skills/toil/${area}/reference.md`] = `---
+description: ${reference.description}
+---
+
+# TODO service name: reference
+
+## Versions and verification
 
 TODO: what it covers. Verification level: \`unit\`.
 

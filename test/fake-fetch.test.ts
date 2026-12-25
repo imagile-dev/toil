@@ -88,7 +88,7 @@ describe('a command against mocked HTTP (demo fixture)', () => {
       config: { demo: { token: 't', writes: true } },
       routes: [{ method: 'PUT', url: 'https://demo.imagile.dev/api/things/THING-1', respond: { json: { id: 'THING-1', attributes: { name: 'New' } } } }],
     });
-    const envelope = await execute(renameThing, { id: 'THING-1', name: 'New', allowWrite: true }, context);
+    const envelope = await execute(renameThing, { id: 'THING-1', name: 'New' }, context);
     expect(envelope).toMatchObject({ ok: true, data: { name: 'New' } });
     expect(JSON.parse(http.calls[0]!.body!)).toEqual({ name: 'New' });
   });

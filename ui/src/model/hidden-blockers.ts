@@ -8,7 +8,7 @@
  * counts, until a person decides it. A person can
  *
  * - **link** it: toil's own link command writes the real link to the tracker,
- *   behind the connection's `writes` and the call's `allowWrite`, and the next
+ *   behind the connection's `writes`, and the next
  *   sync reads it like any other, so the backlog itself is cleaned up;
  * - **dismiss** it: remembered, so it isn't proposed again.
  *

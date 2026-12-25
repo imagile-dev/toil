@@ -360,7 +360,7 @@ export interface ApiCall {
   bodyFile: string | null;
   /** Set when the body's type isn't `application/json`, the passthrough's default. */
   contentType: string | null;
-  /** Whether the method is a write, which needs `--allow-write` and writes on the connection. */
+  /** Whether the method is a write, which needs writes on for the connection. */
   writes: boolean;
   /** Required header and cookie parameters, which `<area> api` doesn't send. */
   unsupported: string[];
@@ -391,7 +391,6 @@ export function apiCall(doc: JsonObject, spec: Spec, o: Operation, params: Param
     ...query.map((q) => `--query ${quote(q)}`),
     ...(body ? ['--body-file body.json'] : []),
     ...(contentType ? [`--content-type ${quote(contentType)}`] : []),
-    ...(writes ? ['--allow-write'] : []),
   ].join(' ');
   return {
     method: o.method,

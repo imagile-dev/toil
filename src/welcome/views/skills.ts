@@ -179,7 +179,7 @@ export const agentView: View = {
 /** The commands a choice of marketplace, plugin, agent and place comes to. */
 export function installRun(params: Record<string, string>): Run {
   const { name, plugin, agent, scope, mode } = params as Record<string, string>;
-  const args = ['skills', 'marketplace', 'sync', ...(mode === 'install' && plugin ? [plugin] : []), '--marketplace', name!, ...agentArgs(agent!), '--scope', scope!, '--allow-write'];
+  const args = ['skills', 'marketplace', 'sync', ...(mode === 'install' && plugin ? [plugin] : []), '--marketplace', name!, ...agentArgs(agent!), '--scope', scope!];
   return {
     title: mode === 'install' ? `Install ${plugin === 'all' ? 'every plugin' : plugin} from ${name}` : `Update ${name}`,
     steps: [{ args }],
@@ -376,7 +376,7 @@ export function toggleChanges(states: readonly PluginState[], checked: readonly 
 
 /** The commands a set of changes comes to, one per plugin, exactly as you'd type them. */
 export function toggleSteps(changes: readonly ToggleChange[], agent: string, scope: string): Run['steps'] {
-  return changes.map((c) => ({ args: ['skills', 'marketplace', c.on ? 'enable' : 'disable', c.plugin, '--marketplace', c.marketplace, '--agent', agent, '--scope', scope, '--allow-write'] }));
+  return changes.map((c) => ({ args: ['skills', 'marketplace', c.on ? 'enable' : 'disable', c.plugin, '--marketplace', c.marketplace, '--agent', agent, '--scope', scope] }));
 }
 
 export const reviewView: View = {

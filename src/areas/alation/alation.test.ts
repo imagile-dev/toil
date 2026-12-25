@@ -272,23 +272,22 @@ describe('documents', () => {
   const post = (body: unknown): Route => ({ method: 'POST', path: '/integration/v2/document/', respond: { json: body } });
   const put = (body: unknown): Route => ({ method: 'PUT', path: '/integration/v2/document/', respond: { json: body } });
   const config = fixtureConfig;
-  const allowWrite = true;
 
   it('create POSTs a one-element array and returns the job id and the payload', async () => {
-    const { envelope, data } = await run(documentCreateCommand, { title: 'Notes', hub: '1', folder: '42', description: 'Hi', allowWrite }, [post({ job_id: 555 })], { config });
+    const { envelope, data } = await run(documentCreateCommand, { title: 'Notes', hub: '1', folder: '42', description: 'Hi' }, [post({ job_id: 555 })], { config });
     expect(data[0]).toEqual({ method: 'POST', url: `${ALATION}/integration/v2/document/`, headers: DATA_HEADERS, body: JSON.stringify([{ title: 'Notes', description: 'Hi', document_hub_id: 1, parent_folder_id: 42 }]) });
     expect(envelope.data).toEqual({ jobId: 555, document: { title: 'Notes', description: 'Hi', document_hub_id: 1, parent_folder_id: 42 } });
   });
 
   it('create requires a title, --hub and --folder, before any request', async () => {
-    const { envelope, calls } = await run(documentCreateCommand, { title: 'x', allowWrite }, [], { config });
+    const { envelope, calls } = await run(documentCreateCommand, { title: 'x' }, [], { config });
     expect(envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: '--hub is required to create a document (or set it in --input-file)' });
     expect(calls).toEqual([]);
   });
 
   it('create merges --input-file with flags winning, warns about the override, and reads @file values', async () => {
     const files = { 'doc.json': JSON.stringify({ title: 'From file', description: '@notes.md', hub: 1, folder: 2, template: 9, fields: { '10001': 'v', '10002': '@notes.md' } }), 'notes.md': '# Hello' };
-    const { envelope, data } = await run(documentCreateCommand, { inputFile: 'doc.json', title: 'From flag', allowWrite }, [post({ job_id: 7 })], { config, files });
+    const { envelope, data } = await run(documentCreateCommand, { inputFile: 'doc.json', title: 'From flag' }, [post({ job_id: 7 })], { config, files });
     const sent = { title: 'From flag', description: '# Hello', document_hub_id: 1, parent_folder_id: 2, template_id: 9, custom_fields: [{ field_id: 10001, value: 'v' }, { field_id: 10002, value: '# Hello' }] };
     expect(JSON.parse(data[0]!.body!)).toEqual([sent]);
     expect(envelope.data).toEqual({ jobId: 7, document: sent, overrides: ['title'] });
@@ -297,36 +296,36 @@ describe('documents', () => {
 
   it('custom fields need a template, and their keys must be numeric field IDs', async () => {
     const files = { 'doc.json': JSON.stringify({ title: 'T', hub: 1, folder: 2, fields: { '10001': 'v' } }), 'named.json': JSON.stringify({ title: 'T', hub: 1, folder: 2, template: 9, fields: { body: 'v' } }), 'list.json': '[1]' };
-    const noTemplate = await run(documentCreateCommand, { inputFile: 'doc.json', allowWrite }, [], { config, files });
+    const noTemplate = await run(documentCreateCommand, { inputFile: 'doc.json' }, [], { config, files });
     expect(noTemplate.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('requires template_id') });
-    const named = await run(documentCreateCommand, { inputFile: 'named.json', allowWrite }, [], { config, files });
+    const named = await run(documentCreateCommand, { inputFile: 'named.json' }, [], { config, files });
     expect(named.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: '--input-file "fields" key "body" is not a numeric Alation field_id' });
-    const list = await run(documentCreateCommand, { inputFile: 'list.json', allowWrite }, [], { config, files });
+    const list = await run(documentCreateCommand, { inputFile: 'list.json' }, [], { config, files });
     expect(list.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: '--input-file must contain a JSON object. Run: toil alation document schema' });
   });
 
   it('passes navLinkFolders and file values through unchecked (suspected bug, #77 item 7)', async () => {
     const files = { 'doc.json': JSON.stringify({ title: 'T', hub: 'one', folder: 2, navLinkFolders: 'not-a-list' }) };
-    const { data } = await run(documentCreateCommand, { inputFile: 'doc.json', allowWrite }, [post({ job_id: 1 })], { config, files });
+    const { data } = await run(documentCreateCommand, { inputFile: 'doc.json' }, [post({ job_id: 1 })], { config, files });
     expect(JSON.parse(data[0]!.body!)).toEqual([{ title: 'T', document_hub_id: 'one', parent_folder_id: 2, nav_link_folder_ids: 'not-a-list' }]);
   });
 
   it('update PUTs the id plus only what changed', async () => {
-    const { envelope, data } = await run(documentUpdateCommand, { id: '12', description: 'New', allowWrite }, [put({ job_id: 9 })], { config });
+    const { envelope, data } = await run(documentUpdateCommand, { id: '12', description: 'New' }, [put({ job_id: 9 })], { config });
     expect(data[0]).toMatchObject({ method: 'PUT', url: `${ALATION}/integration/v2/document/`, body: JSON.stringify([{ id: 12, description: 'New' }]) });
     expect(envelope.data).toEqual({ jobId: 9, document: { id: 12, description: 'New' } });
   });
 
   it('update refuses an empty change and a hub move, before any request', async () => {
-    const empty = await run(documentUpdateCommand, { id: '12', allowWrite }, [], { config });
+    const empty = await run(documentUpdateCommand, { id: '12' }, [], { config });
     expect(empty.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: 'Nothing to update. Pass --title, --description, --folder, or --input-file.' });
-    const hub = await run(documentUpdateCommand, { id: '12', inputFile: 'doc.json', allowWrite }, [], { config, files: { 'doc.json': JSON.stringify({ hub: 2 }) } });
+    const hub = await run(documentUpdateCommand, { id: '12', inputFile: 'doc.json' }, [], { config, files: { 'doc.json': JSON.stringify({ hub: 2 }) } });
     expect(hub.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: 'A document cannot change hubs; remove "hub" from --input-file.' });
     expect([...empty.calls, ...hub.calls]).toEqual([]);
   });
 
-  it('writes need writes on the connection and --allow-write', async () => {
-    const off = await run(documentCreateCommand, { title: 'Notes', hub: '1', folder: '42' }, [], { config });
+  it('writes need writes on the connection', async () => {
+    const off = await run(documentCreateCommand, { title: 'Notes', hub: '1', folder: '42' }, [], { config: { alation: { ...config.alation, writes: false } } });
     expect(off.envelope.error).toMatchObject({ code: 'WRITE_DISABLED' });
     expect(off.calls).toEqual([]);
   });

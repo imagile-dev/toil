@@ -358,7 +358,7 @@ security patch, an upgrade, audit paperwork, one already labelled `feature`, one
 title misleads the built-in signals, and one nothing settles), so a live
 `toil classify run` has something to tell apart. A Jira test project gets the same
 seven from `ui/scripts/jira-seed.mjs`, which writes through toil's own
-`jira issue create --allow-write`, names the project on the command line, and leaves
+`jira issue create`, names the project on the command line, and leaves
 alone any issue that already carries its `seed:<key>` label:
 
 ```bash

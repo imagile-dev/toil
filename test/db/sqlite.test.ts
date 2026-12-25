@@ -49,7 +49,7 @@ describe('sqlite file handling', () => {
     const missing = join(db.dir, 'missing.db');
     for (const [def, input] of [
       [query, { sql: 'SELECT 1' }],
-      [executeCmd, { sql: 'CREATE TABLE t (x)', allowWrite: true }],
+      [executeCmd, { sql: 'CREATE TABLE t (x)' }],
     ] as const) {
       const envelope = await run(def, input, { engine: 'sqlite', path: missing, writes: true });
       expect(envelope.error?.code).toBe('NOT_FOUND');
@@ -92,14 +92,14 @@ describe('sqlite file handling', () => {
 
   it('runs VACUUM INTO through db execute with both gates open', async () => {
     const copy = join(db.dir, 'copy.db');
-    const envelope = await run(executeCmd, { sql: `VACUUM INTO '${copy.replace(/'/g, "''")}'`, allowWrite: true }, { engine: 'sqlite', path: db.path, writes: true });
+    const envelope = await run(executeCmd, { sql: `VACUUM INTO '${copy.replace(/'/g, "''")}'` }, { engine: 'sqlite', path: db.path, writes: true });
     expect(envelope.ok, JSON.stringify(envelope.error)).toBe(true);
     expect(existsSync(copy)).toBe(true);
     expect(sqliteRows(copy, 'SELECT count(*) AS n FROM people')).toEqual([{ n: 12 }]);
   });
 
   it('refuses VACUUM mixed into a script, changing nothing', async () => {
-    const envelope = await run(executeCmd, { sql: 'VACUUM; UPDATE people SET active = 0 WHERE id = 1', allowWrite: true }, { engine: 'sqlite', path: db.path, writes: true });
+    const envelope = await run(executeCmd, { sql: 'VACUUM; UPDATE people SET active = 0 WHERE id = 1' }, { engine: 'sqlite', path: db.path, writes: true });
     expect(envelope.error?.code).toBe('DATABASE');
     expect(sqliteRows(db.path, 'SELECT active FROM people WHERE id = 1')).toEqual([{ active: 1 }]);
   });
@@ -130,7 +130,7 @@ describe('sqlite configured from env vars alone', () => {
     const env = { TOIL_CONN_SCRATCH_AREA: 'db', TOIL_CONN_SCRATCH_ENGINE: 'sqlite', TOIL_CONN_SCRATCH_PATH: db.path, TOIL_CONN_SCRATCH_WRITES: 'true' };
     const config = loadConfig({ env, cwd: home, home, areas: [{ name: 'db' }] });
     const { context } = testContext();
-    const envelope = await execute(executeCmd, { sql: 'UPDATE people SET active = 1 WHERE id = 1', allowWrite: true, connection: 'scratch' }, { ...context, config });
+    const envelope = await execute(executeCmd, { sql: 'UPDATE people SET active = 1 WHERE id = 1', connection: 'scratch' }, { ...context, config });
     expect(envelope.data).toEqual({ changes: 1 });
   });
 });

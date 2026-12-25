@@ -16,7 +16,7 @@ import type { ToolSpec } from '../server/agents/tools.ts';
  * sees it, a suggestion changes no deterministic figure and is previewed on
  * the timeline as suggested, the run uses only the agent the person picked
  * and remembers it for the Toil project, and a tracker link goes through
- * toil's own command with allowWrite.
+ * toil's own command.
  */
 
 const NOW = '2026-11-19T09:00:00.000Z';
@@ -264,12 +264,12 @@ describe('HiddenBlockersService', () => {
     await expect(service.decide('payments', 'jira:PAY-1>jira:PAY-2', 'undo')).rejects.toThrow('linked on the tracker');
   });
 
-  it("links through the tracker's own command with allowWrite, and a refusal leaves it pending with toil's fix", async () => {
+  it("links through the tracker's own command, and a refusal leaves it pending with toil's fix", async () => {
     const execute = vi.fn(async (): Promise<Envelope> => ({ ok: false, data: null, error: { code: 'WRITE_DISABLED', message: 'Writes are off for corp-jira.', fix: 'Turn writes on for corp-jira.' }, meta: {} }) as unknown as Envelope);
     const { service } = make(scripted(answer([GOOD])), execute);
     await service.find('payments', 'claude', new AbortController().signal);
     const r = await service.link('payments', 'jira:PAY-1>jira:PAY-2', new AbortController().signal);
-    expect(execute).toHaveBeenCalledWith('jira issue link', { key: 'PAY-1', type: 'Blocks', target: 'PAY-2', toilProject: 'payments', allowWrite: true }, expect.objectContaining({ caller: 'toil-ui' }));
+    expect(execute).toHaveBeenCalledWith('jira issue link', { key: 'PAY-1', type: 'Blocks', target: 'PAY-2', toilProject: 'payments' }, expect.objectContaining({ caller: 'toil-ui' }));
     expect(r).toMatchObject({ ok: false, message: 'Writes are off for corp-jira.', fix: 'Turn writes on for corp-jira.' });
     expect(r.state.decisions).toEqual({});
   });

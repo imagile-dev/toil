@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readModels } from '../ui/src/live-icons/model.js';
 import { cordLine, LOWEST, THICK, type Point } from '../site/src/scripts/stage/cord.js';
-import { cheer, CHEER_MS } from '../site/src/scripts/stage/finish.js';
+import { gesture, GESTURES } from '../site/src/scripts/stage/gestures.js';
 import models from '../site/src/scripts/stage/models.json' with { type: 'json' };
 import { blend, mover, type At, type Pose } from '../site/src/scripts/stage/motion.js';
 import { ARM_DOWN, PLUG_MS, plugMove, SOCKETS } from '../site/src/scripts/stage/switchboard.js';
-import { MOVES, send, verdict, VERDICT, type Outcome } from '../site/src/scripts/stage/write-gate.js';
+import { flip, FLIP_MS, MOVES, resting, send, verdict, VERDICT, type Outcome } from '../site/src/scripts/stage/write-gate.js';
 
 /**
  * The switchboard's and the write gate's moves (#697), checked as what they are: pure functions of time. Each starts
@@ -109,30 +109,16 @@ describe('the switchboard', () => {
   });
 });
 
-describe('the finish, when all four things are tried', () => {
-  it('starts with him standing there, never jumps, and lands on the picture the card shows', () => {
-    same(cheer(0), {});
-    // Once round is where he started, so his turn is compared as an angle.
-    const end = cheer(1);
-    expect(Math.sin(end.hero!.ry!)).toBeCloseTo(0);
-    expect(Math.cos(end.hero!.ry!)).toBeCloseTo(1);
-    same({ ...end, hero: { ...end.hero, ry: 0 } }, models.poses.runner.open as Pose);
-    smooth(CHEER_MS, cheer);
-  });
-});
-
 describe('the write gate', () => {
   it('decides as toil does', () => {
-    for (const writes of [true, false]) for (const flag of [true, false]) expect(verdict('read', writes, flag)).toBe('read');
-    expect(verdict('change', true, false)).toBe('noFlag');
-    expect(verdict('change', false, true)).toBe('writesOff');
-    expect(verdict('change', false, false)).toBe('neither');
-    expect(verdict('change', true, true)).toBe('written');
+    for (const writes of [true, false]) expect(verdict('read', writes)).toBe('read');
+    expect(verdict('change', false)).toBe('writesOff');
+    expect(verdict('change', true)).toBe('written');
   });
 
   it('starts at rest, ends on the pose its still picture shows, and never jumps', () => {
     for (const [name, move] of Object.entries(MOVES)) {
-      same(move.at(0), {});
+      same(move.at(0), resting(name !== 'stopped'));
       same({ ...move.at(1), belt: {} }, models.poses.gate[name as keyof typeof MOVES] as Pose);
       smooth(move.ms, move.at);
     }
@@ -147,10 +133,39 @@ describe('the write gate', () => {
   });
 
   it('clears the belt before the next one, without a jump', () => {
-    for (const before of Object.values(MOVES)) for (const next of ['read', 'noFlag', 'written'] as Outcome[]) for (const t of [1, .5]) {
-      const move = send(next, before.at(t));
+    const sent: Array<[Outcome, boolean]> = [['read', true], ['read', false], ['writesOff', false], ['written', true]];
+    for (const [was, on] of sent) for (const [next, writes] of sent.filter((s) => s[1] === on)) for (const t of [1, .5]) {
+      const before = send(was, resting(on), on);
+      const move = send(next, before.at(t), writes);
       expect(move.verdict).toBeLessThan(move.ms);
       same(move.at(0), before.at(t));
+      smooth(move.ms, move.at);
+    }
+  });
+
+  it('moves the barrier with the switch, from wherever things are, and leaves it there', () => {
+    for (const writes of [true, false]) for (const from of [resting(!writes), send(writes ? 'writesOff' : 'written', resting(!writes)).at(1)]) {
+      const move = flip(from, writes);
+      expect(move.ms).toBe(FLIP_MS);
+      same(move.at(0), from);
+      same(move.at(1), resting(writes));
+      smooth(move.ms, move.at);
+    }
+  });
+
+  it('keeps the barrier down for a read through a read-only connection, and brings the read back all the same', () => {
+    const move = send('read', resting(false), false);
+    for (let t = 0; t <= 1; t += .1) expect(move.at(t).barrier!.rx).toBeCloseTo(resting(false).barrier!.rx!);
+    expect(value(move.at(1), 'lampG', 'size')).toBeCloseTo(models.shown);
+  });
+});
+
+describe('what the crate does when nobody is asking', () => {
+  it('leaves everything as it found it, and never jumps', () => {
+    for (const from of [{}, resting(false), MOVES.passed.at(1), plugMove({}, 3).at(1)] as Pose[]) for (const name of Object.keys(GESTURES) as (keyof typeof GESTURES)[]) {
+      const move = gesture(from, name);
+      same(move.at(0), from);
+      same(move.at(1), from);
       smooth(move.ms, move.at);
     }
   });

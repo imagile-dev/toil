@@ -224,11 +224,11 @@ describe('hive provider over HiveServer2', () => {
         'DELETE FROM people WHERE id = 4': { modified: 0, impala: { rowsDeleted: 1 } },
       },
     });
-    expect((await run(executeCmd, { sql: "INSERT INTO teams VALUES (3, 'Ops')", allowWrite: true }, { writes: true })).data).toEqual({ changes: 1 });
+    expect((await run(executeCmd, { sql: "INSERT INTO teams VALUES (3, 'Ops')" }, { writes: true })).data).toEqual({ changes: 1 });
     expect(methods()).toContain('CloseOperation');
     const impala = settings('impala');
-    expect((await run(executeCmd, { sql: 'UPDATE people SET active = 0', allowWrite: true }, { settings: impala, writes: true })).data).toEqual({ changes: 3 });
-    expect((await run(executeCmd, { sql: 'DELETE FROM people WHERE id = 4', allowWrite: true }, { settings: impala, writes: true })).data).toEqual({ changes: 1 });
+    expect((await run(executeCmd, { sql: 'UPDATE people SET active = 0' }, { settings: impala, writes: true })).data).toEqual({ changes: 3 });
+    expect((await run(executeCmd, { sql: 'DELETE FROM people WHERE id = 4' }, { settings: impala, writes: true })).data).toEqual({ changes: 1 });
     expect(methods().filter((m) => m === 'CloseImpalaOperation')).toHaveLength(2);
   });
 

@@ -18,8 +18,8 @@ import { allowWriteField } from './run.js';
  * or a leading backslash is INVALID_INPUT here, and a `.` or `..` segment is
  * refused by `apiRequest` (`requests.path`), so no path climbs above the base
  * URL or leaves it. The method decides the write gate: GET and HEAD read;
- * POST, PUT, PATCH and DELETE need `writes: true` on the connection and
- * `--allow-write`; DELETE is never served over MCP.
+ * POST, PUT, PATCH and DELETE need `writes: true` on the connection;
+ * DELETE is never served over MCP.
  *
  * Previously, reaching an endpoint without a command meant raising a request
  * for a new command. This is the form that makes the form unnecessary.
@@ -56,8 +56,7 @@ export interface ApiCommandSpec<K extends string = never> {
   /** A path the area's API answers, for help text: `/rest/api/2/issue/PAY-1042`. */
   examplePath: string;
   /**
-   * Real calls for the parity suite: at least one read, and a write (with
-   * `allowWrite: true`) so the write gate is proven on both front doors. The
+   * Real calls for the parity suite: at least one read, and a write, so the write gate is proven on both front doors. The
    * area's fixture answers each one.
    */
   examples: Array<z.input<typeof passthroughInput> & Partial<Record<K, string>>>;
@@ -80,7 +79,7 @@ export function apiCommand<K extends string>(area: Area<any, K>, spec: ApiComman
     toolDescription:
       `One raw ${spec.service} REST call, for an endpoint no other ${area.name} tool covers; prefer those tools when one fits. ` +
       `Returns the parsed JSON body as data (other bodies as text), with the status and content type in meta.response. ` +
-      `GET and HEAD read. POST, PUT and PATCH change data: they need writes on for the connection and allowWrite true. DELETE is not available over MCP.`,
+      `GET and HEAD read. POST, PUT and PATCH change data: they need writes on for the connection. DELETE is not available over MCP.`,
     input: passthroughInput,
     writes: false,
     writesWhen: (input: PassthroughInput) => !READS.has(input.method),

@@ -23,7 +23,7 @@ import type { RecordedRequest, Route } from './harness/fake-fetch.js';
  */
 
 const cmd = (name: string): AnyCommand => commands.find((d) => commandName(d) === name)!;
-const write = { allowWrite: true };
+const write = {};
 const disks: ToilProjectDisk[] = [];
 afterEach(() => disks.splice(0).forEach((d) => d.cleanup()));
 const toilProjectAreas = areas.map((a) => ({ name: a.name, context: Object.keys(a.context) }));

@@ -8,9 +8,10 @@ import { runCommand } from '../src/core/run.js';
 import { createNodeContext } from '../src/node-context.js';
 import { areas, commands } from '../src/registry.js';
 import { skillFiles } from '../src/skill-pages.generated.js';
-import { describeConfig, GENERAL_DESCRIPTION, keepSkillCurrent, rewriteFailedWarning, SkillAsideError, skillFilesFor, swapIn, type SkillDescription } from '../src/skills/bundled.js';
+import { describeConfig, GENERAL_DESCRIPTION, keepSkillCurrent, PAGES_INLINE, rewriteFailedWarning, SkillAsideError, skillFilesFor, swapIn, type SkillDescription } from '../src/skills/bundled.js';
 import { readMeta } from '../src/skills/folders.js';
 import { testConfig } from './harness/context.js';
+import { allSkillFiles } from './harness/skill-docs.js';
 
 /**
  * The toil skill toil installs and keeps current (src/skills/bundled.ts):
@@ -112,18 +113,20 @@ describe('the shipped SKILL.md stays small', () => {
     expect(Buffer.byteLength(skillFiles['SKILL.md']!, 'utf8')).toBeLessThanOrEqual(4096);
   });
 
-  it('installed with every area and engine configured, it is still under 8 KB, and the description under 1,024 characters', () => {
+  it('installed with every area and engine configured, it carries eight short pages and links the rest, under 28 KB, and the description under 1,024 characters', () => {
     const d = describeConfig(testConfig({ ...Object.fromEntries(AREA_NAMES.filter((a) => a !== 'db').map((a) => [a, {}])), db: { engine: 'postgres' } }), AREA_NAMES, new Set());
     const index = skillFilesFor(d)['SKILL.md']!;
-    expect(Buffer.byteLength(index, 'utf8')).toBeLessThanOrEqual(8192);
+    // An agent pays for this on every question, so it is a cap on purpose: about 7,000 tokens with everything connected, 2,000 with one tool.
+    expect(Buffer.byteLength(index, 'utf8')).toBeLessThanOrEqual(28 * 1024);
+    expect(index.match(/^#### What it can do$/gm)).toHaveLength(PAGES_INLINE);
+    expect(index.split('### Also connected')[1]!.match(/^- `[a-z]+\.md`: /gm)).toHaveLength(AREA_NAMES.length - PAGES_INLINE);
     expect(d.description.length).toBeLessThanOrEqual(1024);
   });
 
   it('every reference file is embedded and installed, so an area set up later is already documented', () => {
     // changelog.md is generated from CHANGELOG.md, not a file in skills/toil/.
     // The workflow pages are in skills/toil/workflows/, and ship under that path.
-    const skill = join(import.meta.dirname, '..', 'skills', 'toil');
-    const shipped = [...readdirSync(skill).filter((f) => f.endsWith('.md')), ...readdirSync(join(skill, 'workflows')).map((f) => `workflows/${f}`), 'changelog.md'].sort();
+    const shipped = [...allSkillFiles, 'changelog.md'].sort();
     expect(Object.keys(skillFilesFor(describeConfig(testConfig(), AREA_NAMES, new Set()))).sort()).toEqual(shipped);
   });
 });
@@ -177,11 +180,13 @@ describe('the generated description', () => {
     expect(describeOf({ frobnicator: { baseUrl: 'https://x.imagile.dev' } }).description).toBe(GENERAL_DESCRIPTION);
   });
 
-  it('the installed index lists the configured areas with their references', () => {
+  it('the installed index carries the short page of each configured area', () => {
     const index = skillFilesFor(describeOf({ jira: {}, db: { engine: 'sqlite' } }))['SKILL.md']!;
-    expect(index).toContain('## Configured here');
-    expect(index).toMatch(/- `db\.md`: .*Engines set up here: sqlite/);
-    expect(index).toMatch(/- `jira\.md`: Issues/);
+    expect(index).toContain('## Connected here');
+    expect(index).toMatch(/Engines set up here: sqlite/);
+    expect(index).toContain('### Jira (`jira`)');
+    expect(index).toContain('`jira/write.md`');
+    expect(index).not.toContain('### GitHub');
   });
 });
 

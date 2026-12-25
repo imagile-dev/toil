@@ -83,7 +83,7 @@ export const addCommentCommand = bitbucketArea.command({
   context: IN_REPO,
   args: [prArg],
   options: [{ flags: '--body <text>', field: 'body', description: 'Comment text' }],
-  examples: [{ project: 'PROJ', repo: 'imagile-api', id: '42', body: 'Looks good to me.', allowWrite: true }],
+  examples: [{ project: 'PROJ', repo: 'imagile-api', id: '42', body: 'Looks good to me.' }],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
     return bb(ctx, `${prPath(project, repo, toInt(input.id))}/comments`, { method: 'POST', json: { text: input.body } });
@@ -113,8 +113,8 @@ export const addInlineCommentCommand = bitbucketArea.command({
     { flags: '--line-type <type>', field: 'lineType', description: 'Line type: ADDED|REMOVED|CONTEXT (default: "ADDED")' },
   ],
   examples: [
-    { project: 'PROJ', repo: 'imagile-api', id: '42', path: 'src/retry.ts', line: '12', body: 'Cap the backoff?', allowWrite: true },
-    { project: 'PROJ', repo: 'imagile-api', id: '42', path: 'src/old.ts', line: 3, body: 'Why was this removed?', lineType: 'REMOVED', allowWrite: true },
+    { project: 'PROJ', repo: 'imagile-api', id: '42', path: 'src/retry.ts', line: '12', body: 'Cap the backoff?' },
+    { project: 'PROJ', repo: 'imagile-api', id: '42', path: 'src/old.ts', line: 3, body: 'Why was this removed?', lineType: 'REMOVED' },
   ],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
@@ -133,7 +133,7 @@ export const replyCommentCommand = bitbucketArea.command({
   context: IN_REPO,
   args: [prArg, { name: 'comment-id', field: 'commentId', description: 'Comment ID to reply to' }],
   options: [{ flags: '--body <text>', field: 'body', description: 'Reply text' }],
-  examples: [{ project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1001', body: 'Done.', allowWrite: true }],
+  examples: [{ project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1001', body: 'Done.' }],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
     return bb(ctx, `${prPath(project, repo, toInt(input.id))}/comments`, { method: 'POST', json: { text: input.body, parent: { id: toInt(input.commentId) } } });
@@ -151,8 +151,8 @@ export const resolveCommentCommand = bitbucketArea.command({
   args: [prArg, commentIdArg],
   options: [versionOption],
   examples: [
-    { project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1001', allowWrite: true },
-    { project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1001', commentVersion: '2', allowWrite: true },
+    { project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1001' },
+    { project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1001', commentVersion: '2' },
   ],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);
@@ -174,8 +174,8 @@ export const deleteCommentCommand = bitbucketArea.command({
   args: [prArg, commentIdArg],
   options: [versionOption],
   examples: [
-    { project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1002', allowWrite: true },
-    { project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1002', commentVersion: 1, allowWrite: true },
+    { project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1002' },
+    { project: 'PROJ', repo: 'imagile-api', id: '42', commentId: '1002', commentVersion: 1 },
   ],
   run: async (input, ctx) => {
     const { project, repo } = where(ctx);

@@ -77,8 +77,8 @@ export const jobUpdateCommand = saucelabsArea.command({
     { flags: '--public <visibility>', field: 'public', description: 'Visibility: public, public restricted, share, team, private' },
   ],
   examples: [
-    { jobId: 'abc12345', failed: true, tags: ['smoke,email'], public: 'TEAM', allowWrite: true },
-    { jobId: 'abc12345', name: 'Checkout flow', build: 'release-1.2', passed: true, allowWrite: true },
+    { jobId: 'abc12345', failed: true, tags: ['smoke,email'], public: 'TEAM' },
+    { jobId: 'abc12345', name: 'Checkout flow', build: 'release-1.2', passed: true },
   ],
   run: async (input, ctx) => {
     const body: Record<string, unknown> = {};
@@ -102,7 +102,7 @@ export const jobStopCommand = saucelabsArea.command({
   input: z.object({ jobId, ...allowWriteField }),
   writes: true,
   args: jobArg,
-  examples: [{ jobId: 'abc12345', allowWrite: true }],
+  examples: [{ jobId: 'abc12345' }],
   run: async (input, ctx) => sauce(ctx, `${userPath(ctx)}/jobs/${id(input.jobId)}/stop`, { method: 'PUT' }),
 });
 
@@ -114,7 +114,7 @@ export const jobDeleteCommand = saucelabsArea.command({
   // Deletes are never served over MCP.
   mcp: false,
   args: jobArg,
-  examples: [{ jobId: 'abc12345', allowWrite: true }],
+  examples: [{ jobId: 'abc12345' }],
   run: async (input, ctx) => {
     await sauce(ctx, `${userPath(ctx)}/jobs/${id(input.jobId)}`, { method: 'DELETE' });
     return { jobId: input.jobId, deleted: true };

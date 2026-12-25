@@ -20,7 +20,7 @@ const AUTH = `Basic ${Buffer.from(':test-pat').toString('base64')}`;
 const HEADERS = { authorization: AUTH, 'content-type': 'application/json', accept: 'application/json' };
 const AT = { collection: 'DefaultCollection', project: 'Imagile' };
 const IN = { ...AT, repo: 'imagile-api' };
-const W = { ...IN, allowWrite: true };
+const W = { ...IN };
 
 const cmd = (name: string): AnyCommand => commands.find((d) => commandName(d) === `ado ${name}`)!;
 
@@ -144,7 +144,7 @@ describe('collection, project and repo', () => {
   });
 
   it('a write encodes the ids in its path, and work-item link encodes the target id in the relation URL it stores', async () => {
-    const create = await run('repo create', { collection: 'Coll', project: 'a/b?c=d', name: 'new', allowWrite: true }, [{ url: /.*/, respond: { json: {} } }]);
+    const create = await run('repo create', { collection: 'Coll', project: 'a/b?c=d', name: 'new' }, [{ url: /.*/, respond: { json: {} } }]);
     expect(create.calls[0]).toMatchObject({ method: 'POST', url: `${ADO}/Coll/a%2Fb%3Fc%3Dd/_apis/git/repositories?api-version=7.1` });
     const link = await run('work-item link', { ...W, id: '42', target: '7/../8?x' });
     expect(link.calls[0]!.url).toBe(`${ADO}${COLL}/_apis/wit/workitems/42?api-version=7.1`);
@@ -558,16 +558,16 @@ describe('pull requests', () => {
 
 describe('pipelines', () => {
   it('run normalises a short branch and sends parameters as a JSON string', async () => {
-    const { calls } = await run('pipeline run', { ...AT, allowWrite: true, id: '5', branch: 'main', parameter: ['a=1', 'b=x=y'] });
+    const { calls } = await run('pipeline run', { ...AT, id: '5', branch: 'main', parameter: ['a=1', 'b=x=y'] });
     expect(body(calls[0]!)).toEqual({ definition: { id: 5 }, sourceBranch: 'refs/heads/main', parameters: '{"a":"1","b":"x=y"}' });
-    expect((await run('pipeline run', { ...AT, allowWrite: true, id: '5', parameter: ['nope'] })).envelope.error?.message).toBe('Invalid --parameter "nope". Expected format: key=value');
+    expect((await run('pipeline run', { ...AT, id: '5', parameter: ['nope'] })).envelope.error?.message).toBe('Invalid --parameter "nope". Expected format: key=value');
   });
 
   it('run --wait polls until completed; a result other than succeeded returns the build and exits 1', async () => {
     let n = 0;
     const polled: Route = { path: `${PROJ}/_apis/build/builds/102`, respond: () => ({ json: build(102, n++ === 0 ? { status: 'inProgress', result: undefined } : { result: 'failed' }) }) };
     const t = testContext({ config: fixtureConfig, routes: [polled, ...routes] });
-    const result = await runCli(['ado', '--collection', 'DefaultCollection', '--project', 'Imagile', 'pipeline', 'run', '5', '--wait', '--poll', '1', '--allow-write'], { commands: [cmd('pipeline run')], context: t.context });
+    const result = await runCli(['ado', '--collection', 'DefaultCollection', '--project', 'Imagile', 'pipeline', 'run', '5', '--wait', '--poll', '1'], { commands: [cmd('pipeline run')], context: t.context });
     expect(result.envelope?.ok).toBe(true);
     expect(result.envelope?.data).toEqual(build(102, { result: 'failed' }));
     expect(result.envelope?.meta.warnings).toEqual([{ code: 'ADO_BUILD_NOT_SUCCEEDED', message: 'Build #102 finished with result failed.' }]);
@@ -575,7 +575,7 @@ describe('pipelines', () => {
   }, 10_000);
 
   it('run --wait with a bad --poll is refused after queueing, saying the build may run', async () => {
-    const { envelope, calls } = await run('pipeline run', { ...AT, allowWrite: true, id: '5', wait: true, poll: '0' });
+    const { envelope, calls } = await run('pipeline run', { ...AT, id: '5', wait: true, poll: '0' });
     expect(calls).toHaveLength(1);
     expect(envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: 'Invalid --poll "0". Expected a positive number of seconds.', fix: expect.stringContaining('Build #102 was queued') });
   });
@@ -591,7 +591,7 @@ describe('pipelines', () => {
   });
 
   it('run cancel PATCHes status cancelling', async () => {
-    const { calls } = await run('run cancel', { ...AT, allowWrite: true, id: '101' });
+    const { calls } = await run('run cancel', { ...AT, id: '101' });
     expect(calls[0]).toMatchObject({ method: 'PATCH', url: `${ADO}${PROJ}/_apis/build/builds/101?api-version=7.1` });
     expect(body(calls[0]!)).toEqual({ status: 'cancelling' });
   });

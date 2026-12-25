@@ -55,7 +55,7 @@ describe.each(CANNED.map((c) => [`${c.command} ${JSON.stringify(c.input)}`, c] a
 });
 
 // The refinement label's writes: each a command the API serves, that writes, and whose input, as the label service
-// sends it with allowWrite, validates against its own schema. GitHub's unlabel is a delete, so the API never serves it.
+// sends it, validates against its own schema. GitHub's unlabel is a delete, so the API never serves it.
 describe.each(LABEL_WRITES.map((c) => [`${c.command} ${JSON.stringify(c.input)}`, c] as const))('the label write %s', (_label, call) => {
   const def = byName.get(call.command);
 
@@ -64,14 +64,14 @@ describe.each(LABEL_WRITES.map((c) => [`${c.command} ${JSON.stringify(c.input)}`
     expect(def!.writes).toBe(true);
   });
 
-  it("validates against the command's input schema, with allowWrite", () => {
-    const result = new Validator(def!.inputSchema as object, '2020-12', false).validate({ ...call.input, allowWrite: true });
+  it("validates against the command's input schema", () => {
+    const result = new Validator(def!.inputSchema as object, '2020-12', false).validate({ ...call.input });
     expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
   });
 
   it('is answered only as a write', async () => {
     const { execute: fixture } = fixtureExecute();
-    expect((await fixture(call.command, { ...call.input, allowWrite: true }, { caller: 'toil-ui' })).ok).toBe(true);
+    expect((await fixture(call.command, { ...call.input }, { caller: 'toil-ui' })).ok).toBe(true);
     expect((await fixture(call.command, call.input, { readOnly: true, caller: 'toil-ui' })).ok).toBe(false);
   });
 });
@@ -83,7 +83,7 @@ describe('the label commands', () => {
 });
 
 // The sample plays Apply (#709's follow-up): the one write it keeps is a Refine's rewrite, sent as `jira issue update`
-// with allowWrite. That rewrite names a write command execute() serves, with input its schema accepts, and the sample
+// as it stands. That rewrite names a write command execute() serves, with input its schema accepts, and the sample
 // answers it only as a write.
 describe("the sample's kept write", () => {
   it("is a Refine rewrite toil's registry accepts, answered only as a write", async () => {
@@ -104,11 +104,11 @@ describe("the sample's kept write", () => {
     expect(keepsAsSampleWrite(p.command!, p.input!)).toBe(true);
     const def = byName.get(p.command!)!;
     expect(def.writes).toBe(true);
-    const result = new Validator(def.inputSchema as object, '2020-12', false).validate({ ...p.input, allowWrite: true });
+    const result = new Validator(def.inputSchema as object, '2020-12', false).validate({ ...p.input });
     expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
     const { execute: fixture } = fixtureExecute();
     expect((await fixture(p.command!, p.input!, { readOnly: true, caller: 'toil-ui' })).ok).toBe(false);
-    expect((await fixture(p.command!, { ...p.input, allowWrite: true }, { caller: 'toil-ui' })).ok).toBe(true);
+    expect((await fixture(p.command!, { ...p.input }, { caller: 'toil-ui' })).ok).toBe(true);
     resetSampleWrites();
   });
 });
@@ -270,8 +270,8 @@ describe("the Board's drop (ui/server/board.ts) against the real registry", () =
 
   it('sends input those commands accept, the column as the intent toil resolves', () => {
     for (const to of ['reopen', 'start', 'done']) {
-      expect(valid('jira issue transition', { toilProject: 'card-payments', key: 'PAY-102', to, allowWrite: true })).toEqual([]);
-      expect(valid('ado work-item transition', { toilProject: 'card-payments', id: 2304, to, allowWrite: true })).toEqual([]);
+      expect(valid('jira issue transition', { toilProject: 'card-payments', key: 'PAY-102', to })).toEqual([]);
+      expect(valid('ado work-item transition', { toilProject: 'card-payments', id: 2304, to })).toEqual([]);
     }
     expect(valid('jira issue get', { toilProject: 'card-payments', key: 'PAY-102' })).toEqual([]);
     expect(valid('ado work-item get', { toilProject: 'card-payments', id: 2304 })).toEqual([]);
@@ -282,11 +282,11 @@ describe("the Board's drop (ui/server/board.ts) against the real registry", () =
     expect(valid('github issue get', { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: [7] })).toEqual([]);
     expect(valid('github project items', { toilProject: 'card-payments', owner: 'acme', project: 3 })).toEqual([]);
     expect(valid('github project fields', { toilProject: 'card-payments', owner: 'acme', project: 3 })).toEqual([]);
-    expect(valid('github project status', { toilProject: 'card-payments', item: 'PVTI_abc12345', to: 'In Progress', allowWrite: true })).toEqual([]);
-    expect(valid('github project add', { toilProject: 'card-payments', owner: 'acme', repo: 'shop', project: 3, number: 7, allowWrite: true })).toEqual([]);
+    expect(valid('github project status', { toilProject: 'card-payments', item: 'PVTI_abc12345', to: 'In Progress' })).toEqual([]);
+    expect(valid('github project add', { toilProject: 'card-payments', owner: 'acme', repo: 'shop', project: 3, number: 7 })).toEqual([]);
     expect(valid('github project list', { toilProject: 'card-payments', owner: 'acme' })).toEqual([]);
-    expect(valid('github issue close', { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7, allowWrite: true })).toEqual([]);
-    expect(valid('github issue reopen', { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7, allowWrite: true })).toEqual([]);
+    expect(valid('github issue close', { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7 })).toEqual([]);
+    expect(valid('github issue reopen', { toilProject: 'card-payments', owner: 'acme', repo: 'shop', number: 7 })).toEqual([]);
   });
 
   it('makes the proposal for a plain GitHub issue the command the server would run', async () => {
@@ -297,7 +297,7 @@ describe("the Board's drop (ui/server/board.ts) against the real registry", () =
     const reopened = proposeMove({ ...issue, status: 'closed', statusCategory: 'DONE' } as WorkItem, 'TODO', [issue], 'card-payments')!;
     expect(reopened).toMatchObject({ command: 'github issue reopen', input: { owner: 'acme', repo: 'shop', number: 7 } });
     expect(proposeMove(issue, 'IN_PROGRESS', [issue], 'card-payments')).toMatchObject({ command: null, input: null });
-    for (const p of [done, reopened]) expect(valid(p.command!, { ...p.input!, allowWrite: true })).toEqual([]);
+    for (const p of [done, reopened]) expect(valid(p.command!, { ...p.input! })).toEqual([]);
   });
 
   it('makes the proposal for a card off its named board two real commands: github project add, then github project status by number', async () => {
@@ -306,8 +306,8 @@ describe("the Board's drop (ui/server/board.ts) against the real registry", () =
     const p = proposeMove(issue, 'IN_PROGRESS', [issue], 'card-payments', { projects: [3], unread: [] }, { project: 3, number: 7, status: 'In Progress', canApply: true })!;
     expect(p.command).toBe('github project add');
     expect(p.then?.command).toBe('github project status');
-    expect(valid(p.command!, { ...p.input!, allowWrite: true })).toEqual([]);
-    expect(valid(p.then!.command, { ...p.then!.input, allowWrite: true })).toEqual([]);
+    expect(valid(p.command!, { ...p.input! })).toEqual([]);
+    expect(valid(p.then!.command, { ...p.then!.input })).toEqual([]);
   });
 });
 

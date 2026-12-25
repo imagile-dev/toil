@@ -135,7 +135,7 @@ describe('the classify routes', () => {
 
   it('take no command, file or path from the page: anything else under classify is not in the API', async () => {
     const call = await serve(sampleBackend());
-    const r = await call('/api/classify/run', { command: 'jira issue categorize', input: { from: 'C:/secrets.json', allowWrite: true } });
+    const r = await call('/api/classify/run', { command: 'jira issue categorize', input: { from: 'C:/secrets.json' } });
     expect(r.status).toBe(404);
     expect(r.body.error?.message).toMatch(/There is no POST classify\/run in the API/);
   });

@@ -5,39 +5,30 @@ description: Use toil, a structured-JSON CLI and MCP server, to read from and (w
 
 # toil
 
-toil is the token-efficient alternative to MCP: the same commands as a CLI, each
-returning one compact envelope, read a file at a time, not every tool schema up
-front.
-
-If `toil version` prints no envelope, toil isn't installed: `install.md`.
+toil runs one command against one tool and answers with one JSON envelope. If
+`toil version` prints no envelope, toil isn't installed: `install.md`.
 
 ## Every call
 
-- **Output.** Every command prints one JSON envelope on stdout: `{ ok, data, error,
-  meta }`. Check `ok`; on failure, `error.code` says what failed and `error.fix` what
-  to do. `meta.warnings` lists what matters but isn't a failure, and
-  `meta.page.nextCursor` the next page.
-- **Two front doors, one command.** `toil <area> <command>`, or the MCP tool named
-  for its path (`db_query`) from `toil mcp --areas <area>`: same inputs and output.
-- **Writes.** Reads are always allowed. A change needs `writes: true` on the
-  connection and `--allow-write` (`allowWrite: true` over MCP). A connection a person
-  creates starts with writes on; `toil connections writes <name> off` makes it
-  read-only. Make only the writes asked for. Four differ: `core.md`, **Writes**.
-- **Connections.** Env vars always win over `~/.toil/config.json`. `--connection
-  <name>` picks one when an area has several; `toil connections list` names them,
-  never a secret. To set toil up for someone, follow `setup.md`: you create
-  connections, they enter every secret.
+- **Just make the call.** `toil <area> <resource> <action>`, such as `toil jira issue
+  get ABC-1`. The default connection is used, so don't list connections or read
+  `--help` first. `--connection <name>` picks another.
+- **Pass `--select` on reads**, to keep only the fields you need. It is JMESPath and
+  starts inside `data`: write `issues[]`, never `data.issues[]`.
+- **The answer** is `{ ok, data, error, meta }`. When `ok` is false, `error.fix` says
+  what to do. `meta.warnings` matters too, and `meta.page.nextCursor` is the next page.
+- **Reads are free.** A change needs `writes: true` on the connection, a person's
+  switch, on from setup unless they said no: `toil connections writes <name> off`. Make
+  only the changes asked for. Four differ: `core.md`, **Writes**.
+- **Secrets** are entered by a person, never by you. To set toil up: `setup.md`.
+- **Files** stay in the workspace (`--workspace <dir>`, or the working directory).
 - **Untracked work.** Before work no ticket covers, rank open tickets with
   `toil util owi similar --query`, then ask the person where it goes: `core.md`,
   **Ticket the work**.
-- **Files** stay in the workspace (`--workspace <dir>`, or the working
-  directory).
-- **Feedback** to Imagile (`toil feedback`) only when asked, scrubbed of company
-  data, shown in full, sent with `--consent` only on their yes to that exact report:
+- **Feedback** to Imagile (`toil feedback`) only when asked, scrubbed of company data,
+  shown in full, sent with `--consent` only on their yes to that exact report:
   `core.md`, **Feedback**.
-- **Less output.** `--select <expression>` keeps the fields you name;
-  `toil wait --until <expression> -- <read>` repeats a read until it's true;
-  `--summary-file <file>` and `--output-format toon` shrink a long listing.
+- **Over MCP** each command is a tool named for its path (`jira_issue_get`).
 
 ## By job
 
@@ -55,19 +46,17 @@ Read the job's page, and `workflows/README.md` once.
 
 ## Where to look
 
+Each tool has a short page, named after it: `jira.md` for `toil jira …`. It answers most
+questions by itself, and its table says which page beside it (`jira/write.md`) has the
+detail. Open one page at a time. `toil --help` lists every tool.
+
 | File | When |
 |------|------|
-| `core.md` | `--select`, big results, `toil wait`, paging, errors, writes, global flags, files, config, `api` passthrough, audit log, `./api`, feedback, certificates, proxies |
-| `<area>.md` | One per area, named after it (`jira.md` for `toil jira …`): versions, credential, settings, commands |
+| `core.md` | `--select`, big results, `toil wait`, paging, errors, writes, global flags, files, config, audit log, `./api`, feedback, certificates, proxies |
+| `util.md` | Local utilities, no connection or network: `toil util …` |
 | `projects.md` | Toil projects: building, sharing, briefing, pivots |
 | `classify.md`, `standards.md` | Work categories; ticket rules |
-| `db.md` | Databases: `toil db …` on every engine |
-| `util.md` | Local utilities, no connection or network: `toil util …` |
 | `sample.md` | Sample data to try toil on |
-| `skills.md` | Skills marketplaces; keeping this skill installed |
 | `mcp.md` | Running and registering `toil mcp` |
+| `setup.md`, `install.md` | Connections and secrets; installing toil and this skill |
 | `upgrading.md` | A new version, or a retired or renamed thing |
-| `setup.md` | "Set up toil for me": Toil UI or not, connections, secrets, a toil project |
-| `install.md` | Installing toil and this skill |
-
-`toil --help` lists this install's areas.

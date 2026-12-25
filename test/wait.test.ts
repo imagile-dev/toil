@@ -189,11 +189,11 @@ describe('toil wait', () => {
   });
 
   it('refuses a write command as INVALID_INPUT through both doors, before any request', async () => {
-    const viaCli = await cli(['wait', '--until', 'name', '--', 'demo', 'rename-thing', 'THING-1', '--name', 'x', '--allow-write'], []);
+    const viaCli = await cli(['wait', '--until', 'name', '--', 'demo', 'rename-thing', 'THING-1', '--name', 'x'], []);
     expect(viaCli.envelope?.error?.code).toBe('INVALID_INPUT');
     expect(viaCli.envelope?.error?.message).toContain('only repeats reads');
     expect(viaCli.envelope?.meta.command).toBe('wait');
-    const viaMcp = await mcp({ tool: 'demo_rename_thing', input: { id: 'THING-1', name: 'x', allowWrite: true }, until: 'name' }, []);
+    const viaMcp = await mcp({ tool: 'demo_rename_thing', input: { id: 'THING-1', name: 'x' }, until: 'name' }, []);
     expect(comparable(viaMcp.envelope)).toEqual(comparable(viaCli.envelope));
     expect([...viaCli.http.calls, ...viaMcp.http.calls]).toEqual([]);
     expect([...viaCli.audit.lines, ...viaMcp.audit.lines]).toEqual([]);
@@ -215,7 +215,7 @@ describe('toil wait', () => {
   it('waits on a read of a command whose input decides, and refuses its writing call', async () => {
     const read = await cli(['wait', '--until', 'result', '--', 'ci', 'call', 'GET'], build(1));
     expect(read.envelope?.ok, read.stdout).toBe(true);
-    const write = await mcp({ tool: 'ci_call', input: { method: 'POST', allowWrite: true }, until: 'result' }, build(1));
+    const write = await mcp({ tool: 'ci_call', input: { method: 'POST' }, until: 'result' }, build(1));
     expect(write.envelope?.error).toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('changes data with this input') });
     expect(write.http.calls).toEqual([]);
   });

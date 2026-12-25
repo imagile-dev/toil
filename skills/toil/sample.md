@@ -30,7 +30,7 @@ toil sample team --out <dir> [--as-of <time>]
 | `--part <part>` | What to print. `owi` (the default) is Open Work Items and changes, in the shape `toil util owi map` returns, so it pipes into `toil classify run` and `toil projects brief`. `toil-project` is the toil project file's content, `jira` is what `toil jira issue search --changelog` prints, `prs` is what `toil github pr get --include reviews,checks,commits,files` prints for each pull request, and `facts` is the counts, sprints, releases and classification the documentation quotes. |
 | `--out <dir>` | Write `sample-team.owi.json` and `sample-team.project.json` into this folder inside the workspace instead of printing. It never replaces a file, and writes neither if either exists. Takes no `--part`. |
 
-`--out` is a local write inside the workspace and needs no `--allow-write`. Over MCP the same fields are `asOf`, `part` and `out`.
+`--out` is a local write inside the workspace: no connection's `writes` is involved. Over MCP the same fields are `asOf`, `part` and `out`.
 
 ## Try it on a fresh install
 

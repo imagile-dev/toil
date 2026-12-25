@@ -1,11 +1,14 @@
 ---
-// A page that is one file of the toil skill (skills/toil/<file>), rendered.
+// A page that is one file of the toil skill (skills/toil/<file>), rendered. An
+// integration's detail pages (skills/toil/<area>/) follow its short one, so a
+// person reads one page where an agent opens only the file it needs.
 // The hero's title is the file's own heading, and its lead the file's
 // description, or the line data/docs-path.mjs keeps for a page whose
 // description is written for an agent. When the file opens by saying its
 // description again, more fully, the hero leaves it out. The page adds a facts
 // panel (slot "facts"), generated reference after the body (the default slot)
-// and, on a long page, its contents (OnThisPage), and nothing written here. A docs page takes its
+// and, on a long page, its contents (OnThisPage). The one line written here
+// says who "you" is on a page that speaks to the agent. A docs page takes its
 // breadcrumb and its previous and next links from the docs path
 // (data/docs-path.mjs); a page under another root (/connect/) names that root
 // and its own trail, and brings its own pager.
@@ -48,8 +51,11 @@ const place = docsPlace(path);
 const group = (place.stop ?? place.parent)?.group.title;
 const lead = docsLeads[path] ?? doc.description;
 // Only a description can say the opening again; a line written for this page never does.
-const said = !docsLeads[path] && repeatsLead(lead, readFileSync(join(skillDir, file), 'utf8'));
+// An integration's page opens with a plainer line of its own.
+const said = !docsLeads[path] && (doc.details.length > 0 || repeatsLead(lead, readFileSync(join(skillDir, file), 'utf8')));
 // A page with nothing beside its text but its contents list is read in a narrower frame, so the two sit together in the middle.
+/** Pages that give an agent its steps, where "you" is the agent and "the person" is whoever is reading this. */
+const toAgent = file === 'setup.md' || file === 'upgrading.md' || file.startsWith('workflows/');
 const read = !hasFacts && !index && !wide;
 const eyebrow = root ? [`<b>${root.label}</b>`, ...trail] : ['<b>Docs</b>', ...(group ? [group] : [])];
 ---
@@ -65,16 +71,18 @@ const eyebrow = root ? [`<b>${root.label}</b>`, ...trail] : ['<b>Docs</b>', ...(
         {hasFacts && (
           <aside class="doc__facts" slot="aside">
             <slot name="facts" />
-            <p class="doc__source"><a href={`${repoUrl}/blob/main/skills/toil/${file}`}><code>skills/toil/{file}</code></a></p>
+            <p class="doc__source">Source of this page: <a href={`${repoUrl}/blob/main/skills/toil/${file}`}><code>skills/toil/{file}</code></a>{doc.details.length > 0 && <> and <a href={`${repoUrl}/tree/main/skills/toil/${doc.area}`}><code>skills/toil/{doc.area}/</code></a></>}</p>
           </aside>
         )}
         <article class:list={['doc__body', { 'doc__body--wide': wide }]}>
           <slot name="before" />
+          {toAgent && <p class="doc__to">This page is written to your AI agent: “you” is the agent, and “the person” is you.</p>}
           <div class="skill-doc">
             <Content />
+            {doc.details.map((d) => <d.Content />)}
           </div>
           <slot />
-          {!hasFacts && <p class="doc__source"><a href={`${repoUrl}/blob/main/skills/toil/${file}`}><code>skills/toil/{file}</code></a></p>}
+          {!hasFacts && <p class="doc__source">Source of this page: <a href={`${repoUrl}/blob/main/skills/toil/${file}`}><code>skills/toil/{file}</code></a>{doc.details.length > 0 && <> and <a href={`${repoUrl}/tree/main/skills/toil/${doc.area}`}><code>skills/toil/{doc.area}/</code></a></>}</p>}
           {!root && <DocsPager />}
         </article>
       </OnThisPage>
@@ -83,6 +91,7 @@ const eyebrow = root ? [`<b>${root.label}</b>`, ...trail] : ['<b>Docs</b>', ...(
 </Layout>
 
 <style>
+  .doc__to { color: var(--color-muted); margin-bottom: var(--space-md); max-width: 72ch; }
   .doc__facts { border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); padding: var(--space-md); }
   .doc__facts :global(dl) { display: grid; gap: var(--space-sm); }
   .doc__facts :global(dt) { font-family: var(--font-mono); font-size: var(--text-min); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-faint); }

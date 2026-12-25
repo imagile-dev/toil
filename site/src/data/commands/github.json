@@ -11,8 +11,7 @@
       "--private",
       "--auto-init",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -28,8 +27,7 @@
       "--label <label>",
       "--assignee <login>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -42,8 +40,7 @@
       "<number>",
       "--label <label>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ],
     "aliases": [
       "github pr label"
@@ -59,8 +56,7 @@
       "<number>",
       "--label <label>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ],
     "aliases": [
       "github pr unlabel"
@@ -76,8 +72,7 @@
       "<number>",
       "--assignee <login>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ],
     "aliases": [
       "github pr assign"
@@ -93,8 +88,7 @@
       "<number>",
       "--assignee <login>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ],
     "aliases": [
       "github pr unassign"
@@ -111,8 +105,7 @@
       "--reason <reason>",
       "--if-unchanged-since <instant>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -125,8 +118,7 @@
       "<number>",
       "--if-unchanged-since <instant>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -144,8 +136,7 @@
       "--type <name>",
       "--if-unchanged-since <instant>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -158,8 +149,7 @@
       "<number>",
       "--target <issue>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -172,8 +162,7 @@
       "<number>",
       "--target <issue>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -185,8 +174,7 @@
     "flags": [
       "--input-file <path>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -334,8 +322,7 @@
       "--to <status>",
       "--if-unchanged-since <instant>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -348,8 +335,7 @@
       "<project>",
       "<number>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -401,8 +387,7 @@
       "--owner <owner>",
       "--repo <repo>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -417,8 +402,7 @@
       "--body <body>",
       "--base <branch>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -433,8 +417,7 @@
       "--commit-title <title>",
       "--commit-message <msg>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -446,8 +429,7 @@
     "flags": [
       "<number>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -459,8 +441,7 @@
     "flags": [
       "<number>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -500,8 +481,7 @@
       "--method <method>",
       "--match-head-commit <sha>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -513,8 +493,7 @@
     "flags": [
       "<number>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -528,8 +507,7 @@
       "--method <method>",
       "--match-head-commit <sha>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -541,8 +519,7 @@
     "flags": [
       "<number>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -554,8 +531,7 @@
     "flags": [
       "<number>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -597,8 +573,7 @@
       "<number>",
       "--body <text>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ],
     "aliases": [
       "github issue comment"
@@ -632,8 +607,7 @@
       "--body <text>",
       "--side <side>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -647,8 +621,7 @@
       "<comment-id>",
       "--body <text>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -660,8 +633,7 @@
     "flags": [
       "<comment-id>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -673,8 +645,7 @@
     "flags": [
       "<comment-id>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -701,8 +672,7 @@
       "<number>",
       "--body <text>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -715,8 +685,7 @@
       "<number>",
       "--body <text>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -752,8 +721,7 @@
     "flags": [
       "<thread-id>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -767,8 +735,7 @@
       "--reviewer <login>",
       "--team-reviewer <slug>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {
@@ -782,8 +749,7 @@
       "--reviewer <login>",
       "--team-reviewer <slug>",
       "--owner <owner>",
-      "--repo <repo>",
-      "--allow-write"
+      "--repo <repo>"
     ]
   },
   {

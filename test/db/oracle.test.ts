@@ -166,7 +166,7 @@ describe.skipIf(skip !== undefined)(`oracle server${skip ? ` (skipped: ${skip})`
     const { context } = testContext({ config: { db: settings } });
     return execute(def, input, { ...context, debug });
   };
-  const write = (sql: string) => run(executeCmd, { sql, allowWrite: true }, { ...db.settings, writes: true });
+  const write = (sql: string) => run(executeCmd, { sql }, { ...db.settings, writes: true });
   /** Runs SQL as the test user, outside toil. */
   const direct = (sql: string) => oracle.run(user(), async (c) => (await c.execute(sql, [], { outFormat: oracledb.OUT_FORMAT_ARRAY })).rows ?? []);
   /** Runs SQL as the test user inside SET TRANSACTION READ ONLY, then rolls back, as toil's reads do. */
@@ -317,7 +317,7 @@ describe.skipIf(skip !== undefined)(`oracle server${skip ? ` (skipped: ${skip})`
     expect(await direct('SELECT name FROM teams ORDER BY id')).toEqual([['Platform'], ['Data']]);
   });
 
-  // Known limit, documented in skills/toil/db.md: a stored function that runs
+  // Known limit, documented in skills/toil/db/oracle.md: a stored function that runs
   // an autonomous transaction writes even when a SELECT calls it from a
   // read-only transaction. It can't be refused by name, so the fix is an
   // account that can't write.

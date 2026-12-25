@@ -145,8 +145,8 @@ export const documentCreateCommand = alationArea.command({
     { flags: '--input-file <path>', field: 'inputFile', description: INPUT_FILE_CREATE },
   ],
   examples: [
-    { title: 'Notes', description: 'Hi', hub: '1', folder: '42', allowWrite: true },
-    { inputFile: 'alation-doc.json', title: 'From flag', template: '9', parentDocument: '12', allowWrite: true },
+    { title: 'Notes', description: 'Hi', hub: '1', folder: '42' },
+    { inputFile: 'alation-doc.json', title: 'From flag', template: '9', parentDocument: '12' },
   ],
   run: async (input, ctx) => {
     const { payload, overrides } = await buildDocumentPayload(input, ctx.files, ctx.warn);
@@ -180,8 +180,8 @@ export const documentUpdateCommand = alationArea.command({
     { flags: '--input-file <path>', field: 'inputFile', description: INPUT_FILE_UPDATE },
   ],
   examples: [
-    { id: '12', description: 'New', allowWrite: true },
-    { id: '12', inputFile: 'alation-update.json', title: 'Renamed', folder: '43', template: '9', allowWrite: true },
+    { id: '12', description: 'New' },
+    { id: '12', inputFile: 'alation-update.json', title: 'Renamed', folder: '43', template: '9' },
   ],
   run: async (input, ctx) => {
     const documentId = parsePositiveId(input.id, 'document ID');

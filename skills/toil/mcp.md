@@ -16,7 +16,8 @@ port.
   up, plus every command that needs none (`version`, `connections list`,
   `jira issue schema`).
 - **Writes**: a write tool is listed only when one of its area's connections has
-  `writes: true`, and every call still needs `allowWrite: true`. A connection a person
+  `writes: true`, and then it runs when it is called: that switch is the only check toil
+  makes. Your MCP client's own approval prompt, if it has one, is separate. A connection a person
   created (`toil connections add` at a terminal, or Toil UI) starts with writes on, so
   that area's write tools are listed to the MCP client from the start;
   `toil connections writes <name> off` makes the connection read-only, and the tools
@@ -28,8 +29,8 @@ port.
   TOON text) and `summaryFile` (the whole of `data` goes to that file in the
   workspace, and a summary comes back in its place), as `core.md`, **Big results**,
   describes.
-- **Files**: a command that reads or writes a file needs a workspace: `--workspace
-  <dir>` in the server's args, else `TOIL_WORKSPACE`, else the client's root when it
+- **Files**: a command that reads or writes a file needs a workspace:
+  `--workspace <dir>` in the server's args, else `TOIL_WORKSPACE`, else the client's root when it
   shares exactly one. With none, it returns `NOT_CONFIGURED`.
 - **`wait`**: the `wait` tool repeats one read tool until a condition over its data
   holds (`SKILL.md` describes it). It's served whenever a read tool is, `--areas` or
@@ -69,8 +70,9 @@ port.
     `writes`, for the areas served. Never a host or a credential.
   - `toil://projects` and `toil://projects/<name>`: what the `projects_list` and
     `projects_show` tools return, served when those tools are.
-  - `toil://skill/<area>`: this skill's page for each area served, such as
-    `toil://skill/jira` for `jira.md`.
+  - `toil://skill/<area>`: this skill's short page for each area served, such as
+    `toil://skill/jira` for `jira.md`, and `toil://skill/<area>/<page>`, the detail
+    pages its table names, such as `toil://skill/jira/write`.
   - `toil://skill/workflows/<job>`: every workflow page (`refine`, `plan`, `review`,
     `ship`, …) and their `README`, whatever `--areas` says, since a job spans areas.
 - **Config**: the server reads `~/.toil/config.json`, or `--config <file>` in its args,

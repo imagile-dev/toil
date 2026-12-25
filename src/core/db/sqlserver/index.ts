@@ -295,7 +295,7 @@ function endedTransaction(conn: DbConnection, mode: Mode): ToilError {
 
 function writeDisabled(conn: DbConnection): ToilError {
   return new ToilError('WRITE_DISABLED', `The statement tried to change data, and reads on connection ${conn.name} are read-only. Nothing was changed: the read was rolled back.`, {
-    fix: `To make a change, use toil db execute with --allow-write; writes must also be on for connection ${conn.name}.`,
+    fix: `To make a change, use toil db execute; writes must be on for connection ${conn.name}.`,
   });
 }
 
@@ -645,14 +645,14 @@ export const sqlserverProvider: DbProvider = {
     if (scan.output) {
       return Promise.reject(
         new ToilError('INVALID_INPUT', 'OUTPUT is refused on reads: an INSERT, UPDATE, DELETE or MERGE with OUTPUT returns its rows before the server reports the change, so a page could fill before toil learns it was a write.', {
-          fix: 'To change data, use toil db execute --allow-write on a connection with writes on. If output is a column or alias here rather than an OUTPUT clause, bracket-quote it: [output].',
+          fix: 'To change data, use toil db execute on a connection with writes on. If output is a column or alias here rather than an OUTPUT clause, bracket-quote it: [output].',
         }),
       );
     }
     if (scan.transactionControl) {
       return Promise.reject(
         new ToilError('INVALID_INPUT', `${scan.transactionControl} is refused on reads: it would end the transaction that keeps a read from changing anything.`, {
-          fix: 'Leave transaction control out of the query. To change data, use toil db execute --allow-write on a connection with writes on.',
+          fix: 'Leave transaction control out of the query. To change data, use toil db execute on a connection with writes on.',
         }),
       );
     }

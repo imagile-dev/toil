@@ -318,7 +318,7 @@ describe('--output-file is checked before the command runs', () => {
         createContext: () => context,
         startMcp: async () => {},
       },
-      ['--output-file', join(root, 'late.json'), 'demo', 'rename-thing', 'THING-1', '--name', 'Renamed', '--allow-write'],
+      ['--output-file', join(root, 'late.json'), 'demo', 'rename-thing', 'THING-1', '--name', 'Renamed'],
       'user',
     );
     const run = { exitCode, envelope: JSON.parse(stdout) as Envelope };

@@ -14,11 +14,11 @@ import { completeSprint, createSprint, getSprint, startSprint, updateSprint } fr
  */
 
 const AGILE = '/rest/agile/1.0';
-const write = { allowWrite: true };
+const write = {};
 const sprint = (state: string, extra: Record<string, unknown> = {}) => ({ id: 7, name: 'Sprint 7', state, originBoardId: 1, ...extra });
 
-async function run(def: AnyCommand, input: Record<string, unknown>, routes: Route[]) {
-  const t = testContext({ config: fixtureConfig, routes, files: {} });
+async function run(def: AnyCommand, input: Record<string, unknown>, routes: Route[], config: Record<string, Record<string, unknown>> = fixtureConfig) {
+  const t = testContext({ config, routes, files: {} });
   const envelope = await execute(def, input, t.context);
   return { envelope, calls: t.http.calls };
 }
@@ -40,8 +40,8 @@ describe('jira sprint ceremony (Cloud)', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('create without --allow-write sends nothing', async () => {
-    const { envelope, calls } = await run(createSprint, { name: 'S', board: 1 }, []);
+  it('create with writes off on the connection sends nothing', async () => {
+    const { envelope, calls } = await run(createSprint, { name: 'S', board: 1 }, [], { 'jira-cloud': { ...fixtureConfig['jira-cloud'], writes: false } });
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
     expect(calls).toHaveLength(0);
   });

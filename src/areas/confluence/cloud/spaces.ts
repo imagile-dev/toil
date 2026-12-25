@@ -56,8 +56,8 @@ export const createSpace = confluenceArea.command({
     { flags: '--description <text>', field: 'description', description: 'Plain-text description of the space' },
   ],
   examples: [
-    { key: 'KW', name: 'Kettlewell Engineering', allowWrite: true },
-    { key: 'DOCS', name: 'Documentation', description: 'How the product works.', allowWrite: true },
+    { key: 'KW', name: 'Kettlewell Engineering' },
+    { key: 'DOCS', name: 'Documentation', description: 'How the product works.' },
   ],
   run: (input, ctx) => client.createSpace(ctx, { key: input.key, name: input.name, description: input.description }),
 });

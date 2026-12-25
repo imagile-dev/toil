@@ -104,40 +104,40 @@ describe('artifact set-properties', () => {
   const put: Route = { method: 'PUT', url: /.*/, respond: { status: 204 } };
 
   it('PUTs properties=k=v;k2=v2 with ; and = encoded and commas literal, and reports what it asked for', async () => {
-    const { envelope, calls } = await run(propertiesSetCommand, { repo: REPO, path: JAR, keyvals: ['qa.status=passed', 'note=a,b'], allowWrite: true }, [put]);
+    const { envelope, calls } = await run(propertiesSetCommand, { repo: REPO, path: JAR, keyvals: ['qa.status=passed', 'note=a,b'] }, [put]);
     expect(calls).toEqual([{ method: 'PUT', url: `${ARTIFACTORY}/api/storage/${REPO}/${JAR}?properties=qa.status%3Dpassed%3Bnote%3Da,b`, headers: HEADERS, body: undefined }]);
     // Suspected bug #82 item 2: Artifactory reads note as two values; data says one.
     expect(envelope.data).toEqual({ repo: REPO, path: JAR, properties: { 'qa.status': 'passed', note: 'a,b' } });
   });
 
   it('PUTs to the encoded path: a repo with path syntax in it stays one segment', async () => {
-    const { calls } = await run(propertiesSetCommand, { repo: 'p1#hot', path: 'dir/a b?.txt', keyvals: ['a=1'], allowWrite: true }, [put]);
+    const { calls } = await run(propertiesSetCommand, { repo: 'p1#hot', path: 'dir/a b?.txt', keyvals: ['a=1'] }, [put]);
     expect(calls[0]!.method).toBe('PUT');
     expect(calls[0]!.url).toBe(`${ARTIFACTORY}/api/storage/p1%23hot/dir/a%20b%3F.txt?properties=a%3D1`);
   });
 
   it('suspected bug #82 item 1: recursive=1 only with --recursive; otherwise nothing is sent', async () => {
-    const flat = await run(propertiesSetCommand, { repo: REPO, path: 'dir', keyvals: ['a=1'], allowWrite: true }, [put]);
+    const flat = await run(propertiesSetCommand, { repo: REPO, path: 'dir', keyvals: ['a=1'] }, [put]);
     expect(new URL(flat.calls[0]!.url).searchParams.has('recursive')).toBe(false);
-    const deep = await run(propertiesSetCommand, { repo: REPO, path: 'dir', keyvals: ['a=1'], recursive: true, allowWrite: true }, [put]);
+    const deep = await run(propertiesSetCommand, { repo: REPO, path: 'dir', keyvals: ['a=1'], recursive: true }, [put]);
     expect(deep.calls[0]!.url).toBe(`${ARTIFACTORY}/api/storage/${REPO}/dir?properties=a%3D1&recursive=1`);
   });
 
   it('keeps everything after the first = as the value, and the last of a repeated key', async () => {
-    const { envelope } = await run(propertiesSetCommand, { repo: REPO, path: JAR, keyvals: ['expr=a=b', 'k=1', 'k=2'], allowWrite: true }, [put]);
+    const { envelope } = await run(propertiesSetCommand, { repo: REPO, path: JAR, keyvals: ['expr=a=b', 'k=1', 'k=2'] }, [put]);
     expect(envelope.data).toMatchObject({ properties: { expr: 'a=b', k: '2' } });
   });
 
   it('refuses no pairs, or a pair with no key, before any request', async () => {
-    const none = await run(propertiesSetCommand, { repo: REPO, path: JAR, allowWrite: true }, []);
+    const none = await run(propertiesSetCommand, { repo: REPO, path: JAR }, []);
     expect(none.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: 'Provide at least one key=value pair' });
-    const bad = await run(propertiesSetCommand, { repo: REPO, path: JAR, keyvals: ['=x'], allowWrite: true }, []);
+    const bad = await run(propertiesSetCommand, { repo: REPO, path: JAR, keyvals: ['=x'] }, []);
     expect(bad.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: 'Invalid property format: "=x" — expected key=value' });
     expect([...none.calls, ...bad.calls]).toEqual([]);
   });
 
-  it('is a write: refused without --allow-write', async () => {
-    const { envelope, calls } = await run(propertiesSetCommand, { repo: REPO, path: JAR, keyvals: ['a=1'] }, [put]);
+  it('is a write: refused with writes off on the connection', async () => {
+    const { envelope, calls } = await run(propertiesSetCommand, { repo: REPO, path: JAR, keyvals: ['a=1'] }, [put], { config: { artifactory: { ...fixtureConfig.artifactory, writes: false } } });
     expect(envelope.error?.code).toBe('WRITE_DISABLED');
     expect(calls).toEqual([]);
   });

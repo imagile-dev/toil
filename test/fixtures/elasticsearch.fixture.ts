@@ -60,6 +60,7 @@ export const fixture = defineFixture({
   routes: [
     { path: '/_cluster/health', query: {}, respond: { json: health } },
     { path: '/_cat/indices', query: { format: 'json', h: COLUMNS }, respond: { json: [indexRow('logs-app'), indexRow('logs-web')] } },
+    { path: '/_cat/indices/logs-*', query: { format: 'json', h: COLUMNS }, respond: { json: [indexRow('logs-app'), indexRow('logs-web')] } },
     { path: '/_cat/indices/logs-*,metrics-*', query: { format: 'json', h: COLUMNS }, respond: { json: [indexRow('logs-app')] } },
     { method: 'POST', path: '/logs-app/_search', query: {}, respond: { json: searchBody({ value: 2, relation: 'eq' }, [hit(1), hit(2)]) } },
     { method: 'POST', path: '/logs-app,logs-web/_search', query: {}, respond: { json: searchBody({ value: 10000, relation: 'gte' }, [hit(3)]) } },

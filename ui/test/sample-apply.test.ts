@@ -77,7 +77,7 @@ describe('the sample plays Apply', () => {
     expect(searchBefore).not.toBe('As a customer, I want this.');
     // A read is never a write.
     expect((await execute('jira issue update', input, { readOnly: true, caller: 'toil-ui' })).ok).toBe(false);
-    const done = await execute('jira issue update', { ...input, allowWrite: true }, { caller: 'toil-ui' });
+    const done = await execute('jira issue update', { ...input }, { caller: 'toil-ui' });
     expect(done).toMatchObject({ ok: true, data: { updated: 'PAY-107' }, meta: { warnings: [{ code: 'SAMPLE_WRITE', message: SAMPLE_WRITE_NOTE }] } });
     expect((await loadToilProject(fixtureExecute().execute, 'card-payments')).items.find((i) => i.id === PAY107)!.body?.content).toBe('As a customer, I want this.');
     // Another Toil project's search is left as it was.
@@ -104,7 +104,7 @@ describe('the sample plays Apply', () => {
     const judgedId = Object.keys(seeded)[0]!;
     expect(seeded[judgedId]!.length).toBeGreaterThan(0);
     const key = judgedId.split(':')[1]!;
-    await fixtureExecute().execute('jira issue update', { toilProject: 'card-payments', key, description: 'Something else entirely, rewritten.', allowWrite: true }, { caller: 'toil-ui' });
+    await fixtureExecute().execute('jira issue update', { toilProject: 'card-payments', key, description: 'Something else entirely, rewritten.' }, { caller: 'toil-ui' });
     expect((await rules.read('card-payments')).verdicts[judgedId]).toBeUndefined();
   });
 });
