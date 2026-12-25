@@ -243,7 +243,8 @@ from `main`).
     test fails when a board entry has no file, so each tile links to a page.
     Nothing lists what toil won't integrate.
   - **About** (`/about/`) holds How it works, the token test (`/about/tokens/`, measured numbers
-    in `site/src/data/token-test.json`, where toil loses included), the principles, the changelog
+    in `site/src/data/token-test.json`, where toil loses included, and never against an older toil: the
+    maintainer's call, 2026-12-24), the principles, the changelog
     (`CHANGELOG.md`, rendered) and the feedback form, and the case for toil that
     no longer fits on the homepage. **The homepage stays at six sections**: the
     hero, which is the toil map, Get started, Toil UI, what a question costs (the maintainer's call,

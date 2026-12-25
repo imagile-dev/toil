@@ -25,8 +25,8 @@
   call, 2026-12-24). The page behind it says where toil loses, too.
 - **The site says "Jira's own MCP server"** and names no brand: the exception for
   measured comparisons in principle 6 (the maintainer's call, 2026-12-24).
-- **GitHub was measured against a local copy** of the sandbox repository's issues, because no
-  toil connection to GitHub was set up and an agent doesn't move a token. The page says so.
+- **The site never compares toil with an older toil** (the maintainer's call, 2026-12-24). The
+  test compares it with other ways of asking, and the old guide's numbers aren't published.
 - **Not split:** `util.md`, `core.md` and `projects.md`. They aren't integrations, and
   an agent opens them for a job rather than for every question.
 - **Every graphic on the public pages moves** (the maintainer's call, 2026-12-24), in CSS, only

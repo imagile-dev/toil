@@ -3,7 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import PageHero from '../../components/PageHero.astro';
 import Crumb from '../../components/Crumb.astro';
 import TokenPiles from '../../components/TokenPiles.astro';
-import { about, less, questions, test, TOKENS_A_PAGE, type QuestionId } from '../../lib/token-test';
+import { about, questions, test, TOKENS_A_PAGE, type QuestionId } from '../../lib/token-test';
 import { repoUrl, url } from '../../lib/url';
 
 // The token test in full (#697): what the homepage's three piles stand for, why they differ, every number behind them, where
@@ -19,13 +19,6 @@ const walks = [
 ];
 const longest = Math.max(...walks.flatMap((w) => w.way.steps));
 
-const tools = [
-  { name: 'Jira', ...list },
-  { name: 'GitHub', ...test.others.github.list },
-  { name: 'Azure DevOps', ...test.others.ado.list },
-];
-const tallest = Math.max(...tools.map((t) => t.before.tokens));
-
 const ids: QuestionId[] = ['list', 'one', 'multi'];
 const jira = test.jira;
 const seconds = (way: 'cli' | 'mcp' | 'vendor') => { const s = ids.map((q) => jira[q][way].sec); return `${Math.min(...s)} to ${Math.max(...s)}`; };
@@ -40,7 +33,7 @@ const losses = [
 ];
 
 const rows = [
-  { name: 'toil', key: 'cli' }, { name: 'toil, with four tools connected', key: 'four' }, { name: "toil's old guide", key: 'before' },
+  { name: 'toil', key: 'cli' }, { name: 'toil, with four tools connected', key: 'four' },
   { name: "toil's own MCP server", key: 'mcp' }, { name: "toil's own MCP server, every tool up front", key: 'mcpFull' },
   { name: "Jira's own MCP server", key: 'vendor' }, { name: "Jira's own MCP server, every tool up front", key: 'vendorFull' },
 ] as const;
@@ -88,24 +81,6 @@ const rows = [
     </div>
   </section>
 
-  <section class="section section--rule" aria-labelledby="page-title">
-    <div class="container">
-      <div class="section-head" data-reveal>
-        <h2 id="page-title">A shorter page cut toil's own pile by about half.</h2>
-        <p>toil's old guide to each tool was one long page. Now the AI gets a short one with examples that work, and opens a detail page only when it needs one. Here is a question that lists tickets, before and after. Finding one ticket saved less, {less(test.others.github.one.cli.tokens, test.others.github.one.before.tokens)}% to {less(jira.one.cli.tokens, jira.one.before.tokens)}%.</p>
-      </div>
-      <div class="shrink" data-reveal>
-        {tools.map((t, n) => (
-          <div class="shrink__tool" style={`--n: ${n}`}>
-            <h3>{t.name} <b>{less(t.cli.tokens, t.before.tokens)}% less</b></h3>
-            <p><span class="shrink__when">Before</span><span class="shrink__track"><span class="shrink__bar shrink__bar--before" style={`width: ${(t.before.tokens / tallest) * 100}%`}></span></span><span class="shrink__n">{about(t.before.tokens)}</span></p>
-            <p><span class="shrink__when">Now</span><span class="shrink__track"><span class="shrink__bar" style={`width: ${(t.cli.tokens / tallest) * 100}%`}></span></span><span class="shrink__n">{about(t.cli.tokens)}</span></p>
-          </div>
-        ))}
-      </div>
-    </div>
-  </section>
-
   <section class="section section--rule" aria-labelledby="losses-title">
     <div class="container">
       <div class="section-head" data-reveal>
@@ -143,9 +118,8 @@ const rows = [
       </div>
       <ul class="how__list">
         <li><b>The setup.</b> {test.model} in {test.app}, on {new Date(`${test.date}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })}, against a Jira Cloud project of made-up tickets. Every toil connection was read-only, so toil's MCP server listed no tools that make changes; with changes allowed it lists more, and takes more. Jira is still marked <code>unit</code> on the Connect page: this test used two commands that read, and a level moves only when the whole integration has been checked.</li>
-        <li><b>The count.</b> Every input token of every step, tool descriptions and repeats included. {test.runs} fresh runs of each question each way. The chart shows the middle one. Most ways varied little between runs, but the old guide varied a lot, and so did the costs.</li>
+        <li><b>The count.</b> Every input token of every step, tool descriptions and repeats included. {test.runs} fresh runs of each question each way. The chart shows the middle one. The counts varied little between runs, except for toil's own MCP server on the comments question, where one run took about a quarter more.</li>
         <li><b>The paper.</b> A page is about 500 words, or {TOKENS_A_PAGE} tokens. The assistant's own instructions are about {about(test.base)} tokens a step, whatever it uses.</li>
-        <li><b>The other tools.</b> Azure DevOps was the real service. GitHub was a copy of a real test repository's issues, answered by a small local server. Neither was compared with its maker's own server.</li>
         <li><b>What it doesn't show.</b> One model, one app, a small project, and questions that only read. Yours will differ. The <a href={`${repoUrl}/blob/main/site/src/data/token-test.json`}>raw numbers</a> are in the repository.</li>
       </ul>
       <p class="how__go"><a class="btn btn--primary" href={url('/docs/install/')}>Install toil</a> <a class="btn btn--ghost" href={url('/connect/jira/')}>Connect Jira</a></p>
@@ -161,27 +135,21 @@ const rows = [
 
   .walks { display: grid; gap: var(--space-lg); }
   .walk { min-width: 0; }
-  .walk h3, .shrink h3, .losses h3 { font-family: var(--font-action); font-weight: 600; font-size: var(--text-lg); }
+  .walk h3, .losses h3 { font-family: var(--font-action); font-weight: 600; font-size: var(--text-lg); }
   .walk ol { display: grid; gap: var(--space-2xs); margin-top: var(--space-xs); padding: 0; list-style: none; }
   .walk li { display: grid; grid-template-columns: minmax(0, 1fr) 4.2rem; align-items: center; gap: 0.2rem var(--space-sm); }
   .walk__step { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-muted); }
-  .walk__track, .shrink__track { display: block; min-width: 0; }
+  .walk__track { display: block; min-width: 0; }
   .walk__bar { display: flex; gap: 2px; height: 1.5rem; border-radius: 0 4px 4px 0; overflow: hidden; }
   .walk__bar i { display: block; min-width: 0; background: var(--color-accent); }
   .walk__bar .own { background: #3a434e; }
-  .walk__n, .shrink__n { font-family: var(--font-mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  .walk__n { font-family: var(--font-mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
   .walk__total { margin-top: var(--space-2xs); font-weight: 600; }
   @media (min-width: 760px) {
     .walk li { grid-template-columns: 17rem minmax(0, 1fr) 4.2rem; }
     .walk__step { grid-column: auto; }
   }
 
-  .shrink { display: grid; gap: var(--space-lg); max-width: 60rem; }
-  .shrink h3 b { margin-left: 0.5rem; color: var(--color-highlight); font-weight: 600; }
-  .shrink p { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) 4.2rem; align-items: center; gap: var(--space-xs); margin-top: var(--space-2xs); }
-  .shrink__when { font-size: var(--text-sm); color: var(--color-muted); }
-  .shrink__bar { display: block; height: 1.25rem; border-radius: 0 4px 4px 0; background: var(--color-accent); }
-  .shrink__bar--before { background: #5d6976; }
 
   .losses { display: grid; gap: var(--space-sm); padding: 0; list-style: none; }
   .losses p { margin-top: var(--space-2xs); color: var(--color-muted); }
@@ -208,11 +176,8 @@ const rows = [
 
   /* Each step's bar is read across, then the next begins, so the re-reading is seen. */
   @media (prefers-reduced-motion: no-preference) {
-    :global(.reveal-armed) .walk:not(.is-visible) .walk__bar, :global(.reveal-armed) .shrink:not(.is-visible) .shrink__bar { clip-path: inset(0 100% 0 0); }
+    :global(.reveal-armed) .walk:not(.is-visible) .walk__bar { clip-path: inset(0 100% 0 0); }
     :global(.reveal-armed) .walk.is-visible .walk__bar { animation: read-across 900ms linear both; animation-delay: calc(300ms + var(--n) * 950ms); }
-    :global(.reveal-armed) .shrink.is-visible .shrink__bar--before { animation: read-across 700ms var(--ease-out) both; animation-delay: calc(var(--n) * 250ms); }
-    :global(.reveal-armed) .shrink.is-visible .shrink__bar:not(.shrink__bar--before) { animation: shrink-in 1100ms var(--ease-out) both; animation-delay: calc(700ms + var(--n) * 250ms); }
   }
   @keyframes read-across { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-  @keyframes shrink-in { from { transform: scaleX(1.9); transform-origin: left; opacity: 0.2; } to { transform: none; transform-origin: left; opacity: 1; } }
 </style>
