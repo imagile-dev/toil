@@ -8,7 +8,7 @@ import { runCommand } from '../src/core/run.js';
 import { createNodeContext } from '../src/node-context.js';
 import { areas, commands } from '../src/registry.js';
 import { skillFiles } from '../src/skill-pages.generated.js';
-import { describeConfig, GENERAL_DESCRIPTION, keepSkillCurrent, PAGES_INLINE, rewriteFailedWarning, SkillAsideError, skillFilesFor, swapIn, type SkillDescription } from '../src/skills/bundled.js';
+import { asSection, describeConfig, GENERAL_DESCRIPTION, keepSkillCurrent, PAGES_INLINE, rewriteFailedWarning, SkillAsideError, skillFilesFor, swapIn, type SkillDescription } from '../src/skills/bundled.js';
 import { readMeta } from '../src/skills/folders.js';
 import { testConfig } from './harness/context.js';
 import { allSkillFiles } from './harness/skill-docs.js';
@@ -128,6 +128,13 @@ describe('the shipped SKILL.md stays small', () => {
     // The workflow pages are in skills/toil/workflows/, and ship under that path.
     const shipped = [...allSkillFiles, 'changelog.md'].sort();
     expect(Object.keys(skillFilesFor(describeConfig(testConfig(), AREA_NAMES, new Set()))).sort()).toEqual(shipped);
+  });
+});
+
+describe('a short page carried into SKILL.md', () => {
+  it('has its headings two levels down, and a comment in a code fence left alone', () => {
+    const page = '---\narea: jira\n---\n\n# Jira\n\n```bash\n# not a heading\ntoil version\n```\n\n## Commands\n';
+    expect(asSection(page)).toBe('### Jira\n\n```bash\n# not a heading\ntoil version\n```\n\n#### Commands');
   });
 });
 

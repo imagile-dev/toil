@@ -103,11 +103,11 @@ export function connectionsInFile(path: string): Set<string> {
 /** All the text the skill has on an area: its short page and every page beside it. */
 const bulk = (area: string) => Object.entries(skillFiles).reduce((n, [name, text]) => (name === `${area}.md` || name.startsWith(`${area}/`) ? n + text.length : n), 0);
 
-/** A short page as a section of SKILL.md: no frontmatter, and its headings two levels down. */
-const asSection = (text: string) =>
+/** A short page as a section of SKILL.md: no frontmatter, and its headings two levels down. A `# comment` inside a code fence is not a heading. */
+export const asSection = (text: string) =>
   text
     .replace(/^---\n[\s\S]*?\n---\n+/, '')
-    .replace(/^(#+ )/gm, '##$1')
+    .replace(/^```[\s\S]*?^```|^(?=#+ )/gm, (fence) => fence || '##')
     .trim();
 
 /**
